@@ -135,7 +135,7 @@ if [[ "$mode" == local ]]; then
   wait "$due_run" || fail "due failed"
   dc exec -T backup grep -q ' ok clean' /var/lib/twes-backup/outcome/restore-check-data < /dev/null \
     || fail "the restore check wrote down no clean data check of its copy"
-  for done_step in full copy verify restore-check; do
+  for done_step in full archive-check copy verify restore-check; do
     dc exec -T backup test -s "/var/lib/twes-backup/outcome/$done_step.ok" || fail "due wrote down no success for $done_step"
   done
   again=$(dc exec -T backup twes-backup due 2>&1)
@@ -184,7 +184,7 @@ fi
 # but the files only as the last copy held them.
 dc exec -T api sh -c 'head -c 65536 /dev/urandom > /app/var/files/restore-drill.bin && sha256sum /app/var/files/restore-drill.bin' > "$DRILL_DIR/files.sha256"
 dc exec -T backup twes-backup copy
-# What the weekly check runs: both repositories read back whole.
+# What the weekly check runs: the database's repository read back whole, and the files' (a bucket's, one part in four).
 dc exec -T backup twes-backup verify
 if [[ "$mode" == local ]]; then
   sql "SELECT pg_switch_wal()" >/dev/null
@@ -194,6 +194,33 @@ fi
 # The file changes after the copy, so only a restore can bring the written bytes back.
 dc exec -T api sh -c 'head -c 65536 /dev/urandom > /app/var/files/restore-drill.bin'
 step "nightly dump and files copied, both repositories verified"
+
+if [[ "$mode" == local ]]; then
+  # The same step on a copy of the folder with four bytes changed in one file, its size kept, as a failing disk does, or
+  # one file gone: it must fail each time, or the week's read-back proves nothing. Outcomes of its own, and a lock.
+  damaged() { # what is damaged, the step that must find it, the words it must say, the shell line doing the damage
+    dc exec -T backup sh -c "rm -rf /tmp/damaged /tmp/damaged.outcome && cp -a /backup /tmp/damaged && cd /tmp/damaged && $4" < /dev/null \
+      || fail "$1 could not be damaged on the copy"
+    local said
+    if said=$(dc exec -T -e PGBACKREST_REPO1_PATH=/tmp/damaged/pgbackrest -e RESTIC_REPOSITORY=/tmp/damaged/restic \
+      -e OUTCOME_DIRECTORY=/tmp/damaged.outcome backup twes-backup "$2" < /dev/null 2>&1) && [[ "$2" == verify ]]; then
+      fail "twes-backup verify passed with $1: $said"
+    fi
+    [[ "$said" == *"$3"* ]] || fail "twes-backup $2 did not name $1: $said"
+  }
+  change='chmod u+w "$f" && printf "\\377\\000\\377\\000" | dd of="$f" bs=1 seek=$(($(stat -c %s "$f") / 2)) conv=notrunc 2> /dev/null'
+  damaged "a damaged file of a base backup" verify "the database's repository is damaged" \
+    "f=\$(find pgbackrest/backup/twes/*F/pg_data/base -type f -size +10k | sed -n 1p) && $change"
+  damaged "a damaged segment of the archive" verify "the database's repository is damaged" \
+    "f=\$(find pgbackrest/archive/twes -name '*.zst' | sort | sed -n 2p) && $change"
+  damaged "a damaged pack of the files" verify "the files' repository is damaged" \
+    "f=\$(ls -S restic/data/*/* | sed -n 1p) && $change"
+  # An early one, which every base backup but the first is past: the step would otherwise take one, into the copy.
+  damaged "a segment missing from the archive" archive-check "the archive misses the changes written between" \
+    "f=\$(find pgbackrest/archive/twes -name '*.zst' | sort | sed -n 2p) && rm \"\$f\""
+  dc exec -T backup rm -rf /tmp/damaged /tmp/damaged.outcome < /dev/null
+  step "a damaged backup, segment and pack, and a missing segment: each found on a copy"
+fi
 
 dc stop api backup postgres >/dev/null
 # The overlay's restore service, as docs/START.md § 13 runs it, into a database volume nothing has written to, as on a
@@ -251,7 +278,7 @@ if [[ "$mode" == local ]]; then
 
   # The machine's folder is lost: it comes back from the off-site copy alone, then the database from it.
   empty_folder
-  dc run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=path -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target /' >/dev/null
+  dc run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=path -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' >/dev/null
   step "the lost folder brought back from the off-site copy"
 fi
 restore_into twes-drill-pg-b --type=default
@@ -261,7 +288,7 @@ same_figures "$after" "$(figures)" "to the latest"
 step "restored to the latest: [$latest], the figures read last"
 
 # The files as docs/START.md § 13 brings them back, over the volume the api reads, before the api starts on it.
-DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore restic restore latest --host twes --include /files --target / >/dev/null
+DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore restic restore latest --host twes --include /files --target / --no-lock >/dev/null
 DRILL_PG_DATA=twes-drill-pg-b dc up -d --wait api >/dev/null
 dc exec -T api php -r 'exit(str_contains((string) file_get_contents("http://localhost/api/health"), "\"status\":\"ok\"") ? 0 : 1);' \
   || fail "the API on the restored database is not healthy"

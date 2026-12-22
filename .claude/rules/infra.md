@@ -30,7 +30,9 @@ the end of § Lessons here.
   from `infra/postgres/` (the same PostgreSQL plus pgBackRest, restic, supercronic; `pgbackrest.conf`, `backup/twes-backup`,
   `backup/crontab`) and adds the `backup` service; `make backup-drill` (`scripts/backup/restore-drill.sh`, compose project
   `twes-drill` only) restores from a stand-in bucket into empty volumes, as CI's `restore-drill` workflow does weekly.
-  `BackupOverlayTest` pins the loss window and the encryption.
+  `BackupOverlayTest` pins the loss window and the encryption. The weekly `verify` reads the stored data back (a bucket's
+  files in four parts), the hourly `archive-check` looks for a hole pgBackRest left without a word, and `offsite-check`
+  reads one part in 28 of a shop's off-site copy a day.
 - Deploying (`docs/START.md` § 14): `compose.deploy.yaml` over compose.yaml + `compose.prod.yaml` + `compose.backup.yaml`
   adds the Caddy edge (`infra/edge/Caddyfile`: automatic certificates, HSTS for the host alone; every Caddy of the tree, the api's
   FrankenPHP included through `infra/api/log-filter.caddy`, writes a link's token [token] in its logs, `infra/edge/tests/token-free-logs.test.sh`), the only service that
@@ -173,3 +175,8 @@ the end of § Lessons here.
   landed inside `deploy.sh`'s status, run before every `twes` compose call, and the retaken import died at its checkout.
   A read of a checkout's state says `git --no-optional-locks status`; a step that is the checkout's only writer (a held
   import taken again, `take_back`) removes a lock its cut left. The tests hold the index's inode across a read (2026-12-10).
+- A checker's verdict may be in its text alone: `pgbackrest verify` exits 0 on a damaged or absent repository (observed on
+  2.60.1), `restic check` never opens a pack without `--read-data`, and `pgbackrest repo-ls` lists a missing path as empty,
+  exit 0. Before a step trusts a tool's exit, damage a throwaway copy and read what it says; the stand-in in the test then
+  answers as the tool did. A lock restic left behind refuses every exclusive command and every restore: `unlock` before
+  it, `--no-lock` for a read (a config, a restore, a check under a key that cannot delete) (2026-12-22).

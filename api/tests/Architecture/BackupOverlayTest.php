@@ -142,6 +142,17 @@ final class BackupOverlayTest extends TestCase
         self::assertStringContainsString('COPY backup/crontab.due /etc/twes-backup/crontab.due', self::read('infra/postgres/Dockerfile'));
     }
 
+    /**
+     * restic takes a lock a killed container left for a stale one at once only when it bears its own host name; under
+     * Docker's, new with each container, it waits half an hour, and refuses every copy and every update until then. A
+     * restore in its own container keeps another name, or its lock, in use, would read as a dead process's.
+     */
+    public function testAContainerMadeAgainKnowsTheLocksItsPredecessorLeft(): void
+    {
+        self::assertSame('twes-backup', self::service('compose.backup.yaml', 'backup')['hostname'] ?? null);
+        self::assertSame('twes-restore', self::service('compose.backup.yaml', 'restore')['hostname'] ?? null);
+    }
+
     public function testTheOffSiteCopyNeedsEveryValueOnceSwitchedOn(): void
     {
         foreach (['backup', 'restore'] as $name) {

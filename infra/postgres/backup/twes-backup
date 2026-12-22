@@ -6,13 +6,17 @@
 #   twes-backup init          the pgBackRest stanza and the restic repository, each made once and checked after
 #   twes-backup full|diff     a base backup of the database (pgBackRest expires what is past retention after it)
 #   twes-backup copy          the nightly pg_dump and the files volume into restic, then what is past 14 days pruned
-#   twes-backup verify        both repositories read back whole
+#   twes-backup verify        both repositories read back: the database's whole; the files' whole too in a shop's folder,
+#                             and a quarter a week in a bucket, so the whole in four weeks (BACKUP_READ_PARTS)
+#   twes-backup archive-check that the archive holds every change PostgreSQL was told it does: a hole is told, and a base
+#                             backup taken at once, so that only the moments inside it are lost
 #   twes-backup restore-check the latest restored into a folder of its own, every table and index checked and every row
 #                             read, then removed: a shop's monthly proof that its backups restore. On a shop
 #                             (RESTORE_CHECK_SERVES, compose.backup-local.yaml) the copy is first served to its twes tick,
 #                             which runs the application's data check on it and says what it found
 #   twes-backup served WORD   what that data check found, said by twes tick: clean, found <count> or not-run
 #   twes-backup offsite       a shop's whole local folder copied off site, when compose.backup-offsite.yaml is on
+#   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
 #                             a restore to the moment before an update names (scripts/onprem/twes update)
@@ -24,7 +28,8 @@
 # its own user. Output goes to the container's log; a failure exits non-zero, which supercronic logs as such.
 #
 # Where MONITOR_URL is set (a deployment, docs/START.md § 15), each scheduled step tells the monitor how it ended, a
-# heartbeat Gatus expects at its interval: base (full and diff), copy and verify. Without it (development, the drill)
+# heartbeat Gatus expects at its interval: base (full and diff), copy and verify. A shop's own steps (restore-check,
+# the off-site copy and its read-back) have no line there: its twes tick tells them. Without it (development, the drill)
 # no heartbeat is sent; that is the setting, not a failure. A heartbeat the monitor does not take never fails the
 # step: a monitor that hears nothing raises the alert for a missing heartbeat itself.
 # Every scheduled step also writes down how it ended under OUTCOME_DIRECTORY, monitor or not: <step> the last outcome,
@@ -65,13 +70,20 @@ rst() {
 repository() {
   local what=$1 status=0
   shift
-  rst "$@" cat config >/dev/null || status=$?
+  # Read without a lock, which reading one file needs none of: a lock a power cut left refused it, and the service with it.
+  rst "$@" --no-lock cat config >/dev/null || status=$?
   case "$status" in
     0) ;;
     10) say "$what not found, making it"; rst "$@" init ;;
     *) say "$what could not be read (restic exited $status): nothing made, as a bucket out of reach, a key refused or a wrong passphrase is no missing repository"; return "$status" ;;
   esac
 }
+
+# A power cut, a WSL ended by Windows or a kill for want of memory leaves restic's lock behind, and restic refuses every
+# later command that needs one, whatever the lock's age. Only the stale ones go: of a process of this container that no
+# longer runs (its host name is fixed, compose.backup.yaml, so a container made again knows its own), or half an hour
+# old; a restore's, in use, stays. No other step holds one, as each runs under the steps' lock.
+stale_locks() { rst unlock; }
 
 # Until it takes writes, as migrate.sh waits: a server restored from a backup answers while it replays its WAL and is
 # refused a base backup, a dump of a state still moving and a stanza until it is promoted. Past the wait the step fails,
@@ -109,7 +121,7 @@ init() {
   pgbr stanza-create
   repository "restic repository"
   pgbr check
-  rst cat config >/dev/null
+  rst --no-lock cat config >/dev/null
   say "ready: stanza $STANZA and the files repository"
 }
 
@@ -141,6 +153,7 @@ dump_keys() {
 copy() {
   local tag=${1:-nightly} attempt snapshot named held missing=0
   wait_for_database
+  stale_locks
   for attempt in 1 2 3; do
     # Written beside, then moved: a dump cut short by a crash never replaces last night's whole one.
     gosu postgres pg_dump -h /var/run/postgresql -U twes -d twes --format=custom --file="$DUMP_DIR/twes.dump.part"
@@ -183,6 +196,10 @@ prune_offsite() {
   AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET rst -r "$OFFSITE_REPOSITORY" unlock
   AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET \
     rst -r "$OFFSITE_REPOSITORY" forget --host twes --keep-within "$KEEP" --prune
+  # What a prune cut short or a pack the bucket lost leaves missing; what the packs hold is the shop's offsite-check to read.
+  AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET \
+    rst -r "$OFFSITE_REPOSITORY" --no-lock check \
+    || { say "pruned, but the off-site copy is damaged or could not be read (docs/RUNBOOK.md « A read-back found damage »)"; return 1; }
   say "off site: kept $KEEP, the rest pruned"
 }
 
@@ -199,10 +216,121 @@ before_update() {
   say "before-update: $label"
 }
 
+# One share of a restic repository read back: its structure whole, then the stored data of one part in so many, the part
+# after the one last read well, kept in the outcome volume. A part found damaged is read again, so it is told until it
+# is mended. restic puts a pack in a part by its own name, so reading each part once reads every pack that stayed.
+# Without --read-data restic never opens a pack: a disk's bad sector under an invoice's PDF read as no error at all.
+read_share() { # the file naming the last part read, how many parts, restic's own arguments; sets the caller's `part`
+  local file=$1 parts=$2 last=0
+  shift 2
+  [[ ! -f "$OUTCOME_DIRECTORY/$file" ]] || read -r last < "$OUTCOME_DIRECTORY/$file"
+  [[ "$last" =~ ^[0-9]{1,3}$ ]] || last=0
+  part=$((10#$last % parts + 1))
+  if ((parts == 1)); then rst "$@" check --read-data; else rst "$@" check --read-data-subset="$part/$parts"; fi || return
+  put "$file" "$part"
+}
+# restic makes 256 parts at most.
+parts_from() { # the value's name, the value
+  [[ "$2" =~ ^[1-9][0-9]{0,2}$ ]] && (($2 <= 256)) || { say "$1=$2: a number of parts, 1 to 256"; return 1; }
+}
+
+# The database's repository whole, which pgBackRest offers no share of, then the files'. Each is read whatever the other
+# says, and the reason names each one that is damaged. In a folder the files' data is read whole: a disk is only time. A
+# bucket's is read over the line, and some providers bill it: a quarter a week.
 verify() {
-  pgbr verify
-  rst check
-  say "both repositories read back whole"
+  local parts=${BACKUP_READ_PARTS:-} said status=0 part=0
+  [[ -n "$parts" ]] || case "${RESTIC_REPOSITORY:-}" in /*) parts=1 ;; *) parts=4 ;; esac
+  parts_from BACKUP_READ_PARTS "$parts" || return 1
+  put verify-tried.ok "$(date +%s)"
+  # Its verdict is what it prints: it exits 0 on a damaged repository.
+  said=$(pgbr --log-level-console=warn --output=text --verbose verify) || status=$?
+  printf '%s\n' "$said"
+  if ((status != 0)); then
+    because="the database's repository could not be read back (pgbackrest exited $status)"
+  elif ! grep -qx 'status: ok' <<<"$said"; then
+    because="the database's repository is damaged (pgbackrest verify, in the log, names what)"
+  fi
+  stale_locks && read_share verify-part "$parts" \
+    || because+="${because:+; }the files' repository is damaged or could not be read (restic, in the log, says which)"
+  [[ -z "$because" ]] || { say "$because"; return 1; }
+  if ((parts == 1)); then say "the database's repository read back whole, the files' whole"
+  else say "the database's repository read back whole, part $part of $parts of the files': the whole every $parts read-backs"; fi
+}
+
+# The off-site copy read back, which nothing else does before the day a computer is lost. A share a day: a shop's line and
+# the steps' lock, which an update's own backup waits for, are held for minutes, and the whole is read in 28 days it runs.
+# Without a lock: the computer's key could never remove the one it would leave, and each copy after it would be refused.
+offsite_check() {
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off (compose.backup-offsite.yaml is not in this installation)"; return 0; }
+  local parts=${BACKUP_OFFSITE_READ_PARTS:-28} part=0
+  parts_from BACKUP_OFFSITE_READ_PARTS "$parts" || return 1
+  put offsite-check-tried.ok "$(date +%s)"
+  read_share offsite-check-part "$parts" -r "$OFFSITE_REPOSITORY" --no-lock \
+    || { because="the off-site copy is damaged or could not be read (restic, in the log, says which)"; say "$because"; return 1; }
+  say "part $part of $parts of the off-site copy read back: the whole every $parts read-backs"
+}
+
+# Past archive-push-queue-max pgBackRest drops every change waiting and answers PostgreSQL that each is archived, so the
+# deep health turns green over a hole that no restore to the latest crosses. Neither tool tells it, so the archive's own
+# list is read: within a timeline each segment follows the one before, and the last PostgreSQL was told is archived is
+# there. A new hole is told once, as an outcome of its own (archive-hole, which stays for a shop's twes tick to read) and
+# on the base backups' line of a server's monitor; while no base backup is past the last hole one is taken, so that every
+# moment after it restores.
+archive_check() {
+  wait_for_database
+  local last listing segments id segment at before='' before_id='' before_at=0
+  local -a holes=()
+  last=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -tAc 'SELECT last_archived_wal FROM pg_stat_archiver')
+  # A timeline's history or a backup's label may be the last one archived: no segment to look for.
+  [[ "$last" =~ ^[0-9A-F]{24}$ ]] || last=''
+  listing=$(pgbr --log-level-console=warn --output=json --recurse repo-ls "archive/$STANZA")
+  segments=$(tr '}' '\n' <<<"$listing" \
+    | sed -nE 's#.*"([0-9]+-[0-9]+)/[0-9A-F]{16}/([0-9A-F]{24})-[^"]*":.*"time":([0-9]+).*#\1 \2 \3#p' | LC_ALL=C sort -k1,1V -k2,2)
+  if [[ -z "$segments" ]]; then
+    [[ -n "$last" ]] || { say "nothing archived yet"; return 0; }
+    # A folder whose drive is away lists as empty: no hole, and no backup to start there.
+    because="the archive lists no segment though PostgreSQL archived up to $last: is the repository there?"
+    say "$because"
+    return 1
+  fi
+  while read -r id segment at; do
+    # 256 segments of 16 MB a log file, as initdb makes the server.
+    if [[ "$id ${segment:0:8}" == "$before_id ${before:0:8}" ]] \
+      && ((16#${segment:8:8} * 256 + 16#${segment:16:8} > 16#${before:8:8} * 256 + 16#${before:16:8} + 1)); then
+      holes+=("$id $before $before_at $at")
+    fi
+    before_id=$id before=$segment before_at=$at
+  done <<<"$segments"
+  [[ -z "$last" || ! "$last" > "$before" ]] || holes+=("$before_id $before $before_at $(date +%s)")
+  if ((${#holes[@]} == 0)); then
+    put archive-holes-told ''
+    [[ ! -f "$OUTCOME_DIRECTORY/archive-hole" ]] || put archive-hole "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok the archive holds every change again"
+    say "the archive holds every change, up to $before"
+    return 0
+  fi
+
+  local hole from to reason='' known='' new=0 info newest=''
+  [[ ! -f "$OUTCOME_DIRECTORY/archive-holes-told" ]] || known=$(< "$OUTCOME_DIRECTORY/archive-holes-told")
+  for hole in "${holes[@]}"; do
+    read -r id segment from to <<<"$hole"
+    reason="the archive misses the changes written between $(date -u -d "@$from" '+%Y-%m-%d %H:%M') and $(date -u -d "@$to" '+%Y-%m-%d %H:%M') UTC"
+    say "$reason (after segment $segment)"
+    grep -qxF -e "$id $segment" <<<"$known" || new=$((new + 1))
+  done
+  if ((new > 0)); then
+    ((new == 1)) || reason+=", and $((new - 1)) more hole(s) before it (the log names each)"
+    reason+=": no restore reaches a moment between them; a base backup taken at once brings back the later ones"
+    put archive-hole "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
+    beat Base false "$reason"
+    put archive-holes-told "$(printf '%s\n' "${holes[@]}" | cut -d' ' -f1,2)"
+  fi
+  info=$(pgbr --log-level-console=warn --output=json info)
+  while [[ "$info" =~ \"archive\":\{\"start\":\"([0-9A-F]{24})\" ]]; do newest=${BASH_REMATCH[1]}; info=${info#*"${BASH_REMATCH[0]}"}; done
+  # The last hole's place, in the archive the server writes now: an older archive's is behind every backup of this one.
+  if [[ "$id" == "$before_id" && ! "$newest" > "$segment" ]]; then
+    pgbr --type=incr --annotation=reason=archive-hole backup
+    say "a base backup taken past the hole: every later moment restores"
+  fi
 }
 
 # The month's restore check, what verify cannot prove: that the backups give a database back. The latest is restored
@@ -289,8 +417,18 @@ check_down() {
   rm -f "$OUTCOME_DIRECTORY/restore-check.serving" "$OUTCOME_DIRECTORY/restore-check.served"
 }
 
+# One heartbeat to the monitor, when there is one: a line of the public status page, whether it went well, and why not.
+beat() { # endpoint success reason
+  [[ -n "${MONITOR_URL:-}" ]] || return 0
+  curl -fsS --max-time 15 -o /dev/null -X POST -H "Authorization: Bearer ${MONITOR_HEARTBEAT_TOKEN:?set MONITOR_HEARTBEAT_TOKEN with MONITOR_URL}" \
+    --data-urlencode "success=$2" --data-urlencode "error=$3" -G \
+    "$MONITOR_URL/api/v1/endpoints/Sauvegardes_$1/external" \
+    || say "the monitor did not take the $1 heartbeat"
+}
+
 # The step's heartbeat, whichever way it ended: sent from the exit trap, so the step runs under `set -e` unchanged and
-# a failure is reported with the status it exited on.
+# a failure is reported with the status it exited on, or in the step's own words when it left some in `because`.
+because=''
 heartbeat() { # endpoint step [status, when the trap ran something after the step]
   local status=${3:-$?} endpoint=$1 success=true reason=''
   # Stopped with the service (run's stop_steps): written down as stopped, which due runs again and twes tick reads as no
@@ -298,34 +436,32 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
   # past its interval still alerts when no later run succeeds.
   if [[ -n "${stopped_with_service:-}" ]]; then
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) stopped with the service" || say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"
+    # Stopped is not tried: a step run once a day after a failure (once_a_day) runs again at the next run too.
+    [[ ! -f "$OUTCOME_DIRECTORY/$2-tried.ok" ]] || put "$2-tried.ok" 0
     say "$2 stopped with the service: the schedule runs it again"
     exit "$status"
   fi
-  ((status == 0)) || { success=false; reason="$2 exited $status"; }
+  ((status == 0)) || { success=false; reason="${because:-$2 exited $status}"; }
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok" && put "$2.ok" "$(date +%s)"
   else
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
   fi; then :; else say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"; fi
-  # A step a server never schedules (endpoint -) has no line on the monitor to tell.
-  if [[ -n "${MONITOR_URL:-}" && "$endpoint" != - ]]; then
-    curl -fsS --max-time 15 -o /dev/null -X POST -H "Authorization: Bearer ${MONITOR_HEARTBEAT_TOKEN:?set MONITOR_HEARTBEAT_TOKEN with MONITOR_URL}" \
-      --data-urlencode "success=$success" --data-urlencode "error=$reason" -G \
-      "$MONITOR_URL/api/v1/endpoints/Sauvegardes_$endpoint/external" \
-      || say "the monitor did not take the $endpoint heartbeat"
-  fi
+  # A step with no line on the monitor (endpoint -) tells it nothing.
+  [[ "$endpoint" == - ]] || beat "$endpoint" "$success" "$reason"
   exit "$status"
 }
 
 # How long ago a step last succeeded, in seconds; never is longer than any period. A success dated after now was written
 # by a clock that ran ahead and has been set right since: read as never, or every step would wait for the clock to
 # catch up with it, weeks without a backup.
+NEVER=999999999
 since() {
   local t='' now
   [[ -f "$OUTCOME_DIRECTORY/$1.ok" ]] && read -r t < "$OUTCOME_DIRECTORY/$1.ok"
   now=$(date +%s)
-  [[ "$t" =~ ^[0-9]+$ ]] && ((t <= now)) || { echo 999999999; return 0; }
+  [[ "$t" =~ ^[0-9]+$ ]] && ((t <= now)) || { echo "$NEVER"; return 0; }
   echo $((now - t))
 }
 
@@ -334,7 +470,7 @@ since() {
 lateness() {
   # The off-site copy's period: what a lost computer loses (docs/START.md § 16). Fifty minutes, since the schedule runs
   # every half hour and an hour's period read a second early would wait the next half hour.
-  local day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} full diff check tried
+  local day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} full diff archive offsite
   [[ "$every" =~ ^[0-9]+$ ]] || { say "OFFSITE_EVERY=$every: a number of seconds" >&2; return 1; }
   full=$(since full) diff=$(since diff)
   if ((full >= week)); then
@@ -342,12 +478,26 @@ lateness() {
   elif ((full >= day && diff >= day)); then
     echo "diff $(((full < diff ? full : diff) - day))"
   fi
+  # Hourly: the sooner a hole is found, the fewer moments are lost in it.
+  archive=$(since archive-check)
+  ((archive < 3000)) || echo "archive-check $((archive - 3000))"
   (($(since copy) < day)) || echo "copy $(($(since copy) - day))"
-  if [[ -n "${OFFSITE_REPOSITORY:-}" ]] && (($(since offsite) >= every)); then echo "offsite $(($(since offsite) - every))"; fi
-  (($(since verify) < week)) || echo "verify $(($(since verify) - week))"
-  # Keyed on the last try as well as the last success: a check that fails runs again the next day, not every half hour.
-  check=$(since restore-check) tried=$(since restore-check-tried)
-  if ((check >= month && tried >= day)); then echo "restore-check $(((check - month < tried - day ? check - month : tried - day)))"; fi
+  if [[ -n "${OFFSITE_REPOSITORY:-}" ]]; then
+    offsite=$(since offsite)
+    ((offsite < every)) || echo "offsite $((offsite - every))"
+    # Nothing to read back before a first copy.
+    ((offsite == NEVER)) || once_a_day offsite-check "$day" "$day"
+  fi
+  once_a_day verify "$week" "$day"
+  once_a_day restore-check "$month" "$day"
+}
+
+# A step that reads much, late past its period: keyed on its last try as well as its last success, as one that failed
+# runs again the next day, not every half hour.
+once_a_day() { # step period day
+  local succeeded tried
+  succeeded=$(since "$1") tried=$(since "$1-tried")
+  if ((succeeded >= $2 && tried >= $3)); then echo "$1 $((succeeded - $2 < tried - $3 ? succeeded - $2 : tried - $3))"; fi
 }
 
 # Each step in its own process, as the schedule runs it, so it writes its outcome and takes the lock itself. A failed
@@ -400,7 +550,7 @@ due_step() {
 # interrupted one sent.
 limit_of() {
   case "$1" in
-    offsite) echo "BACKUP_OFFSITE_LIMIT ${BACKUP_OFFSITE_LIMIT:-43200}" ;;
+    offsite|offsite-check) echo "BACKUP_OFFSITE_LIMIT ${BACKUP_OFFSITE_LIMIT:-43200}" ;;
     *) echo "BACKUP_STEP_LIMIT ${BACKUP_STEP_LIMIT:-14400}" ;;
   esac
 }
@@ -482,7 +632,7 @@ main() {
     # Every step bounded, the lock's wait included; once bounded, the step itself, which a stop sent at its limit ends as
     # a failure: left to bash, the exit trap would read the status 0 and write the step down, and tell the monitor, as
     # done, and the schedule would not run it again for a day.
-    full|diff|copy|verify|restore-check|offsite|before-update)
+    full|diff|copy|verify|archive-check|restore-check|offsite|offsite-check|before-update)
       # The service's stop (SIGINT, stop_steps) ends it as stopped, not failed. Once ending, a second signal is ignored:
       # it would cut the exit trap short, its outcome half written.
       if [[ -n "${TWES_BACKUP_BOUNDED:-}" ]]; then
@@ -496,8 +646,12 @@ main() {
     verify) hold; trap 'heartbeat Relecture verify' EXIT; verify ;;
     # Its server stopped first, whichever way it ended; the heartbeat then reads the check's own status.
     restore-check) hold; trap 'ended=$?; check_down; heartbeat - restore-check "$ended"' EXIT; restore_check ;;
-    # Off, the step never ran: a monitor that never expects it hears nothing.
-    offsite) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat Hors_site offsite' EXIT; offsite ;;
+    # A hole it finds is told by itself (beat); what keeps it from looking, a database or a bucket that does not answer,
+    # the deep health and the night's steps tell already.
+    archive-check) hold; trap 'heartbeat - archive-check' EXIT; archive_check ;;
+    # Off, neither ever ran: nothing is written down of it.
+    offsite) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat - offsite' EXIT; offsite ;;
+    offsite-check) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat - offsite-check' EXIT; offsite_check ;;
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
     due) due ;;
@@ -520,7 +674,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|restore-check|served|offsite|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

@@ -204,7 +204,7 @@ the previous code must still run on the newer schema (expand/contract makes that
 
 Before any risky release, note a restore point: the time, from the database's clock
 (`docker compose … exec postgres psql -U twes -d twes -tAc 'SELECT now()'`). Point-in-time recovery reaches any moment of
-the last 14 days.
+the last 14 days outside a hole in the archive (« A hole in the archive » below).
 
 ## Restore
 
@@ -268,6 +268,11 @@ Then read which it was:
   service`, the computer switched off before it ends each time (leave it on through one night); no line at all, it never
   started (the logs' `due` lines, and `… exec backup twes-backup late`, which prints what the schedule reads). Once a
   day per step while it lasts; untried on a shop's computer.
+- **A lock left by a power cut.** A step's log says « repository is already locked »: the computer lost power, Windows
+  ended WSL, or the service was killed while restic wrote. Nothing to do: `copy`, `verify` and an update's own backup
+  first remove the locks of processes that no longer run, and one they cannot tell once it is half an hour old, so a
+  later half-hourly run goes through. Up to v2026.10.30.1 nothing removed it: `… exec backup flock /tmp/twes-backup.lock
+  twes-secrets restic unlock`, then `… exec backup twes-backup due`.
 - **The schedule itself died.** The age keeps growing with nothing running: `… ps backup` (restarting, or exited), then
   `… up -d backup` through `bash scripts/onprem/twes start`, and the logs' last lines for why.
 - **The two clocks disagree.** `date -u` on the computer and `… exec -T backup date -u` minutes apart (Docker Desktop's
@@ -284,6 +289,9 @@ naming a table or index: the backups themselves are in doubt; take a full backup
 run the check again, and if it still fails, keep the folder as it is and call the developer before anything is
 removed. It tries again by itself the next day. Untried on a real shop.
 
+**« Sauvegarde en retard : archive-check ».** The hourly look for a hole in the archive fails, or never ran: its line in
+`twes status` says why (« the archive lists no segment »: the backups' drive is away, which has a mail of its own).
+
 **« Sauvegarde en échec : restore-check-data ».** The application's data checks found something on the month's restored
 copy (`twes status` names the count): the backup holds what the live installation would hold, so read the same checks
 on the live database (`… exec api bin/console app:data:check --quietly`) and follow what each names; a check found on
@@ -291,6 +299,43 @@ the copy and not live is something since put right, or the backup's, which the d
 tick » or « no twes tick checked the copy's data within N s » is never mailed: the computer slept through the wait,
 and next month's check tries again. Untried on a real shop; the restore drill (`make backup-drill DRILL=local`) plays
 tick's part.
+
+## A read-back found damage
+
+« Sauvegarde en échec : verify » or « : offsite-check » on a shop, `Relecture` on a server. Read `… logs backup` first: a
+bucket or a drive out of reach also fails the read-back (« could not be read »), and is no damage. Steps 2 and 3 were
+tried on a repository damaged on purpose, in a container of the backup image; nothing here on a real shop or server. `R`
+stands for `… exec backup flock /tmp/twes-backup.lock twes-secrets`, which waits for a step under way.
+
+1. Remove nothing, and look at the disk: a damaged file on a drive announces others. A shop's drive that damages files is
+   replaced (`BACKUP_DIRECTORY` naming a new folder, `BACKUP_FOLDER_ID=` left blank, `twes start`), the old one kept aside.
+2. « the database's repository is damaged »: the log's `status: invalid` line names the backup, and the counts under each
+   (`missing`, `checksum invalid`, `size invalid`) say whether it is a backup or the archive. Take a full backup now,
+   `… exec backup twes-backup full`: every moment from it on restores whatever is damaged before it. The read-back stays
+   red until the damaged part leaves the 14 days; a restore to an earlier moment avoids the backup named (another `--set`).
+3. « the files' repository is damaged »: the log prints `restic repair packs <ids>`. The files themselves are still in the
+   application, so the repository is mended from them: `R restic repair packs <ids>`, `R restic repair index`, then
+   `… exec backup twes-backup copy` twice. The first names each file it stores again and exits 3; the second must end
+   `dump and files copied`. `R restic check` then finds nothing; when it still names a file, only an older copy lost it
+   for good, and `R restic repair snapshots --forget` drops that file from it.
+4. « the off-site copy is damaged »: the computer's key cannot mend it. Run « Prune a shop's off-site copy » below, whose
+   check says what is missing. If damage stays, give the shop a new prefix (`BACKUP_S3_PREFIX=` in its values, then `twes
+   start`): the next copy sends the whole folder anew, and the old prefix is emptied by hand 14 days later. Untried.
+5. `… exec backup twes-backup verify` (or `offsite-check`) reads the same part again, and must end `read back`.
+
+## A hole in the archive
+
+« Sauvegarde en échec : archive-hole » on a shop, `Base` red on a server with « the archive misses the changes written
+between … ». The bucket was out of reach, or the shop's backups' drive away, until 4 GiB of changes waited; pgBackRest then
+dropped them so that the disk does not fill (`archive-push-queue-max`). Tried in a container of the backup image.
+
+- Nothing is lost in the application. What can no longer be made is a restore to a moment between the two times named, or
+  to the latest from a base backup older than them.
+- The step took a base backup at once: check it, `… exec backup twes-secrets gosu postgres pgbackrest --stanza=twes
+  info`, whose last backup must start after the second time. While none does, the step tries again every hour.
+- Find why the archive was out of reach (`… logs postgres`, the lines naming `archive-push`): a bucket's key, its line, a
+  drive unplugged. The deep health's archive line is red while it lasts, and turns green at the drop itself.
+- It is told once. The hole leaves by itself with the 14 days, which `archive-hole` then says in `twes status`.
 
 ## Restore a shop
 
@@ -317,8 +362,8 @@ checkout:
    If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:
    run the line again on an older `--set` first; only when every set holds one, add `--checksum-page-error=n`, which
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
-5. `… run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / < /dev/null`: the
-   stored files as they were then.
+5. `… run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null`: the
+   stored files as they were then, whatever lock a power cut left on them.
 6. `rm -f <the values' folder>/state/hold`: the hold ended by its file's name, since the release gone back to may predate
    `twes hold off`.
 7. `bash scripts/onprem/twes start`: the release started again. Its migrate service waits until the restored database
@@ -346,13 +391,13 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    in the middle of steps 5 to 7 and write a new folder id), `… deploy.sh --compose ~/.twes-in/install.env stop`, then empty the backups' folder (it holds the empty database's
    first backup), and leave `BACKUP_FOLDER_ID=` blank again in the values.
 5. The folder from the bucket: `… run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=<host|path, as
-   BACKUP_S3_URI_STYLE> -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target /' < /dev/null`.
+   BACKUP_S3_URI_STYLE> -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' < /dev/null`.
 6. The database to the latest the folder holds: `… run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes
    --spool-path=/tmp --type=default --delta restore < /dev/null`.
    If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:
    run the line again on an older `--set` first; only when every set holds one, add `--checksum-page-error=n`, which
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
-7. The files: `… run --rm --no-deps restore restic restore latest --host twes --include /files --target / < /dev/null`.
+7. The files: `… run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null`.
 8. `bash scripts/onprem/twes hold off`, then `bash scripts/onprem/twes start`: the folder is named again from its own
    `twes-in-backups.id`, the release started once the day's changes are replayed, which the migrate service waits for
    and says (`… logs -f migrate`).
@@ -372,7 +417,9 @@ when the bucket's size says so, from a machine of your own:
    `RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>`, and the prune key as `OFFSITE_PRUNE_KEY` and `OFFSITE_PRUNE_SECRET`.
 2. `docker run --rm --env-file prune.env --entrypoint twes-backup <the shop's TWES_DATABASE_IMAGE> prune-offsite < /dev/null`,
    the image as the shop's `~/.twes-in/releases/<commit>.env` names it. It removes the stale locks the computer's copies
-   could not, keeps 14 days and prunes the rest, and ends with `off site: kept 14d, the rest pruned`. It refuses to run
+   could not, keeps 14 days, prunes the rest, checks that nothing the copies need is missing, and ends with `off site:
+   kept 14d, the rest pruned`. « pruned, but the off-site copy is damaged »: « A read-back found damage » above, and keep
+   `prune.env` until it is mended. What the packs hold is read by the shop's own `offsite-check`. It refuses to run
    without the prune key, or with the computer's own.
 3. Delete `prune.env`.
 
@@ -458,8 +505,9 @@ with which disk. The same request goes through once room is made.
 
 1. `df -h` and `docker system df` on the machine.
 2. Logs cannot be it for long: every service rotates at 10 MB × 5 (`compose-log-rotation.sh` holds it).
-3. The WAL spool: if the bucket is unreachable, pgBackRest queues up to 4 GiB in `pgbackrest-spool`, then drops the
-   oldest and the point-in-time window gets a hole (the archive line of the deep health is red). Fix the bucket first.
+3. The changes waiting to be archived: while the bucket is unreachable they stay in the database's own volume
+   (`pg_wal`), the archive line of the deep health red. Past 4 GiB pgBackRest drops them all and that line turns green, the
+   point-in-time window left with a hole (« A hole in the archive » above). Fix the bucket first.
 4. Old images: `docker image prune -a` removes images no container uses; the previous release's are pulled back by a
    rollback anyway.
 5. Still full: grow the disk at the provider. Do not delete volumes.

@@ -747,11 +747,19 @@ on (§ 16). Without a destination the layer archives nowhere, so every command b
 - The `backup` service takes the base backups the WAL replays from (full on Sunday, differential the other nights, at
   01:00 UTC), and at 01:30 the night's `pg_dump` and the files volume (logos, issued PDFs, attachments) through restic,
   encrypted, into the same bucket under its own prefix, in one snapshot holding every file the dump names (a file
-  removed between the dump and the files has both taken again). Whatever is older than 14 days is removed by each tool. Once a
-  week both read their repository back whole. Its schedule is `infra/postgres/backup/crontab`; every step is
-  `twes-backup <step>` (`run`, `init`, `full`, `diff`, `copy`, `verify`, and a shop's monthly `restore-check`, § 16; `due`
-  runs those past their period, `late` names them), which runs by hand the same way:
-  `docker compose exec backup twes-backup full`.
+  removed between the dump and the files has both taken again). Whatever is older than 14 days is removed by each tool.
+  Its schedule is `infra/postgres/backup/crontab`; every step is `twes-backup <step>` (`run`, `init`, `full`, `diff`,
+  `copy`, `verify`, `archive-check`, and a shop's `restore-check`, `offsite` and `offsite-check`, § 16; `due` runs those
+  past their period, `late` names them), which runs by hand the same way: `docker compose exec backup twes-backup full`.
+- Once a week `verify` reads the backups back, every stored byte against its checksum: the database's repository whole
+  (pgBackRest offers no share of it), and of the files' one part in four, the next one each week, so all of it every four
+  weeks. What a week downloads is then the database's repository and a quarter of the files'. `BACKUP_READ_PARTS` in the
+  values says how many parts instead, from 1 (whole, each week) to 256. A folder, a shop's, is read whole each week: a disk
+  costs only time. A read-back that fails is tried again the next day where steps run when due, the next week on a server.
+- Every hour `archive-check` reads the list of what is archived and looks for a hole. When the bucket is out of reach for
+  long, pgBackRest drops the changes waiting past 4 GiB (`archive-push-queue-max`) so that the disk does not fill, and
+  tells PostgreSQL they are archived: nothing else shows it. A hole is told once, and a base backup is taken at once, so
+  only the moments inside it are lost to a restore.
 - A deployment storing files in a bucket (`FILES_STORAGE=s3`) has an empty files volume: its files rest on that
   bucket's own versioning and replication, which its provider configures. `deploy.sh` refuses `FILES_STORAGE=s3` until
   the bucket's key, `FILES_S3_SECRET_KEY`, is mounted as a compose secret like every other secret; today files stay on
@@ -781,7 +789,8 @@ B="docker compose -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f
 $B run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp \
   --type=time "--target=2026-10-12 08:25:00+00" --target-action=promote restore < /dev/null
   # without --type, --target and --target-action: the latest that reached the bucket
-$B run --rm --no-deps restore restic restore latest --host twes --include /files --target / < /dev/null
+$B run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null
+  # --no-lock: a power cut in the middle of a copy leaves a lock, which would refuse the restore; nothing else runs here
   # each run reads no input: pasted as one block, it would take the lines after it as its own
 $B up -d --build --wait
 ```
@@ -1141,13 +1150,15 @@ progress (`deploy.sh --release` pulls without `-q`, on stderr).
 
 **Backups.** The computer is off at night, so its backups run when due: every half hour the schedule runs each step whose
 last success is older than its period (a full backup weekly, a differential daily, the dump and the files daily, a
-read-back weekly, the off-site copy hourly, and monthly a restore check: the latest backup restored into a folder of
+read-back of both repositories whole weekly, a look for a hole in the archive hourly (§ 13), the off-site copy hourly and
+one part in 28 of it read back daily, and monthly a restore check: the latest backup restored into a folder of
 its own beside the server, never over it, started with archiving off, every table and index checked by `pg_amcheck`
 and every row read; once those pass, the copy is served on the compose network (port 5499, never published) for at most `RESTORE_CHECK_SERVE_FOR` seconds (2,400 by default, two of `twes tick`'s quarter hours and its own run), the steps' lock released meanwhile, and `twes tick` runs the application's data checks that hold on a copy against it (`app:data:check --restored-copy`: all but `files.stored`, which reads the live volume's bytes, and `submissions.stuck`, which reads a request the copy froze half done against today's clock) and tells the restore check what they found (`twes-backup served`), kept as the outcome `restore-check-data` and mailed when something is found, never when no tick came in time; then the copy is removed; it needs a quarter more free room than the database's size and says so when it
 lacks it, and one that failed runs again the next day), the outcomes kept in a volume of their own. Every step ends within its
 time, the wait for another step included (`BACKUP_STEP_LIMIT`, 14,400 s by default; `BACKUP_OFFSITE_LIMIT`, 43,200 s,
-as the first off-site copy sends the whole folder): a step past it is stopped and fails, which `twes tick` mails, and
-the schedule tries it again at its next half hour. While a step runs, the schedule says every five minutes that it is
+for the off-site copy and its read-back, as the first copy sends the whole folder): a step past it is stopped and fails, which `twes tick` mails, and
+the schedule tries it again at its next half hour, or the next day for the steps that read much (`verify`,
+`offsite-check`, `restore-check`). While a step runs, the schedule says every five minutes that it is
 alive. `twes tick` alerts when the schedule stays silent for an hour and a half of the time the computer is awake: the
 time it slept or was off is never counted, and every check timed from a start waits as long after a waking. It also
 mails a step late past its period (`twes-backup late`) once the time the computer was on while it was late, the schedule
@@ -1185,6 +1196,12 @@ hide the copies already made.
 **Alerts.** A failed or rolled-back update, a failing deep health that starting the installation again did not mend, a failed backup step and a backup schedule gone quiet
 are mailed through the shop's own account to `ALERT_EMAIL`, so a mail leaves while the application is down, and told
 to the platform's operators in the application (`app:installation:tell`), held under `~/.twes-in/state/` until it
+**The off-site copy is read back** by the computer itself, a part a day (`offsite-check`): what the bucket holds is
+listed whole, and one part in 28 downloaded and checked, the next part each time, so every byte is read in 28 days the
+computer is on. For 20 GB copied that is some 700 MB a day, twelve minutes at 1 MB/s, during which an update's own backup
+waits; read whole in one go it would hold the shop's line for hours. `BACKUP_OFFSITE_READ_PARTS` in the values says how
+many parts instead. A damaged part is mailed (« Sauvegarde en échec : offsite-check »), again each day until it is mended.
+
 answers. A mail that does not leave (no internet that minute, a password revoked) is kept under `state/pending-mails`
 and sent by the next `tick`; `twes status` counts what waits. A release out is told to the owners only.
 

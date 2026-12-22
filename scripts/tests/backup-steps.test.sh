@@ -23,11 +23,29 @@ cat > "$TMPDIR/bin/pgbackrest" <<'EOF'
 #!/usr/bin/env bash
 echo "pgbackrest $*" >> "$TMPDIR/calls"
 [[ " $* " == *" info "* ]] && printf '%s\n' "${INFO_JSON:-[]}"
+# verify's verdict is what it prints: 2.60.1 exits 0 on a damaged repository (observed), so VERIFY_SAYS is all it says.
+[[ " $* " == *" verify "* ]] && printf 'stanza: twes\nstatus: %s\n  archiveId: 18-1, total WAL checked: 2, total valid WAL: 1\n' "${VERIFY_SAYS:-ok}"
+# The archive as repo-ls lists it: ARCHIVE holds `<archive id>/<segment>@<time>` words, each with its .backup beside it.
+if [[ " $* " == *" repo-ls "* ]]; then
+  printf '{".":{"type":"path"}'
+  for wal in ${ARCHIVE:-}; do
+    id=${wal%%/*} at=${wal##*@}; wal=${wal#*/}; wal=${wal%@*}
+    printf ',"%s/%s/%s-5294de2c04365273bb01d4b2a420700fa6aef920.zst":{"type":"file","size":624,"time":%s}' "$id" "${wal:0:16}" "$wal" "$at"
+    printf ',"%s/%s/%s.00000028.backup":{"type":"file","size":400,"time":%s}' "$id" "${wal:0:16}" "$wal" "$at"
+  done
+  printf '}\n'
+fi
 exit "${PGBR_STATUS:-0}"
 EOF
 cat > "$TMPDIR/bin/restic" <<'EOF'
 #!/usr/bin/env bash
 echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_ACCESS_KEY:-}}" >> "$TMPDIR/calls"
+# The exclusive lock a power cut left behind (restic.lock): whatever asks for a lock is refused with 11, as 0.18.0 does
+# for one of any age, until unlock removes it.
+[[ " $* " != *" unlock "* ]] || { rm -f "$TMPDIR/restic.lock"; exit 0; }
+[[ ! -e "$TMPDIR/restic.lock" || " $* " == *" --no-lock "* ]] || { echo "repository is already locked exclusively" >&2; exit 11; }
+# check answers CHECK_STATUS alone when it is given.
+[[ " $* " != *" check "* || -z "${CHECK_STATUS:-}" ]] || exit "$CHECK_STATUS"
 # A repository found missing reads back once it has been made.
 [[ " $* " == *" cat config "* ]] && { grep -qE ' init( |$)' "$TMPDIR/calls" && exit 0; exit "${RESTIC_MISSING:-0}"; }
 if [[ " $* " == *" backup "* && " $* " == *" --json "* ]]; then
@@ -85,6 +103,7 @@ echo "psql $*" >> "$TMPDIR/calls"
 if [[ "$*" == *pg_is_in_recovery* ]]; then
   (($(grep -c pg_is_in_recovery "$TMPDIR/calls") <= ${RECOVERING_FOR:-0})) && echo t || echo f
 fi
+[[ "$*" == *pg_stat_archiver* ]] && echo "${LAST_WAL:-}"
 exit 0
 EOF
 cat > "$TMPDIR/bin/pg_amcheck" <<'EOF'
@@ -105,6 +124,19 @@ run() { rm -f "$TMPDIR/calls"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL= OUTCOME
 done_ago() { mkdir -p "$O"; echo "$(( $(date +%s) - $2 * 3600 ))" > "$O/$1.ok"; }
 calls() { [[ -f "$TMPDIR/calls" ]] && tr '\n' '|' < "$TMPDIR/calls"; }
 echo "backup steps"
+
+# A power cut, a killed WSL or an out-of-memory kill leaves restic's exclusive lock behind, and restic refuses every
+# later command that takes one, whatever the lock's age, until `unlock` removes the stale ones. Every step ran into it.
+info='[{"backup":[{"label":"20261019-010001F","type":"full"}],"name":"twes"}]'
+for step in init copy verify before-update; do
+  rm -rf "$O"; : > "$TMPDIR/restic.lock"
+  out=$(STEP=$step run INFO_JSON="$info")
+  check "$step with the lock a power cut left: done all the same" $? 0 "$out" ""
+done
+rm -f "$TMPDIR/restic.lock"
+rm -rf "$O"; out=$(STEP=copy run)
+check "  the stale locks removed before the first step that takes one" $? 0 "$(calls | tr '|' '\n' | grep '^restic' | tr '\n' '|')" "restic -o s3.bucket-lookup=dns unlock|restic -o s3.bucket-lookup=dns backup"
+[[ "$(calls)" != *"--remove-all"* ]]; check "  and never one in use: a restore's own lock stays" $? 0 "$(calls)" ""
 
 out=$(STEP=init run PGBACKREST_REPO1_TYPE=posix PGBACKREST_REPO1_PATH=/backup/pgbackrest)
 check "a shop's folder is made for the database's user before the stanza" $? 0 "$(calls)" "install -d -o postgres -g postgres -m 0750 /backup/pgbackrest|pgbackrest --stanza=twes stanza-create"
@@ -139,7 +171,7 @@ check "the off-site copy is off until switched on, and says so" $? 0 "$out" "off
 out=$(STEP=offsite run OFFSITE_REPOSITORY= MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
 [[ "$(calls)" != *"curl"* ]]; check "nor tells a server's monitor of a step it never runs" $? 0 "$(calls)" ""
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
-check "switched on, it has its own heartbeat" $? 0 "$(calls)" "Sauvegardes_Hors_site/external"
+[[ "$(calls)" != *"curl"* ]]; check "  nor, switched on, of a shop's step no line of it takes: twes tick tells it" $? 0 "$(calls)" ""
 
 rm -rf "$O"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite)
 check "switched on, it copies the whole local folder into the off-site repository" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite backup --tag offsite --host twes /backup|"
@@ -166,8 +198,12 @@ out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/off
 check "with its key: fourteen days kept, the rest pruned" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite forget --host twes --keep-within 14d --prune"
 check "  under the prune key, never the computer's" 0 0 "$(calls)" "--prune key=dev secret=s"
 check "  the stale locks the computer's copies could not remove gone first" 0 0 "$(calls)" "-r s3:https://bucket.test:443/b/offsite unlock key=dev secret=s|restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite forget"
+check "  what is left checked after it, under the same key" 0 0 "$(calls)" "--prune key=dev secret=s|restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite --no-lock check key=dev secret=s|"
+out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s CHECK_STATUS=1)
+check "  a repository the prune left damaged: said" $? 1 "$out" "is damaged"
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s RESTIC_STATUS=1)
 check "  a prune that fails says so" $? 1 "$out" ""
+[[ "$(calls)" != *" check"* ]]; check "  and checks nothing" $? 0 "$(calls)" ""
 [[ "$out" != *"the rest pruned"* ]]; check "  and claims nothing" $? 0 "$out" ""
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite BACKUP_S3_URI_STYLE=path)
 check "addressed by path when the bucket is" $? 0 "$(calls)" "restic -o s3.bucket-lookup=path -r s3:https://bucket.test:443/b/offsite backup"
@@ -232,19 +268,111 @@ check "a server replaying past the wait: the step fails, saying why" $? 1 "$out"
 [[ "$(calls)" != *"--type=full"* ]]; check "  and takes no backup of it" $? 0 "$(calls)" ""
 rm -f "$TMPDIR/bin/sleep"
 
+# The weekly read-back. pgBackRest's verify exits 0 whatever it finds: its verdict is what it prints. restic's check
+# reads no stored data unless told to: a damaged pack of the files' repository passed for months.
+rm -rf "$O"; out=$(STEP=verify run RESTIC_REPOSITORY=/backup/restic)
+check "a healthy read-back is done" $? 0 "$(cat "$O/verify" 2>&1)" " ok"
+check "  pgBackRest asked for its verdict" 0 0 "$(calls)" "--output=text --verbose verify|"
+check "  the files' data read whole from a shop's own folder" 0 0 "$(calls)" " check --read-data|"
+check "  and says what was read" 0 0 "$out" "the database's repository read back whole, the files' whole"
+for says in error '' 'ok, more or less'; do
+  rm -rf "$O"; out=$(STEP=verify run VERIFY_SAYS="${says:-?}")
+  check "a repository pgBackRest finds damaged while exiting 0 (status: ${says:-nothing}): failed" $? 1 "$(cat "$O/verify" 2>&1)" "failed the database's repository is damaged"
+  [[ ! -e "$O/verify.ok" && "$out" != *"read back whole"* ]]; check "  and claims nothing" $? 0 "$out" ""
+  check "  the files' repository read all the same" 0 0 "$(calls)" " check --read-data"
+done
+rm -rf "$O"; out=$(STEP=verify run CHECK_STATUS=1)
+check "a damaged files' repository: failed" $? 1 "$(cat "$O/verify" 2>&1)" "failed the files' repository is damaged"
+# A bucket is read over the line, and paid by some providers: a quarter a week, the whole in four weeks, each success
+# passing to the next part and a failure staying on its own, so damage is told until it is mended.
+B=s3:https://bucket.test:443/b/restic
+rm -rf "$O"; parts=''
+for _ in 1 2 3 4 5; do out=$(STEP=verify run RESTIC_REPOSITORY=$B); parts+=$(calls | grep -oE 'subset=[0-9/]+')' '; done
+[[ "$parts" == "subset=1/4 subset=2/4 subset=3/4 subset=4/4 subset=1/4 " ]]; check "a bucket: a quarter of the files' data a week, the next one each time" $? 0 "$parts" ""
+check "  said as such, never as whole" 0 0 "$out" "part 1 of 4 of the files'"
+out=$(STEP=verify run RESTIC_REPOSITORY=$B CHECK_STATUS=1); out=$(STEP=verify run RESTIC_REPOSITORY=$B)
+check "  a part found damaged is read again, not passed over" $? 0 "$(calls)" "subset=2/4"
+rm -rf "$O"; out=$(STEP=verify run RESTIC_REPOSITORY=/backup/restic BACKUP_READ_PARTS=8)
+check "  how many parts is the values' to say" $? 0 "$(calls)" "subset=1/8"
+for wrong in 0 many 257; do
+  out=$(STEP=verify run BACKUP_READ_PARTS=$wrong); check "  a number of parts restic cannot make ($wrong): refused" $? 1 "$out" "BACKUP_READ_PARTS=$wrong"
+done
+# A damaged repository found is told once a day, never read again every half hour.
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago restore-check 240
+out=$(STEP=due run VERIFY_SAYS=error); out=$(STEP=due run VERIFY_SAYS=error)
+[[ "$(calls)" != *" verify"* ]]; check "a read-back that failed waits a day, rather than every half hour" $? 0 "$(calls)" ""
+done_ago verify-tried 25; out=$(STEP=due run VERIFY_SAYS=error); check "  and runs again the next day" $? 1 "$(calls)" " verify"
+
+# The off-site copy read back: nothing read it but the restore after a computer is lost. A share a day, so that a shop's
+# line and the steps' lock are held minutes; without a lock, as the computer's key could never remove it.
+OFF=s3:https://bucket.test:443/b/offsite
+rm -rf "$O"; out=$(STEP=offsite-check run OFFSITE_REPOSITORY=)
+check "no off-site copy, nothing to read back" $? 0 "$out" "off-site copy off"
+[[ -z "$(calls)" ]]; check "  and touches nothing" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=offsite-check run OFFSITE_REPOSITORY=$OFF)
+check "the off-site copy read back, a share of it, leaving no lock" $? 0 "$(calls)" "-r $OFF --no-lock check --read-data-subset=1/28|"
+out=$(STEP=offsite-check run OFFSITE_REPOSITORY=$OFF); check "  the next share the next time" $? 0 "$(calls)" "subset=2/28"
+out=$(STEP=offsite-check run OFFSITE_REPOSITORY=$OFF BACKUP_OFFSITE_READ_PARTS=5); check "  as many as the values say" $? 0 "$(calls)" "subset=3/5"
+out=$(STEP=offsite-check run OFFSITE_REPOSITORY=$OFF CHECK_STATUS=1)
+check "an off-site copy found damaged: failed, saying which" $? 1 "$(cat "$O/offsite-check" 2>&1)" "failed the off-site copy is damaged"
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago offsite 0; done_ago offsite-check 21; done_ago restore-check 240
+out=$(STEP=due run OFFSITE_REPOSITORY=$OFF); check "a day since the off-site copy was read back: read" $? 0 "$(calls)" "--no-lock check --read-data-subset"
+out=$(STEP=due run OFFSITE_REPOSITORY=$OFF); [[ "$(calls)" != *"--read-data-subset"* ]]; check "  and once a day" $? 0 "$(calls)" ""
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240
+out=$(STEP=due run OFFSITE_REPOSITORY=$OFF RESTIC_STATUS=1); [[ "$(calls)" != *"--read-data-subset"* ]]
+check "an off-site copy never made is not read back" $? 0 "$(calls)" ""
+
+# Past archive-push-queue-max pgBackRest drops the changes waiting and answers PostgreSQL that they are archived
+# (observed on 2.60.1), so the deep health turns green over a hole no restore crosses. Only the archive shows it.
+base() { echo '[{"archive":[{"database":{"id":1},"id":"18-1","max":"0","min":"0"}],"backup":[{"archive":{"start":"000000010000000000000002","stop":"000000010000000000000003"},"label":"20261019-010001F"},{"archive":{"start":"'"$1"'","stop":"'"$1"'"},"label":"20261020-010001D"}],"name":"twes"}]'; }
+whole="18-1/0000000100000000000000FE@1796000000 18-1/0000000100000000000000FF@1796000300 18-1/000000010000000100000000@1796000600 18-1/000000010000000100000001@1796000900"
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 0000000100000000000000FE)")
+check "an archive with every segment: nothing found" $? 0 "$out" "the archive holds every change"
+[[ "$(calls)" != *" backup"* && ! -e "$O/archive-hole" ]]; check "  no backup taken for it, no hole told" $? 0 "$(calls)" ""
+holed="18-1/0000000100000000000000FE@1796000000 18-1/000000010000000100000001@1796000900"
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 0000000100000000000000FE)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+check "segments missing between two others: a hole, told as an outcome of its own" $? 0 "$(cat "$O/archive-hole" 2>&1)" " failed the archive misses the changes written between 2026-11-30 00:53 and 2026-11-30 01:08 UTC"
+check "  a base backup taken at once, so that later moments restore" 0 0 "$(calls)" "pgbackrest --stanza=twes --type=incr --annotation=reason=archive-hole backup"
+check "  a server's monitor told, on the base backups' line" 0 0 "$(calls)" "success=false --data-urlencode error=the archive misses the changes"
+check "  at its endpoint" 0 0 "$(calls)" "Sauvegardes_Base/external"
+[[ "$(calls)" != *"success=true"* ]]; check "  never told green by it: the night's own backup says that" $? 0 "$(calls)" ""
+told=$(cat "$O/archive-hole")
+out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 000000010000000100000001)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+[[ $? -eq 0 && "$(calls)" != *" backup|"* && "$(calls)" != *curl* && "$(cat "$O/archive-hole")" == "$told" ]]
+check "  told once: the next hour, a backup past it made, nothing more" $? 0 "$(calls) $(cat "$O/archive-hole")" ""
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 0000000100000000000000FE)" PGBR_STATUS=0)
+out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 0000000100000000000000FE)")
+check "  while no backup is past it, one is tried again" $? 0 "$(calls)" "--annotation=reason=archive-hole backup"
+out=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 0000000100000000000000FE)")
+check "  once the hole has left the window, its line says so" $? 0 "$(cat "$O/archive-hole")" " ok the archive holds every change again"
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="18-1/0000000100000000000000FE@1796000000" LAST_WAL=000000010000000100000003 INFO_JSON="$(base 0000000100000000000000FE)")
+check "the last segments PostgreSQL was told are archived not there: a hole up to now" $? 0 "$(cat "$O/archive-hole" 2>&1)" " failed the archive misses the changes written between 2026-11-30 00:53 and "
+# A restore starts a timeline from the segment it left, and an upgraded stanza an archive of its own: no hole either.
+rm -rf "$O"; out=$(STEP=archive-check run LAST_WAL=000000010000000000000001 INFO_JSON="$(base 000000020000000000000005)" \
+  ARCHIVE="18-1/000000010000000000000004@1796000000 18-1/000000010000000000000005@1796000300 18-1/000000010000000000000006@1796000600 18-1/000000020000000000000005@1796000900 18-2/000000010000000000000001@1796000900")
+[[ $? -eq 0 && ! -e "$O/archive-hole" ]]; check "a restore's new timeline is no hole" $? 0 "$out" ""
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE= LAST_WAL=000000010000000000000005)
+check "an archive listing nothing though PostgreSQL archived: the repository is not there, failed, no hole claimed" $? 1 "$out" "lists no segment"
+[[ ! -e "$O/archive-hole" && "$(calls)" != *" backup"* ]]; check "  and no backup started into it" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE= LAST_WAL=); check "a server that archived nothing yet: nothing to find" $? 0 "$out" "nothing archived yet"
+rm -rf "$O"; out=$(STEP=archive-check run PGBR_STATUS=5); check "an archive that cannot be listed: failed" $? 5 "$(cat "$O/archive-check" 2>&1)" "failed"
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago archive-check 1
+out=$(STEP=due run); check "an hour since the archive was looked at: looked at" $? 0 "$(calls)" "repo-ls"
+out=$(STEP=due run); [[ "$(calls)" != *"repo-ls"* ]]; check "  and not again within the hour" $? 0 "$(calls)" ""
+
 # due: what a computer switched off at night runs once it is on, each step once its last success is older than its period.
 rm -rf "$O"; before=$(date +%s); out=$(STEP=due run)
 check "nothing done yet: a full backup first" $? 0 "$(calls)" "pgbackrest --stanza=twes --type=full backup"
 ran='' word=''; [[ -f "$O/due" ]] && read -r ran word < "$O/due"; [[ "$ran" =~ ^[0-9]+$ && "$ran" -ge "$before" && "$word" == ran ]]
 check "  and the schedule writes down that it ran, which twes tick reads to know it is alive" $? 0 "$(cat "$O/due" 2>&1)" ""
 check "  then the copy" 0 0 "$(calls)" "pg_dump"
-check "  then both repositories read back" 0 0 "$(calls)" "pgbackrest --stanza=twes verify"
+check "  then both repositories read back" 0 0 "$(calls)" " verify|"
 [[ "$(calls)" != *"--type=diff"* && "$(calls)" != *"offsite"* ]]; check "  and no differential, nor the off-site copy while it is off" $? 0 "$(calls)" ""
 
 rm -rf "$O"; done_ago full 30; done_ago copy 1; done_ago verify 30; done_ago restore-check 1
 out=$(STEP=due run)
 check "a day since the full backup: a differential" $? 0 "$(calls)" "--type=diff backup"
-[[ "$(calls)" != *"--type=full"* && "$(calls)" != *"pg_dump"* && "$(calls)" != *"pgbackrest --stanza=twes verify"* ]]
+[[ "$(calls)" != *"--type=full"* && "$(calls)" != *"pg_dump"* && "$(calls)" != *" verify|"* ]]
 check "  and nothing whose last success is recent" $? 0 "$(calls)" ""
 
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30
@@ -255,14 +383,14 @@ rm -rf "$O"; done_ago full 200; done_ago diff 2; done_ago copy 2; done_ago verif
 out=$(STEP=due run); check "a full backup older than a week: a full one, whatever the differentials" $? 0 "$(calls)" "--type=full backup"
 
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 30; done_ago verify 200
-out=$(STEP=due run); check "a week since the last read-back: read back" $? 0 "$(calls)" "pgbackrest --stanza=twes verify"
+out=$(STEP=due run); check "a week since the last read-back: read back" $? 0 "$(calls)" " verify|"
 
 # A clock that ran ahead wrote its successes on days still to come; set right again, those ages read below zero, and
 # every step would wait for the clock to catch up, weeks without a backup. A success after now is no success to rely on.
 rm -rf "$O"; done_ago full -720; done_ago diff -720; done_ago copy -720; done_ago verify -720
 out=$(STEP=due run); check "successes dated after now (a clock that ran ahead): a full backup" $? 0 "$(calls)" "--type=full backup"
 check "  the copy" 0 0 "$(calls)" "pg_dump"
-check "  and the read-back" 0 0 "$(calls)" "pgbackrest --stanza=twes verify"
+check "  and the read-back" 0 0 "$(calls)" " verify|"
 
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30
 out=$(STEP=due run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite)
@@ -362,13 +490,12 @@ out=$(STEP=due run); check "  and runs again the next day" $? 0 "$(calls)" "--pg
 
 # A shop's twes tick asks late which steps are past their period: each with the seconds since it fell due and its own
 # time limit, read where due reads them. It takes no lock: a tick must never wait behind a twelve-hour off-site copy.
-OFF=s3:https://bucket.test:443/b/offsite
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 30; done_ago verify 200; done_ago restore-check 240
 out=$(STEP=late run); [[ "$out" =~ (^|$'\n')copy\ 3600[0-2]\ 14400($'\n'|$) ]]
 check "late names a step past its period, the seconds since it fell due and its time limit" $? 0 "$out" ""
 [[ "$out" =~ (^|$'\n')verify\ 11520[0-2]\ 14400($'\n'|$) ]]; check "  the week's read-back too" $? 0 "$out" ""
 [[ "$out" != *full* && "$out" != *diff* && "$out" != *restore-check* ]]; check "  and no step within its period" $? 0 "$out" ""
-rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2; done_ago offsite-check 1; done_ago archive-check 0
 out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); [[ "$out" =~ (^|$'\n')offsite\ 420[0-2]\ 43200($'\n'|$) ]]
 check "  the off-site copy switched on, under its own limit" $? 0 "$out" ""
 out=$(STEP=late run); [[ -z "$out" ]]; check "  nothing while it is off and every other step is within its period" $? 0 "$out" ""
@@ -386,7 +513,7 @@ agree() { # the case, then the run's values
   before=$(cd "$O" 2>/dev/null && grep -H . -- *.ok)
   STEP=due run "${@:2}" > /dev/null
   # A step ran when its last success changed (a success dated after now stays as it was when its step does not run).
-  ran=$(cd "$O" && for f in *.ok; do grep -qxF -e "$f:$(< "$f")" <<<"$before" || basename "$f" .ok; done | grep -vx restore-check-tried | sort | tr '\n' ' ')
+  ran=$(cd "$O" && for f in *.ok; do grep -qxF -e "$f:$(< "$f")" <<<"$before" || basename "$f" .ok; done | grep -vE -e "-tried$" | sort | tr '\n' ' ')
   [[ "$named" == "$ran" ]]; check "late and due agree: $1" $? 0 "late: $named; due: $ran" ""
 }
 rm -rf "$O"; agree "a shop never backed up" OFFSITE_REPOSITORY=$OFF
@@ -400,6 +527,10 @@ rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify
 agree "the off-site copy" OFFSITE_REPOSITORY=$OFF
 rm -rf "$O"; done_ago full -720; done_ago diff -720; done_ago copy -720; done_ago verify -720
 agree "successes dated after now"
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 200; done_ago verify-tried 2; done_ago restore-check 240; done_ago archive-check 2
+agree "a read-back that failed two hours ago, and the archive's hour"
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 0; done_ago offsite-check 30
+agree "the off-site copy's read-back" OFFSITE_REPOSITORY=$OFF
 
 out=$(STEP=run run BACKUP_SCHEDULE=due)
 check "a shop's schedule runs due every half hour" $? 0 "$(calls)" "supercronic -passthrough-logs /etc/twes-backup/crontab.due"

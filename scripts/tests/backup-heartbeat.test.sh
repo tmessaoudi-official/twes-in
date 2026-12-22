@@ -12,7 +12,8 @@ mkdir -p "$TMPDIR/bin"
 # call hangs, and says it started by making that file.
 # The wait for a server that takes writes is answered first, as a running primary: what these cases fail is the step.
 for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n%s\nexit "${STEP_STATUS:-0}"\n' \
-  "[[ \" \$* \" != *' backup --json '* ]] || echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'" > "$TMPDIR/bin/$tool"; done
+  "[[ \" \$* \" != *' verify '* ]] || echo \"status: \${VERIFY_SAYS:-ok}\"
+[[ \" \$* \" != *' backup --json '* ]] || echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'" > "$TMPDIR/bin/$tool"; done
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\nexit "${CURL_STATUS:-0}"\n' "$TMPDIR" > "$TMPDIR/bin/curl"
 chmod +x "$TMPDIR/bin/"*
 # Bounded itself: a step that is not bounded must read red here, never hang the suite.
@@ -32,6 +33,9 @@ check "and tells the monitor it failed, and why" 0 0 "$(called)" "success=false 
 
 out=$(STEP=copy run); check "the nightly copy has its own heartbeat" $? 0 "$(called)" "Sauvegardes_Copie/external"
 out=$(STEP=verify run); check "so does the weekly verify" $? 0 "$(called)" "Sauvegardes_Relecture/external"
+# pgBackRest's verify exits 0 on a damaged repository: its verdict is in what it prints.
+out=$(STEP=verify run VERIFY_SAYS=error); check "a damaged repository found by a verify exiting 0: the monitor told it failed, and why" $? 1 "$(called)" "success=false --data-urlencode error=the database's repository is damaged"
+check "  on the read-back's line" 0 0 "$(called)" "Sauvegardes_Relecture/external"
 
 out=$(STEP=full run CURL_STATUS=7); check "a monitor that does not answer never fails the backup" $? 0 "$out" "did not take the Base heartbeat"
 

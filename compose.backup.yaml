@@ -65,6 +65,10 @@ services:
     # release their locks, which restic over the network takes seconds to do.
     init: true
     stop_grace_period: 1m
+    # Its own name, whichever container it runs in: restic writes it in its locks, and knows by it that one left by a
+    # container killed mid-step is a dead process's. Under Docker's, new with each container, that lock would refuse
+    # every copy, and the one an update takes first, for half an hour (twes-backup's stale_locks).
+    hostname: twes-backup
     # The secrets' digest, as compose.prod.yaml says why; the restore takes it through extends.
     labels:
       twes.secrets-digest: "${TWES_SECRETS_DIGEST:-}"
@@ -87,6 +91,10 @@ services:
       # twelve for the off-site copy, whose first one sends the whole folder over the shop's upload.
       BACKUP_STEP_LIMIT: "${BACKUP_STEP_LIMIT:-}"
       BACKUP_OFFSITE_LIMIT: "${BACKUP_OFFSITE_LIMIT:-}"
+      # In how many parts the stored data is read back, one part a time, blank for twes-backup's own: the files'
+      # repository whole each week in a folder, in 4 weeks in a bucket; the off-site copy in 28, a part a day.
+      BACKUP_READ_PARTS: "${BACKUP_READ_PARTS:-}"
+      BACKUP_OFFSITE_READ_PARTS: "${BACKUP_OFFSITE_READ_PARTS:-}"
       TZ: UTC
     volumes:
       - postgres-data:/var/lib/postgresql:ro
@@ -105,6 +113,8 @@ services:
       service: backup
     profiles: [restore]
     restart: "no"
+    # Another name than the backup service's: a lock of this container's, in use, never reads as a dead process's there.
+    hostname: twes-restore
     command: []
     # The server stays down while its data is written.
     depends_on: !reset {}
