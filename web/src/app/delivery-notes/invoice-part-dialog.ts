@@ -13,7 +13,7 @@ import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
+import { QuantityPipe } from '../shared/i18n/format-pipes';
 import { typedText } from '../shared/form/typed-text';
 import { plainDecimal } from '../shared/i18n/format';
 
@@ -42,7 +42,6 @@ export interface InvoicePartData {
 @Component({
   selector: 'app-invoice-part-dialog',
   imports: [
-    AmountPipe,
     DecimalInput,
     FormsModule,
     MatButtonModule,

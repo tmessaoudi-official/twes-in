@@ -13,7 +13,7 @@ import type { FieldError } from '../form/form-builder';
 import { DecimalInput } from '../form/decimal-input';
 import { FormStep } from '../form/form-step';
 import { RefusalFigures } from '../form/refusal-figures';
-import { AmountPipe, QuantityPipe } from '../i18n/format-pipes';
+import { QuantityPipe } from '../i18n/format-pipes';
 import { typedText } from '../form/typed-text';
 import { plainDecimal } from '../i18n/format';
 
@@ -39,7 +39,6 @@ export interface DeliverPartData {
 @Component({
   selector: 'app-deliver-part-dialog',
   imports: [
-    AmountPipe,
     DecimalInput,
     FormsModule,
     MatButtonModule,
