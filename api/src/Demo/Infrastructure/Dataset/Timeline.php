@@ -22,13 +22,20 @@ final class Timeline
     /** @var list<array{at: \DateTimeImmutable, step: \Closure(): void}> */
     private array $steps = [];
 
-    /** @param \Closure(): void $settle run after each step: what keeps a long run's unit of work small */
-    public function __construct(private readonly \DateTimeImmutable $today, private readonly \Closure $settle)
+    private readonly \DateTimeImmutable $today;
+
+    /**
+     * @param \DateTimeImmutable $now    the moment the demo is built, in the company's timezone: no step is dated after it
+     * @param \Closure(): void   $settle run after each step: what keeps a long run's unit of work small
+     */
+    public function __construct(private readonly \DateTimeImmutable $now, private readonly \Closure $settle)
     {
+        $this->today = $now->setTime(0, 0);
     }
 
     /**
-     * Plans a step `$days` from today (negative: in the past), at a working hour of that day.
+     * Plans a step `$days` from today (negative: in the past), at a working hour of that day, or now when
+     * today's has not come yet.
      *
      * @param \Closure(): void $step
      */
@@ -37,7 +44,7 @@ final class Timeline
         if ($days > 0) {
             throw new \LogicException('A demo step cannot happen after today.');
         }
-        $this->steps[] = ['at' => $this->day($days)->setTime(10, 0), 'step' => $step];
+        $this->steps[] = ['at' => min($this->day($days)->setTime(10, 0), $this->now), 'step' => $step];
     }
 
     /** The calendar day `$days` from today, in the company's timezone. */
