@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import type { ExportFormat } from '../shared/list/export-address';
 import { inject, Injectable } from '@angular/core';
 import { InvoicesApi, InvoicesRefused } from './invoices-api';
@@ -46,8 +47,12 @@ export class InvoicesFacade {
   private readonly summarySignal = sessionSignal<InvoiceSummary | null>(null);
   private readonly totalSignal = sessionSignal(0);
   private readonly statusCountsSignal = sessionSignal<InvoiceStatusCounts | null>(null);
+  private readonly contexts = new LatestRequest();
   private readonly pages = new LatestRequest();
   private readonly counts = new LatestRequest();
+  private readonly summaries = new LatestRequest();
+  /** The document open on screen: an answer about another one, a toast's « Annuler » included, leaves it alone. */
+  private readonly document = new OpenSubject();
   private readonly state = requestState(codeOf);
 
   readonly invoices = this.invoicesSignal.asReadonly();
@@ -70,7 +75,12 @@ export class InvoicesFacade {
 
   /** What the list screen needs besides its page: the options that name its drafts' customers. */
   async loadListContext(companyId: string): Promise<void> {
-    await this.read(async () => this.optionsSignal.set(await this.api.options(companyId)));
+    await this.read(() =>
+      this.contexts.take(
+        () => this.api.options(companyId),
+        (options) => this.optionsSignal.set(options),
+      ),
+    );
   }
 
   /**
@@ -78,27 +88,35 @@ export class InvoicesFacade {
    * keystroke and they need not come back in order.
    */
   async loadPage(companyId: string, search: InvoiceSearch): Promise<void> {
-    const current = this.pages.next();
-    await this.read(async () => {
-      const page = await this.api.invoices(companyId, search);
-      if (!current()) return;
-      this.invoicesSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pages.take(
+        () => this.api.invoices(companyId, search),
+        (page) => {
+          this.invoicesSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   /** The chips' counts for the search, the latest search's answer only, as for its page. */
   async loadStatusCounts(companyId: string, search: InvoiceSearch): Promise<void> {
-    const current = this.counts.next();
-    await this.read(async () => {
-      const counts = await this.api.statusCounts(companyId, search);
-      if (current()) this.statusCountsSignal.set(counts);
-    });
+    await this.read(() =>
+      this.counts.take(
+        () => this.api.statusCounts(companyId, search),
+        (counts) => this.statusCountsSignal.set(counts),
+      ),
+    );
   }
 
   async loadSummary(companyId: string): Promise<void> {
     this.summarySignal.set(null);
-    await this.read(async () => this.summarySignal.set(await this.api.summary(companyId)));
+    await this.read(() =>
+      this.summaries.take(
+        () => this.api.summary(companyId),
+        (summary) => this.summarySignal.set(summary),
+      ),
+    );
   }
 
   /** The number a draft would carry if issued now, or null when it cannot be said; never an error on screen. */
@@ -112,14 +130,20 @@ export class InvoicesFacade {
 
   /** What the document screen needs: the form's options, and the document unless it is new. */
   async loadInvoice(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () => {
-      const [options, invoice] = await Promise.all([
-        this.api.options(companyId),
-        id === null ? Promise.resolve(null) : this.api.invoice(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.invoiceSignal.set(invoice);
-    });
+    await this.read(() =>
+      this.document.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            id === null ? Promise.resolve(null) : this.api.invoice(companyId, id),
+          ]),
+        ([options, invoice]) => {
+          this.optionsSignal.set(options);
+          this.invoiceSignal.set(invoice);
+        },
+      ),
+    );
   }
 
   /**
@@ -177,7 +201,7 @@ export class InvoicesFacade {
 
   /** The draft as the API kept it, or null with the reason in `error`. */
   async create(companyId: string, input: InvoiceInput): Promise<InvoiceRow | null> {
-    return this.step(() => this.api.create(companyId, input));
+    return this.step(null, () => this.api.create(companyId, input));
   }
 
   async revise(
@@ -186,7 +210,7 @@ export class InvoicesFacade {
     input: InvoiceInput,
     version: number | null,
   ): Promise<InvoiceRow | null> {
-    return this.step(() => this.api.revise(companyId, id, input, version));
+    return this.step(id, () => this.api.revise(companyId, id, input, version));
   }
 
   /**
@@ -218,16 +242,22 @@ export class InvoicesFacade {
     excessTo?: CreditExcessTo,
     confirmedShort = false,
   ): Promise<InvoiceRow | null> {
-    return this.step(async () => {
+    return this.step(id, async () => {
       // write-steps: the save, whose outcome is kept and told at once, then the issue, whose refusal is the answer.
-      this.invoiceSignal.set(await this.api.revise(companyId, id, input, version));
-      revised();
+      await this.document.act(
+        id,
+        () => this.api.revise(companyId, id, input, version),
+        (invoice) => {
+          this.invoiceSignal.set(invoice);
+          revised();
+        },
+      );
       return this.api.issue(companyId, id, excessTo, confirmedShort);
     });
   }
 
   async cancel(companyId: string, id: string): Promise<InvoiceRow | null> {
-    return this.step(() => this.api.cancel(companyId, id));
+    return this.step(id, () => this.api.cancel(companyId, id));
   }
 
   /**
@@ -235,7 +265,7 @@ export class InvoicesFacade {
    * dialog, which says a refusal under its field.
    */
   async creditNote(companyId: string, id: string, reason: string): Promise<FormAnswer<InvoiceRow>> {
-    return this.inDialog(() => this.api.creditNote(companyId, id, reason));
+    return this.inDialog(id, () => this.api.creditNote(companyId, id, reason));
   }
 
   /**
@@ -247,7 +277,7 @@ export class InvoicesFacade {
     id: string,
     receivedBy: ReceiverChoice | null,
   ): Promise<FormAnswer<InvoiceRow>> {
-    return this.inDialog(() => this.api.correctReceiver(companyId, id, receivedBy));
+    return this.inDialog(id, () => this.api.correctReceiver(companyId, id, receivedBy));
   }
 
   /**
@@ -277,7 +307,7 @@ export class InvoicesFacade {
 
   /** A copy of the document as a new draft, which becomes the document on screen. */
   async duplicate(companyId: string, id: string): Promise<InvoiceRow | null> {
-    return this.step(() => this.api.duplicate(companyId, id));
+    return this.step(id, () => this.api.duplicate(companyId, id));
   }
 
   /**
@@ -381,16 +411,25 @@ export class InvoicesFacade {
     }
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async step(call: () => Promise<InvoiceRow>): Promise<InvoiceRow | null> {
-    return this.state.writeAnswer(async () => {
-      const invoice = await call();
-      this.invoiceSignal.set(invoice);
-      return invoice;
-    });
+  /** A step on the document `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async step(
+    id: string | null,
+    call: () => Promise<InvoiceRow>,
+  ): Promise<InvoiceRow | null> {
+    return this.state.writeAnswer(() => this.shown(id, call));
+  }
+
+  private shown(id: string | null, call: () => Promise<InvoiceRow>): Promise<InvoiceRow> {
+    return this.document.act(
+      id,
+      call,
+      (invoice) => this.invoiceSignal.set(invoice),
+      (invoice) => invoice.id,
+    );
   }
 
   /** A payment step a dialog asked for, kept once the API recorded it, with the invoice then read again. */
@@ -410,12 +449,14 @@ export class InvoicesFacade {
    * A step a dialog asked for, whose answer becomes the document on screen: its refusal handed to the dialog, never
    * kept for the page's form.
    */
-  private async inDialog(call: () => Promise<InvoiceRow>): Promise<FormAnswer<InvoiceRow>> {
-    const answer = await this.state.writeOrRefuse(call, (error) =>
-      error instanceof InvoicesRefused ? error.refusals : [],
+  private async inDialog(
+    id: string,
+    call: () => Promise<InvoiceRow>,
+  ): Promise<FormAnswer<InvoiceRow>> {
+    return this.state.writeOrRefuse(
+      () => this.shown(id, call),
+      (error) => (error instanceof InvoicesRefused ? error.refusals : []),
     );
-    if (answer !== null && 'kept' in answer) this.invoiceSignal.set(answer.kept);
-    return answer;
   }
 
   private async paymentStep(
@@ -429,7 +470,11 @@ export class InvoicesFacade {
   }
 
   private async reloadInvoice(companyId: string, id: string): Promise<void> {
-    this.invoiceSignal.set(await this.api.invoice(companyId, id));
+    await this.document.again(
+      id,
+      () => this.api.invoice(companyId, id),
+      (invoice) => this.invoiceSignal.set(invoice),
+    );
   }
 }
 

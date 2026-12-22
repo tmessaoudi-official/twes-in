@@ -65,6 +65,10 @@
     </app-read-failed>
   }
 
+  @if (statement() === null && busy()) {
+    <p role="status" data-testid="statement-loading">{{ 'list.loading' | translate }}</p>
+  }
+
   @if (statement(); as s) {
     <div class="relative overflow-x-auto">
       <table class="w-full min-w-[40rem] border-collapse text-sm" data-testid="statement-table">

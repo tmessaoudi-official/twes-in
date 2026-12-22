@@ -81,6 +81,7 @@ const account: CustomerStatement = {
 describe('CustomerStatementView', () => {
   const statement = signal<CustomerStatement | null>(account);
   const error = signal<string | null>(null);
+  const busy = signal(false);
   const load = vi.fn();
 
   async function render() {
@@ -109,7 +110,7 @@ describe('CustomerStatementView', () => {
           useValue: {
             statement,
             error,
-            busy: signal(false),
+            busy,
             load,
             pdfUrl: (c: string, k: string, p: { from: string; to: string }) =>
               `/api/companies/${c}/customers/${k}/statement/pdf?from=${p.from}&to=${p.to}`,
@@ -140,6 +141,18 @@ describe('CustomerStatementView', () => {
     load.mockReset();
     statement.set(account);
     error.set(null);
+    busy.set(false);
+  });
+
+  it('says the statement is being read while none is on screen', async () => {
+    statement.set(null);
+    busy.set(true);
+    const { fixture, el } = await render();
+    expect(el.querySelector('[data-testid="statement-loading"]')).not.toBeNull();
+
+    statement.set(account);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="statement-loading"]')).toBeNull();
   });
 
   it.each(['invoice', 'customer'])(

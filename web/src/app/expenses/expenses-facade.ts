@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import { ExpensesApi, ExpensesRefused } from './expenses-api';
 import { refusedFor } from '../shared/errors/said-already';
@@ -41,6 +42,11 @@ export class ExpensesFacade {
   private readonly summarySignal = sessionSignal<ExpenseSummary | null>(null);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
+  private readonly summaries = new LatestRequest();
+  private readonly optionReads = new LatestRequest();
+  private readonly categoryReads = new LatestRequest();
+  /** The expense open on screen: an answer about another one, a toast's « Annuler » included, leaves it alone. */
+  private readonly record = new OpenSubject();
   private readonly state = requestState(codeOf);
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
 
@@ -74,28 +80,34 @@ export class ExpensesFacade {
    * keystroke and they need not come back in order.
    */
   async loadPage(companyId: string, search: ExpenseSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.expenses(companyId, search);
-      if (!current()) return;
-      this.expensesSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.expenses(companyId, search),
+        (page) => {
+          this.expensesSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   /** The chips' counts for the search, the latest search's answer only, as for its page. */
   async loadStatusCounts(companyId: string, search: ExpenseSearch): Promise<void> {
-    const current = this.countsRequests.next();
-    await this.read(async () => {
-      const counts = await this.api.statusCounts(companyId, search);
-      if (current()) this.statusCountsSignal.set(counts);
-    });
+    await this.read(() =>
+      this.countsRequests.take(
+        () => this.api.statusCounts(companyId, search),
+        (counts) => this.statusCountsSignal.set(counts),
+      ),
+    );
   }
 
   /** Reads what the home shows; says whether it could, the last summary staying when it could not. */
   async loadSummary(companyId: string): Promise<boolean> {
     try {
-      this.summarySignal.set(await this.api.summary(companyId));
+      await this.summaries.take(
+        () => this.api.summary(companyId),
+        (summary) => this.summarySignal.set(summary),
+      );
       return true;
     } catch {
       return false;
@@ -105,25 +117,31 @@ export class ExpensesFacade {
   /** What the expense screen needs: its options, and the expense with its files unless it is new. */
   async loadExpense(companyId: string, id: string | null): Promise<void> {
     this.fileRefusalSignal.set(null);
-    await this.read(async () => {
-      const [options, expense, attachments] = await Promise.all([
-        this.api.options(companyId),
-        id === null ? Promise.resolve(null) : this.api.expense(companyId, id),
-        id === null ? Promise.resolve([]) : this.api.attachments(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.expenseSignal.set(expense);
-      this.attachmentsSignal.set(attachments);
-    });
+    await this.read(() =>
+      this.record.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            id === null ? Promise.resolve(null) : this.api.expense(companyId, id),
+            id === null ? Promise.resolve([]) : this.api.attachments(companyId, id),
+          ]),
+        ([options, expense, attachments]) => {
+          this.optionsSignal.set(options);
+          this.expenseSignal.set(expense);
+          this.attachmentsSignal.set(attachments);
+        },
+      ),
+    );
   }
 
   async loadCategories(companyId: string): Promise<void> {
-    await this.read(async () => this.categoriesSignal.set(await this.api.categories(companyId)));
+    await this.read(() => this.reloadCategories(companyId));
   }
 
   /** The expense as the API kept it, or null with the reason in `error`. */
   async createExpense(companyId: string, input: ExpenseInput): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.createExpense(companyId, input));
+    return this.save(null, () => this.api.createExpense(companyId, input));
   }
 
   async reviseExpense(
@@ -132,16 +150,16 @@ export class ExpensesFacade {
     input: ExpenseInput,
     version: number | null,
   ): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.reviseExpense(companyId, id, input, version));
+    return this.save(id, () => this.api.reviseExpense(companyId, id, input, version));
   }
 
   async recordExpense(companyId: string, id: string): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.recordExpense(companyId, id));
+    return this.save(id, () => this.api.recordExpense(companyId, id));
   }
 
   /** The copy, as a new draft dated today, which is where the person then continues. */
   async duplicateExpense(companyId: string, id: string): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.duplicateExpense(companyId, id));
+    return this.save(id, () => this.api.duplicateExpense(companyId, id));
   }
 
   async payExpense(
@@ -149,14 +167,17 @@ export class ExpensesFacade {
     id: string,
     payment: ExpensePayment,
   ): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.payExpense(companyId, id, payment));
+    return this.save(id, () => this.api.payExpense(companyId, id, payment));
   }
 
   /** The options alone, for a screen that shows no expense: the list asks whether the company declares to TEJ. */
   async loadOptions(companyId: string): Promise<void> {
     if (this.optionsSignal() !== null) return;
     try {
-      this.optionsSignal.set(await this.api.options(companyId));
+      await this.optionReads.take(
+        () => this.api.options(companyId),
+        (options) => this.optionsSignal.set(options),
+      );
     } catch (error) {
       this.state.fail(error);
     }
@@ -172,7 +193,7 @@ export class ExpensesFacade {
     id: string,
     code: string,
   ): Promise<ExpenseRow | null> {
-    return this.save(() => this.api.classifyWithholding(companyId, id, code));
+    return this.save(id, () => this.api.classifyWithholding(companyId, id, code));
   }
 
   /**
@@ -186,7 +207,8 @@ export class ExpensesFacade {
       (error) => (error instanceof ExpensesRefused ? error.refusals : []),
       { reread: () => this.reloadFiles(companyId, expenseId) },
     );
-    if (answer !== null && 'refused' in answer)
+    if (answer !== null && 'refused' in answer && this.record.isOpen(expenseId))
+      // answer-order: said in the files zone of the expense it was sent to, checked open just above.
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
     return answer !== null && 'kept' in answer;
   }
@@ -215,7 +237,7 @@ export class ExpensesFacade {
         ? error
         : refusedFor(error, new ExpensesRefused(codeOf(error)));
     }
-    if (this.expenseSignal()?.id === expenseId) {
+    if (this.record.isOpen(expenseId)) {
       await this.read(() => this.reloadFiles(companyId, expenseId));
     }
     return null;
@@ -228,7 +250,7 @@ export class ExpensesFacade {
   async createCategory(companyId: string, input: ExpenseCategoryInput): Promise<boolean> {
     return this.write(
       () => this.api.createCategory(companyId, input),
-      async () => this.categoriesSignal.set(await this.api.categories(companyId)),
+      () => this.reloadCategories(companyId),
     );
   }
 
@@ -240,7 +262,7 @@ export class ExpensesFacade {
   ): Promise<boolean> {
     return this.write(
       () => this.api.reviseCategory(companyId, id, input, version),
-      async () => this.categoriesSignal.set(await this.api.categories(companyId)),
+      () => this.reloadCategories(companyId),
     );
   }
 
@@ -263,24 +285,44 @@ export class ExpensesFacade {
   }
 
   private async reloadFiles(companyId: string, expenseId: string): Promise<void> {
-    const [attachments, expense] = await Promise.all([
-      this.api.attachments(companyId, expenseId),
-      this.api.expense(companyId, expenseId),
-    ]);
-    this.attachmentsSignal.set(attachments);
-    this.expenseSignal.set(expense);
+    await this.record.again(
+      expenseId,
+      () =>
+        Promise.all([
+          this.api.attachments(companyId, expenseId),
+          this.api.expense(companyId, expenseId),
+        ]),
+      ([attachments, expense]) => {
+        this.attachmentsSignal.set(attachments);
+        this.expenseSignal.set(expense);
+      },
+    );
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async reloadCategories(companyId: string): Promise<void> {
+    await this.categoryReads.take(
+      () => this.api.categories(companyId),
+      (categories) => this.categoriesSignal.set(categories),
+    );
+  }
+
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async save(call: () => Promise<ExpenseRow>): Promise<ExpenseRow | null> {
-    return this.state.writeAnswer(async () => {
-      const expense = await call();
-      this.expenseSignal.set(expense);
-      return expense;
-    });
+  /** A write on the expense `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async save(
+    id: string | null,
+    call: () => Promise<ExpenseRow>,
+  ): Promise<ExpenseRow | null> {
+    return this.state.writeAnswer(() =>
+      this.record.act(
+        id,
+        call,
+        (expense) => this.expenseSignal.set(expense),
+        (expense) => expense.id,
+      ),
+    );
   }
 
   /** A write whose refusal, a move the expense's state refuses, is kept with its reason for the page to say. */

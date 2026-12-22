@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatestRequest } from '../shared/feedback/request-state';
 import { computed, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
@@ -32,6 +33,7 @@ export class CompanyFacade {
   private readonly companiesSignal = sessionSignal<readonly CompanyOption[]>([], 'person');
   private readonly switchingSignal = sessionSignal(false);
   private readonly errorSignal = sessionSignal<CompanyError | UnknownRefusal | null>(null);
+  private readonly reads = new LatestRequest();
   private grantEnds: ReturnType<typeof setTimeout> | null = null;
 
   readonly companies = this.companiesSignal.asReadonly();
@@ -53,15 +55,20 @@ export class CompanyFacade {
 
   async load(): Promise<readonly CompanyOption[]> {
     try {
-      const companies = await this.api.companies();
-      this.companiesSignal.set(companies);
-      this.errorSignal.set(null);
-      this.readAgainWhenAGrantEnds(companies);
-      return companies;
+      await this.reads.take(
+        () => this.api.companies(),
+        (companies) => {
+          this.companiesSignal.set(companies);
+          this.errorSignal.set(null);
+          this.readAgainWhenAGrantEnds(companies);
+        },
+      );
+      return this.companiesSignal();
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
       if (sessionLeft(error)) return this.companiesSignal();
       this.companiesSignal.set([]);
+      // answer-order: `take` lets only the latest question's failure through.
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return [];
     }
@@ -99,7 +106,11 @@ export class CompanyFacade {
     );
   }
 
-  /** Pins the company every sign-in opens (null: the one last worked in), then reads the list that says so. */
+  /**
+   * Pins the company every sign-in opens (null: the one last worked in), then reads the list that says so.
+   *
+   * answer-order: a refusal is the pin's own, set as it is refused; the list is read in order by `load`.
+   */
   async pinAtSignIn(companyId: string | null): Promise<boolean> {
     this.errorSignal.set(null);
     try {
@@ -114,7 +125,11 @@ export class CompanyFacade {
     return true;
   }
 
-  /** Returns whether the session actually moved. */
+  /**
+   * Returns whether the session actually moved.
+   *
+   * answer-order: one switch at a time, `switching` holding the menu until it ends.
+   */
   async switchTo(companyId: string): Promise<boolean> {
     if (companyId === this.current()?.id) {
       return true;

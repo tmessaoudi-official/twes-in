@@ -2,7 +2,7 @@
 
 import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { StepUp } from '../shared/step-up/step-up';
 import { CompanyApi, CompanyRefused } from './company-api';
 import type { CompanyError, MemberRole, MemberRow } from './company-types';
@@ -21,6 +21,7 @@ export class MembersFacade {
   private readonly stepUp = inject(StepUp);
   private readonly membersSignal = sessionSignal<readonly MemberRow[]>([]);
   private readonly state = requestState(codeOf);
+  private readonly reads = new LatestRequest();
 
   readonly members = this.membersSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -29,7 +30,7 @@ export class MembersFacade {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string): Promise<void> {
-    await this.state.read(async () => this.membersSignal.set(await this.api.members(companyId)), {
+    await this.state.read(() => this.read(companyId), {
       failed: () => this.membersSignal.set([]),
     });
   }
@@ -66,6 +67,13 @@ export class MembersFacade {
     );
   }
 
+  private read(companyId: string): Promise<boolean> {
+    return this.reads.take(
+      () => this.api.members(companyId),
+      (members) => this.membersSignal.set(members),
+    );
+  }
+
   private async mutate<T>(companyId: string, call: () => Promise<T>): Promise<T | null> {
     return this.state.writeAnswer(
       // Adding or removing somebody waits for the person to prove who they are again.
@@ -83,7 +91,7 @@ export class MembersFacade {
           await this.auth.refresh();
           // Somebody who gave up reading the members is asked for no list the API would answer as a company not found.
           if (!this.auth.hasPermission('user.read')) return;
-          this.membersSignal.set(await this.api.members(companyId));
+          await this.read(companyId);
         },
       },
     );

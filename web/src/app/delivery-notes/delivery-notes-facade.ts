@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import type { PickAsked } from '../shared/form/pick-api';
@@ -39,6 +40,9 @@ export class DeliveryNotesFacade {
   private readonly statusCountsSignal = sessionSignal<DeliveryNoteStatusCounts | null>(null);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
+  private readonly contexts = new LatestRequest();
+  /** The note open on screen: an answer about another one, a toast's « Annuler » included, leaves it alone. */
+  private readonly document = new OpenSubject();
   private readonly state = requestState(codeOf);
 
   readonly notes = this.notesSignal.asReadonly();
@@ -59,7 +63,12 @@ export class DeliveryNotesFacade {
 
   /** What the list screen needs besides its page: the options that name its drafts' customers. */
   async loadListContext(companyId: string): Promise<void> {
-    await this.read(async () => this.optionsSignal.set(await this.api.options(companyId)));
+    await this.read(() =>
+      this.contexts.take(
+        () => this.api.options(companyId),
+        (options) => this.optionsSignal.set(options),
+      ),
+    );
   }
 
   /**
@@ -103,13 +112,15 @@ export class DeliveryNotesFacade {
    * keystroke and they need not come back in order.
    */
   async loadPage(companyId: string, search: DeliveryNoteSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.notes(companyId, search);
-      if (!current()) return;
-      this.notesSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.notes(companyId, search),
+        (page) => {
+          this.notesSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   exportUrl(companyId: string, search: DeliveryNoteSearch, format: ExportFormat): string {
@@ -118,11 +129,12 @@ export class DeliveryNotesFacade {
 
   /** The chips' counts for the search, the latest search's answer only, as for its page. */
   async loadStatusCounts(companyId: string, search: DeliveryNoteSearch): Promise<void> {
-    const current = this.countsRequests.next();
-    await this.read(async () => {
-      const counts = await this.api.statusCounts(companyId, search);
-      if (current()) this.statusCountsSignal.set(counts);
-    });
+    await this.read(() =>
+      this.countsRequests.take(
+        () => this.api.statusCounts(companyId, search),
+        (counts) => this.statusCountsSignal.set(counts),
+      ),
+    );
   }
 
   /**
@@ -148,19 +160,25 @@ export class DeliveryNotesFacade {
 
   /** What the note screen needs: the form's options, and the note unless it is new. */
   async loadNote(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () => {
-      const [options, note] = await Promise.all([
-        this.api.options(companyId),
-        id === null ? Promise.resolve(null) : this.api.note(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.noteSignal.set(note);
-    });
+    await this.read(() =>
+      this.document.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            id === null ? Promise.resolve(null) : this.api.note(companyId, id),
+          ]),
+        ([options, note]) => {
+          this.optionsSignal.set(options);
+          this.noteSignal.set(note);
+        },
+      ),
+    );
   }
 
   /** The draft as the API kept it, or null with the reason in `error`. */
   async create(companyId: string, input: DeliveryNoteInput): Promise<DeliveryNoteRow | null> {
-    return this.step(() => this.api.create(companyId, input));
+    return this.step(null, () => this.api.create(companyId, input));
   }
 
   async revise(
@@ -169,7 +187,7 @@ export class DeliveryNotesFacade {
     input: DeliveryNoteInput,
     version: number | null,
   ): Promise<DeliveryNoteRow | null> {
-    return this.step(() => this.api.revise(companyId, id, input, version));
+    return this.step(id, () => this.api.revise(companyId, id, input, version));
   }
 
   /**
@@ -200,10 +218,9 @@ export class DeliveryNotesFacade {
     revised: () => void,
     confirmedShort = false,
   ): Promise<DeliveryNoteRow | null> {
-    return this.step(async () => {
+    return this.step(id, async () => {
       // write-steps: the save, whose outcome is kept and told at once, then the numbering, whose refusal is the answer.
-      this.noteSignal.set(await this.api.revise(companyId, id, input, version));
-      revised();
+      await this.saved(companyId, id, input, version, revised);
       return this.api.validate(companyId, id, confirmedShort);
     });
   }
@@ -217,10 +234,9 @@ export class DeliveryNotesFacade {
     revised: () => void,
     confirmedShort = false,
   ): Promise<DeliveryNoteRow | null> {
-    return this.step(async () => {
+    return this.step(id, async () => {
       // write-steps: the save, whose outcome is kept and told at once, then the numbering, whose refusal is the answer.
-      this.noteSignal.set(await this.api.revise(companyId, id, input, version));
-      revised();
+      await this.saved(companyId, id, input, version, revised);
       return this.api.validateAndDeliver(companyId, id, null, confirmedShort);
     });
   }
@@ -232,12 +248,7 @@ export class DeliveryNotesFacade {
     delivered: string | null,
     receivedBy: ReceiverChoice | null = null,
   ): Promise<FormAnswer<DeliveryNoteRow>> {
-    const answer = await this.state.writeOrRefuse(
-      () => this.api.deliver(companyId, id, delivered, receivedBy),
-      (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
-    );
-    if (answer !== null && 'kept' in answer) this.noteSignal.set(answer.kept);
-    return answer;
+    return this.inDialog(id, () => this.api.deliver(companyId, id, delivered, receivedBy));
   }
 
   /** Who received, put right on a numbered note; asked in a dialog, which says a refusal under its field. */
@@ -246,12 +257,7 @@ export class DeliveryNotesFacade {
     id: string,
     receivedBy: ReceiverChoice | null,
   ): Promise<FormAnswer<DeliveryNoteRow>> {
-    const answer = await this.state.writeOrRefuse(
-      () => this.api.correctReceiver(companyId, id, receivedBy),
-      (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
-    );
-    if (answer !== null && 'kept' in answer) this.noteSignal.set(answer.kept);
-    return answer;
+    return this.inDialog(id, () => this.api.correctReceiver(companyId, id, receivedBy));
   }
 
   /** The customer's contacts « Reçu par » offers; none when they cannot be read, which the screen says. */
@@ -260,12 +266,12 @@ export class DeliveryNotesFacade {
   }
 
   async cancel(companyId: string, id: string): Promise<DeliveryNoteRow | null> {
-    return this.step(() => this.api.cancel(companyId, id));
+    return this.step(id, () => this.api.cancel(companyId, id));
   }
 
   /** The copy, as a new draft, which is where the person then continues. */
   async duplicate(companyId: string, id: string): Promise<DeliveryNoteRow | null> {
-    return this.step(() => this.api.duplicate(companyId, id));
+    return this.step(id, () => this.api.duplicate(companyId, id));
   }
 
   /** What of the note is still to invoice, or null with the reason in `error`. */
@@ -381,16 +387,54 @@ export class DeliveryNotesFacade {
     }
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async step(call: () => Promise<DeliveryNoteRow>): Promise<DeliveryNoteRow | null> {
-    return this.state.writeAnswer(async () => {
-      const note = await call();
-      this.noteSignal.set(note);
-      return note;
-    });
+  /** What is on screen saved before it is numbered; `revised` is told while the note is still the one open. */
+  private async saved(
+    companyId: string,
+    id: string,
+    input: DeliveryNoteInput,
+    version: number | null,
+    revised: () => void,
+  ): Promise<void> {
+    await this.document.act(
+      id,
+      () => this.api.revise(companyId, id, input, version),
+      (note) => {
+        this.noteSignal.set(note);
+        revised();
+      },
+    );
+  }
+
+  /** A step on the note `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async step(
+    id: string | null,
+    call: () => Promise<DeliveryNoteRow>,
+  ): Promise<DeliveryNoteRow | null> {
+    return this.state.writeAnswer(() => this.shown(id, call));
+  }
+
+  /** A step a dialog asked for: its refusal handed to the dialog, never kept for the page's form. */
+  private async inDialog(
+    id: string,
+    call: () => Promise<DeliveryNoteRow>,
+  ): Promise<FormAnswer<DeliveryNoteRow>> {
+    return this.state.writeOrRefuse(
+      () => this.shown(id, call),
+      (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
+    );
+  }
+
+  private shown(id: string | null, call: () => Promise<DeliveryNoteRow>): Promise<DeliveryNoteRow> {
+    return this.document.act(
+      id,
+      call,
+      (note) => this.noteSignal.set(note),
+      (note) => note.id,
+    );
   }
 }
 

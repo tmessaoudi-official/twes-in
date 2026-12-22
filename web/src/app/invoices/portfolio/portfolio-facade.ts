@@ -34,15 +34,14 @@ export class PortfolioFacade {
 
   /** One page of the search. Only the latest search's answer is shown: pages may come back out of order. */
   async loadPage(companyId: string, search: PortfolioSearch): Promise<void> {
-    const current = this.pages.next();
-    await this.state.read(
-      async () => {
-        const page = await this.api.portfolio(companyId, search);
-        if (!current()) return;
-        this.rowsSignal.set(page.rows);
-        this.totalSignal.set(page.total);
-      },
-      { current },
+    await this.state.read(() =>
+      this.pages.take(
+        () => this.api.portfolio(companyId, search),
+        (page) => {
+          this.rowsSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import { inject, Injectable } from '@angular/core';
 import type { PickAsked } from '../shared/form/pick-api';
@@ -30,6 +31,8 @@ export class PurchasesFacade {
   private readonly statusCountsSignal = sessionSignal<PurchaseOrderStatusCounts | null>(null);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
+  /** The order open on screen: an answer about another one, a toast's « Annuler » included, leaves it alone. */
+  private readonly document = new OpenSubject();
   private readonly state = requestState(codeOf);
   private readonly refusedSignal = sessionSignal<string | null>(null);
 
@@ -55,22 +58,25 @@ export class PurchasesFacade {
    * keystroke and they need not come back in order.
    */
   async loadPage(companyId: string, search: PurchaseOrderSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.orders(companyId, search);
-      if (!current()) return;
-      this.ordersSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.orders(companyId, search),
+        (page) => {
+          this.ordersSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   /** The chips' counts for the search, the latest search's answer only, as for its page. */
   async loadStatusCounts(companyId: string, search: PurchaseOrderSearch): Promise<void> {
-    const current = this.countsRequests.next();
-    await this.read(async () => {
-      const counts = await this.api.statusCounts(companyId, search);
-      if (current()) this.statusCountsSignal.set(counts);
-    });
+    await this.read(() =>
+      this.countsRequests.take(
+        () => this.api.statusCounts(companyId, search),
+        (counts) => this.statusCountsSignal.set(counts),
+      ),
+    );
   }
 
   /**
@@ -96,8 +102,12 @@ export class PurchasesFacade {
 
   /** The order, or nothing for a new one. */
   async loadOrder(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () =>
-      this.orderSignal.set(id === null ? null : await this.api.order(companyId, id)),
+    await this.read(() =>
+      this.document.open(
+        id,
+        async () => (id === null ? null : this.api.order(companyId, id)),
+        (order) => this.orderSignal.set(order),
+      ),
     );
   }
 
@@ -108,7 +118,7 @@ export class PurchasesFacade {
 
   /** The draft as the API kept it, or null with the reason in `error`. */
   async create(companyId: string, input: PurchaseOrderInput): Promise<PurchaseOrderRow | null> {
-    return this.step(() => this.api.create(companyId, input));
+    return this.step(null, () => this.api.create(companyId, input));
   }
 
   async revise(
@@ -117,7 +127,7 @@ export class PurchasesFacade {
     input: PurchaseOrderInput,
     version: number | null,
   ): Promise<PurchaseOrderRow | null> {
-    return this.step(() => this.api.revise(companyId, id, input, version));
+    return this.step(id, () => this.api.revise(companyId, id, input, version));
   }
 
   /**
@@ -131,25 +141,31 @@ export class PurchasesFacade {
     version: number | null,
     revised: () => void,
   ): Promise<PurchaseOrderRow | null> {
-    return this.step(async () => {
+    return this.step(id, async () => {
       // write-steps: the save, whose outcome is kept and told at once, then the sending, whose refusal is the answer.
-      this.orderSignal.set(await this.api.revise(companyId, id, input, version));
-      revised();
+      await this.document.act(
+        id,
+        () => this.api.revise(companyId, id, input, version),
+        (order) => {
+          this.orderSignal.set(order);
+          revised();
+        },
+      );
       return this.api.send(companyId, id);
     });
   }
 
   async close(companyId: string, id: string): Promise<PurchaseOrderRow | null> {
-    return this.step(() => this.api.close(companyId, id));
+    return this.step(id, () => this.api.close(companyId, id));
   }
 
   async cancel(companyId: string, id: string): Promise<PurchaseOrderRow | null> {
-    return this.step(() => this.api.cancel(companyId, id));
+    return this.step(id, () => this.api.cancel(companyId, id));
   }
 
   /** The copy, as a new draft, which is where the person then continues. */
   async duplicate(companyId: string, id: string): Promise<PurchaseOrderRow | null> {
-    return this.step(() => this.api.duplicate(companyId, id));
+    return this.step(id, () => this.api.duplicate(companyId, id));
   }
 
   /**
@@ -173,7 +189,7 @@ export class PurchasesFacade {
     input: ReceiptInput,
   ): Promise<PurchaseOrderRow | null> {
     // What the receipt did to the products' prices or margins is said from its own answer (`PriceEffects`).
-    return this.step(() => this.api.receive(companyId, id, input));
+    return this.step(id, () => this.api.receive(companyId, id, input));
   }
 
   /** Who received a receipt's goods, put right; a refusal is answered for the dialog to say under its field. */
@@ -183,12 +199,10 @@ export class PurchasesFacade {
     receiptId: string,
     receivedBy: ReceiverChoice | null,
   ): Promise<FormAnswer<PurchaseOrderRow>> {
-    const answer = await this.state.writeOrRefuse(
-      () => this.api.correctReceiver(companyId, id, receiptId, receivedBy),
+    return this.state.writeOrRefuse(
+      () => this.shown(id, () => this.api.correctReceiver(companyId, id, receiptId, receivedBy)),
       (error) => (error instanceof PurchasesRefused ? error.refusals : []),
     );
-    if (answer !== null && 'kept' in answer) this.orderSignal.set(answer.kept);
-    return answer;
   }
 
   /** The company's members « Reçu par » offers; none when they cannot be read, which the screen says. */
@@ -211,23 +225,32 @@ export class PurchasesFacade {
     }
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async step(call: () => Promise<PurchaseOrderRow>): Promise<PurchaseOrderRow | null> {
+  /** A step on the order `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async step(
+    id: string | null,
+    call: () => Promise<PurchaseOrderRow>,
+  ): Promise<PurchaseOrderRow | null> {
     this.refusedSignal.set(null);
-    return this.state.writeAnswer(
-      async () => {
-        const order = await call();
-        this.orderSignal.set(order);
-        return order;
+    return this.state.writeAnswer(() => this.shown(id, call), {
+      failed: (error) => {
+        this.refusedSignal.set(error instanceof PurchasesRefused ? error.field : null);
       },
-      {
-        failed: (error) => {
-          this.refusedSignal.set(error instanceof PurchasesRefused ? error.field : null);
-        },
-      },
+    });
+  }
+
+  private shown(
+    id: string | null,
+    call: () => Promise<PurchaseOrderRow>,
+  ): Promise<PurchaseOrderRow> {
+    return this.document.act(
+      id,
+      call,
+      (order) => this.orderSignal.set(order),
+      (order) => order.id,
     );
   }
 }

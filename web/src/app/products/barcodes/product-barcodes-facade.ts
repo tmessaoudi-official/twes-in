@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatestRequest } from '../../shared/feedback/request-state';
 import { inject, Injectable, signal } from '@angular/core';
 import { VendorsApi, VendorsRefused } from '../../vendors/vendors-api';
 import { unreadPart } from '../../shared/errors/unknown-refusal';
@@ -31,6 +32,7 @@ export class ProductBarcodes {
   private readonly busySignal = signal(false);
   private readonly refusalSignal = signal<BarcodesShown | null>(null);
   private readonly suppliersSignal = signal<readonly SupplierChoice[]>([]);
+  private readonly supplierReads = new LatestRequest();
 
   readonly busy = this.busySignal.asReadonly();
   readonly refusal = this.refusalSignal.asReadonly();
@@ -43,21 +45,29 @@ export class ProductBarcodes {
    */
   async loadSuppliers(companyId: string): Promise<void> {
     try {
-      const vendors = await everyRow((page, itemsPerPage) =>
-        this.vendors.vendors(companyId, {
-          page,
-          itemsPerPage,
-          q: '',
-          isActive: true,
-          toCheck: null,
-          intervals: {},
-          order: null,
-        }),
-      );
-      this.suppliersSignal.set(
-        vendors.map((vendor) => ({ id: vendor.id, label: `${vendor.number} · ${vendor.name}` })),
+      await this.supplierReads.take(
+        () =>
+          everyRow((page, itemsPerPage) =>
+            this.vendors.vendors(companyId, {
+              page,
+              itemsPerPage,
+              q: '',
+              isActive: true,
+              toCheck: null,
+              intervals: {},
+              order: null,
+            }),
+          ),
+        (vendors) =>
+          this.suppliersSignal.set(
+            vendors.map((vendor) => ({
+              id: vendor.id,
+              label: `${vendor.number} · ${vendor.name}`,
+            })),
+          ),
       );
     } catch (error) {
+      // answer-order: `take` lets only the latest question's failure through.
       this.refusalSignal.set({
         // The vendors are their module's to read: a refusal of theirs names them, never the codes.
         code:
@@ -101,6 +111,7 @@ export class ProductBarcodes {
             };
       if (refusal.code === 'record_changed')
         return await this.heldAsSent(companyId, productId, rows);
+      // answer-order: one save at a time, of the one product this section was made for.
       this.refusalSignal.set(refusal);
       return 'refused';
     } finally {

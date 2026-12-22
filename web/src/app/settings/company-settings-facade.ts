@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { requestState } from '../shared/feedback/request-state';
-import { inject, Injectable, signal } from '@angular/core';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { inject, Injectable } from '@angular/core';
 import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import type {
@@ -11,14 +11,16 @@ import type {
 } from '../shared/settings/settings-types';
 import { COMPANY_CHAINS } from './settings-forms';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { sessionSignal } from '../shared/session/session-data';
 
 /** A company's defaults, as its settings page reads and changes them: always at the company level. */
 @Injectable({ providedIn: 'root' })
 export class CompanySettings {
   private readonly api = inject(SettingsApi);
   private readonly live = inject(SettingsFacade);
-  private readonly rowsSignal = signal<readonly SettingRow[]>([]);
+  private readonly rowsSignal = sessionSignal<readonly SettingRow[]>([]);
   private readonly state = requestState(codeOf);
+  private readonly reads = new LatestRequest();
 
   readonly rows = this.rowsSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -46,12 +48,13 @@ export class CompanySettings {
     this.state.clearError();
   }
 
-  private async fetch(companyId: string): Promise<void> {
-    const chains = await Promise.all(
-      COMPANY_CHAINS.map((chain) => this.api.chain(companyId, chain)),
+  private fetch(companyId: string): Promise<boolean> {
+    return this.reads.take(
+      () => Promise.all(COMPANY_CHAINS.map((chain) => this.api.chain(companyId, chain))),
+      // A company's sign-in settings are set on its security page, the one place they are said.
+      (chains) =>
+        this.rowsSignal.set(chains.flat().filter((row) => !row.key.startsWith('identity.'))),
     );
-    // A company's sign-in settings are set on its security page, the one place they are said.
-    this.rowsSignal.set(chains.flat().filter((row) => !row.key.startsWith('identity.')));
   }
 
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {

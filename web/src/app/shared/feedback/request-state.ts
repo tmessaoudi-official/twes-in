@@ -14,10 +14,8 @@ import { QuietReads } from './quiet-reads';
 export type FormAnswer<T> =
   { readonly kept: T } | { readonly refused: readonly FieldRefusal[] } | null;
 
-/** How a read is told apart: whether it is still the latest of its kind, and what the facade keeps beside the code. */
+/** What a facade does of a read's failure, beside the code the state keeps. */
 export interface ReadOptions {
-  /** False once a later read of the same kind began: this one's answer, its failure included, is then dropped. */
-  readonly current?: () => boolean;
   /** Runs after the error is set, for what the facade keeps beside it (a list emptied, a detail). */
   readonly failed?: (error: unknown) => void;
 }
@@ -108,17 +106,19 @@ export class RequestState<E> {
     private readonly code: (error: unknown) => E | null,
   ) {}
 
-  /** Reads; never throws. False when the read failed or was no longer the latest. */
-  async read(load: () => Promise<void>, options: ReadOptions = {}): Promise<boolean> {
+  /**
+   * Reads; never throws. False when the read failed, or when `load` answers false: `LatestRequest.take` and
+   * `OpenSubject` say so of an answer, or a failure, that a later question overtook, and nothing is said of it.
+   */
+  async read(load: () => Promise<unknown>, options: ReadOptions = {}): Promise<boolean> {
     const quiet = this.quietReads.quiet();
     const end = quiet ? () => undefined : this.begin();
     if (!(quiet && this.writeStandsRefused())) this.say(null, false);
     try {
-      await load();
-      return options.current?.() ?? true;
+      return (await load()) !== false;
     } catch (error) {
-      // An answer for a session that moved is no longer this screen's, as one no longer the latest is not.
-      if (options.current?.() === false || sessionLeft(error)) return false;
+      // An answer for a session that moved is no longer this screen's.
+      if (sessionLeft(error)) return false;
       this.sayReadAfter(error);
       options.failed?.(error);
       return false;
@@ -167,13 +167,12 @@ export class RequestState<E> {
   /**
    * Reads what a write left, kept (`reread` runs here) or refused as saved since: marked busy as the write was, its
    * failure said as a read's, and a refusal standing left said, since it names what the person has to act on. False
-   * when the read failed.
+   * when the read failed or was overtaken, as for `read`.
    */
   async readAfter(load: () => Promise<unknown>): Promise<boolean> {
     const end = this.begin();
     try {
-      await load();
-      return true;
+      return (await load()) !== false;
     } catch (error) {
       if (!sessionLeft(error)) this.sayReadAfter(error);
       return false;
@@ -313,5 +312,23 @@ export class LatestRequest {
   next(): () => boolean {
     const mine = ++this.latest;
     return () => mine === this.latest;
+  }
+
+  /**
+   * Asks, and shows the answer only while no later request of the kind began: false when one did, and a failure it
+   * overtook is dropped with it, or an old search timing out would be said over the rows of the new one.
+   */
+  async take<T>(ask: () => Promise<T>, show: (answer: T) => void): Promise<boolean> {
+    const current = this.next();
+    let answer: T;
+    try {
+      answer = await ask();
+    } catch (error) {
+      if (!current()) return false;
+      throw error;
+    }
+    if (!current()) return false;
+    show(answer);
+    return true;
   }
 }

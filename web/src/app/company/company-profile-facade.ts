@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { StepUp } from '../shared/step-up/step-up';
 import { CompanyApi, CompanyRefused } from './company-api';
@@ -22,6 +22,7 @@ export class CompanyProfileFacade {
   private readonly stepUp = inject(StepUp);
   private readonly profileSignal = sessionSignal<CompanyProfile | null>(null);
   private readonly state = requestState(codeOf);
+  private readonly reads = new LatestRequest();
   private readonly logoRefusalSignal = sessionSignal<FieldRefusal | null>(null);
 
   readonly profile = this.profileSignal.asReadonly();
@@ -36,7 +37,12 @@ export class CompanyProfileFacade {
 
   async load(companyId: string): Promise<void> {
     this.logoRefusalSignal.set(null);
-    await this.state.read(async () => this.profileSignal.set(await this.api.profile(companyId)));
+    await this.state.read(() =>
+      this.reads.take(
+        () => this.api.profile(companyId),
+        (profile) => this.profileSignal.set(profile),
+      ),
+    );
   }
 
   /** True when the API kept the revision; the page then shows what it kept, normalised. */
@@ -47,13 +53,15 @@ export class CompanyProfileFacade {
   ): Promise<boolean> {
     return this.state.write(async () => {
       // New bank details wait for the person to prove who they are again; the rest of the profile asks nothing.
-      this.profileSignal.set(
-        await this.stepUp.retrying(
-          () => this.api.reviseProfile(companyId, changes, version),
-          (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
-          'step_up.intro_sensitive',
-        ),
+      const kept = await this.stepUp.retrying(
+        () => this.api.reviseProfile(companyId, changes, version),
+        (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
+        'step_up.intro_sensitive',
       );
+      // A read asked before the save would put back what it replaced.
+      this.reads.next();
+      // answer-order: the save's own answer, newer than every read, which the line above drops.
+      this.profileSignal.set(kept);
     });
   }
 
@@ -66,10 +74,12 @@ export class CompanyProfileFacade {
     this.logoRefusalSignal.set(null);
     const answer = await this.state.writeOrRefuse(async () => {
       const logoVersion = await this.api.uploadLogo(companyId, file);
+      // answer-order: the picture's version alone, merged into whatever profile is held.
       this.profileSignal.update((profile) => (profile ? { ...profile, logoVersion } : profile));
     }, refusalsOf);
     // What was refused of the picture (empty, too large or wide, not one) is said where it was chosen.
     if (answer !== null && 'refused' in answer)
+      // answer-order: the zone takes one picture at a time.
       this.logoRefusalSignal.set(answer.refused[0] ?? null);
     return answer !== null && 'kept' in answer;
   }
@@ -95,6 +105,7 @@ export class CompanyProfileFacade {
   private async changeLogo(change: () => Promise<string | null>): Promise<boolean> {
     return this.state.write(async () => {
       const logoVersion = await change();
+      // answer-order: the picture's version alone, merged into whatever profile is held.
       this.profileSignal.update((profile) => (profile ? { ...profile, logoVersion } : profile));
     });
   }

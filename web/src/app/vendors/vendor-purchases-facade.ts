@@ -2,6 +2,7 @@
 
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { VendorsApi, VendorsRefused } from './vendors-api';
 import type { VendorPurchaseRow, VendorsError } from './vendors-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -22,7 +23,14 @@ export class VendorPurchases {
   private readonly state = requestState<VendorsError | UnknownRefusal>((error) =>
     error instanceof VendorsRefused ? error.code : failureOf(error),
   );
-  private nextPage = 1;
+  /** The vendor whose lines are held; « Afficher plus » and a reading of the whole follow one order. */
+  private readonly vendor = new OpenSubject(() => {
+    this.rowsSignal.set([]);
+    this.totalSignal.set(null);
+    this.pages = 0;
+  });
+  /** How many pages are shown. */
+  private pages = 0;
 
   readonly rows = this.rowsSignal.asReadonly();
   /** How many lines the vendor has in all; null until the first page is read. */
@@ -34,27 +42,45 @@ export class VendorPurchases {
     return total !== null && this.rowsSignal().length < total;
   });
 
+  /** Reads the lines, as many pages as are shown: a change elsewhere takes away none a person asked for. */
   async load(companyId: string, vendorId: string): Promise<void> {
-    await this.state.read(async () => {
-      const page = await this.api.purchases(companyId, vendorId, 1, VENDOR_PURCHASES_PAGE);
-      this.rowsSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-      this.nextPage = 2;
-    });
+    const pages = this.vendor.isOpen(vendorId) ? Math.max(1, this.pages) : 1;
+    await this.state.read(() =>
+      this.vendor.open(
+        vendorId,
+        () =>
+          Promise.all(
+            Array.from({ length: pages }, (_, at) => this.page(companyId, vendorId, at + 1)),
+          ),
+        (read) => {
+          this.rowsSignal.set(read.flatMap((page) => page.rows));
+          this.totalSignal.set(read[0]?.total ?? 0);
+          this.pages = pages;
+        },
+      ),
+    );
   }
 
   async loadMore(companyId: string, vendorId: string): Promise<void> {
     if (this.busy() || !this.more()) return;
-    await this.state.read(async () => {
-      const page = await this.api.purchases(
-        companyId,
+    await this.state.read(() =>
+      this.vendor.again(
         vendorId,
-        this.nextPage,
-        VENDOR_PURCHASES_PAGE,
-      );
-      this.rowsSignal.update((rows) => [...rows, ...page.rows]);
-      this.totalSignal.set(page.total);
-      this.nextPage += 1;
-    });
+        () => this.page(companyId, vendorId, this.pages + 1),
+        (page) => {
+          this.rowsSignal.update((rows) => [...rows, ...page.rows]);
+          this.totalSignal.set(page.total);
+          this.pages += 1;
+        },
+      ),
+    );
+  }
+
+  private page(
+    companyId: string,
+    vendorId: string,
+    page: number,
+  ): ReturnType<VendorsApi['purchases']> {
+    return this.api.purchases(companyId, vendorId, page, VENDOR_PURCHASES_PAGE);
   }
 }

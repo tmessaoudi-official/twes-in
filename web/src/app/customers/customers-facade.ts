@@ -6,6 +6,7 @@ import { CustomFieldsApi, CustomFieldsRefused } from '../shared/custom-fields/cu
 import { readPart, unreadOf } from '../shared/errors/read-part';
 import { unreadPart, type UnreadPart, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import type { CustomFieldDefinition } from '../shared/custom-fields/custom-fields-types';
 import { CustomersApi, CustomersRefused } from './customers-api';
 import type {
@@ -31,6 +32,11 @@ export class CustomersFacade {
   private readonly customersSignal = sessionSignal<readonly CustomerRow[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly pageRequests = new LatestRequest();
+  private readonly contexts = new LatestRequest();
+  private readonly groupReads = new LatestRequest();
+  private readonly contactReads = new LatestRequest();
+  /** The customer open on screen: an answer about another one leaves it, and its contacts, alone. */
+  private readonly record = new OpenSubject();
   private readonly groupsSignal = sessionSignal<readonly CustomerGroupRow[]>([]);
   private readonly optionsSignal = sessionSignal<CustomerOptions | null>(null);
   private readonly customerSignal = sessionSignal<CustomerRow | null>(null);
@@ -72,17 +78,22 @@ export class CustomersFacade {
    * columns for, and the options, whose tax regimes it filters by.
    */
   async loadListContext(companyId: string): Promise<void> {
-    await this.read(async () => {
-      const [groups, customFields, options] = await Promise.all([
-        this.groupsPart(companyId),
-        this.customFieldsPart(companyId),
-        this.api.options(companyId),
-      ]);
-      this.groupsSignal.set(groups.value);
-      this.optionsSignal.set(options);
-      this.customFieldsSignal.set(customFields.value);
-      this.unreadPartsSignal.set(unreadOf(groups, customFields));
-    });
+    await this.read(() =>
+      this.contexts.take(
+        () =>
+          Promise.all([
+            this.groupsPart(companyId),
+            this.customFieldsPart(companyId),
+            this.api.options(companyId),
+          ]),
+        ([groups, customFields, options]) => {
+          this.groupsSignal.set(groups.value);
+          this.optionsSignal.set(options);
+          this.customFieldsSignal.set(customFields.value);
+          this.unreadPartsSignal.set(unreadOf(groups, customFields));
+        },
+      ),
+    );
   }
 
   /**
@@ -90,13 +101,15 @@ export class CustomersFacade {
    * pause, and an earlier one answering late would otherwise put back rows the words no longer find.
    */
   async loadPage(companyId: string, search: CustomerSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.customers(companyId, search);
-      if (!current()) return;
-      this.customersSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.customers(companyId, search),
+        (page) => {
+          this.customersSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   exportUrl(companyId: string, search: CustomerSearch, format: ExportFormat): string {
@@ -104,31 +117,37 @@ export class CustomersFacade {
   }
 
   async loadGroups(companyId: string): Promise<void> {
-    await this.read(async () => this.groupsSignal.set(await this.api.groups(companyId)));
+    await this.read(() => this.reloadGroups(companyId));
   }
 
   /** What the customer form needs: its options, the groups, and the customer with its contacts unless it is new. */
   async loadCustomer(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () => {
-      const [options, groups, customFields, customer, contacts] = await Promise.all([
-        this.api.options(companyId),
-        this.groupsPart(companyId),
-        this.customFieldsPart(companyId),
-        id === null ? Promise.resolve(null) : this.api.customer(companyId, id),
-        id === null ? Promise.resolve([]) : this.api.contacts(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.groupsSignal.set(groups.value);
-      this.customFieldsSignal.set(customFields.value);
-      this.unreadPartsSignal.set(unreadOf(groups, customFields));
-      this.customerSignal.set(customer);
-      this.contactsSignal.set(contacts);
-    });
+    await this.read(() =>
+      this.record.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            this.groupsPart(companyId),
+            this.customFieldsPart(companyId),
+            id === null ? Promise.resolve(null) : this.api.customer(companyId, id),
+            id === null ? Promise.resolve([]) : this.api.contacts(companyId, id),
+          ]),
+        ([options, groups, customFields, customer, contacts]) => {
+          this.optionsSignal.set(options);
+          this.groupsSignal.set(groups.value);
+          this.customFieldsSignal.set(customFields.value);
+          this.unreadPartsSignal.set(unreadOf(groups, customFields));
+          this.customerSignal.set(customer);
+          this.contactsSignal.set(contacts);
+        },
+      ),
+    );
   }
 
   /** The customer as the API kept it, or null with the reason in `error`. */
   async createCustomer(companyId: string, input: CustomerInput): Promise<CustomerRow | null> {
-    return this.save(() => this.api.createCustomer(companyId, input));
+    return this.save(null, () => this.api.createCustomer(companyId, input));
   }
 
   async reviseCustomer(
@@ -137,7 +156,7 @@ export class CustomersFacade {
     input: CustomerInput,
     version: number | null,
   ): Promise<CustomerRow | null> {
-    return this.save(() => this.api.reviseCustomer(companyId, id, input, version));
+    return this.save(id, () => this.api.reviseCustomer(companyId, id, input, version));
   }
 
   async createGroup(companyId: string, input: CustomerGroupInput): Promise<boolean> {
@@ -185,7 +204,10 @@ export class CustomersFacade {
   }
 
   private async reloadGroups(companyId: string): Promise<void> {
-    this.groupsSignal.set(await this.api.groups(companyId));
+    await this.groupReads.take(
+      () => this.api.groups(companyId),
+      (groups) => this.groupsSignal.set(groups),
+    );
   }
 
   /** Reads a customer's contacts again, as an open contact editor does when another person saved one. */
@@ -194,7 +216,13 @@ export class CustomersFacade {
   }
 
   private async reloadContacts(companyId: string, customerId: string): Promise<void> {
-    this.contactsSignal.set(await this.api.contacts(companyId, customerId));
+    // Read beside the customer: a change of theirs reads both at once, and neither answer may drop the other's.
+    await this.record.beside(
+      this.contactReads,
+      customerId,
+      () => this.api.contacts(companyId, customerId),
+      (contacts) => this.contactsSignal.set(contacts),
+    );
   }
 
   /** The groups beside a customer or the list: a customer shows and saves without them, its own group kept. */
@@ -214,16 +242,23 @@ export class CustomersFacade {
     );
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async save(call: () => Promise<CustomerRow>): Promise<CustomerRow | null> {
-    return this.state.writeAnswer(async () => {
-      const customer = await call();
-      this.customerSignal.set(customer);
-      return customer;
-    });
+  /** A write on the customer `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async save(
+    id: string | null,
+    call: () => Promise<CustomerRow>,
+  ): Promise<CustomerRow | null> {
+    return this.state.writeAnswer(() =>
+      this.record.act(
+        id,
+        call,
+        (customer) => this.customerSignal.set(customer),
+        (customer) => customer.id,
+      ),
+    );
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {

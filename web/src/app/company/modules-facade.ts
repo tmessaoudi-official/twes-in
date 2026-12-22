@@ -2,7 +2,7 @@
 
 import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { ModulesApi, ModulesRefused, type ModulesError } from './modules-api';
 import type { ModuleRow } from './modules-types';
 import { sessionSignal } from '../shared/session/session-data';
@@ -16,6 +16,7 @@ export class ModulesFacade {
   private readonly auth = inject(AuthFacade);
   private readonly modulesSignal = sessionSignal<readonly ModuleRow[]>([]);
   private readonly state = requestState(codeOf);
+  private readonly reads = new LatestRequest();
 
   readonly modules = this.modulesSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -24,7 +25,7 @@ export class ModulesFacade {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string): Promise<void> {
-    await this.state.read(async () => this.modulesSignal.set(await this.api.list(companyId)));
+    await this.state.read(() => this.read(companyId));
   }
 
   /**
@@ -37,7 +38,7 @@ export class ModulesFacade {
         // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
         // the person out of a session that is still perfectly valid.
         await this.auth.refresh();
-        this.modulesSignal.set(await this.api.list(companyId));
+        await this.read(companyId);
       },
     });
   }
@@ -49,8 +50,16 @@ export class ModulesFacade {
   async setInterest(companyId: string, key: string, interested: boolean): Promise<boolean> {
     return this.state.write(async () => {
       const row = await this.api.setInterest(companyId, key, interested);
+      // answer-order: one row merged by its key, over whatever list is held.
       this.modulesSignal.update((rows) => rows.map((each) => (each.key === row.key ? row : each)));
     });
+  }
+
+  private read(companyId: string): Promise<boolean> {
+    return this.reads.take(
+      () => this.api.list(companyId),
+      (modules) => this.modulesSignal.set(modules),
+    );
   }
 
   clearError(): void {

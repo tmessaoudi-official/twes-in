@@ -3,6 +3,7 @@
 import { inject, Injectable } from '@angular/core';
 import type { ExportFormat } from '../shared/list/export-address';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { StepUp } from '../shared/step-up/step-up';
 import { VendorsApi, VendorsRefused } from './vendors-api';
 import type {
@@ -24,6 +25,8 @@ export class VendorsFacade {
   private readonly vendorsSignal = sessionSignal<readonly VendorRow[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly pageRequests = new LatestRequest();
+  /** The vendor open on screen: an answer about another one leaves it alone. */
+  private readonly record = new OpenSubject();
   private readonly optionsSignal = sessionSignal<VendorOptions | null>(null);
   private readonly vendorSignal = sessionSignal<VendorRow | null>(null);
   private readonly state = requestState(codeOf);
@@ -50,30 +53,38 @@ export class VendorsFacade {
    * pause, and an earlier one answering late would otherwise put back rows the words no longer find.
    */
   async loadPage(companyId: string, search: VendorSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.vendors(companyId, search);
-      if (!current()) return;
-      this.vendorsSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.vendors(companyId, search),
+        (page) => {
+          this.vendorsSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   /** What the vendor form needs: its options, and the vendor unless it is new. */
   async loadVendor(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () => {
-      const [options, vendor] = await Promise.all([
-        this.api.options(companyId),
-        id === null ? Promise.resolve(null) : this.api.vendor(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.vendorSignal.set(vendor);
-    });
+    await this.read(() =>
+      this.record.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            id === null ? Promise.resolve(null) : this.api.vendor(companyId, id),
+          ]),
+        ([options, vendor]) => {
+          this.optionsSignal.set(options);
+          this.vendorSignal.set(vendor);
+        },
+      ),
+    );
   }
 
   /** The vendor as the API kept it, or null with the reason in `error`. */
   async createVendor(companyId: string, input: VendorInput): Promise<VendorRow | null> {
-    return this.save(() => this.api.createVendor(companyId, input));
+    return this.save(null, () => this.api.createVendor(companyId, input));
   }
 
   async reviseVendor(
@@ -82,28 +93,32 @@ export class VendorsFacade {
     input: VendorInput,
     version: number | null,
   ): Promise<VendorRow | null> {
-    return this.save(() => this.api.reviseVendor(companyId, id, input, version));
+    return this.save(id, () => this.api.reviseVendor(companyId, id, input, version));
   }
 
   clearError(): void {
     this.state.clearError();
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async save(call: () => Promise<VendorRow>): Promise<VendorRow | null> {
-    return this.state.writeAnswer(async () => {
-      // A vendor's bank details, set or changed, wait for the person to prove who they are again (docs/SPEC.md § 7).
-      const vendor = await this.stepUp.retrying(
-        call,
-        (error) => error instanceof VendorsRefused && error.code === 'step_up_required',
-        'step_up.intro_sensitive',
-      );
-      this.vendorSignal.set(vendor);
-      return vendor;
-    });
+  private async save(id: string | null, call: () => Promise<VendorRow>): Promise<VendorRow | null> {
+    return this.state.writeAnswer(() =>
+      this.record.act(
+        id,
+        // A vendor's bank details, set or changed, wait for the person to prove who they are again (docs/SPEC.md § 7).
+        () =>
+          this.stepUp.retrying(
+            call,
+            (error) => error instanceof VendorsRefused && error.code === 'step_up_required',
+            'step_up.intro_sensitive',
+          ),
+        (vendor) => this.vendorSignal.set(vendor),
+        (vendor) => vendor.id,
+      ),
+    );
   }
 }
 

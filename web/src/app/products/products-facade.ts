@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { computed, inject, Injectable } from '@angular/core';
 import { CustomFieldsApi, CustomFieldsRefused } from '../shared/custom-fields/custom-fields-api';
 import type { CustomFieldDefinition } from '../shared/custom-fields/custom-fields-types';
@@ -39,6 +40,11 @@ export class ProductsFacade {
   private readonly productsSignal = sessionSignal<readonly ProductRow[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly pageRequests = new LatestRequest();
+  private readonly contexts = new LatestRequest();
+  private readonly categoryReads = new LatestRequest();
+  private readonly substitutionReads = new LatestRequest();
+  /** The product open on screen: an answer about another one leaves it alone. */
+  private readonly record = new OpenSubject();
   private readonly categoriesSignal = sessionSignal<readonly ProductCategoryRow[]>([]);
   private readonly optionsSignal = sessionSignal<ProductOptions | null>(null);
   private readonly customFieldsSignal = sessionSignal<readonly CustomFieldDefinition[]>([]);
@@ -107,17 +113,22 @@ export class ProductsFacade {
 
   /** What the list screen needs besides its page: the categories and units its rows name, and the custom fields it adds columns for. */
   async loadListContext(companyId: string): Promise<void> {
-    await this.read(async () => {
-      const [categories, options, customFields] = await Promise.all([
-        this.api.categories(companyId),
-        this.api.options(companyId),
-        this.customFieldsPart(companyId),
-      ]);
-      this.categoriesSignal.set(categories);
-      this.optionsSignal.set(options);
-      this.customFieldsSignal.set(customFields.value);
-      this.unreadPartsSignal.set(unreadOf(customFields));
-    });
+    await this.read(() =>
+      this.contexts.take(
+        () =>
+          Promise.all([
+            this.api.categories(companyId),
+            this.api.options(companyId),
+            this.customFieldsPart(companyId),
+          ]),
+        ([categories, options, customFields]) => {
+          this.categoriesSignal.set(categories);
+          this.optionsSignal.set(options);
+          this.customFieldsSignal.set(customFields.value);
+          this.unreadPartsSignal.set(unreadOf(customFields));
+        },
+      ),
+    );
   }
 
   exportUrl(companyId: string, search: ProductSearch, format: ExportFormat): string {
@@ -133,51 +144,64 @@ export class ProductsFacade {
    * pause, and an earlier one answering late would otherwise put back rows the words no longer find.
    */
   async loadPage(companyId: string, search: ProductSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.products(companyId, search);
-      if (!current()) return;
-      this.productsSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
-  }
-
-  async loadCategories(companyId: string): Promise<void> {
-    await this.read(async () => this.categoriesSignal.set(await this.api.categories(companyId)));
-  }
-
-  /** What the product form needs: its options, the categories, the fields, and the product unless it is new. */
-  async loadSubstitutionGroups(companyId: string): Promise<void> {
-    await this.read(async () =>
-      this.substitutionGroupsSignal.set(await this.api.substitutionGroups(companyId)),
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.products(companyId, search),
+        (page) => {
+          this.productsSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
     );
   }
 
+  async loadCategories(companyId: string): Promise<void> {
+    await this.read(() => this.reloadCategories(companyId));
+  }
+
+  async loadSubstitutionGroups(companyId: string): Promise<void> {
+    await this.read(() =>
+      this.substitutionReads.take(
+        () => this.api.substitutionGroups(companyId),
+        (groups) => this.substitutionGroupsSignal.set(groups),
+      ),
+    );
+  }
+
+  /** What the product form needs: its options, the categories, the fields, and the product unless it is new. */
   async loadProduct(companyId: string, id: string | null): Promise<void> {
-    await this.read(async () => {
-      const [options, categories, customFields, product, articles] = await Promise.all([
-        this.api.options(companyId),
-        this.api.categories(companyId),
-        this.customFieldsPart(companyId),
-        id === null ? Promise.resolve(null) : this.api.product(companyId, id),
-        // Only a new product starts in the company's default unit; an existing one has its own.
-        id === null ? this.articleDefaultsPart(companyId) : Promise.resolve(null),
-      ]);
-      if (articles !== null) {
-        this.defaultUnitCodeSignal.set(unitCodeOf(articles.value));
-        this.defaultTrackingSignal.set(trackingOfRows(articles.value));
-      }
-      this.optionsSignal.set(options);
-      this.categoriesSignal.set(categories);
-      this.customFieldsSignal.set(customFields.value);
-      this.unreadPartsSignal.set(unreadOf(customFields, ...(articles === null ? [] : [articles])));
-      this.productSignal.set(product);
-    });
+    await this.read(() =>
+      this.record.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            this.api.categories(companyId),
+            this.customFieldsPart(companyId),
+            id === null ? Promise.resolve(null) : this.api.product(companyId, id),
+            // Only a new product starts in the company's default unit; an existing one has its own.
+            id === null ? this.articleDefaultsPart(companyId) : Promise.resolve(null),
+          ]),
+        ([options, categories, customFields, product, articles]) => {
+          if (articles !== null) {
+            this.defaultUnitCodeSignal.set(unitCodeOf(articles.value));
+            this.defaultTrackingSignal.set(trackingOfRows(articles.value));
+          }
+          this.optionsSignal.set(options);
+          this.categoriesSignal.set(categories);
+          this.customFieldsSignal.set(customFields.value);
+          this.unreadPartsSignal.set(
+            unreadOf(customFields, ...(articles === null ? [] : [articles])),
+          );
+          this.productSignal.set(product);
+        },
+      ),
+    );
   }
 
   /** The product as the API kept it, or null with the reason in `error`. */
   async createProduct(companyId: string, input: ProductInput): Promise<ProductRow | null> {
-    return this.save(() => this.api.createProduct(companyId, input));
+    return this.save(null, () => this.api.createProduct(companyId, input));
   }
 
   async reviseProduct(
@@ -186,7 +210,7 @@ export class ProductsFacade {
     input: ProductInput,
     version: number | null,
   ): Promise<ProductRow | null> {
-    return this.save(() => this.api.reviseProduct(companyId, id, input, version));
+    return this.save(id, () => this.api.reviseProduct(companyId, id, input, version));
   }
 
   /** The product with its moved margin settled, as the API kept it, or null with the reason in `error`. */
@@ -196,7 +220,7 @@ export class ProductsFacade {
     decision: PriceReviewDecision,
     version: number,
   ): Promise<ProductRow | null> {
-    return this.save(() => this.api.settlePriceReview(companyId, id, decision, version));
+    return this.save(id, () => this.api.settlePriceReview(companyId, id, decision, version));
   }
 
   async createCategory(companyId: string, input: ProductCategoryInput): Promise<boolean> {
@@ -274,7 +298,10 @@ export class ProductsFacade {
   }
 
   private async reloadCategories(companyId: string): Promise<void> {
-    this.categoriesSignal.set(await this.api.categories(companyId));
+    await this.categoryReads.take(
+      () => this.api.categories(companyId),
+      (categories) => this.categoriesSignal.set(categories),
+    );
   }
 
   /** The custom fields another feature declares: the product shows without them, and a save sends its values back. */
@@ -297,7 +324,7 @@ export class ProductsFacade {
     );
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
@@ -321,12 +348,19 @@ export class ProductsFacade {
       this.productSignal.set({ ...product, version });
   }
 
-  private async save(call: () => Promise<ProductRow>): Promise<ProductRow | null> {
-    return this.state.writeAnswer(async () => {
-      const product = await call();
-      this.productSignal.set(product);
-      return product;
-    });
+  /** A write on the product `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async save(
+    id: string | null,
+    call: () => Promise<ProductRow>,
+  ): Promise<ProductRow | null> {
+    return this.state.writeAnswer(() =>
+      this.record.act(
+        id,
+        call,
+        (product) => this.productSignal.set(product),
+        (product) => product.id,
+      ),
+    );
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {

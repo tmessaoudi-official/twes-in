@@ -39,13 +39,8 @@ import {
 } from './make-recurring';
 import { RecurringApi, RecurringRefused } from './recurring-api';
 import { RECURRING_TABS } from './recurring-nav';
-import {
-  recurringState,
-  type RecurringError,
-  type RecurringInvoiceRevision,
-  type RecurringInvoiceRow,
-} from './recurring-types';
-import { requestState } from '../shared/feedback/request-state';
+import { recurringState, type RecurringError, type RecurringInvoiceRow } from './recurring-types';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -82,6 +77,7 @@ export class RecurringPage implements OnInit {
   protected readonly rows = signal<readonly RecurringInvoiceRow[]>([]);
   protected readonly loading = signal(true);
   /** What was refused; a reload after another person's change leaves a refused write on the screen. */
+  private readonly reads = new LatestRequest();
   private readonly requests = requestState<RecurringError | UnknownRefusal>((error) =>
     error instanceof RecurringRefused ? error.code : failureOf(error),
   );
@@ -261,9 +257,12 @@ export class RecurringPage implements OnInit {
   }
 
   private async refresh(companyId: string): Promise<void> {
-    await this.requests.read(async () => {
-      this.rows.set(await this.api.list(companyId));
-    });
+    await this.requests.read(() =>
+      this.reads.take(
+        () => this.api.list(companyId),
+        (rows) => this.rows.set(rows),
+      ),
+    );
     this.loading.set(false);
   }
 
@@ -335,14 +334,14 @@ export class RecurringPage implements OnInit {
     this.busy.set(true);
     this.requests.clearError();
     try {
-      this.replace(
-        await this.api.revise(companyId, row.id, {
-          schedule: row.schedule,
-          endsOn: row.endsOn,
-          paused,
-          version: row.version,
-        }),
-      );
+      const saved = await this.api.revise(companyId, row.id, {
+        schedule: row.schedule,
+        endsOn: row.endsOn,
+        paused,
+        version: row.version,
+      });
+      // answer-order: the one row saved, over whatever list is held.
+      this.rows.update((rows) => rows.map((one) => (one.id === saved.id ? saved : one)));
       this.feedback.success(paused ? 'recurring.paused' : 'recurring.resumed', {
         customer: row.customerName,
       });
@@ -377,6 +376,7 @@ export class RecurringPage implements OnInit {
           { id: row.id, label: row.customerName },
         ])
       ) {
+        // answer-order: the one row deleted, taken out of whatever list is held.
         this.rows.update((rows) => rows.filter((one) => one.id !== row.id));
       }
     } finally {

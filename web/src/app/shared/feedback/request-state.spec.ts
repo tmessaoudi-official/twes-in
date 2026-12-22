@@ -350,16 +350,44 @@ describe('requestState', () => {
 
   it('drops the outcome of a read that is no longer the latest, its failure included', async () => {
     const pages = new LatestRequest();
-    const first = pages.next();
-    const earlier = pending<void>();
-    const reading = state.read(() => earlier.promise, { current: first });
-    const second = pages.next();
-    expect(first()).toBe(false);
-    expect(second()).toBe(true);
-    earlier.refuse(new Refused('not_found'));
-    expect(await reading).toBe(false);
+    const shown: string[] = [];
+    const failed: unknown[] = [];
+    const ask = (call: Promise<string>) =>
+      state.read(
+        () =>
+          pages.take(
+            () => call,
+            (answer) => shown.push(answer),
+          ),
+        { failed: (error) => failed.push(error) },
+      );
+    const answered = pending<string>();
+    const refused = pending<string>();
+    const reading = [ask(answered.promise), ask(refused.promise)];
+    expect(await ask(Promise.resolve('latest'))).toBe(true);
+
+    answered.answer('earlier');
+    refused.refuse(new Refused('not_found'));
+
+    expect(await Promise.all(reading)).toEqual([false, false]);
+    expect(shown).toEqual(['latest']);
+    expect(failed).toEqual([]);
     expect(state.error()).toBeNull();
+    expect(state.readFailed()).toBe(false);
     expect(state.busy()).toBe(false);
+  });
+
+  it('says the failure of the read that is still the latest', async () => {
+    const pages = new LatestRequest();
+    const read = await state.read(() =>
+      pages.take(
+        () => Promise.reject(new Refused('not_found')),
+        () => undefined,
+      ),
+    );
+    expect(read).toBe(false);
+    expect(state.error()).toBe('not_found');
+    expect(state.readFailed()).toBe(true);
   });
 
   it('hands the failure to the facade for what it keeps beside the code', async () => {

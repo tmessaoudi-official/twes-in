@@ -2,6 +2,7 @@
 
 import { inject, Injectable } from '@angular/core';
 import { requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import {
   CustomFieldsApi,
   CustomFieldsRefused,
@@ -22,6 +23,8 @@ export class CustomFieldsFacade {
   private readonly api = inject(CustomFieldsApi);
   private readonly fieldsSignal = sessionSignal<readonly CustomFieldDefinition[]>([]);
   private readonly state = requestState(codeOf);
+  /** The kind of record whose fields are held: another kind's are never left under its tab, nor a failed read's. */
+  private readonly kind = new OpenSubject(() => this.fieldsSignal.set([]));
 
   readonly fields = this.fieldsSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -32,8 +35,12 @@ export class CustomFieldsFacade {
   readonly refusals = this.state.refusals;
 
   async load(companyId: string, entity: CustomFieldEntity): Promise<void> {
-    await this.state.read(async () =>
-      this.fieldsSignal.set(await this.api.list(companyId, entity)),
+    await this.state.read(() =>
+      this.kind.open(
+        entity,
+        () => this.api.list(companyId, entity),
+        (fields) => this.fieldsSignal.set(fields),
+      ),
     );
   }
 
@@ -63,7 +70,12 @@ export class CustomFieldsFacade {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     return this.state.write(call, {
-      reread: async () => this.fieldsSignal.set(await this.api.list(companyId, entity)),
+      reread: () =>
+        this.kind.again(
+          entity,
+          () => this.api.list(companyId, entity),
+          (fields) => this.fieldsSignal.set(fields),
+        ),
     });
   }
 }

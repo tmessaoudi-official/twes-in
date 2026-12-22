@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import type {
   CustomerOption,
@@ -49,6 +50,9 @@ export class QuotesFacade implements LineCatalogue {
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
+  private readonly contexts = new LatestRequest();
+  /** The quote open on screen: an answer about another one, a toast's « Annuler » included, leaves it alone. */
+  private readonly document = new OpenSubject();
   private readonly state = requestState(codeOf);
 
   readonly quotes = this.quotesSignal.asReadonly();
@@ -76,26 +80,34 @@ export class QuotesFacade implements LineCatalogue {
 
   /** What the list needs besides its page: the currency's scale its totals are shown at. */
   async loadListContext(companyId: string): Promise<void> {
-    await this.read(async () => this.optionsSignal.set(await this.api.options(companyId)));
+    await this.read(() =>
+      this.contexts.take(
+        () => this.api.options(companyId),
+        (options) => this.optionsSignal.set(options),
+      ),
+    );
   }
 
   /** One page of the quotes the search finds; only the latest search's answer is shown. */
   async loadPage(companyId: string, search: QuoteSearch): Promise<void> {
-    const current = this.pageRequests.next();
-    await this.read(async () => {
-      const page = await this.api.quotes(companyId, search);
-      if (!current()) return;
-      this.quotesSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.quotes(companyId, search),
+        (page) => {
+          this.quotesSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   async loadStatusCounts(companyId: string, search: QuoteSearch): Promise<void> {
-    const current = this.countsRequests.next();
-    await this.read(async () => {
-      const counts = await this.api.statusCounts(companyId, search);
-      if (current()) this.statusCountsSignal.set(counts);
-    });
+    await this.read(() =>
+      this.countsRequests.take(
+        () => this.api.statusCounts(companyId, search),
+        (counts) => this.statusCountsSignal.set(counts),
+      ),
+    );
   }
 
   /** The number a draft would carry if sent now, or null when it cannot be said; never an error on screen. */
@@ -110,16 +122,22 @@ export class QuotesFacade implements LineCatalogue {
   /** What the quote screen needs: the form's options, and the quote and its files unless it is new. */
   async loadQuote(companyId: string, id: string | null): Promise<void> {
     this.fileRefusalSignal.set(null);
-    await this.read(async () => {
-      const [options, quote, attachments] = await Promise.all([
-        this.api.options(companyId),
-        id === null ? Promise.resolve(null) : this.api.quote(companyId, id),
-        id === null ? Promise.resolve([]) : this.api.attachments(companyId, id),
-      ]);
-      this.optionsSignal.set(options);
-      this.quoteSignal.set(quote);
-      this.attachmentsSignal.set(attachments);
-    });
+    await this.read(() =>
+      this.document.open(
+        id,
+        () =>
+          Promise.all([
+            this.api.options(companyId),
+            id === null ? Promise.resolve(null) : this.api.quote(companyId, id),
+            id === null ? Promise.resolve([]) : this.api.attachments(companyId, id),
+          ]),
+        ([options, quote, attachments]) => {
+          this.optionsSignal.set(options);
+          this.quoteSignal.set(quote);
+          this.attachmentsSignal.set(attachments);
+        },
+      ),
+    );
   }
 
   /** A search that fails answers nothing and says so in `error`, rather than reading as "nothing found". */
@@ -155,7 +173,7 @@ export class QuotesFacade implements LineCatalogue {
 
   /** The draft as the API kept it, or null with the reason in `error`. */
   async create(companyId: string, input: QuoteInput): Promise<QuoteRow | null> {
-    return this.step(() => this.api.create(companyId, input));
+    return this.step(null, () => this.api.create(companyId, input));
   }
 
   async revise(
@@ -164,7 +182,7 @@ export class QuotesFacade implements LineCatalogue {
     input: QuoteInput,
     version: number | null,
   ): Promise<QuoteRow | null> {
-    return this.step(() => this.api.revise(companyId, id, input, version));
+    return this.step(id, () => this.api.revise(companyId, id, input, version));
   }
 
   /**
@@ -194,10 +212,16 @@ export class QuotesFacade implements LineCatalogue {
     version: number | null,
     revised: () => void,
   ): Promise<QuoteRow | null> {
-    return this.step(async () => {
+    return this.step(id, async () => {
       // write-steps: the save, whose outcome is kept and told at once, then the sending, whose refusal is the answer.
-      this.quoteSignal.set(await this.api.revise(companyId, id, input, version));
-      revised();
+      await this.document.act(
+        id,
+        () => this.api.revise(companyId, id, input, version),
+        (quote) => {
+          this.quoteSignal.set(quote);
+          revised();
+        },
+      );
       return this.api.send(companyId, id);
     });
   }
@@ -213,7 +237,7 @@ export class QuotesFacade implements LineCatalogue {
     answer: QuoteAnswer,
     signed: File | null,
   ): Promise<FormAnswer<QuoteRow>> {
-    const accepted = await this.inDialog(() => this.api.accept(companyId, id, answer));
+    const accepted = await this.inDialog(id, () => this.api.accept(companyId, id, answer));
     if (accepted !== null && 'kept' in accepted && signed !== null)
       await this.attach(companyId, id, signed);
     return accepted;
@@ -221,7 +245,7 @@ export class QuotesFacade implements LineCatalogue {
 
   /** The customer's no, asked in a dialog as their yes is. */
   async refuse(companyId: string, id: string, answer: QuoteAnswer): Promise<FormAnswer<QuoteRow>> {
-    return this.inDialog(() => this.api.refuse(companyId, id, answer));
+    return this.inDialog(id, () => this.api.refuse(companyId, id, answer));
   }
 
   /** Who answered, put right on an accepted or refused quote; asked in a dialog, which says a refusal under its field. */
@@ -230,7 +254,7 @@ export class QuotesFacade implements LineCatalogue {
     id: string,
     receivedBy: ReceiverChoice | null,
   ): Promise<FormAnswer<QuoteRow>> {
-    return this.inDialog(() => this.api.correctReceiver(companyId, id, receivedBy));
+    return this.inDialog(id, () => this.api.correctReceiver(companyId, id, receivedBy));
   }
 
   /** The customer's contacts « Reçu par » offers; none when they cannot be read, which the screen says. */
@@ -239,22 +263,22 @@ export class QuotesFacade implements LineCatalogue {
   }
 
   async cancel(companyId: string, id: string): Promise<QuoteRow | null> {
-    return this.step(() => this.api.cancel(companyId, id));
+    return this.step(id, () => this.api.cancel(companyId, id));
   }
 
   /** The copy, as a new draft, which is where the person then continues. */
   async duplicate(companyId: string, id: string): Promise<QuoteRow | null> {
-    return this.step(() => this.api.duplicate(companyId, id));
+    return this.step(id, () => this.api.duplicate(companyId, id));
   }
 
   /** The accepted quote drafted into a new invoice; the answer names it. */
   async invoice(companyId: string, id: string): Promise<QuoteRow | null> {
-    return this.step(() => this.api.invoice(companyId, id));
+    return this.step(id, () => this.api.invoice(companyId, id));
   }
 
   /** The accepted quote's lines added to an open draft of its customer; the answer names it. */
   async addToInvoice(companyId: string, id: string, invoiceId: string): Promise<QuoteRow | null> {
-    return this.step(() => this.api.addToInvoice(companyId, id, invoiceId));
+    return this.step(id, () => this.api.addToInvoice(companyId, id, invoiceId));
   }
 
   /**
@@ -276,7 +300,7 @@ export class QuotesFacade implements LineCatalogue {
 
   /** The quote with its new deposit listed last; asked in a dialog, which says a refusal under its field. */
   async deposit(companyId: string, id: string, share: DepositShare): Promise<FormAnswer<QuoteRow>> {
-    return this.inDialog(() => this.api.deposit(companyId, id, share));
+    return this.inDialog(id, () => this.api.deposit(companyId, id, share));
   }
 
   /**
@@ -315,7 +339,8 @@ export class QuotesFacade implements LineCatalogue {
       (error) => (error instanceof QuotesRefused ? error.refusals : []),
       { reread: () => this.reloadFiles(companyId, id) },
     );
-    if (answer !== null && 'refused' in answer)
+    if (answer !== null && 'refused' in answer && this.document.isOpen(id))
+      // answer-order: said in the files zone of the quote it was sent to, checked open just above.
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
     return answer !== null && 'kept' in answer;
   }
@@ -343,7 +368,7 @@ export class QuotesFacade implements LineCatalogue {
         ? error
         : refusedFor(error, new QuotesRefused(codeOf(error)));
     }
-    if (this.quoteSignal()?.id === id) await this.read(() => this.reloadFiles(companyId, id));
+    if (this.document.isOpen(id)) await this.read(() => this.reloadFiles(companyId, id));
     return null;
   }
 
@@ -369,7 +394,7 @@ export class QuotesFacade implements LineCatalogue {
     }
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
@@ -377,29 +402,36 @@ export class QuotesFacade implements LineCatalogue {
    * A step a dialog asked for, whose answer becomes the quote on screen: its refusal handed to the dialog, never kept
    * for the page's form.
    */
-  private async inDialog(call: () => Promise<QuoteRow>): Promise<FormAnswer<QuoteRow>> {
-    const answer = await this.state.writeOrRefuse(call, (error) =>
-      error instanceof QuotesRefused ? error.refusals : [],
+  private async inDialog(id: string, call: () => Promise<QuoteRow>): Promise<FormAnswer<QuoteRow>> {
+    return this.state.writeOrRefuse(
+      () => this.shown(id, call),
+      (error) => (error instanceof QuotesRefused ? error.refusals : []),
     );
-    if (answer !== null && 'kept' in answer) this.quoteSignal.set(answer.kept);
-    return answer;
   }
 
-  private async step(call: () => Promise<QuoteRow>): Promise<QuoteRow | null> {
-    return this.state.writeAnswer(async () => {
-      const quote = await call();
-      this.quoteSignal.set(quote);
-      return quote;
-    });
+  /** A step on the quote `id`, null for a new one, whose answer is shown while it is still the one open. */
+  private async step(id: string | null, call: () => Promise<QuoteRow>): Promise<QuoteRow | null> {
+    return this.state.writeAnswer(() => this.shown(id, call));
+  }
+
+  private shown(id: string | null, call: () => Promise<QuoteRow>): Promise<QuoteRow> {
+    return this.document.act(
+      id,
+      call,
+      (quote) => this.quoteSignal.set(quote),
+      (quote) => quote.id,
+    );
   }
 
   private async reloadFiles(companyId: string, id: string): Promise<void> {
-    const [attachments, quote] = await Promise.all([
-      this.api.attachments(companyId, id),
-      this.api.quote(companyId, id),
-    ]);
-    this.attachmentsSignal.set(attachments);
-    this.quoteSignal.set(quote);
+    await this.document.again(
+      id,
+      () => Promise.all([this.api.attachments(companyId, id), this.api.quote(companyId, id)]),
+      ([attachments, quote]) => {
+        this.attachmentsSignal.set(attachments);
+        this.quoteSignal.set(quote);
+      },
+    );
   }
 }
 

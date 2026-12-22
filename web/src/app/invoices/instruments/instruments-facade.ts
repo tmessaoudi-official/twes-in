@@ -2,6 +2,7 @@
 
 import { inject, Injectable, signal } from '@angular/core';
 import { type FormAnswer, requestState } from '../../shared/feedback/request-state';
+import { OpenSubject } from '../../shared/feedback/open-subject';
 import { InstrumentsApi } from './instruments-api';
 import type { InstrumentInput, InstrumentRow, InstrumentStep } from './instruments-types';
 import { InvoicesRefused } from '../invoices-api';
@@ -21,6 +22,8 @@ export class InstrumentsFacade {
   private readonly state = requestState<InvoicesError | UnknownRefusal>((error) =>
     error instanceof InvoicesRefused ? error.code : failureOf(error),
   );
+  /** The invoice whose instruments are held. */
+  private readonly invoice = new OpenSubject(() => this.itemsSignal.set([]));
 
   readonly items = this.itemsSignal.asReadonly();
   /** Why the last step was refused, with the error it came with: a move the instrument's state no longer allows. */
@@ -31,7 +34,13 @@ export class InstrumentsFacade {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string, invoiceId: string): Promise<void> {
-    await this.state.read(() => this.reload(companyId, invoiceId));
+    await this.state.read(() =>
+      this.invoice.open(
+        invoiceId,
+        () => this.api.list(companyId, invoiceId),
+        (items) => this.itemsSignal.set(items),
+      ),
+    );
   }
 
   /** The cheque or traite received, the list read again; a refusal naming fields is the form's to say under them. */
@@ -62,7 +71,11 @@ export class InstrumentsFacade {
     this.state.clearError();
   }
 
-  private async reload(companyId: string, invoiceId: string): Promise<void> {
-    this.itemsSignal.set(await this.api.list(companyId, invoiceId));
+  private reload(companyId: string, invoiceId: string): Promise<boolean> {
+    return this.invoice.again(
+      invoiceId,
+      () => this.api.list(companyId, invoiceId),
+      (items) => this.itemsSignal.set(items),
+    );
   }
 }

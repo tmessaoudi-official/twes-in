@@ -156,6 +156,46 @@ describe('VendorPurchasesSection', () => {
     expect(q('vendor-purchases-more')).toBeNull();
   });
 
+  it('keeps every line shown when a change elsewhere reads them again', async () => {
+    api.purchases.mockImplementation(async (_company: string, _vendor: string, page: number) => ({
+      rows: [line(`b${page}`, '2025-01-01', null, null)],
+      total: 3,
+    }));
+    await open();
+    q('vendor-purchases-more')!.click();
+    await settle();
+
+    await announceSaved('purchase_order', 'x1');
+    await settle();
+
+    expect(q('vendor-purchase-b1')).not.toBeNull();
+    expect(q('vendor-purchase-b2')).not.toBeNull();
+    expect(q('vendor-purchases-more')).not.toBeNull();
+  });
+
+  it('draws the lines read again, not a page asked before them that answers after', async () => {
+    let late: (page: unknown) => void = () => undefined;
+    api.purchases.mockResolvedValueOnce({
+      rows: [line('b1', '2025-01-01', null, null)],
+      total: 2,
+    });
+    await open();
+    api.purchases.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+    q('vendor-purchases-more')!.click();
+    api.purchases.mockResolvedValue({
+      rows: [line('b0', '2025-02-01', null, null)],
+      total: 3,
+    });
+    await announceSaved('purchase_order', 'x1');
+
+    late({ rows: [line('b2', null, null, null)], total: 2 });
+    await settle();
+
+    expect(q('vendor-purchase-b0')).not.toBeNull();
+    expect(q('vendor-purchase-b2')).toBeNull();
+    expect(q('vendor-purchases-count')?.textContent).toContain('3 lignes');
+  });
+
   it('says so when nothing was bought from the vendor', async () => {
     api.purchases.mockResolvedValue({ rows: [], total: 0 });
     await open();

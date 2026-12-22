@@ -47,13 +47,13 @@ export class TextsFacade {
   readonly readRefusedFilter = this.state.readRefusedFilter;
 
   async load(level: TextLevel, language: string, query: TextQuery): Promise<void> {
-    const current = this.latest.next();
     await this.state.read(
-      async () => {
-        const page = await this.api.page(level, language, query);
-        if (current()) this.pageSignal.set(page);
-      },
-      { current, failed: () => this.pageSignal.set({ rows: [], total: 0 }) },
+      () =>
+        this.latest.take(
+          () => this.api.page(level, language, query),
+          (page) => this.pageSignal.set(page),
+        ),
+      { failed: () => this.pageSignal.set({ rows: [], total: 0 }) },
     );
   }
 

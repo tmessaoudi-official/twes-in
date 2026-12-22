@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { StepUp } from '../shared/step-up/step-up';
@@ -28,6 +28,8 @@ export class SubscriptionFacade {
   private readonly subscriptionSignal = sessionSignal<SubscriptionView | null>(null);
   private readonly waitingSignal = sessionSignal<readonly WaitingPayment[]>([]);
   private readonly state = requestState(codeOf);
+  private readonly views = new LatestRequest();
+  private readonly waitings = new LatestRequest();
   /** Told apart from "not loaded yet": a company licensing does not manage has no subscription at all. */
   private readonly managedSignal = sessionSignal(true);
   /** What the last refused declaration or decision named: each field with why, the request as a whole at ''. */
@@ -42,11 +44,7 @@ export class SubscriptionFacade {
   readonly refusals = this.state.refusals;
 
   async load(companyId: string): Promise<void> {
-    await this.state.read(async () => {
-      const view = await this.api.ofCompany(companyId);
-      this.subscriptionSignal.set(view);
-      this.managedSignal.set(view !== null);
-    });
+    await this.state.read(() => this.readView(companyId));
   }
 
   /** True when the API kept the declaration; the page then shows what it kept. */
@@ -58,7 +56,7 @@ export class SubscriptionFacade {
 
   /** An operator's queue: every payment waiting for a decision, across all companies. */
   async loadWaiting(): Promise<void> {
-    await this.state.read(async () => this.waitingSignal.set(await this.api.waiting()));
+    await this.state.read(() => this.readWaiting());
   }
 
   async confirm(declarationId: string, periods: number, note: string | null): Promise<boolean> {
@@ -83,7 +81,7 @@ export class SubscriptionFacade {
           // An operator can decide about the company they are themselves working in, and its status, access and
           // subscription are all things the shell reads from the session.
           await this.auth.refresh();
-          this.waitingSignal.set(await this.api.waiting());
+          await this.readWaiting();
         },
       },
     );
@@ -94,7 +92,24 @@ export class SubscriptionFacade {
     // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
     // the person out of a session that is still perfectly valid.
     await this.auth.refresh();
-    this.subscriptionSignal.set(await this.api.ofCompany(companyId));
+    await this.readView(companyId);
+  }
+
+  private readView(companyId: string): Promise<boolean> {
+    return this.views.take(
+      () => this.api.ofCompany(companyId),
+      (view) => {
+        this.subscriptionSignal.set(view);
+        this.managedSignal.set(view !== null);
+      },
+    );
+  }
+
+  private readWaiting(): Promise<boolean> {
+    return this.waitings.take(
+      () => this.api.waiting(),
+      (waiting) => this.waitingSignal.set(waiting),
+    );
   }
 }
 

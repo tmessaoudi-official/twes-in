@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { CompanyApi, CompanyRefused } from './company-api';
 import type {
   CompanyError,
@@ -21,6 +21,8 @@ export class EstablishmentsFacade {
   private readonly establishmentsSignal = sessionSignal<readonly EstablishmentRow[]>([]);
   private readonly seriesSignal = sessionSignal<readonly NumberingSeriesRow[]>([]);
   private readonly state = requestState(codeOf);
+  private readonly establishmentReads = new LatestRequest();
+  private readonly seriesReads = new LatestRequest();
 
   readonly establishments = this.establishmentsSignal.asReadonly();
   readonly series = this.seriesSignal.asReadonly();
@@ -32,22 +34,18 @@ export class EstablishmentsFacade {
   readonly refusals = this.state.refusals;
 
   async loadEstablishments(companyId: string): Promise<void> {
-    await this.state.read(async () =>
-      this.establishmentsSignal.set(await this.api.establishments(companyId)),
-    );
+    await this.state.read(() => this.readEstablishments(companyId));
   }
 
   async loadSeries(companyId: string): Promise<void> {
-    await this.state.read(async () =>
-      this.seriesSignal.set(await this.api.numberingSeries(companyId)),
-    );
+    await this.state.read(() => this.readSeries(companyId));
   }
 
   /** True when the API accepted it; the list is read again, since a change of default touches two rows. */
   async createEstablishment(companyId: string, input: EstablishmentInput): Promise<boolean> {
     return this.write(
       () => this.api.createEstablishment(companyId, input),
-      async () => this.establishmentsSignal.set(await this.api.establishments(companyId)),
+      () => this.readEstablishments(companyId),
     );
   }
 
@@ -59,7 +57,7 @@ export class EstablishmentsFacade {
   ): Promise<boolean> {
     return this.write(
       () => this.api.reviseEstablishment(companyId, id, input, version),
-      async () => this.establishmentsSignal.set(await this.api.establishments(companyId)),
+      () => this.readEstablishments(companyId),
     );
   }
 
@@ -71,7 +69,7 @@ export class EstablishmentsFacade {
   ): Promise<boolean> {
     return this.write(
       () => this.api.reviseNumberingSeries(companyId, id, changes, version),
-      async () => this.seriesSignal.set(await this.api.numberingSeries(companyId)),
+      () => this.readSeries(companyId),
     );
   }
 
@@ -79,7 +77,24 @@ export class EstablishmentsFacade {
     this.state.clearError();
   }
 
-  private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
+  private readEstablishments(companyId: string): Promise<boolean> {
+    return this.establishmentReads.take(
+      () => this.api.establishments(companyId),
+      (establishments) => this.establishmentsSignal.set(establishments),
+    );
+  }
+
+  private readSeries(companyId: string): Promise<boolean> {
+    return this.seriesReads.take(
+      () => this.api.numberingSeries(companyId),
+      (series) => this.seriesSignal.set(series),
+    );
+  }
+
+  private async write(
+    call: () => Promise<unknown>,
+    reload: () => Promise<unknown>,
+  ): Promise<boolean> {
     return this.state.write(call, {
       reread: reload,
     });

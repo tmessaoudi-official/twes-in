@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatestRequest } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable, Injector } from '@angular/core';
 import { sessionLeft } from '../shared/errors/said-already';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -40,8 +42,9 @@ export class ReportsFacade {
   private readonly catalogueSignal = sessionSignal<readonly ReportEntry[] | null>(null);
   private readonly catalogueFailedSignal = sessionSignal(false);
   private readonly reportSignal = sessionSignal<ReportState>({ status: 'loading' });
-  /** The latest report asked: an answer to an earlier question, slower than the next, is not shown over it. */
-  private asked = 0;
+  private readonly catalogues = new LatestRequest();
+  /** The report on screen: a new question keeps its figures until answered, another report empties them. */
+  private readonly shown = new OpenSubject(() => this.reportSignal.set({ status: 'loading' }));
 
   readonly catalogue = this.catalogueSignal.asReadonly();
   readonly catalogueFailed = this.catalogueFailedSignal.asReadonly();
@@ -50,8 +53,13 @@ export class ReportsFacade {
   /** Reads the catalogue again; what was shown stays until the answer replaces it. */
   async loadCatalogue(companyId: string): Promise<void> {
     try {
-      this.catalogueSignal.set(await this.api.catalogue(companyId));
-      this.catalogueFailedSignal.set(false);
+      await this.catalogues.take(
+        () => this.api.catalogue(companyId),
+        (catalogue) => {
+          this.catalogueSignal.set(catalogue);
+          this.catalogueFailedSignal.set(false);
+        },
+      );
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
       if (!sessionLeft(error)) this.catalogueFailedSignal.set(true);
@@ -60,20 +68,29 @@ export class ReportsFacade {
 
   /** Reads a report as asked; the report shown stays until the answer replaces it, so a reload does not flicker. */
   async loadReport(companyId: string, key: string, query: ReportQuery): Promise<void> {
-    const mine = ++this.asked;
-    let state: ReportState;
     try {
-      state = { status: 'ready', result: await this.api.report(companyId, key, query) };
+      await this.shown.open(
+        key,
+        () => this.answered(companyId, key, query),
+        (state) => this.reportSignal.set(state),
+      );
     } catch (error) {
-      if (sessionLeft(error)) return;
-      state =
-        error instanceof ReportGone
-          ? { status: 'gone' }
-          : error instanceof ReportRefused
-            ? { status: 'refused', refusal: await this.worded(error) }
-            : { status: 'unavailable', failure: failureOf(error) };
+      // An answer for a session that moved is not this one's: what is shown stays.
+      if (!sessionLeft(error)) throw error;
     }
-    if (mine === this.asked) this.reportSignal.set(state);
+  }
+
+  /** What the report asked for comes to: its figures, or why it has none. */
+  private async answered(companyId: string, key: string, query: ReportQuery): Promise<ReportState> {
+    try {
+      return { status: 'ready', result: await this.api.report(companyId, key, query) };
+    } catch (error) {
+      if (sessionLeft(error)) throw error;
+      if (error instanceof ReportGone) return { status: 'gone' };
+      return error instanceof ReportRefused
+        ? { status: 'refused', refusal: await this.worded(error) }
+        : { status: 'unavailable', failure: failureOf(error) };
+    }
   }
 
   /** The reason the API worded, its texts opened first; were they not to come, the page's own sentence stands. */
@@ -91,8 +108,7 @@ export class ReportsFacade {
 
   /** Forgets the report shown, so another report never opens on the last one's figures. */
   forgetReport(): void {
-    this.asked++;
-    this.reportSignal.set({ status: 'loading' });
+    this.shown.close();
   }
 
   documents(

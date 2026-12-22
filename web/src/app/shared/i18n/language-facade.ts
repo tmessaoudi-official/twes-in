@@ -107,17 +107,14 @@ export class LanguageFacade {
    */
   private async apply(language: Language): Promise<void> {
     this.target = language;
-    try {
-      const parts = this.parts.load(language);
-      if (parts !== undefined) await parts;
-      if (this.target !== language) return;
-      await firstValueFrom(this.translate.use(language));
-    } catch (error) {
-      if (this.target === language) this.target = this.currentSignal();
-      throw error;
-    }
+    const parts = this.parts.load(language);
+    if (parts !== undefined) await parts;
+    // Another language chosen while this one's texts were read: its own words are what the page says.
     if (this.target !== language) return;
+    await firstValueFrom(this.translate.use(language));
     this.parts.share(language);
+    if (this.target !== language) return;
+    // answer-order: checked just above.
     this.currentSignal.set(language);
     this.mark(language);
   }

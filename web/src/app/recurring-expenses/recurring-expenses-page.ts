@@ -45,7 +45,7 @@ import {
   type RecurringExpenseRevision,
   type RecurringExpenseRow,
 } from './recurring-expenses-types';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -96,6 +96,7 @@ export class RecurringExpensesPage implements OnInit {
   protected readonly rows = signal<readonly RecurringExpenseRow[]>([]);
   protected readonly loading = signal(true);
   /** What was refused; a reload after another person's change leaves a refused write on the screen. */
+  private readonly reads = new LatestRequest();
   private readonly requests = requestState<RecurringExpenseError | UnknownRefusal>((error) =>
     error instanceof RecurringExpenseRefused ? error.code : failureOf(error),
   );
@@ -283,9 +284,12 @@ export class RecurringExpensesPage implements OnInit {
   }
 
   private async refresh(companyId: string): Promise<void> {
-    await this.requests.read(async () => {
-      this.rows.set(await this.api.list(companyId));
-    });
+    await this.requests.read(() =>
+      this.reads.take(
+        () => this.api.list(companyId),
+        (rows) => this.rows.set(rows),
+      ),
+    );
     this.loading.set(false);
   }
 
@@ -411,6 +415,7 @@ export class RecurringExpensesPage implements OnInit {
           { id: row.id, label: row.description },
         ])
       ) {
+        // answer-order: the one row deleted, taken out of whatever list is held.
         this.rows.update((rows) => rows.filter((one) => one.id !== row.id));
       }
     } finally {

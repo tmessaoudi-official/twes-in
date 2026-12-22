@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { AuthFacade } from '../auth/auth-facade';
 import { StepUp } from '../shared/step-up/step-up';
 import {
@@ -36,6 +36,8 @@ export class CompanySecurityFacade {
   private readonly passkeyEntrySignal = sessionSignal<PasskeyEntry | null>(null);
   private readonly securitySignal = sessionSignal<CompanySecurity | null>(null);
   private readonly state = requestState(codeOf);
+  private readonly reads = new LatestRequest();
+  private readonly entries = new LatestRequest();
 
   readonly security = this.securitySignal.asReadonly();
   readonly passkeyEntry = this.passkeyEntrySignal.asReadonly();
@@ -45,13 +47,16 @@ export class CompanySecurityFacade {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string): Promise<void> {
-    await this.state.read(async () => {
-      const [security, rows] = await Promise.all([
-        this.api.read(companyId),
-        this.settings.chain(companyId, 'presentation'),
-      ]);
-      this.securitySignal.set(security);
-      this.passkeyEntrySignal.set(passkeyEntryOf(rows));
+    await this.state.read(() => {
+      const latest = this.entries.next();
+      return this.reads.take(
+        () =>
+          Promise.all([this.api.read(companyId), this.settings.chain(companyId, 'presentation')]),
+        ([security, rows]) => {
+          this.securitySignal.set(security);
+          if (latest()) this.passkeyEntrySignal.set(passkeyEntryOf(rows));
+        },
+      );
     });
   }
 
@@ -59,9 +64,10 @@ export class CompanySecurityFacade {
   async takePasskeys(companyId: string, on: boolean): Promise<boolean> {
     const current = this.passkeyEntrySignal();
     if (current === null) return false;
-    const read = async (): Promise<void> =>
-      this.passkeyEntrySignal.set(
-        passkeyEntryOf(await this.settings.chain(companyId, 'presentation')),
+    const read = (): Promise<boolean> =>
+      this.entries.take(
+        () => this.settings.chain(companyId, 'presentation'),
+        (rows) => this.passkeyEntrySignal.set(passkeyEntryOf(rows)),
       );
     const kept = await this.state.write(
       () =>

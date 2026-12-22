@@ -33,6 +33,7 @@ import {
 } from './platform-types';
 import { QuietReads } from '../shared/feedback/quiet-reads';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import type { PhonesOutsideRanges } from '../shared/session/session';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -97,6 +98,7 @@ export class PlatformFacade {
   private accountSearch: PlatformAccountSearch | null = null;
   private readonly companyPages = new LatestRequest();
   private readonly accountPages = new LatestRequest();
+  private readonly overviews = new LatestRequest();
   /** Null until read. */
   readonly signup = this.signupSignal.asReadonly();
   /** How companies reach the operators, null until read. */
@@ -120,6 +122,8 @@ export class PlatformFacade {
   readonly overrides = this.overridesSignal.asReadonly();
   private readonly subscriptionSignal = signal<PlatformSubscriptionRow | null>(null);
   private readonly openedSignal = signal<string | null>(null);
+  /** The company whose subscription is held: an answer about another one's leaves the open panel alone. */
+  private readonly subscribed = new OpenSubject(() => this.subscriptionSignal.set(null));
   /** The subscription of the company whose panel is open, null while it is being read or where there is none. */
   readonly subscription = this.subscriptionSignal.asReadonly();
   /** The company whose subscription panel is open. */
@@ -136,23 +140,28 @@ export class PlatformFacade {
    */
   async load(): Promise<void> {
     // A reload nobody asked for leaves busy as it is, so no action turns disabled under a pointer (QuietReads).
-    await this.state.read(async () => {
-      const [waiting, settings, every, accounts, demand, failed] = await Promise.all([
-        this.api.companies(WAITING_SEARCH),
-        this.api.settings(),
-        this.api.companies(COUNT_SEARCH),
-        this.api.accounts(ACCOUNT_COUNT_SEARCH),
-        this.api.moduleDemand(),
-        this.api.failedMessages(),
-      ]);
-      this.demandSignal.set(demand);
-      this.failedSignal.set(failed);
-      this.waitingSignal.set(waiting.rows);
-      this.waitingTotalSignal.set(waiting.total);
-      this.everyCompanySignal.set(every.total);
-      this.everyAccountSignal.set(accounts.total);
-      this.holdSettings(settings);
-    });
+    await this.state.read(() =>
+      this.overviews.take(
+        () =>
+          Promise.all([
+            this.api.companies(WAITING_SEARCH),
+            this.api.settings(),
+            this.api.companies(COUNT_SEARCH),
+            this.api.accounts(ACCOUNT_COUNT_SEARCH),
+            this.api.moduleDemand(),
+            this.api.failedMessages(),
+          ]),
+        ([waiting, settings, every, accounts, demand, failed]) => {
+          this.demandSignal.set(demand);
+          this.failedSignal.set(failed);
+          this.waitingSignal.set(waiting.rows);
+          this.waitingTotalSignal.set(waiting.total);
+          this.everyCompanySignal.set(every.total);
+          this.everyAccountSignal.set(accounts.total);
+          this.holdSettings(settings);
+        },
+      ),
+    );
   }
 
   /**
@@ -161,30 +170,28 @@ export class PlatformFacade {
    */
   async loadCompanies(search: PlatformCompanySearch): Promise<void> {
     this.companySearch = search;
-    const current = this.companyPages.next();
-    await this.state.read(
-      async () => {
-        const page = await this.api.companies(search);
-        if (!current()) return;
-        this.companiesSignal.set(page.rows);
-        this.companiesTotalSignal.set(page.total);
-      },
-      { current },
+    await this.state.read(() =>
+      this.companyPages.take(
+        () => this.api.companies(search),
+        (page) => {
+          this.companiesSignal.set(page.rows);
+          this.companiesTotalSignal.set(page.total);
+        },
+      ),
     );
   }
 
   /** One page of accounts, each with its companies. */
   async loadAccounts(search: PlatformAccountSearch): Promise<void> {
     this.accountSearch = search;
-    const current = this.accountPages.next();
-    await this.state.read(
-      async () => {
-        const page = await this.api.accounts(search);
-        if (!current()) return;
-        this.accountsSignal.set(page.rows);
-        this.accountsTotalSignal.set(page.total);
-      },
-      { current },
+    await this.state.read(() =>
+      this.accountPages.take(
+        () => this.api.accounts(search),
+        (page) => {
+          this.accountsSignal.set(page.rows);
+          this.accountsTotalSignal.set(page.total);
+        },
+      ),
     );
   }
 
@@ -195,8 +202,12 @@ export class PlatformFacade {
   async openSubscription(companyId: string): Promise<void> {
     this.openedSignal.set(companyId);
     this.subscriptionSignal.set(null);
-    await this.state.read(async () =>
-      this.subscriptionSignal.set(await this.api.subscription(companyId)),
+    await this.state.read(() =>
+      this.subscribed.open(
+        companyId,
+        () => this.api.subscription(companyId),
+        (subscription) => this.subscriptionSignal.set(subscription),
+      ),
     );
   }
 
@@ -208,16 +219,24 @@ export class PlatformFacade {
     const companyId = this.openedSignal();
     if (companyId === null) return;
     try {
-      const now = await this.api.subscription(companyId);
-      if (this.openedSignal() === companyId) this.subscriptionSignal.set(now);
+      await this.readHeld(companyId);
     } catch (error) {
       this.state.fail(error);
     }
   }
 
+  /** The subscription of `companyId` as it is now, shown while its panel is the one open; false when it no longer is. */
+  private readHeld(companyId: string): Promise<boolean> {
+    return this.subscribed.again(
+      companyId,
+      () => this.api.subscription(companyId),
+      (subscription) => this.subscriptionSignal.set(subscription),
+    );
+  }
+
   closeSubscription(): void {
     this.openedSignal.set(null);
-    this.subscriptionSignal.set(null);
+    this.subscribed.close();
   }
 
   /**
@@ -234,7 +253,7 @@ export class PlatformFacade {
       () => this.proven(() => this.api.setSubscription(companyId, terms, version)),
       {
         reread: (held) => {
-          this.subscriptionSignal.set(held);
+          this.holdSubscription(companyId, held);
           return this.afterSubscription();
         },
         failed: this.refusedAt('subscription'),
@@ -257,9 +276,12 @@ export class PlatformFacade {
 
   /** The subscription held now, read under a refusal, which stays said when this read fails. */
   private rereadSubscription(companyId: string): Promise<boolean> {
-    return this.state.readAfter(async () =>
-      this.subscriptionSignal.set(await this.api.subscription(companyId)),
-    );
+    return this.state.readAfter(() => this.readHeld(companyId));
+  }
+
+  /** What a write left of the subscription, shown while its company's panel is the one open. */
+  private holdSubscription(companyId: string, subscription: PlatformSubscriptionRow | null): void {
+    if (this.subscribed.isOpen(companyId)) this.subscriptionSignal.set(subscription);
   }
 
   /** A write the platform holds after all: the error is put aside and what its success reads is read. */
@@ -278,7 +300,7 @@ export class PlatformFacade {
       () => this.proven(() => this.api.stopSubscription(companyId, version)),
       {
         reread: () => {
-          this.subscriptionSignal.set(null);
+          this.holdSubscription(companyId, null);
           return this.afterSubscription();
         },
       },
@@ -296,6 +318,7 @@ export class PlatformFacade {
       async () => {
         const updated = await this.proven(() => this.api.actOnAccount(userId, action));
         // The answer to an action does not carry the companies, which the row already holds.
+        // answer-order: one row merged by its id, over whatever page is held.
         this.accountsSignal.update((rows) =>
           rows.map((row) =>
             row.id === updated.id ? { ...updated, companies: row.companies } : row,
@@ -362,6 +385,8 @@ export class PlatformFacade {
   /**
    * The switch shows the new value only once the platform holds it; whether it does. A refusal naming the switch, such
    * as the one moving passkeys while an account holds no other factor, is kept for the switch to say beside it.
+   *
+   * answer-order: the one switch the platform just kept, merged into the settings held.
    */
   async setSwitch(key: PlatformSwitch, value: boolean): Promise<boolean> {
     this.state.clearError();

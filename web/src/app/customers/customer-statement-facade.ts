@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { CustomersApi, CustomersRefused } from './customers-api';
 import type { CustomersError, CustomerStatement } from './customers-types';
 import { sessionSignal } from '../shared/session/session-data';
@@ -16,7 +17,8 @@ export class CustomerStatementFacade {
   private readonly state = requestState<CustomersError | UnknownRefusal>((error) =>
     error instanceof CustomersRefused ? error.code : failureOf(error),
   );
-  private readonly requests = new LatestRequest();
+  /** The customer whose statement is held: a new period keeps it while the next is read, another customer empties it. */
+  private readonly customer = new OpenSubject(() => this.statementSignal.set(null));
 
   readonly statement = this.statementSignal.asReadonly();
   readonly error = this.state.error;
@@ -31,13 +33,14 @@ export class CustomerStatementFacade {
     customerId: string,
     period: { from?: string; to?: string },
   ): Promise<void> {
-    const current = this.requests.next();
     await this.state.read(
-      async () => {
-        const statement = await this.api.statement(companyId, customerId, period);
-        if (current()) this.statementSignal.set(statement);
-      },
-      { current, failed: () => this.statementSignal.set(null) },
+      () =>
+        this.customer.open(
+          customerId,
+          () => this.api.statement(companyId, customerId, period),
+          (statement) => this.statementSignal.set(statement),
+        ),
+      { failed: () => this.statementSignal.set(null) },
     );
   }
 

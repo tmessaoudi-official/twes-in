@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatestRequest } from '../shared/feedback/request-state';
 import { DOCUMENT } from '@angular/common';
 import { sessionLeft } from '../shared/errors/said-already';
 import { inject, Injectable } from '@angular/core';
@@ -36,6 +37,8 @@ export class NotificationsFacade {
   );
   private readonly errorSignal = sessionSignal(false);
   private readonly markFailedSignal = sessionSignal(false);
+  private readonly lists = new LatestRequest();
+  private readonly counts = new LatestRequest();
   private connection: RealtimeConnection | null = null;
 
   readonly items = this.itemsSignal.asReadonly();
@@ -49,11 +52,15 @@ export class NotificationsFacade {
 
   async refresh(): Promise<void> {
     try {
-      const page = await this.api.list();
-      this.itemsSignal.set(page.items);
-      this.unreadSignal.set(page.unread);
-      this.errorSignal.set(false);
-      this.markFailedSignal.set(false);
+      await this.lists.take(
+        () => this.api.list(),
+        (page) => {
+          this.itemsSignal.set(page.items);
+          this.unreadSignal.set(page.unread);
+          this.errorSignal.set(false);
+          this.markFailedSignal.set(false);
+        },
+      );
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
       if (!sessionLeft(error)) this.errorSignal.set(true);
@@ -61,7 +68,10 @@ export class NotificationsFacade {
     // Secondary to the bell: when only this request fails, the switcher keeps the counts it last had and the bell is
     // not marked in error, since the list it draws did load.
     try {
-      this.unreadByCompanySignal.set(await this.api.unreadByCompany());
+      await this.counts.take(
+        () => this.api.unreadByCompany(),
+        (counts) => this.unreadByCompanySignal.set(counts),
+      );
     } catch {
       /* failure-kept: the last counts stay */
     }

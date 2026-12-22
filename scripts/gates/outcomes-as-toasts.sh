@@ -51,6 +51,7 @@ done
 # `reset-done` does for a password chosen: there is no form left to say it under.
 # `list-loading` is what a list IS until its first answer arrives, said in place of « vide », which a shop owner reads as
 # lost data; it is never the outcome of something the person did there.
+# `statement-loading` is the same of a customer's statement, whose former customer's figures are gone from the screen.
 # `erasure-banner` is that an erasure of the company's data can still be undone: true on every page until it is undone or
 # its 24 hours end, whoever made it and whatever the owner does meanwhile; that it was made or undone is a toast.
 # `support-banner` is that the owner let support read the company until a given time: true on every page until that time or
@@ -72,8 +73,7 @@ done
 # another operator published one while this was being written, true until it is taken or this one goes before it.
 # `*-changes` is the record bar's count of what is typed and not saved, its test id bound from the page's own prefix
 # (`testId() + '-changes'`): a bound id is read by its fixed end.
-page_states=' document-taxes-stamp-status list-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review import-waiting '
-[[ -n "$states" ]] && page_states=$states
+page_states=' document-taxes-stamp-status list-loading statement-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review notifications-failed import-waiting '
 mapfile -t files < <(git -C "$root" ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
 result=$(cd "$root" && perl -0777 -ne '
   while (/<[a-z][\w-]*\b[^>]*?\brole="status"[^>]*>/sg) {

@@ -2,7 +2,7 @@
 
 import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { StepUp } from '../shared/step-up/step-up';
 import { RolesApi, RolesRefused } from './roles-api';
 import type { PermissionGroupRow, RoleHolders, RoleRow } from './roles-types';
@@ -19,6 +19,8 @@ export class RolesFacade {
   private readonly rolesSignal = sessionSignal<readonly RoleRow[]>([]);
   private readonly groupsSignal = sessionSignal<readonly PermissionGroupRow[]>([]);
   private readonly state = requestState((error) => refusalOf(error).code);
+  private readonly reads = new LatestRequest();
+  private readonly catalogues = new LatestRequest();
   private readonly heldSignal = sessionSignal<RoleHolders | null>(null);
 
   readonly roles = this.rolesSignal.asReadonly();
@@ -34,14 +36,16 @@ export class RolesFacade {
   async load(companyId: string): Promise<void> {
     this.heldSignal.set(null);
     await this.state.read(
-      async () => {
+      () => {
+        const latest = this.reads.next();
         // The catalogue and the roles together: a matrix missing either half has nothing to draw.
-        const [roles, groups] = await Promise.all([
-          this.api.list(companyId),
-          this.api.permissionGroups(companyId),
-        ]);
-        this.rolesSignal.set(roles);
-        this.groupsSignal.set(groups);
+        return this.catalogues.take(
+          () => Promise.all([this.api.list(companyId), this.api.permissionGroups(companyId)]),
+          ([roles, groups]) => {
+            if (latest()) this.rolesSignal.set(roles);
+            this.groupsSignal.set(groups);
+          },
+        );
       },
       { failed: (error) => this.heldSignal.set(refusalOf(error).held) },
     );
@@ -53,7 +57,7 @@ export class RolesFacade {
    */
   async loadRoles(companyId: string): Promise<void> {
     this.heldSignal.set(null);
-    await this.state.read(async () => this.rolesSignal.set(await this.api.list(companyId)));
+    await this.state.read(() => this.readRoles(companyId));
   }
 
   /** True when the API accepted it; the list is read again so a count or a name that moved is the API's answer. */
@@ -77,6 +81,13 @@ export class RolesFacade {
     return this.write(companyId, () => this.api.remove(companyId, roleId, version));
   }
 
+  private readRoles(companyId: string): Promise<boolean> {
+    return this.reads.take(
+      () => this.api.list(companyId),
+      (roles) => this.rolesSignal.set(roles),
+    );
+  }
+
   clearError(): void {
     this.state.clearError();
     this.heldSignal.set(null);
@@ -98,7 +109,7 @@ export class RolesFacade {
           // permission-gated controls and the record bars follow at once. `refresh`, never `load`: a moment without
           // the API after a successful write is not a sign-out.
           await this.auth.refresh();
-          this.rolesSignal.set(await this.api.list(companyId));
+          await this.readRoles(companyId);
         },
         failed: (error) => this.heldSignal.set(refusalOf(error).held),
       },

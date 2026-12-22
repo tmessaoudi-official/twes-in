@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { InvitationApi, InvitationRefused } from './invitation-api';
@@ -16,6 +16,7 @@ export class InvitationFacade {
   private readonly auth = inject(AuthFacade);
   private readonly offerSignal = sessionSignal<InvitationOffer | null>(null);
   private readonly state = requestState(codeOf);
+  private readonly offers = new LatestRequest();
 
   readonly offer = this.offerSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -26,14 +27,20 @@ export class InvitationFacade {
    * first one's company or refusal while it is read.
    */
   forget(): void {
+    this.offers.next();
     this.offerSignal.set(null);
     this.state.clearError();
   }
 
   async load(token: string): Promise<InvitationOffer | null> {
-    await this.state.read(async () => this.offerSignal.set(await this.api.offer(token)), {
-      failed: () => this.offerSignal.set(null),
-    });
+    await this.state.read(
+      () =>
+        this.offers.take(
+          () => this.api.offer(token),
+          (offer) => this.offerSignal.set(offer),
+        ),
+      { failed: () => this.offerSignal.set(null) },
+    );
     return this.offerSignal();
   }
 

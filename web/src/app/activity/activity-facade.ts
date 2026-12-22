@@ -35,15 +35,14 @@ export class ActivityFacade {
 
   /** Only the latest search's answer is shown: an earlier one answering late would put back what the words left out. */
   async loadPage(companyId: string, search: ActivitySearch): Promise<void> {
-    const current = this.pages.next();
-    await this.state.read(
-      async () => {
-        const page = await this.api.entries(companyId, search);
-        if (!current()) return;
-        this.rowsSignal.set(page.rows);
-        this.totalSignal.set(page.total);
-      },
-      { current },
+    await this.state.read(() =>
+      this.pages.take(
+        () => this.api.entries(companyId, search),
+        (page) => {
+          this.rowsSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
     );
   }
 }

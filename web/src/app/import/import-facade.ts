@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import { Feedback } from '../shared/feedback/feedback';
 import { DurationWords } from '../shared/i18n/duration-pipe';
@@ -58,6 +59,9 @@ export class ImportFacade {
   private readonly undoneSignal = sessionSignal<ImportUndone | null>(null);
   private readonly jobIdSignal = sessionSignal<string | null>(null);
   private readonly waitingSignal = sessionSignal<ImportJobStatus | null>(null);
+  private readonly recents = new LatestRequest();
+  /** The subject whose guide is held. */
+  private readonly subject = new OpenSubject(() => this.guideSignal.set(null));
   /** Counts the files sent or followed: a wait begun for an earlier one stops at its next turn. */
   private following = 0;
 
@@ -80,8 +84,12 @@ export class ImportFacade {
   async load(companyId: string, subject: string): Promise<void> {
     this.forget();
     this.guideSignal.set(null);
-    await this.state.read(async () =>
-      this.guideSignal.set(await this.api.guide(companyId, subject)),
+    await this.state.read(() =>
+      this.subject.open(
+        subject,
+        () => this.api.guide(companyId, subject),
+        (guide) => this.guideSignal.set(guide),
+      ),
     );
   }
 
@@ -91,14 +99,17 @@ export class ImportFacade {
    * subject the screen has left meanwhile dropped.
    */
   async reloadGuide(companyId: string, subject: string): Promise<void> {
-    let guide: ImportGuide;
     try {
-      guide = await this.api.guide(companyId, subject);
-    } catch {
-      // The guide on screen still holds; the next change or opening reads it again.
-      return;
+      await this.subject.again(
+        subject,
+        () => this.api.guide(companyId, subject),
+        (guide) => this.guideSignal.set(guide),
+      );
+    } catch (error) {
+      // The guide on screen still holds; the next change or opening reads it again. With none on screen, this reading
+      // took the place of the opening's own, and says its failure as it would.
+      if (this.guideSignal() === null) this.state.fail(error);
     }
-    if (this.guideSignal()?.subject === guide.subject) this.guideSignal.set(guide);
   }
 
   /**
@@ -138,6 +149,7 @@ export class ImportFacade {
               notation,
             );
             if (followed !== this.following) return null;
+            // answer-order: checked just above, against the files sent or followed since.
             this.jobIdSignal.set(id);
             const ended = await this.ended(companyId, id, followed);
             return ended === null
@@ -211,7 +223,11 @@ export class ImportFacade {
     });
   }
 
-  /** What the job's report says: kept, then stored or previewed; a stored one toasted when `say`. */
+  /**
+   * What the job's report says: kept, then stored or previewed; a stored one toasted when `say`.
+   *
+   * answer-order: `ended` answers null once another file was sent or followed, so a report of one left never comes here.
+   */
   private async kept(companyId: string, report: ImportReport, say: boolean): Promise<void> {
     this.reportSignal.set(report);
     if (report.committed) {
@@ -238,7 +254,10 @@ export class ImportFacade {
   /** Reads « Imports récents » again; a list that cannot be read stays as it was, the page still working. */
   async loadRecent(companyId: string): Promise<void> {
     try {
-      this.recentSignal.set(await this.api.recent(companyId));
+      await this.recents.take(
+        () => this.api.recent(companyId),
+        (recent) => this.recentSignal.set(recent),
+      );
     } catch {
       // failure-kept: the list is a convenience beside the import: the next import or undo reads it again.
     }
@@ -251,6 +270,7 @@ export class ImportFacade {
    */
   async undo(companyId: string, runId: string): Promise<boolean> {
     // Its failure is said by a toast, not on the page: the page's error is left as it is.
+    const followed = this.following;
     return this.state.marked(async () => {
       // write-steps: the undo, then « Imports récents », whose failed read says nothing and changes no outcome.
       try {
@@ -269,10 +289,14 @@ export class ImportFacade {
         // A second press waits on the same undo, which the first says.
         if (ended === null || !ended.first) return ended !== null;
         const { undone, effects } = ended.job;
-        this.reportSignal.set(null);
-        this.refusalSignal.set(null);
-        this.undoneSignal.set(undone);
-        this.state.clearError();
+        // Another file chosen while the worker took this one back keeps its own report on screen.
+        if (followed === this.following) {
+          this.reportSignal.set(null);
+          this.refusalSignal.set(null);
+          // answer-order: checked just above.
+          this.undoneSignal.set(undone);
+          this.state.clearError();
+        }
         const removal = undone.removal;
         if (removal === null) {
           this.feedback.effect('import.undo.done', {}, 'corrigeable');

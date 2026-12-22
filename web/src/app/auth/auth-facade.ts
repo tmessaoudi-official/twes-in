@@ -184,6 +184,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     try {
       const recoveryCodes = await this.api.confirmTotpEnrolment(code);
       // The factor is in force from now on; the state says so without another round trip.
+      // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update(
         (state) =>
           state && {
@@ -414,6 +415,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
       const options = await this.api.passkeyRegistrationOptions();
       const credential = await fromBrowser(() => this.passkeyClient.create(options));
       const added = await this.api.registerPasskey(name, credential);
+      // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update(
         (state) =>
           state && {
@@ -440,6 +442,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   async removePasskey(id: string): Promise<PasskeyRemoved> {
     try {
       await this.api.removePasskey(id);
+      // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update((state) => {
         if (state === null) {
           return state;
@@ -467,6 +470,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   async switchPasskeySignIn(enabled: boolean): Promise<PasskeySignInSwitched> {
     try {
       await this.api.switchPasskeySignIn(enabled);
+      // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update((state) =>
         state === null ? state : { ...state, mfa: { ...state.mfa, passkeySignIn: enabled } },
       );
@@ -479,6 +483,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   async removeAuthenticator(): Promise<AuthenticatorRemoved> {
     try {
       await this.api.removeAuthenticator();
+      // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update((state) =>
         state === null
           ? state

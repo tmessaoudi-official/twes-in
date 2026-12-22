@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatestRequest } from '../shared/feedback/request-state';
 import { type FormAnswer, requestState } from '../shared/feedback/request-state';
 import { inject, Injectable } from '@angular/core';
 import { SignupApi, SignupRefused } from './signup-api';
@@ -26,6 +27,7 @@ export class SignupFacade {
   private readonly state = requestState<SignupError | UnknownRefusal>((error) =>
     error instanceof SignupRefused ? error.code : failureOf(error),
   );
+  private readonly visits = new LatestRequest();
 
   /** Null until read; closed when the API cannot say, since offering a signup that may not exist helps nobody. */
   readonly availability = this.availabilitySignal.asReadonly();
@@ -40,6 +42,7 @@ export class SignupFacade {
    * opened again starts on its form, never on a link asked for, a signup finished or a refusal from before.
    */
   forget(): void {
+    this.visits.next();
     this.requestedSignal.set(false);
     this.completedSignal.set(null);
     this.linkEmailSignal.set(null);
@@ -53,22 +56,27 @@ export class SignupFacade {
     } catch {
       // failure-kept: closed, as above.
     }
+    // answer-order: the installation's one answer, the same whoever asked it first.
     this.availabilitySignal.set(availability);
     return availability;
   }
 
   async request(email: string, locale: string): Promise<boolean> {
+    const latest = this.visits.next();
     return this.run(async () => {
       await this.api.request(email, locale);
-      this.requestedSignal.set(true);
+      if (latest()) this.requestedSignal.set(true);
       return true;
     }, false);
   }
 
   async loadLink(token: string): Promise<string | null> {
     this.linkEmailSignal.set(null);
+    const latest = this.visits.next();
     return this.run(async () => {
       const email = await this.api.link(token);
+      if (!latest()) return null;
+      // answer-order: checked just above: a link opened since, or the page left, drops this one's address.
       this.linkEmailSignal.set(email);
       return email;
     }, null);
@@ -82,6 +90,7 @@ export class SignupFacade {
     return this.state.writeOrRefuse(
       async () => {
         const completed = await this.api.complete(token, details);
+        // answer-order: the account just made, which nothing else on the page could have asked for.
         this.completedSignal.set(completed);
         return completed;
       },

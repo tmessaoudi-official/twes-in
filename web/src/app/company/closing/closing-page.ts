@@ -32,7 +32,7 @@ import { LiveChanges } from '../../shared/realtime/live-changes';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import type { ActionConfirm } from '../../shared/actions/screen-action';
 import { ClosingApi, type ClosingError, ClosingRefused, type CompanyClosing } from './closing-api';
-import { requestState } from '../../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../../shared/feedback/request-state';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 import type { UnknownRefusal } from '../../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
@@ -75,6 +75,7 @@ export class ClosingPage implements OnInit {
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly closing = signal<CompanyClosing | null>(null);
   /** What was refused; a reload after another person's change leaves a refused closing on the screen. */
+  private readonly reads = new LatestRequest();
   private readonly requests = requestState<ClosingError | UnknownRefusal>((error) =>
     error instanceof ClosingRefused ? error.code : failureOf(error),
   );
@@ -134,7 +135,11 @@ export class ClosingPage implements OnInit {
     this.busy.set(true);
     this.requests.clearError();
     try {
-      this.closing.set(await this.api.closeThrough(companyId, day));
+      const closing = await this.api.closeThrough(companyId, day);
+      // A reading asked before this closing would put back the day before it.
+      this.reads.next();
+      // answer-order: the closing's own answer, newer than every read, which the line above drops.
+      this.closing.set(closing);
       this.form.reset();
       this.feedback.effect('company.closing.closed', {}, 'definitif');
     } catch (error) {
@@ -157,9 +162,12 @@ export class ClosingPage implements OnInit {
   }
 
   private async load(companyId: string): Promise<void> {
-    await this.requests.read(async () => {
-      this.closing.set(await this.api.read(companyId));
-    });
+    await this.requests.read(() =>
+      this.reads.take(
+        () => this.api.read(companyId),
+        (closing) => this.closing.set(closing),
+      ),
+    );
   }
 }
 

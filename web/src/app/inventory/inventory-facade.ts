@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import { InventoryApi, InventoryRefused } from './inventory-api';
 import type { PickAsked } from '../shared/form/pick-api';
@@ -61,14 +62,22 @@ export class InventoryFacade {
   private movementsSearch: StockMovementSearch | null = null;
   private readonly floorsSignal = sessionSignal<readonly StockFloorRow[]>([]);
   private readonly drawingsSignal = sessionSignal<readonly StockDrawingRow[]>([]);
-  private readonly drawingsRequests = new LatestRequest();
+  /** The floor whose rectangles are held: another floor's, and what its shelves hold, leave the screen with it. */
+  private readonly drawnFloor = new OpenSubject(() => {
+    this.drawingsSignal.set([]);
+    this.holdingsSignal.set(new Map());
+  });
+  private readonly optionReads = new LatestRequest();
+  private readonly locationReads = new LatestRequest();
+  private readonly floorReads = new LatestRequest();
+  private readonly valuations = new LatestRequest();
   private readonly holdingsSignal = sessionSignal<ReadonlyMap<string, number>>(new Map());
   private readonly holdingsRequests = new LatestRequest();
   /** Which floor's rectangles are in hand, so a live change reads that same floor again. */
   private drawingsFloorId: string | null = null;
   private readonly structuresSignal = sessionSignal<readonly StockStructureRow[]>([]);
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
-  private readonly structuresRequests = new LatestRequest();
+  private readonly builtFloor = new OpenSubject(() => this.structuresSignal.set([]));
   /** Which floor's building is in hand, so a live change reads that same floor again. */
   private structuresFloorId: string | null = null;
   private readonly contentsSignal = sessionSignal<LocationContents | null>(null);
@@ -113,14 +122,9 @@ export class InventoryFacade {
 
   /** What the stock screen needs besides its page: what a movement may be recorded against. */
   async loadStockContext(companyId: string): Promise<void> {
-    await this.read(async () => {
-      const [options, locations] = await Promise.all([
-        this.api.options(companyId),
-        this.api.locations(companyId),
-      ]);
-      this.optionsSignal.set(options);
-      this.locationsSignal.set(locations);
-    });
+    await this.read(() =>
+      Promise.all([this.reloadOptions(companyId), this.reloadLocations(companyId)]),
+    );
   }
 
   /**
@@ -232,14 +236,16 @@ export class InventoryFacade {
    * keystroke and they need not come back in order.
    */
   async loadStock(companyId: string, search: StockSearch): Promise<void> {
-    const current = this.pageRequests.next();
     this.search = search;
-    await this.read(async () => {
-      const page = await this.api.levels(companyId, search);
-      if (!current()) return;
-      this.levelsSignal.set(page.rows);
-      this.totalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.pageRequests.take(
+        () => this.api.levels(companyId, search),
+        (page) => {
+          this.levelsSignal.set(page.rows);
+          this.totalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   /**
@@ -247,18 +253,25 @@ export class InventoryFacade {
    * stock list does it: typing sends one search per keystroke and they need not come back in order.
    */
   async loadMovements(companyId: string, search: StockMovementSearch): Promise<void> {
-    const current = this.movementsRequests.next();
     this.movementsSearch = search;
-    await this.read(async () => {
-      const page = await this.api.movements(companyId, search);
-      if (!current()) return;
-      this.movementsSignal.set(page.rows);
-      this.movementsTotalSignal.set(page.total);
-    });
+    await this.read(() =>
+      this.movementsRequests.take(
+        () => this.api.movements(companyId, search),
+        (page) => {
+          this.movementsSignal.set(page.rows);
+          this.movementsTotalSignal.set(page.total);
+        },
+      ),
+    );
   }
 
   async loadValuation(companyId: string): Promise<void> {
-    await this.read(async () => this.valuationSignal.set(await this.api.valuation(companyId)));
+    await this.read(() =>
+      this.valuations.take(
+        () => this.api.valuation(companyId),
+        (valuation) => this.valuationSignal.set(valuation),
+      ),
+    );
   }
 
   /** The movements page in hand, read again: what a live change brought belongs on that page or does not. */
@@ -300,14 +313,9 @@ export class InventoryFacade {
 
   /** What the locations and movements screens need besides their rows: the locations a row names, and the options. */
   async loadLocations(companyId: string): Promise<void> {
-    await this.read(async () => {
-      const [options, locations] = await Promise.all([
-        this.api.options(companyId),
-        this.api.locations(companyId),
-      ]);
-      this.optionsSignal.set(options);
-      this.locationsSignal.set(locations);
-    });
+    await this.read(() =>
+      Promise.all([this.reloadOptions(companyId), this.reloadLocations(companyId)]),
+    );
   }
 
   /** A receipt or a count; true once recorded and the stock read again, false with the reason in `error`. */
@@ -382,6 +390,7 @@ export class InventoryFacade {
       { reread: () => this.reloadMovements(companyId) },
     );
     if (answer !== null && 'refused' in answer)
+      // answer-order: the one loss whose files dialog is open, which takes one file at a time.
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
     return answer !== null && 'kept' in answer;
   }
@@ -484,43 +493,45 @@ export class InventoryFacade {
    * between floors far more often than the company gains one.
    */
   async loadPlanContext(companyId: string): Promise<void> {
-    await this.read(async () => {
-      const [options, locations, floors] = await Promise.all([
-        this.api.options(companyId),
-        this.api.locations(companyId),
-        this.api.floors(companyId),
-      ]);
-      this.optionsSignal.set(options);
-      this.locationsSignal.set(locations);
-      this.floorsSignal.set(floors);
-    });
+    await this.read(() =>
+      Promise.all([
+        this.reloadOptions(companyId),
+        this.reloadLocations(companyId),
+        this.reloadFloors(companyId),
+      ]),
+    );
   }
 
   /** What is drawn on one floor. Only the latest floor asked for is shown, as the lists do it. */
   async loadDrawings(companyId: string, floorId: string): Promise<void> {
-    const current = this.drawingsRequests.next();
     const counted = this.holdingsRequests.next();
     this.drawingsFloorId = floorId;
-    await this.read(async () => {
-      const [drawings, holdings] = await Promise.all([
-        this.api.drawings(companyId, floorId),
-        this.api.holdings(companyId, floorId),
-      ]);
-      if (!current()) return;
-      this.drawingsSignal.set(drawings);
-      if (counted()) this.holdingsSignal.set(holdings);
-    });
+    await this.read(() =>
+      this.drawnFloor.open(
+        floorId,
+        () =>
+          Promise.all([
+            this.api.drawings(companyId, floorId),
+            this.api.holdings(companyId, floorId),
+          ]),
+        ([drawings, holdings]) => {
+          this.drawingsSignal.set(drawings);
+          if (counted()) this.holdingsSignal.set(holdings);
+        },
+      ),
+    );
   }
 
   /** What each shelf of the floor in hand holds, read again after a movement: the drawings themselves did not move. */
   async reloadHoldings(companyId: string): Promise<void> {
     const floorId = this.drawingsFloorId;
     if (floorId === null) return;
-    const counted = this.holdingsRequests.next();
-    await this.read(async () => {
-      const holdings = await this.api.holdings(companyId, floorId);
-      if (counted()) this.holdingsSignal.set(holdings);
-    });
+    await this.read(() =>
+      this.holdingsRequests.take(
+        () => this.api.holdings(companyId, floorId),
+        (holdings) => this.holdingsSignal.set(holdings),
+      ),
+    );
   }
 
   /**
@@ -530,30 +541,33 @@ export class InventoryFacade {
    * more. Words narrow it on the API, through every place under it, as the stock list's search does.
    */
   async loadContents(companyId: string, locationId: string | null, q = ''): Promise<void> {
-    const current = this.contentsRequests.next();
     if (locationId === null) {
+      this.contentsRequests.next();
       this.contentsSignal.set(null);
       return;
     }
-    await this.read(async () => {
-      const [page, homes] = await Promise.all([
-        this.api.levels(companyId, {
-          page: 1,
-          itemsPerPage: CONTENTS_PAGE,
-          q,
-          locationIds: [locationId],
-          establishmentIds: [],
-          productIds: [],
-          negative: null,
-          expired: null,
-          intervals: {},
-          order: { key: 'location', direction: 'asc' },
-        }),
-        this.api.locationHomes(companyId, locationId),
-      ]);
-      if (!current()) return;
-      this.contentsSignal.set({ locationId, q, levels: page.rows, total: page.total, homes });
-    });
+    await this.read(() =>
+      this.contentsRequests.take(
+        () =>
+          Promise.all([
+            this.api.levels(companyId, {
+              page: 1,
+              itemsPerPage: CONTENTS_PAGE,
+              q,
+              locationIds: [locationId],
+              establishmentIds: [],
+              productIds: [],
+              negative: null,
+              expired: null,
+              intervals: {},
+              order: { key: 'location', direction: 'asc' },
+            }),
+            this.api.locationHomes(companyId, locationId),
+          ]),
+        ([page, homes]) =>
+          this.contentsSignal.set({ locationId, q, levels: page.rows, total: page.total, homes }),
+      ),
+    );
   }
 
   /**
@@ -562,34 +576,43 @@ export class InventoryFacade {
    * row to carry them; one no stock is kept of answers neither, and reads as not found.
    */
   async loadWhereabouts(companyId: string, productIds: readonly string[]): Promise<void> {
-    const current = this.whereaboutsRequests.next();
     if (productIds.length === 0) {
+      this.whereaboutsRequests.next();
       this.whereaboutsSignal.set(null);
       return;
     }
-    await this.read(async () => {
-      const found = await this.api.whereabouts(companyId, productIds);
-      const missing = productIds.filter((id) => !found.some((one) => one.productId === id));
-      const named =
-        missing.length === 0 ? [] : await this.api.pickProducts(companyId, { ids: missing });
-      if (!current()) return;
-      this.whereaboutsSignal.set({
-        productIds,
-        products: productIds.map((id) => {
-          const one = found.find((product) => product.productId === id);
-          if (one !== undefined) return one;
-          const product = named.find((option) => option.id === id);
-          return {
-            productId: id,
-            productReference: product?.reference ?? '',
-            productName: product?.name ?? '',
-            unitName: '',
-            unitDecimals: product?.unitDecimals ?? 3,
-            rows: [],
-          };
-        }),
-      });
-    });
+    await this.read(() =>
+      this.whereaboutsRequests.take(
+        () => this.whereaboutsOf(companyId, productIds),
+        (search) => this.whereaboutsSignal.set(search),
+      ),
+    );
+  }
+
+  private async whereaboutsOf(
+    companyId: string,
+    productIds: readonly string[],
+  ): Promise<MapSearch> {
+    const found = await this.api.whereabouts(companyId, productIds);
+    const missing = productIds.filter((id) => !found.some((one) => one.productId === id));
+    const named =
+      missing.length === 0 ? [] : await this.api.pickProducts(companyId, { ids: missing });
+    return {
+      productIds,
+      products: productIds.map((id) => {
+        const one = found.find((product) => product.productId === id);
+        if (one !== undefined) return one;
+        const product = named.find((option) => option.id === id);
+        return {
+          productId: id,
+          productReference: product?.reference ?? '',
+          productName: product?.name ?? '',
+          unitName: '',
+          unitDecimals: product?.unitDecimals ?? 3,
+          rows: [],
+        };
+      }),
+    };
   }
 
   async reloadWhereabouts(companyId: string): Promise<void> {
@@ -635,14 +658,11 @@ export class InventoryFacade {
 
   /** No floor shown any more, the last one gone: nothing of it stays in hand. */
   forgetFloor(): void {
-    this.drawingsRequests.next();
-    this.structuresRequests.next();
     this.holdingsRequests.next();
-    this.holdingsSignal.set(new Map());
     this.drawingsFloorId = null;
-    this.drawingsSignal.set([]);
+    this.drawnFloor.close();
     this.structuresFloorId = null;
-    this.structuresSignal.set([]);
+    this.builtFloor.close();
   }
 
   /**
@@ -659,7 +679,8 @@ export class InventoryFacade {
       reread: () =>
         Promise.all([
           this.afterDrawing(companyId, floorId),
-          this.loadStructures(companyId, floorId),
+          // The person may stand on another floor by now, which this one's building must not replace.
+          this.builtFloor.isOpen(floorId) ? this.loadStructures(companyId, floorId) : undefined,
           ...(step.newPlaces.length > 0 ? [this.reloadLocations(companyId)] : []),
         ]),
       failed: (error) => {
@@ -692,13 +713,14 @@ export class InventoryFacade {
    * between floors faster than two reads come back.
    */
   async loadStructures(companyId: string, floorId: string): Promise<void> {
-    const current = this.structuresRequests.next();
     this.structuresFloorId = floorId;
-    await this.read(async () => {
-      const structures = await this.api.structures(companyId, floorId);
-      if (!current()) return;
-      this.structuresSignal.set(structures);
-    });
+    await this.read(() =>
+      this.builtFloor.open(
+        floorId,
+        () => this.api.structures(companyId, floorId),
+        (structures) => this.structuresSignal.set(structures),
+      ),
+    );
   }
 
   /** The floor in hand, read again: what a live change brought belongs on it or does not. */
@@ -713,22 +735,41 @@ export class InventoryFacade {
 
   /** A rectangle written changes the floor's own count as well as what is on it, so both are read again. */
   private async afterDrawing(companyId: string, floorId: string): Promise<void> {
-    await Promise.all([this.loadDrawings(companyId, floorId), this.reloadFloors(companyId)]);
+    await Promise.all([
+      this.drawnFloor.isOpen(floorId) ? this.loadDrawings(companyId, floorId) : undefined,
+      this.reloadFloors(companyId),
+    ]);
   }
 
-  private async reloadFloors(companyId: string): Promise<void> {
-    this.floorsSignal.set(await this.api.floors(companyId));
+  private reloadOptions(companyId: string): Promise<boolean> {
+    return this.optionReads.take(
+      () => this.api.options(companyId),
+      (options) => this.optionsSignal.set(options),
+    );
   }
 
-  private async reloadLocations(companyId: string): Promise<void> {
-    this.locationsSignal.set(await this.api.locations(companyId));
+  private reloadFloors(companyId: string): Promise<boolean> {
+    return this.floorReads.take(
+      () => this.api.floors(companyId),
+      (floors) => this.floorsSignal.set(floors),
+    );
   }
 
-  private async read(load: () => Promise<void>): Promise<void> {
+  private reloadLocations(companyId: string): Promise<boolean> {
+    return this.locationReads.take(
+      () => this.api.locations(companyId),
+      (locations) => this.locationsSignal.set(locations),
+    );
+  }
+
+  private async read(load: () => Promise<unknown>): Promise<void> {
     await this.state.read(load);
   }
 
-  private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
+  private async write(
+    call: () => Promise<unknown>,
+    reload: () => Promise<unknown>,
+  ): Promise<boolean> {
     return this.state.write(call, {
       reread: reload,
     });
