@@ -46,6 +46,9 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class InvoiceTotals
 {
+    /** The calculator's word for deposits above the net of what they are given back on, said of their taxes too. */
+    private const string BEYOND_DEPOSITS = 'deposits_beyond_invoice';
+
     public function __construct(private CurrencyScales $scales, private VatRoundingPoints $points, private StampOnCorrections $stamps)
     {
     }
@@ -53,7 +56,8 @@ final readonly class InvoiceTotals
     /**
      * The totals, or what refuses them named: a line's discount amount finer than the currency or above the line on
      * `lines[i].discountAmount`, a document discount finer than the currency or above the lines' net on
-     * `discountAmount`, anything else the calculator refuses on `lines`.
+     * `discountAmount`, deposits given back above what the invoice comes to on the first line giving one back
+     * (`lines[i].deductsInvoiceId`), anything else the calculator refuses on `lines`.
      *
      * @throws InvalidInvoice
      */
@@ -76,10 +80,34 @@ final readonly class InvoiceTotals
                 }
             }
 
-            return $this->of($invoice);
+            $totals = $this->of($invoice);
         } catch (InvalidDocument|UnsupportedTaxCombination $refused) {
-            throw new InvalidInvoice($refused->field('quantity'), $refused->getMessage(), $refused->reason);
+            throw self::BEYOND_DEPOSITS === $refused->reason ? self::beyondItsDeposits($invoice) : new InvalidInvoice($refused->field('quantity'), $refused->getMessage(), $refused->reason);
         }
+        // The calculator holds the net above zero; the deposits' taxes are theirs, so they may still take more off than
+        // what is sold owes. A draft already saved so is still read, which is why the calculator does not refuse it.
+        if (InvoiceType::Invoice === $invoice->getType() && Decimal::of($totals->amountDue)->compare(0) < 0) {
+            throw self::beyondItsDeposits($invoice);
+        }
+
+        return $totals;
+    }
+
+    /** The refusal of an invoice coming to less than the deposits it gives back, on the first line giving one back. */
+    private static function beyondItsDeposits(Invoice $invoice): InvalidInvoice
+    {
+        $first = null;
+        $references = [];
+        foreach ($invoice->getLines() as $index => $line) {
+            $deposit = $line->getDeduction()?->deposit;
+            if (null !== $deposit) {
+                $first ??= $index;
+                $references[$deposit->getId()->toRfc4122()] = $deposit->getNumber() ?? throw new \LogicException('A deposit given back is issued, and numbered.');
+            }
+        }
+        $references = implode(', ', $references);
+
+        return new InvalidInvoice(\sprintf('lines[%d].deductsInvoiceId', $first ?? throw new \LogicException('Only deposits given back bring an invoice below zero.')), \sprintf('An invoice never comes to less than the deposits it gives back, taxes included: %s.', $references), self::BEYOND_DEPOSITS, ['references' => $references]);
     }
 
     /** @throws InvalidInvoice */

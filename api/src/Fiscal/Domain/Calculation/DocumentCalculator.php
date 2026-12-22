@@ -55,7 +55,7 @@ final class DocumentCalculator
             $discounted[] = $value->sub($shares[$i]);
         }
         if (Decimal::sum($discounted)->mul($sign)->compare(0) < 0) {
-            throw new InvalidDocument('The deductions of deposit invoices cannot exceed what the document charges.');
+            throw new InvalidDocument('The deductions of deposit invoices cannot exceed what the document charges.', null, 'deposits_beyond_invoice');
         }
 
         $inclusive = TaxBasis::Inclusive === $document->basis;

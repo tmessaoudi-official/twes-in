@@ -353,6 +353,43 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame('-132.953', $taxes['TVA19'], 'the VAT the deposit charged, and none of its own');
     }
 
+    /**
+     * An invoice never comes to less than the deposits it gives back, taxes included: what it sells may be worth more net
+     * and still owe less than nothing once its VAT is lower than the deposit's. Refused naming the deposit when it is
+     * saved and, for a draft whose rates moved since, when it is issued, which takes no number.
+     */
+    public function testAnInvoiceComingToLessThanItsDepositsIsRefusedNamingThem(): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $depositId = $this->deposit($quoteId, ['depositPercentage' => '95', 'depositAmount' => null]);
+        $this->issue($depositId);
+        $number = $this->stringAt($this->invoice($depositId), 'number');
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $final = $this->invoice($finalId);
+        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])), $this->rows($final, 'lines'));
+        $sold = array_filter($lines, static fn (array $line): bool => null === $line['deductsInvoiceId']);
+        self::assertSame([0, 1], array_keys($sold));
+
+        $refused = [
+            'less VAT than the deposit' => array_map(fn (array $line): array => ['taxComponentIds' => [$this->taxId('TVA7')]] + $line, $sold),
+            'less net than the deposit' => array_map(static fn (array $line): array => ['discountRate' => '50'] + $line, $sold),
+        ];
+        foreach ($refused as $case => $changed) {
+            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'lines' => $changed + $lines]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
+            self::assertSame(['deposits_beyond_invoice', ['references' => $number]], $this->refusalOf('lines[2].deductsInvoiceId'), $case);
+        }
+
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 7 WHERE company_id = :company AND code = :code', ['company' => $this->company->getId()->toRfc4122(), 'code' => 'TVA19']);
+        $this->postJson($this->companyPath().'/invoices/'.$finalId.'/issue', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['deposits_beyond_invoice', ['references' => $number]], $this->refusalOf('lines[2].deductsInvoiceId'));
+        $after = $this->invoice($finalId);
+        self::assertSame(['draft', null], [$after['status'], $after['number']]);
+    }
+
     /** How many drafts « À surveiller » says their regime refuses. */
     private function refusedByRegime(): int
     {

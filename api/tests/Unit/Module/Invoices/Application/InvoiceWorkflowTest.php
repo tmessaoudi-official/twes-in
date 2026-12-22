@@ -99,6 +99,7 @@ use App\Tests\Support\RecordingDomainEvents;
 use App\Tests\Support\ShippedDepositDeductions;
 use App\Tests\Support\ShippedFiscalPresets;
 use App\Tests\Support\ShippedMentionWording;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -464,6 +465,35 @@ final class InvoiceWorkflowTest extends TestCase
         $this->workflow->issue($this->company, $credit->getId(), null);
         self::assertSame([true, false], [$annulled->isCreditedWhole(), $annulled->stillGivesBack($other->getId())]);
         self::assertFalse($annulled->stillGivesBack($deposit->getId()), 'a deposit it never had');
+    }
+
+    /**
+     * 60 of net and its 11.400 of VAT given back, against what is sold without VAT and a stamp of 1.000: 70.400 come to
+     * exactly nothing, a millime less to less than nothing, and 59 are below the deposit's net alone.
+     */
+    #[TestWith(['59', false])]
+    #[TestWith(['70.399', false])]
+    #[TestWith(['70.400', true])]
+    public function testAnInvoiceIsNeverIssuedBelowTheDepositsItGivesBack(string $sold, bool $issued): void
+    {
+        $customer = $this->customer('standard', null);
+        $quoteId = Uuid::v7();
+        $this->quotes->quote($this->company, $quoteId, '200.000');
+        $deposit = $this->workflow->issue($this->company, $this->deposit($customer, $quoteId, '60')->getId(), null);
+        $given = $deposit->getLines()[0];
+        $final = $this->draft($customer, null, [
+            new InvoiceLineDetails(null, 'Pièce', '1', $given->getUnit(), $sold, null, []),
+            new InvoiceLineDetails(null, 'Acompte', '1', $given->getUnit(), '60', null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $given->getTaxes()), deduction: new Deduction($deposit, ['TVA19' => '11.400'])),
+        ]);
+
+        try {
+            $this->workflow->issue($this->company, $final->getId(), null);
+            self::assertTrue($issued, 'refused');
+            self::assertSame('0.000', $final->getIssuedFigures()?->amountDue);
+        } catch (InvalidInvoice $refused) {
+            self::assertFalse($issued, $refused->getMessage());
+            self::assertSame(['lines[1].deductsInvoiceId', 'deposits_beyond_invoice', ['references' => $deposit->getNumber()], null], [$refused->field, $refused->reason, $refused->params, $final->getNumber()]);
+        }
     }
 
     public function testIssuingACreditNoteNumbersItInItsOwnSeriesAndTakesItOffItsInvoiceInTheSameTransaction(): void

@@ -101,6 +101,7 @@
       "credited_line_of_invoice": "A credit note’s line gives back a line of the invoice it corrects.",
       "deposit_gives_no_deposit": "A deposit invoice gives no other deposit back.",
       "deposit_other_customer": "An invoice gives back only the deposits of its own customer.",
+      "deposits_beyond_invoice": "The deposits given back, “{{references}}”, are more than the invoice comes to, tax included: bill more, or take a deposit off.",
       "deduction_line_shape": "A line giving a deposit back counts one, with no product, lot, delivery note or discount.",
       "deduction_line_taxes": "A line giving a deposit back states what the deposit charged of each of its taxes.",
       "above_expected": "Only {{quantity}} of “{{reference}}” is still expected: a receipt brings no more than that.",

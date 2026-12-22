@@ -101,6 +101,7 @@
       "credited_line_of_invoice": "Une ligne d’avoir rend une ligne de la facture qu’il corrige.",
       "deposit_gives_no_deposit": "Une facture d’acompte ne rend aucun autre acompte.",
       "deposit_other_customer": "Une facture ne rend que les acomptes de son propre client.",
+      "deposits_beyond_invoice": "Les acomptes rendus « {{references}} » dépassent ce que fait la facture, taxes comprises : facturez davantage, ou retirez un acompte.",
       "deduction_line_shape": "Une ligne qui rend un acompte compte un, sans produit, lot, bon de livraison ni remise.",
       "deduction_line_taxes": "Une ligne qui rend un acompte dit ce que l’acompte a facturé de chacune de ses taxes.",
       "above_expected": "Il n’est plus attendu que {{quantity}} de « {{reference}} » : une réception n’en apporte pas davantage.",
