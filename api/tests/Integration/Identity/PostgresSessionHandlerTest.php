@@ -33,9 +33,13 @@ final class PostgresSessionHandlerTest extends KernelTestCase
     /** @var list<string> */
     private array $ids = [];
 
+    /** @var list<int> the server processes serving the session connections other cases left open */
+    private array $others = [];
+
     protected function setUp(): void
     {
         self::bootKernel();
+        $this->others = $this->namedBackends();
     }
 
     protected function tearDown(): void
@@ -159,6 +163,10 @@ final class PostgresSessionHandlerTest extends KernelTestCase
     {
         $id = $this->id();
         $this->save($id, 'company|s:1:"A";', 'POST');
+        // Another case's handler: its kernel is collected when PHP chooses, and it holds its connection until then.
+        $elsewhere = new PostgresSessionHandler($this->url(), $this->requests('GET'), self::IDLE, new MockClock());
+        $this->cycle($elsewhere, $id);
+        $this->others = $this->namedBackends();
         $clock = new MockClock();
         $handler = new PostgresSessionHandler($this->url(), $this->requests('GET'), self::IDLE, $clock);
 
@@ -204,17 +212,11 @@ final class PostgresSessionHandlerTest extends KernelTestCase
         $handler->close();
     }
 
-    /** @return list<int> the server processes serving a session connection, polled until a closed one has gone */
+    /** @return list<int> the server processes serving this case's session connections, polled until a closed one has gone */
     private function sessionBackends(): array
     {
-        $statement = $this->connection()->prepare("SELECT pid FROM pg_stat_activity WHERE application_name = 'twes-session' AND datname = current_database() ORDER BY pid");
         foreach (range(1, 20) as $attempt) {
-            $statement->execute();
-            $pids = [];
-            foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $pid) {
-                self::assertIsInt($pid);
-                $pids[] = $pid;
-            }
+            $pids = array_values(array_diff($this->namedBackends(), $this->others));
             if (\count($pids) <= 1) {
                 break;
             }
@@ -224,7 +226,20 @@ final class PostgresSessionHandlerTest extends KernelTestCase
         return $pids;
     }
 
-    /** The test database as the handler is configured in production: a URL it connects to itself. */
+    /** @return list<int> the server processes serving a session connection, whoever opened it */
+    private function namedBackends(): array
+    {
+        $statement = $this->connection()->prepare("SELECT pid FROM pg_stat_activity WHERE application_name = 'twes-session' AND datname = current_database() ORDER BY pid");
+        $statement->execute();
+        $pids = [];
+        foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $pid) {
+            self::assertIsInt($pid);
+            $pids[] = $pid;
+        }
+
+        return $pids;
+    }
+
     private function url(): string
     {
         $params = static::getContainer()->get(Connection::class)->getParams();
