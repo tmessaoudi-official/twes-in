@@ -72,6 +72,6 @@ final class EmptyIdentifiersTest extends ApiTestCase
         $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/'.$collection, $body);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertMatchesRegularExpression('/[iI]ds\]?\[0\]$/m', implode("\n", array_column($this->refusals(), 'propertyPath')));
+        self::assertMatchesRegularExpression('/[iI]ds\]?\[0\]$/m', implode("\n", array_map(fn (array $refusal): string => $this->stringAt($refusal, 'propertyPath'), $this->refusals())));
     }
 }
