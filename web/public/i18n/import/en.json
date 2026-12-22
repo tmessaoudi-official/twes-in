@@ -346,6 +346,8 @@
         "refused": "{{label}} — {{column}}: the old value is no longer accepted, the file’s stays.",
         "not_put_back": "{{label}} — {{column}}: not put back, correct it on the record if need be."
       },
+      "changes_noted_title": "To look at after this undo",
+      "changes_noted": "{{label}}: {{note}}",
       "stock_title": "Stock",
       "stock_back": "{{reference}} at {{location}}: {{quantity}} taken back.",
       "stock_kept": {

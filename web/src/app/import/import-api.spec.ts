@@ -597,6 +597,14 @@ describe('ImportApi', () => {
         { label: 'CLI-0003 Byrsa', column: 'name', reason: 'changed_since' },
         { label: 'CLI-0004', column: null, reason: 'gone' },
       ],
+      changesNoted: [
+        {
+          label: 'CLI-0002 Atlas',
+          column: 'tax_regime_code',
+          code: 'regime_refuses_drafts',
+          params: { regime: 'exempt', count: 1 },
+        },
+      ],
     };
     const effects = [{ kind: 'product.margin_moved', id: 'p1', params: {} }];
     const read = api.job('c1', 'u1');

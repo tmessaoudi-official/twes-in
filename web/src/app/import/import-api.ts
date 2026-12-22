@@ -330,6 +330,12 @@ function undoneOf(answer: Readonly<Record<string, unknown>>): ImportUndone {
       column: typeof change['column'] === 'string' ? change['column'] : null,
       reason: text(change, 'reason'),
     })),
+    changesNoted: rows('changesNoted').map((note) => ({
+      label: text(note, 'label'),
+      column: text(note, 'column'),
+      code: text(note, 'code'),
+      params: (note['params'] ?? {}) as Record<string, string | number>,
+    })),
   };
 }
 

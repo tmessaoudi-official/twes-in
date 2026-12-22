@@ -57,7 +57,7 @@ the end of § Lessons here; one about writing a test goes to
   S3-compatible bucket, which refuses to start without its own variables), `ImportExport` (a module declares an
   import with `DeclaresImport`; `RunImport` reads the file, the guide at `GET .../imports/{subject}` describes its
   columns, and every rejected row carries a `code` and `params` the screen translates, from a refusal's `reason`; a row
-  imported may carry notes, `RowNotes`, such as the reference its new product was given; a doubtful cell (an identifier's
+  imported may carry notes, `RowNotes`, such as the reference its new product was given, and an undo or its restore says those of the values it writes back; a doubtful cell (an identifier's
   shape or check, an e-mail, a phone, an IBAN, a BIC, a barcode) is set aside by `SetAside` rather than refusing its row: the
   record is written without it and marked « À vérifier » by `Infrastructure/Import/SetAsideMarks` (the `imports` text
   domain, in the language its job was asked in and the company's own words: every writer of a note goes through

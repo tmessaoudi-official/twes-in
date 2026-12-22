@@ -118,7 +118,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
         ]];
         $undone = [
             'type' => 'object',
-            'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'costsKept', 'updated', 'changesPutBack', 'changesKept'],
+            'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'costsKept', 'updated', 'changesPutBack', 'changesKept', 'changesNoted'],
             'properties' => [
                 'removal' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The delete « Récemment supprimés » restores whole; null when no record went.'],
                 'removed' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]]],
@@ -144,6 +144,12 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'label' => ['type' => 'string'],
                     'column' => ['type' => ['string', 'null']],
                     'reason' => ['type' => 'string', 'enum' => [PutBackImportChanges::CHANGED_SINCE, PutBackImportChanges::GONE, PutBackImportChanges::REFUSED, PutBackImportChanges::NOT_PUT_BACK]],
+                ]]],
+                'changesNoted' => ['type' => 'array', 'description' => 'What a value written back leads to, noted as an import\'s report notes a row: the drafts a customer\'s regime put back refuses, a number to check.', 'items' => ['type' => 'object', 'required' => ['label', 'column', 'code', 'params'], 'properties' => [
+                    'label' => ['type' => 'string'],
+                    'column' => ['type' => 'string'],
+                    'code' => ['type' => 'string', 'description' => 'A stable code, translated by the screen as `import.notes.<code>`.'],
+                    'params' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']]],
                 ]]],
             ],
         ];

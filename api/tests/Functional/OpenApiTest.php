@@ -16,6 +16,7 @@ use ApiPlatform\OpenApi\Model\Response;
 use App\ImportExport\Application\Export\ExportRefused;
 use App\ImportExport\Application\ImportReport;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
+use App\ImportExport\Application\Undo\ImportUndone;
 use App\ImportExport\Application\UnreadableImport;
 use App\ImportExport\Domain\ValueObject\ImportJobKind;
 use App\ImportExport\Infrastructure\Http\ImportAnswers;
@@ -334,7 +335,7 @@ final class OpenApiTest extends KernelTestCase
         self::assertSame([
             array_keys(ImportAnswers::report(new ImportReport(true, [], [], []), null)),
             array_keys(ImportAnswers::unreadable(new UnreadableImport(UnreadableImport::EMPTY), null)),
-            ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
+            array_keys(ImportAnswers::undone(new ImportUndone(null, [], [], [], [], [], [], 0))),
             ['stands'],
             ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
             ['table'],

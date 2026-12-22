@@ -513,6 +513,19 @@
           }
         </ul>
       }
+      @if (undone.changesNoted.length > 0) {
+        <h3 class="text-lg font-semibold">{{ 'import.undo.changes_noted_title' | translate }}</h3>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="import-undone-noted">
+          @for (note of undone.changesNoted; track $index) {
+            <!-- value-direction: a text in the screen's language -->
+            <li>
+              {{
+                'import.undo.changes_noted' | translate: { label: note.label, note: noteOf(note) }
+              }}
+            </li>
+          }
+        </ul>
+      }
       @if (
         undone.stockTakenBack.length > 0 ||
         undone.stockKept.length > 0 ||

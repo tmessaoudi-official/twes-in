@@ -13,6 +13,7 @@ import { TextsParts } from '../i18n/texts-part';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import {
   IMPORT_CHANGES_KEPT,
+  IMPORT_CHANGES_NOTED,
   LINKS_CLEARED,
   LINKS_NOT_RESTORED,
   MERGE_VALUES_KEPT,
@@ -137,6 +138,22 @@ describe('RecordEffectsSaid', () => {
 
     expect(said()).toEqual([
       { kind: 'notice', key: 'records.import_changes_kept', params: { count: 5 } },
+    ]);
+  });
+
+  it("names the records an import's restore leaves to look at, or counts them when a folded answer names none", async () => {
+    await say([
+      { kind: IMPORT_CHANGES_NOTED, id: 'run1', params: { count: 2, names: 'Atlas, Byrsa' } },
+    ]);
+    await say([{ kind: IMPORT_CHANGES_NOTED, id: null, params: {}, count: 3 }]);
+
+    expect(said()).toEqual([
+      {
+        kind: 'notice',
+        key: 'records.import_changes_noted',
+        params: { count: 2, names: 'Atlas, Byrsa' },
+      },
+      { kind: 'notice', key: 'records.import_changes_noted_counted', params: { count: 3 } },
     ]);
   });
 });

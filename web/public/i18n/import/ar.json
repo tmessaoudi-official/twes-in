@@ -346,6 +346,8 @@
         "refused": "{{label}} — {{column}}: القيمة السابقة لم تعد مقبولة، فتبقى قيمة الملف.",
         "not_put_back": "{{label}} — {{column}}: لم يُعَد، صحّحه في البطاقة إن لزم."
       },
+      "changes_noted_title": "للمراجعة بعد هذا الإلغاء",
+      "changes_noted": "{{label}}: {{note}}",
       "stock_title": "المخزون",
       "stock_back": "{{reference}} في {{location}}: سُحب {{quantity}}.",
       "stock_kept": {

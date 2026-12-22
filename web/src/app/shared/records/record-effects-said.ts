@@ -7,6 +7,7 @@ import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
 import {
   IMPORT_CHANGES_KEPT,
+  IMPORT_CHANGES_NOTED,
   LINKS_CLEARED,
   LINKS_NOT_RESTORED,
   MERGE_VALUES_KEPT,
@@ -50,6 +51,18 @@ export class RecordEffectsSaid {
       this.feedback.notice(IMPORT_CHANGES_KEPT, {
         count: kept.reduce((sum, effect) => sum + changesOf(effect), 0),
       });
+    }
+    const noted = effects.filter((effect) => effect.kind === IMPORT_CHANGES_NOTED);
+    if (noted.length > 0) {
+      await this.feedback.idle();
+      const count = noted.reduce((sum, effect) => sum + changesOf(effect), 0);
+      const names = noted.map((effect) => effect.params['names']);
+      // A folded answer names nothing: the records are counted alone, never half named.
+      if (names.every((name) => typeof name === 'string')) {
+        this.feedback.notice(IMPORT_CHANGES_NOTED, { count, names: names.join(', ') });
+      } else {
+        this.feedback.notice(`${IMPORT_CHANGES_NOTED}_counted`, { count });
+      }
     }
   }
 

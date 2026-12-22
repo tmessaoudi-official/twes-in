@@ -412,12 +412,11 @@ export class ImportPage {
    * A note in the person's words, its quantities written as the screen writes a decimal; one whose code this screen
    * does not know yet reads as nothing more than its code.
    */
-  protected noteOf(note: ImportNote): string {
+  protected noteOf(note: Omit<ImportNote, 'line'>): string {
     // A cell set aside says why in the words its refusal would have used: the format, an example, what to do.
     if (note.code === 'set_aside') {
       const { value, reason, ...rest } = note.params;
       const why = this.reasonOf({
-        line: note.line,
         column: note.column,
         code: String(reason),
         params: rest,
@@ -445,7 +444,7 @@ export class ImportPage {
    * screen does not know yet falls back to the API's own English sentence, which is a poor reading but never a blank
    * cell — and better than showing the raw code.
    */
-  protected reasonOf(rejection: ImportRejection): string {
+  protected reasonOf(rejection: Omit<ImportRejection, 'line'>): string {
     const key = `import.rejections.${rejection.code}`;
     const params = refusalParams(
       this.translate,

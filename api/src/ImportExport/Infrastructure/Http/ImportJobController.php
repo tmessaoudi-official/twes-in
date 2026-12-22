@@ -94,11 +94,30 @@ final readonly class ImportJobController
             'fileName' => $job->getFileName(),
             'status' => $job->getStatus()->value,
             'reason' => $job->getReason(),
-            'report' => $job->getReport(),
+            'report' => self::contracted($job->getReport()),
             // As an answer's `X-Effects` says them, their figures an object even when there are none.
             'effects' => array_map(static fn (array $effect): array => ['kind' => $effect['kind'] ?? null, 'id' => $effect['id'] ?? null, 'params' => (object) (\is_array($effect['params'] ?? null) ? $effect['params'] : [])] + $effect, $job->getEffects() ?? []),
             'createdAt' => $job->getCreatedAt()->format(\DATE_ATOM),
             'endedAt' => $job->getEndedAt()?->format(\DATE_ATOM),
         ]);
+    }
+
+    /**
+     * The report as the contract declares it: what a rejection or a note names is an object even when it names nothing,
+     * where PHP writes an empty array as a list.
+     *
+     * @param array<string, mixed>|null $report
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function contracted(?array $report): ?array
+    {
+        foreach (['rejected', 'notes', 'changesNoted'] as $list) {
+            if (\is_array($report[$list] ?? null)) {
+                $report[$list] = array_map(static fn (mixed $row): mixed => \is_array($row) && [] === ($row['params'] ?? null) ? [...$row, 'params' => new \stdClass()] : $row, $report[$list]);
+            }
+        }
+
+        return $report;
     }
 }

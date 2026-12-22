@@ -26,7 +26,8 @@ use Symfony\Component\Uid\Uuid;
  * What a file changed in records already there, written back cell by cell through the subject's own import, so every
  * rule a file meets holds for the value put back: a cell someone changed since keeps their value and is said, a record
  * gone since is said and never made again, a value the rules refuse today stays as the file left it, and is said, as
- * is a column the subject does not read back (a product's home), which stays as the file left it.
+ * is a column the subject does not read back (a product's home), which stays as the file left it. What a value put back
+ * leads to is said as the file's report says it: the drafts a customer's regime put back refuses, a number to check.
  * Forward, the bin's restore of the undo, writes the file's values again over the ones the undo put back.
  */
 final readonly class PutBackImportChanges
@@ -46,13 +47,13 @@ final readonly class PutBackImportChanges
     /**
      * @param array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> $changed what the run changed, by table
      *
-     * @return array{putBack: list<string>, kept: list<array{label: string, column: ?string, reason: string}>}
+     * @return array{putBack: list<string>, kept: list<array{label: string, column: ?string, reason: string}>, noted: list<array{label: string, column: string, code: string, params: array<string, string|int>}>}
      */
     public function putBack(Company $company, DeclaresImport $import, array $changed, ?Uuid $actorUserId, bool $forward = false): array
     {
-        $putBack = $kept = [];
+        $putBack = $kept = $noted = [];
         if ([] === $changed) {
-            return ['putBack' => $putBack, 'kept' => $kept];
+            return ['putBack' => $putBack, 'kept' => $kept, 'noted' => $noted];
         }
         if (!$import instanceof ReadsImportedCells) {
             throw new \LogicException(\sprintf('The import of %s changed records, and reads none of their cells to put them back.', $import->key()));
@@ -93,17 +94,24 @@ final readonly class PutBackImportChanges
                 if ([] === $targets) {
                     continue;
                 }
-                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId);
+                $notes = new RowNotes();
+                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId, $notes);
                 foreach ($refused as $column) {
                     $kept[] = ['label' => $label, 'column' => $column, 'reason' => self::REFUSED];
                 }
                 if (\count($refused) < \count($targets)) {
                     $putBack[] = $label;
                 }
+                foreach ($notes->all() as $note) {
+                    // Of the values put back alone: what else the row says stood before the undo, and stands after it.
+                    if (null !== $note['column'] && isset($targets[$note['column']]) && !\in_array($note['column'], $refused, true)) {
+                        $noted[] = ['label' => $label, 'column' => $note['column'], 'code' => $note['code'], 'params' => $note['params']];
+                    }
+                }
             }
         }
 
-        return ['putBack' => $putBack, 'kept' => $kept];
+        return ['putBack' => $putBack, 'kept' => $kept, 'noted' => $noted];
     }
 
     /**
@@ -114,15 +122,16 @@ final readonly class PutBackImportChanges
      * @param list<string>          $identity
      * @param array<string, string> $targets  the values to write, by column
      * @param array<string, string> $named    the cells saying which of several the values speak of, by column
+     * @param RowNotes              $notes    what the values written say, kept once they are
      *
      * @return list<string> the columns that did not end at the value wanted
      */
-    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId): array
+    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes): array
     {
         $refused = [];
         while ([] !== $targets) {
             try {
-                return [...$refused, ...$this->tried($company, $import, $id, $now, $identity, $targets, $named, $actorUserId)];
+                return [...$refused, ...$this->tried($company, $import, $id, $now, $identity, $targets, $named, $actorUserId, $notes)];
             } catch (RowRejected $rejected) {
                 $atFault = self::atFault($rejected, array_keys($targets), $import->writtenBeside());
                 $refused = [...$refused, ...$atFault];
@@ -160,12 +169,13 @@ final readonly class PutBackImportChanges
      * @param list<string>          $identity
      * @param array<string, string> $targets  the values to write, by column
      * @param array<string, string> $named    the cells saying which of several the values speak of, by column
+     * @param RowNotes              $notes    what the values written say, kept once they are
      *
      * @return list<string> the columns that did not end at the value wanted
      *
      * @throws RowRejected when a value is refused, and nothing was written
      */
-    private function tried(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId): array
+    private function tried(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes): array
     {
         $values = [];
         foreach ($identity as $column) {
@@ -183,12 +193,14 @@ final readonly class PutBackImportChanges
         $inPlaceOf = array_intersect_key($now, $targets);
         $columns = array_values(array_unique([...$identity, ...array_keys($targets), ...array_keys($values)]));
         $context = new ImportContext(Uuid::v7(), columns: $columns, puttingBack: true);
-        $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId): void {
-            $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, new RowNotes(), $context);
+        $tried = new RowNotes();
+        $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId, $tried): void {
+            $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, $tried, $context);
             if (RowImported::Created === $done || [] !== $context->createdRecords() || [] !== $context->removedRecords()) {
                 throw new \LogicException('Putting back what an import changed writes the record found again, and nothing else.');
             }
         });
+        $notes->keep($tried);
         $after = $import->cellsOf($company, $id, array_keys($targets), [...$named, ...array_filter($targets, static fn (string $value): bool => '' !== $value)]) ?? throw new \LogicException('A record just written back is there.');
 
         // A cell emptied may show another of several, given since: what the file had left there is gone all the same.

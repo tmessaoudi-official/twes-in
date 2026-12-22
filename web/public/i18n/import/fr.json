@@ -346,6 +346,8 @@
         "refused": "{{label}} — {{column}} : l’ancienne valeur n’est plus acceptée, celle du fichier reste.",
         "not_put_back": "{{label}} — {{column}} : non remis, à corriger sur la fiche si besoin."
       },
+      "changes_noted_title": "À regarder après cette annulation",
+      "changes_noted": "{{label}} : {{note}}",
       "stock_title": "Stock",
       "stock_back": "{{reference}} à {{location}} : {{quantity}} repris.",
       "stock_kept": {

@@ -19,6 +19,7 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\ImportExport\Application\ImportSettings;
+use App\ImportExport\Application\Undo\RestoreUndoneImport;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Settings\Application\ChangeSettings;
@@ -375,6 +376,39 @@ final class CustomerImportTest extends ApiTestCase
         self::assertSame([2, 3, 4], $this->arrayAt($this->json(), 'updated'), 'nothing is refused for the drafts it reaches');
         self::assertSame($said, $this->json()['notes'], 'the report says it again');
         self::assertSame(['exempt', 'standard'], [$this->customer('CLI-0050')->getTaxRegime()->getCode(), $this->customer('CLI-0051')->getTaxRegime()->getCode()]);
+    }
+
+    /** Taking that import back moves the regimes again: the drafts written since are reached as the file reached them. */
+    public function testTakingBackAFileThatChangedRegimesSaysTheDraftsItReaches(): void
+    {
+        $this->signedIn(['company.read', 'customer.read', 'customer.write', 'invoice.read', 'invoice.write']);
+        $this->stepUp('password-1234');
+        $this->import("number,name,tax_regime_code\nCLI-0070,Atelier Exonéré,exempt\nCLI-0071,Atelier Sans Brouillon,exempt\n");
+        $this->assertImportStands();
+        $this->import("number,name,tax_regime_code\nCLI-0070,Atelier Exonéré,standard\nCLI-0071,Atelier Sans Brouillon,standard\nCLI-0072,Atelier Neuf,standard\n", mode: 'upsert');
+        $this->assertImportStands();
+        $run = $this->stringAt($this->json(), 'run');
+        $this->draftInvoice('CLI-0070', ['TVA19']);
+
+        $this->queueJob($this->companyPath().'/import-runs/'.$run.'/undo-job');
+
+        $this->assertImportStands();
+        self::assertSame(['CLI-0070 Atelier Exonéré', 'CLI-0071 Atelier Sans Brouillon'], $this->json()['changesPutBack']);
+        self::assertSame(
+            [['label' => 'CLI-0070 Atelier Exonéré', 'column' => 'tax_regime_code', 'code' => 'regime_refuses_drafts', 'params' => ['regime' => 'exempt', 'count' => 1]]],
+            $this->json()['changesNoted'],
+            'the draft its regime put back refuses is said, and a customer with none is not',
+        );
+
+        // The bin's restore writes the file's regimes again, over the drafts written meanwhile.
+        $removal = $this->stringAt($this->json(), 'removal');
+        $this->draftInvoice('CLI-0071', []);
+        $this->queueJob($this->companyPath().'/record-removals/'.$removal.'/restore-job');
+        $this->assertImportStands();
+        self::assertSame(
+            [['kind' => RestoreUndoneImport::CHANGES_NOTED, 'id' => $run, 'params' => ['count' => 1, 'names' => 'CLI-0071 Atelier Sans Brouillon']]],
+            $this->effects(RestoreUndoneImport::CHANGES_NOTED),
+        );
     }
 
     /**

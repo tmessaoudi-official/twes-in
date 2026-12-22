@@ -37,6 +37,14 @@ final readonly class RestoreUndoneImport implements RemovalRestored, DeclaresAud
 {
     /** The file's changes the restore left as they are, changed again since the undo or refused today, with how many. */
     public const string CHANGES_KEPT = 'records.import_changes_kept';
+    /**
+     * The records whose values the restore wrote again lead to something to look at, as the file's report said when it
+     * was imported (the drafts a customer's regime refuses): how many, and the first of them by name.
+     */
+    public const string CHANGES_NOTED = 'records.import_changes_noted';
+
+    /** How many of those records are named: a toast is read in a few seconds. */
+    private const int NAMED = 3;
 
     public function __construct(
         private ImportRunRepository $runs,
@@ -70,6 +78,10 @@ final readonly class RestoreUndoneImport implements RemovalRestored, DeclaresAud
             $changes = $this->changes->putBack($company, $this->imports->declaration($run->getSubject()), $this->runs->changedBy($company->getId(), $run->getId()), $actorUserId, forward: true);
             if ([] !== $changes['kept']) {
                 $this->saying->said(new Effect(self::CHANGES_KEPT, $run->getId(), ['count' => \count($changes['kept'])]));
+            }
+            $noted = array_values(array_unique(array_column($changes['noted'], 'label')));
+            if ([] !== $noted) {
+                $this->saying->said(new Effect(self::CHANGES_NOTED, $run->getId(), ['count' => \count($noted), 'names' => implode(', ', \array_slice($noted, 0, self::NAMED)).(\count($noted) > self::NAMED ? '…' : '')]));
             }
             $run->restored();
             $this->runs->save($run);

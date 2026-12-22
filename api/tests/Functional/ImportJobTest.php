@@ -159,6 +159,22 @@ final class ImportJobTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    /** The contract declares it an object, which PHP writes as a list when it is empty. */
+    public function testWhatARejectionNamesIsAnObjectEvenWhenItNamesNothing(): void
+    {
+        $file = "name,parent\nQuincaillerie,\n";
+        $this->send('product-categories', $file);
+        $this->deliverQueued();
+        $job = $this->send('product-categories', $file."Quincaillerie,\n", dryRun: true);
+        $this->deliverQueued();
+
+        $this->job($job);
+
+        $answer = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('"params":{}', $answer);
+        self::assertStringNotContainsString('"params":[]', $answer);
+    }
+
     public function testAFileTheRequestCannotReadIsRefusedThereAndQueuesNothing(): void
     {
         $this->uploadFile($this->companyPath().'/import-jobs/product-categories', 'categories.pdf', 'x', 'file', ['mode' => 'create']);

@@ -64,6 +64,7 @@ class StaticLoader implements TranslateLoader {
         notes: {
           reference_given: 'Référence donnée : {{reference}}.',
           set_aside: '« {{value}} » mis de côté : {{why}}',
+          phone_kept_to_check: '« {{value}} » à vérifier.',
           stock_change: 'Stock à {{location}} : {{before}} → {{after}}.',
         },
         stock: { recount: 'Recompter', recount_note: 'Compte à nouveau.' },
@@ -81,6 +82,8 @@ class StaticLoader implements TranslateLoader {
           stock_kept: { below_zero: '{{reference}} à {{location}} : sorti depuis.' },
           cost_kept: '{{reference}} : le coût reste.',
           put_back: '{{count}} remises comme avant',
+          changes_noted_title: 'À regarder',
+          changes_noted: '{{label}} : {{note}}',
           changes_kept_title: 'Modifications gardées',
           changes_kept: {
             changed_since: '{{label}} — {{column}} : changé depuis.',
@@ -1582,6 +1585,7 @@ describe('ImportPage', () => {
         updated: 2,
         changesPutBack: [],
         changesKept: [],
+        changesNoted: [],
       });
       await settle();
 
@@ -1622,6 +1626,14 @@ describe('ImportPage', () => {
           { label: 'CLI-0003 Byrsa', column: 'name', reason: 'changed_since' },
           { label: 'CLI-0004', column: null, reason: 'gone' },
         ],
+        changesNoted: [
+          {
+            label: 'CLI-0002 Atlas',
+            column: 'phone',
+            code: 'phone_kept_to_check',
+            params: { value: '+216 99' },
+          },
+        ],
       });
       await settle();
 
@@ -1631,6 +1643,9 @@ describe('ImportPage', () => {
         ...fixture.nativeElement.querySelectorAll('[data-testid="import-undone-changes-kept"] li'),
       ].map((item: Element) => item.textContent!.trim());
       expect(kept).toEqual(['CLI-0003 Byrsa — name : changé depuis.', 'CLI-0004 : n’existe plus.']);
+      expect(q('import-undone-noted')?.textContent?.trim()).toBe(
+        'CLI-0002 Atlas : « +216 99 » à vérifier.',
+      );
     });
   });
 

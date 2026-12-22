@@ -129,7 +129,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             $this->runs->save($run);
             $this->audit->record(new AuditEntry(RunImport::RUN_KIND, $runId, 'import.undone', $actorUserId, [], $company->getId()));
 
-            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $stock['costsKept'], $run->getUpdated(), $changes['putBack'], $changes['kept']);
+            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $stock['costsKept'], $run->getUpdated(), $changes['putBack'], $changes['kept'], $changes['noted']);
         });
     }
 

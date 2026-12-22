@@ -14,6 +14,8 @@ export const MERGE_VALUES_KEPT = 'records.merge_values_kept';
 
 /** An import's changes the bin's restore left, changed again since its undo (`RestoreUndoneImport::CHANGES_KEPT`). */
 export const IMPORT_CHANGES_KEPT = 'records.import_changes_kept';
+/** The records an import's restore leaves to look at, its values written again (`RestoreUndoneImport::CHANGES_NOTED`). */
+export const IMPORT_CHANGES_NOTED = 'records.import_changes_noted';
 
 /**
  * Says what a delete or a restore did to the records naming it, whichever screen sent it. Provided with the first page,
@@ -27,6 +29,7 @@ export class RecordEffects implements EffectSayer {
     PLACED_NOT_RESTORED,
     MERGE_VALUES_KEPT,
     IMPORT_CHANGES_KEPT,
+    IMPORT_CHANGES_NOTED,
   ] as const;
   private readonly injector = inject(Injector);
 

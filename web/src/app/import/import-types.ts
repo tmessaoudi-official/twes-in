@@ -272,8 +272,15 @@ export interface ImportUndone {
   changesPutBack: readonly string[];
   /**
    * A change left as the file made it, and why: `changed_since`, `gone` (no column), `refused` (the old value is no
-   * longer accepted) or `not_put_back` (a column the undo does not write back). Both lists are empty for a file
+   * longer accepted) or `not_put_back` (a column the undo does not write back). These lists are empty for a file
    * imported before its changes were kept, whose `updated` records stay as changed.
    */
   changesKept: readonly { label: string; column: string | null; reason: string }[];
+  /** What a value put back leads to, noted as the file's own report notes it (`import.notes.<code>`). */
+  changesNoted: readonly {
+    label: string;
+    column: string;
+    code: string;
+    params: Record<string, string | number>;
+  }[];
 }

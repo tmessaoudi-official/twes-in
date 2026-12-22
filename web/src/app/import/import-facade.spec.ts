@@ -592,6 +592,7 @@ describe('ImportFacade', () => {
       updated: 0,
       changesPutBack: [],
       changesKept: [],
+      changesNoted: [],
     });
 
     it('reads « Imports récents » again after an import is stored', async () => {
