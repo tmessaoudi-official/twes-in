@@ -52,10 +52,10 @@ final readonly class DoctrineCustomerCreditRepository implements CustomerCreditR
 
     public function lockedBalance(Uuid $companyId, Uuid $customerId): string
     {
-        // The customer's row is the lock every use of the balance takes, so two of them never both fit it. A deposit,
-        // a refund given back or a payment deleted adds or removes entries without it, and none of them lowers the
-        // sum: it can grow before this transaction ends, never shrink below what was read. The row is the customers'
-        // own, so they hold it; outside a transaction the hold refuses.
+        // The customer's row is the lock every use of the balance takes, so two of them never both fit it. An
+        // overpayment, a refund given back or a payment deleted adds or removes entries without it, and none of them
+        // lowers the sum: it can grow before this transaction ends, never shrink below what was read. The row is the
+        // customers' own, so they hold it; outside a transaction the hold refuses.
         $this->held->hold($companyId, $customerId);
 
         return $this->balance($companyId, $customerId);

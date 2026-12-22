@@ -37,8 +37,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A customer's credit balance (docs/SPEC.md § 7): money paid beyond an invoice is kept for them, and applied to an
- * invoice later as an ordinary payment. Both run in a transaction that holds the customer's row, so two applications
- * at once never both fit the balance before either, and both are audited on the customer.
+ * invoice later as an ordinary payment. Applying it runs in a transaction that holds the customer's row, so two
+ * applications at once never both fit the balance before either; an overpayment only adds to the balance, so it holds
+ * nothing. Both are audited on the customer.
  */
 final readonly class ManageCustomerCredit implements DeclaresAuditActions
 {
@@ -92,7 +93,6 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $invoiceId, $details, $actorUserId): CustomerCreditEntry {
             $invoice = $this->invoices->ofIdInCompany($invoiceId, $company->getId()) ?? throw new InvoiceNotFound();
             $company->assertOpenOn($details->date);
-            // The customer's row is the lock every use of the balance takes.
             $customer = $this->customer($company, $invoice->getCustomer()->getId());
             $now = $this->clock->now();
             $today = $now->setTimezone(new \DateTimeZone($company->getTimezone()));
