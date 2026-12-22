@@ -90,6 +90,31 @@ rm "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
 out=$(run "$d"); check "a template that is not there is refused, not read as drawing nothing" $? 1 "$out" "x/a-panel.html, which is not there"
 printf "@Component({ template: \`<bdi>{{ line.locationCode }}</bdi>\` }) export class APanel { init() { this.live.reloadOn(['stock'], () => this.facade.load(id), this.destroyRef); } }\n" > "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
 out=$(run "$d"); check "an inline template is read as one" $? 1 "$out" "shows line.locationCode and never names stock_location"
+# A signal read, a row picked by its place, a value said to be there: each is a name drawn all the same.
+printf "@Component({\n  templateUrl: './a-panel.html',\n}) export class APanel { init() { this.live.reloadOn(['order'], () => this.facade.load(id), this.destroyRef); } }\n" > "$d/web/src/app/x/a-panel.ts"
+for shown in 'o.vendorName' 'order()?.vendorName' 'order()!.vendorName' 'rows()[0].vendorName' 'row!.vendorName'; do
+  printf '<bdi>{{ %s }}</bdi>\n' "$shown" > "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
+  out=$(run "$d"); check "$shown in a template is read" $? 1 "$out" "x/a-panel.html shows $shown and never names vendor"
+done
+# A list's columns are most often declared in the feature's own files, not beside the component: its descriptor is
+# followed there, through what it is built from.
+d=$(repo); mkdir -p "$d/web/src/app/shared/list"
+printf "import { ORDERS_LIST } from './a-forms';\n@Component({ templateUrl: './a-page.html' }) export class APage {\n  protected readonly list = { ...ORDERS_LIST, actions: [] };\n  init() { this.live.reloadOn(['order'], () => this.facade.load(id), this.destroyRef); }\n}\n" > "$d/web/src/app/x/a-page.ts"
+printf '<app-data-list [descriptor]="list" [rows]="rows()" />\n' > "$d/web/src/app/x/a-page.html"
+printf "import { PLACE } from './a-columns';\nexport const OTHER_LIST = { id: 'x.other', columns: [{ value: (row) => row.customerName }] };\nexport const ORDERS_LIST = { id: 'x.orders', columns: [{ value: (row) => row.vendorName }, PLACE] };\n" > "$d/web/src/app/x/a-forms.ts"
+printf "export const PLACE = { value: (row) => row.locationLabel };\n" > "$d/web/src/app/x/a-columns.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a column of a list declared in the feature's forms file is read" $? 1 "$out" "x/a-forms.ts shows row.vendorName and never names vendor in a reloadOn (or a liveRecord's readsAgainOn) of web/src/app/x/a-page.ts"
+check "  as is one its descriptor takes from a further file" 1 1 "$out" "x/a-columns.ts shows row.locationLabel and never names stock_location"
+if [[ "$out" == *customerName* ]]; then said=1; else said=0; fi
+check "  while another list's columns in the same file are not this screen's" "$said" 0 "$out" ""
+sed -i "s/\['order'\]/[\n        \/\/ The company's own ['words'].\n        'order', 'vendor', 'stock_location']/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and a screen hearing both passes, a comment among its kinds" $? 0 "$out" "2 columns showing another record"
+sed -i "s/reloadOn(\[/reloadOn(\n      \/\/ Said by the API.\n      [/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  or before them" $? 0 "$out" "2 columns showing another record"
+# An open record's own code says another's name too: a question before a number is given, a toast.
+d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind: 'quote', readsAgainOn: ['setting'], reload: () => this.facade.loadOne(id) }); ask() { return current.customerName; } }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a name the open record's code says is read" $? 1 "$out" "x/a-page.ts shows current.customerName and never names customer"
+d=$(repo)
 # An open record's heading names another record as it is called today: it hears it through readsAgainOn.
 printf "@Component({\n  templateUrl: './a-page.html' }) export class APage { sync = liveRecord({ kind: 'expense', readsAgainOn: ['setting'], reload: () => this.facade.loadOne(id) }); }\n" > "$d/web/src/app/x/a-panel.ts"
 printf '<p>{{ expense.vendorName }}</p>\n' > "$d/web/src/app/x/a-page.html"; git -C "$d" add -A

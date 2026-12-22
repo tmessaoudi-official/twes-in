@@ -582,6 +582,53 @@ describe('QuotePage', () => {
     expect(message).toMatch(/595/);
   });
 
+  // The draft names its customer by id: the picker and the question before the number follow the name they go by today.
+  it('names a draft’s customer anew in its picker and its question once they are renamed elsewhere', async () => {
+    facade.nextNumber.mockResolvedValue('N-1');
+    quote.set(draft);
+    await open('q1');
+    facade.loadQuote.mockImplementation(async () =>
+      quote.set({ ...draft, customerName: 'Carthage Groupe' }),
+    );
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0]!, name: 'Carthage Groupe' }]);
+
+    await announceSaved('customer', 'k1');
+    await settle();
+
+    expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
+    q('document-action-send')!.click();
+    await settle();
+    expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
+  });
+
+  it.each(['setting', 'customer'])(
+    'keeps the customer just named and what is typed when a %s changes elsewhere',
+    async (kind) => {
+      const usual = facade.pickCustomers.getMockImplementation()!;
+      onTestFinished(() => void facade.pickCustomers.mockImplementation(usual));
+      const other = { ...customers[0]!, id: 'k2', number: 'CLI-2', name: 'Méditerranée' };
+      facade.pickCustomers.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+        [...customers, other].filter((each) => !('ids' in asked) || asked.ids.includes(each.id)),
+      );
+      quote.set(draft);
+      await open('q1');
+      typeIn(q('line-0-quantity') as HTMLInputElement, '7');
+      q('quote-customer')!.dispatchEvent(new Event('focusin'));
+      await settle();
+      Array.from(document.body.querySelectorAll<HTMLElement>('mat-option'))
+        .find((each) => each.textContent?.trim() === 'CLI-2 · Méditerranée')!
+        .click();
+      await settle();
+      facade.loadQuote.mockImplementation(async () => quote.set({ ...draft }));
+
+      await announceSaved(kind, 'k9');
+      await settle();
+
+      expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-2 · Méditerranée');
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    },
+  );
+
   it('says what sending does in general while something typed is unsaved, its total not yet known', async () => {
     facade.nextNumber.mockResolvedValue('DEV-2026-10-00007');
     quote.set(draft);

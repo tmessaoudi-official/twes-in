@@ -581,6 +581,64 @@ describe('PurchaseOrderPage', () => {
     expect(q('document-action-pdf')?.textContent).not.toContain('without_prices');
   });
 
+  // The order says its vendor, its products and their units as they are called today: one renamed elsewhere is read
+  // again without a word.
+  it('says a sent order’s vendor by its new name once it is renamed elsewhere', async () => {
+    order.set(orderIn('sent'));
+    await open('o1');
+    expect(fixture.nativeElement.textContent).toContain('FRN-0001 · Sotumag');
+    facade.loadOrder.mockImplementation(async () =>
+      order.set({ ...orderIn('sent'), vendorName: 'Sotumag Sfax' }),
+    );
+
+    await announceSaved('vendor', 'v1');
+    await settle();
+
+    expect(fixture.nativeElement.textContent).toContain('FRN-0001 · Sotumag Sfax');
+  });
+
+  it.each(['product', 'unit'])(
+    'reads the order again when a %s changes elsewhere',
+    async (kind) => {
+      order.set(orderIn('sent'));
+      await open('o1');
+      const reads = facade.loadOrder.mock.calls.length;
+
+      await announceSaved(kind, 'x1');
+
+      expect(facade.loadOrder.mock.calls.slice(reads)).toEqual([['c1', 'o1']]);
+    },
+  );
+
+  it('names a draft’s vendor anew in its picker once it is renamed elsewhere, keeping what is typed', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    type('purchase-line-0-quantity', '7');
+    facade.pickVendors.mockResolvedValue([{ ...sotumag, name: 'Sotumag Sfax' }]);
+
+    await announceSaved('vendor', 'v1');
+    await settle();
+
+    expect((q('field-vendorId') as HTMLInputElement).value).toBe('FRN-0001 · Sotumag Sfax');
+    expect((q('purchase-line-0-quantity') as HTMLInputElement).value).toBe('7');
+  });
+
+  it.each(['product', 'unit'])(
+    'names a draft’s product anew in its line once its %s is renamed elsewhere',
+    async (kind) => {
+      order.set(orderIn('draft'));
+      await open('o1');
+      const line = q('purchase-line-0-product') as HTMLInputElement;
+      expect(line.value).toBe('VIS-6 · Vis 6 mm');
+      facade.pickProducts.mockResolvedValue([{ ...screws, name: 'Vis inox 6 mm' }]);
+
+      await announceSaved(kind, 'x1');
+      await settle();
+
+      expect(line.value).toBe('VIS-6 · Vis inox 6 mm');
+    },
+  );
+
   it('names each line by the vendor’s own code for its product, in a draft as on a sent order', async () => {
     order.set(orderIn('draft'));
     await open('o1');

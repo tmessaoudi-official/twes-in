@@ -927,6 +927,41 @@ describe('ExpensePage', () => {
     expect(fixture.nativeElement.textContent).toContain('STEG Sfax');
   });
 
+  it('names the vendor anew in its picker once it is renamed elsewhere, keeping what is typed', async () => {
+    expense.set({ ...draft, vendorId: 'v1', vendorName: 'Sotumag' });
+    await open('e1');
+    type('field-description', 'Gasoil et péage');
+    const usual = facade.pickVendors.getMockImplementation()!;
+    onTestFinished(() => void facade.pickVendors.mockImplementation(usual));
+    facade.pickVendors.mockImplementation(async () => [{ ...vendors[0]!, name: 'Sotumag Sfax' }]);
+
+    await announceSaved('vendor', 'v1');
+    await settle();
+
+    expect((q('field-vendorId') as HTMLInputElement).value).toBe('FRN-1 · Sotumag Sfax');
+    expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
+  });
+
+  it('keeps naming the vendor just picked when another vendor changes elsewhere', async () => {
+    const usual = facade.pickVendors.getMockImplementation()!;
+    onTestFinished(() => void facade.pickVendors.mockImplementation(usual));
+    const other = { ...vendors[0]!, id: 'v2', number: 'FRN-2', name: 'Agil' };
+    facade.pickVendors.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+      [...vendors, other].filter((each) => !('ids' in asked) || asked.ids.includes(each.id)),
+    );
+    const saved = { ...draft, vendorId: 'v1', vendorName: 'Sotumag' };
+    expense.set(saved);
+    await open('e1');
+    await pick('field-vendorId', 'FRN-2 · Agil');
+    facade.loadExpense.mockImplementation(async () => expense.set({ ...saved }));
+
+    await announceSaved('vendor', 'v9');
+    await settle();
+
+    expect(form().get('vendorId')!.value).toBe('v2');
+    expect((q('field-vendorId') as HTMLInputElement).value).toBe('FRN-2 · Agil');
+  });
+
   it('says on its line what the bill was refused for, puts the person on it, and lets a new value be sent', async () => {
     expense.set(draft);
     await open('e1');

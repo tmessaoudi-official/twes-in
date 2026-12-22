@@ -189,7 +189,8 @@ export class PurchaseOrderLines {
 
   private product(id: string): ProductOption | null {
     if (id === '') return null;
-    return this.found.get(id) ?? this.named().get(id) ?? null;
+    // The page's rows first: they are read again when a product changes, a picker's answer never is.
+    return this.named().get(id) ?? this.found.get(id) ?? null;
   }
 }
 

@@ -290,7 +290,7 @@ describe('PlaceContents', () => {
   });
 
   // A line held in a place inside this one says that place's code, which another person may rename.
-  it.each(['stock', 'stock_location'])(
+  it.each(['stock', 'stock_location', 'unit'])(
     'reads the place again when %s changes anywhere',
     async (kind) => {
       answering((locationId) => holding(locationId, 1));

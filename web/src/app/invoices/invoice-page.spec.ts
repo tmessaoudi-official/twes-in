@@ -1134,6 +1134,64 @@ describe('InvoicePage', () => {
     expect(q('line-0-stock')).toBeNull();
   });
 
+  // The draft names its customer by id: the picker and the question before the number follow the name they go by today.
+  it('names a draft’s customer anew in its picker and its question once they are renamed elsewhere', async () => {
+    facade.nextNumber.mockResolvedValue('N-1');
+    invoice.set(draft);
+    await open('i1');
+    facade.loadInvoice.mockImplementation(async () =>
+      invoice.set({ ...draft, customerName: 'Carthage Groupe' }),
+    );
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0]!, name: 'Carthage Groupe' }]);
+
+    await announceSaved('customer', 'k1');
+    await settle();
+
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
+    q('document-action-issue')!.click();
+    await settle();
+    expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
+  });
+
+  it.each(['setting', 'customer'])(
+    'keeps the customer just named and what is typed when a %s changes elsewhere',
+    async (kind) => {
+      invoice.set(draft);
+      await open('i1');
+      type('line-0-quantity', '7');
+      await pick('invoice-customer', 'CLI-2 · Méditerranée');
+      facade.loadInvoice.mockImplementation(async () => invoice.set({ ...draft }));
+
+      await announceSaved(kind, 'k9');
+      await settle();
+
+      expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-2 · Méditerranée');
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    },
+  );
+
+  // What the invoice's answer reads beside it is read again quietly: a tax untaken and not saved yet stays so.
+  it.each(['setting', 'customer'])(
+    'keeps a document tax being changed when a %s changes elsewhere',
+    async (kind) => {
+      invoice.set(draft);
+      await open('i1');
+      await settle();
+      expect(chosen('document-taxes')).toContain('Timbre fiscal');
+      q('document-taxes')!.click();
+      await settle();
+      document.body.querySelector<HTMLElement>('[data-testid="document-tax-TIMBRE"]')!.click();
+      await settle();
+      expect(chosen('document-taxes')).not.toContain('Timbre fiscal');
+      facade.loadInvoice.mockImplementation(async () => invoice.set({ ...draft }));
+
+      await announceSaved(kind, 'k1');
+      await settle();
+
+      expect(chosen('document-taxes')).not.toContain('Timbre fiscal');
+    },
+  );
+
   it('keeps the document taxes a draft names, and resets them when its customer changes', async () => {
     invoice.set({ ...draft, documentTaxComponentIds: [] });
     await open('i1');

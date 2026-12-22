@@ -1099,10 +1099,10 @@ export class StockMapPage implements OnInit {
       },
       this.destroyRef,
     );
-    // What a place holds changes with every movement anywhere, and with the homes a product file sets; the chosen place's
-    // own lines are read again by « Ce qu'il y a ici » itself.
+    // What a place holds changes with every movement anywhere, with the homes a product file sets and with the unit it
+    // is counted in; the chosen place's own lines are read again by « Ce qu'il y a ici » itself.
     this.live.reloadOn(
-      ['stock', 'product', 'product_home_location', 'delivery_note', 'invoice'],
+      ['stock', 'product', 'product_home_location', 'delivery_note', 'invoice', 'unit'],
       async () => {
         await this.facade.reloadHoldings(companyId);
         await this.facade.reloadWhereabouts(companyId);

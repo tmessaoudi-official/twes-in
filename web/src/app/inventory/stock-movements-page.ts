@@ -388,8 +388,14 @@ export class StockMovementsPage {
     const companyId = this.company()?.id;
     if (!companyId) return;
     this.live.reloadOn(
-      ['stock', 'delivery_note', 'invoice', 'product'],
+      ['stock', 'delivery_note', 'invoice', 'product', 'vendor', 'stock_location'],
       () => this.facade.reloadMovements(companyId),
+      this.destroyRef,
+    );
+    // Each movement names its places, and the filter offers them, by what they are called today.
+    this.live.reloadOn(
+      ['stock_location'],
+      () => this.facade.loadLocations(companyId),
       this.destroyRef,
     );
     await this.facade.loadLocations(companyId);

@@ -135,10 +135,18 @@ export class PlaceContents {
       const q = this.searched();
       untracked(() => void this.facade.loadContents(companyId, locationId, q));
     });
-    // What a place holds changes with every movement anywhere, with the homes a product file sets, and with a
-    // place's new code, which each line under the chosen place names.
+    // What a place holds changes with every movement anywhere, with the homes a product file sets, with a place's new
+    // code, which each line under the chosen place names, and with the unit its quantity is said in.
     this.live.reloadOn(
-      ['stock', 'stock_location', 'product', 'product_home_location', 'delivery_note', 'invoice'],
+      [
+        'stock',
+        'stock_location',
+        'product',
+        'product_home_location',
+        'delivery_note',
+        'invoice',
+        'unit',
+      ],
       () => this.facade.reloadContents(this.companyId()),
       this.destroyRef,
     );

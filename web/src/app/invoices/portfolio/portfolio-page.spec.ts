@@ -13,7 +13,6 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
-import { LiveChanges } from '../../shared/realtime/live-changes';
 import { Session } from '../../shared/session/session';
 import { BrowserStorageSettings } from '../../shared/settings/browser-storage-settings';
 import {
@@ -22,6 +21,7 @@ import {
   SettingsFacade,
 } from '../../shared/settings/settings-facade';
 import { provideQuietFeedback } from '../../shared/testing/feedback';
+import { announceSaved } from '../../shared/testing/live';
 import type { InvoicesError } from '../invoices-types';
 import { PortfolioFacade } from './portfolio-facade';
 import { PortfolioPage } from './portfolio-page';
@@ -118,15 +118,18 @@ describe('PortfolioPage', () => {
     expect(q('list-link-i1')?.getAttribute('href')).toBe('/invoices/f1');
   });
 
-  it('reads the portfolio again when an instrument moves, is taken out or is put back', async () => {
-    const reloadOn = vi
-      .spyOn(TestBed.inject(LiveChanges), 'reloadOn')
-      .mockImplementation(() => undefined);
-    await create();
-    expect(reloadOn.mock.calls[0]![0]).toEqual(
-      expect.arrayContaining(['invoice', 'payment', 'payment_instrument']),
-    );
-  });
+  // A row names its customer as they are called today, so one renamed elsewhere is read again too.
+  it.each(['invoice', 'payment', 'payment_instrument', 'customer'])(
+    'reads the portfolio again when %s changes elsewhere',
+    async (kind) => {
+      await create();
+      facade.loadPage.mockClear();
+
+      await announceSaved(kind, 'x1');
+
+      expect(facade.loadPage).toHaveBeenCalledWith('c1', expect.objectContaining({ page: 1 }));
+    },
+  );
 
   it('asks the API for the page the list wants, and leaves the status to it', async () => {
     await create();

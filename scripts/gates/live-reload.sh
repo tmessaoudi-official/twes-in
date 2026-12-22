@@ -11,7 +11,8 @@
 # Usage: live-reload.sh [--root DIR] [--floor N] [--exempt FILE] (FILE: `path=reason` lines in place of the list below)
 set -uo pipefail
 export LC_ALL=C
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd "$here/../.." && pwd)
 exempt_file=
 floor=6 # listeners through LiveChanges.on today: fewer read means the gate went blind to them
 while (($#)); do
@@ -116,26 +117,37 @@ done
 # a customer's name, price lists a group's, stock movements a product's, and none heard it renamed. A field of this table
 # on a screen that reads again on changes (`reloadOn`) or keeps an open record (`liveRecord`, whose `readsAgainOn` names
 # what its answer reads beside it) makes it name that kind; a new such field joins the table. The component is read
-# (`row.<field>`, a descriptor's column) and the template beside it too, where a loop may call its row anything: a
-# vendor's purchases drew their products' names there, unseen, and kept the old ones. A document's own copy of a name,
-# kept as it was issued or sent, is no other record's: the documents' line fields are not in the table.
-columns_out=$(cd "$root" && python3 -I - "${files[@]}" <<'PY'
+# (`row.<field>`, a cell's text; `current.<field>`, the open record's), then the descriptor of each list its template
+# draws, wherever the feature declares it (most in a `*-forms.ts`: the cheque portfolio's customer and the stock
+# movements' place stayed unread there), and the template beside it, where a loop may call its row anything: a vendor's
+# purchases drew their products' names there, unseen, and kept the old ones. A document's own copy of a name, kept as it
+# was issued or sent, is no other record's: a document form's own fields are not read.
+columns_out=$(cd "$root" && python3 -I - "$here/lib" "${files[@]}" <<'PY'
 import os, re, sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+from web_descriptors import declarations, lists
+
 SHOWN = {
     'customerName': 'customer',
     'vendorName': 'vendor',
     'payee': 'vendor',
     'productName': 'product',
     'productLabel': 'product',
+    'productReference': 'product',
     'modelNumber': 'invoice',
     'establishmentCode': 'establishment',
     'establishmentName': 'establishment',
     'locationCode': 'stock_location',
     'locationName': 'stock_location',
+    'locationLabel': 'stock_location',
+    'groupName': 'customer_group',
+    'unitName': 'unit',
 }
 FIELD = '|'.join(SHOWN)
 columns = 0
-for file in sys.argv[1:]:
+for file in sys.argv[2:]:
     try:
         with open(file, encoding='utf-8') as handle:
             text = handle.read()
@@ -144,13 +156,20 @@ for file in sys.argv[1:]:
     if '@Component(' not in text or not re.search(r'\b(?:reloadOn|liveRecord)\(', text):
         continue
     kinds = set()
+    text = re.sub(r'(?m)^\s*//.*$', '', text)  # a comment may stand before the kinds or among them
     for named in re.findall(r'(?:reloadOn\(\s*(?:withSessionKinds\(\s*)?|\breadsAgainOn:\s*)\[([^\]]*)\]', text):
         kinds.update(re.findall(r"'([a-z_]+)'", named))
-    # Where each field is drawn: the component's own columns, then its template, named by the file or inline.
+    # Where each field is drawn: the component's own columns, its lists' descriptors, then its template, named by the file
+    # or inline.
     shown = {}
-    for expression, kind in [(m.group(0), SHOWN[m.group(1)]) for m in re.finditer(r'\brow\.(' + FIELD + r')\b', text)] \
-            + [('groupName(row', 'customer_group') for _ in re.finditer(r'\bgroupName\(row', text)]:
-        shown.setdefault((file, expression), kind)
+
+    def cells(path, code):
+        for m in re.finditer(r'\b(?:row|current)\.(' + FIELD + r')\b', code):
+            shown.setdefault((path, m.group(0)), SHOWN[m.group(1)])
+        if re.search(r'\bgroupName\(row', code):
+            shown.setdefault((path, 'groupName(row'), 'customer_group')
+
+    cells(file, text)
     templates = [(file, inline) for inline in re.findall(r'\btemplate:\s*`([^`]*)`', text)]
     for beside in re.findall(r"\btemplateUrl:\s*['\"]([^'\"]+)['\"]", text):
         path = os.path.normpath(os.path.join(os.path.dirname(file), beside))
@@ -160,13 +179,20 @@ for file in sys.argv[1:]:
         except OSError:
             print(f'live-reload: FAIL — {file} draws {path}, which is not there: what it shows cannot be read')
     for path, template in templates:
-        for m in re.finditer(r'\b[A-Za-z_]\w*\??\.(' + FIELD + r')\b', re.sub(r'<!--.*?-->', '', template, flags=re.S)):
+        template = re.sub(r'<!--.*?-->', '', template, flags=re.S)
+        # A signal read, a row picked by its place, a value said to be there: each still names the field after it.
+        for m in re.finditer(r'\b[A-Za-z_]\w*(?:\(\)|\[[^\]]*\]|[!?])*\.(' + FIELD + r')\b', template):
             shown.setdefault((path, m.group(0)), SHOWN[m.group(1)])
+        for _, _, _, name in lists(template):
+            for declared_in, body in declarations(file, name) if name else []:
+                cells(declared_in, body)
     for (path, expression), kind in sorted(shown.items()):
         columns += 1
         if kind not in kinds:
+            # A descriptor's own file names the component drawing it, whose reads are the ones to widen.
+            by = '' if path == file or path.endswith('.html') else f' of {file}'
             print(f'live-reload: FAIL — {path} shows {expression} and never names {kind} in a reloadOn (or a '
-                  f'liveRecord\'s readsAgainOn): renamed elsewhere, it stays as first read')
+                  f'liveRecord\'s readsAgainOn){by}: renamed elsewhere, it stays as first read')
 print(f'COLUMNS {columns}')
 PY
 )

@@ -66,6 +66,7 @@ import { keptForm } from '../shared/form/kept/kept-form';
 import { DocumentCustomer } from '../shared/documents/document-customer';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { followPickedNames } from '../shared/realtime/picked-names';
 import { PartConflict } from '../shared/form/part-conflict';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
@@ -306,8 +307,9 @@ export class QuotePage {
   /** The saved version the quote stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
     kind: 'quote',
-    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again.
-    readsAgainOn: ['setting'],
+    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again,
+    // as does the customer's name, which the answer gives as it is today.
+    readsAgainOn: ['setting', 'customer'],
     id: this.id,
     form: this.form,
     reload: async () => {
@@ -455,6 +457,15 @@ export class QuotePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
+  private readonly knownCustomers = new Map<string, CustomerOption>();
+  /**
+   * The read of the customer an open quote names while it is under way, which lands after the quote: every caller
+   * of `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends nothing.
+   * Null once read, so that nothing waits a turn for no reason.
+   */
+  private customerRead: Promise<void> | null = null;
+  /** The saved quote and its customer the picker was last filled from, so reading them again as they were moves nothing. */
+  private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
   private readonly customerReread = viewChild('customerReread', {
@@ -694,6 +705,17 @@ export class QuotePage {
   });
 
   constructor() {
+    this.unsaved.declare(this.customerChanges);
+    followPickedNames({
+      kind: 'customer',
+      picked: this.customer,
+      known: this.knownCustomers,
+      saved: () => this.current()?.customerId,
+      read: async (ids) => {
+        const companyId = this.company()?.id;
+        return companyId ? this.facade.readCustomers(companyId, ids) : null;
+      },
+    });
     inject(ScreenActions).declare(this.actions);
     // A note's change is announced under the note, never under the quote it delivers, and an invoice's under the
     // invoice: a quote past its draft is read again for how far its notes deliver it and whether its invoice still
@@ -827,7 +849,36 @@ export class QuotePage {
 
   /** The customer the open quote names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    this.named.readAgain();
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (companyId && current) this.readCustomerOf(companyId, current);
+  }
+
+  /**
+   * Reads the row of the customer the quote names, kept in `customerRead` while under way. A read that fails leaves the
+   * quote naming its customer: it is said as unread, with a way to read it again, never as nobody named.
+   */
+  private readCustomerOf(companyId: string, current: QuoteRow): void {
+    const customerId = current.customerId;
+    // Read again as it was, whatever moved beside it: what the person has chosen since stands until saved or undone.
+    const readFor = `${current.id} ${customerId}`;
+    if (this.customerReadFor === readFor && !this.customerUnread()) return;
+    this.customerReadFor = readFor;
+    const read = (async () => {
+      if (this.customer()?.id === customerId) return;
+      const known = this.knownCustomers.get(customerId);
+      const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
+      this.customerUnread.set(found === null);
+      if (found === null) return;
+      const [named] = found;
+      if (named) this.knownCustomers.set(named.id, named);
+      this.customer.set(named ?? null);
+    })();
+    this.customerRead = read;
+    const done = (): void => {
+      if (this.customerRead === read) this.customerRead = null;
+    };
+    void read.then(done, done);
   }
 
   /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */

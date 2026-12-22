@@ -83,6 +83,7 @@ import type { PlannedAction } from '../shared/actions/planned-actions';
 import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { followPickedNames } from '../shared/realtime/picked-names';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DeliverDialog, type DeliverDialogData } from './deliver-dialog';
 import {
@@ -326,8 +327,9 @@ export class DeliveryNotePage {
   /** The saved version the note stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
     kind: 'delivery_note',
-    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again.
-    readsAgainOn: ['setting'],
+    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again,
+    // as does the customer's name, which the answer gives as it is today.
+    readsAgainOn: ['setting', 'customer'],
     id: this.id,
     form: this.form,
     reload: async () => {
@@ -515,6 +517,16 @@ export class DeliveryNotePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
+  /** Every customer any picker here has answered, so what is chosen can be found again from the option's id. */
+  private readonly knownCustomers = new Map<string, CustomerOption>();
+  /**
+   * The read of the customer an open note names while it is under way, which lands after the note: every caller of
+   * `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends nothing. Null
+   * once read, so that nothing waits a turn for no reason.
+   */
+  private customerRead: Promise<void> | null = null;
+  /** The saved note and its customer the picker was last filled from, so reading them again as they were moves nothing. */
+  private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
   private readonly customerReread = viewChild('customerReread', {
@@ -906,6 +918,17 @@ export class DeliveryNotePage {
   }
 
   constructor() {
+    this.unsaved.declare(this.customerChanges);
+    followPickedNames({
+      kind: 'customer',
+      picked: this.customer,
+      known: this.knownCustomers,
+      saved: () => this.current()?.customerId,
+      read: async (ids) => {
+        const companyId = this.company()?.id;
+        return companyId ? this.facade.readCustomers(companyId, ids) : null;
+      },
+    });
     // « Reçu par » offers the contacts of the customer the draft names now.
     effect(() => {
       const companyId = this.company()?.id;
@@ -1035,7 +1058,36 @@ export class DeliveryNotePage {
 
   /** The customer the open note names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    this.named.readAgain();
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (companyId && current) this.readCustomerOf(companyId, current);
+  }
+
+  /**
+   * Reads the row of the customer the note names, kept in `customerRead` while under way. A read that fails leaves the
+   * note naming its customer: it is said as unread, with a way to read it again, never as nobody named.
+   */
+  private readCustomerOf(companyId: string, current: DeliveryNoteRow): void {
+    const customerId = current.customerId;
+    // Read again as it was, whatever moved beside it: what the person has chosen since stands until saved or undone.
+    const readFor = `${current.id} ${customerId}`;
+    if (this.customerReadFor === readFor && !this.customerUnread()) return;
+    this.customerReadFor = readFor;
+    const read = (async () => {
+      if (this.customer()?.id === customerId) return;
+      const known = this.knownCustomers.get(customerId);
+      const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
+      this.customerUnread.set(found === null);
+      if (found === null) return;
+      const [named] = found;
+      if (named) this.knownCustomers.set(named.id, named);
+      this.customer.set(named ?? null);
+    })();
+    this.customerRead = read;
+    const done = (): void => {
+      if (this.customerRead === read) this.customerRead = null;
+    };
+    void read.then(done, done);
   }
 
   protected chooseCustomer(option: PickOption | null): void {

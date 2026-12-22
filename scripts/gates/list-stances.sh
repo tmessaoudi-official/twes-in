@@ -167,8 +167,13 @@ EOF
 [[ -n "$stances_file" ]] && STANCES=$(cat "$stances_file")
 export STANCES
 export EMPTY_FLOOR=$empty_floor
-cd "$root" && python3 -I - <<'PY'
+lib=$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd) || exit 1
+cd "$root" && python3 -I - "$lib" <<'PY'
 import glob, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+from web_descriptors import APP, aliases, descriptor, lists, read
 
 REASONS = {
     'ruled-list': 'ruled to be offered as the list × action matrix marks it, not built here yet: plan row S5.27d',
@@ -179,64 +184,6 @@ REASONS = {
 }
 ASPECTS_OF_LIST = ('selection', 'bulk', 'row-actions', 'empty')
 ASPECTS_OF_PAGE = ('import', 'export')
-APP = 'web/src/app/'
-
-
-def read(path):
-    with open(path, encoding='utf-8') as handle:
-        return handle.read()
-
-
-def balanced(text, start):
-    """The declaration from `start`: a function to its body's closing brace, anything else to its `;` at depth 0."""
-    head = re.match(r'(?:export\s+)?(?:async\s+)?function\b', text[start:])
-    depth = 0
-    for index in range(start, len(text)):
-        char = text[index]
-        if char in '([{':
-            depth += 1
-        elif char in ')]}':
-            depth -= 1
-            if head and char == '}' and depth == 0:
-                return text[start:index + 1]
-        elif char == ';' and depth == 0 and not head:
-            return text[start:index]
-    return text[start:]
-
-
-def imported(path, text):
-    """The names a file takes from the feature's own files, each with the file it comes from."""
-    names = {}
-    for listed, module in re.findall(r"import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'(\.{1,2}/[^']+)'", text):
-        target = os.path.normpath(os.path.join(os.path.dirname(path), module + '.ts'))
-        if target.startswith(APP + 'shared/') or not os.path.isfile(target):
-            continue
-        for name in listed.split(','):
-            name = name.strip().split(' as ')[-1].strip()
-            if name:
-                names[name] = target
-    return names
-
-
-DECLARED = r'(?m)(?:^|(?<=[{;]))[ \t]*(?:export\s+)?(?:(?:protected|private|public)\s+)?(?:readonly\s+)?(?:const\s+|(?:async\s+)?function\s+)?'
-
-
-def descriptor(path, name, depth=0):
-    """What `name` is declared as in `path`, with every declaration it names in the feature's files after it."""
-    text = read(path)
-    found = re.search(DECLARED + re.escape(name) + r'\b\s*[:=(<]', text)
-    if not found:
-        return ''
-    body = balanced(text, found.start() + len(found.group(0)) - len(found.group(0).lstrip()))
-    if depth >= 3:
-        return body
-    for other, target in imported(path, text).items():
-        if re.search(r'\b' + re.escape(other) + r'\b', body):
-            body += '\n' + descriptor(target, other, depth + 1)
-    for other in set(re.findall(r'\b[A-Za-z_]\w*\b', body)) - {name}:
-        if re.search(r'(?m)^(?:export\s+)?(?:const|(?:async\s+)?function)\s+' + re.escape(other) + r'\b', text):
-            body += '\n' + descriptor(path, other, depth + 1)
-    return body
 
 
 def table_state(path, wanted):
@@ -271,19 +218,15 @@ retired = []
 pages = set()
 for template in templates:
     text = read(template)
-    tags = list(re.finditer(r'<app-data-list\b(.*?)/?>', text, re.S))
+    tags = list(lists(text))
     if not tags:
         continue
     page = template[len(APP):-len('.html')]
     component = template[:-len('.html')] + '.ts'
     pages.add(page)
-    aliases = dict((alias, source) for source, alias in re.findall(r'@if\s*\(\s*([\w.]+)\(\)\s*;\s*as\s+(\w+)\s*\)', text))
-    for tag in tags:
-        bound = re.search(r'\[descriptor\]="([^"]+)"', tag.group(1))
-        expression = bound.group(1) if bound else ''
-        head = expression.split('.')[0].removesuffix('()')
-        name = aliases.get(head, head)
-        key = f'{page}#{expression.split(".")[-1].removesuffix("()") if head in aliases else name}'
+    renamed = aliases(text)
+    for tag, expression, head, name in tags:
+        key = f'{page}#{expression.split(".")[-1].removesuffix("()") if head in renamed else name}'
         closing = text.find('</app-data-list>', tag.end())
         inner = text[tag.end():closing] if closing != -1 and not tag.group(0).endswith('/>') else ''
         if re.search(r'\bemptyKey\b', tag.group(1)):
@@ -302,7 +245,7 @@ for template in templates:
         if bound_empty:
             # The state's own create action: read from the binding as written and from what it names beside the template.
             empty_head = re.match(r'\s*([A-Za-z_]\w*)', bound_empty.group(1))
-            empty_name = aliases.get(empty_head.group(1), empty_head.group(1)) if empty_head else ''
+            empty_name = renamed.get(empty_head.group(1), empty_head.group(1)) if empty_head else ''
             empty_body = bound_empty.group(1) + '\n' + (descriptor(component, empty_name) if empty_name and os.path.isfile(component) else '')
             offered[f'{key}|empty-action'] = bool(re.search(r'\baction\s*:', empty_body))
         if re.search(r'<button\b|<a\s[^>]*\bmat-[\w-]*button\b|\(click\)', cells):

@@ -81,9 +81,9 @@ export class StockValuationPage {
       const companyId = this.company()?.id;
       if (companyId && this.mayRead()) untracked(() => void this.facade.loadValuation(companyId));
     });
-    // A receipt, a sale or a cost changed by a teammate changes what the stock is worth.
+    // A receipt, a sale or a cost changed by a teammate changes what the stock is worth, a unit's name how it is said.
     this.live.reloadOn(
-      ['stock', 'delivery_note', 'invoice', 'product'],
+      ['stock', 'delivery_note', 'invoice', 'product', 'unit'],
       async () => {
         const companyId = this.company()?.id;
         if (companyId && this.mayRead()) await this.facade.loadValuation(companyId);

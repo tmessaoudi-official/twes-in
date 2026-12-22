@@ -4008,4 +4008,12 @@ describe('StockMapPage', () => {
 
     expect(facade.loadPlanContext.mock.calls.slice(before)).toEqual([['c1']]);
   });
+
+  it('reads where a product is again when the unit it is counted in changes elsewhere', async () => {
+    const before = facade.reloadWhereabouts.mock.calls.length;
+
+    await announceSaved('unit', 'u1');
+
+    expect(facade.reloadWhereabouts.mock.calls.slice(before)).toEqual([['c1']]);
+  });
 });

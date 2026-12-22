@@ -1423,6 +1423,42 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-copy-customer-address')).toBeNull();
   });
 
+  // The draft names its customer by id: the picker and the question before the number follow the name they go by today.
+  it('names a draft’s customer anew in its picker and its question once they are renamed elsewhere', async () => {
+    facade.nextNumber.mockResolvedValue('N-1');
+    note.set(draft);
+    await open('n1');
+    facade.loadNote.mockImplementation(async () =>
+      note.set({ ...draft, customerName: 'Carthage Groupe' }),
+    );
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0]!, name: 'Carthage Groupe' }]);
+
+    await announceSaved('customer', 'k1');
+    await settle();
+
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
+    q('document-action-validate')!.click();
+    await settle();
+    expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
+  });
+
+  it.each(['setting', 'customer'])(
+    'keeps the customer just named and what is typed when a %s changes elsewhere',
+    async (kind) => {
+      note.set(draft);
+      await open('n1');
+      type('line-0-quantity', '7');
+      await pick('delivery-note-customer', 'CLI-2 · Export SA');
+      facade.loadNote.mockImplementation(async () => note.set({ ...draft }));
+
+      await announceSaved(kind, 'k9');
+      await settle();
+
+      expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    },
+  );
+
   it('reads the note again when a setting moves, so « Reçu par » follows the rule now in force', async () => {
     note.set({
       ...validated,

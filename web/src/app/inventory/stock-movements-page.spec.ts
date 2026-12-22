@@ -18,16 +18,8 @@ import { ProductScans } from '../products/scan/product-scans';
 import type { ProductScan } from '../products/products-types';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';
-import {
-  effectToasts,
-  failureToasts,
-  provideQuietFeedback,
-  type RecordedFeedback,
-} from '../shared/testing/feedback';
-import { Feedback } from '../shared/feedback/feedback';
-import { TextsParts } from '../shared/i18n/texts-part';
-import { refusedByTheDemo } from '../shared/testing/said-answers';
-import { InventoryRefused } from './inventory-api';
+import { effectToasts, failureToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -160,21 +152,23 @@ describe('StockMovementsPage', () => {
   const shownError = signal<InventoryError | null>(null);
   const readFailed = signal(false);
   const lossFileRefusal = signal<FieldRefusal | null>(null);
+  const held: readonly StockLocationRow[] = [
+    site,
+    {
+      ...site,
+      id: 'l2',
+      parentId: 'l1',
+      kind: 'rack',
+      code: 'R1',
+      name: 'Rayon 1',
+      isDefault: false,
+    },
+  ];
+  const places = signal(held);
   const facade = {
     options: signal<StockOptions | null>(options).asReadonly(),
     levels: signal<readonly StockLevelRow[]>([]).asReadonly(),
-    locations: signal<readonly StockLocationRow[]>([
-      site,
-      {
-        ...site,
-        id: 'l2',
-        parentId: 'l1',
-        kind: 'rack',
-        code: 'R1',
-        name: 'Rayon 1',
-        isDefault: false,
-      },
-    ]).asReadonly(),
+    locations: places.asReadonly(),
     movements: shown.asReadonly(),
     movementsTotal: signal(1).asReadonly(),
     busy: signal(false).asReadonly(),
@@ -240,6 +234,7 @@ describe('StockMovementsPage', () => {
     facade.attachToLoss.mockReset().mockResolvedValue(true);
     facade.detachFromLoss.mockReset().mockResolvedValue(true);
     shown.set([delivered]);
+    places.set(held);
     readsCosts.set(true);
     writesStock.set(true);
     TestBed.configureTestingModule({
@@ -778,6 +773,33 @@ describe('StockMovementsPage', () => {
     expect((await TestBed.inject(ScanBus).receive('6194000123456', 'wedge')).kind).toBe(
       'unclaimed',
     );
+  });
+
+  // A movement names its product, its place and its vendor as they are called today.
+  it.each(['stock', 'product', 'vendor', 'stock_location'])(
+    'reads the movements again when %s changes elsewhere',
+    async (kind) => {
+      await settle();
+      facade.reloadMovements.mockClear();
+
+      await announceSaved(kind, 'x1');
+
+      expect(facade.reloadMovements).toHaveBeenCalledWith('c1');
+    },
+  );
+
+  it('names a place by its new name once it is renamed elsewhere', async () => {
+    await settle();
+    expect(q('stock-movement-m1')?.textContent).toContain('000 — Siège');
+    // The row names its place by the path the locations make, so those are read again as well.
+    facade.loadLocations.mockImplementation(async () =>
+      places.set([{ ...site, name: 'Dépôt central' }]),
+    );
+
+    await announceSaved('stock_location', 'l1');
+    await settle();
+
+    expect(q('stock-movement-m1')?.textContent).toContain('000 — Dépôt central');
   });
 
   it('sits among the stock screens', async () => {

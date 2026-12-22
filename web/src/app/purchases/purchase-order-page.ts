@@ -37,8 +37,10 @@ import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
-import { keptForm } from '../shared/form/kept/kept-form';
-import { liveRecord, type Shown } from '../shared/form/live-record';
+import { buildFormGroup } from '../shared/form/form-builder';
+import { liveRecord } from '../shared/form/live-record';
+import { LiveChanges } from '../shared/realtime/live-changes';
+import { followPickedNames } from '../shared/realtime/picked-names';
 import { PartConflict } from '../shared/form/part-conflict';
 import type { PickOption } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
@@ -197,8 +199,9 @@ export class PurchaseOrderPage {
   /** The saved version the order stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
     kind: 'purchase_order',
-    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again.
-    readsAgainOn: ['setting'],
+    // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again,
+    // as do its vendor's name and its products', which the answer gives as they are today.
+    readsAgainOn: ['setting', 'vendor', 'product', 'unit'],
     id: this.id,
     form: this.form,
     reload: async () => {
@@ -535,6 +538,16 @@ export class PurchaseOrderPage {
         if (companyId) void this.facade.loadOrder(companyId, id);
       });
     });
+    followPickedNames({
+      kind: 'vendor',
+      picked: this.vendor,
+      known: this.knownVendors,
+      saved: () => this.current()?.vendorId,
+      read: async (ids) => {
+        const companyId = this.company()?.id;
+        return companyId ? this.facade.pickVendors(companyId, { ids }) : null;
+      },
+    });
     // The picker shows what the form names: picked here, or read by id when the form opens on one.
     effect((onCleanup) => {
       const form = this.form();
@@ -562,18 +575,32 @@ export class PurchaseOrderPage {
         .subscribe(show);
       onCleanup(() => subscription?.unsubscribe());
     });
-    // The products the order names, read once per order: a line shows its product and its unit before any search.
+    // The products the order names, read once per order: a line shows its product and its unit before any search. A
+    // product or a unit renamed elsewhere is read again, or the draft's lines would go on calling it as before.
+    const readNamed = async (companyId: string, ids: readonly string[]): Promise<void> => {
+      const found = await this.facade.pickProducts(companyId, { ids });
+      this.named.update((named) => new Map([...named, ...found.map((p) => [p.id, p] as const)]));
+    };
     effect(() => {
       const companyId = this.company()?.id;
       const current = this.current();
       if (!companyId || !current) return;
       const ids = [...new Set(current.lines.map((line) => line.productId))].sort();
-      untracked(async () => {
-        if (ids.every((id) => this.named().has(id))) return;
-        const found = await this.facade.pickProducts(companyId, { ids });
-        this.named.update((named) => new Map([...named, ...found.map((p) => [p.id, p] as const)]));
+      untracked(() => {
+        if (!ids.every((id) => this.named().has(id))) void readNamed(companyId, ids);
       });
     });
+    inject(LiveChanges).reloadOn(
+      ['product', 'unit'],
+      async () => {
+        const companyId = this.company()?.id;
+        if (!companyId || !this.editable()) return;
+        const picked = this.lines()?.getRawValue() ?? [];
+        const ids = [...new Set(picked.map((line) => line.productId))].filter((id) => id !== '');
+        if (ids.length > 0) await readNamed(companyId, ids);
+      },
+      this.destroyRef,
+    );
     effect(() => {
       const lines = this.lines();
       const editable = this.editable();

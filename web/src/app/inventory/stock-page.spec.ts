@@ -37,6 +37,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { exportEntry } from '../shared/testing/list-export';
+import { announceSaved } from '../shared/testing/live';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -1219,6 +1220,18 @@ describe('StockPage', () => {
     expect(facade.record).not.toHaveBeenCalled();
     expect(q('field-error-toLocationId')).not.toBeNull();
   });
+
+  // A row names its product, its place and the unit it is counted in as they are called today.
+  it.each(['stock', 'product', 'stock_location', 'unit'])(
+    'reads the stock again when a %s changes elsewhere',
+    async (kind) => {
+      facade.loadStock.mockClear();
+
+      await announceSaved(kind, 'x1');
+
+      expect(facade.loadStock).toHaveBeenCalledWith('c1', expect.objectContaining({ page: 1 }));
+    },
+  );
 
   it('offers no movement to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);

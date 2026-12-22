@@ -80,10 +80,10 @@ export class PortfolioPage implements OnInit {
   ngOnInit(): void {
     const companyId = this.company()?.id;
     // A step taken on an instrument is audited as its invoice's, so the invoice's kind says the portfolio moved; one
-    // taken out or put back is the records' own change.
+    // taken out or put back is the records' own change. Each line names its customer as they are called today.
     if (companyId)
       this.live.reloadOn(
-        ['invoice', 'payment', 'payment_instrument'],
+        ['invoice', 'payment', 'payment_instrument', 'customer'],
         () => this.reload(companyId),
         this.destroyRef,
       );

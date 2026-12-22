@@ -148,9 +148,9 @@ describe('StockValuationPage', () => {
 
   // C-02: what has no recorded cost is valued at the product's cost price now, and the figure says it is an estimate.
   // Audit 2026-10-06, C-7: a receipt or a sale by a teammate changes what the stock is worth.
-  it('reads the valuation again when the stock or a product changes elsewhere', async () => {
+  it('reads the valuation again when the stock, a product or its unit changes elsewhere', async () => {
     await open();
-    for (const kind of ['stock', 'delivery_note', 'invoice', 'product']) {
+    for (const kind of ['stock', 'delivery_note', 'invoice', 'product', 'unit']) {
       facade.loadValuation.mockClear();
       await announceSaved(kind, 'x1');
       expect(facade.loadValuation, kind).toHaveBeenCalledWith('c1');
