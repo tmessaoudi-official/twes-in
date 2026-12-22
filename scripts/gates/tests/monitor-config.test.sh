@@ -28,6 +28,15 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "a published database port is named"
 d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${MONITOR_TOKEN:?[^}]*}/${MONITOR_TOKEN:-x}/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a required value given a default is named" $? 1 "$out" "MONITOR_TOKEN is not required"
 
+for written in '${NEW_TOKEN:-}' '${NEW_TOKEN}' '$NEW_TOKEN'; do
+  d=$(project); edit "$d/infra/monitor/compose.yaml" "s/^      VALKEY_URL: \"\"/&\n      NEW_TOKEN: \"$written\"/"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "a new value a monitor would start without is named, written $written" $? 1 "$out" "NEW_TOKEN has no"
+done
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${TELEGRAM_CHAT_ID:?/${TELEGRAM_CHAT_ID?/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a value asked for but taken empty is named" $? 1 "$out" "TELEGRAM_CHAT_ID has no"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${ALERT_SMTP_STARTTLS:-true}/true/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a value allowed its default that nothing reads any more is named" $? 1 "$out" "ALERT_SMTP_STARTTLS is in DEFAULTED"
+
 d=$(project); edit "$d/infra/monitor/compose.yaml" 's/ENABLE_USER_REGISTRATION: "false"/ENABLE_USER_REGISTRATION: "true"/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "open sign-up on the error tracker is refused" $? 1 "$out" "ENABLE_USER_REGISTRATION"
 

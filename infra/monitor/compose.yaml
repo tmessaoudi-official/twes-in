@@ -4,7 +4,8 @@
 # page; GlitchTip receives the instance's errors. Run with the values file scripts/monitor/new-monitor.sh starts:
 #   m='docker compose --env-file /etc/twes-monitor/monitor.env -f infra/monitor/compose.yaml'
 #   TWES_MOUNTS_DIGEST=$($m config | bash scripts/deploy/mounts-digest.sh) $m up -d --wait
-# Every value is required, and only the edge publishes a port: Docker's published ports pass by the host's firewall.
+# Every value is required but two: ALERT_SMTP_STARTTLS, which left out means yes, and TWES_MOUNTS_DIGEST, worked out above.
+# Only the edge publishes a port: Docker's published ports pass by the host's firewall.
 # scripts/gates/monitor-config.sh holds each of those promises.
 name: twes-monitor
 

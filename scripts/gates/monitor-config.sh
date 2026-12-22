@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # What the monitor promises (docs/START.md § 15), read from infra/monitor/:
 #   ports      only the edge publishes, on 80, 443 and 443/udp: Docker's published ports pass by the host's firewall
-#   required   every value has no default, so a monitor missing one stops before starting anything
+#   required   every value the compose file reads has no default, so a monitor missing one stops before starting
+#              anything, but the few listed in DEFAULTED with why each may be left out
 #   sign-up    GlitchTip lets nobody sign up or open an organisation
 #   logs       every service rotates its output, 10 MB × 5
 #   public     the status page is public, so every line of gatus.yaml hides its address, host, port, conditions and
@@ -35,6 +36,11 @@ finish() {
 REQUIRED=(TWES_HOST STATUS_HOST ERRORS_HOST EDGE_TLS MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN ALERT_SMTP_HOST ALERT_SMTP_PORT
   ALERT_SMTP_USERNAME ALERT_SMTP_PASSWORD ALERT_FROM ALERT_TO TELEGRAM_TOKEN TELEGRAM_CHAT_ID GLITCHTIP_SECRET_KEY
   GLITCHTIP_DB_PASSWORD)
+# The values a monitor may start without, each with why.
+declare -A DEFAULTED=(
+  [ALERT_SMTP_STARTTLS]="the relay is spoken to over TLS unless the values file says false: left out, it is the safe answer"
+  [TWES_MOUNTS_DIGEST]="worked out by the start command, never typed: docker compose reads the file once before it exists"
+)
 lines=0
 monitor=$root/infra/monitor
 for f in "$monitor/compose.yaml" "$monitor/gatus.yaml" "$monitor/Caddyfile" "$root/infra/postgres/backup/twes-backup"; do
@@ -53,6 +59,17 @@ for name in "${REQUIRED[@]}"; do
   for other in "${REQUIRED[@]}"; do [[ "$other" == "$name" ]] || without+=("$other"); done
   out=$(compose "${without[@]}")
   if [[ $? -eq 0 || "$out" != *"$name"* ]]; then problem "$name is not required: a monitor without it would start on a default"; fi
+done
+
+# Read from the file itself: a value given a default is one compose never asks for, so no list of names would show it.
+declare -A read_from=()
+while read -r name asked; do
+  read_from[$name]=1
+  [[ "$asked" == ':?' || -n "${DEFAULTED[$name]:-}" ]] \
+    || problem "$name has no \${$name:?…} in infra/monitor/compose.yaml: a monitor without it would start on a default (write :? with what to set, or say why in DEFAULTED)"
+done < <(perl -ne 'next if /^\s*#/; s/\$\$//g; print "$1 ", ($2 // "") || "-", "\n" while /\$\{?([A-Za-z_]\w*)(:?[-?+])?/g' "$monitor/compose.yaml" | sort -u)
+for name in "${!DEFAULTED[@]}"; do
+  [[ -n "${read_from[$name]:-}" ]] || problem "$name is in DEFAULTED and infra/monitor/compose.yaml reads it no more: take it out"
 done
 
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[]
