@@ -13,7 +13,7 @@ set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # The walk reads what the build's own metafile lists for the first page, and the few files its minifier drops: a walk
 # reading a handful fewer than today stopped somewhere, or the first page shrank and this follows it.
-floor=130
+floor=133
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

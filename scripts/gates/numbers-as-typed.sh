@@ -10,7 +10,7 @@
 # Usage: numbers-as-typed.sh [--root DIR] [--min N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-min=100
+min=111
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

@@ -10,7 +10,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-FLOOR=${TYPED_TRIMS_FLOOR:-150}
+FLOOR=${TYPED_TRIMS_FLOOR:-226}
 
 cd "$root" && FLOOR=$FLOOR python3 -I - <<'PY'
 import glob, os, re, sys

@@ -7,7 +7,7 @@ pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 # A tree shaped like the real one: the day helpers in ApiTestCase, and a test reading its days through them.
 tree() {
-  local d; d=$(mktemp -d); mkdir -p "$d/api/tests/Functional" "$d/api/tests/Unit"
+  local d; d=$(mktemp -d); git -C "$d" init -q; mkdir -p "$d/api/tests/Functional" "$d/api/tests/Unit"
   cat > "$d/api/tests/Functional/ApiTestCase.php" <<'PHP'
 <?php
 abstract class ApiTestCase
@@ -49,7 +49,7 @@ PHP
   echo "$d"
 }
 member() { printf '<?php\n$x = 1;\n%s\n' "$2" > "$1"; }
-run() { bash "$GATE" --root "$1" --floor 2 2>&1; }
+run() { git -C "$1" add -A && bash "$GATE" --root "$1" 2>&1; }
 echo "test-clock gate"
 
 d=$(tree); out=$(run "$d"); check "days through dayOf, fixed dates, moments and the helpers' own reads pass" $? 0 "$out" "OK"
@@ -145,7 +145,12 @@ out=$(run "$d"); check "an ApiTestCase without dayOf is refused: the helper the 
 d=$(tree); rm "$d/api/tests/Functional/ApiTestCase.php"
 out=$(run "$d"); check "a missing ApiTestCase is refused, not read as empty" $? 1 "$out" "found no api/tests/Functional/ApiTestCase.php"
 
-d=$(tree); out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "fewer test files than the floor reds" $? 1 "$out" "floor"
+# What is read is held to what git tracks, never to a number that ages while a whole folder goes unread: a test the
+# reading passes over (here one kept as a link, which `find -type f` leaves out) reds with its name.
+d=$(tree); printf '<?php\n' > "$d/elsewhere.php"; ln -s ../../../elsewhere.php "$d/api/tests/Functional/Linked.php"
+out=$(run "$d"); check "a tracked test the reading passes over is named" $? 1 "$out" "api/tests/Functional/Linked.php: tracked and never read"
+d=$(tree); rm -rf "$d/.git"
+out=$(bash "$GATE" --root "$d" 2>&1); check "a tree git cannot list is refused: nothing says what should have been read" $? 1 "$out" "git tracks no PHP file"
 
 d=$(tree); rm -r "$d/api/tests"; out=$(run "$d"); check "a missing api/tests is refused, not skipped" $? 1 "$out" "found no api/tests"
 

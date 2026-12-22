@@ -264,9 +264,23 @@ import pathlib, sys
 p = pathlib.Path(sys.argv[1], 'api/src/Shop/Application/ShopSettings.php')
 p.write_text(p.read_text().replace("'settings.shop.colour'", '"settings.shop.$name"'))
 PY
-out=$(SETTING_LABELS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
+out=$(gate --root "$d" 2>&1)
 code=$?
-check "an interpolated label key is caught by the floor" "$code" 1 "$out" "below the floor"
+check "an interpolated label key is named, however many the others give" "$code" 1 "$out" "ShopSettings.php:7: builds a label key at run time"
+
+d=$(repo) && translations "$d"
+printf "<?php\nreturn new SettingDefinition(self::KEY, SettingType::Int, 1, \$c, \$l, self::LABEL, 'shop');\n" > "$d/api/src/Shop/Application/TillSettings.php"
+git -C "$d" add -A
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a file declaring settings whose labels are not read is named" "$code" 1 "$out" "TillSettings.php: declares a setting and writes no label key out"
+
+d=$(repo) && translations "$d"
+printf "<?php\nyield new SettingDefinition('shop.till', SettingType::Text, '', \$c, \$l, 'settings.shop.till', 'shop');\n" > "$d/api/src/Shop/Application/TillOptions.php"
+git -C "$d" add -A
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a setting declared in a file the gate does not open is named" "$code" 1 "$out" "TillOptions.php: declares a setting outside a *Settings.php"
 
 d=$(repo) && translations "$d" && rm "$d/api/src/Settings/Domain/ValueObject/SettingChain.php"
 out=$(gate --root "$d" 2>&1)

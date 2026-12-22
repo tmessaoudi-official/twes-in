@@ -98,6 +98,16 @@ d=$(repo); labels "$d" "$BOTH" "$BOTH"; rm -f "$d/api/src/ModuleRegistry/Infrast
 out=$(PERMISSION_LABELS_FLOOR=2 PERMISSION_GROUPS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
 check "the unmoduled groups' own source going missing reds, rather than dropping three headings quietly" $? 1 "$out" "DeclaredPermissions.php is missing"
 
+# However many headings the modules give: each source is held to its own, as a count grown past it hides one.
+d=$(repo); labels "$d" "$BOTH" "$BOTH"; sed -i "s/'members' =>/self::MEMBERS =>/" "$d/api/src/ModuleRegistry/Infrastructure/Permission/DeclaredPermissions.php"; git -C "$d" add -A
+out=$(PERMISSION_LABELS_FLOOR=2 PERMISSION_GROUPS_FLOOR=1 bash "$GATE" --root "$d" 2>&1)
+check "an unmoduled group written in a way the gate does not read reds, whatever the modules give" $? 1 "$out" "read 0 of the 1 groups"
+
+d=$(repo); labels "$d" "$BOTH" "$BOTH"; mkdir -p "$d/api/src/Module/Till/Infrastructure/Module"
+printf '<?php\nreturn new ModuleManifest(self::KEY, self::LABEL, [], []);\n' > "$d/api/src/Module/Till/Infrastructure/Module/TillModule.php"; git -C "$d" add -A
+out=$(PERMISSION_LABELS_FLOOR=2 PERMISSION_GROUPS_FLOOR=1 bash "$GATE" --root "$d" 2>&1)
+check "a manifest whose heading is not read is named" $? 1 "$out" "Till/Infrastructure/Module/TillModule.php"
+
 d=$(repo); labels "$d" "$BOTH" "$BOTH"; rm -rf "$d/api/src/Module/Shop/Infrastructure"; git -C "$d" add -A
 out=$(PERMISSION_LABELS_FLOOR=2 PERMISSION_GROUPS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
 check "no module manifest at all reds rather than passing over nothing" $? 1 "$out" "module manifest"

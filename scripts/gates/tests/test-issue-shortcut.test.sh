@@ -7,7 +7,7 @@ pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 # A tree shaped like the real one: a test issuing through the API, and one shortcut that says why.
 tree() {
-  local d; d=$(mktemp -d); mkdir -p "$d/api/tests/Functional"
+  local d; d=$(mktemp -d); git -C "$d" init -q; mkdir -p "$d/api/tests/Functional"
   cat > "$d/api/tests/Functional/IssueTest.php" <<'PHP'
 <?php
 $this->postJson($this->path("invoices/$id/issue"), null);
@@ -18,7 +18,7 @@ PHP
   echo "$d"
 }
 add() { printf '<?php\n%s\n' "$2" > "$1"; }
-run() { bash "$GATE" --root "$1" --floor 1 2>&1; }
+run() { git -C "$1" add -A && bash "$GATE" --root "$1" 2>&1; }
 echo "test-issue-shortcut gate"
 
 d=$(tree); out=$(run "$d"); check "an issue through the API and a shortcut that says why pass" $? 0 "$out" "OK — 1"
@@ -78,6 +78,11 @@ out=$(run "$d"); check "a status the criteria read, or another table's, is not a
 d=$(tree); rm -r "$d/api/tests"
 out=$(run "$d"); check "a missing api/tests is refused, not skipped" $? 1 "$out" "found no api/tests"
 
-d=$(tree); out=$(bash "$GATE" --root "$d" --floor 5 2>&1); check "fewer test files read than the floor is refused, not passed" $? 1 "$out" "under the floor of 5"
+# What is read is held to what git tracks, never to a number that ages while a whole folder goes unread: a test the
+# reading passes over (here one kept as a link, which `find -type f` leaves out) reds with its name.
+d=$(tree); printf '<?php\n' > "$d/elsewhere.php"; ln -s ../../../elsewhere.php "$d/api/tests/Functional/Linked.php"
+out=$(run "$d"); check "a tracked test the reading passes over is named" $? 1 "$out" "api/tests/Functional/Linked.php: tracked and never read"
+d=$(tree); rm -rf "$d/.git"
+out=$(bash "$GATE" --root "$d" 2>&1); check "a tree git cannot list is refused: nothing says what should have been read" $? 1 "$out" "git tracks no PHP file"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

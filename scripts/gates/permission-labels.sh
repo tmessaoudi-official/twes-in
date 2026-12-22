@@ -18,8 +18,10 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-floor=${PERMISSION_LABELS_FLOOR:-20}
-groups_floor=${PERMISSION_GROUPS_FLOOR:-10}
+# Three below what the tree declares. The headings are held source by source below: a count alone let the unmoduled
+# groups go once the modules had grown past it.
+floor=${PERMISSION_LABELS_FLOOR:-43}
+groups_floor=${PERMISSION_GROUPS_FLOOR:-15}
 
 # One key, one language: present, a string, and not blank. The dots are nesting, as ngx-translate reads them.
 labelled() {
@@ -61,18 +63,33 @@ if ((${#manifests[@]} == 0)); then
 fi
 
 # The UNMODULED groups live in the ADAPTER, not the KnownPermissions port beside them: pointing at the port finds
-# the file and matches nothing, which drops three headings while still reading as a pass. The floor is what caught
-# that, and only because it was set above the number the modules alone produce — keep it that way.
+# the file and matches nothing, which drops three headings while still reading as a pass. So each group the constant
+# writes must be read under its key, and each manifest must yield its own heading, however many the others give.
 known=api/src/ModuleRegistry/Infrastructure/Permission/DeclaredPermissions.php
 if [[ ! -f "$root/$known" ]]; then
   printf 'permission-labels: FAIL — %s is missing; the unmoduled groups cannot be discovered\n' "$known"
   exit 1
 fi
 
+unmoduled=$(sed -n '/const array UNMODULED = \[/,/^ *\];/p' "$root/$known" | sed 1d)
+written=$(grep -oE '=>[[:space:]]*\[' <<<"$unmoduled" | wc -l)
+mapfile -t unmoduled_keys < <(grep -oE "'[a-z][a-z0-9_]*'[[:space:]]*=>[[:space:]]*\[" <<<"$unmoduled" | grep -oE "[a-z][a-z0-9_]*'" | tr -d "'")
+if ((written == 0 || ${#unmoduled_keys[@]} != written)); then
+  printf 'permission-labels: FAIL — read %d of the %d groups %s writes under UNMODULED; the discovery pattern is broken\n' \
+    "${#unmoduled_keys[@]}" "$written" "$known"
+  exit 1
+fi
+mapfile -t unnamed < <(cd "$root" && grep -LE "'modules\.[a-z][a-z0-9_]*'" "${manifests[@]}")
+if ((${#unnamed[@]})); then
+  printf 'permission-labels: FAIL — %d module manifest(s) whose heading was not read; the discovery pattern is broken:\n' "${#unnamed[@]}"
+  printf '  %s\n' "${unnamed[@]}"
+  exit 1
+fi
+
 mapfile -t headings < <(
   cd "$root" && {
     grep -hoE "'modules\.[a-z][a-z0-9_]*'" "${manifests[@]}" | tr -d "'"
-    grep -hoE "'[a-z][a-z0-9_]*' => \[" "$known" | sed -E "s/' => \[//; s/^'/permissions.groups./"
+    printf 'permissions.groups.%s\n' "${unmoduled_keys[@]}"
   } | sort -u
 )
 

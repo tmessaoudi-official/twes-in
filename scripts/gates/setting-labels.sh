@@ -23,21 +23,14 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-# The floor sits ABOVE what the other declarations alone produce, so that losing one file's keys — an interpolated
-# key, a renamed class, a pattern that stops matching — reds instead of reading as a pass. That is not hypothetical:
-# it is how the venue settings' eight keys were found to be invisible to the first draft of this gate.
-#
-# It is now above the venue file's own two HALVES as well, not just above the file: the eight palette-shape keys and
-# the eight structure keys are separate blocks of one `settings()`, and a floor that only cleared the other eleven
-# would let either block vanish silently. Other declarations 11 + palette 8 = 19, so 23 reds on losing either eight.
-floor=${SETTING_LABELS_FLOOR:-23}
+# Each floor sits three below what the tree holds (155 company settings, 193 choices, 7 platform numbers), or at it for the
+# few chains, so a pattern that stops matching reds. What a count cannot see, as it grows past any one file, is held by
+# name below: a declaration in a file this gate does not open, one that gives no label it can read, and a label built at
+# run time, which is how eight of the venue settings' keys were found to be invisible to the first draft of this gate.
+floor=${SETTING_LABELS_FLOOR:-152}
 chains_floor=${SETTING_CHAINS_FLOOR:-4}
-# 41 choices from three declarations (presentation 31, business defaults 6, stock cost 4): losing the smallest
-# file's reds. The language settings' choices are named by the dropdown, not labelled here.
-choices_floor=${SETTING_CHOICES_FLOOR:-38}
-# Five whole-number platform settings, from four declarations (accounts, companies, licensing's two, the demo's count):
-# losing any one file's reds.
-platform_floor=${SETTING_PLATFORM_FLOOR:-5}
+choices_floor=${SETTING_CHOICES_FLOOR:-190}
+platform_floor=${SETTING_PLATFORM_FLOOR:-4}
 
 # One key, one language: present, a string, and not blank, in the language's file or in one of its texts parts
 # (web/public/i18n/<part>/<language>.json, shared/i18n/texts-part.ts), which the screens drawing a setting open: the
@@ -66,6 +59,20 @@ sys.exit(1)
 mapfile -t files < <(git -C "$root" ls-files -- 'api/src/*Settings.php')
 if ((${#files[@]} == 0)); then
   printf 'setting-labels: FAIL — found no *Settings.php declaration; the discovery pattern is broken\n'
+  exit 1
+fi
+
+blind=()
+while IFS= read -r path; do
+  [[ "$path" == *Settings.php ]] || { blind+=("$path: declares a setting outside a *Settings.php, which is all this gate opens"); continue; }
+  grep -qE "'settings\.[a-z][a-z0-9_]*\." "$root/$path" || blind+=("$path: declares a setting and writes no label key out")
+done < <(git -C "$root" grep -lE 'new SettingDefinition\(' -- 'api/src/*.php')
+while IFS= read -r hit; do
+  blind+=("$(cut -d: -f1,2 <<<"$hit"): builds a label key at run time, which no search finds: write it out")
+done < <(cd "$root" && grep -HnE "\"settings\.[^\"]*[\$\{]|'settings\.[^']*'[[:space:]]*\.[^.]" "${files[@]}")
+if ((${#blind[@]})); then
+  printf 'setting-labels: FAIL — %d declaration(s) whose label this gate cannot read:\n' "${#blind[@]}"
+  printf '  %s\n' "${blind[@]}"
   exit 1
 fi
 

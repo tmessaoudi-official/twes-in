@@ -13,8 +13,8 @@ set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ceiling=100
-# 529 spec files on the day this gate was written; a walk reading a quarter fewer stopped somewhere.
-floor=400
+# Three below the spec files read today: a walk reading fewer stopped somewhere.
+floor=541
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

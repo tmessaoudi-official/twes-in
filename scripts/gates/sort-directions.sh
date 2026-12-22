@@ -11,7 +11,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-floor=${SORT_DIRECTIONS_FLOOR:-101}
+floor=${SORT_DIRECTIONS_FLOOR:-129}
 problems=()
 
 if [[ ! -d "$root/api/src" ]]; then problems+=("found no api/src")

@@ -13,9 +13,9 @@ set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ceiling=0
-floor=100
+floor=121
 ts_ceiling=0
-ts_floor=600
+ts_floor=738
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

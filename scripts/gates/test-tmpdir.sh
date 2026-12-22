@@ -9,7 +9,7 @@
 # Tests are read from the index, as CI sees them. Usage: test-tmpdir.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=100  # under today's 104 tests, so losing a folder of them reds
+floor=123  # three below today's count: either of the two folders holds more than that, so losing one reds
 while (($#)); do
   case "$1" in
     --root) root=$2; shift 2 ;;

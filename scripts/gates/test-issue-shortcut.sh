@@ -9,16 +9,14 @@
 # above says why the state cannot be reached for real:
 # `// issue-shortcut: <why>` (a data check proving it notices a state no use case makes, a merge test whose customers
 # lack the identity an issue needs on purpose).
-# Usage: test-issue-shortcut.sh [--root DIR] [--floor N]
+# Every PHP file git tracks under api/tests is read, each one passed over named: a count written here aged by a hundred
+# files, until a whole folder of tests could have gone unread under it.
+# Usage: test-issue-shortcut.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-# 705 test files are read today, and the smallest directory, Fuzz, holds 4: a floor 3 below the count reds on losing any
-# directory or any 4 files. Lowered, with its reason, in the change that takes files away.
-floor=702
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
-    --floor) floor=$2; shift 2 ;;
     *) echo "test-issue-shortcut: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -51,13 +49,15 @@ data_array() {
   done
   printf '%s' "$text"
 }
-read_files=0
+read_files=0 tracked=0
 said_count=0
+declare -A was_read=()
 
 if [[ ! -d "$root/api/tests" ]]; then problems+=("found no api/tests")
 else
   while IFS= read -r file; do
     read_files=$((read_files + 1))
+    was_read[${file#"$root/"}]=1
     mapfile -t lines < "$file"
     for ((i = 0; i < ${#lines[@]}; i++)); do
       line=${lines[i]}
@@ -78,15 +78,17 @@ else
       problems+=("${file#"$root/"}:$((i + 1)): ${code:0:110}")
     done
   done < <(find "$root/api/tests" -name '*.php' -type f | sort)
+  while IFS= read -r file; do
+    tracked=$((tracked + 1))
+    # Deleted and not yet staged, it holds nothing to read.
+    if [[ -e "$root/$file" && -z "${was_read[$file]:-}" ]]; then problems+=("$file: tracked and never read"); fi
+  done < <(git -C "$root" ls-files -- 'api/tests/*.php')
+  ((tracked > 0)) || problems+=("git tracks no PHP file under api/tests: nothing says what should have been read")
 fi
 
 if ((${#problems[@]})); then
-  printf 'test-issue-shortcut: FAIL — %d document status(es) written by SQL in a test (issue, send or validate through the API, or say why on the line with // issue-shortcut: <why>):\n' "${#problems[@]}"
+  printf 'test-issue-shortcut: FAIL — %d document status(es) written by SQL in a test, or test(s) unread (issue, send or validate through the API, or say why on the line with // issue-shortcut: <why>):\n' "${#problems[@]}"
   printf '  %s\n' "${problems[@]}"
-  exit 1
-fi
-if ((read_files < floor)); then
-  echo "test-issue-shortcut: FAIL — $read_files test file(s) read under api/tests, under the floor of $floor: the reading has stopped finding them"
   exit 1
 fi
 printf 'test-issue-shortcut: OK — %d shortcut(s) say why, %d test files read\n' "$said_count" "$read_files"

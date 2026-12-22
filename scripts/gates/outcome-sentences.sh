@@ -7,7 +7,7 @@
 # longer reads. Usage: outcome-sentences.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=120
+floor=178
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

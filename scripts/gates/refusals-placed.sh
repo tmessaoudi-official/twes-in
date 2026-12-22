@@ -5,13 +5,13 @@
 # keeping only what no field took (`RefusalLine`). Expense categories once said a parent making a cycle above the form
 # in a code's words while six other list editors said theirs under the field. A form whose refusal cannot come back to
 # it, a dialog closed before its request is sent, says why with `refusals-placed: <why>` in its component. Reads the
-# templates and components from the index, specs excluded; a floor of 30 forms.
+# templates and components from the index, specs excluded; a floor of 31 forms.
 # Usage: refusals-placed.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-floor=30
+floor=31
 mapfile -t sites < <(cd "$root" && git ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$' | grep -v '^web/src/app/shared/form/descriptor-form\.' | xargs -r grep -l '<app-descriptor-form' 2>/dev/null)
 status=0
 checked=0

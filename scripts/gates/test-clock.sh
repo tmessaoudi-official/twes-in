@@ -19,16 +19,14 @@
 # instant, so an expectation read off the wall missed it by the case's run time (ApiTestCase::heldNow()->modify('…')).
 # A bare `new \DateTimeImmutable()` too: it lands after the held instant, a second after once a timestamp(0) column rounds
 # it, so a support grant stamped so was not yet active when the case closed the company (ApiTestCase::heldNow()).
-# Usage: test-clock.sh [--root DIR] [--floor N]
+# Every PHP file git tracks under api/tests is read, each one passed over named: a count written here aged by a hundred
+# files, until a whole folder of tests could have gone unread under it.
+# Usage: test-clock.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-# 705 test files are read today, and the smallest directory, Fuzz, holds 4: a floor 3 below the count reds on losing any
-# directory or any 4 files. Lowered, with its reason, in the change that takes files away.
-floor=702
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
-    --floor) floor=$2; shift 2 ;;
     *) echo "test-clock: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -64,9 +62,11 @@ db_clock+="|'(now|today|tomorrow|yesterday)'[[:space:]]*::|(date|timestamp|times
 declared_now='function[[:space:]]+now[[:space:]]*\('
 # A reason, in PHP or, inside an SQL string, as an SQL comment.
 said='(//|--)[[:space:]]*test-clock:[[:space:]]*[^[:space:]]'
-seen=0
+seen=0 tracked=0
+declare -A was_read=()
 while IFS= read -r file; do
   seen=$((seen + 1))
+  was_read[${file#"$root/"}]=1
   previous=''
   n=0
   while IFS= read -r line; do
@@ -87,14 +87,16 @@ while IFS= read -r file; do
     previous=$line
   done < "$file"
 done < <(find "$root/api/tests" -name '*.php' -type f | sort)
+while IFS= read -r file; do
+  tracked=$((tracked + 1))
+  # Deleted and not yet staged, it holds nothing to read.
+  if [[ -e "$root/$file" && -z "${was_read[$file]:-}" ]]; then problems+=("$file: tracked and never read"); fi
+done < <(git -C "$root" ls-files -- 'api/tests/*.php')
+((tracked > 0)) || problems+=("git tracks no PHP file under api/tests: nothing says what should have been read")
 
 if ((${#problems[@]})); then
-  printf 'test-clock: FAIL — %d read(s) of a day off a clock not the company'"'"'s (use self::dayOf($company, <shift>), self::dayAsDate or self::apiNow; in a functional or race test $this->moveClock, $this->clockBack or self::authenticatorCode; or say why on the line with // test-clock: <why>):\n' "${#problems[@]}"
+  printf 'test-clock: FAIL — %d read(s) of a day off a clock not the company'"'"'s, or test(s) unread (use self::dayOf($company, <shift>), self::dayAsDate or self::apiNow; in a functional or race test $this->moveClock, $this->clockBack or self::authenticatorCode; or say why on the line with // test-clock: <why>):\n' "${#problems[@]}"
   printf '  %s\n' "${problems[@]}"
-  exit 1
-fi
-if ((seen < floor)); then
-  echo "test-clock: FAIL — $seen test files under api/tests, under the floor of $floor: the reading has stopped finding them"
   exit 1
 fi
 printf 'test-clock: OK — %d PHP test files, every day read through the company'"'"'s clock unless it says why\n' "$seen"

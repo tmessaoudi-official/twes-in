@@ -12,7 +12,7 @@
 # Usage: scrollers-contain.sh [--root DIR] [--min N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-min=20
+min=22
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

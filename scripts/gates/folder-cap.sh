@@ -11,7 +11,7 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 allowed=$here/folder-cap.allowed
-floor=890
+floor=894
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

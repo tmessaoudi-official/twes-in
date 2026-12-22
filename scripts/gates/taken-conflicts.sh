@@ -10,7 +10,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-floor=${TAKEN_CONFLICTS_FLOOR:-40}
+floor=${TAKEN_CONFLICTS_FLOOR:-42}
 problems=()
 read_count=0
 
