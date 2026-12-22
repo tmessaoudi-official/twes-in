@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Identity\Application\Login\PasskeySignInSettings;
+use App\Identity\Application\Mfa\ReplaceSecondFactors;
+use App\Identity\Domain\ValueObject\Email;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
@@ -133,6 +135,59 @@ final class PasskeySignInTest extends ApiTestCase
         self::assertSame([], $this->securityNotices(), 'nothing changed, nothing is told');
         self::assertSame(1, $this->audited('auth.passkey_sign_in_off'));
         self::assertFalse($this->switchState());
+    }
+
+    /** What it stands on gone, it goes too: factors set up afresh are a second factor until its owner says otherwise. */
+    public function testItGoesOffWithTheAuthenticatorItStandsOnAndStaysOffWhenAnotherIsSetUp(): void
+    {
+        $authenticator = $this->switchedOn();
+        $this->login(self::EMAIL, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+
+        $this->sendJson('DELETE', '/api/auth/mfa/authenticator');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(['authenticator_removed', 'passkey_sign_in_off'], $this->securityNotices(), 'its owner is told of both');
+        self::assertSame(1, $this->audited('auth.passkey_sign_in_off'));
+        self::assertFalse($this->switchState());
+        $this->assertAnotherAuthenticatorLeavesItOff($authenticator);
+    }
+
+    public function testItGoesOffWhenTheFactorsAreReplacedForTheAccount(): void
+    {
+        $authenticator = $this->switchedOn();
+
+        static::getContainer()->get(ReplaceSecondFactors::class)->handle(Email::fromString(self::EMAIL), false);
+
+        self::assertSame(['factors_replaced', 'passkey_sign_in_off'], \array_slice($this->securityNotices(), -2));
+        self::assertSame(1, $this->audited('auth.passkey_sign_in_off'));
+        $this->assertAnotherAuthenticatorLeavesItOff($authenticator);
+    }
+
+    public function testItGoesOffWithTheLastPasskeyThatCouldSignInAlone(): void
+    {
+        $this->switchedOn();
+        $this->login(self::EMAIL, self::PASSWORD);
+        $this->registerPasskey(new FakeAuthenticator(), residentKey: false);
+        $this->registerPasskey(new FakeAuthenticator(), residentKey: true);
+        $this->getJson('/api/auth/mfa/passkeys');
+        $ids = [];
+        foreach ($this->section($this->json(), 'passkeys') as $passkey) {
+            self::assertIsArray($passkey);
+            if (true === $passkey['discoverable']) {
+                $ids[] = $this->stringAt($passkey, 'id');
+            }
+        }
+        self::assertCount(2, $ids);
+
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$ids[0]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertTrue($this->switchState(), 'the other passkey still signs in alone');
+
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$ids[1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(['passkey_removed', 'passkey_sign_in_off'], $this->securityNotices());
+        self::assertFalse($this->switchState(), 'the one left never could');
     }
 
     public function testTheSwitchNeedsASessionAndAYesOrNo(): void
@@ -293,6 +348,17 @@ final class PasskeySignInTest extends ApiTestCase
         $this->client->getCookieJar()->clear();
 
         return $authenticator;
+    }
+
+    private function assertAnotherAuthenticatorLeavesItOff(FakeAuthenticator $passkey): void
+    {
+        $this->em()->getConnection()->executeStatement('UPDATE "user" SET totp_secret = \'another\', totp_confirmed_at = ? WHERE email = ?', [self::apiNow(), self::EMAIL]);
+        $this->client->getCookieJar()->clear();
+
+        $this->postJson(self::SIGN_IN, ['credential' => $passkey->assert($this->signInOptions(), withUserHandle: true)]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        self::assertSame(['error' => 'invalid_passkey'], $this->json());
     }
 
     private function signedInWithAuthenticator(): void

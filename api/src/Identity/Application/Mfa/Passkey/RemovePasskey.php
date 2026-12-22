@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Identity\Application\Login\SwitchPasskeySignIn;
 use App\Identity\Application\Mfa\LastSecondFactor;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
@@ -43,6 +44,7 @@ final readonly class RemovePasskey implements DeclaresAuditActions
         private Transactions $transactions,
         private ConfirmStepUp $stepUp,
         private SecurityNotices $notices,
+        private SwitchPasskeySignIn $passkeySignIn,
     ) {
     }
 
@@ -66,6 +68,7 @@ final readonly class RemovePasskey implements DeclaresAuditActions
             $this->passkeys->remove($passkey);
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REMOVED, $user->getId(), ['passkey' => $passkeyId->toRfc4122()]));
             $this->notices->tell($user->getId(), SecurityChange::PasskeyRemoved, $passkey->getName());
+            $this->passkeySignIn->lapse($user, $user->getId());
         });
     }
 

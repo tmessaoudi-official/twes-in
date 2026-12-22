@@ -30,7 +30,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Its owner lets a passkey alone sign their account in, or stops it. Switching it on is a new way into the account, so it
  * waits for a fresh proof of who is at the screen, as adding a passkey does; switching it off takes a way in away and
- * asks nothing. Either is told to the owner by mail, once, when it changes something.
+ * asks nothing. Either is told to the owner by mail, once, when it changes something. It goes off by itself with what it
+ * stands on, the authenticator and a passkey that can sign in alone, so factors set up afresh never bring it back.
  */
 final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
 {
@@ -78,11 +79,27 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
             if ($on) {
                 $this->mayBeSwitchedOn($user);
             }
-            $user->allowPasskeySignIn($on, $now);
-            $this->users->save($user);
-            $this->audit->record(new AuditEntry('user', $user->getId(), $on ? self::ON : self::OFF, $user->getId()));
-            $this->notices->tell($user->getId(), $on ? SecurityChange::PasskeySignInOn : SecurityChange::PasskeySignInOff);
+            $this->turn($user, $on, $user->getId(), $now);
         });
+    }
+
+    /**
+     * Off, when what it stands on has just gone: called with the account's row locked, inside the change that took a
+     * factor away and after it. Says nothing where the switch is already off or both still stand.
+     */
+    public function lapse(User $user, ?Uuid $actor): void
+    {
+        if ($user->signsInWithPasskey() && !($user->hasTotp() && $this->holdsAWayIn($user))) {
+            $this->turn($user, false, $actor, $this->clock->now());
+        }
+    }
+
+    private function turn(User $user, bool $on, ?Uuid $actor, \DateTimeImmutable $now): void
+    {
+        $user->allowPasskeySignIn($on, $now);
+        $this->users->save($user);
+        $this->audit->record(new AuditEntry('user', $user->getId(), $on ? self::ON : self::OFF, $actor));
+        $this->notices->tell($user->getId(), $on ? SecurityChange::PasskeySignInOn : SecurityChange::PasskeySignInOff);
     }
 
     /** Whether the installation allows it at all, whoever asks. */
@@ -104,14 +121,21 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
         if (!$user->hasTotp()) {
             throw new PasskeySignInRefused(PasskeySignInRefused::NEEDS_AUTHENTICATOR);
         }
-        // A passkey made before the browser was asked says nothing of where it lives, and may well be on the device.
+        if (!$this->holdsAWayIn($user)) {
+            throw new PasskeySignInRefused(PasskeySignInRefused::NEEDS_PASSKEY);
+        }
+    }
+
+    /** A passkey that can sign in alone. One made before the browser was asked says nothing of where it lives, and may well be on the device. */
+    private function holdsAWayIn(User $user): bool
+    {
         foreach ($this->passkeys->ofUser($user) as $passkey) {
             if (false !== $passkey->isDiscoverable()) {
-                return;
+                return true;
             }
         }
 
-        throw new PasskeySignInRefused(PasskeySignInRefused::NEEDS_PASSKEY);
+        return false;
     }
 
     public function auditActions(): array

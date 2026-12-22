@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Identity\Application\Login\SwitchPasskeySignIn;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Domain\Repository\PasskeyRepository;
@@ -44,6 +45,7 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
         private SecurityNotices $notices,
         private ClockInterface $clock,
         private UserSessionRepository $sessions,
+        private SwitchPasskeySignIn $passkeySignIn,
     ) {
     }
 
@@ -74,6 +76,7 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
             // Which kinds of factor went, never how many or which device: the trail says what happened, not what was held.
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REPLACED, null, ['factors' => $replaced->kinds()]));
             $this->notices->tell($user->getId(), SecurityChange::FactorsReplaced);
+            $this->passkeySignIn->lapse($user, null);
 
             return $replaced;
         });

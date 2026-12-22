@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Identity\Application\Login\SwitchPasskeySignIn;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Application\StepUp\ConfirmStepUp;
@@ -42,6 +43,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
         private ConfirmStepUp $stepUp,
         private SecurityNotices $notices,
         private ClockInterface $clock,
+        private SwitchPasskeySignIn $passkeySignIn,
     ) {
     }
 
@@ -66,6 +68,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
             $this->users->save($user);
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REMOVED, $user->getId(), []));
             $this->notices->tell($user->getId(), SecurityChange::AuthenticatorRemoved);
+            $this->passkeySignIn->lapse($user, $user->getId());
         });
     }
 
