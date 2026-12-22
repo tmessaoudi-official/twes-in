@@ -11,12 +11,12 @@
 #                postgres is the tag the database image is built on), read from the files, so a bump moves one place
 # Trivy itself is pinned by its index digest and run as an image, never through aquasecurity/trivy-action: the March
 # 2026 compromise (GHSA-69fq-xp46-6x23) reached the binary 0.69.4, the images 0.69.5 and 0.69.6, and the action's tags.
-# 0.76.2 is past it and past what a crafted database could do to the scanner itself (GHSA-mcj4-mphf-j9ff, a path
+# 0.77.0 is past it and past what a crafted database could do to the scanner itself (GHSA-mcj4-mphf-j9ff, a path
 # traversal, fixed in 0.71.1). It reads the registries itself (--image-src remote), so it is handed no Docker socket. Its
 # vulnerability database is fetched at each run and is not pinned: the job holds no secret.
 # Usage: image-scan.sh <registry prefix, such as ghcr.io/owner>      (TRIVY_CACHE=<dir> keeps the database between runs)
 set -uo pipefail
-TRIVY_IMAGE=aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+TRIVY_IMAGE=aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 [[ $# -eq 1 && -n "$1" ]] || { echo "Usage: image-scan.sh <registry prefix>" >&2; exit 2; }
 prefix=${1%/}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -33,6 +33,9 @@ own_cache=no
 if [[ -z "$cache" ]]; then cache=$(mktemp -d); own_cache=yes; fi
 # docker reads a relative path as a volume's name and refuses it: the folder is named from where the scan runs.
 [[ "$cache" == /* ]] || cache="$PWD/$cache"
+# Made here, and written by whoever runs the scan: Trivy's image runs as root, whose files the cleanup below could not
+# remove on a machine where the scan is not root's.
+mkdir -p "$cache" || { echo "image-scan: could not make the cache folder $cache" >&2; exit 2; }
 cleanup() { [[ "$own_cache" == yes ]] && rm -rf "$cache"; }
 trap cleanup EXIT
 # Behind a proxy that re-terminates TLS (a claude.ai cloud session), Trivy's database and the registries are read through
@@ -46,8 +49,8 @@ failed=() found=no
 for image in "${images[@]}"; do
   echo "::group::$image"
   # Exit 3 says what was found, so a scan that could not run (exit 1: a registry or the database unreachable) is told apart.
-  docker run --rm "${extra_ca[@]}" -v "$root/.trivyignore:/scan/.trivyignore:ro" -v "$cache:/root/.cache/trivy" "$TRIVY_IMAGE" \
-    image --image-src remote --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+  docker run --rm "${extra_ca[@]}" -v "$root/.trivyignore:/scan/.trivyignore:ro" -v "$cache:/cache" --user "$(id -u):$(id -g)" "$TRIVY_IMAGE" \
+    image --cache-dir /cache --image-src remote --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
     --ignorefile /scan/.trivyignore --exit-code 3 --no-progress --skip-version-check "$image"
   status=$?
   echo "::endgroup::"

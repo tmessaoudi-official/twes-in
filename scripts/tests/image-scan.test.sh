@@ -13,12 +13,16 @@ mkdir -p "$TMPDIR/bin" "$TMPDIR/work"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >> "%s/docker.args"\nexit "${DOCKER_STATUS:-0}"\n' "$TMPDIR" > "$TMPDIR/bin/docker"
 chmod +x "$TMPDIR/bin/docker"
 run() { rm -f "$TMPDIR/docker.args"; (cd "$TMPDIR/work" && env PATH="$TMPDIR/bin:$PATH" "$@" bash "$SCRIPT" ghcr.io/owner 2>&1); }
-mounts() { grep -A1 -x -- '-v' "$TMPDIR/docker.args" | grep -v -x -- '-v' | grep -v -x -- '--' | grep ':/root/.cache/trivy$' | sort -u; }
+mounts() { grep -A1 -x -- '-v' "$TMPDIR/docker.args" | grep -v -x -- '-v' | grep -v -x -- '--' | grep ':/cache$' | sort -u; }
 echo "image scan"
 
 out=$(run TRIVY_CACHE=var/cache/trivy); status=$?
 check "a clean scan says so" "$status" 0 "$out" "image-scan: OK"
-check "  a cache named from where it runs reaches docker as that folder" 0 0 "$(mounts)" "$TMPDIR/work/var/cache/trivy:/root/.cache/trivy"
+check "  a cache named from where it runs reaches docker as that folder" 0 0 "$(mounts)" "$TMPDIR/work/var/cache/trivy:/cache"
+# Trivy's image runs as root: what it left in the cache was root's, and the run's own cleanup could not remove it.
+grep -A1 -x -- '--user' "$TMPDIR/docker.args" | grep -qxF -- "$(id -u):$(id -g)"; check "  Trivy writes it as whoever runs the scan" $? 0 "$out" ""
+grep -A1 -x -- '--cache-dir' "$TMPDIR/docker.args" | grep -qxF -- /cache; check "  and is told where it is" $? 0 "$out" ""
+[[ -d "$TMPDIR/work/var/cache/trivy" ]]; check "  the folder is made before docker would make it as root" $? 0 "$out" ""
 scans=$(grep -c -x 'image' "$TMPDIR/docker.args")
 ((scans >= 4)); check "  our three images and every one a shop starts by digest are scanned" $? 0 "$scans scans" ""
 # The monitor's own images, on a machine of their own, are read too: each named by tag and index digest, as a shop's are.
@@ -28,7 +32,7 @@ for name in twinproduction/gatus glitchtip/glitchtip; do
   [[ -n "$pinned" ]]; check "  the monitor's $name is named by tag and digest" $? 0 "$pinned" ""
   [[ -n "$pinned" ]] && grep -qxF -- "$pinned" "$TMPDIR/docker.args"; check "  and is scanned" $? 0 "$pinned" ""
 done
-out=$(run TRIVY_CACHE="$TMPDIR/cache"); check "an absolute cache is handed over as it is" 0 0 "$(mounts)" "$TMPDIR/cache:/root/.cache/trivy"
+out=$(run TRIVY_CACHE="$TMPDIR/cache"); check "an absolute cache is handed over as it is" 0 0 "$(mounts)" "$TMPDIR/cache:/cache"
 
 out=$(run DOCKER_STATUS=3); check "a finding fails the scan" $? 1 "$out" "a fixable CRITICAL or HIGH"
 check "  and says how to settle it" 0 0 "$out" "Move the image to a fixed release"
