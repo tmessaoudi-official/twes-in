@@ -95,6 +95,21 @@ final class StagedRealtimeCutsTest extends TestCase
         self::assertSame([], $this->publisher->disconnected);
     }
 
+    /** An inner unit refused leaves that account's sessions standing, though the unit around it commits. */
+    public function testAnInnerUnitRolledBackClosesNothingOfItsOwn(): void
+    {
+        [$ended, $standing, $alone] = [Uuid::v7(), Uuid::v7(), Uuid::v7()];
+        $this->cuts->begin();
+        $this->cuts->cut($ended);
+        $this->cuts->begin();
+        $this->cuts->cut($standing);
+        $this->cuts->cutSession($alone, Uuid::v7());
+        $this->cuts->rollBack();
+        $this->cuts->commit();
+
+        self::assertSame([$ended->toRfc4122()], $this->publisher->disconnected);
+    }
+
     public function testResetBetweenRequestsForgetsWhatAnAbandonedUnitStaged(): void
     {
         $this->cuts->begin();

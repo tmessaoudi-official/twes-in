@@ -72,6 +72,25 @@ final class NotificationSignalsAfterCommitTest extends KernelTestCase
         self::assertSame('user:'.$this->user->getId()->toRfc4122(), $this->publisher->last()['channel']);
     }
 
+    /** The bell of a notification whose row an inner unit took back with it stays silent, the outer unit's rings. */
+    public function testAnInnerUnitRolledBackRingsNothingWhileTheOuterOneDoes(): void
+    {
+        $this->transactions->run(function (): void {
+            $this->notifications->publish($this->removed());
+            try {
+                $this->transactions->run(function (): never {
+                    $this->notifications->publish($this->removed());
+                    throw new \DomainException('refused');
+                });
+            } catch (\DomainException) {
+                // the outer unit goes on without it
+            }
+        });
+
+        self::assertCount(1, $this->publisher->pushed);
+        self::assertSame(1, static::getContainer()->get(InboxRepository::class)->unreadCountFor($this->user->getId()));
+    }
+
     public function testANotificationSaidOutsideAnyUnitRingsAtOnce(): void
     {
         $this->notifications->publish($this->removed());

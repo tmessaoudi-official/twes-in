@@ -16,17 +16,15 @@ use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Holds a notification's push until DoctrineTransactions commits its outermost level, so a screen hearing it reads
- * rows that are there, and forgets it when the unit rolls back. Unlike a live change, a push said outside any unit is
- * sent at once rather than dropped: the scheduled runs, the worker's handlers and the console tell people outside a
- * unit, and their rows are already written. The depth is counted here, as the connection's own is held open around
- * every test.
+ * rows that are there, and forgets it when its own unit rolls back, the one around it committing or not. Unlike a live
+ * change, a push said outside any unit is sent at once rather than dropped: the scheduled runs, the worker's handlers
+ * and the console tell people outside a unit, and their rows are already written. The levels are kept here, as the
+ * connection's own is held open around every test.
  */
 final class StagedNotificationSignals implements NotificationSignals, StagedUntilCommit, ResetInterface
 {
-    private int $depth = 0;
-
-    /** @var list<array{channel: string, data: array<string, mixed>}> */
-    private array $staged = [];
+    /** @var list<list<array{channel: string, data: array<string, mixed>}>> what each open level said, the innermost last */
+    private array $levels = [];
 
     public function __construct(private readonly RealtimePublisher $publisher)
     {
@@ -34,43 +32,42 @@ final class StagedNotificationSignals implements NotificationSignals, StagedUnti
 
     public function ring(string $channel, array $data): void
     {
-        if (0 === $this->depth) {
+        if ([] === $this->levels) {
             $this->publisher->push($channel, $data);
 
             return;
         }
-        $this->staged[] = ['channel' => $channel, 'data' => $data];
+        $this->levels[\count($this->levels) - 1][] = ['channel' => $channel, 'data' => $data];
     }
 
     public function begin(): void
     {
-        ++$this->depth;
+        $this->levels[] = [];
     }
 
     public function commit(): void
     {
-        if (--$this->depth > 0) {
+        $level = array_pop($this->levels) ?? [];
+        if ([] !== $this->levels) {
+            $outer = \count($this->levels) - 1;
+            foreach ($level as $push) {
+                $this->levels[$outer][] = $push;
+            }
+
             return;
         }
-        $this->depth = 0;
-        $staged = $this->staged;
-        $this->staged = [];
-        foreach ($staged as $push) {
+        foreach ($level as $push) {
             $this->publisher->push($push['channel'], $push['data']);
         }
     }
 
     public function rollBack(): void
     {
-        if (--$this->depth <= 0) {
-            $this->depth = 0;
-            $this->staged = [];
-        }
+        array_pop($this->levels);
     }
 
     public function reset(): void
     {
-        $this->depth = 0;
-        $this->staged = [];
+        $this->levels = [];
     }
 }

@@ -67,6 +67,8 @@ NumberFormat::MAX_PADDING kept a number's digits as a format writes them
 OtphpTotpCodes::LEEWAY_STEPS kept the authenticator codes' clock leeway, RFC 6238
 PairingEcho::CHOICES_MAX kept the shape of the scanner's echo message
 PictureBlocks::WEBP_METADATA_FLAGS kept WebP's own header bits
+SettingDefinition::KEY_MAX kept a setting key's length, its column's
+TextCatalogueBounds::ASKED_BY_THE_LIST kept what the writers' list asks for at once, which page-sizes.sh holds to the web's
 RecoveryCode::GROUP kept a recovery code's printed grouping
 RecordsUndoSettings::HOUR kept seconds in an hour
 SearchText::SHORTEST kept the trigram index's grain: three letters
@@ -98,7 +100,7 @@ TellRunOutInvitations::BATCH kept the rows one pass reads
 SealInvoiceChains::SLICE kept the invoices one pass seals
 VerifyInvoiceChains::SLICE kept the invoices one pass verifies
 LetGo::COLLECTED_PAST_ROOTS kept when the worker collects memory
-StagedLiveChanges::ONE_BY_ONE kept when live changes are told as one
+StagedLevel::ONE_BY_ONE kept when live changes are told as one
 StockProductPickProvider::SCANNED kept the goods a search walks before it cuts its answer
 SubmissionClaims::TURNS kept the tries to claim a submission
 FormatterCountedForms::STRETCH kept the counts a plural rule is tried over

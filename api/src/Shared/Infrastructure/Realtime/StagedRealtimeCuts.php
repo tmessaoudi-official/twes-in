@@ -19,17 +19,17 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Holds whose connections to close until the outermost unit of work commits, then closes each subject once: a
  * session's, or every session of an account, read then, with the account's own for a token asked with no session. A
- * cut asked outside such a unit, or in one rolled back, closes nothing.
+ * cut asked outside such a unit, or in one rolled back, the unit around it committing or not, closes nothing.
  */
 final class StagedRealtimeCuts implements RealtimeCuts, StagedUntilCommit, ResetInterface
 {
-    private int $depth = 0;
-
-    /** @var array<string, Uuid> the accounts to close whole, by id */
-    private array $accounts = [];
-
-    /** @var array<string, true> the sessions' subjects to close */
-    private array $sessions = [];
+    /**
+     * What each open level asked to close, the innermost last: the accounts to close whole, by id, and the subjects of
+     * the sessions to close alone.
+     *
+     * @var list<array{accounts: array<string, Uuid>, sessions: array<string, true>}>
+     */
+    private array $levels = [];
 
     public function __construct(private readonly RealtimePublisher $publisher, private readonly RealtimeSessions $recorded)
     {
@@ -37,42 +37,47 @@ final class StagedRealtimeCuts implements RealtimeCuts, StagedUntilCommit, Reset
 
     public function cut(Uuid $userId): void
     {
-        if (0 === $this->depth) {
+        if ([] === $this->levels) {
             return;
         }
-        $this->accounts[$userId->toRfc4122()] = $userId;
+        $this->levels[\count($this->levels) - 1]['accounts'][$userId->toRfc4122()] = $userId;
     }
 
     public function cutSession(Uuid $userId, Uuid $sessionId): void
     {
-        if (0 === $this->depth) {
+        if ([] === $this->levels) {
             return;
         }
-        $this->sessions[RealtimeSubjects::of($userId, $sessionId)] = true;
+        $this->levels[\count($this->levels) - 1]['sessions'][RealtimeSubjects::of($userId, $sessionId)] = true;
     }
 
     public function begin(): void
     {
-        ++$this->depth;
+        $this->levels[] = ['accounts' => [], 'sessions' => []];
     }
 
     public function commit(): void
     {
-        if (--$this->depth > 0) {
+        $level = array_pop($this->levels);
+        if (null === $level) {
             return;
         }
-        $this->depth = 0;
+        if ([] !== $this->levels) {
+            $outer = \count($this->levels) - 1;
+            $this->levels[$outer]['accounts'] += $level['accounts'];
+            $this->levels[$outer]['sessions'] += $level['sessions'];
+
+            return;
+        }
         $subjects = [];
         // Read once the unit committed: the sessions an account holds then are those whose connections may be open.
-        foreach ($this->accounts as $userId) {
+        foreach ($level['accounts'] as $userId) {
             $subjects[RealtimeSubjects::of($userId, null)] = true;
             foreach ($this->recorded->of($userId) as $sessionId) {
                 $subjects[RealtimeSubjects::of($userId, $sessionId)] = true;
             }
         }
-        $subjects += $this->sessions;
-        $this->accounts = [];
-        $this->sessions = [];
+        $subjects += $level['sessions'];
         foreach (array_keys($subjects) as $subject) {
             $this->publisher->disconnect($subject);
         }
@@ -80,17 +85,11 @@ final class StagedRealtimeCuts implements RealtimeCuts, StagedUntilCommit, Reset
 
     public function rollBack(): void
     {
-        if (--$this->depth <= 0) {
-            $this->depth = 0;
-            $this->accounts = [];
-            $this->sessions = [];
-        }
+        array_pop($this->levels);
     }
 
     public function reset(): void
     {
-        $this->depth = 0;
-        $this->accounts = [];
-        $this->sessions = [];
+        $this->levels = [];
     }
 }
