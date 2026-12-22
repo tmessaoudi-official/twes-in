@@ -154,7 +154,11 @@
         <td class="number">{{ withholding.amount|deduction(scale, locale, page.numberFormat) }}</td>
       </tr>
     {%- endfor %}
-    <tr class="due"><td>{{ 'totals.amount_due'|trans({}, t, locale) }}</td><td class="number">{{ figures.amountDue|decimal(scale, locale, page.numberFormat) }}</td></tr>
+    <tr class="due"><td>{{ 'totals.amount_due'|trans({}, t, locale) }}</td><td class="number">{{ figures.netToPay|decimal(scale, locale, page.numberFormat) }}</td></tr>
+    {#- What was to pay stays as issued; only the copy up to date says what payments and credit notes have left. #}
+    {%- if page.copy and page.copy.value == 'current' and figures.amountLeftDiffers %}
+      <tr class="left"><td>{{ 'totals.left_due'|trans({}, t, locale) }}</td><td class="number">{{ figures.amountDue|decimal(scale, locale, page.numberFormat) }}</td></tr>
+    {%- endif %}
   </table>
   {%- if page.savings %}
     <p data-testid="savings">{{ 'totals.savings'|trans({'%amount%': page.savings|decimal(scale, locale, page.numberFormat)}, t, locale) }}</p>

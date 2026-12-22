@@ -60,7 +60,6 @@ invoice:
     customer_reference: 'Votre référence'
     received_by: 'Reçu par'
     payment: 'Paiement'
-    credit_transfer: 'Excédent d’avoir'
     payment_terms: 'À %days% jour|À %days% jours'
     remarks: 'Remarques'
 quote:
@@ -92,6 +91,7 @@ totals:
     total_net: 'Total HT après remise'
     withheld: 'Retenue à la source'
     amount_due: 'Net à payer'
+    left_due: 'Reste dû'
     in_words: 'Arrêtée la présente facture à la somme TTC de :'
     in_words_credit_note: 'Arrêté le présent avoir à la somme TTC de :'
     in_words_quote: 'Arrêté le présent devis à la somme TTC de :'
@@ -142,3 +142,4 @@ statement:
     invoice: 'Facture'
     credit_note: 'Avoir'
     payment: 'Paiement'
+    credit_transfer: 'Excédent d’avoir'

@@ -60,7 +60,6 @@ invoice:
     customer_reference: 'مرجعكم'
     received_by: 'المستلم'
     payment: 'الدفع'
-    credit_transfer: 'فائض الفاتورة التعديلية'
     payment_terms: 'الأجل بالأيام: %days%'
     remarks: 'ملاحظات'
 quote:
@@ -92,6 +91,7 @@ totals:
     total_net: 'المجموع دون اعتبار الأداءات بعد التخفيض'
     withheld: 'الخصم من المورد'
     amount_due: 'الصافي للدفع'
+    left_due: 'المتبقي للدفع'
     in_words: 'أُوقفت هذه الفاتورة على مبلغ باعتبار الأداءات قدره:'
     in_words_credit_note: 'أُوقفت هذه الفاتورة التعديلية على مبلغ باعتبار الأداءات قدره:'
     in_words_quote: 'أُوقف عرض السعر هذا على مبلغ باعتبار الأداءات قدره:'
@@ -142,3 +142,4 @@ statement:
     invoice: 'فاتورة'
     credit_note: 'فاتورة تعديلية'
     payment: 'دفع'
+    credit_transfer: 'فائض الفاتورة التعديلية'

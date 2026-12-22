@@ -87,6 +87,10 @@ final class CreditNoteOnPaidInvoiceTest extends ApiTestCase
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/customers/'.$this->customerId.'/statement');
         self::assertSame(['invoice', 'credit_note', 'payment', 'credit_transfer'], array_column($this->arrayAt($this->json(), 'lines'), 'kind'));
         self::assertSame(['0.000', '1000.000'], [$this->json()['closingBalance'], $this->json()['creditBalance']], 'the account is back to what the invoices have due, the credit apart from it');
+        $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/customers/'.$this->customerId.'/statement/pdf');
+        $page = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('Excédent d’avoir', $page);
+        self::assertStringNotContainsString('statement.credit_transfer', $page);
 
         $next = $this->issue('400');
         $this->postJson($this->path($next).'/apply-credit', []);

@@ -699,6 +699,54 @@ final class InvoicesTest extends ApiTestCase
         self::assertMatchesRegularExpression('/data-testid="paid-stamp-balance">Reste dû [0-9\s\x{00A0}\x{202F},.]+ au '.preg_quote($today->format('d/m/Y'), '/').'</u', $page);
     }
 
+    /** What was to pay when it was issued stays on the page a payment follows; the copy up to date adds what is left. */
+    public function testADuplicatePrintsTheNetToPayAsItWasIssuedWhateverWasPaidSince(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'payment.write']);
+        $id = $this->issuedInvoice();
+        $row = function (string $copy, string $class) use ($id): ?string {
+            $this->client->request('GET', $this->path($id).'/pdf/'.$copy);
+            self::assertResponseIsSuccessful();
+
+            return 1 === preg_match('/<tr class="'.$class.'"><td>[^<]*<\/td><td class="number">([^<]*)</u', (string) $this->client->getResponse()->getContent(), $found) ? $found[1] : null;
+        };
+        $issued = $row('duplicate', 'due');
+        self::assertNotNull($issued);
+        self::assertNull($row('current', 'left'), 'nothing was paid or credited yet');
+
+        $this->postJson($this->path($id).'/payments', ['date' => self::dayOf($this->company), 'amount' => '1', 'method' => 'cash', 'reference' => null, 'notes' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        self::assertSame($issued, $row('duplicate', 'due'));
+        self::assertNull($row('duplicate', 'left'), 'a duplicate shows the document as issued');
+        self::assertSame($issued, $row('current', 'due'));
+        self::assertNotNull($row('current', 'left'));
+        self::assertNotSame($issued, $row('current', 'left'));
+    }
+
+    /** The original can be stored after a payment, when the renderer was down or the worker late: it prints as issued. */
+    public function testAnOriginalStoredAfterAPaymentStillPrintsTheNetToPayItWasIssuedWith(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'payment.write']);
+        $row = '/<tr class="due">.*?<\\/tr>/su';
+        $this->client->request('GET', $this->path($this->issuedInvoice()).'/pdf');
+        self::assertSame(1, preg_match($row, (string) $this->client->getResponse()->getContent(), $asIssued));
+
+        // Kept across the requests, so the renderer is still down when the invoice is issued.
+        $this->client->disableReboot();
+        static::getContainer()->get(FakePdfRenderer::class)->failing = true;
+        $late = $this->issuedInvoice();
+        static::getContainer()->get(FakePdfRenderer::class)->failing = false;
+        self::assertNull($this->em()->getConnection()->fetchOne('SELECT pdf_file_id FROM invoice WHERE id = ?', [$late]));
+        $this->postJson($this->path($late).'/payments', ['date' => self::dayOf($this->company), 'amount' => '1', 'method' => 'cash', 'reference' => null, 'notes' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->client->request('GET', $this->path($late).'/pdf');
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, preg_match($row, (string) $this->client->getResponse()->getContent(), $storedLate));
+        self::assertSame($asIssued, $storedLate);
+    }
+
     public function testACopyIsDatedByTheCompanysDayWhileTheServersIsStillTheDayBefore(): void
     {
         // At 23:30 UTC it is already the next day in Tunis: the template turned the company's day back into the server's.

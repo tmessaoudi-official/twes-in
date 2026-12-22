@@ -60,7 +60,6 @@ invoice:
     customer_reference: 'Your reference'
     received_by: 'Received by'
     payment: 'Payment'
-    credit_transfer: 'Credit note excess'
     payment_terms: 'Within %days% day|Within %days% days'
     remarks: 'Remarks'
 quote:
@@ -92,6 +91,7 @@ totals:
     total_net: 'Total excl. tax after discount'
     withheld: 'Withheld at source'
     amount_due: 'Amount due'
+    left_due: 'Left to pay'
     in_words: 'This invoice is closed at the sum, tax included, of:'
     in_words_credit_note: 'This credit note is closed at the sum, tax included, of:'
     in_words_quote: 'This quote is closed at the sum, tax included, of:'
@@ -142,3 +142,4 @@ statement:
     invoice: 'Invoice'
     credit_note: 'Credit note'
     payment: 'Payment'
+    credit_transfer: 'Credit note excess'

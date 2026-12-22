@@ -72,19 +72,25 @@ final readonly class InvoiceFigures
         )->atScale($scale);
     }
 
-    /**
-     * « Net à payer »: the total less what is withheld at source, the figure the paid, credited and left amounts add up
-     * to. Read after `atScale`: a difference of two amounts keeps their decimals.
-     */
     /** Whether the document took a discount off its lines: a credit note gives one back without typing any. */
     public function hasDocumentDiscount(): bool
     {
         return 0 !== Decimal::of($this->documentDiscount)->compare(0);
     }
 
+    /**
+     * « Net à payer »: the total less what is withheld at source, the figure the paid, credited and left amounts add up
+     * to. Read after `atScale`: a difference of two amounts keeps their decimals.
+     */
     public function netToPay(): string
     {
         return (string) Decimal::of($this->total)->sub(Decimal::of($this->withholdingAmount));
+    }
+
+    /** Whether a payment or a credit note has moved what is left to pay since the document was issued. */
+    public function amountLeftDiffers(): bool
+    {
+        return 0 !== Decimal::of($this->netToPay())->compare(Decimal::of($this->amountDue));
     }
 
     /** The same figures written with the currency's number of decimals, as a stored column may hold more. */
