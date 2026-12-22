@@ -42,10 +42,11 @@ final readonly class ExpenseInput
 
     /**
      * A model expense written again for another day: what was bought, from whom, under which category, its lines with
-     * their rates, its fixed charges, the tax amounts its bill printed and its notes. The vendor's own reference, the
-     * files and the payment belong to the bill that came, so the copy has none. A vendor merged away is named by the
-     * one kept, as the books would ask before recording it. Each id is looked up again when the copy is made, so a rate,
-     * a category or a vendor that may no longer be named refuses it.
+     * their rates, its fixed charges, the tax amounts its bill printed and its notes. A printed amount is the bill's
+     * own rounding of its rates, so one whose rates moved since is left out and worked out again at today's. The
+     * vendor's own reference, the files and the payment belong to the bill that came, so the copy has none. A vendor
+     * merged away is named by the one kept, as the books would ask before recording it. Each id is looked up again when
+     * the copy is made, so a rate, a category or a vendor that may no longer be named refuses it.
      *
      * @param int $currencyScale the company currency's decimals, which the amounts are written in
      *
@@ -57,7 +58,7 @@ final readonly class ExpenseInput
         $taxes = $model->getTaxes();
         $printed = [];
         foreach ($taxes as $tax) {
-            if ($tax->isPrinted()) {
+            if ($tax->isPrinted() && self::ratesStand($model, $tax)) {
                 $printed[$tax->getCode()] = $amount($tax->getAmount());
             }
         }
@@ -73,6 +74,26 @@ final readonly class ExpenseInput
             array_values(array_map(static fn (ExpenseTax $tax): Uuid => $tax->getTaxComponent()->getId(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind()))),
             $printed,
         );
+    }
+
+    /** Whether a tax of the model is still worked out as it was: its own rate and, for a VAT, the levies in its base. */
+    private static function ratesStand(Expense $model, ExpenseTax $printed): bool
+    {
+        foreach ($model->getLines() as $line) {
+            if (!\in_array($printed->getCode(), $line->getTaxCodes(), true)) {
+                continue;
+            }
+            foreach ($line->getTaxes() as $tax) {
+                $now = $tax->getTaxComponent();
+                $inBase = $tax->entersVatBase() || $now->entersVatBase();
+                if (($tax->getCode() === $printed->getCode() || ($inBase && !$printed->entersVatBase()))
+                    && ($now->entersVatBase() !== $tax->entersVatBase() || 0 !== Decimal::of($now->getRate() ?? '0')->compare(Decimal::of($tax->getRate())))) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**

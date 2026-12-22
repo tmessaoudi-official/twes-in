@@ -1131,6 +1131,42 @@ final class ExpensesTest extends ApiTestCase
     }
 
     /**
+     * An amount a bill printed is that bill's rounding of its own rates: the copy takes it while the rates it came from
+     * stand, and works it out again once one of them moved, its own or a levy's inside its base.
+     */
+    public function testACopyWorksOutAgainAnAmountPrintedAtARateRevisedSince(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $vat = $this->taxId('TVA19');
+        $fodec = $this->taxId('FODEC');
+        $made = function (array $taxes, string $printed): string {
+            $this->postJson($this->path(), $this->expense(['lines' => [['amountNet' => '100.000', 'taxComponentIds' => $taxes]], 'printedTaxes' => [['code' => 'TVA19', 'amount' => $printed]]]));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+            return $this->stringAt($this->json(), 'id');
+        };
+        $alone = $made([$vat], '19.001');
+        $withLevy = $made([$vat, $fodec], '19.191');
+        $copied = function (string $id): array {
+            $this->postJson($this->path($id).'/duplicate', null);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $copy = $this->json();
+
+            return [$copy['printedTaxes'], $copy['taxAmount']];
+        };
+
+        self::assertSame([[['code' => 'TVA19', 'amount' => '19.001']], '19.001'], $copied($alone), 'the rate stands: the printed amount is carried');
+        self::assertSame([[['code' => 'TVA19', 'amount' => '19.191']], '20.191'], $copied($withLevy));
+
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 2 WHERE id = ?', [$fodec]);
+        self::assertSame([[['code' => 'TVA19', 'amount' => '19.001']], '19.001'], $copied($alone), 'no levy in this one');
+        self::assertSame([[], '21.380'], $copied($withLevy), 'the VAT is taken on another base: 19 % of 102.000');
+
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 20 WHERE id = ?', [$vat]);
+        self::assertSame([[], '20.000'], $copied($alone), 'worked out at the rate as it now is');
+    }
+
+    /**
      * An expense drafted, recorded and paid, which is what sets its way of paying and what was withheld.
      *
      * @param array<string, mixed> $expense

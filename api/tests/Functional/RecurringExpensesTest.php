@@ -241,6 +241,21 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertSame(['expense.recurring_stopped'], $this->told(), 'told once, never left to find it stopped');
     }
 
+    public function testAModelPrintingItsTaxAtARateRevisedSinceIsStillDrafted(): void
+    {
+        $recurring = $this->recurring($this->expense([['code' => 'TVA19', 'amount' => '19.002']]), ['unit' => 'week', 'every' => 1]);
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 20 WHERE id = ?', [$this->taxId('TVA19')]);
+
+        $this->passEachDay();
+
+        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+        self::assertFalse($this->json()['paused'], 'the amount printed is the old bill\'s, no reason to stop');
+        $drafts = $this->draftsOf($recurring);
+        self::assertCount(1, $drafts);
+        $this->getJson($this->path().'/expenses/'.$drafts[0]);
+        self::assertSame(['20.001', []], [$this->json()['taxAmount'], $this->json()['printedTaxes']], 'worked out at the rate as it now is');
+    }
+
     public function testAModelNamingAVendorStopsOnceVendorsIsSwitchedOff(): void
     {
         $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
@@ -349,8 +364,12 @@ final class RecurringExpensesTest extends ApiTestCase
         return ['anchor' => null, 'monthDay' => null, 'ordinal' => null, 'weekday' => null, 'endsOn' => null, 'paused' => false, 'variableAmount' => false, 'version' => $this->storedVersion('recurring_expense', $id)];
     }
 
-    /** A draft expense to copy: one line at the standard rate, under a category, from a vendor, with its reference. */
-    private function expense(): string
+    /**
+     * A draft expense to copy: one line at the standard rate, under a category, from a vendor, with its reference.
+     *
+     * @param list<array{code: string, amount: string}> $printed the tax amounts its bill prints otherwise
+     */
+    private function expense(array $printed = []): string
     {
         $this->postJson($this->path().'/expenses', [
             'date' => $this->day(-20),
@@ -359,6 +378,7 @@ final class RecurringExpensesTest extends ApiTestCase
             'vendorId' => $this->vendor->getId()->toRfc4122(),
             'categoryId' => $this->categoryId,
             'lines' => [['amountNet' => '100.005', 'taxComponentIds' => [$this->taxId('TVA19')]]],
+            'printedTaxes' => $printed,
             'notes' => 'Compteur 2',
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

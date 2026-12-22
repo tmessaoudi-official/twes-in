@@ -106,7 +106,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/expenses/{expenseId}/duplicate',
-            openapi: new OpenApiOperation(summary: 'Copies an expense, whatever its state, into a new draft dated today and answers the copy.', description: 'Asks expense.write. The copy carries what was typed: what was bought, the vendor (the one kept, for a vendor merged away), the category, the payee, the notes, every line with its rates, the fixed charges and the tax amounts the bill printed. What the bill that came gave the original is not copied: the vendor\'s reference, the files, the payment, its entry in the books. Checked as a save is: a rate, a category or a vendor that may no longer be named is refused (422, the field named). Audited as a creation naming the expense copied.'),
+            openapi: new OpenApiOperation(summary: 'Copies an expense, whatever its state, into a new draft dated today and answers the copy.', description: 'Asks expense.write. The copy carries what was typed: what was bought, the vendor (the one kept, for a vendor merged away), the category, the payee, the notes, every line with its rates, the fixed charges and the tax amounts the bill printed, but one whose rates were revised since, worked out again. What the bill that came gave the original is not copied: the vendor\'s reference, the files, the payment, its entry in the books. Checked as a save is: a rate, a category or a vendor that may no longer be named is refused (422, the field named). Audited as a creation naming the expense copied.'),
             processor: DuplicateExpenseProcessor::class,
             security: 'is_granted("ROLE_USER")',
             read: false,
