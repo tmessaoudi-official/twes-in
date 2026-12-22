@@ -109,7 +109,7 @@ import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { saidAlready } from '../shared/errors/said-already';
 import { FileRemovals } from '../shared/records/file-removals';
-import { FileSizePipe } from '../shared/files/file-size-pipe';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /** What a quote will offer once its planned modules ship, shown « Bientôt » beside what it offers today. */
 export const QUOTE_PLANNED: readonly PlannedAction[] = [
@@ -468,6 +468,11 @@ export class QuotePage {
   private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
+  /** Set while the customer the open quote names could not be read: said under the picker, which offers it again. */
+  protected readonly customerUnread = signal(false);
+  private readonly customerReads = new LatestRequest();
+  /** The quote whose customer was read last. */
+  private customerReadOf: string | null = null;
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -839,9 +844,11 @@ export class QuotePage {
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
+        const latest = this.customerReads.next();
         const [found] = await this.facade.pickCustomers(companyId, { ids: [customerId] });
-        if (found === undefined) return;
-        this.named.know([found]);
+        // A customer picked meanwhile is the person's later word.
+        if (found === undefined || !latest()) return;
+        this.knownCustomers.set(found.id, found);
         this.chooseCustomer({ id: found.id, code: found.number, name: found.name });
       });
     });
@@ -860,14 +867,19 @@ export class QuotePage {
    */
   private readCustomerOf(companyId: string, current: QuoteRow): void {
     const customerId = current.customerId;
-    // Read again as it was, whatever moved beside it: what the person has chosen since stands until saved or undone.
-    const readFor = `${current.id} ${customerId}`;
-    if (this.customerReadFor === readFor && !this.customerUnread()) return;
-    this.customerReadFor = readFor;
+    const latest = this.customerReads.next();
+    if (this.customerReadOf !== current.id) {
+      this.customerReadOf = current.id;
+      // Another quote's customer is never shown on this one, nor a customer it could not read said of this one's.
+      this.customerUnread.set(false);
+      if (this.customer()?.id !== customerId) this.customer.set(null);
+    }
     const read = (async () => {
       if (this.customer()?.id === customerId) return;
       const known = this.knownCustomers.get(customerId);
       const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
+      // Another quote opened, or a customer picked, meanwhile: what this read says is no longer asked.
+      if (!latest()) return;
       this.customerUnread.set(found === null);
       if (found === null) return;
       const [named] = found;
@@ -883,7 +895,9 @@ export class QuotePage {
 
   /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */
   protected chooseCustomer(option: PickOption | null): void {
-    const customer = this.named.choose(option?.id ?? null);
+    this.customerReads.next();
+    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
+    this.customer.set(customer);
     this.customerMissing.set(customer === null);
     this.customerRefused.set(null);
     if (this.error() === 'customer_unavailable') this.facade.clearError();

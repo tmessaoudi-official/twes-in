@@ -199,6 +199,27 @@ describe('InvoiceSheet', () => {
     expect(q('invoice-sheet-progress')?.getAttribute('aria-valuenow')).toBe('50');
   });
 
+  it('shows the document opened last, whatever answers after it', async () => {
+    let late: (row: InvoiceRow) => void = () => undefined;
+    facade.peek
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => (late = resolve)))
+      .mockResolvedValue({ ...invoice, id: 'i2', number: 'FAC-2026-00046' });
+    fixture = TestBed.createComponent(InvoiceSheet);
+    fixture.componentRef.setInput('invoiceId', 'i1');
+    fixture.componentRef.setInput('today', '2026-09-16');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('invoiceId', 'i2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    late(invoice);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text('invoice-sheet-title')).toBe('FAC-2026-00046');
+  });
+
   it('names the customer without a link where the customers module is off', async () => {
     modules.clear();
     await open();

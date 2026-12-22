@@ -25,6 +25,7 @@ import { withdrawn } from '../shared/theme/lifecycle-tones';
 import { onRecord } from '../shared/actions/record-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { DocumentActions } from '../shared/ui/document-actions';
+import { LatestRequest } from '../shared/feedback/request-state';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { InvoiceActions } from './invoice-actions';
 import { daysLate, paidShare, shownStatus, stillOwed } from './invoice-forms';
@@ -71,6 +72,8 @@ export class InvoiceSheet {
   readonly touched = output<void>();
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  /** Another row clicked while one is read, or read again after an action: only the last one asked for is shown. */
+  private readonly requests = new LatestRequest();
   /** undefined while it is read, null when it cannot be. */
   protected readonly invoice = signal<InvoiceRow | null | undefined>(undefined);
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
@@ -116,20 +119,20 @@ export class InvoiceSheet {
   constructor() {
     // Its keys and the palette act on the document the sheet shows.
     inject(ScreenActions).declare(this.actions);
-    let request = 0;
     effect(() => {
       const companyId = this.company()?.id;
       const id = this.invoiceId();
       untracked(async () => {
         if (!companyId) return;
-        // Another row clicked while this one is read: only the last one asked for is shown.
-        const asked = ++request;
         this.invoice.set(undefined);
-        const read = await this.facade.peek(companyId, id);
-        if (asked !== request) return;
-        this.invoice.set(read);
-        // Opened from the list by a click or a key: the reader goes on from its heading.
-        queueMicrotask(() => this.heading()?.nativeElement.focus());
+        await this.requests.take(
+          () => this.facade.peek(companyId, id),
+          (read) => {
+            this.invoice.set(read);
+            // Opened from the list by a click or a key: the reader goes on from its heading.
+            queueMicrotask(() => this.heading()?.nativeElement.focus());
+          },
+        );
       });
     });
   }
@@ -138,7 +141,10 @@ export class InvoiceSheet {
   private async changed(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    this.invoice.set(await this.facade.peek(companyId, this.invoiceId()));
+    await this.requests.take(
+      () => this.facade.peek(companyId, this.invoiceId()),
+      (read) => this.invoice.set(read),
+    );
     this.touched.emit();
   }
 

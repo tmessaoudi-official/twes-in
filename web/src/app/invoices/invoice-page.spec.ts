@@ -596,6 +596,39 @@ describe('InvoicePage', () => {
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
   });
 
+  // The page is reused from one document to the next: a customer read for the first may answer over the second.
+  it('shows the customer of the document open, never one read late for the document left', async () => {
+    let late: (rows: CustomerOption[]) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    invoice.set(draft);
+    await open('i1');
+
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0], id: 'k7', name: 'Hannibal' }]);
+    invoice.set({ ...draft, id: 'i2', customerId: 'k7' });
+    fixture.componentRef.setInput('invoiceId', 'i2');
+    await settle();
+    late([customers[0]]);
+    await settle();
+
+    expect((q('invoice-customer') as HTMLInputElement).value).toContain('Hannibal');
+  });
+
+  it('names nobody while the customer of the document just opened is read, then says it could not be', async () => {
+    invoice.set(draft);
+    await open('i1');
+    let unread: (rows: null) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (unread = resolve)));
+    invoice.set({ ...draft, id: 'i2', customerId: 'k7' });
+    fixture.componentRef.setInput('invoiceId', 'i2');
+    await settle();
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('');
+
+    unread(null);
+    await settle();
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('');
+    expect(q('invoice-customer-unread')).not.toBeNull();
+  });
+
   // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.
   it('puts the cursor in the first field a save finds wrong: the customer, then a line', async () => {
     await open(undefined);
@@ -2354,6 +2387,24 @@ describe('InvoicePage', () => {
 
     expect(facade.applyCredit).toHaveBeenCalledWith('c1', 'i1');
     await vi.waitFor(() => expect(successToasts()).toContain('invoices.payments.credit_applied'));
+  });
+
+  it('offers no credit on an invoice for what the customer of the invoice left turned out to have', async () => {
+    let late: (balance: string) => void = () => undefined;
+    facade.customerCredit.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    invoice.set(issued);
+    await open('i1');
+
+    invoice.set({ ...issued, id: 'i2', customerId: 'k2' });
+    fixture.componentRef.setInput('invoiceId', 'i2');
+    await settle();
+    late('300.000');
+    await settle();
+
+    q('document-more')!.click();
+    await settle();
+    expect(facade.customerCredit).toHaveBeenLastCalledWith('c1', 'k2');
+    expect(over('document-menu-apply-credit')).toBeNull();
   });
 
   it('does not offer the credit to someone who may not record a payment', async () => {

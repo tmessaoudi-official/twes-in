@@ -490,6 +490,39 @@ describe('QuotePage', () => {
     expect(q('line-0-stock')).toBeNull();
   });
 
+  // The page is reused from one quote to the next: a customer read for the first may answer over the second.
+  it('shows the customer of the quote open, never one read late for the quote left', async () => {
+    let late: (rows: CustomerOption[]) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    quote.set(draft);
+    await open('q1');
+
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0], id: 'k7', name: 'Hannibal' }]);
+    quote.set({ ...draft, id: 'q2', customerId: 'k7' });
+    fixture.componentRef.setInput('quoteId', 'q2');
+    await settle();
+    late([customers[0]]);
+    await settle();
+
+    expect((q('quote-customer') as HTMLInputElement).value).toContain('Hannibal');
+  });
+
+  it('names nobody while the customer of the quote just opened is read, then says it could not be', async () => {
+    quote.set(draft);
+    await open('q1');
+    let unread: (rows: null) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (unread = resolve)));
+    quote.set({ ...draft, id: 'q2', customerId: 'k7' });
+    fixture.componentRef.setInput('quoteId', 'q2');
+    await settle();
+    expect((q('quote-customer') as HTMLInputElement).value).toBe('');
+
+    unread(null);
+    await settle();
+    expect((q('quote-customer') as HTMLInputElement).value).toBe('');
+    expect(q('quote-customer-unread')).not.toBeNull();
+  });
+
   // An open quote's customer is read after the quote: a save pressed before it lands waits for it.
   it('saves a draft pressed before its customer is read once it is, never asking for one', async () => {
     let customerRead: () => void = () => undefined;

@@ -413,8 +413,10 @@ export class DeliveryNoteLines {
 
   /** Puts a substitute on the line in place of its product, the quantity asked staying as it is. */
   protected async swapTo(line: LineGroup, productId: string): Promise<void> {
+    const replaced = line.controls.productId.value;
     const [product] = await this.facade.pickProducts(this.companyId(), { ids: [productId] });
-    if (product === undefined) return;
+    // Another product chosen on the line meanwhile is the person's later word.
+    if (product === undefined || line.controls.productId.value !== replaced) return;
     this.known.set(product.id, product);
     this.chooseProduct(line, { id: product.id, code: product.reference, name: product.name });
   }

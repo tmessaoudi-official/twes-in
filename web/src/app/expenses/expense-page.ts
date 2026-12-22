@@ -86,7 +86,7 @@ import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { FileRemovals } from '../shared/records/file-removals';
-import { FileSizePipe } from '../shared/files/file-size-pipe';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * One expense: a draft to fill in, revise, attach receipts to and record; a recorded one to pay. A new expense takes
@@ -287,11 +287,7 @@ export class ExpensePage {
     const vendor = this.vendor();
     return vendor === null ? null : { id: vendor.id, code: vendor.number, name: vendor.name };
   });
-  /** The vendor the saved expense names, which a conflict shows by its name. */
-  protected readonly savedVendor = computed((): PickOption | null => {
-    const { vendorId, vendorName } = this.current() ?? { vendorId: null, vendorName: null };
-    return vendorId === null ? null : { id: vendorId, code: '', name: vendorName ?? '' };
-  });
+  private readonly vendorReads = new LatestRequest();
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly known = new Map<string, ExpenseVendorOption>();
   /** The vendor last asked for, so a slow answer never replaces one named since. */
@@ -392,8 +388,9 @@ export class ExpensePage {
         .get('vendorId')
         ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((vendorId) => {
-          void this.showVendor(vendorId);
-          const vendor = typeof vendorId === 'string' ? this.known.get(vendorId) : undefined;
+          const vendor = typeof vendorId === 'string' ? (this.known.get(vendorId) ?? null) : null;
+          this.vendorReads.next();
+          this.vendor.set(vendor);
           const category = form.get('categoryId');
           if (category && !category.value && vendor?.defaultExpenseCategoryId) {
             category.setValue(vendor.defaultExpenseCategoryId);
@@ -402,15 +399,29 @@ export class ExpensePage {
       onCleanup(() => subscription?.unsubscribe());
     });
 
-    followPickedNames({
-      kind: 'vendor',
-      picked: this.vendor,
-      known: this.known,
-      saved: () => this.current()?.vendorId,
-      read: async (ids) => {
-        const companyId = this.company()?.id;
-        return companyId ? this.facade.pickVendors(companyId, { ids }) : null;
-      },
+    // An expense opened on an existing vendor is read back by id, retired or not: the book is never read whole.
+    effect(() => {
+      const companyId = this.company()?.id;
+      const current = this.current();
+      if (!companyId || current === undefined || current === null) return;
+      const vendorId = current.vendorId;
+      untracked(async () => {
+        const latest = this.vendorReads.next();
+        if (vendorId === null) {
+          this.vendor.set(null);
+          return;
+        }
+        if (this.vendor()?.id === vendorId) return;
+        // Another expense's vendor is never shown on this one while its own is read.
+        this.vendor.set(null);
+        const known = this.known.get(vendorId);
+        const [found] = known
+          ? [known]
+          : await this.facade.pickVendors(companyId, { ids: [vendorId] });
+        if (found) this.known.set(found.id, found);
+        // Another expense opened, or a vendor picked, meanwhile: the picker shows that one's.
+        if (latest()) this.vendor.set(found ?? null);
+      });
     });
     // An expense opened on an existing vendor is read back by id, retired or not: the book is never read whole. Read
     // again while another vendor is picked and not saved yet, the box goes on showing the one the form names.

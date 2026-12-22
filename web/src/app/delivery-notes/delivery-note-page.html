@@ -130,6 +130,7 @@
       <app-delivery-note-credit-notice
         [companyId]="company()?.id ?? ''"
         [noteId]="note.id"
+        [customerId]="note.customerId"
         [status]="note.status"
         [total]="note.total"
         [currency]="opts.currency"

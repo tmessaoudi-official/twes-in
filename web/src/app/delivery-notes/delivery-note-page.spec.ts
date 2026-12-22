@@ -771,6 +771,39 @@ describe('DeliveryNotePage', () => {
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
   });
 
+  // The page is reused from one note to the next: a customer read for the first may answer over the second.
+  it('shows the customer of the note open, never one read late for the note left', async () => {
+    let late: (rows: CustomerOption[]) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    note.set(draft);
+    await open('n1');
+
+    facade.readCustomers.mockResolvedValueOnce([{ ...customers[0], id: 'k7', name: 'Hannibal' }]);
+    note.set({ ...draft, id: 'n2', customerId: 'k7' });
+    fixture.componentRef.setInput('deliveryNoteId', 'n2');
+    await settle();
+    late([customers[0]]);
+    await settle();
+
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toContain('Hannibal');
+  });
+
+  it('names nobody while the customer of the note just opened is read, then says it could not be', async () => {
+    note.set(draft);
+    await open('n1');
+    let unread: (rows: null) => void = () => undefined;
+    facade.readCustomers.mockReturnValueOnce(new Promise((resolve) => (unread = resolve)));
+    note.set({ ...draft, id: 'n2', customerId: 'k7' });
+    fixture.componentRef.setInput('deliveryNoteId', 'n2');
+    await settle();
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('');
+
+    unread(null);
+    await settle();
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('');
+    expect(q('delivery-note-customer-unread')).not.toBeNull();
+  });
+
   // An open note's customer is read after the note: a save pressed before it lands waits for it.
   it('saves a draft pressed before its customer is read once it is, never asking for one', async () => {
     let customerRead: () => void = () => undefined;

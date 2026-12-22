@@ -113,6 +113,7 @@ import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * What an invoice will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown
@@ -593,6 +594,11 @@ export class InvoicePage {
   private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
+  /** Set while the customer the open document names could not be read: said under the picker, which offers it again. */
+  protected readonly customerUnread = signal(false);
+  private readonly customerReads = new LatestRequest();
+  /** The document whose customer was read last. */
+  private customerReadOf: string | null = null;
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -919,6 +925,8 @@ export class InvoicePage {
   protected readonly showsPayments = computed(() => !this.isCreditNote() && this.isOpen());
   /** What the document's customer has to their credit, read each time the document is; "0" until then. */
   protected readonly creditBalance = signal('0');
+  /** The customer that balance is of. */
+  private creditOf: string | null = null;
 
   /** The products « Ajouter à… » sent here, put on the lines as scans would be: priced and taxed by this document's rule. */
   private async takeIn(asked: readonly string[]): Promise<TakenIn | null> {
@@ -1084,13 +1092,15 @@ export class InvoicePage {
       const companyId = this.company()?.id;
       const current = this.current();
       const mayPay = this.mayPay();
-      untracked(async () => {
-        const owes = current !== undefined && current !== null && this.owes(current);
-        this.creditBalance.set(
-          companyId && owes && mayPay
-            ? await this.facade.customerCredit(companyId, current.customerId)
-            : '0',
-        );
+      const asked = companyId && current && mayPay && this.owes(current) ? current : null;
+      untracked(() => {
+        // Nothing to use until it is read: another document's customer, or this one's before a payment, says nothing.
+        if (asked === null || asked.customerId !== this.creditOf) this.creditBalance.set('0');
+        this.creditOf = asked?.customerId ?? null;
+        if (asked === null || !companyId) return;
+        void this.facade.customerCredit(companyId, asked.customerId).then((balance) => {
+          if (this.current() === asked) this.creditBalance.set(balance);
+        });
       });
     });
     // What the sale comes to as typed while the draft is edited, so the counter never shows the customer an
@@ -1183,9 +1193,11 @@ export class InvoicePage {
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
+        const latest = this.customerReads.next();
         const [found] = await this.facade.pickCustomers(companyId, { ids: [customerId] });
-        if (found === undefined) return;
-        this.named.know([found]);
+        // A customer picked meanwhile is the person's later word.
+        if (found === undefined || !latest()) return;
+        this.knownCustomers.set(found.id, found);
         this.chooseCustomer({ id: found.id, code: found.number, name: found.name });
       });
     });
@@ -1229,14 +1241,19 @@ export class InvoicePage {
    */
   private readCustomerOf(companyId: string, current: InvoiceRow): void {
     const customerId = current.customerId;
-    // Read again as it was, whatever moved beside it: what the person has chosen since stands until saved or undone.
-    const readFor = `${current.id} ${customerId}`;
-    if (this.customerReadFor === readFor && !this.customerUnread()) return;
-    this.customerReadFor = readFor;
+    const latest = this.customerReads.next();
+    if (this.customerReadOf !== current.id) {
+      this.customerReadOf = current.id;
+      // Another document's customer is never shown on this one, nor a customer it could not read said of this one's.
+      this.customerUnread.set(false);
+      if (this.customer()?.id !== customerId) this.customer.set(null);
+    }
     const read = (async () => {
       if (this.customer()?.id !== customerId) {
         const known = this.knownCustomers.get(customerId);
         const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
+        // Another document opened, or a customer picked, meanwhile: what this read says is no longer asked.
+        if (!latest()) return;
         this.customerUnread.set(found === null);
         if (found === null) return;
         const [named] = found;
@@ -1259,8 +1276,8 @@ export class InvoicePage {
 
   /** Naming another customer charges the document what that customer would be charged, and discounts its lines so. */
   protected chooseCustomer(option: PickOption | null): void {
-    const before = this.customer()?.id;
-    const customer = this.named.choose(option?.id ?? null);
+    this.customerReads.next();
+    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
     // A contact is the customer's: named for another, it stays as a name typed.
     if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);

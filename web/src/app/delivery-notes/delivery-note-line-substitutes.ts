@@ -124,7 +124,11 @@ export class LineSubstitutes {
     if (productId === '') return;
     try {
       const substitutes = await this.api.substitutes(companyId, productId);
-      if (substitutes.length === 0) return;
+      if (request !== this.request) return;
+      if (substitutes.length === 0) {
+        this.known.set(null);
+        return;
+      }
       const there = await this.inventory.onHand(companyId, establishmentId, [
         productId,
         ...substitutes.map((row) => row.id),

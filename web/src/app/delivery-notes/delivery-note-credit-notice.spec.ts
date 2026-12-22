@@ -8,6 +8,8 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import { provideQuietFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import { DeliveryNoteCreditNotice } from './delivery-note-credit-notice';
 import { DeliveryNotesFacade } from './delivery-notes-facade';
 import type { DeliveryNoteCredit } from './delivery-notes-types';
@@ -38,6 +40,7 @@ describe('DeliveryNoteCreditNotice', () => {
     await TestBed.configureTestingModule({
       imports: [DeliveryNoteCreditNotice],
       providers: [
+        provideQuietFeedback(),
         provideTranslateService({
           fallbackLang: 'fr',
           loader: provideTranslateLoader(StaticLoader),
@@ -50,6 +53,7 @@ describe('DeliveryNoteCreditNotice', () => {
     const all = {
       companyId: 'c1',
       noteId: 'n1',
+      customerId: 'k1',
       status: 'draft',
       total: '300.000',
       currency: 'TND',
@@ -107,4 +111,49 @@ describe('DeliveryNoteCreditNotice', () => {
     expect(credit).toHaveBeenCalledTimes(2);
     expect(notice(el)).not.toBeNull();
   });
+
+  // Another customer, the same total: the former one's answer let the delivery pass the limit unsaid.
+  it('reads again for another customer, saying nothing of the former one meanwhile', async () => {
+    credit.mockResolvedValue(position(true));
+    const { fixture, el } = await render();
+    let answer: (credit: DeliveryNoteCredit) => void = () => undefined;
+    credit.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fixture.componentRef.setInput('customerId', 'k2');
+    fixture.detectChanges();
+    expect(credit).toHaveBeenCalledTimes(2);
+    expect(notice(el)).toBeNull();
+
+    answer(position(true));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(notice(el)).not.toBeNull();
+  });
+
+  it('keeps the answer to the last question, whichever comes last', async () => {
+    let late: (credit: DeliveryNoteCredit) => void = () => undefined;
+    credit.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const { fixture, el } = await render();
+    credit.mockResolvedValue(position(true));
+    fixture.componentRef.setInput('total', '900.000');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    late(position(false));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(notice(el)).not.toBeNull();
+  });
+
+  it.each(['invoice', 'customer'])(
+    'reads again when a change of its %s moves what the customer owes or may owe',
+    async (kind) => {
+      credit.mockResolvedValue(position(false));
+      const { fixture, el } = await render();
+      credit.mockResolvedValue(position(true));
+      await announceSaved(kind, 'x1');
+      // whenStable() does not wait for the mocked facade's answer.
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(notice(el)).not.toBeNull();
+    },
+  );
 });
