@@ -141,7 +141,8 @@ describe('ProductHomesSection', () => {
     expect(facade.load).toHaveBeenCalledWith('c1', 'p1');
   });
 
-  it.each(['product_home_location', 'stock_location'])(
+  // The homes stand under their establishment's name: one renamed elsewhere is read again too.
+  it.each(['product_home_location', 'stock_location', 'establishment'])(
     'reads the homes again when %s changes elsewhere',
     async (kind) => {
       await open();

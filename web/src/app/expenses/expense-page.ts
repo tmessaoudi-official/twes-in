@@ -231,8 +231,8 @@ export class ExpensePage {
   protected readonly sync = liveRecord({
     kind: 'expense',
     id: this.id,
-    // The company's days of grace say whether it reads « En retard ».
-    readsAgainOn: ['setting'],
+    // The company's days of grace say whether it reads « En retard », and it names its vendor.
+    readsAgainOn: ['setting', 'vendor'],
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;

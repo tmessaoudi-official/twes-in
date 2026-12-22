@@ -289,14 +289,18 @@ describe('PlaceContents', () => {
     expect(q('stock-contents')?.textContent).toContain('Lecture…');
   });
 
-  it('reads the place again when stock moves anywhere', async () => {
-    answering((locationId) => holding(locationId, 1));
-    await open();
+  // A line held in a place inside this one says that place's code, which another person may rename.
+  it.each(['stock', 'stock_location'])(
+    'reads the place again when %s changes anywhere',
+    async (kind) => {
+      answering((locationId) => holding(locationId, 1));
+      await open();
 
-    await announceSaved('stock', 'p1');
+      await announceSaved(kind, 'p1');
 
-    expect(facade.reloadContents).toHaveBeenCalledWith('c1');
-  });
+      expect(facade.reloadContents).toHaveBeenCalledWith('c1');
+    },
+  );
 
   describe('what each line offers', () => {
     async function withActions(): Promise<HTMLElement> {

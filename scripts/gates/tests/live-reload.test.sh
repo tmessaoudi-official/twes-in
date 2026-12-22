@@ -9,68 +9,107 @@ repo() {
   local d; d=$(mktemp -d); git -C "$d" init -q; mkdir -p "$d/web/src/app/x" "$d/web/src/app/inventory"
   echo "$d"
 }
+# The screens a case exempts, one `path=reason` a line; the tree's own list names files no fixture holds.
+EXEMPT="$TMPDIR/exempt"; : > "$EXEMPT"
+run() { bash "$GATE" --root "$1" --floor "${2:-0}" --exempt "$EXEMPT" 2>&1; }
 echo "live-reload gate"
 d=$(repo); printf '@Component({}) export class APage { init() { this.live.reloadOn(["a"], () => this.facade.load(id), this.destroyRef); void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a page that reads and calls reloadOn passes" $? 0 "$out" "OK — 1 "
+out=$(run "$d"); check "a page that reads and calls reloadOn passes" $? 0 "$out" "OK — 1 "
 printf '@Component({}) export class APage { init() { void this.facade.loadValuation(id); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a page that reads through its facade and never reloads is named" $? 1 "$out" "x/a-page.ts"
+out=$(run "$d"); check "a page that reads through its facade and never reloads is named" $? 1 "$out" "x/a-page.ts"
 printf '@Component({}) export class APage { look() { return this.api.find(id, words); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a page that reads through its API and never reloads is named" $? 1 "$out" "x/a-page.ts"
+out=$(run "$d"); check "a page that reads through its API and never reloads is named" $? 1 "$out" "x/a-page.ts"
 printf '@Component({}) export class APage { readonly record = liveRecord(this.facade.loadOne(id)); }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a page keeping its record live passes" $? 0 "$out" "OK"
+out=$(run "$d"); check "a page keeping its record live passes" $? 0 "$out" "OK"
 printf '@Component({}) export class APanel { init() { void this.homes.load(id, productId); } }\n' > "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a panel inside a page, reading through any member, is asked too" $? 1 "$out" "x/a-panel.ts"
+out=$(run "$d"); check "a panel inside a page, reading through any member, is asked too" $? 1 "$out" "x/a-panel.ts"
 printf '@Component({}) export class APanel { init() { leaveOnceOpen(); void this.companies.load(); } }\n' > "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a screen outside the shell asking again on focus passes" $? 0 "$out" "OK — 2 "
+out=$(run "$d"); check "a screen outside the shell asking again on focus passes" $? 0 "$out" "OK — 2 "
 printf 'export class AFacade { async refresh() { this.rows.set(await this.api.list(id)); } }\n' > "$d/web/src/app/x/a-facade.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a facade is not a screen" $? 0 "$out" "OK — 2 "
+out=$(run "$d"); check "a facade is not a screen" $? 0 "$out" "OK — 2 "
 for verb in onHand stockTotals substitutes; do
   printf '@Component({}) export class ALines { readStock() { return this.inventory.%s(id, products); } }\n' "$verb" > "$d/web/src/app/x/a-lines.ts"; git -C "$d" add -A
-  out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a component reading stock through $verb and never reloading is named" $? 1 "$out" "x/a-lines.ts"
+  out=$(run "$d"); check "a component reading stock through $verb and never reloading is named" $? 1 "$out" "x/a-lines.ts"
 done
 rm "$d/web/src/app/x/a-lines.ts"; git -C "$d" add -A
 printf "@Component({}) export class ASection { init() { this.live.reloadOn(['product', 'stock_movement'], r, d); void this.substitutes.load(id); } }\n" > "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a stock reader whose reloadOn names no stock kind is named" $? 1 "$out" "x/a-section.ts reads stock"
+out=$(run "$d"); check "a stock reader whose reloadOn names no stock kind is named" $? 1 "$out" "x/a-section.ts reads stock"
 printf "@Component({}) export class ASection { init() { this.live.reloadOn(['product', 'stock'], r, d); void this.substitutes.load(id); } }\n" > "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a stock reader hearing stock passes" $? 0 "$out" "1 stock readers hear stock"
+out=$(run "$d"); check "a stock reader hearing stock passes" $? 0 "$out" "1 stock readers hear stock"
 printf "@Component({}) export class ASection { init() { this.live.reloadOn(\n      withSessionKinds(['stock']), r, d); void this.inventory.onHand(id, p); } }\n" > "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a stock reader hearing stock with the session passes" $? 0 "$out" "1 stock readers hear stock"
+out=$(run "$d"); check "a stock reader hearing stock with the session passes" $? 0 "$out" "1 stock readers hear stock"
 printf "export class AFacade { async refresh() { this.rows.set(await this.substitutes.load(id)); } }\n" > "$d/web/src/app/x/a-facade.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a facade reading stock is not a screen" $? 0 "$out" "1 stock readers hear stock"
+out=$(run "$d"); check "a facade reading stock is not a screen" $? 0 "$out" "1 stock readers hear stock"
+for verb in countContexts loadContents loadValuation; do
+  printf "@Component({}) export class ASection { init() { this.live.reloadOn(['product'], r, d); void this.facade.%s(id); } }\n" "$verb" > "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
+  out=$(run "$d"); check "$verb is a read of stock too" $? 1 "$out" "x/a-section.ts reads stock"
+done
+printf "@Component({}) export class ASection { init() { this.live.reloadOn(['setting'], r, d); void this.facade.loadStockContext(id); } }\n" > "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
+out=$(run "$d"); check "the places and lots a stock screen offers are no stock read" $? 0 "$out" "0 stock readers hear stock"
 rm "$d/web/src/app/x/a-section.ts"; git -C "$d" add -A
 d=$(repo); printf '@Component({}) export class LocationLabelsPage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/inventory/location-labels-page.ts"
 printf '@Component({}) export class APage { init() { this.live.reloadOn(["a"], r, d); void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a page listed with its reason is not asked" $? 0 "$out" "OK — 1 "
+echo 'web/src/app/inventory/location-labels-page.ts=a sheet read once for the printer' > "$EXEMPT"
+out=$(run "$d"); check "a page listed with its reason is not asked" $? 0 "$out" "OK — 1 "
+# An exemption holds only while it is needed: a screen that hears changes since keeps nobody watching those calls.
+echo 'web/src/app/x/a-page.ts=it stays put while someone types' >> "$EXEMPT"
+out=$(run "$d"); check "an exempt page that reads again on changes is named: its line has to go" $? 1 "$out" "x/a-page.ts is exempt and already reads again on a change"
+echo 'web/src/app/x/gone-page.ts=read once' > "$EXEMPT"
+out=$(run "$d"); check "an exempt page that is gone is named" $? 1 "$out" "x/gone-page.ts is exempt and is no component of the tree"
+printf '@Component({}) export class BPage {}\n' > "$d/web/src/app/x/b-page.ts"; git -C "$d" add -A
+echo 'web/src/app/x/b-page.ts=read once' > "$EXEMPT"
+out=$(run "$d"); check "an exempt page reading nothing is named" $? 1 "$out" "x/b-page.ts is exempt and reads nothing"
+echo 'web/src/app/inventory/location-labels-page.ts=' > "$EXEMPT"
+out=$(run "$d"); check "an exemption giving no reason is refused" $? 1 "$out" "location-labels-page.ts is exempt with no reason"
+: > "$EXEMPT"
 d=$(repo); printf "@Component({}) export class APage { readonly r = liveRecord({ kind: 'customer' }); readonly s = listRecord({ kind: 'contact', reload: () => this.facade.loadContacts(id) }); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list kept by listRecord with no reloadOn of its kind is named" $? 1 "$out" "x/a-page.ts keeps its contact list"
+out=$(run "$d"); check "a list kept by listRecord with no reloadOn of its kind is named" $? 1 "$out" "x/a-page.ts keeps its contact list"
 printf "@Component({}) export class APage { readonly r = liveRecord({ kind: 'customer' }); readonly s = listRecord({ kind: 'contact', reload: () => this.facade.loadContacts(id) }); init() { this.live.reloadOn(['contact'], r, d); } }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list kept by listRecord that also reloads on its kind passes" $? 0 "$out" "1 lists kept by listRecord"
+out=$(run "$d"); check "a list kept by listRecord that also reloads on its kind passes" $? 0 "$out" "1 lists kept by listRecord"
 d=$(repo); printf '@Component({}) export class APage { init() { this.live.reloadOn(WATCHED_KINDS, () => this.facade.load(id), this.destroyRef); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list filtered by the reader's role that does not hear the session is named" $? 1 "$out" "x/a-page.ts reads again on WATCHED_KINDS"
+out=$(run "$d"); check "a list filtered by the reader's role that does not hear the session is named" $? 1 "$out" "x/a-page.ts reads again on WATCHED_KINDS"
 printf '@Component({}) export class APage { init() { this.live.reloadOn(\n      withSessionKinds(WATCHED_KINDS), () => this.facade.load(id), this.destroyRef); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list filtered by the reader's role that hears the session passes" $? 0 "$out" "OK"
+out=$(run "$d"); check "a list filtered by the reader's role that hears the session passes" $? 0 "$out" "OK"
 d=$(repo); printf "@Component({}) export class APage { init() { this.live.reloadOn(['recurring_invoice'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.customerName }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list showing a customer's name and never hearing customer is named" $? 1 "$out" "x/a-page.ts shows row.customerName"
+out=$(run "$d"); check "a list showing a customer's name and never hearing customer is named" $? 1 "$out" "x/a-page.ts shows row.customerName"
 printf "@Component({}) export class APage { init() { this.live.reloadOn(\n      ['recurring_invoice', 'customer'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.customerName }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a list hearing the kind its column shows passes" $? 0 "$out" "1 columns showing another record"
+out=$(run "$d"); check "a list hearing the kind its column shows passes" $? 0 "$out" "1 columns showing another record"
 printf "@Component({}) export class APage { init() { this.live.reloadOn(['price_list'], () => this.facade.load(id), this.destroyRef); } protected groupName(row: R) { return ''; } }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a group's name drawn by a method is a column too" $? 1 "$out" "never names customer_group"
+out=$(run "$d"); check "a group's name drawn by a method is a column too" $? 1 "$out" "never names customer_group"
 printf "@Component({}) export class APage { init() { this.live.reloadOn(['stock'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.productLabel }, { value: (row) => row.payee }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "every field of the table is read, each named" $? 1 "$out" "row.payee"
+out=$(run "$d"); check "every field of the table is read, each named" $? 1 "$out" "row.payee"
+# A name drawn in the template is a column too, whatever its loop calls the row.
+d=$(repo); printf "@Component({\n  templateUrl: './a-panel.html',\n}) export class APanel { init() { this.live.reloadOn(['vendor'], () => this.facade.load(id), this.destroyRef); } }\n" > "$d/web/src/app/x/a-panel.ts"
+printf '<!-- {{ row.payee }} -->\n<bdi>{{ row.productName }}</bdi>\n' > "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
+out=$(run "$d"); check "a product's name drawn in the template alone is read" $? 1 "$out" "x/a-panel.html shows row.productName and never names product"
+printf '@for (group of groups(); track group.id) { <bdi>{{ group.establishmentName }}</bdi> }\n' > "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
+out=$(run "$d"); check "whatever the loop calls its row" $? 1 "$out" "shows group.establishmentName and never names establishment"
+printf '@if (row.purchase; as bought) { <bdi>{{ bought.vendorName }}</bdi> }\n' > "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
+out=$(run "$d"); check "a template's name the screen hears passes, a comment's left alone" $? 0 "$out" "1 columns showing another record"
+rm "$d/web/src/app/x/a-panel.html"; git -C "$d" add -A
+out=$(run "$d"); check "a template that is not there is refused, not read as drawing nothing" $? 1 "$out" "x/a-panel.html, which is not there"
+printf "@Component({ template: \`<bdi>{{ line.locationCode }}</bdi>\` }) export class APanel { init() { this.live.reloadOn(['stock'], () => this.facade.load(id), this.destroyRef); } }\n" > "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
+out=$(run "$d"); check "an inline template is read as one" $? 1 "$out" "shows line.locationCode and never names stock_location"
+# An open record's heading names another record as it is called today: it hears it through readsAgainOn.
+printf "@Component({\n  templateUrl: './a-page.html' }) export class APage { sync = liveRecord({ kind: 'expense', readsAgainOn: ['setting'], reload: () => this.facade.loadOne(id) }); }\n" > "$d/web/src/app/x/a-panel.ts"
+printf '<p>{{ expense.vendorName }}</p>\n' > "$d/web/src/app/x/a-page.html"; git -C "$d" add -A
+out=$(run "$d"); check "an open record showing another's name and never hearing it is named" $? 1 "$out" "shows expense.vendorName and never names vendor"
+sed -i "s/\['setting'\]/['setting', 'vendor']/" "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
+out=$(run "$d"); check "one hearing it through readsAgainOn passes" $? 0 "$out" "1 columns showing another record"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a spec is not a page" $? 1 "$out" "pass over nothing"
+out=$(run "$d"); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a tree with no page reading anything reds rather than passing over nothing" $? 1 "$out" "pass over nothing"
+out=$(run "$d"); check "a tree with no page reading anything reds rather than passing over nothing" $? 1 "$out" "pass over nothing"
 d=$(repo); printf '@Component({}) export class APage { init() { this.live.reloadOn(["a"], r, d); void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.ts"
 printf "export class ATexts { constructor() { const live = inject(LiveChanges);\n    live.on(['text'], () => void this.refresh(), destroyRef); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a listener that never hears the connection come back is named with its line" $? 1 "$out" "x/a-texts.ts:2 listens with LiveChanges.on"
+out=$(run "$d"); check "a listener that never hears the connection come back is named with its line" $? 1 "$out" "x/a-texts.ts:2 listens with LiveChanges.on"
 printf "export class ATexts { constructor() { const live = inject(LiveChanges);\n    live.on(['text'], () => void this.refresh(), destroyRef);\n    live.onReconnected(() => void this.refresh(), destroyRef); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a listener hearing the connection come back passes" $? 0 "$out" "1 listeners hear the connection come back"
+out=$(run "$d"); check "a listener hearing the connection come back passes" $? 0 "$out" "1 listeners hear the connection come back"
 printf "export class AShell { constructor() {\n    inject(LiveChanges).on(['session'], check, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a listener through inject(LiveChanges) is read too" $? 1 "$out" "x/a-texts.ts:2"
+out=$(run "$d"); check "a listener through inject(LiveChanges) is read too" $? 1 "$out" "x/a-texts.ts:2"
 printf "export class AJobs { constructor() {\n    // reconnect-read: read again on its own backoff.\n    inject(LiveChanges).on(['import_job'], heard, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a listener saying why it need not hear the reconnection passes" $? 0 "$out" "1 listeners hear"
+out=$(run "$d"); check "a listener saying why it need not hear the reconnection passes" $? 0 "$out" "1 listeners hear"
 printf "export class AJobs { constructor() {\n    // reconnect-read:\n    inject(LiveChanges).on(['import_job'], heard, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
-out=$(bash "$GATE" --root "$d" --floor 0 2>&1); check "a marker giving no reason does not count" $? 1 "$out" "x/a-texts.ts:3"
-out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "fewer listeners than the floor is a gate gone blind" $? 1 "$out" "read 1 listeners through LiveChanges.on, below the floor of 2"
+out=$(run "$d"); check "a marker giving no reason does not count" $? 1 "$out" "x/a-texts.ts:3"
+out=$(run "$d" 2); check "fewer listeners than the floor is a gate gone blind" $? 1 "$out" "read 1 listeners through LiveChanges.on, below the floor of 2"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

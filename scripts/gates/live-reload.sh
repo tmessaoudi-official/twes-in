@@ -7,21 +7,23 @@
 # `*-page.ts` was asked (hunt C1-C6). A site is any component under web/src/app, specs excluded, that reads through one of
 # its members (a load, reload, find, list or read call on `this.<member>`, or a stock read: onHand, stockTotals,
 # substitutes, the figures a line editor says beside what is typed). A screen that has a reason not to is listed
-# below with that reason. Usage: live-reload.sh [--root DIR] [--floor N]
+# below with that reason, and reds once it no longer needs its line: gone, reading nothing, or reading again on changes.
+# Usage: live-reload.sh [--root DIR] [--floor N] [--exempt FILE] (FILE: `path=reason` lines in place of the list below)
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+exempt_file=
 floor=6 # listeners through LiveChanges.on today: fewer read means the gate went blind to them
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
     --floor) floor=$2; shift 2 ;;
+    --exempt) exempt_file=$2; shift 2 ;;
     *) echo "live-reload: unknown argument $1" >&2; exit 2 ;;
   esac
 done
 declare -A exempt=(
   [web/src/app/inventory/location-labels-page.ts]="a sheet of labels read once for the printer"
-  [web/src/app/inventory/stock-count-page.ts]="a count being typed: the places and products it counts against stay put under the person counting"
   [web/src/app/inventory/place-movement.ts]="inside the stock map, which reads its stock again on every change; it reads again after its own move"
   [web/src/app/account/account-page.ts]="reads the person's companies, which the shell reads again on every membership, company and grant change"
   [web/src/app/account/connected-devices.ts]="a device signing in is recorded outside any unit of work, so no change is said of it: read when opened"
@@ -35,15 +37,35 @@ declare -A exempt=(
   [web/src/app/shared/legal/legal-text.ts]="a legal page's text, read when opened: a new version is validated by the operators, never by a teammate"
   [web/src/app/shared/scan/camera-view.ts]="reads a barcode from the camera, not a record"
 )
+if [[ -n "$exempt_file" ]]; then
+  exempt=()
+  while IFS='=' read -r file reason; do [[ -n "$file" ]] && exempt[$file]=$reason; done < "$exempt_file"
+fi
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
+reads='this\.[A-Za-z]+\.(load|reload|find|list|read|onHand|stockTotals|substitutes)[A-Za-z]*\('
+hears='reloadOn|LiveRecord|liveRecord|RecordSync|leaveOnceOpen'
 status=0
+# An exemption outlives its reason in silence: the count sheet kept its line once it read again on changes, so the day it
+# stopped, nothing would have said so.
+for file in "${!exempt[@]}"; do
+  if [[ -z "${exempt[$file]//[[:space:]]/}" ]]; then
+    printf 'live-reload: FAIL — %s is exempt with no reason\n' "$file"
+  elif ! grep -q '@Component(' "$root/$file" 2>/dev/null; then
+    printf 'live-reload: FAIL — %s is exempt and is no component of the tree: remove its line\n' "$file"
+  elif ! grep -qE "$reads" "$root/$file"; then
+    printf 'live-reload: FAIL — %s is exempt and reads nothing: remove its line\n' "$file"
+  elif grep -qE "$hears" "$root/$file"; then
+    printf 'live-reload: FAIL — %s is exempt and already reads again on a change: remove its line, so the day it stops is seen\n' "$file"
+  else continue; fi
+  status=1
+done
 checked=0
 for file in "${files[@]}"; do
   grep -q '@Component(' "$root/$file" 2>/dev/null || continue
-  grep -qE 'this\.[A-Za-z]+\.(load|reload|find|list|read|onHand|stockTotals|substitutes)[A-Za-z]*\(' "$root/$file" || continue
+  grep -qE "$reads" "$root/$file" || continue
   [[ -n "${exempt[$file]:-}" ]] && continue
   checked=$((checked + 1))
-  if ! grep -qE 'reloadOn|LiveRecord|liveRecord|RecordSync|leaveOnceOpen' "$root/$file"; then
+  if ! grep -qE "$hears" "$root/$file"; then
     printf 'live-reload: FAIL — %s reads records but never calls reloadOn nor keeps a LiveRecord: a change made elsewhere stays invisible until a reload\n' "$file"
     status=1
   fi
@@ -77,10 +99,13 @@ for file in "${files[@]}"; do
 done
 # A movement of stock is said as `stock`, whatever moved it (a sale, a receipt, a merge, an import undone): a stock reader
 # listening to another kind, `stock_movement` (a loss's attachments), kept the substitutes' on-hand as first read.
+# `loadStockContext` reads the places and lots a screen offers, no figure, so it is not one.
+stock_read='this\.[A-Za-z]+\.(?:(?:onHand|stockTotals|substitutes|levels|valuation|countContexts)[A-Za-z]*|(?:load|reload)(?:Stock|Valuation|Movements|Contents|Holdings|Whereabouts))\(|this\.substitutes\.(?:load|reload)\('
 stocked=0
 for file in "${files[@]}"; do
   grep -q '@Component(' "$root/$file" 2>/dev/null || continue
-  perl -0ne 'exit(/this\.[A-Za-z]+\.(onHand|stockTotals|substitutes|levels|valuation)[A-Za-z]*\(|this\.substitutes\.(load|reload)\(/ ? 0 : 1)' "$root/$file" || continue
+  [[ -n "${exempt[$file]:-}" ]] && continue
+  READ="$stock_read" perl -0ne 'exit(/$ENV{READ}/ ? 0 : 1)' "$root/$file" || continue
   stocked=$((stocked + 1))
   if ! perl -0ne 'exit(/reloadOn\(\s*(withSessionKinds\(\s*)?\[[^\]]*\x27stock\x27/ ? 0 : 1)' "$root/$file"; then
     printf 'live-reload: FAIL — %s reads stock and no reloadOn names `stock`, the kind every movement is said as: its figures stay as first read\n' "$file"
@@ -88,35 +113,69 @@ for file in "${files[@]}"; do
   fi
 done
 # A column showing another record's name or code is that record read too: recurring invoices showed a model's number and
-# a customer's name, price lists a group's, stock movements a product's, and none heard it renamed (S5.27d lf-stale). A
-# field of this table on a screen that reads again on changes makes it name that kind; a new such field joins the table.
-declare -A shown=(
-  ['row\.customerName\b']=customer
-  ['row\.vendorName\b']=vendor
-  ['row\.payee\b']=vendor
-  ['row\.productName\b']=product
-  ['row\.productLabel\b']=product
-  ['row\.modelNumber\b']=invoice
-  ['row\.establishmentCode\b']=establishment
-  ['row\.establishmentName\b']=establishment
-  ['row\.locationCode\b']=stock_location
-  ['row\.locationName\b']=stock_location
-  ['\bgroupName\(row']=customer_group
+# a customer's name, price lists a group's, stock movements a product's, and none heard it renamed. A field of this table
+# on a screen that reads again on changes (`reloadOn`) or keeps an open record (`liveRecord`, whose `readsAgainOn` names
+# what its answer reads beside it) makes it name that kind; a new such field joins the table. The component is read
+# (`row.<field>`, a descriptor's column) and the template beside it too, where a loop may call its row anything: a
+# vendor's purchases drew their products' names there, unseen, and kept the old ones. A document's own copy of a name,
+# kept as it was issued or sent, is no other record's: the documents' line fields are not in the table.
+columns_out=$(cd "$root" && python3 -I - "${files[@]}" <<'PY'
+import os, re, sys
+SHOWN = {
+    'customerName': 'customer',
+    'vendorName': 'vendor',
+    'payee': 'vendor',
+    'productName': 'product',
+    'productLabel': 'product',
+    'modelNumber': 'invoice',
+    'establishmentCode': 'establishment',
+    'establishmentName': 'establishment',
+    'locationCode': 'stock_location',
+    'locationName': 'stock_location',
+}
+FIELD = '|'.join(SHOWN)
+columns = 0
+for file in sys.argv[1:]:
+    try:
+        with open(file, encoding='utf-8') as handle:
+            text = handle.read()
+    except OSError:
+        continue
+    if '@Component(' not in text or not re.search(r'\b(?:reloadOn|liveRecord)\(', text):
+        continue
+    kinds = set()
+    for named in re.findall(r'(?:reloadOn\(\s*(?:withSessionKinds\(\s*)?|\breadsAgainOn:\s*)\[([^\]]*)\]', text):
+        kinds.update(re.findall(r"'([a-z_]+)'", named))
+    # Where each field is drawn: the component's own columns, then its template, named by the file or inline.
+    shown = {}
+    for expression, kind in [(m.group(0), SHOWN[m.group(1)]) for m in re.finditer(r'\brow\.(' + FIELD + r')\b', text)] \
+            + [('groupName(row', 'customer_group') for _ in re.finditer(r'\bgroupName\(row', text)]:
+        shown.setdefault((file, expression), kind)
+    templates = [(file, inline) for inline in re.findall(r'\btemplate:\s*`([^`]*)`', text)]
+    for beside in re.findall(r"\btemplateUrl:\s*['\"]([^'\"]+)['\"]", text):
+        path = os.path.normpath(os.path.join(os.path.dirname(file), beside))
+        try:
+            with open(path, encoding='utf-8') as handle:
+                templates.append((path, handle.read()))
+        except OSError:
+            print(f'live-reload: FAIL — {file} draws {path}, which is not there: what it shows cannot be read')
+    for path, template in templates:
+        for m in re.finditer(r'\b[A-Za-z_]\w*\??\.(' + FIELD + r')\b', re.sub(r'<!--.*?-->', '', template, flags=re.S)):
+            shown.setdefault((path, m.group(0)), SHOWN[m.group(1)])
+    for (path, expression), kind in sorted(shown.items()):
+        columns += 1
+        if kind not in kinds:
+            print(f'live-reload: FAIL — {path} shows {expression} and never names {kind} in a reloadOn (or a '
+                  f'liveRecord\'s readsAgainOn): renamed elsewhere, it stays as first read')
+print(f'COLUMNS {columns}')
+PY
 )
-columns=0
-for file in "${files[@]}"; do
-  grep -q '@Component(' "$root/$file" 2>/dev/null || continue
-  grep -q 'reloadOn(' "$root/$file" || continue
-  for field in "${!shown[@]}"; do
-    grep -qP "$field" "$root/$file" || continue
-    columns=$((columns + 1))
-    kind=${shown[$field]}
-    if ! KIND="$kind" perl -0ne 'exit(/reloadOn\(\s*(withSessionKinds\(\s*)?\[[^\]]*\x27\Q$ENV{KIND}\E\x27/ ? 0 : 1)' "$root/$file"; then
-      printf 'live-reload: FAIL — %s shows %s and never names %s in a reloadOn: what it shows of a %s changed elsewhere stays as first read\n' "$file" "$(sed 's/\\[bs]//g; s/\\//g' <<<"$field")" "$kind" "$kind"
-      status=1
-    fi
-  done
-done
+columns=$(sed -n 's/^COLUMNS //p' <<<"$columns_out")
+if [[ -z "$columns" ]]; then
+  echo "live-reload: FAIL — the columns could not be read"
+  status=1
+fi
+if grep -v '^COLUMNS ' <<<"$columns_out"; then status=1; fi
 # A live change published while the connection was away is never sent again: a listener reading something on a change
 # (`LiveChanges.on`: the texts, the settings chain, the session, a support grant) kept what it held until a reload, while
 # the screens were read again (S5.101). Every file listening so also asks to hear the connection come back

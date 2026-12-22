@@ -166,6 +166,16 @@ describe('ProductReorderPointsSection', () => {
     expect(facade.load).toHaveBeenCalledTimes(2);
   });
 
+  // Each point is named by its establishment's name and code, which another person may change or add to.
+  it('reads the points again when an establishment changes elsewhere', async () => {
+    await open();
+    facade.load.mockClear();
+
+    await announceSaved('establishment', 'e-SFAX');
+
+    expect(facade.load).toHaveBeenCalledWith('c1', 'p1');
+  });
+
   it('takes a point saved by someone else where nothing was typed', async () => {
     await open();
 

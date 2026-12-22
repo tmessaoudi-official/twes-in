@@ -22,7 +22,7 @@ import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 /**
  * Every change of what the product costs the company, the latest first: the cost before and after, what moved it, and
  * when; and the past purchases a file brought in, newest first, the undated last, each with its vendor. It only reads; the cost is changed on the form, or by a stock receipt that applies one, in this tab or another,
- * so it reads itself again whenever the product changes.
+ * so it reads itself again whenever the product changes, or a vendor it names.
  */
 @Component({
   selector: 'app-product-cost-history',
@@ -58,7 +58,7 @@ export class ProductCostHistorySection implements OnInit {
     // A past purchase's words are the vendor's « Achats » tab's too: their own texts, kept off the first page.
     void this.texts.open(PURCHASE_HISTORY_TEXTS);
     this.live.reloadOn(
-      ['product'],
+      ['product', 'vendor'],
       () => this.history.load(companyId, this.productId()),
       this.destroyRef,
     );

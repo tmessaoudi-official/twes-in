@@ -87,9 +87,9 @@ export class ProductHomesSection implements OnInit {
 
   constructor() {
     inject(UnsavedChanges).declare(this.unsaved);
-    // A home given or taken elsewhere, or a location renamed, shows here at once.
+    // A home given or taken elsewhere, or a location or an establishment renamed, shows here at once.
     inject(LiveChanges).reloadOn(
-      ['product_home_location', 'stock_location'],
+      ['product_home_location', 'stock_location', 'establishment'],
       async () => {
         const companyId = this.companyId();
         if (companyId !== null) await this.homes.load(companyId, this.productId());

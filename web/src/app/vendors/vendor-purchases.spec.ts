@@ -127,7 +127,8 @@ describe('VendorPurchasesSection', () => {
     expect(q('vendor-purchases-more')).toBeNull();
   });
 
-  it.each(['purchase_order', 'vendor'])(
+  // Each line names its product as it is called today: a product renamed elsewhere is read again too.
+  it.each(['purchase_order', 'vendor', 'product'])(
     'reads the lines again when %s changes elsewhere',
     async (kind) => {
       api.purchases.mockResolvedValue({ rows: [], total: 0 });

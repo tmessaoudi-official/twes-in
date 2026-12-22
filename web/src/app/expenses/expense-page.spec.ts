@@ -913,6 +913,20 @@ describe('ExpensePage', () => {
     expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
   });
 
+  // Its heading names the vendor as it is called today: one renamed elsewhere is read again without a word.
+  it('says the vendor by its new name once it is renamed elsewhere', async () => {
+    expense.set({ ...draft, vendorName: 'STEG' });
+    await open('e1');
+    facade.loadExpense.mockImplementation(async () => {
+      expense.set({ ...draft, vendorName: 'STEG Sfax' });
+    });
+
+    await announceSaved('vendor', 'v1');
+    await settle();
+
+    expect(fixture.nativeElement.textContent).toContain('STEG Sfax');
+  });
+
   it('says on its line what the bill was refused for, puts the person on it, and lets a new value be sent', async () => {
     expense.set(draft);
     await open('e1');

@@ -54,9 +54,10 @@ export class VendorPurchasesSection implements OnInit {
   protected readonly more = this.purchases.more;
 
   constructor() {
-    // An order received, or a purchase history imported, elsewhere is a line of this list at once (hunt C5).
+    // An order received, or a purchase history imported, elsewhere is a line of this list at once, and a product
+    // renamed is named so in each line of it.
     inject(LiveChanges).reloadOn(
-      ['purchase_order', 'vendor'],
+      ['purchase_order', 'vendor', 'product'],
       () => this.purchases.load(this.companyId(), this.vendorId()),
       inject(DestroyRef),
     );

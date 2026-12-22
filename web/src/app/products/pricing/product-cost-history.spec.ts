@@ -21,6 +21,8 @@ import {
 import { ProductCostHistorySection } from './product-cost-history';
 import { ProductCostHistory } from './product-cost-history-facade';
 import type { ProductCostChangeRow } from '../products-types';
+import { announceSaved } from '../../shared/testing/live';
+import { provideQuietFeedback } from '../../shared/testing/feedback';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -111,6 +113,7 @@ describe('ProductCostHistorySection', () => {
     TestBed.configureTestingModule({
       imports: [ProductCostHistorySection],
       providers: [
+        ...provideQuietFeedback(),
         provideTranslateService({ lang: 'fr', loader: provideTranslateLoader(StaticLoader) }),
         provideRouter([]),
         { provide: ProductCostHistory, useValue: facade },
@@ -172,6 +175,19 @@ describe('ProductCostHistorySection', () => {
     expect(undated).not.toContain('facture');
     expect(undated).not.toContain('quantité');
   });
+
+  // A past purchase names its vendor as it is called today: one renamed elsewhere is read again too.
+  it.each(['product', 'vendor'])(
+    'reads the history again when a %s changes elsewhere',
+    async (kind) => {
+      await open();
+      facade.load.mockClear();
+
+      await announceSaved(kind, 'x1');
+
+      expect(facade.load).toHaveBeenCalledWith('c1', 'p1');
+    },
+  );
 
   it('says so when the cost never changed', async () => {
     rows.set([]);
