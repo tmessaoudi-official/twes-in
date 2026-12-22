@@ -629,7 +629,7 @@ Nothing was deleted. To go back to the moment before the update, on the shop's c
   git checkout --detach $2
   $dc stop
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
-  $dc run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / < /dev/null
+  $dc run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null
   rm -f $state/hold
   bash scripts/onprem/twes start
 docs/RUNBOOK.md, « Restore a shop », gives each step and what to check after it.
@@ -865,7 +865,7 @@ offsite() {
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
 # where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep.
 backup_outcomes() {
-  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy verify restore-check restore-check-data offsite; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy verify archive-check archive-hole restore-check restore-check-data offsite offsite-check; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
 }
 # The copy the month's restore check serves a while (RESTORE_CHECK_SERVES, compose.backup-local.yaml): the application's
 # data checks that hold on a copy run on it from the api, as the application's own role over the compose network, and
@@ -1029,7 +1029,7 @@ clock_off() { # when the computer has been awake since
 }
 
 tick() {
-  local address failing line step t policy window newest current day outcomes why last awake running awake_for
+  local address failing line step t policy window newest current day outcomes why last awake running awake_for section
   exec 8> "$state/update.lock"
   flock -n 8 || return 0
   [[ -f "$state/lan-host" ]] || { say "not started yet: twes start"; return 0; }
@@ -1108,9 +1108,17 @@ tick() {
         if [[ "$t" =~ ^[0-9]+$ ]] && (((t < $(now) - awake ? t : $(now) - awake) > 5400)); then
           backup_stopped "Le calendrier des sauvegardes n'a pas tourné depuis plus d'une heure et demie alors que l'ordinateur et l'application tournent."
         fi
-      elif [[ "$line" == *" failed "* ]] && ! listed "$line" backup-alerted; then
+      # The hourly look at the archive that could not look (its drive away) fails every hour: the folder's own mail and
+      # « Sauvegarde en retard » tell it once a day. What it finds is archive-hole's.
+      elif [[ "$line" == *" failed "* && "$step" != archive-check ]] && ! listed "$line" backup-alerted; then
         echo "$line" >> "$state/backup-alerted"
-        alert installation.backup_failed "Sauvegarde en échec : $step" "La sauvegarde « $step » a échoué : ${line#* }." "step=$step"
+        case "$step" in
+          archive-hole) section='A hole in the archive' ;;
+          verify|offsite-check) section='A read-back found damage' ;;
+          *) section="A shop's backups say they stopped" ;;
+        esac
+        alert installation.backup_failed "Sauvegarde en échec : $step" \
+          "La sauvegarde « $step » a échoué : ${line#* }. Que faire : docs/RUNBOOK.md, « $section »." "step=$step"
       fi
     done <<<"$outcomes"
     # The time since the tick before, while this computer was awake: none after a sleep, nor on a clock set back since,

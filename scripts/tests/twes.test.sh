@@ -632,6 +632,7 @@ d=$(installed)
 out=$(ALL_BAD=1 BACKUP_LABEL=$LABEL twes "$d" update); check "the way back unhealthy too: an urgent mail" $? 1 "$(subject)" "URGENT"
 check "  naming the restore to the backup before the update" 0 0 "$(mailed)" "--set=$LABEL --type=immediate"
 check "  its files from that backup's copy" 0 0 "$(mailed)" "restic restore latest --tag before-update"
+check "  whatever lock a power cut left on them" 0 0 "$(mailed)" "--include /files --target / --no-lock < /dev/null"
 check "  the commit to check out first" 0 0 "$(mailed)" "git checkout --detach $(git -C "$d/twes-in" rev-parse "$OLD^{commit}")"
 check "  and the operators told" 0 0 "$(told)" "installation.update_failed version=$NEW"
 
@@ -828,6 +829,24 @@ rm -f "$TMPDIR/served" "$TMPDIR/copy-checked" "$TMPDIR/outcome/restore-check.ser
 echo "2026-11-21T01:40:00Z failed the application's data check found 3 on the restored copy" > "$TMPDIR/outcome/restore-check-data"
 d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
 check "what the data check found on the copy is told to the operators" $? 0 "$(told)" "installation.backup_failed step=restore-check-data"
+# What a look at the archive, and a read-back of the off-site copy, found: read from the same folder, told the same way,
+# with where to read what to do.
+rm -f "$TMPDIR/outcome/restore-check-data"
+hole="2026-11-21T01:40:00Z failed the archive misses the changes written between 2026-11-20 08:00 and 2026-11-20 19:10 UTC"
+echo "$hole" > "$TMPDIR/outcome/archive-hole"; d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "a hole in the archive is told to the operators" $? 0 "$(told)" "installation.backup_failed step=archive-hole"
+check "  mailed with the moments it lost" 0 0 "$(mailed)" "between 2026-11-20 08:00 and 2026-11-20 19:10 UTC"
+check "  and where to read what to do" 0 0 "$(mailed)" "Que faire : docs/RUNBOOK.md, « A hole in the archive »."
+rm -f "$TMPDIR/outcome/archive-hole"
+echo "2026-11-21T01:40:00Z failed the off-site copy is damaged" > "$TMPDIR/outcome/offsite-check"; d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "a damaged off-site copy is told to the operators" $? 0 "$(told)" "installation.backup_failed step=offsite-check"
+check "  and where to read what to do" 0 0 "$(mailed)" "Que faire : docs/RUNBOOK.md, « A read-back found damage »."
+rm -f "$TMPDIR/outcome/offsite-check"
+# The archive looked at every hour: what keeps it from looking is told by the drive's own mail and by « en retard », once
+# a day, never by a mail an hour.
+echo "2026-11-21T01:40:00Z failed the archive lists no segment" > "$TMPDIR/outcome/archive-check"; d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+[[ "$(told)" != *backup_failed* ]]; check "an archive that could not be looked at sends no mail of its own" $? 0 "$(told)" ""
+check "  twes status names it" 0 0 "$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" status)" "archive-check 2026-11-21T01:40:00Z failed the archive lists no segment"
 rm -rf "$TMPDIR/outcome"
 # A clock set back after it ran ahead leaves the schedule's last word dated after now, its age below zero: the schedule
 # is silent from the moment a tick first reads it so, not never.
@@ -1237,7 +1256,7 @@ out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "import: the in
 check "  its values, those of the computer it left" 0 0 "$(cmp "$src/etc/install.env" "$n/etc/install.env" && stat -c %a "$n/etc/install.env")" "600"
 check "  at that release, its keys pinned as the other computer pinned them" 0 0 "$(at_tag "$n")[$(diff -r --exclude='S.*' "$src/etc/release-keys" "$n/etc/release-keys" > /dev/null && echo same)]" "$OLD[same]"
 check "  the backups in their folder, the authority in the edge's" 0 0 "$(cat "$into/pgbackrest/archive")$(cat "$edge/pki/authorities/local/root.crt")" "walroot"
-check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update"
+check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock"
 check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|entrypoint sh edge\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
   "restore sh entrypoint sh edge pgbackrest restic restore --again verify-chain app:data:check --summary "
 check "  the release's three images from the registry, the archive holding none" 0 0 "$(wc -l < "$TMPDIR/docker.pulled")" "3"

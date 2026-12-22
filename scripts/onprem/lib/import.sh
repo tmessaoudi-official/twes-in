@@ -113,7 +113,7 @@ import_installation() { # archive
   fi
   compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp "--set=$label" --type=immediate \
     --target-action=promote --delta restore < /dev/null || import_cut "the database could not be restored from the backup $label"
-  compose run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / < /dev/null \
+  compose run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null \
     || import_cut "the files could not be restored"
   start
 
