@@ -678,6 +678,18 @@ A secret generated this way lives only in that shell. `APP_MFA_KEY` encrypts eve
 stack restarted with another key cannot read them: keep the six values if the stack is to outlive the shell.
 Profiler, dev logs and fixtures belong to `make up`'s development image.
 
+**The operator parameters.** What an installation may want otherwise and no company decides (how many records a picker
+offers, `app.pickers.shown`; the most entries a list handed in holds, `app.list_limits`; the days a report or an
+accountant's file covers, `app.reports.longest_days` and `app.accounting_export.longest_days`; the sign-in's budgets,
+how long a session lasts) is a parameter in `api/config/services.yaml`, whose comments say what each one changes
+and, where a range is held, that range. `grep -n '^    app\.' api/config/services.yaml` lists them.
+
+The production image holds that file as it was when the image was built, and no compose file mounts another over it: a
+deployment (§ 14) and a shop's computer (§ 16) run the values of their release. Changing one is an edit of the file,
+committed and shipped in a new release, never an edit on the server. Where a range is held it is checked when the
+container is built, so a value out of it stops the image's build, naming the parameter. In development,
+`docker compose restart api`, then `worker`, takes a changed value.
+
 ## 11. Which build is running
 
 The line at the foot of every page ends on the builds that answer: « Web 2026.10.07.3 · API 2026.10.07.5 ». Each part
