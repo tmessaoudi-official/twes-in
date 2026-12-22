@@ -16,6 +16,8 @@ namespace App\Licensing\Domain\Exception;
 final class InvalidPayment extends \DomainException
 {
     public const string ALREADY_DECIDED = 'payment_already_decided';
+    /** The company's subscription was stopped since: a confirmation would extend nothing. */
+    public const string NOTHING_TO_COVER = 'payment_covers_nothing';
 
     /** @param array<string, string|int> $params */
     public function __construct(

@@ -333,6 +333,40 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertSame(['whole_number_between', ['min' => 1, 'max' => PaymentDeclarationResource::MAX_PERIODS]], $this->refusalOf('periods'));
     }
 
+    /**
+     * A subscription stopped while a payment waited: confirming it would cover nothing, which is refused and said rather
+     * than answered as a success. Terms put back, the same payment is confirmed; it may be rejected meanwhile.
+     */
+    public function testAPaymentIsNotConfirmedOnceItsSubscriptionWasStopped(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30)]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+        $this->sendJson('DELETE', '/api/platform/companies/'.$company->getId()->toRfc4122().'/subscription?version='.$this->seen($company));
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => 6]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([InvalidPayment::NOTHING_TO_COVER, []], $this->refusalOf(''));
+        self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'it still waits');
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM inbox_item WHERE type = 'subscription.payment_decided'"), 'and nobody is told it was confirmed');
+
+        $this->subscribe($company, ['paidThrough' => $this->day(-30)]);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => 6]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(6, $this->json()['periodsCovered']);
+        self::assertSame(6, $this->em()->getConnection()->fetchOne('SELECT periods_covered FROM payment_declaration WHERE id = ?', [$declarationId]), 'what the answer covered stays with it');
+        $this->login('owner@twes.local', 'password-1234');
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame($this->inMonths(6), $this->json()['paidThrough']);
+        self::assertSame(6, $this->jsonPayments()[0]['periodsCovered']);
+    }
+
     /** Periods that would carry the covered time past the last day it may reach are said under their field too. */
     public function testPeriodsPastTheLastDayCoveredAreSaidUnderTheirField(): void
     {

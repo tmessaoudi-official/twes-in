@@ -270,6 +270,7 @@ const declared: WaitingPayment = {
   declaredAt: '2026-09-16T10:00:00+00:00',
   decidedAt: null,
   decisionNote: null,
+  periodsCovered: null,
   periodsMax: 60,
 };
 

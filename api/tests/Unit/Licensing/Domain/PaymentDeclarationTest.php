@@ -51,13 +51,14 @@ final class PaymentDeclarationTest extends TestCase
         $operator = Uuid::v7();
         $later = new \DateTimeImmutable('2026-09-18T09:00:00+00:00');
 
-        $declaration->confirm($operator, $later, ' reçu en main propre ');
+        $declaration->confirm($operator, $later, ' reçu en main propre ', 3);
 
         self::assertSame(DeclarationStatus::Confirmed, $declaration->getStatus());
         self::assertFalse($declaration->isOpen());
         self::assertSame($operator, $declaration->getDecidedBy());
         self::assertSame($later, $declaration->getDecidedAt());
         self::assertSame('reçu en main propre', $declaration->getDecisionNote());
+        self::assertSame(3, $declaration->getPeriodsCovered());
     }
 
     public function testADecidedDeclarationIsNotDecidedAgain(): void
@@ -66,7 +67,7 @@ final class PaymentDeclarationTest extends TestCase
         $declaration->reject(Uuid::v7(), new \DateTimeImmutable(), null);
 
         $this->expectException(InvalidPayment::class);
-        $declaration->confirm(Uuid::v7(), new \DateTimeImmutable(), null);
+        $declaration->confirm(Uuid::v7(), new \DateTimeImmutable(), null, 1);
     }
 
     /** @return iterable<string, array{\Closure(): mixed}> */

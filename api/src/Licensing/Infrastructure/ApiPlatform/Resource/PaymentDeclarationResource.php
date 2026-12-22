@@ -137,6 +137,11 @@ final class PaymentDeclarationResource
     #[Groups([self::READ, self::DECIDE, CompanySubscriptionResource::READ])]
     public ?string $decisionNote = null;
 
+    /** How many billing periods the confirmation covered; null while it waits, once rejected, or when none was kept. */
+    #[ApiProperty(writable: false, schema: ['type' => ['integer', 'null']])]
+    #[Groups([self::READ, CompanySubscriptionResource::READ])]
+    public ?int $periodsCovered = null;
+
     /** How many billing periods a confirmation covers; ignored by a rejection. */
     #[ApiProperty(schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_PERIODS])]
     #[Groups([self::DECIDE])]
@@ -168,6 +173,7 @@ final class PaymentDeclarationResource
         $resource->declaredAt = $declaration->getDeclaredAt()->format(\DATE_ATOM);
         $resource->decidedAt = $declaration->getDecidedAt()?->format(\DATE_ATOM);
         $resource->decisionNote = $declaration->getDecisionNote();
+        $resource->periodsCovered = $declaration->getPeriodsCovered();
 
         return $resource;
     }
@@ -185,7 +191,7 @@ final class PaymentDeclarationResource
     }
 
     /** @throws InvalidPayment when the number of periods is not one this API decides on */
-    public function periodsCovered(): int
+    public function periodsAsked(): int
     {
         if ($this->periods < 1 || $this->periods > self::MAX_PERIODS) {
             throw new InvalidPayment('periods', \sprintf('1 to %d.', self::MAX_PERIODS), 'whole_number_between', ['min' => 1, 'max' => self::MAX_PERIODS]);

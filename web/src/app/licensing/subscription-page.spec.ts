@@ -51,6 +51,7 @@ class StaticLoader implements TranslateLoader {
           methods: { cash: 'Espèces' },
           statuses: { declared: 'En attente', confirmed: 'Confirmé', rejected: 'Refusé' },
           decision_note: 'Réponse de la plateforme\u00a0:',
+          periods_covered: 'Périodes couvertes\u00a0: {{count}}',
           fields: {
             amount: 'Montant',
             method: 'Moyen',
@@ -80,6 +81,7 @@ const confirmed: PaymentRow = {
   declaredAt: '2026-08-16T10:00:00+00:00',
   decidedAt: '2026-08-17T10:00:00+00:00',
   decisionNote: null,
+  periodsCovered: null,
 };
 
 const unpaid: SubscriptionView = {
@@ -207,6 +209,15 @@ describe('SubscriptionPage', () => {
     expect(q('payment-note-p1')?.textContent).toContain('Réponse de la plateforme');
     expect(q('payment-note-p1')?.textContent).toContain('Rien reçu sur le compte');
     expect(q('payment-note-p0')).toBeNull();
+  });
+
+  it('says how many periods a confirmed payment covered, and nothing of one that covered none', async () => {
+    const taken: PaymentRow = { ...confirmed, id: 'p2', periodsCovered: 6 };
+    subscription.set({ ...unpaid, payments: [taken, confirmed] });
+    await open();
+
+    expect(q('payment-periods-p2')?.textContent?.trim()).toBe('Périodes couvertes\u00a0: 6');
+    expect(q('payment-periods-p0')).toBeNull();
   });
 
   it('declares a payment in the subscription’s own currency, never one that was typed', async () => {

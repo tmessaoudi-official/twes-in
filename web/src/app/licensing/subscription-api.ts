@@ -164,6 +164,7 @@ function toPayment(
     declaredAt: read.declaredAt,
     decidedAt: read.decidedAt ?? null,
     decisionNote: read.decisionNote ?? null,
+    periodsCovered: read.periodsCovered ?? null,
   };
 }
 

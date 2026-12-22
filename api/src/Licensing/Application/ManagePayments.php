@@ -96,7 +96,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
      * @param int $periods how many billing periods the payment covers; ignored when it is rejected
      *
      * @throws PaymentNotFound
-     * @throws InvalidPayment      when it was already decided
+     * @throws InvalidPayment      when it was already decided, or confirmed for a company with no subscription left
      * @throws InvalidSubscription when the periods would carry the covered time past the last day it may reach
      */
     public function decide(Uuid $declarationId, bool $confirmed, Uuid $operatorId, ?string $note = null, int $periods = 1): PaymentDeclaration
@@ -105,12 +105,12 @@ final readonly class ManagePayments implements DeclaresAuditActions
             // Held and read afresh: a declaration decided since it was read is refused, never decided twice.
             $declaration = $this->declarations->lockedOfId($declarationId) ?? throw new PaymentNotFound('No such payment declaration.');
             $now = $this->clock->now();
-            $confirmed ? $declaration->confirm($operatorId, $now, $note) : $declaration->reject($operatorId, $now, $note);
-            $this->declarations->save($declaration);
-            $this->record($declaration, $confirmed ? self::CONFIRMED : self::REJECTED, $operatorId);
+            $confirmed ? $declaration->confirm($operatorId, $now, $note, $periods) : $declaration->reject($operatorId, $now, $note);
             if ($confirmed) {
                 $this->coverPaidPeriods($declaration, $periods, $now);
             }
+            $this->declarations->save($declaration);
+            $this->record($declaration, $confirmed ? self::CONFIRMED : self::REJECTED, $operatorId);
             $this->tellOwners($declaration);
 
             return $declaration;
@@ -119,12 +119,10 @@ final readonly class ManagePayments implements DeclaresAuditActions
 
     private function coverPaidPeriods(PaymentDeclaration $declaration, int $periods, \DateTimeImmutable $now): void
     {
-        // A company whose subscription was stopped between the declaration and the decision has nothing to extend;
-        // one revised since is carried forward as it is now.
-        $subscription = $this->subscriptions->lockedOfCompany($declaration->getCompany()->getId());
-        if (null === $subscription) {
-            return;
-        }
+        // Stopped between the declaration and the decision, there is nothing to extend, and a payment is never said
+        // confirmed for periods counted nowhere; revised since, it is carried forward as it is now.
+        $subscription = $this->subscriptions->lockedOfCompany($declaration->getCompany()->getId())
+            ?? throw new InvalidPayment('', 'This company has no subscription any more: set its terms again to confirm the payment, or reject it.', InvalidPayment::NOTHING_TO_COVER);
         $subscription->coverPeriods($periods, $now);
         $this->subscriptions->save($subscription);
     }

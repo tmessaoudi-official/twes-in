@@ -48,7 +48,7 @@ final readonly class DecidePaymentProcessor implements ProcessorInterface
         $confirmed = PaymentDeclarationResource::CONFIRM === $operation->getName();
 
         try {
-            $declaration = $this->payments->decide(Uuid::fromString($raw), $confirmed, $account->getId(), $data->decisionNote, $data->periodsCovered());
+            $declaration = $this->payments->decide(Uuid::fromString($raw), $confirmed, $account->getId(), $data->decisionNote, $data->periodsAsked());
         } catch (PaymentNotFound $notFound) {
             throw new NotFoundHttpException($notFound->getMessage(), $notFound);
         } catch (InvalidPayment|InvalidSubscription $refused) {

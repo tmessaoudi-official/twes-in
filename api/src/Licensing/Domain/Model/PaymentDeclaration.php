@@ -80,6 +80,10 @@ class PaymentDeclaration implements CompanyOwned
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $decisionNote = null;
 
+    /** How many billing periods a confirmation covered; none while it waits, once rejected, or when nobody kept it. */
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $periodsCovered = null;
+
     public function __construct(Company $company, DeclaredPayment $payment, Uuid $declaredBy, \DateTimeImmutable $now)
     {
         $this->id = Uuid::v7();
@@ -95,10 +99,15 @@ class PaymentDeclaration implements CompanyOwned
         $this->declaredAt = $now;
     }
 
-    /** @throws InvalidPayment when it was already decided: a decision is made once. */
-    public function confirm(Uuid $operatorId, \DateTimeImmutable $now, ?string $note): void
+    /**
+     * @param int $periods the billing periods the operator takes it for
+     *
+     * @throws InvalidPayment when it was already decided: a decision is made once
+     */
+    public function confirm(Uuid $operatorId, \DateTimeImmutable $now, ?string $note, int $periods): void
     {
         $this->decide(DeclarationStatus::Confirmed, $operatorId, $now, $note);
+        $this->periodsCovered = $periods;
     }
 
     /** @throws InvalidPayment when it was already decided */
@@ -180,6 +189,11 @@ class PaymentDeclaration implements CompanyOwned
     public function getDecisionNote(): ?string
     {
         return $this->decisionNote;
+    }
+
+    public function getPeriodsCovered(): ?int
+    {
+        return $this->periodsCovered;
     }
 
     private function decide(DeclarationStatus $status, Uuid $operatorId, \DateTimeImmutable $now, ?string $note): void

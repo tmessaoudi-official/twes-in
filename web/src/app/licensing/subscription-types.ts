@@ -19,6 +19,8 @@ export interface PaymentRow {
   readonly declaredAt: string;
   readonly decidedAt: string | null;
   readonly decisionNote: string | null;
+  /** How many billing periods the confirmation covered; null while it waits, once refused, or when none was kept. */
+  readonly periodsCovered: number | null;
 }
 
 /** A payment waiting for a decision, as the operator's queue lists it: with the company that declared it. */
