@@ -155,7 +155,15 @@
       "mode_add": "Keep them (add only)",
       "mode_replace": "Drop them (replace)"
     },
-    "title": "Import {{subject}}",
+    "titles": {
+      "customers": "Import customers",
+      "products": "Import products",
+      "vendors": "Import vendors",
+      "opening_stock": "Import opening stock",
+      "product_vendors": "Import product vendors",
+      "product_categories": "Import product categories",
+      "purchase_history": "Import purchase history"
+    },
     "subjects": {
       "customers": "customers",
       "products": "products",

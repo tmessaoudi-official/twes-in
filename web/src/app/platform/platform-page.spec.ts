@@ -77,7 +77,7 @@ class StaticLoader implements TranslateLoader {
           passkey_only_factor: 'Refusé : un compte n’a qu’une clé d’accès comme second facteur.',
           whole_number_between: 'Attendu : un nombre entier de {{min}} à {{max}}.',
           company_closed_down:
-            'Son propriétaire a clôturé cette entreprise : lui seul peut la rouvrir, dans les jours prévus.',
+            'Son propriétaire a fermé cette entreprise : lui seul peut la rouvrir, dans les jours prévus.',
           payment_already_decided:
             'Ce règlement a déjà été confirmé ou refusé, peut-être par un autre opérateur : la liste est relue.',
           trial_or_paid_required: 'Remplissez « Fin de l’essai », « Payé jusqu’au » ou les deux.',
@@ -2569,7 +2569,7 @@ describe('PlatformPage', () => {
     const { fixture, query } = await render();
 
     expect(query('platform-error')?.textContent).toContain(
-      'Son propriétaire a clôturé cette entreprise',
+      'Son propriétaire a fermé cette entreprise',
     );
 
     refused.set({ at: null, refusals: [] });

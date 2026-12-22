@@ -1,7 +1,7 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-1">
     <h1 class="text-title" data-testid="import-title">
-      {{ 'import.title' | translate: { subject: 'import.subjects.' + subjectKey() | translate } }}
+      {{ 'import.titles.' + subjectKey() | translate }}
     </h1>
     @if (guide(); as guide) {
       <p class="text-on-surface-variant" data-testid="import-identity">

@@ -39,7 +39,7 @@ class StaticLoader implements TranslateLoader {
     return of({
       duration: { minutes: '{{count}} minutes', hours: '{{count}} heures' },
       import: {
-        title: 'Importer des {{subject}}',
+        titles: { opening_stock: 'Importer des stocks de départ' },
         subjects: { opening_stock: 'stocks de départ' },
         opening_stock: { reference: 'Référence' },
         identity: 'Une ligne est retrouvée par : {{columns}}. Au plus {{rows}} lignes par fichier.',

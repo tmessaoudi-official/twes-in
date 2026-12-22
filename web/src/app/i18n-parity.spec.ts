@@ -783,3 +783,120 @@ describe('the texts a page alone says', () => {
     }
   });
 });
+
+// A text is held to what the application does where a reader acted on the wrong word: the rule it states, the record it
+// names, the character it refuses.
+describe('what a text says is what the application does', () => {
+  const texts = Object.fromEntries(WRITTEN.map((lang) => [lang, new Map(entriesOf(load(lang)))]));
+  const text = (lang: string, key: string): string => texts[lang]?.get(key) ?? '';
+
+  it.each<[string, string, Record<string, RegExp>]>([
+    [
+      'a passkey is a second factor as well as the authenticator app',
+      'company.security.mfa_required_hint',
+      {
+        fr: /application d’authentification.*clé d’accès/,
+        en: /authenticator app.*passkey/,
+        ar: /تطبيق مصادقة.*مفتاح مرور/,
+      },
+    ],
+    [
+      'a kept overpayment is the customer’s credit, no credit note',
+      'activity.actions.customer.credit_applied',
+      { fr: /crédit du client/, en: /customer’s credit/, ar: /رصيد الحريف/ },
+    ],
+    [
+      'the company is closed, not its books',
+      'import.rejections.company_closed_down',
+      {
+        fr: /^Son propriétaire a fermé cette entreprise\u00a0:/,
+        en: /^Its owner closed this company down:/,
+        ar: /^أغلق المالك هذه الشركة:/,
+      },
+    ],
+    [
+      'the logo is printed on every document',
+      'company.profile.logo.hint',
+      {
+        fr: /tête de vos documents\u00a0: .*devis.*commandes fournisseurs.*relevés/,
+        en: /head of your documents: .*quotes.*purchase orders.*statements/,
+        ar: /رأس وثائقك: .*عروض الأسعار.*طلبيات المزوّدين.*كشوف/,
+      },
+    ],
+    [
+      'today may be a schedule’s first day',
+      'import.rejections.first_day_past',
+      { fr: /choisissez aujourd’hui ou/, en: /choose today or/, ar: /اختر اليوم أو/ },
+    ],
+    [
+      'a reorder point is reached at the quantity or under it, per establishment',
+      'products.reorder.intro',
+      { fr: /à laquelle, ou sous laquelle,/, en: /at or under which/, ar: /عندها أو دونها/ },
+    ],
+    [
+      'a reorder point is reached at the quantity or under it, in a file',
+      'import.products.reorder_point_note',
+      { fr: /à laquelle, ou sous laquelle,/, en: /at or under which/, ar: /عندها أو دونها/ },
+    ],
+  ])('%s', (_, key, said) => {
+    for (const lang of WRITTEN)
+      expect(text(lang, key), `${lang} ${key}`).toMatch(said[lang] ?? /$^/);
+  });
+
+  // Somebody typing Arabic letters keeps « sans espace ni accent » and is refused all the same: the texts name the
+  // letters taken, wherever the API takes only those of the Latin alphabet.
+  it.each([
+    'import.rejections.lot_code',
+    'import.rejections.invalid_barcode',
+    'import.rejections.invalid_number',
+    'import.rejections.invalid_reference',
+    'import.rejections.invalid_reference_format',
+    'import.rejections.invalid_field_key',
+    'import.rejections.invalid_establishment_code',
+    'import.rejections.invalid_tax_code',
+    'import.rejections.invalid_unit_code',
+    'import.rejections.location_code',
+    'invoices.lines.errors.lotCode',
+    'delivery_notes.lines.errors.lotCode',
+    'products.barcodes.problems.code_shape',
+  ])('%s says it takes Latin letters', (key) => {
+    expect(text('fr', key)).toMatch(/latine/);
+    expect(text('en', key)).toMatch(/Latin/);
+    expect(text('ar', key)).toMatch(/لاتيني/);
+  });
+
+  // Each title is written whole: « Importer des » before a name put into it read « Importer des historique des achats ».
+  it('names what an import brings after « Importer » with its own article', () => {
+    const said = (section: string): [string, string][] =>
+      [...(texts['fr'] ?? [])]
+        .filter(([key]) => key.startsWith(`import.${section}.`))
+        .map(([key, value]) => [key.slice(`import.${section}.`.length), value]);
+    expect(said('titles').map(([subject]) => subject)).toEqual(
+      said('subjects').map(([subject]) => subject),
+    );
+    expect(said('titles').map(([, title]) => title)).toEqual([
+      'Importer des clients',
+      'Importer des produits',
+      'Importer des fournisseurs',
+      'Importer des stocks de départ',
+      'Importer des fournisseurs de produits',
+      'Importer des catégories de produits',
+      'Importer l’historique des achats',
+    ]);
+  });
+
+  // The tables are nouns of either gender, put into the sentence as they are: nothing may agree with them.
+  it('says what an erased record’s place is taken by without agreeing with it', () => {
+    const said = (lang: string, table: string): string =>
+      text(lang, 'data_erasure.errors.erasure_conflict').replace(
+        '{{table}}',
+        text(lang, `data_erasure.tables.${table}`),
+      );
+    expect(said('fr', 'invoice')).toContain('est prise depuis par une facture.');
+    expect(said('en', 'invoice')).toContain('an invoice made since stands where');
+    expect(said('ar', 'invoice')).toContain('مشغول منذ ذلك الحين بـ: فاتورة.');
+    for (const lang of WRITTEN) {
+      expect(text(lang, 'data_erasure.errors.erasure_conflict')).not.toMatch(/créé|أُنشئ/);
+    }
+  });
+});

@@ -28,7 +28,7 @@
       "customer": {
         "created": "أنشأ الحريف",
         "revised": "عدّل الحريف",
-        "credit_applied": "خصم فاتورة تعديلية للحريف",
+        "credit_applied": "استعمل رصيد الحريف",
         "deleted": "حذف الحريف",
         "restored": "أعاد الحريف",
         "merged": "دمج الحريف",

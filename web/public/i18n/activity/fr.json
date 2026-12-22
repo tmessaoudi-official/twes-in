@@ -28,7 +28,7 @@
       "customer": {
         "created": "a créé le client",
         "revised": "a modifié le client",
-        "credit_applied": "a imputé un avoir du client",
+        "credit_applied": "a utilisé le crédit du client",
         "deleted": "a supprimé le client",
         "restored": "a remis le client",
         "merged": "a fusionné le client",

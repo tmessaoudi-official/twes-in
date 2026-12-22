@@ -83,7 +83,7 @@
       "home_location": "Emplacement habituel",
       "home_location_note": "Le code d’un emplacement de stock : c’est celui que la réception proposera.",
       "reorder_point": "Seuil de réapprovisionnement",
-      "reorder_point_note": "La quantité à partir de laquelle l’article est à racheter, dans l’établissement de son emplacement habituel (ou le seul établissement).",
+      "reorder_point_note": "La quantité à laquelle, ou sous laquelle, le produit est à racheter, dans l’établissement de son emplacement habituel (ou le seul établissement).",
       "reference_optional_note": "Facultative. Laissée vide, le produit reçoit la suivante du format de l’entreprise, et une seconde importation le retrouve par son code-barres.",
       "location": "Emplacement du stock",
       "location_note": "Le code de l’emplacement où va la quantité. Laissé vide : l’emplacement habituel de la ligne ou du produit, sinon l’emplacement par défaut de l’établissement s’il n’y en a qu’un.",
@@ -155,13 +155,21 @@
       "mode_add": "Les garder (ajouter seulement)",
       "mode_replace": "Les retirer (remplacer)"
     },
-    "title": "Importer des {{subject}}",
+    "titles": {
+      "customers": "Importer des clients",
+      "products": "Importer des produits",
+      "vendors": "Importer des fournisseurs",
+      "opening_stock": "Importer des stocks de départ",
+      "product_vendors": "Importer des fournisseurs de produits",
+      "product_categories": "Importer des catégories de produits",
+      "purchase_history": "Importer l’historique des achats"
+    },
     "subjects": {
       "customers": "clients",
       "products": "produits",
       "vendors": "fournisseurs",
       "opening_stock": "stocks de départ",
-      "product_vendors": "fournisseurs des produits",
+      "product_vendors": "fournisseurs de produits",
       "product_categories": "catégories de produits",
       "purchase_history": "historique des achats"
     },
