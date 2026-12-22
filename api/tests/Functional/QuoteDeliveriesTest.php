@@ -86,6 +86,11 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '4.001']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['left_to_deliver', ['quantity' => '4']], $this->refusalOf("quantities[$lathe]"), 'said beside its line');
+        foreach (['1e3', '1.', '.5', '+1', 'abc'] as $typed) {
+            $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => $typed]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertSame(['quantity_above_zero', []], $this->refusalOf("quantities[$lathe]"), $typed);
+        }
         $this->postJson($this->deliver($quoteId), ['quantities' => [self::ABSENT => '1']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['unknown_choice', []], $this->refusalOf('quantities['.self::ABSENT.']'));
@@ -135,6 +140,13 @@ final class QuoteDeliveriesTest extends ApiTestCase
             $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $field);
             self::assertSame($reason, $this->refusalOf("lines[0].$field")[0], $field);
+        }
+        foreach (['quantity' => ['1e3', '1.', 'abc'], 'unitPriceNet' => ['1e3', '1250.', 'abc']] as $field => $typed) {
+            foreach ($typed as $value) {
+                $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
+                self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, "$field $value");
+                self::assertNotSame('', $this->refusalOf("lines[0].$field")[0], "$field $value: said on its field");
+            }
         }
         $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [$this->writableLine($line), $this->writableLine($line)]]);
         self::assertSame(['line_drawn_once', []], $this->refusalOf('lines[1].sourceQuoteLineId'), 'a quote line once on a note');

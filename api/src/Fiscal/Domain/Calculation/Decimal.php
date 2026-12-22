@@ -23,13 +23,19 @@ final class Decimal
 
     private const string SHAPE = '/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/D';
 
+    /** @throws InvalidDocument */
     public static function of(string $value): Number
     {
-        if (1 !== preg_match(self::SHAPE, $value) || !is_numeric($value)) {
-            throw new InvalidDocument(\sprintf('"%s" is not a decimal number.', $value));
-        }
+        return self::written($value) ?? throw new InvalidDocument(\sprintf('"%s" is not a decimal number.', $value));
+    }
 
-        return new Number($value);
+    /**
+     * The number a text a person or a caller typed writes, null when it writes none. PHP's `is_numeric` is no such test:
+     * it takes « 1e3 », « 1. » and « .5 », which no amount or quantity here is written as.
+     */
+    public static function written(string $value): ?Number
+    {
+        return 1 === preg_match(self::SHAPE, $value) && is_numeric($value) ? new Number($value) : null;
     }
 
     public static function zero(): Number

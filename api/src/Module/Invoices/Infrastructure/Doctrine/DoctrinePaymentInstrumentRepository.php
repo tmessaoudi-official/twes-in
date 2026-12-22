@@ -119,7 +119,7 @@ final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstr
         // The database's NUMERIC comes back as an exact string, and stays one (docs/SPEC.md § 7, audit E-1).
         $sum = \is_int($sum) ? (string) $sum : $sum;
 
-        return \is_string($sum) && is_numeric($sum) ? Decimal::format(Decimal::of($sum), 3) : throw new \UnexpectedValueException('An open amount came back as neither a decimal string nor an integer.');
+        return \is_string($sum) ? Decimal::format(Decimal::of($sum), 3) : throw new \UnexpectedValueException('An open amount came back as neither a decimal string nor an integer.');
     }
 
     public function cashedByPayment(Uuid $companyId, Uuid $paymentId): ?PaymentInstrument

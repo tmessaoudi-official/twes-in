@@ -120,7 +120,7 @@ final readonly class InvoiceLines
         if (null !== $line->unitId && !$line->unitId->equals($source->unit->getId())) {
             throw new InvalidDeliveryNote('unitId', \sprintf('A line delivered from an invoice counts in the invoice\'s unit, %s.', $source->unit->getCode()), 'source_unit', ['unit' => $source->unit->getCode()]);
         }
-        if (null !== $line->unitPriceNet && (!is_numeric($line->unitPriceNet) || 0 !== Decimal::of($line->unitPriceNet)->compare(Decimal::of($source->unitPriceNet)))) {
+        if (null !== $line->unitPriceNet && 0 !== Decimal::written($line->unitPriceNet)?->compare(Decimal::of($source->unitPriceNet))) {
             throw new InvalidDeliveryNote('unitPriceNet', \sprintf('A line delivered from an invoice keeps the price it billed, %s.', Decimal::format(Decimal::of($source->unitPriceNet), 4)), 'source_price', ['price' => Decimal::format(Decimal::of($source->unitPriceNet), 4)]);
         }
         $taxIds = array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $source->taxes);
@@ -130,7 +130,7 @@ final readonly class InvoiceLines
                 throw new InvalidDeliveryNote('taxComponentIds', 'A line delivered from an invoice carries the taxes the invoice charged.', 'source_taxes');
             }
         }
-        if (is_numeric($line->quantity) && Decimal::of($line->quantity)->compare($left) > 0) {
+        if ((Decimal::written($line->quantity)?->compare($left) ?? -1) > 0) {
             throw new InvalidDeliveryNote('quantity', \sprintf('Only %s of this invoice line is left to deliver: its credit notes and its other notes take the rest.', Decimal::format($left->compare(0) < 0 ? Decimal::zero() : $left, 3)), 'left_to_deliver', ['quantity' => Decimal::format($left->compare(0) < 0 ? Decimal::zero() : $left, $source->unit->getDecimals())]);
         }
 

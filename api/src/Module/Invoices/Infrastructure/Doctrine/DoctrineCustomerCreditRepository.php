@@ -111,6 +111,6 @@ final readonly class DoctrineCustomerCreditRepository implements CustomerCreditR
         // The database's NUMERIC comes back as an exact string, and stays one (docs/SPEC.md § 7, audit E-1).
         $value = \is_int($value) ? (string) $value : $value;
 
-        return \is_string($value) && is_numeric($value) ? Decimal::format(Decimal::of($value), 3) : throw new \UnexpectedValueException('A credit balance came back as neither a decimal string nor an integer.');
+        return \is_string($value) ? Decimal::format(Decimal::of($value), 3) : throw new \UnexpectedValueException('A credit balance came back as neither a decimal string nor an integer.');
     }
 }

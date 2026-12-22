@@ -356,6 +356,11 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => '7']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'only 4 are left: what a draft already holds is not offered again');
         self::assertSame(['left_to_invoice', ['quantity' => '4']], $this->refusalOf("quantities[$goods]"), 'in the decimals its unit counts in');
+        foreach (['1e3', '1.', '.5', '+1', 'abc'] as $typed) {
+            $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => $typed]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertSame(['quantity_above_zero', []], $this->refusalOf("quantities[$goods]"), $typed);
+        }
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [self::ABSENT => '1']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a quantity names a line of the notes asked for');
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => '0']]);
@@ -627,6 +632,11 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
 
         $line = $this->arrayAt($draft, 'lines')[0];
         self::assertIsArray($line);
+        foreach (['1e3', '1.', 'abc'] as $typed) {
+            $this->sendJson('PUT', $path, ['lines' => [[...array_diff_key($line, ['net' => true]), 'quantity' => $typed]]] + $this->invoiceBody($draft));
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertNotSame('', $this->refusalOf('lines[0].quantity')[0], $typed);
+        }
         $this->sendJson('PUT', $path, ['customerId' => $other, 'lines' => [[...array_diff_key($line, ['net' => true, 'sourceDeliveryNoteLineId' => true]), 'description' => 'Écrite à la main']]] + $this->invoiceBody($draft));
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'once no line invoices a note, the draft is anybody\'s');
     }

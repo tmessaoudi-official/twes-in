@@ -302,10 +302,11 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 if (!isset($left[$lineId])) {
                     throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The line %s is not on the notes asked for.', $lineId), 'unknown_choice');
                 }
-                if (!is_numeric($quantity) || Decimal::of($quantity)->compare(0) <= 0) {
+                $asked = Decimal::written($quantity);
+                if (null === $asked || $asked->compare(0) <= 0) {
                     throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The quantity of the line %s is more than nothing.', $lineId), 'quantity_above_zero');
                 }
-                if (Decimal::of($quantity)->compare($left[$lineId]) > 0) {
+                if ($asked->compare($left[$lineId]) > 0) {
                     throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('Only %s of the line %s is left to invoice.', Decimal::format($left[$lineId], 3), $lineId), 'left_to_invoice', ['quantity' => Decimal::format($left[$lineId], $decimals[$lineId])]);
                 }
             }
