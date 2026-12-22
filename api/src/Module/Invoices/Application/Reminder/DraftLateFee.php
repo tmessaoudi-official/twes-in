@@ -80,7 +80,7 @@ final readonly class DraftLateFee
         $unit = $this->units->ofCodeInCompany(self::ONE, $company->getId()) ?? throw new LateFeeNotDrafted(LateFeeNotDrafted::UNIT_MISSING, self::ONE, $fee);
         $taxes = $this->lineTaxes($company, $customer, $this->settings->value($context, LateFeeSettings::LINE_TAXES), $fee);
         $language = $this->settings->text(new SettingContext($company, customerGroupId: $customer->standingFor()->getGroup()?->getId(), customerId: $customer->standingFor()->getId()), 'document.language');
-        $description = $this->wording->lateFeeLine($language, $late->getNumber() ?? '', $stage, $daysLate);
+        $description = $this->wording->lateFeeLine($company, $language, $late->getNumber() ?? '', $stage, $daysLate);
 
         try {
             $line = new InvoiceLineDetails(null, $description, '1', $unit, $fee, null, $taxes);

@@ -153,7 +153,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
 
             $unit = $this->units->ofCodeInCompany(self::ONE, $company->getId())
                 ?? throw new QuoteInvoicingRefused('unitId', \sprintf('A deposit line counts in the unit %s, which the company does not have.', self::ONE), null, 'deposit_unit_missing', ['unit' => self::ONE]);
-            $description = $this->wording->depositLine($this->deductions->language($company, $quote->getCustomer()->standingFor()), $quote->getNumber() ?? '', $percentage);
+            $description = $this->wording->depositLine($company, $this->deductions->language($company, $quote->getCustomer()->standingFor()), $quote->getNumber() ?? '', $percentage);
             $lines = [];
             foreach ($groups as $index => [$taxes]) {
                 if (0 === $nets[$index]->compare(0)) {

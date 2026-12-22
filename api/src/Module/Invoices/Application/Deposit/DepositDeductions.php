@@ -59,7 +59,7 @@ final readonly class DepositDeductions
         $this->assertDeductible($company, $deposit, $by);
         $number = $deposit->getNumber() ?? throw new \LogicException('An issued deposit has a number.');
         $day = $deposit->getIssueDate() ?? throw new \LogicException('An issued deposit has an issue day.');
-        $description = $this->wording->deductionLine($language, $number, $day);
+        $description = $this->wording->deductionLine($company, $language, $number, $day);
         $totals = $this->totals->of($deposit);
 
         $lines = [];

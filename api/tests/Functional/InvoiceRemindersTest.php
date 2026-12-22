@@ -22,6 +22,8 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\RecordingRealtimePublisher;
+use App\Texts\Domain\Model\TextOverride;
+use App\Texts\Domain\ValueObject\TextAddress;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
@@ -205,6 +207,26 @@ final class InvoiceRemindersTest extends ApiTestCase
 
         $this->runAt('11:00');
         self::assertCount(1, $this->drafts(), 'never drafted twice for one stage');
+    }
+
+    public function testTheFeesLineTakesTheCompanysOwnWords(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '5', null);
+        $this->em()->persist(new TextOverride($this->company, new TextAddress('fr', 'pdf', 'invoice.late_fee_line'), 'Pénalité %number%, rappel %stage%, %days% jour|Pénalité %number%, rappel %stage%, %days% jours', 'shipped', self::heldNow()));
+        $this->em()->flush();
+        $invoice = $this->issue('100');
+        $number = $this->stringAt($this->getInvoice($invoice), 'number');
+        $this->dueDaysAgo($invoice, 8);
+
+        $this->runAt('09:00');
+
+        $drafts = $this->drafts();
+        self::assertCount(1, $drafts);
+        $lines = $this->getInvoice($drafts[0])['lines'] ?? null;
+        self::assertIsArray($lines);
+        self::assertIsArray($lines[0]);
+        self::assertSame("Pénalité $number, rappel 1, 8 jours", $lines[0]['description'] ?? null);
     }
 
     /**

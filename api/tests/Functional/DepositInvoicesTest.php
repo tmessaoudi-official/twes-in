@@ -29,6 +29,8 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
+use App\Texts\Domain\Model\TextOverride;
+use App\Texts\Domain\ValueObject\TextAddress;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -106,6 +108,44 @@ final class DepositInvoicesTest extends ApiTestCase
         $final = $this->invoice($finalId);
         self::assertSame(['1943.972', '-675.000'], [$final['amountDue'], $this->rows($final, 'lines')[2]['net']], 'issued as drafted');
         self::assertSame('325.972', $final['totalTax']);
+    }
+
+    /**
+     * The words a company gave its deposit and deduction lines are the ones its documents carry, and the share and the
+     * day in them are written in the formats it prints with, as the rest of the page is.
+     */
+    public function testTheDepositsLinesAreWordedAndFormattedAsTheCompanyPrints(): void
+    {
+        $this->signedIn(self::WRITER);
+        $this->word('invoice.deposit_share_line', 'Avance de %share% % (devis %number%)');
+        $this->word('invoice.deposit_line', 'Avance, devis %number%');
+        $this->word('invoice.deduction_line', 'Avance reprise, %number% le %date%');
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->company), 'presentation.date-format', SettingLevel::Company, 'ymd', null);
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->company), 'presentation.number-format', SettingLevel::Company, 'comma-dot', null);
+        $quoteId = $this->accepted();
+        $this->getJson($this->quotePath($quoteId));
+        $quoteNumber = $this->stringAt($this->json(), 'number');
+
+        $shared = $this->deposit($quoteId, ['depositPercentage' => '12.5', 'depositAmount' => null]);
+        self::assertSame("Avance de 12.5 % (devis $quoteNumber)", $this->rows($this->invoice($shared), 'lines')[0]['description']);
+        $asked = $this->deposit($quoteId, ['depositPercentage' => null, 'depositAmount' => '100']);
+        self::assertSame("Avance, devis $quoteNumber", $this->rows($this->invoice($asked), 'lines')[0]['description']);
+
+        $this->issue($shared);
+        $this->issue($asked);
+        $deposit = $this->invoice($shared);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseIsSuccessful();
+        $final = $this->invoice($this->stringAt($this->json(), 'invoiceId'));
+        $givenBack = array_filter($this->rows($final, 'lines'), static fn (array $line): bool => $shared === $line['deductsInvoiceId']);
+        self::assertNotSame([], $givenBack);
+        self::assertSame(\sprintf('Avance reprise, %s le %s', $this->stringAt($deposit, 'number'), substr($this->stringAt($deposit, 'issueDate'), 0, 10)), array_values($givenBack)[0]['description']);
+    }
+
+    private function word(string $key, string $value): void
+    {
+        $this->em()->persist(new TextOverride($this->company, new TextAddress('fr', 'pdf', $key), $value, 'shipped', self::heldNow()));
+        $this->em()->flush();
     }
 
     public function testADepositIsGivenBackOnceAndOnlyAsTheAPIBuildsIt(): void
