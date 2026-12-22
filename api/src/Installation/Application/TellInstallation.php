@@ -12,6 +12,7 @@ namespace App\Installation\Application;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\DemoCompanies;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 
@@ -67,6 +68,7 @@ final readonly class TellInstallation
         private CompanyRepository $companies,
         private Notifications $notifications,
         private DemoCompanies $demo,
+        private Transactions $transactions,
     ) {
     }
 
@@ -77,6 +79,9 @@ final readonly class TellInstallation
     }
 
     /**
+     * Everyone or nobody: the script keeps a line that was not taken and tells it again, so a line told to some before
+     * it failed would ring twice for them.
+     *
      * @param list<string> $parameters each `name=value`
      *
      * @return int how many companies and operators were told
@@ -86,6 +91,13 @@ final readonly class TellInstallation
     public function handle(string $kind, array $parameters): int
     {
         $payload = self::payload($kind, $parameters);
+
+        return $this->transactions->run(fn (): int => $this->tell($kind, $payload));
+    }
+
+    /** @param array<string, string> $payload */
+    private function tell(string $kind, array $payload): int
+    {
         if (self::UPDATE_AVAILABLE === $kind) {
             return $this->tellCompanies($kind, $payload);
         }

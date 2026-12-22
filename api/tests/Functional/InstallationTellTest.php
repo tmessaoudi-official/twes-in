@@ -9,11 +9,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Domain\Repository\UserRepository;
 use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKinds;
 use App\Inbox\Application\NotificationReach;
+use App\Installation\Application\TellInstallation;
+use App\Shared\Application\Notification;
+use App\Shared\Application\Notifications;
+use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Company\DemoCompanies;
 use App\Tenancy\Domain\Model\Role;
+use App\Tenancy\Domain\Repository\CompanyRepository;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\ApplicationTester;
@@ -52,6 +59,40 @@ final class InstallationTellTest extends ApiTestCase
             [$second->getId()->toRfc4122(), $other->getId()->toRfc4122()],
         ], array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
         self::assertSame(['version' => 'v2026.10.21.1', 'previous' => 'v2026.10.20.1'], json_decode($this->stringAt($told[0], 'payload'), true));
+    }
+
+    /** The script tells a line again until it is taken: one told to half of the companies would ring twice for them. */
+    public function testALineIsToldToEveryoneOrToNobody(): void
+    {
+        foreach (['Quincaillerie' => 'owner@shop.test', 'Atelier' => 'owner@atelier.test'] as $name => $email) {
+            $this->createUser($email, self::PASSWORD, $this->createCompany($name));
+        }
+        $services = static::getContainer();
+        $bell = $services->get(Notifications::class);
+        $failing = new class($bell) implements Notifications {
+            private int $told = 0;
+
+            public function __construct(private readonly Notifications $bell)
+            {
+            }
+
+            public function publish(Notification $notification): void
+            {
+                if (++$this->told > 1) {
+                    throw new \RuntimeException('The database went away.');
+                }
+                $this->bell->publish($notification);
+            }
+        };
+        $tell = new TellInstallation($services->get(UserRepository::class), $services->get(CompanyRepository::class), $failing, $services->get(DemoCompanies::class), $services->get(Transactions::class));
+
+        try {
+            $tell->handle('installation.security_updated', ['version=v2026.10.21.1', 'previous=v2026.10.20.1']);
+            self::fail('The second company was told.');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM inbox_item'));
     }
 
     public function testWhatWentWrongIsToldToTheOperatorsAndToNoCompany(): void
