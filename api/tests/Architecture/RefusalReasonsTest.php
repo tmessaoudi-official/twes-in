@@ -433,7 +433,6 @@ final class RefusalReasonsTest extends KernelTestCase
     /** The texts the settings screens open before saying a settings refusal, beside the screens' own file. */
     private const string SETTINGS_REFUSALS = 'settings-refusals';
 
-    /** The texts a form's adapter opens when a save comes back refused on its fields (`FORM_REFUSAL_TEXTS`). */
     /**
      * The Factur-X dialog says a refusal by its code under `invoices.factur_x.refused` and each gap under `.gaps`: a
      * reason or gap the contract lists without its words would show the person the key itself.
@@ -484,6 +483,7 @@ final class RefusalReasonsTest extends KernelTestCase
         self::assertSame([], $unworded);
     }
 
+    /** The texts a form's adapter opens when a save comes back refused on its fields (`FORM_REFUSAL_TEXTS`). */
     private const string FORM_REFUSALS = 'form-refusals';
 
     /** @return array<mixed> the screens' texts for a refusal, by reason, with those of the texts parts named over them */

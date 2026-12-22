@@ -318,7 +318,6 @@ final class PasskeySignInTest extends ApiTestCase
         return $this->boolAt($this->section($this->json(), 'mfa'), 'passkeySignIn');
     }
 
-    /** A fresh proof, or none at all: registering a passkey left one behind. */
     /** A proof given now, or the last one let grow older than the API keeps it: signing in again would ask the passkey. */
     private function proofOrForget(bool $proved): void
     {

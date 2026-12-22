@@ -115,8 +115,10 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertSame(Company::STATUS_ACTIVE, $this->companyStatus());
     }
 
-    /** A company the operator suspended or has not yet approved is the operator's to close: its owner meets the same 404 as anywhere in it. */
-    /** Not found whether or not the owner proved who they are: nobody proves it only to be told no. */
+    /**
+     * A company the operator suspended or has not yet approved is the operator's to close: its owner meets the same 404 as anywhere in it.
+     * Not found whether or not the owner proved who they are: nobody proves it only to be told no.
+     */
     #[DataProvider('companiesNotWorking')]
     public function testACompanyNotWorkingIsNotClosedByItsOwner(string $status, bool $proved): void
     {

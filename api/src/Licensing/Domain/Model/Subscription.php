@@ -212,13 +212,13 @@ class Subscription implements CompanyOwned
         $this->holdDays = $terms->holdDays;
     }
 
-    /** Whole days from one instant to a later one, a started day counting as one. */
     /** Whether its owners were already told this end of covered time is near. */
     public function wasToldOfLapse(\DateTimeImmutable $coveredUntil): bool
     {
         return $this->lapseToldFor?->getTimestamp() === $coveredUntil->getTimestamp();
     }
 
+    /** Whole days from one instant to a later one, a started day counting as one. */
     private static function daysBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): int
     {
         return (int) ceil(($to->getTimestamp() - $from->getTimestamp()) / 86400);

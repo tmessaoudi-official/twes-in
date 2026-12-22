@@ -497,7 +497,6 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertSame([['AV-W', '-2.000']], $this->documents(WithholdingSufferedReport::class, '2026-09-01', '2026-09-21', $sahel));
     }
 
-    /** @param class-string<DeclaresReport> $report */
     /**
      * @param class-string<DeclaresReport> $report
      * @param array<string, string>        $options the report's options, as the address chose them

@@ -390,7 +390,6 @@ final class DocumentPreviewTest extends ApiTestCase
         self::assertSame('No such company.', $this->json()['detail']);
     }
 
-    /** What the request's own unit of work holds: a preview leaves nothing to write, not even a changed field. */
     /**
      * A draft credit note of the invoice the body makes, issued first.
      *
@@ -407,6 +406,7 @@ final class DocumentPreviewTest extends ApiTestCase
         return $this->stringAt($this->json(), 'id');
     }
 
+    /** What the request's own unit of work holds: a preview leaves nothing to write, not even a changed field. */
     private function assertNothingPending(): void
     {
         $unitOfWork = static::getContainer()->get(EntityManagerInterface::class)->getUnitOfWork();

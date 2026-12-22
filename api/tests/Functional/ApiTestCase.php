@@ -390,8 +390,9 @@ abstract class ApiTestCase extends WebTestCase
      * once as the import worker would make it, then fetched: the client's answer is the file, or what refused it, as one
      * made inside the request answered; a request refused before anything was queued leaves its own answer. Any other
      * file (a report's) is still made inside its request, and fetched as it is.
+     *
+     * @param array<string, string> $server headers sent with the ask, as the language the file is written in
      */
-    /** @param array<string, string> $server headers sent with the ask, as the language the file is written in */
     protected function exportFile(string $path, array $server = []): void
     {
         if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx|pdf|zip|xml)(\?|$)#', $path)) {
@@ -977,7 +978,6 @@ abstract class ApiTestCase extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
-    /** Proves who is at the screen again, as the step-up dialog does before an export (docs/SPEC.md § 7, audit H-b2). */
     /** A customer switched off since, as its screen's « Désactiver » leaves it, everything else kept. */
     protected function customerSwitchedOff(string $customerId): void
     {
@@ -1013,6 +1013,7 @@ abstract class ApiTestCase extends WebTestCase
         $this->login($email, $password);
     }
 
+    /** Proves who is at the screen again, as the step-up dialog does before an export (docs/SPEC.md § 7, audit H-b2). */
     protected function stepUp(string $password): void
     {
         // An enrolled account gives its code beside the password wherever a second factor is required of it, as an

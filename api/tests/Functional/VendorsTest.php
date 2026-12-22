@@ -131,7 +131,6 @@ final class VendorsTest extends ApiTestCase
         self::assertCount(0, $this->jsonList());
     }
 
-    /** The form's rules and the domain's answer one shape, under the reasons a vendor file is refused with. */
     /**
      * A vendor's phone is read by its own country, kept as E.164, refused with that country's example, and « À vérifier »
      * outside the numbers handed out; a stored value is judged only once it changes.
@@ -185,6 +184,7 @@ final class VendorsTest extends ApiTestCase
         self::assertSame('invalid_email', $this->refusals()[0]['reason'] ?? null);
     }
 
+    /** The form's rules and the domain's answer one shape, under the reasons a vendor file is refused with. */
     public function testARefusalNamesItsFieldAndAReasonTheScreenTranslates(): void
     {
         $this->signedIn(['vendor.read', 'vendor.write']);

@@ -354,10 +354,6 @@ final class InvoiceWorkflowTest extends TestCase
     }
 
     /**
-     * A deposit draft is edited like any other: issued, it is held to what its quote nets less what the quote's issued
-     * deposits charged, and a refusal takes no number. Another deposit still a draft charges nothing yet.
-     */
-    /**
      * What a copy prints the units and taxes as is kept as the invoice is issued, in its own language, for every tax of
      * the company: a charge or a withholding the totals add is named from it as surely as a line's tax.
      */
@@ -381,6 +377,10 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame('معلوم الطابع الجبائي', $invoice->getPrintedNames()?->taxes['TIMBRE'] ?? null);
     }
 
+    /**
+     * A deposit draft is edited like any other: issued, it is held to what its quote nets less what the quote's issued
+     * deposits charged, and a refusal takes no number. Another deposit still a draft charges nothing yet.
+     */
     public function testADepositIsIssuedOnlyWithinWhatItsQuoteLeaves(): void
     {
         $customer = $this->customer('standard', null);

@@ -41,8 +41,11 @@ interface InboxRepository
      */
     public function unreadByCompanyFor(Uuid $recipientId, array $outside = []): array;
 
-    /** The item only when it belongs to that recipient: nobody reads or marks another person's notifications. */
-    /** @param list<Uuid> $outside */
+    /**
+     * The item only when it belongs to that recipient: nobody reads or marks another person's notifications.
+     *
+     * @param list<Uuid> $outside
+     */
     public function ofRecipient(Uuid $recipientId, Uuid $itemId, array $outside = []): ?InboxItem;
 
     /** @param list<Uuid> $outside */

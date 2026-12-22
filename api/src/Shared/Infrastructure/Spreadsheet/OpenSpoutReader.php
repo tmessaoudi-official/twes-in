@@ -243,14 +243,6 @@ final class OpenSpoutReader implements SpreadsheetReader
         }
     }
 
-    /**
-     * What a cell becomes as text. A computed cell is the value its spreadsheet last worked out, which is what the person
-     * saw; one no spreadsheet ever computed has none, and reads blank.
-     *
-     * A float is written by `json_encode` rather than cast: PHP's `precision` of 14 turns 123456789012345.67 into
-     * "1.2345678901235E+14", losing a digit and producing a notation no parser downstream reads, while
-     * `serialize_precision` gives back the shortest text that is still the same number. An int is already exact.
-     */
     /** A number shown as a percentage, read as it showed: 0.05 is « 5% ». */
     private static function percentage(mixed $value): string
     {
@@ -262,6 +254,14 @@ final class OpenSpoutReader implements SpreadsheetReader
         return rtrim(rtrim(number_format($value * 100, 10, '.', ''), '0'), '.').'%';
     }
 
+    /**
+     * What a cell becomes as text. A computed cell is the value its spreadsheet last worked out, which is what the person
+     * saw; one no spreadsheet ever computed has none, and reads blank.
+     *
+     * A float is written by `json_encode` rather than cast: PHP's `precision` of 14 turns 123456789012345.67 into
+     * "1.2345678901235E+14", losing a digit and producing a notation no parser downstream reads, while
+     * `serialize_precision` gives back the shortest text that is still the same number. An int is already exact.
+     */
     private static function text(mixed $value): string
     {
         return match (true) {

@@ -123,13 +123,13 @@ final readonly class QuoteTotals
         ));
     }
 
-    /** Where the quote's VAT is rounded: where it was when sent, else, for a draft, the company's choice today. */
     /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */
     public function prepare(Company $company): void
     {
         $this->points->ofCompany($company);
     }
 
+    /** Where the quote's VAT is rounded: where it was when sent, else, for a draft, the company's choice today. */
     public function pointOf(Quote $quote): RoundingPoint
     {
         return $this->points->ofDocument($quote->getCompany(), $quote->getVatRoundingPoint(), QuoteStatus::Draft === $quote->getStatus());

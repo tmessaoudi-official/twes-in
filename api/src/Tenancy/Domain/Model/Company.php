@@ -209,8 +209,11 @@ class Company
         return $company;
     }
 
-    /** Idempotent: a company that is already active stays active, and its timestamp does not move. */
-    /** @throws CompanyClosedDown nothing but its owner's reopening brings a closed company back */
+    /**
+     * Idempotent: a company that is already active stays active, and its timestamp does not move.
+     *
+     * @throws CompanyClosedDown nothing but its owner's reopening brings a closed company back
+     */
     public function activate(\DateTimeImmutable $now): void
     {
         $this->refuseWhenClosedDown();

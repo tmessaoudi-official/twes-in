@@ -427,7 +427,6 @@ final class ProductMergeTest extends ApiTestCase
         self::assertNull($this->em()->getConnection()->fetchOne('SELECT merged_into_id FROM product WHERE id = ?', [$merged]));
     }
 
-    /** Carrying goods moves what the product kept is worth: a cost, which only whoever reads costs moves. Nothing to carry, nothing asked. */
     /**
      * Goods whose receipt still waits for its cost are worth nothing known yet: carried, they would reach the product
      * kept at a provisional worth the cost entered later could no longer correct, so the cost comes first.
@@ -461,6 +460,7 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(['2.000', '3.000'], [$this->onHand($merged), $this->onHand($kept)]);
     }
 
+    /** Carrying goods moves what the product kept is worth: a cost, which only whoever reads costs moves. Nothing to carry, nothing asked. */
     public function testCarryingGoodsTakesSeeingCosts(): void
     {
         $this->signedIn();

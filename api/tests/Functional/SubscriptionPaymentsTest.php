@@ -307,7 +307,6 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertSame(['whole_number_between', ['min' => 1, 'max' => PaymentDeclarationResource::MAX_PERIODS]], $this->refusalOf('periods'));
     }
 
-    /** A payment's notices carry its currency's decimals, so the bell writes its amount as the screen writes amounts. */
     /**
      * A declaration and its decision are stored before their mails are sent: a mail server out of reach then must not
      * turn either answer into a failure after the change was made. Each mail waits for the worker, which tries again.
@@ -428,6 +427,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         return $to;
     }
 
+    /** A payment's notices carry its currency's decimals, so the bell writes its amount as the screen writes amounts. */
     public function testAPaymentsNoticesCarryTheDecimalsOfItsCurrency(): void
     {
         $company = $this->createCompany('Acme');

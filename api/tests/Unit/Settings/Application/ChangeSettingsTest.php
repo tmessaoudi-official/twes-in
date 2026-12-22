@@ -65,7 +65,6 @@ final class ChangeSettingsTest extends TestCase
         self::assertSame([], $this->audit->entries);
     }
 
-    /** What a person chooses for themselves can matter outside the settings (their language, which their mails read). */
     /**
      * A platform setting moved is said to every person, by kind alone, set or reset, so each open tab reads the session
      * again (the phone policy its fields judge by); a company's or a person's own choice is not.
@@ -147,6 +146,7 @@ final class ChangeSettingsTest extends TestCase
         self::assertSame([], $this->audit->entries);
     }
 
+    /** What a person chooses for themselves can matter outside the settings (their language, which their mails read). */
     public function testAPersonsOwnChoiceIsToldInsideItsTransactionAndASharedOneIsNot(): void
     {
         $this->change->change($this->context, 'presentation.language', SettingLevel::User, 'en', $this->userId);

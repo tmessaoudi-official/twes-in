@@ -67,7 +67,6 @@ final class CategoryRemovalTest extends ApiTestCase
         self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM product_category WHERE id = ?', [$category]));
     }
 
-    /** A delete that went for good would leave nothing to put back: only the records engine deletes a category now. */
     /**
      * A row deleted in the same delete names nothing any more: a category goes with the subcategory chosen beside it,
      * and both come back. A file of categories undone takes them this way too.
@@ -97,6 +96,7 @@ final class CategoryRemovalTest extends ApiTestCase
         self::assertSame($rent, $this->em()->getConnection()->fetchOne('SELECT parent_id FROM expense_category WHERE id = ?', [$office]));
     }
 
+    /** A delete that went for good would leave nothing to put back: only the records engine deletes a category now. */
     public function testTheDeleteThatWentForGoodIsGone(): void
     {
         $this->signedIn(['product.read', 'product.write']);

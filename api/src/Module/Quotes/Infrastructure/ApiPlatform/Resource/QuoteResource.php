@@ -555,8 +555,10 @@ final class QuoteResource
     #[Groups([self::READ])]
     public bool $offersCancel = true;
 
-    /** @param \DateTimeImmutable $today the company's day, which says whether a sent quote has expired */
-    /** @param list<QuoteDeposit> $deposits */
+    /**
+     * @param \DateTimeImmutable $today    the company's day, which says whether a sent quote has expired
+     * @param list<QuoteDeposit> $deposits
+     */
     public static function of(Quote $quote, DocumentTotals $totals, \DateTimeImmutable $today, int $attachmentCount, array $deposits = [], ?QuoteDeliveries $deliveries = null, ?ReceiverRule $receiverRule = null, bool $invoiced = false): self
     {
         $header = $quote->getHeader();

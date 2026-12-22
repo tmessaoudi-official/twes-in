@@ -709,12 +709,6 @@ class StockMovement implements CompanyOwned
         return $this->importRunId;
     }
 
-    /** Which of its document's movements of one product, place and lot it is, from 0. */
-    public function getSourcePart(): int
-    {
-        return $this->sourcePart;
-    }
-
     /** The invoice whose sale this movement takes back; none for any other movement. */
     public function getReversesSourceId(): ?Uuid
     {

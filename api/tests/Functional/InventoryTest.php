@@ -1835,8 +1835,11 @@ final class InventoryTest extends ApiTestCase
         return $id;
     }
 
-    /** A draft note delivering the laptop to the customer; its id. */
-    /** @param list<array<string, mixed>>|null $lines */
+    /**
+     * A draft note delivering the laptop to the customer; its id.
+     *
+     * @param list<array<string, mixed>>|null $lines
+     */
     private function draftNote(string $customerId, string $quantity, ?array $lines = null): string
     {
         $this->postJson($this->path('delivery-notes'), [

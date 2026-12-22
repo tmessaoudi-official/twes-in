@@ -106,10 +106,6 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         return $this->expenses->search($company->getId(), $this->withSubcategories($company, $search), $page);
     }
 
-    /**
-     * Whether the company's screens name a vendor merged away by its own name rather than the vendor kept for it
-     * (`vendors.merged_names_on_screens`); the books keep the vendor recorded either way.
-     */
     /** The first due day not yet late on the company's own day, its days of grace counted (ExpenseSettings). */
     public function lateBefore(Company $company): string
     {
@@ -118,6 +114,10 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         return ExpenseSettings::lateBefore($this->settings, $company, $today);
     }
 
+    /**
+     * Whether the company's screens name a vendor merged away by its own name rather than the vendor kept for it
+     * (`vendors.merged_names_on_screens`); the books keep the vendor recorded either way.
+     */
     public function namesVendorAsRecorded(Company $company): bool
     {
         return VendorNameSettings::RECORDED === $this->settings->value(new SettingContext($company), VendorNameSettings::MERGED_NAMES);
@@ -256,13 +256,12 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     }
 
     /**
+     * Pays a recorded expense. What is withheld from the supplier is the rate said, "0" for none, or — no rate said —
+     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, 2026-09-24 11:40, RPT-09).
+     *
      * @throws ExpenseNotFound
      * @throws ExpenseTransitionRefused
      * @throws InvalidExpense
-     */
-    /**
-     * Pays a recorded expense. What is withheld from the supplier is the rate said, "0" for none, or — no rate said —
-     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, 2026-09-24 11:40, RPT-09).
      */
     public function pay(Company $company, Uuid $id, PaymentMethod $method, \DateTimeImmutable $paidOn, ?Uuid $actorUserId, ?string $withholdingRate = null, ?TejOperationCode $operationCode = null): Expense
     {

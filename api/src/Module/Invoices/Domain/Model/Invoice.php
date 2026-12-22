@@ -719,8 +719,11 @@ class Invoice implements CompanyOwned
         ));
     }
 
-    /** What a line of this draft says, with the quantity given. */
-    /** @param string|null $discountAmount the line's amount discount in place of its own; null keeps its own */
+    /**
+     * What a line of this draft says, with the quantity given.
+     *
+     * @param string|null $discountAmount the line's amount discount in place of its own; null keeps its own
+     */
     private static function detailsOf(InvoiceLine $line, string $quantity, ?string $discountAmount = null): InvoiceLineDetails
     {
         return new InvoiceLineDetails(

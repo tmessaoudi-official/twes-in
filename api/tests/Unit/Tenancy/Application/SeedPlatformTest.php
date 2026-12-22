@@ -106,7 +106,6 @@ final class SeedPlatformTest extends TestCase
         self::assertNotContains('fiscal.write', SeedPlatform::BUILT_IN_ROLES[Role::MEMBER]);
     }
 
-    /** An admin reads what a product costs; a member, who may be at the till in front of a customer, does not. */
     /**
      * The clerk sells and takes the goods delivered: invoices issued and paid, delivery notes and quotes drafted, customers
      * added and revised, products and stock read, goods received against an order; no credit note, no validation, no
@@ -133,6 +132,7 @@ final class SeedPlatformTest extends TestCase
         self::assertSame([], array_values(array_filter($accountant, static fn (string $permission): bool => !str_ends_with($permission, '.read') && 'accounting.export' !== $permission)), 'nothing it holds writes');
     }
 
+    /** An admin reads what a product costs; a member, who may be at the till in front of a customer, does not. */
     public function testOnlyTheAdminReadsCosts(): void
     {
         self::assertContains('product.cost.read', SeedPlatform::BUILT_IN_ROLES[Role::ADMIN]);

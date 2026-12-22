@@ -111,8 +111,8 @@ class ScanPairing implements CompanyOwned
     }
 
     /**
-     * Refuses unless this is the claimed pairing's key and the computer tab is still there: the key before anything
-     * else, since only the phone holding it may hear that the pairing has ended.
+     * Refuses unless this is the claimed pairing's key and the computer tab is still there.
+     * The key before anything else: only the phone holding it may hear that the pairing has ended.
      */
     public function authorise(string $key, \DateTimeImmutable $now): void
     {

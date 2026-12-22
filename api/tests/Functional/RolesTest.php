@@ -469,10 +469,6 @@ final class RolesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'it is not even addressed under this company');
     }
 
-    /**
-     * Gives a fresh account the company's own role, directly. Inviting someone at a custom role is its own change
-     * (the members page still offers three names), so this test does not wait on it to prove the refusal.
-     */
     /** An open invitation of this company naming a role, as sending one would have left behind. */
     private function inviteTo(string $email, string $roleName): void
     {
@@ -491,6 +487,10 @@ final class RolesTest extends ApiTestCase
         $em->flush();
     }
 
+    /**
+     * Gives a fresh account the company's own role, directly. Inviting someone at a custom role is its own change
+     * (the members page still offers three names), so this test does not wait on it to prove the refusal.
+     */
     private function giveRoleTo(string $email, string $roleId): void
     {
         $em = $this->em();

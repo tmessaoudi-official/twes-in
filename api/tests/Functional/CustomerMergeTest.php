@@ -1027,7 +1027,6 @@ final class CustomerMergeTest extends ApiTestCase
         return $id;
     }
 
-    /** An invoice issued today, due forty days ago and unpaid, with a discount and a withholding: in every customer report. */
     /**
      * A report of today read as a file is the day it was asked on, whenever the worker makes it: asked at the close of a
      * day and made after midnight, it is the balance the person saw, the invoice sixty days late and not sixty-one.
@@ -1064,6 +1063,7 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertStringContainsString('from=31', $late[0], 'sixty days late on the day asked, not sixty-one on the day made');
     }
 
+    /** An invoice issued today, due forty days ago and unpaid, with a discount and a withholding: in every customer report. */
     private function anIssuedLateInvoice(string $customer): string
     {
         $id = $this->anInvoice($customer, issued: true);

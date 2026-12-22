@@ -382,8 +382,11 @@ final class RecurringInvoicesTest extends ApiTestCase
         return $this->em()->getConnection()->fetchAllAssociative('SELECT id, schedule_unit, schedule_every, schedule_anchor, schedule_month_day, schedule_ordinal, schedule_weekday, starts_on, next_index, next_on FROM recurring_invoice ORDER BY id');
     }
 
-    /** The recurring invoice's id. */
-    /** @param array<string, int|string> $schedule */
+    /**
+     * The recurring invoice's id.
+     *
+     * @param array<string, int|string> $schedule
+     */
     private function recurring(string $model, array $schedule, string $startsOn, ?string $endsOn = null): string
     {
         $this->postJson($this->path().'/recurring-invoices', ['modelInvoiceId' => $model, ...$schedule, 'startsOn' => $startsOn, 'endsOn' => $endsOn]);

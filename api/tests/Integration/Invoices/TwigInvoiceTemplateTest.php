@@ -157,7 +157,6 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::assertSame(72, $looks);
     }
 
-    /** One partial draws every document's watermark, so no document can print it otherwise than the company set it. */
     /** The demo band lines up with the content: its side margins are the sheet's, read from where the renderer reads them. */
     public function testTheDemoBandKeepsTheSheetsSideMargins(): void
     {
@@ -169,6 +168,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::assertSame('', trim($twig->render('pdf/_demo_band.html.twig', ['demo' => false, 't' => 'pdf', 'locale' => 'fr'])));
     }
 
+    /** One partial draws every document's watermark, so no document can print it otherwise than the company set it. */
     public function testEveryDocumentDrawsItsWatermarkThroughTheOnePartial(): void
     {
         $drawn = 0;
@@ -221,10 +221,6 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::assertStringContainsString('<td>وحدة</td>', $arabic, 'a unit prints its name in the document\'s language');
     }
 
-    /**
-     * « Cancelled » across the page agrees with the document it stamps: an invoice is feminine in French and in Arabic,
-     * where a quote or a delivery note sharing the plain word is not.
-     */
     /** The payment terms' days choose their noun's form: « À 1 jour », « Within 30 days », never both forms. */
     public function testThePaymentTermsCountTheirDaysInTheFormTheCountTakes(): void
     {
@@ -239,6 +235,10 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         }
     }
 
+    /**
+     * « Cancelled » across the page agrees with the document it stamps: an invoice is feminine in French and in Arabic,
+     * where a quote or a delivery note sharing the plain word is not.
+     */
     public function testACancelledInvoiceIsStampedInTheFeminine(): void
     {
         self::bootKernel();

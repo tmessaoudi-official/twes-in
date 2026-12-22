@@ -80,7 +80,6 @@ final class ProductRemovalTest extends ApiTestCase
         self::assertSame(['product.deleted', 'product.restored'], $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_id = ? AND action IN ('product.deleted', 'product.restored') ORDER BY action", [$product]));
     }
 
-    /** A movement, and a price list with no say in the product itself, both make it used: the delete names each. */
     /**
      * The hourly task removing bytes no file row names never takes a deleted product's photos while the delete may be
      * undone: their file rows stay until the delete is final, so the bytes are named, whatever their age.
@@ -109,6 +108,7 @@ final class ProductRemovalTest extends ApiTestCase
         }
     }
 
+    /** A movement, and a price list with no say in the product itself, both make it used: the delete names each. */
     public function testAProductAMovementOrAPriceListNamesIsRefusedAndKept(): void
     {
         $this->signedIn(['product.read', 'product.write', 'product.remove', 'stock.read', 'stock.write', 'stock.remove']);

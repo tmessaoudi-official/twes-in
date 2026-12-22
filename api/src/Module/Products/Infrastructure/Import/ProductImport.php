@@ -630,9 +630,10 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
      * A refused cell is kept among the row's faults and leaves what the product holds, or a stand-in, in its place:
      * the row is stopped before the input is used.
      *
+     * @param list<BarcodeInput> $codes
+     *
      * @throws InvalidProduct
      */
-    /** @param list<BarcodeInput> $codes */
     private function input(Company $company, ImportRecord $record, ?Product $current, RowFaults $faults, array $codes, ?Uuid $vendor, bool $seesCosts, ImportContext $context, RowNotes $notes, SetAside $aside): ProductInput
     {
         $held = $current?->getDetails();
@@ -1023,16 +1024,16 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         return null === $current && null === $record->value('default_tax_codes') && $context->ticked(self::DEFAULT_TAXES);
     }
 
-    /**
-     * A new product the row gives no sale price for, while the person ticked « Importer désactivés les produits sans
-     * prix », unless the row asks it active: that one is refused for its price as before, not switched off unasked.
-     */
     /** Where a price finer than its column holds is rounded and said: the row's notes when the file asks it, else nowhere. */
     private static function roundedInto(ImportContext $context, RowNotes $notes): ?RowNotes
     {
         return self::DECIMALS_ROUND === $context->chosen(self::EXCESS_DECIMALS) ? $notes : null;
     }
 
+    /**
+     * A new product the row gives no sale price for, while the person ticked « Importer désactivés les produits sans
+     * prix », unless the row asks it active: that one is refused for its price as before, not switched off unasked.
+     */
     private function unpriced(ImportRecord $record, ?Product $current, ImportContext $context): bool
     {
         $active = $record->value('active');
