@@ -8,20 +8,41 @@
 #   Makefile  the same commands, or a `cd api|web &&`, are allowed only in an `in-*` target, which runs inside the tools
 #             container
 # A command is read where the shell starts one: after `&&`, `||`, `;`, `|` or a new line, behind make's `@`, `-` and `+`
-# and the variables set for it. What a wrapper is handed (its quoted script, its arguments, on this line or the next)
-# runs in the container and is not one.
+# and the variables set for it, past what only starts another command (sudo, timeout, nice, env, xargs, with their own
+# options), and in the script a host shell is handed (`bash -c "npm ci"`). What docker, make or a wrapper macro is handed
+# (its quoted script, its arguments, on this line or the next) runs in the container and is not one.
 # Usage: host-tools.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 python3 -I - "$root" <<'PY'
-import glob, os, re, sys
+import glob, os, re, shlex, sys
 
 root = sys.argv[1]
 problems = []
 TOOL = re.compile(r'(?:\S*/)?(?:php|composer|npm|npx|node|bin/console)|(?:\S*/)?vendor/bin/\S+')
 ASSIGNMENT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
-LEADING = {'if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', '{', 'env', 'exec', 'command', 'time', 'nohup'}
+LEADING = {'if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', '{'}
+# What starts the command after its own options: the options that take a word of their own, and how many words stand
+# between the options and the command (a duration, a lock's file).
+STARTERS = {
+    'env': ({'-u', '--unset', '-C', '--chdir'}, 0),
+    'exec': ({'-a'}, 0),
+    'command': (set(), 0),
+    'time': ({'-f', '--format', '-o', '--output'}, 0),
+    'nohup': (set(), 0),
+    'setsid': (set(), 0),
+    'sudo': ({'-u', '--user', '-g', '--group', '-h', '--host', '-p', '--prompt', '-C', '--close-from', '-D', '--chdir',
+              '-R', '--chroot', '-T', '--command-timeout', '-r', '--role', '-t', '--type', '-U', '--other-user'}, 0),
+    'nice': ({'-n', '--adjustment'}, 0),
+    'ionice': ({'-c', '--class', '-n', '--classdata'}, 0),
+    'stdbuf': ({'-i', '--input', '-o', '--output', '-e', '--error'}, 0),
+    'timeout': ({'-s', '--signal', '-k', '--kill-after'}, 1),
+    'flock': ({'-w', '--timeout', '-E', '--conflict-exit-code'}, 1),
+    'xargs': ({'-n', '--max-args', '-I', '-L', '--max-lines', '-P', '--max-procs', '-d', '--delimiter', '-a', '--arg-file',
+               '-s', '--max-chars', '-E'}, 0),
+}
+SHELLS = {'sh', 'bash', 'dash'}
 
 
 def commands(text, make):
@@ -96,12 +117,58 @@ def commands(text, make):
     return found
 
 
-def host_tool(words):
-    """Whether a command, its leading words and variables read past, is a tool of the host's."""
+def bare(word):
+    """A word as the shell hands it over, its quotes taken off."""
+    try:
+        return ' '.join(shlex.split(word))
+    except ValueError:  # a quote left open reads as written
+        return word
+
+
+def started(words):
+    """The command that runs once what only starts another is read past, with its own options."""
     rest = list(words)
-    while rest and (rest[0] in LEADING or ASSIGNMENT.match(rest[0])):
+    while rest:
+        name = bare(rest[0]).rsplit('/', 1)[-1]
+        if name in LEADING or ASSIGNMENT.match(rest[0]):
+            rest.pop(0)
+            continue
+        if name not in STARTERS:
+            break
+        taking, between = STARTERS[name]
         rest.pop(0)
-    return bool(rest) and TOOL.fullmatch(rest[0].strip('"\'')) is not None
+        while rest and rest[0].startswith('-'):
+            option = rest.pop(0)
+            if name == 'command' and re.fullmatch(r'-\w*[vV]\w*', option):
+                return []  # it says where a command is, and runs none
+            if option == '--help' or option == '--version':
+                return []
+            if option in taking and rest:
+                rest.pop(0)
+        del rest[:between]
+    return rest
+
+
+def host_tool(words, make):
+    """Whether a command, what only starts it read past, is a tool of the host's, or hands a host shell one that is."""
+    rest = started(words)
+    if not rest:
+        return False
+    name = bare(rest[0])
+    if TOOL.fullmatch(name):
+        return True
+    script = None
+    if name == 'eval':
+        script = ' '.join(bare(word) for word in rest[1:])
+    elif name.rsplit('/', 1)[-1] in SHELLS:
+        given, asked = rest[1:], False
+        while given and re.match(r'[-+]', given[0]):
+            option = given.pop(0)
+            asked |= re.fullmatch(r'-\w*c\w*', option) is not None
+            if re.fullmatch(r'[-+]\w*[oO]', option) and given:
+                given.pop(0)
+        script = bare(given[0]) if asked and given else None
+    return script is not None and any(host_tool(inner, make) for _, inner in commands(script, make))
 
 
 def steps(lines):
@@ -143,7 +210,7 @@ for path in sorted(workflows):
     name, lines = os.path.relpath(path, root), read(path).split('\n')
     named = {n for n, text in enumerate(lines) if re.search(r'setup-php|setup-node|apt-get', text)}
     for start, script in steps(lines):
-        named |= {start + at for at, words in commands(script, make=False) if host_tool(words)}
+        named |= {start + at for at, words in commands(script, make=False) if host_tool(words, make=False)}
     problems += [f'{name}:{n + 1} names a host toolchain step: {lines[n].strip()}' for n in sorted(named)]
 
 if not os.path.isfile(os.path.join(root, 'Makefile')):
@@ -163,7 +230,7 @@ else:
             recipe.append(lines[n])
         n += 1
         script = re.sub(r'^\s*[@+-][@+\s-]*', '', '\n'.join(recipe))
-        named = {at for at, words in commands(script, make=True) if host_tool(words)}
+        named = {at for at, words in commands(script, make=True) if host_tool(words, make=True)}
         if re.match(r'\s*cd\s+(api|web)\s*&&', script):
             named.add(0)
         if named and not target.startswith('in-'):

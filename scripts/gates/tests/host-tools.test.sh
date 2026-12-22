@@ -50,14 +50,18 @@ out=$(run "$d"); check "a host toolchain step in another workflow is named with 
 # Each way a recipe line runs a host tool: named, behind make's own prefixes, a variable set for it, or a first command.
 refused=('vendor/bin/phpstan analyse' '@vendor/bin/phpstan analyse' 'bin/console cache:clear' 'api/bin/console cache:clear'
   '-npm ci' '@-npm ci' 'CI=1 npm ci' 'mkdir -p web && cd web && npm ci' 'test -d web || npx prettier .; echo done'
-  'if [ -d web ]; then npm ci; fi')
+  'if [ -d web ]; then npm ci; fi' 'timeout 600 npm ci' 'timeout -k 5 --signal=TERM 600 npm ci' 'sudo npm ci' 'sudo -u www-data -E npm ci'
+  'nice npm ci' 'nice -n 19 npm ci' 'ionice -c3 nice -19 npm ci' 'env -u CI npm ci' 'env -i A=1 npm ci' 'sudo env CI=1 timeout 9 npm ci' 'time -p npm ci'
+  'find . -name x | xargs -n 1 npx prettier' 'flock -w 5 /tmp/x npm ci' 'bash -c "npm ci"' "sh -c 'cd web && npm ci'" 'bash -euo pipefail -c "npm ci"'
+  '/bin/sh -ec "npm ci"' 'timeout 600 bash -c "npm ci"' 'eval "npm ci"')
 for recipe in "${refused[@]}"; do
   d=$(tree); printf '\nlint:\n\t%s\n' "$recipe" >> "$d/Makefile"
   out=$(run "$d"); check "the recipe « $recipe » in a public target is refused" $? 1 "$out" "target lint, runs a host tool"
 done
 
 # What a wrapper runs in the container is no host tool, whatever its quotes hold or however many lines it spreads over.
-kept=('$(WEB_TOOLS) sh -c "cd web && npm ci && npx ng test"' 'docker run --rm node:26 \\\n\t  npm ci'
+kept=('timeout 600 $(WEB_TOOLS) npm ci' 'sudo docker run --rm node:26 sh -c "npm ci"' 'bash -c "make in-npm npm ci"' 'bash scripts/x.sh npm'
+  'command -v npm' 'bash -c "echo npm; docker run node:26 npm ci"' 'timeout --help npm ci' '$(WEB_TOOLS) sh -c "cd web && npm ci && npx ng test"' 'docker run --rm node:26 \\\n\t  npm ci'
   '@echo "npm ci" # && composer install')
 for recipe in "${kept[@]}"; do
   d=$(tree); printf '\nlint:\n\t%b\n' "$recipe" >> "$d/Makefile"
@@ -75,5 +79,12 @@ d=$(step '      - run: "CI=1 vendor/bin/phpunit"\n')
 out=$(run "$d"); check "vendor/bin in a quoted step is refused" $? 1 "$out" "ci.yml:6"
 d=$(step '      - name: Build with npm\n        run: |\n          docker run --rm node:26 \\\n            npm ci\n          # npm ci would run on the runner\n          make tools CMD="php -v"\n        shell: bash\n')
 out=$(run "$d"); check "a step naming a tool in its title, a container's command, a comment or make's own argument passes" $? 0 "$out" "OK"
+
+# Every file a workflow's steps may live in is read: an action of ours, and either ending a workflow may carry.
+d=$(tree); mkdir -p "$d/.github/actions/x"
+printf 'runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: npm ci\n' > "$d/.github/actions/x/action.yml"
+out=$(run "$d"); check "an action of ours running a host tool is refused by its line" $? 1 "$out" ".github/actions/x/action.yml:5 names a host toolchain step: run: npm ci"
+d=$(tree); printf 'jobs:\n  web:\n    steps:\n      - run: npm ci\n' > "$d/.github/workflows/nightly.yaml"
+out=$(run "$d"); check "a workflow whose name ends in .yaml is read too" $? 1 "$out" ".github/workflows/nightly.yaml:4 names a host toolchain step: - run: npm ci"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
