@@ -20,6 +20,7 @@ use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -29,18 +30,18 @@ use Symfony\Component\Uid\Uuid;
  */
 trait MakesMovedDocuments
 {
-    private function aDeliveryNoteAt(StockLocation $place): Uuid
+    private function aDeliveryNoteAt(StockLocation|Establishment $place): Uuid
     {
-        $establishment = $place->getEstablishment();
+        $establishment = $place instanceof StockLocation ? $place->getEstablishment() : $place;
         $note = DeliveryNote::create($establishment->getCompany(), $establishment, $this->aCustomerOf($establishment->getCompany()), new DeliveryNoteHeader(), [], self::documentsMadeAt());
         static::getContainer()->get(EntityManagerInterface::class)->persist($note);
 
         return $note->getId();
     }
 
-    private function anInvoiceAt(StockLocation $place): Uuid
+    private function anInvoiceAt(StockLocation|Establishment $place): Uuid
     {
-        $establishment = $place->getEstablishment();
+        $establishment = $place instanceof StockLocation ? $place->getEstablishment() : $place;
         $invoice = Invoice::create($establishment->getCompany(), $establishment, $this->aCustomerOf($establishment->getCompany()), new InvoiceHeader(), [], [], self::documentsMadeAt());
         static::getContainer()->get(EntityManagerInterface::class)->persist($invoice);
 

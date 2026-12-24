@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Racer 0 is the import worker running the job `job`, whose file takes the first of `products` last; racer 1 moves the
- * stock of an invoice selling one of each, as the outbox does, having reached the first already: each then holds what
+ * stock of the invoice `invoice` selling one of each, as the outbox does, having reached the first already: each then holds what
  * the other waits on, and the import, which waited first, is the one PostgreSQL stops.
  */
 final class ImportWhileSelling implements RaceStep
@@ -49,7 +49,7 @@ final class ImportWhileSelling implements RaceStep
             $container->get(StockMovementRepository::class)->lockStockOf($products[0], $id('place'));
             Signal::raise($connection, $signal);
             Signal::awaitAnotherBlocked($connection);
-            $container->get(MoveStockForDeliveryNotes::class)->invoiced(Uuid::v7(), $company->getId(), $id('establishment'), $sold);
+            $container->get(MoveStockForDeliveryNotes::class)->invoiced($id('invoice'), $company->getId(), $id('establishment'), $sold);
         });
 
         return null;

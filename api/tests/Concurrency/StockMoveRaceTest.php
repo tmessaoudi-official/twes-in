@@ -15,6 +15,7 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
@@ -23,6 +24,7 @@ use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\CarryMergedStockWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\MoveSaleStockAndLinger;
 use App\Tests\Concurrency\Support\Steps\ReceiveInOppositeOrders;
+use App\Tests\Support\MakesMovedDocuments;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -33,6 +35,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockMoveRaceTest extends SaleRaceTestCase
 {
+    use MakesMovedDocuments;
+
     protected function saleWithoutStock(): string
     {
         return 'allow';
@@ -45,11 +49,13 @@ final class StockMoveRaceTest extends SaleRaceTestCase
 
     public function testOneInvoicesStockMovedTwiceAtOnceLeavesOnce(): void
     {
+        $invoice = $this->savedInvoice();
+
         $outcomes = Race::run(MoveSaleStockAndLinger::class, 2, [
             'company' => $this->company->getId()->toRfc4122(),
             'product' => $this->productId,
             'establishment' => $this->establishment(),
-            'source' => Uuid::v7()->toRfc4122(),
+            'source' => $invoice->toRfc4122(),
             'lingerMs' => 1500,
         ]);
 
@@ -65,7 +71,8 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         $establishment = $this->establishment();
         $product = $this->em()->find(Product::class, Uuid::fromString($this->productId));
         self::assertNotNull($product);
-        $invoice = Uuid::v7();
+        $invoice = $this->savedInvoice();
+        $creditNote = $this->savedInvoice();
         $sold = [new DeliveredQuantity($product->getId(), '2', $product->getUnit()->getId())];
         static::getContainer()->get(MoveStockForDeliveryNotes::class)->invoiced($invoice, $this->company->getId(), Uuid::fromString($establishment), $sold);
         self::assertSame(['3.000'], array_column($this->levels(), 'quantity'), 'the sale moved before the race');
@@ -74,7 +81,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
             'company' => $this->company->getId()->toRfc4122(),
             'product' => $this->productId,
             'establishment' => $establishment,
-            'source' => Uuid::v7()->toRfc4122(),
+            'source' => $creditNote->toRfc4122(),
             'move' => 'return',
             'invoice' => $invoice->toRfc4122(),
             'lingerMs' => 1500,
@@ -92,7 +99,8 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         $establishment = $this->establishment();
         $product = $this->em()->find(Product::class, Uuid::fromString($this->productId));
         self::assertNotNull($product);
-        $note = Uuid::v7();
+        $note = $this->aDeliveryNoteAt($this->anEstablishment());
+        $this->em()->flush();
         $taken = [new DeliveredQuantity($product->getId(), '2', $product->getUnit()->getId())];
         static::getContainer()->get(MoveStockForDeliveryNotes::class)->validated($note, $this->company->getId(), Uuid::fromString($establishment), $taken);
         self::assertSame(['3.000'], array_column($this->levels(), 'quantity'), 'the note moved before the race');
@@ -169,9 +177,23 @@ final class StockMoveRaceTest extends SaleRaceTestCase
 
     private function establishment(): string
     {
+        return $this->anEstablishment()->getId()->toRfc4122();
+    }
+
+    private function anEstablishment(): Establishment
+    {
         $establishments = static::getContainer()->get(EstablishmentRepository::class)->ofCompany($this->company->getId());
         self::assertNotSame([], $establishments);
 
-        return $establishments[0]->getId()->toRfc4122();
+        return $establishments[0];
+    }
+
+    /** The document whose goods the racers move, saved where each of them reads it. */
+    private function savedInvoice(): Uuid
+    {
+        $invoice = $this->anInvoiceAt($this->anEstablishment());
+        $this->em()->flush();
+
+        return $invoice;
     }
 }

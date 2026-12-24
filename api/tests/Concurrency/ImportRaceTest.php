@@ -24,6 +24,7 @@ use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\ImportFileAndLinger;
 use App\Tests\Concurrency\Support\Steps\ImportWhileSelling;
 use App\Tests\Concurrency\Support\Steps\SaveARecordBeingImported;
+use App\Tests\Support\MakesMovedDocuments;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -35,6 +36,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class ImportRaceTest extends SaleRaceTestCase
 {
+    use MakesMovedDocuments;
+
     protected function saleWithoutStock(): string
     {
         return 'allow';
@@ -89,7 +92,10 @@ final class ImportRaceTest extends SaleRaceTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
         $job = $this->stringAt($this->json(), 'id');
 
-        $outcomes = Race::run(ImportWhileSelling::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'job' => $job, 'products' => [$this->productId, $second], 'place' => $place, 'establishment' => $this->establishment()]);
+        $invoice = $this->anInvoiceAt(static::getContainer()->get(EstablishmentRepository::class)->ofCompany($this->company->getId())[0] ?? self::fail('the company has no establishment'));
+        $this->em()->flush();
+
+        $outcomes = Race::run(ImportWhileSelling::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'job' => $job, 'products' => [$this->productId, $second], 'place' => $place, 'establishment' => $this->establishment(), 'invoice' => $invoice->toRfc4122()]);
 
         $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
