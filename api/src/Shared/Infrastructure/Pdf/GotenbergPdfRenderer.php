@@ -10,12 +10,15 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Pdf;
 
 use App\Shared\Application\PdfRenderer;
+use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\PrintedPage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -141,6 +144,10 @@ final readonly class GotenbergPdfRenderer implements PdfRenderer
                 'timeout' => $this->timeoutSeconds,
             ])->getContent();
         } catch (ExceptionInterface $failure) {
+            // No answer in time, no connection, or Gotenberg saying itself that it ran out of its own time.
+            if ($failure instanceof TransportExceptionInterface || $failure instanceof HttpExceptionInterface && 503 === $failure->getResponse()->getStatusCode()) {
+                throw new PdfRendererSilent(\sprintf('Gotenberg did not answer: %s', $failure->getMessage()), 0, $failure);
+            }
             throw new PdfRenderingFailed(\sprintf('Gotenberg did not render the page: %s', $failure->getMessage()), 0, $failure);
         }
     }

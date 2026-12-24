@@ -29,7 +29,9 @@ use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Shared\Application\MissingPdfsStored;
 use App\Shared\Application\PdfRenderer;
+use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Application\RendererPatience;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\SellerSnapshot;
@@ -110,16 +112,24 @@ final readonly class PrintDeliveryNote
      * Stores the PDF of each numbered note of the company that keeps none, at most `$limit` of them, the oldest first:
      * one whose PDF could not be stored when it was issued, which its first download would otherwise be the only one to
      * store. A note that cannot be stored (the renderer or the storage refusing it) is named by its number and passed
-     * over, so it never holds back the ones after it; the next pass tries it again.
+     * over, so it never holds back the ones after it; the next pass tries it again. A renderer that stopped answering ends
+     * the pass once the patience it is given is over, which one pass shares over its companies.
      */
-    public function storeMissing(Uuid $companyId, int $limit): MissingPdfsStored
+    public function storeMissing(Uuid $companyId, int $limit, RendererPatience $patience = new RendererPatience()): MissingPdfsStored
     {
         $stored = 0;
         $failed = [];
         foreach ($this->notes->numberedWithoutPdf($companyId, $limit) as ['id' => $id, 'number' => $number]) {
+            if ($patience->isOver()) {
+                break;
+            }
             try {
                 $this->storeIssued($companyId, $id);
                 ++$stored;
+                $patience->answered();
+            } catch (PdfRendererSilent $failure) {
+                $failed[$number] = $failure->getMessage();
+                $patience->unanswered();
             } catch (\Exception $failure) {
                 $failed[$number] = $failure->getMessage();
             }

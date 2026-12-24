@@ -96,6 +96,7 @@ InvoiceExport::BATCH kept a file's rows read at once
 InvoicePaymentEntries::BATCH kept a file's rows read at once
 InvoiceSalesDocuments::BATCH kept a file's rows read at once
 ProductsListed::BATCH kept a file's rows read at once
+RendererPatience::UNANSWERED_IN_A_ROW kept how many pages a silent renderer is sent before a pass gives it up
 StockLevelExport::BATCH kept a file's rows read at once
 StockMovementExport::BATCH kept a file's rows read at once
 VendorExport::BATCH kept a file's rows read at once

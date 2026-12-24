@@ -294,8 +294,9 @@ parameters:
     # Checked when the container is built (RecordUndoBounds): PT1H to P30D.
     app.records.undoable_for: 'PT24H'
     # How many issued documents of one company, at most, each quarter-hourly pass stores the PDF of when it could not be
-    # stored at issue: enough to catch up after a renderer outage, few enough that a pass ends well inside its quarter. Checked when the
-    # container is built (PdfCatchUpBounds): 1 to 500.
+    # stored at issue: enough to catch up after a renderer outage, few enough that a pass ends well inside its quarter (a
+    # renderer that stopped answering ends it sooner, RendererPatience). Checked when the container is built
+    # (PdfCatchUpBounds): 1 to 500.
     app.documents.pdf_catch_up_batch: 50
     # How many hours at most an operator lets a company's series take a day before their last number's, after its
     # computer's clock ran ahead (app:numbering:allow-earlier-days): long enough to issue the day's documents again.

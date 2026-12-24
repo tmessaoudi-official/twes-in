@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure;
 
+use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\PrintedPage;
@@ -176,5 +177,28 @@ final class GotenbergPdfRendererTest extends TestCase
         }
 
         self::assertSame(['refused', 'unreachable', 'not a pdf'], $failed);
+    }
+
+    /** What the renderer refuses is the page's; what it never answers is its own, and says nothing of the page. */
+    public function testARendererThatDoesNotAnswerIsToldFromAPageItRefuses(): void
+    {
+        $silent = [];
+        foreach ([
+            'unreachable' => new MockResponse('', ['error' => 'Connection refused']),
+            'timed out' => new MockResponse(['']),
+            'gave its own page up' => new MockResponse('Service Unavailable', ['http_code' => 503]),
+            'refused' => new MockResponse('Bad Request', ['http_code' => 400]),
+            'broke on the page' => new MockResponse('Internal Server Error', ['http_code' => 500]),
+            'not a pdf' => new MockResponse('<html>oops</html>', ['http_code' => 200]),
+        ] as $case => $response) {
+            try {
+                new GotenbergPdfRenderer(new MockHttpClient($response), self::URL)->render('<p>x</p>');
+                self::fail("$case rendered");
+            } catch (PdfRenderingFailed $failure) {
+                $silent[$case] = $failure instanceof PdfRendererSilent;
+            }
+        }
+
+        self::assertSame(['unreachable' => true, 'timed out' => true, 'gave its own page up' => true, 'refused' => false, 'broke on the page' => false, 'not a pdf' => false], $silent);
     }
 }

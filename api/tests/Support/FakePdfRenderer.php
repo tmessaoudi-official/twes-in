@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Shared\Application\PdfRenderer;
+use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 
 /**
@@ -24,8 +25,18 @@ final class FakePdfRenderer implements PdfRenderer
 
     public bool $failing = false;
 
+    /** A renderer that takes the page and never answers. */
+    public bool $silent = false;
+
+    /** How many pages it was asked for, rendered or not. */
+    public int $asked = 0;
+
     public function render(string $html): string
     {
+        ++$this->asked;
+        if ($this->silent) {
+            throw new PdfRendererSilent('The fake renderer does not answer.');
+        }
         if ($this->failing) {
             throw new PdfRenderingFailed('The fake renderer is failing.');
         }

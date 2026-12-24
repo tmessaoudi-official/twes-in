@@ -12,6 +12,7 @@ namespace App\Module\DeliveryNotes\Infrastructure\Scheduler;
 use App\Module\DeliveryNotes\Application\PrintDeliveryNote;
 use App\Module\DeliveryNotes\Infrastructure\Module\DeliveryNotesModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Application\RendererPatience;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -38,12 +39,13 @@ final readonly class StoreMissingDeliveryNotePdfsEveryQuarterHour
 
     public function __invoke(): void
     {
+        $patience = new RendererPatience();
         foreach ($this->companies->all() as $company) {
             if (!$company->isActive() || !$this->modules->isEnabled($company->getId(), DeliveryNotesModule::KEY)) {
                 continue;
             }
             try {
-                $pass = $this->print->storeMissing($company->getId(), $this->batch);
+                $pass = $this->print->storeMissing($company->getId(), $this->batch, $patience);
                 foreach ($pass->failed as $number => $reason) {
                     $this->logger->warning('The PDF of delivery note {number} at {company} was not stored; the next pass tries again: {reason}', ['number' => $number, 'company' => $company->getId()->toRfc4122(), 'reason' => $reason]);
                 }
@@ -52,6 +54,11 @@ final readonly class StoreMissingDeliveryNotePdfsEveryQuarterHour
                 }
             } catch (\Throwable $failure) {
                 $this->logger->warning('The delivery note PDFs of {company} still to store were not stored; the next pass tries again: {reason}', ['company' => $company->getId()->toRfc4122(), 'reason' => $failure->getMessage()]);
+            }
+            if ($patience->isOver()) {
+                $this->logger->warning('The PDF renderer stopped answering: the delivery note PDFs still to store wait for the next pass, for every company.');
+
+                return;
             }
         }
     }

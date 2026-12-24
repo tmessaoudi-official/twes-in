@@ -18,6 +18,7 @@ use App\Fiscal\Domain\Model\Unit;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\Customers\Infrastructure\Module\CustomersModule;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\DeliveryNotePage;
 use App\Module\DeliveryNotes\Application\DeliveryNoteSettings;
@@ -28,6 +29,11 @@ use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteHeader;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNotePrint;
+use App\Module\DeliveryNotes\Infrastructure\Module\DeliveryNotesModule;
+use App\Module\DeliveryNotes\Infrastructure\Scheduler\StoreMissingDeliveryNotePdfsEveryQuarterHour;
+use App\Module\Products\Infrastructure\Module\ProductsModule;
+use App\ModuleRegistry\Application\ModuleCatalog;
+use App\ModuleRegistry\Application\ModuleStates;
 use App\Settings\Application\BusinessDefaultSettings;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\PresentationSettings;
@@ -44,9 +50,11 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakePdfRenderer;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryDeliveryNotes;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryFileStorage;
+use App\Tests\Support\InMemoryModuleStates;
 use App\Tests\Support\InMemoryNumberingSeries;
 use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryStoredFiles;
@@ -58,6 +66,7 @@ use App\Tests\Support\RecordingDeliveryNoteTemplate;
 use App\Tests\Support\RecordingDomainEvents;
 use App\Tests\Support\ShippedFiscalPresets;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
 
@@ -177,6 +186,55 @@ final class PrintDeliveryNoteTest extends TestCase
         self::assertCount(1, $this->records->files);
         self::assertSame($this->records->files[0], $note->getPdfFile());
         self::assertSame($this->storage->contents[$this->records->files[0]->getStorageKey()], $printed->contents);
+    }
+
+    /**
+     * Each page sent to a renderer that never answers holds the one worker for as long as it is waited for, the mails
+     * with it: after a few in a row the pass ends, for the companies still to come too.
+     */
+    public function testAPassEndsOnceTheRendererStoppedAnsweringWhateverIsLeftToStore(): void
+    {
+        for ($count = 0; $count < 5; ++$count) {
+            $this->validated();
+        }
+        $this->renderer->silent = true;
+
+        $this->pass($this->company)();
+        self::assertSame(3, $this->renderer->asked, 'a few unanswered in a row are enough');
+
+        $this->renderer->silent = false;
+        $this->pass($this->company)();
+        self::assertCount(5, $this->records->files, 'the next pass stores them all once it answers');
+    }
+
+    public function testARendererThatStoppedAnsweringIsNotAskedAgainForTheNextCompany(): void
+    {
+        for ($count = 0; $count < 2; ++$count) {
+            $this->validated();
+        }
+        $this->renderer->silent = true;
+
+        $this->pass($this->company, $this->company)();
+
+        self::assertSame(3, $this->renderer->asked, 'two for the first company, one for the second');
+    }
+
+    /** A page the renderer refuses says nothing of the others: they are all tried. */
+    public function testAPassGoesPastEveryPageTheRendererRefuses(): void
+    {
+        for ($count = 0; $count < 5; ++$count) {
+            $this->validated();
+        }
+        $this->renderer->failing = true;
+
+        $this->pass($this->company)();
+
+        self::assertSame(5, $this->renderer->asked);
+    }
+
+    private function pass(Company ...$companies): StoreMissingDeliveryNotePdfsEveryQuarterHour
+    {
+        return new StoreMissingDeliveryNotePdfsEveryQuarterHour(InMemoryCompanies::holding(...$companies), new ModuleStates(new ModuleCatalog([new CustomersModule(), new ProductsModule(), new DeliveryNotesModule()]), new InMemoryModuleStates()), $this->print, new NullLogger(), 50);
     }
 
     public function testTheCustomersSettingsChooseWhetherPricesShowAndTheLanguage(): void
