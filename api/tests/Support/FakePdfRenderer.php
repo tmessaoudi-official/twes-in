@@ -28,13 +28,16 @@ final class FakePdfRenderer implements PdfRenderer
     /** A renderer that takes the page and never answers. */
     public bool $silent = false;
 
+    /** What a page holds that hangs the renderer by itself, every other page being rendered. */
+    public ?string $hangsOn = null;
+
     /** How many pages it was asked for, rendered or not. */
     public int $asked = 0;
 
     public function render(string $html): string
     {
         ++$this->asked;
-        if ($this->silent) {
+        if ($this->silent || null !== $this->hangsOn && str_contains($html, $this->hangsOn)) {
             throw new PdfRendererSilent('The fake renderer does not answer.');
         }
         if ($this->failing) {

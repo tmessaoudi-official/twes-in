@@ -201,7 +201,7 @@ final class PrintDeliveryNoteTest extends TestCase
         $this->renderer->silent = true;
 
         $this->pass($this->company)();
-        self::assertSame(3, $this->renderer->asked, 'a few unanswered in a row are enough');
+        self::assertSame(3 + 1, $this->renderer->asked, 'a few unanswered in a row are enough, a blank page among them');
 
         $this->renderer->silent = false;
         $this->pass($this->company)();
@@ -217,7 +217,7 @@ final class PrintDeliveryNoteTest extends TestCase
 
         $this->pass($this->company, $this->company)();
 
-        self::assertSame(3, $this->renderer->asked, 'two for the first company, one for the second');
+        self::assertSame(3 + 1, $this->renderer->asked, 'two for the first company, one for the second, then a blank page');
     }
 
     /** A page the renderer refuses says nothing of the others: they are all tried. */
@@ -231,6 +231,34 @@ final class PrintDeliveryNoteTest extends TestCase
         $this->pass($this->company)();
 
         self::assertSame(5, $this->renderer->asked);
+    }
+
+    /** Pages that hang the renderer by themselves, the oldest ones: every pass would meet them first and stop there. */
+    public function testPagesThatHangTheRendererDoNotHoldBackTheOnesAfterThem(): void
+    {
+        for ($count = 0; $count < 4; ++$count) {
+            $this->validated(number: 'HANGS-'.$count);
+        }
+        $this->validated();
+        $this->validated();
+        $this->renderer->hangsOn = 'HANGS';
+
+        $this->pass($this->company)();
+
+        self::assertCount(2, $this->records->files);
+    }
+
+    /** Each is waited for all the same, so a pass gives up on them in the end, the renderer answering or not. */
+    public function testAPassEndsAfterADozenPagesThatHangTheRenderer(): void
+    {
+        for ($count = 0; $count < 15; ++$count) {
+            $this->validated(number: 'HANGS-'.$count);
+        }
+        $this->renderer->hangsOn = 'HANGS';
+
+        $this->pass($this->company)();
+
+        self::assertSame(12 + 3, $this->renderer->asked, 'twelve documents, and a blank page after every third');
     }
 
     private function pass(Company ...$companies): StoreMissingDeliveryNotePdfsEveryQuarterHour
@@ -384,10 +412,10 @@ final class PrintDeliveryNoteTest extends TestCase
         return $note;
     }
 
-    private function validated(DeliveryNotePrint $print = new DeliveryNotePrint('fr', true, true, new PrintSettings('', 'auto', 'auto'))): DeliveryNote
+    private function validated(DeliveryNotePrint $print = new DeliveryNotePrint('fr', true, true, new PrintSettings('', 'auto', 'auto')), string $number = 'BL-2026-00001'): DeliveryNote
     {
         $note = $this->draft();
-        $note->validate('BL-2026-00001', new \DateTimeImmutable('2026-09-15'), $print, $this->names->now($this->company, $print->language, array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines())), $this->clock->now());
+        $note->validate($number, new \DateTimeImmutable('2026-09-15'), $print, $this->names->now($this->company, $print->language, array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines())), $this->clock->now());
         $note->releaseEvents();
 
         return $note;

@@ -129,7 +129,7 @@ final readonly class PrintDeliveryNote
                 $patience->answered();
             } catch (PdfRendererSilent $failure) {
                 $failed[$number] = $failure->getMessage();
-                $patience->unanswered();
+                $patience->unanswered($this->renderer);
             } catch (\Exception $failure) {
                 $failed[$number] = $failure->getMessage();
             }

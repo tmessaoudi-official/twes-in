@@ -300,7 +300,7 @@ final class PrintInvoiceTest extends TestCase
         $this->renderer->silent = true;
 
         $this->pass($this->company)();
-        self::assertSame(3, $this->renderer->asked, 'a few unanswered in a row are enough');
+        self::assertSame(3 + 1, $this->renderer->asked, 'a few unanswered in a row are enough, a blank page among them');
 
         $this->renderer->silent = false;
         $this->pass($this->company)();
@@ -316,7 +316,7 @@ final class PrintInvoiceTest extends TestCase
 
         $this->pass($this->company, $this->company)();
 
-        self::assertSame(3, $this->renderer->asked, 'two for the first company, one for the second');
+        self::assertSame(3 + 1, $this->renderer->asked, 'two for the first company, one for the second, then a blank page');
     }
 
     /** A page the renderer refuses says nothing of the others: they are all tried. */
@@ -330,6 +330,34 @@ final class PrintInvoiceTest extends TestCase
         $this->pass($this->company)();
 
         self::assertSame(5, $this->renderer->asked);
+    }
+
+    /** Pages that hang the renderer by themselves, the oldest ones: every pass would meet them first and stop there. */
+    public function testPagesThatHangTheRendererDoNotHoldBackTheOnesAfterThem(): void
+    {
+        for ($count = 0; $count < 4; ++$count) {
+            $this->issued($this->customer('standard', null), number: 'HANGS-'.$count);
+        }
+        $this->issued($this->customer('standard', null));
+        $this->issued($this->customer('standard', null));
+        $this->renderer->hangsOn = 'HANGS';
+
+        $this->pass($this->company)();
+
+        self::assertCount(2, $this->records->files);
+    }
+
+    /** Each is waited for all the same, so a pass gives up on them in the end, the renderer answering or not. */
+    public function testAPassEndsAfterADozenPagesThatHangTheRenderer(): void
+    {
+        for ($count = 0; $count < 15; ++$count) {
+            $this->issued($this->customer('standard', null), number: 'HANGS-'.$count);
+        }
+        $this->renderer->hangsOn = 'HANGS';
+
+        $this->pass($this->company)();
+
+        self::assertSame(12 + 3, $this->renderer->asked, 'twelve documents, and a blank page after every third');
     }
 
     private function pass(Company ...$companies): StoreMissingInvoicePdfsEveryQuarterHour
@@ -624,11 +652,11 @@ final class PrintInvoiceTest extends TestCase
         return $invoice;
     }
 
-    private function issued(Customer $customer, PrintSettings $print = new PrintSettings('', 'auto', 'auto'), ?string $discountRate = null): Invoice
+    private function issued(Customer $customer, PrintSettings $print = new PrintSettings('', 'auto', 'auto'), ?string $discountRate = null, string $number = 'FAC-2026-00001'): Invoice
     {
         $invoice = $this->draft($customer, $discountRate);
         $invoice->issue(
-            new InvoiceIssue('FAC-2026-00001', new \DateTimeImmutable('2026-09-15'), 30, 'en', $customer->getTaxRegime()->getMentionKey() ? [$customer->getTaxRegime()->getMentionKey()] : [], null, 'Merci', null, $print, $this->keptNames($invoice, 'en')),
+            new InvoiceIssue($number, new \DateTimeImmutable('2026-09-15'), 30, 'en', $customer->getTaxRegime()->getMentionKey() ? [$customer->getTaxRegime()->getMentionKey()] : [], null, 'Merci', null, $print, $this->keptNames($invoice, 'en')),
             fn (Invoice $issuing) => $this->totals->issued($issuing),
             $this->clock->now(),
         );
