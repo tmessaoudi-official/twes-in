@@ -290,6 +290,47 @@ final class ProductMergeTest extends ApiTestCase
     }
 
     /**
+     * Two products each usually kept somewhere merge into one with one main place in the establishment, the kept
+     * product's, the others after it in their own order; undone, each is kept where it was.
+     */
+    public function testUsualPlacesJoinUnderTheKeptProductsMainOneAndComeApartAgain(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        $this->keptAt($merged, ['R2', 'R3']);
+        $this->keptAt($other, ['R4', 'R1', 'R2']);
+        $this->keptAt($kept, ['R1']);
+
+        $merge = $this->merged($kept, [$merged, $other]);
+
+        self::assertSame(['R1' => true, 'R2' => false, 'R3' => false, 'R4' => false], $this->placesOf($kept));
+
+        $this->undone($merge);
+        self::assertSame(['R1' => true], $this->placesOf($kept));
+        self::assertSame(['R2' => true, 'R3' => false], $this->placesOf($merged));
+        self::assertSame(['R4' => true, 'R1' => false, 'R2' => false], $this->placesOf($other));
+    }
+
+    /** Where the product kept has no usual place, the first merged away product's main one is its main one. */
+    public function testTheFirstMergedProductsMainPlaceServesAProductKeptWithNone(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        $this->keptAt($other, ['R1']);
+        $this->keptAt($merged, ['R2']);
+
+        $merge = $this->merged($kept, [$merged, $other]);
+        self::assertSame(['R2' => true, 'R1' => false], $this->placesOf($kept));
+
+        // A place given to the product kept since stays its own, and is its main one once the others have gone back.
+        $this->keptAt($kept, ['R2', 'R3', 'R1']);
+        $this->undone($merge);
+        self::assertSame(['R3' => true], array_filter($this->placesOf($kept)));
+        self::assertSame(['R2' => true], array_filter($this->placesOf($merged)));
+        self::assertSame(['R1' => true], array_filter($this->placesOf($other)));
+    }
+
+    /**
      * A page open since before the merge still writes on the product merged away, whose gallery and settings are the
      * product kept's now: refused as changed since, so it is read again, never left where no screen shows it.
      */
@@ -1364,6 +1405,39 @@ final class ProductMergeTest extends ApiTestCase
         self::assertTrue(null === $lot['expires_on'] || \is_string($lot['expires_on']));
 
         return [$lot['held'], $lot['expires_on']];
+    }
+
+    /** @param list<string> $codes the places the product is kept at in the company's establishment, the main one first */
+    private function keptAt(string $product, array $codes): void
+    {
+        $connection = $this->em()->getConnection();
+        $establishment = $connection->fetchOne('SELECT id::text FROM establishment WHERE company_id = ?', [$this->companyId()]);
+        self::assertIsString($establishment);
+        $ids = [];
+        foreach ($codes as $code) {
+            $id = $connection->fetchOne('SELECT id::text FROM stock_location WHERE company_id = ? AND code = ?', [$this->companyId(), $code]);
+            if (false === $id) {
+                $this->postJson($this->path('stock-locations'), ['establishmentId' => $establishment, 'parentId' => null, 'kind' => 'zone', 'code' => $code, 'name' => $code]);
+                self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+                $id = $this->stringAt($this->json(), 'id');
+            }
+            $ids[] = $id;
+        }
+        $this->sendJson('PUT', $this->path("products/$product/home-locations/$establishment"), ['locationIds' => $ids, 'version' => $this->versionOf('product', $product)]);
+        self::assertResponseIsSuccessful();
+    }
+
+    /** @return array<string, bool> the codes of the places the product is kept at, in order, and whether each is the main one */
+    private function placesOf(string $product): array
+    {
+        $this->getJson($this->path("products/$product/home-locations"));
+        self::assertResponseIsSuccessful();
+        $places = [];
+        foreach ($this->jsonList() as $home) {
+            $places[$this->stringAt($home, 'locationCode')] = true === ($home['main'] ?? null);
+        }
+
+        return $places;
     }
 
     private function aPhoto(string $product): string

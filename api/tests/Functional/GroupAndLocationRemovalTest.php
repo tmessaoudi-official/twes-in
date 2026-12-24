@@ -115,6 +115,44 @@ final class GroupAndLocationRemovalTest extends ApiTestCase
         self::assertSame($before, $this->locationRows($rack));
     }
 
+    /**
+     * The next place of a product takes the main role of one deleted, so a file's goods and the pickers still have one;
+     * put back, the place finds its rank again, among what the product was given since too, but takes no main role a person
+     * gave since.
+     */
+    public function testTheNextPlaceIsTheMainOneOnceTheMainOneIsDeletedUntilItComesBack(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove']);
+        [$r1, $r2, $r3, $r4] = [$this->aLocation('R1', 'Rayon 1'), $this->aLocation('R2', 'Rayon 2'), $this->aLocation('R3', 'Rayon 3'), $this->aLocation('R4', 'Rayon 4')];
+        [$product, $beside] = [$this->aProduct('CLE-12'), $this->aProduct('CLE-13')];
+        $this->keptAt($product, [$r1, $r2, $r3]);
+        $this->keptAt($beside, [$r3, $r1]);
+
+        $first = $this->removed('stock_location', $r1);
+        self::assertSame([['R2', 0, true], ['R3', 1, false]], $this->placesOf($product));
+        self::assertSame([['R3', 0, true]], $this->placesOf($beside));
+
+        $this->postJson($this->path("record-removals/$first/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([['R1', 0, true], ['R2', 1, false], ['R3', 2, false]], $this->placesOf($product));
+        self::assertSame([['R3', 0, true], ['R1', 1, false]], $this->placesOf($beside));
+
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$r1, $r2]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $both = $this->stringAt($this->json(), 'id');
+        self::assertSame([['R3', 0, true]], $this->placesOf($product));
+        $this->keptAt($product, [$r3, $r4]);
+        $this->postJson($this->path("record-removals/$both/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([['R1', 0, true], ['R2', 1, false], ['R3', 2, false], ['R4', 3, false]], $this->placesOf($product));
+
+        $again = $this->removed('stock_location', $r1);
+        $this->keptAt($product, [$r4, $r2]);
+        $this->postJson($this->path("record-removals/$again/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([['R4', 0, true], ['R1', 1, false], ['R2', 2, false]], $this->placesOf($product), 'a place made the main one since stays so');
+    }
+
     public function testALocationHoldingAPlaceOrMovedThroughIsRefusedAndTheDefaultOneIsNeverDeleted(): void
     {
         $this->signedIn(['stock.read', 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove']);
@@ -229,6 +267,22 @@ final class GroupAndLocationRemovalTest extends ApiTestCase
         $this->em()->flush();
 
         return $product->getId()->toRfc4122();
+    }
+
+    /** @param list<string> $locations the main one first */
+    private function keptAt(string $product, array $locations): void
+    {
+        $this->sendJson('PUT', $this->path("products/$product/home-locations/{$this->establishmentId}"), ['locationIds' => $locations, 'version' => $this->storedVersion('product', $product)]);
+        self::assertResponseIsSuccessful();
+    }
+
+    /** @return list<array{mixed, mixed, mixed}> each place the product is kept at, in order: its code, its rank, whether it is the main one */
+    private function placesOf(string $product): array
+    {
+        $this->getJson($this->path("products/$product/home-locations"));
+        self::assertResponseIsSuccessful();
+
+        return array_map(static fn (array $home): array => [$home['locationCode'] ?? null, $home['position'] ?? null, $home['main'] ?? null], $this->jsonList());
     }
 
     private function removed(string $subject, string $id): string
