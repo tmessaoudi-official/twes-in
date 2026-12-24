@@ -1232,7 +1232,8 @@ describe('ImportPage', () => {
         kind: 'corrigeable',
         title: 'import.confirm_changes.title',
         message: 'import.confirm_changes.message',
-        messageParams: { records: '2', fields: 'name (2), email (1)' },
+        // How long what it replaces can be put back is the operator's (app.records.undoable_for).
+        messageParams: { records: '2', fields: 'name (2), email (1)', duration: '24 heures' },
         confirmLabel: 'import.confirm_changes.store',
         keepLabel: 'import.confirm_changes.keep',
       },
@@ -1522,6 +1523,29 @@ describe('ImportPage', () => {
       expect(facade.undo).toHaveBeenCalledWith('c1', 'r1');
     });
 
+    it('is no longer offered on the report of an import taken back since, which says when it was', async () => {
+      report.set({ ...CLEAN, committed: true, run: 'r1' });
+      recent.set([{ ...RUN, undoneAt: '2026-10-20T11:00' }]);
+      await settle();
+
+      expect(q('import-undo')).toBeNull();
+      expect(q('import-report-undone')?.textContent?.trim()).toBe(
+        'Annulé le 9 oct. 2026 (2026-10-20T11:00)',
+      );
+    });
+
+    it('is no longer offered on the report once the time to undo it is over', async () => {
+      report.set({ ...CLEAN, committed: true, run: 'r1' });
+      recent.set([RUN]);
+      await settle();
+      expect(q('import-undo')).not.toBeNull();
+
+      recent.set([{ ...RUN, undoableUntil: '2026-10-21T10:00' }]);
+      await settle();
+      expect(q('import-undo')).toBeNull();
+      expect(q('import-report-undone')).toBeNull();
+    });
+
     it('is not offered on a preview', async () => {
       report.set(CLEAN);
       await settle();
@@ -1664,6 +1688,48 @@ describe('ImportPage', () => {
   });
 
   describe('a file sent to the worker', () => {
+    // An option touched while the file is on its way dropped the wait with its outcome, though the file was stored.
+    it('holds every choice made for the file while it is on its way, as the file itself', async () => {
+      guide.set({ ...GUIDE, lastPairing: [{ heading: 'Réf', column: 'reference' }] });
+      await settle();
+      chooseFile();
+      await settle();
+      const held = (): Record<string, boolean> =>
+        Object.fromEntries(
+          Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+              '[data-testid="import-mode"], [data-testid="import-encoding"], [data-testid="import-decimal-mark"],' +
+                ' [data-testid="import-day-order"], [data-testid^="import-switch-"][data-testid$="recount"],' +
+                ' [data-testid="import-switch-unreachable_gross"], [data-testid="import-pairing-0"]',
+            ),
+            (group) => {
+              const controls = Array.from(
+                group.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button'),
+              );
+              const all = group instanceof HTMLButtonElement ? [group, ...controls] : controls;
+              return [
+                group.dataset['testid'],
+                all.length > 0 && all.every((each) => each.disabled),
+              ];
+            },
+          ),
+        );
+      const groups = [
+        'import-mode',
+        'import-encoding',
+        'import-decimal-mark',
+        'import-day-order',
+        'import-switch-recount',
+        'import-switch-unreachable_gross',
+        'import-pairing-0',
+      ];
+      expect(held()).toEqual(Object.fromEntries(groups.map((group) => [group, false])));
+
+      busy.set(true);
+      await settle();
+      expect(held()).toEqual(Object.fromEntries(groups.map((group) => [group, true])));
+    });
+
     it('follows the job the address names once it opens', async () => {
       // two-pages: the address is read as the page opens, so the page is opened again with it.
       fixture.destroy();

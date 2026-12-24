@@ -227,7 +227,7 @@
     "after": "Après",
     "confirm_changes": {
       "title": "Modifier des fiches existantes ?",
-      "message": "{{records}} {records, plural, one {fiche change} other {fiches changent}} : {{fields}}. Les valeurs remplacées ne sont gardées nulle part.",
+      "message": "{{records}} {records, plural, one {fiche change} other {fiches changent}} : {{fields}}. « Annuler cet import » remet les valeurs remplacées pendant {{duration}}, sauf celles qui ont changé depuis.",
       "store": "Importer",
       "keep": "Ne rien importer"
     },

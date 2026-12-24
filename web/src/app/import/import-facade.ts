@@ -295,6 +295,8 @@ export class ImportFacade {
           this.refusalSignal.set(null);
           // answer-order: checked just above.
           this.undoneSignal.set(undone);
+          // Its job goes on saying the import was stored: a reload following it would show it as standing.
+          this.jobIdSignal.set(null);
           this.state.clearError();
         }
         const removal = undone.removal;

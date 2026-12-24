@@ -227,7 +227,7 @@
     "after": "After",
     "confirm_changes": {
       "title": "Change existing records?",
-      "message": "{{records}} {records, plural, one {record changes} other {records change}}: {{fields}}. The values replaced are kept nowhere.",
+      "message": "{{records}} {records, plural, one {record changes} other {records change}}: {{fields}}. “Undo this import” puts the replaced values back for {{duration}}, except those changed since.",
       "store": "Import",
       "keep": "Import nothing"
     },

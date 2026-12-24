@@ -638,6 +638,17 @@ describe('ImportFacade', () => {
       expect(offeredNext()).toBeNull();
     });
 
+    it('lets go of the job of the import it took back, or a reload would show it as standing', async () => {
+      api.run.mockResolvedValueOnce({ ...report([]), committed: true, run: 'r1', created: [2] });
+      await facade.run('c1', 'customers', new File(['x'], 'f.csv'), 'create', false);
+      expect(facade.jobId()).toBe('j1');
+
+      queued({ undone: undone(null) });
+      await facade.undo('c1', 'r1');
+
+      expect(facade.jobId()).toBeNull();
+    });
+
     it('says what the undo did beyond its import, once it is done', async () => {
       queued({ undone: undone(null), effects: [margin] });
 

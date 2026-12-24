@@ -179,6 +179,20 @@ export class ImportPage {
     this.facade.recent().filter((run) => Date.parse(run.undoableUntil) > this.now()),
   );
   protected readonly undone = this.facade.undone;
+  /**
+   * The import the report says was stored, as « Imports récents » knows it since: undone from there or by somebody else,
+   * or past its time. One that list does not name is offered its undo, which the API refuses if it must.
+   */
+  protected readonly reportedRun = computed(() => {
+    const report = this.facade.report();
+    if (report === null || !report.committed || report.run === null) return null;
+    const known = this.facade.recent().find((run) => run.id === report.run);
+    return {
+      id: report.run,
+      undoneAt: known?.undoneAt ?? null,
+      undoable: known === undefined || Date.parse(known.undoableUntil) > this.now(),
+    };
+  });
 
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   /** The chosen file, if any: its name is shown back so a person knows which one is about to run. */
@@ -503,9 +517,9 @@ export class ImportPage {
   }
 
   /**
-   * « Annuler cet import », once its consequences are read: what went is put back from « Récemment supprimés » for a
-   * day, but what the file changed stays changed and an opening stock's undo makes no delete to put back, so the
-   * person is told before rather than offered an « Annuler » that cannot cover it all.
+   * « Annuler cet import », once its consequences are read: what it created goes to « Récemment supprimés », what it
+   * changed is put back as it was unless it changed since, and an opening stock's undo makes no delete to put back, so
+   * the person is told before rather than offered an « Annuler » that cannot cover it all.
    */
   protected async undo(run: string): Promise<void> {
     const companyId = this.company()?.id;
@@ -654,8 +668,8 @@ export class ImportPage {
   }
 
   /**
-   * An upsert that changes records says how many and which columns before it runs: the values it replaces are kept
-   * nowhere, and « Annuler cet import » leaves what it changed as changed. A file that only adds asks nothing.
+   * An upsert that changes records says how many and which columns before it runs, and how long « Annuler cet import »
+   * puts back the values it replaces, but for those changed since. A file that only adds asks nothing.
    */
   private async changesConfirmed(): Promise<boolean> {
     const report = this.report();
@@ -670,6 +684,7 @@ export class ImportPage {
         fields: this.changedColumns()
           .map((column) => `${column.column} (${column.count})`)
           .join(', '),
+        duration: this.durations.recordsUndoable(),
       },
       confirmLabel: 'import.confirm_changes.store',
       keepLabel: 'import.confirm_changes.keep',

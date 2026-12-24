@@ -44,6 +44,7 @@
           class="flex flex-col gap-1"
           [value]="mode()"
           (change)="chooseMode($event.value)"
+          [disabled]="busy()"
           [attr.aria-label]="'import.mode' | translate"
           data-testid="import-mode"
         >
@@ -65,6 +66,7 @@
             class="flex flex-wrap gap-x-4 gap-y-1"
             [value]="encoding() ?? 'auto'"
             (change)="chooseEncoding($event.value === 'auto' ? null : $event.value)"
+            [disabled]="busy()"
             aria-labelledby="import-encoding-label"
             data-testid="import-encoding"
           >
@@ -97,6 +99,7 @@
               class="flex flex-wrap gap-x-4 gap-y-1"
               [value]="notation.decimalMark"
               (change)="chooseNotation({ decimalMark: $event.value })"
+              [disabled]="busy()"
               aria-labelledby="import-decimal-mark-label"
               data-testid="import-decimal-mark"
             >
@@ -117,6 +120,7 @@
               class="flex flex-wrap gap-x-4 gap-y-1"
               [value]="notation.dayOrder"
               (change)="chooseNotation({ dayOrder: $event.value })"
+              [disabled]="busy()"
               aria-labelledby="import-day-order-label"
               data-testid="import-day-order"
             >
@@ -148,6 +152,7 @@
                 <mat-checkbox
                   [checked]="ticked().includes(choice.key)"
                   (change)="tick(choice.key, $event.checked)"
+                  [disabled]="busy()"
                   [attr.data-testid]="'import-switch-' + choice.key"
                   >{{ choice.labelKey | translate }}</mat-checkbox
                 >
@@ -159,6 +164,7 @@
                   class="flex flex-wrap gap-x-4 gap-y-1"
                   [value]="chosen()[choice.key] ?? choice.answer ?? choice.choices[0].key"
                   (change)="choose(choice.key, $event.value)"
+                  [disabled]="busy()"
                   [attr.aria-labelledby]="'import-switch-label-' + choice.key"
                   [attr.data-testid]="'import-switch-' + choice.key"
                 >
@@ -221,6 +227,7 @@
                   [options]="row.options"
                   [ngModel]="row.value"
                   (ngModelChange)="choosePairing(row.heading, $event)"
+                  [disabled]="busy()"
                   [ngModelOptions]="{ standalone: true }"
                   [testId]="'import-pairing-' + index"
                 />
@@ -322,19 +329,25 @@
           </app-status-badge>
         }
       </div>
-      @if (report.committed && report.run; as run) {
-        <div>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="busy()"
-            (click)="undo(run)"
-            data-testid="import-undo"
-          >
-            <mat-icon aria-hidden="true">undo</mat-icon>
-            {{ 'import.undo.action' | translate }}
-          </button>
-        </div>
+      @if (reportedRun(); as run) {
+        @if (run.undoneAt; as at) {
+          <p class="text-sm text-on-surface-variant" data-testid="import-report-undone">
+            {{ 'import.recent.undone' | translate: { moment: (at | moment) } }}
+          </p>
+        } @else if (run.undoable) {
+          <div>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="busy()"
+              (click)="undo(run.id)"
+              data-testid="import-undo"
+            >
+              <mat-icon aria-hidden="true">undo</mat-icon>
+              {{ 'import.undo.action' | translate }}
+            </button>
+          </div>
+        }
       }
 
       @if (report.changes.length > 0) {
