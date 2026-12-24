@@ -185,6 +185,14 @@ final class CiiInvoiceXmlTest extends TestCase
         self::assertSame(0.0, $xml->evaluate('count(//ram:SpecifiedTradeSettlementPaymentMeans)'), 'no IBAN, no payment means');
     }
 
+    /** An issued invoice keeps the text it was typed with, so the file is what leaves out what XML cannot hold. */
+    public function testATextHoldingAControlCharacterIsStillAFileAParserReads(): void
+    {
+        $xml = self::xpath(new CiiInvoiceXml()->write(self::standard("Réglage\u{000B}du tour", "Merci\u{0007}")));
+
+        self::assertSame(['Réglage du tour', 'Merci'], [$xml->evaluate('string(//ram:SpecifiedTradeProduct/ram:Name)'), $xml->evaluate('string(//ram:IncludedNote/ram:Content)')]);
+    }
+
     public function testTheSameDocumentIsWrittenByteForByteTheSame(): void
     {
         $writer = new CiiInvoiceXml();
@@ -204,7 +212,7 @@ final class CiiInvoiceXmlTest extends TestCase
         return $xpath;
     }
 
-    public static function standard(): CiiInvoice
+    public static function standard(string $sold = 'Réglage du tour', string $note = 'Merci & à bientôt <3'): CiiInvoice
     {
         $vat = new CiiVat('S', '20.00', null);
 
@@ -213,7 +221,7 @@ final class CiiInvoiceXmlTest extends TestCase
             'FA-2026-00001',
             new \DateTimeImmutable('2026-09-15'),
             'EUR',
-            ['Merci & à bientôt <3'],
+            [$note],
             new CiiParty('Atelier Durand SARL', '732829320', 'FR44732829320', '12 rue des Forges', null, '69007', 'Lyon', 'FR'),
             new CiiParty('Garage Martin SAS', '542065479', 'FR82542065479', '3 avenue Foch', 'Bâtiment B', '75016', 'Paris', 'FR'),
             'PO-77',
@@ -222,7 +230,7 @@ final class CiiInvoiceXmlTest extends TestCase
             'FR7630006000011234567890189',
             'AGRIFRPP',
             new \DateTimeImmutable('2026-10-15'),
-            [new CiiLine('1', 'Réglage du tour', 'ART-001', '150.0000', '2.000', 'C62', null, null, null, $vat, '300.00')],
+            [new CiiLine('1', $sold, 'ART-001', '150.0000', '2.000', 'C62', null, null, null, $vat, '300.00')],
             [],
             [new CiiVatBreakdown($vat, '300.00', '60.00')],
             new CiiTotals('300.00', '0.00', '300.00', '60.00', '360.00', '360.00'),

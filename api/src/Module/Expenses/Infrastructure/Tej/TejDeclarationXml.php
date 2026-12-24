@@ -12,6 +12,7 @@ namespace App\Module\Expenses\Infrastructure\Tej;
 use App\Module\Expenses\Application\Tej\TejCertificate;
 use App\Module\Expenses\Application\Tej\TejDeclaration;
 use App\Module\Expenses\Application\Tej\TejOperation;
+use App\Shared\Domain\Service\XmlText;
 
 /**
  * Writes a month's TEJ declaration as the file the platform takes: XML 1.0 in UTF-8, shaped by
@@ -120,7 +121,7 @@ final readonly class TejDeclarationXml
     private function leaf(\DOMElement $parent, string $name, string $text): void
     {
         $document = $this->document($parent);
-        $parent->appendChild($document->createElement($name))->appendChild($document->createTextNode($text));
+        $parent->appendChild($document->createElement($name))->appendChild($document->createTextNode(XmlText::of($text)));
     }
 
     private function document(\DOMElement $element): \DOMDocument

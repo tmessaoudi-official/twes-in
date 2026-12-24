@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Application\FacturX;
 
+use App\Shared\Domain\Service\XmlText;
+
 /**
  * A described document as a UN/CEFACT Cross Industry Invoice (D16B) in the Factur-X EN 16931 profile, with PHP's own DOM:
  * the elements in the order the profile's schema lists them, an optional element left out rather than written empty,
@@ -218,7 +220,7 @@ final class CiiInvoiceXml
     {
         $element = $this->document->createElementNS($namespace, $qualifiedName);
         if (null !== $text) {
-            $element->appendChild($this->document->createTextNode($text));
+            $element->appendChild($this->document->createTextNode(XmlText::of($text)));
         }
         $parent->appendChild($element);
 

@@ -130,6 +130,17 @@ final class TejDeclarationXmlTest extends TestCase
         self::assertSame('1234567A-2026-09-0.xml', self::declaration()->fileName());
     }
 
+    /** One vendor's name or address would otherwise make the whole month's declaration unreadable. */
+    public function testANameHoldingAControlCharacterIsStillAFileAParserReads(): void
+    {
+        $certificate = self::certificate('2026-09-03', 1, [self::bought()], "Matériel\u{000B}et Gros", "4, rue de Marseille\u{0007}");
+
+        $document = new \DOMDocument();
+
+        self::assertTrue($document->loadXML(new TejDeclarationXml()->write(new TejDeclaration('1234567A', 'PM', 2026, 9, [$certificate]))));
+        self::assertSame(['Matériel et Gros', '4, rue de Marseille'], [$document->getElementsByTagName('NometprenonOuRaisonsociale')->item(0)?->textContent, $document->getElementsByTagName('Adresse')->item(0)?->textContent]);
+    }
+
     public function testACertificateTotalsItsOperations(): void
     {
         $certificate = self::certificate('2026-09-03', 1, [self::bought(), self::exempt()]);
@@ -146,9 +157,9 @@ final class TejDeclarationXmlTest extends TestCase
     }
 
     /** @param non-empty-list<TejOperation> $operations */
-    private static function certificate(string $paidOn, int $n, array $operations): TejCertificate
+    private static function certificate(string $paidOn, int $n, array $operations, string $name = 'Matériel & Gros <Sud>', string $address = '4, rue de Marseille, 1000 Tunis'): TejCertificate
     {
-        return new TejCertificate('7654321B', 'PP', 'Matériel & Gros <Sud>', '4, rue de Marseille, 1000 Tunis', 'achats@sotumag.tn', '+216 71 000 000', new \DateTimeImmutable($paidOn), \sprintf('0199aa00-0000-7000-8000-%012d', $n), $operations);
+        return new TejCertificate('7654321B', 'PP', $name, $address, 'achats@sotumag.tn', '+216 71 000 000', new \DateTimeImmutable($paidOn), \sprintf('0199aa00-0000-7000-8000-%012d', $n), $operations);
     }
 
     private static function bought(): TejOperation
