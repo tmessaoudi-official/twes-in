@@ -243,7 +243,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
      *
      * @return list<InvoiceLineDetails>
      *
-     * @throws QuoteInvoicingRefused on `deposits` while one is still a draft: issued or cancelled first, it is not left out unseen
+     * @throws QuoteInvoicingRefused on `deposits` while one is still a draft or is credited in part: neither is left out unseen
      * @throws InvalidInvoice
      */
     private function withDepositsGivenBack(Quote $quote, array $lines): array
@@ -254,9 +254,14 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             if (InvoiceStatus::Draft === $deposit->getStatus()) {
                 throw new QuoteInvoicingRefused('deposits', \sprintf('The deposit invoice drafted %s is still a draft: issue or cancel it before invoicing the quote.', $deposit->getCreatedAt()->format('Y-m-d')), null, 'deposit_still_draft', ['day' => $deposit->getCreatedAt()->format('Y-m-d')]);
             }
-            // A cancelled draft, a credited deposit or one another invoice already gives back is not given back here.
-            if (!$deposit->isDeductible() || [] !== $this->invoices->givingBack($company->getId(), $deposit->getId())) {
+            // A cancelled draft, one credited whole or one another invoice already gives back has nothing to give back here.
+            if (!self::isStanding($deposit) || [] !== $this->invoices->givingBack($company->getId(), $deposit->getId())) {
                 continue;
+            }
+            // Credited in part, it still charges the rest and cannot be deducted: left out, that rest would be charged twice.
+            if (!$deposit->isDeductible()) {
+                $number = $deposit->getNumber() ?? throw new \LogicException('A deposit credited in part is issued, so it is numbered.');
+                throw new QuoteInvoicingRefused('deposits', \sprintf('The deposit invoice %s was credited in part: credit the rest of it before invoicing the quote.', $number), null, 'deposit_credited_in_part', ['reference' => $number]);
             }
             $lines = [...$lines, ...$this->deductions->linesGivingBack($company, $deposit->getId(), null, $language)];
         }

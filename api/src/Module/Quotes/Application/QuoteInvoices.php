@@ -22,7 +22,8 @@ interface QuoteInvoices
     /**
      * A new draft invoice of the quote's customer and establishment carrying its lines, its reference, its printed notes
      * and its discount, the invoice's own document taxes added as any draft's are, and the quote's issued deposits given
-     * back. A deposit still a draft refuses it: issued or cancelled first, it is not left out unseen.
+     * back. A deposit still a draft refuses it, and so does one credited in part: issued or cancelled first, or credited
+     * whole, neither is left out unseen.
      *
      * @return Uuid the draft's id
      *

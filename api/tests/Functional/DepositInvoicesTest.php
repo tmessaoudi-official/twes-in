@@ -346,7 +346,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->postJson($this->quotePath($quoteId).'/invoice', null);
         $finalId = $this->stringAt($this->json(), 'invoiceId');
         $this->issue($finalId);
-        $this->creditFirstLines($finalId, 1, ['quantity' => '1']);
+        $this->creditLines($finalId, 1, ['quantity' => '1']);
 
         $this->postJson($this->companyPath().'/invoices', $this->handInvoice([['description' => 'Solde', 'quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '2000', 'taxComponentIds' => [$this->taxId('TVA19')]], ['deductsInvoiceId' => $depositId, 'quantity' => '1']]));
 
@@ -465,7 +465,7 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame([false, true], array_column($this->rows($this->json(), 'deposits'), 'stands'));
 
         // 1575.000 and 42.000: crediting the first alone leaves 42.000 charged, so 2268.000 of the quote is left.
-        $this->creditFirstLines($right, 1);
+        $this->creditLines($right, 1);
         $this->postJson($this->quotePath($quoteId).'/deposit-invoices', ['depositPercentage' => '99', 'depositAmount' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['deposits_beyond_quote', ['amount' => '2268.000']], $this->refusalOf('depositPercentage'), 'the part not credited still counts');
@@ -476,6 +476,34 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame(['deposits_beyond_quote', ['amount' => '2268.000']], $this->refusalOf('deposit'), 'as issuing counts it');
         $this->priced($rest, ['2260', '8']);
         $this->issue($rest);
+    }
+
+    /**
+     * A deposit credited in part still charges the rest and cannot be given back: the invoice of its quote would charge
+     * that rest twice, so it is refused by its number, on a draft of its own as on an open one, until the rest is credited.
+     */
+    public function testAQuoteWhoseDepositIsCreditedInPartIsNotInvoicedAsIfNothingWereCharged(): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $deposit = $this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]);
+        $this->issue($deposit);
+        $this->creditLines($deposit, 1);
+        $refused = ['deposit_credited_in_part', ['reference' => $this->stringAt($this->invoice($deposit), 'number')]];
+
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refused, $this->refusalOf('deposits'));
+        $this->postJson($this->companyPath().'/invoices', $this->handInvoice([['description' => 'Pose', 'quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '10', 'taxComponentIds' => []]]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->quotePath($quoteId).'/invoices/'.$this->stringAt($this->json(), 'id'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refused, $this->refusalOf('deposits'));
+
+        $this->creditLines($deposit, 1, from: 1);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame('2310.000', $this->invoice($this->stringAt($this->json(), 'invoiceId'))['subtotalNet'], 'nothing of the deposit is charged any more, so nothing is given back');
     }
 
     /**
@@ -974,16 +1002,16 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
-     * An issued credit note of an invoice's first lines alone, each changed as given.
+     * An issued credit note of so many of an invoice's lines alone, the first ones unless told, each changed as given.
      *
      * @param array<string, mixed> $changes
      */
-    private function creditFirstLines(string $invoiceId, int $count, array $changes = []): void
+    private function creditLines(string $invoiceId, int $count, array $changes = [], int $from = 0): void
     {
         $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/credit-notes', ['creditNoteReason' => 'Retour']);
         self::assertResponseIsSuccessful();
         $note = $this->json();
-        $lines = array_map(static fn (array $line): array => [...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'creditedLineId'])), ...$changes], \array_slice($this->rows($note, 'lines'), 0, $count));
+        $lines = array_map(static fn (array $line): array => [...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'creditedLineId'])), ...$changes], \array_slice($this->rows($note, 'lines'), $from, $count));
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$this->stringAt($note, 'id'), [...$this->editable($note), 'lines' => $lines]);
         self::assertResponseIsSuccessful();
         $this->issue($this->stringAt($note, 'id'));
