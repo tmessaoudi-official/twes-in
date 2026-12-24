@@ -76,6 +76,7 @@ Where each stands:
 - Whether docs/SPEC.md § 7, 2026-10-06 02:42 is amended: an export is now one snapshot read whole, not batches.
 - A delivery note of goods and a service, whose invoice was credited whole with the goods returned, can neither be billed again nor cancelled. Recommended: it is cancelled, only what no credit note gave back returning to stock.
 - A quote's discount shared among its notes and among its invoices may differ by a millime when the second note is invoiced first. Recommended: both are kept, the invoice being the fiscal document (first-client plan, row 293).
+- Until when a paid expense's vendor can be corrected: the ruling of 2026-12-23 22:37 (3) says until the month is closed or its withholding declared, and nothing records a declaration, only an export. Recommended: the closed month alone, the dialog's warning staying.
 - Whether an operator writes a note when confirming or refusing a declared payment: the company's page shows one, no screen writes it.
 ### Needs research
 ### Fragile
