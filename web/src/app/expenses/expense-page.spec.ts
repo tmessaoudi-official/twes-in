@@ -1277,6 +1277,7 @@ describe('ExpensePage', () => {
     q('record-save')!.click();
     await settle();
     expect(q('bill-line-0-taxes-error')?.textContent).toContain('un seul taux de TVA');
+    expect(q('bill-line-0-taxes')?.getAttribute('aria-invalid')).toBe('true');
 
     // The rate stays as it was; the net beside it changes, and that is enough to ask the API again.
     type('bill-line-0-net', '121');

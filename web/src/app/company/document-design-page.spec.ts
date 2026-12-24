@@ -438,6 +438,22 @@ describe('DocumentDesignPage', () => {
     ]);
   });
 
+  it('says what a colour that is none is refused for, under it, and outlines it', async () => {
+    await open();
+    const accent = q('documents-accent') as HTMLInputElement;
+    accent.value = '#12';
+    accent.dispatchEvent(new Event('input'));
+    await settle();
+    expect(q('documents-accent-error')).toBeNull();
+
+    button('record-save').click();
+    await settle();
+    expect(settings.save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(accent);
+    expect(q('documents-accent-error')?.textContent).toContain('form.errors.colour');
+    expect(accent.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it("sets the height from the logo's proportions while locked, refuses a size no page holds, and saves both", async () => {
     await open();
     design.preview.mockClear();

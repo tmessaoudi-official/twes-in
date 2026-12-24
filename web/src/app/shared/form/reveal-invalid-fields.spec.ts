@@ -64,4 +64,26 @@ describe('the fields a refused save puts the cursor in', () => {
     expect(pickers.length).toBeGreaterThan(12);
     expect(unmarked.map(({ file }) => file).sort()).toEqual(Object.keys(HELD_ELSEWHERE).sort());
   });
+
+  it('outlines every picker a page says a sentence under: it reads no control to know it is refused', () => {
+    const bare = TAGS.filter(
+      ({ name, attributes }) => name === 'app-pick-field' && !attributes.includes('[refused]'),
+    );
+
+    expect(bare.map(({ file }) => file).sort()).toEqual([
+      'inventory/stock-map-page.html',
+      'products/scan/product-scan-card.html',
+      'shared/documents/add-to-dialog.ts',
+      'shared/list/list-filter-panel.ts',
+    ]);
+  });
+
+  it('outlines a value refused for what its line holds beside it, which Material finds right by itself', () => {
+    const beside = TAGS.filter(
+      ({ name, attributes }) => name === 'input' && attributes.includes('[attr.data-wrong]'),
+    );
+
+    expect(beside.length).toBeGreaterThan(3);
+    expect(beside.filter(({ attributes }) => !attributes.includes('[appRefused]'))).toEqual([]);
+  });
 });

@@ -727,6 +727,7 @@ describe('InvoicePage', () => {
       'invoices.sections.parties',
     );
     expect(q('invoice-customer-error')?.closest('fieldset')).toBe(section);
+    expect(q('invoice-customer')?.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('drafts an invoice for a customer, with the document taxes it would be charged, then opens it', async () => {
@@ -1076,6 +1077,7 @@ describe('InvoicePage', () => {
     await settle();
     expect(facade.create).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(q('line-0-discount'));
+    expect(q('line-0-discount')?.getAttribute('aria-invalid')).toBe('true');
 
     type('line-0-discount', '250,5');
     await settle();
@@ -2195,9 +2197,11 @@ describe('InvoicePage', () => {
     await settle();
     expect(facade.revise).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(q('line-0-quantity'));
+    expect(q('line-0-quantity')?.getAttribute('aria-invalid')).toBe('true');
 
     type('line-0-quantity', '6');
     await settle();
+    expect(q('line-0-quantity')?.getAttribute('aria-invalid')).toBe('false');
     expect(q('line-0-quantity-error')).toBeNull();
   });
 
@@ -3005,6 +3009,8 @@ describe('InvoicePage', () => {
     expect(text('line-0-taxes-error')).toContain('TVA19 est choisie deux fois.');
     expect(text('invoice-customer-refused')).toContain('Le client « C-0042 » est désactivé.');
     expect(text('document-taxes-error')).toContain('TVA19 se compte sur chaque ligne.');
+    for (const refused of ['line-0-taxes', 'invoice-customer', 'document-taxes'])
+      expect(q(refused)?.getAttribute('aria-invalid'), refused).toBe('true');
     expect(text('field-error-paymentTermsDays')).toContain(
       'Délai de paiement refusé : de 0 à 365 jours.',
     );

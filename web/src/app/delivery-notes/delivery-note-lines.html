@@ -25,6 +25,7 @@
               [label]="'delivery_notes.lines.product' | translate"
               [testId]="'line-' + i + '-product'"
               [attr.data-wrong]="line.controls.productId.invalid || null"
+              [refused]="refusedAt(line, 'productId') !== null"
               [search]="searchProducts"
               [explainNone]="explainProducts"
               [value]="productOf(line)"
@@ -100,6 +101,7 @@
                 required
                 [attr.data-testid]="'line-' + i + '-quantity'"
                 [attr.data-wrong]="line.hasError('quantityDecimals') || null"
+                [appRefused]="errorOf(line, 'quantity') !== null"
                 (blur)="reprice(line)"
               />
             </mat-form-field>

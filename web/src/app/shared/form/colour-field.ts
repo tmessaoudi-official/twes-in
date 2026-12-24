@@ -22,6 +22,7 @@ import { Label } from '../a11y/label';
 import { arrowAlongLine } from '../i18n/inline-direction';
 import { isControlKeystroke } from '../actions/shortcuts';
 import { ACCENT_PRESETS } from '../theme/accent-presets';
+import { RefusedControl } from './refused/refused-control';
 import { typedText } from './typed-text';
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -39,6 +40,7 @@ const HEX = /^#[0-9a-f]{6}$/;
     { provide: NG_VALIDATORS, useExisting: forwardRef(() => ColourField), multi: true },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: RefusedControl, inputs: ['refused'] }],
   host: { class: 'flex min-w-0 flex-col gap-2' },
   template: `
     <div
@@ -79,7 +81,7 @@ const HEX = /^#[0-9a-f]{6}$/;
       <!-- paste-cut: a colour is #rrggbb, seven characters; a longer paste is no colour, and its first seven are said wrong if they are -->
       <input
         type="text"
-        class="min-h-10 w-36 rounded-control border border-outline bg-surface px-4 py-1.5 font-mono text-base"
+        class="min-h-10 w-36 rounded-control border border-outline bg-surface px-4 py-1.5 font-mono text-base aria-invalid:border-error"
         spellcheck="false"
         autocomplete="off"
         maxlength="7"
@@ -88,6 +90,7 @@ const HEX = /^#[0-9a-f]{6}$/;
         [value]="text()"
         [disabled]="disabled()"
         [attr.aria-label]="'form.colour.custom' | translate"
+        [attr.aria-invalid]="refusal.said() || null"
         (input)="typed($event)"
         (blur)="touched()"
         [attr.data-testid]="testId()"
@@ -97,6 +100,7 @@ const HEX = /^#[0-9a-f]{6}$/;
 })
 export class ColourField implements ControlValueAccessor, Validator {
   private readonly direction = inject(Directionality);
+  protected readonly refusal = inject(RefusedControl, { self: true });
   readonly inputId = input('');
   readonly labelledBy = input('');
   readonly testId = input('');

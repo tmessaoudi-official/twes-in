@@ -232,6 +232,7 @@
                       testId="delivery-note-customer"
                       [labelInside]="false"
                       inputId="delivery-note-customer-input"
+                      [refused]="customerMissing() || customerRefused() !== null"
                       [search]="searchCustomers"
                       [value]="customerShown()"
                       [disabled]="!editable()"

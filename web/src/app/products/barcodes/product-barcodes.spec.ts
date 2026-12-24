@@ -358,6 +358,16 @@ describe('ProductBarcodesSection', () => {
     expect(q('product-barcode-code-0')?.getAttribute('aria-invalid')).toBe('false');
   });
 
+  it('outlines the supplier a supplier’s code still waits for, and no other field of its row', async () => {
+    await open([{ role: 'supplier', code: 'X-1', quantity: 1, supplierId: null }]);
+
+    expect(q('product-barcode-problem-0')?.textContent).toContain(
+      'products.barcodes.problems.supplier_required',
+    );
+    expect(q('product-barcode-supplier-0')?.getAttribute('aria-invalid')).toBe('true');
+    expect(q('product-barcode-role-0')?.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('says the API refusal of a quantity under the quantity it names', async () => {
     await open([]);
     await scan('X-1');

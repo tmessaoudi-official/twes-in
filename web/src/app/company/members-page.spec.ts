@@ -497,6 +497,7 @@ describe('MembersPage', () => {
       expect(members.add).not.toHaveBeenCalled();
       expect(text('member-role-error')).toBe('Ce champ est obligatoire.');
       expect(document.activeElement?.id).toBe('member-role-input');
+      expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
 
       page().form.controls.role.setValue('barista');
       await settle();

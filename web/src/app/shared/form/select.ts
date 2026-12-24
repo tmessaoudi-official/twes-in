@@ -27,6 +27,7 @@ import type { IconName } from '../icons/icons';
 import type { StatusTone } from '../theme/accent-theme';
 import { CountBadge, type CountKind } from '../ui/count-badge';
 import { WINDOW_CLASS } from '../ui/window-class';
+import { RefusedControl } from './refused/refused-control';
 import { typedText } from './typed-text';
 
 /** One thing a Select offers: the value a control holds, and the words a person reads for it. */
@@ -107,6 +108,7 @@ function fold(text: string): string {
   selector: 'app-select',
   imports: [CountBadge, Label, MatIconModule, TranslatePipe],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Select), multi: true }],
+  hostDirectives: [{ directive: RefusedControl, inputs: ['refused'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (labelInside() && label() !== '') {
@@ -153,7 +155,7 @@ function fold(text: string): string {
         #trigger
         type="button"
         role="combobox"
-        class="flex min-h-10 w-full items-center gap-1 rounded-control border border-outline bg-surface py-1.5 pe-2 ps-4 text-start text-base text-on-surface hover:border-on-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-text disabled:opacity-60"
+        class="flex min-h-10 w-full items-center gap-1 rounded-control border border-outline bg-surface py-1.5 pe-2 ps-4 text-start text-base text-on-surface hover:border-on-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-text aria-invalid:border-error disabled:opacity-60"
         aria-haspopup="listbox"
         [id]="inputId() || null"
         [attr.aria-expanded]="open()"
@@ -161,6 +163,7 @@ function fold(text: string): string {
         [attr.aria-labelledby]="ownLabel() ? ownLabel() + ' ' + valueId : null"
         [attr.aria-describedby]="describedBy() || null"
         [attr.aria-required]="required() || null"
+        [attr.aria-invalid]="refusal.said() || null"
         [attr.data-testid]="testId() || null"
         [disabled]="disabled()"
         (click)="toggle()"
@@ -369,6 +372,7 @@ export class Select implements ControlValueAccessor {
   protected readonly active = signal(-1);
   private readonly value = signal<readonly string[]>([]);
 
+  protected readonly refusal = inject(RefusedControl, { self: true });
   private readonly uid = nextId++;
   protected readonly listId = `app-select-${this.uid}-list`;
   protected readonly valueId = `app-select-${this.uid}-value`;

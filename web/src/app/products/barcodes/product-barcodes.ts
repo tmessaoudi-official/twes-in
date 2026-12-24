@@ -203,6 +203,14 @@ export class ProductBarcodesSection implements OnInit {
     if (refused.field === 'quantity') return 'quantity';
     return refused.field === null || refused.field === 'code' ? 'code' : 'row';
   }
+  /** Whether what is said under the row is about its supplier, the one field of it a row's own problem names. */
+  protected supplierWrong(index: number): boolean {
+    if (this.problemAt(index) !== 'row') return false;
+    const problem = this.problems()[index];
+    return problem === null
+      ? this.refusal()?.field === 'supplierId'
+      : problem === 'supplier_required';
+  }
   /** What the refusal's reason says, as every form words it; null for a reason no text words. */
   protected readonly refusalText = computed(() => {
     const reason = this.refusal()?.reason ?? null;

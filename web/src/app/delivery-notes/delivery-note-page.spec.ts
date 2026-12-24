@@ -881,6 +881,7 @@ describe('DeliveryNotePage', () => {
       'delivery_notes.sections.parties',
     );
     expect(q('delivery-note-customer-error')?.closest('fieldset')).toBe(section);
+    expect(q('delivery-note-customer')?.getAttribute('aria-invalid')).toBe('true');
   });
 
   // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.
@@ -1331,6 +1332,7 @@ describe('DeliveryNotePage', () => {
     q('document-action-save')!.click();
     await settle();
     await vi.waitFor(() => expect(q('line-0-product-error')).not.toBeNull());
+    expect(q('line-0-product')?.getAttribute('aria-invalid')).toBe('true');
 
     q('document-action-save')!.click();
     await settle();

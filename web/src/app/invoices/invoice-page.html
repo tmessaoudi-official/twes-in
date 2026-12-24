@@ -327,6 +327,7 @@
                       testId="invoice-customer"
                       [labelInside]="false"
                       inputId="invoice-customer-input"
+                      [refused]="customerMissing() || customerRefused() !== null"
                       [search]="searchCustomers"
                       [value]="customerShown()"
                       [disabled]="!editable() || customerLock() !== null"
@@ -470,6 +471,7 @@
                 [label]="'invoices.document_taxes.title' | translate"
                 [labelInside]="true"
                 testId="document-taxes"
+                [refused]="documentTaxesRefused() !== null"
                 [describedBy]="documentTaxesDescribedBy()"
               />
               @if (documentTaxesRefused(); as refused) {

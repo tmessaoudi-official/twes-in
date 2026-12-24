@@ -433,6 +433,7 @@ describe('PurchaseOrderPage', () => {
       'purchases.lines.errors.productId',
     );
     expect(document.activeElement).toBe(q('purchase-line-0-product'));
+    expect(q('purchase-line-0-product')?.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('puts the cursor in the vendor first when none is picked, since it leads the order', async () => {

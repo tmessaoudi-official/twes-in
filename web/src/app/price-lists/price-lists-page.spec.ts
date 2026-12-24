@@ -510,6 +510,7 @@ describe('PriceListsPage', () => {
       expect(facade.create).not.toHaveBeenCalled();
       expect(query(`${field}-error`)?.textContent.trim()).toBe('form.errors.required');
       const chosen = query(field)!;
+      expect(chosen.getAttribute('aria-invalid')).toBe('true');
       expect(chosen === document.activeElement || chosen.contains(document.activeElement)).toBe(
         true,
       );
@@ -881,6 +882,7 @@ describe('PriceListsPage', () => {
     query<HTMLButtonElement>('price-list-save')!.click();
     await settle();
     expect(query('price-row-0-product-error')).not.toBeNull();
+    expect(query('price-row-0-product')!.getAttribute('aria-invalid')).toBe('true');
 
     query<HTMLButtonElement>('price-list-save')!.click();
     await settle();

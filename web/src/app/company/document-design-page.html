@@ -80,6 +80,11 @@
           <span class="text-sm text-on-surface-variant">{{
             'documents.accent_hint' | translate
           }}</span>
+          @if (form.controls.accent.touched && form.controls.accent.hasError('colour')) {
+            <span role="alert" class="text-xs text-error" data-testid="documents-accent-error">{{
+              'form.errors.colour' | translate
+            }}</span>
+          }
         </div>
 
         <fieldset class="flex flex-col gap-2" aria-describedby="documents-logo-room">

@@ -57,6 +57,7 @@ import type {
 import { Label } from '../shared/a11y/label';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { lengthSaidOf } from '../shared/form/length-said';
+import { RefusedField } from '../shared/form/refused-field';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { Select, type SelectOption } from '../shared/form/select';
 import { ProductScans } from '../products/scan/product-scans';
@@ -109,6 +110,7 @@ type CheckedField = keyof Omit<
     TranslatePipe,
     DecimalInput,
     PickField,
+    RefusedField,
     AmountPipe,
     IssuedLines,
     LineFiguresView,

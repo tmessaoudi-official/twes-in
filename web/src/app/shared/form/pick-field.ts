@@ -26,6 +26,7 @@ import { RouterLink } from '@angular/router';
 import { debounceTime } from 'rxjs';
 import { ScanGap } from '../scan/scan-gap';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
+import { RefusedField } from './refused-field';
 import { typedText } from './typed-text';
 import { TYPING_PAUSE } from '../time/typing-pause';
 
@@ -65,6 +66,7 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
     MatFormFieldModule,
     MatInputModule,
     MatAutocompleteModule,
+    RefusedField,
     RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +85,7 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
         matInput
         [formControl]="typed"
         [matAutocomplete]="list"
+        [appRefused]="refused()"
         [id]="inputId()"
         [attr.data-testid]="testId()"
         [attr.aria-describedby]="hint() === '' ? null : testId() + '-hint'"
@@ -182,6 +185,11 @@ export class PickField {
       (a !== null && b !== null && a.id === b.id && a.code === b.code && a.name === b.name),
   });
   readonly disabled = input(false);
+  /**
+   * Whether a sentence under the field says the pick is refused or missing: it holds no form control its box could read
+   * that from, so the page that says the sentence says it here too.
+   */
+  readonly refused = input(false);
   /** Whether "none of them" is an answer: a line may name no product, a document must name a customer. */
   readonly clearable = input(false);
   readonly noneLabel = input('—');

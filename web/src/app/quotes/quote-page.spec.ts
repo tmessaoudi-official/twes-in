@@ -809,6 +809,7 @@ describe('QuotePage', () => {
     expect(q('quote-customer-refused')?.textContent).toContain(
       'Le client « C-0042 » est désactivé.',
     );
+    expect(q('quote-customer')?.getAttribute('aria-invalid')).toBe('true');
     expect(q('quote-error')).toBeNull();
   });
 

@@ -147,6 +147,7 @@
                     [labelInside]="true"
                     [inputId]="'product-barcode-supplier-' + index + '-input'"
                     [testId]="'product-barcode-supplier-' + index"
+                    [refused]="supplierWrong(index)"
                     [options]="supplierOptions()"
                     [ngModel]="row.supplierId"
                     [ngModelOptions]="{ standalone: true }"

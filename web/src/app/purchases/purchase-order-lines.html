@@ -25,6 +25,7 @@
             [label]="'purchases.lines.productId' | translate"
             [testId]="'purchase-line-' + i + '-product'"
             [attr.data-wrong]="line.controls.productId.invalid || null"
+            [refused]="errorOf(line, 'productId') !== null"
             [search]="searchProducts"
             [explainNone]="explainProducts"
             [value]="productOf(line)"

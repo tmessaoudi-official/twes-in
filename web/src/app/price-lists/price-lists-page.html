@@ -88,6 +88,7 @@
                 <app-pick-field
                   [label]="'price_lists.fields.customer' | translate"
                   testId="price-list-customer"
+                  [refused]="customerRefused() !== null"
                   [search]="searchCustomers"
                   [value]="customer()"
                   [noneFoundLabel]="'price_lists.no_customer_found' | translate"
@@ -182,6 +183,7 @@
                       [label]="'price_lists.prices.product' | translate"
                       [testId]="'price-row-' + i + '-product'"
                       [attr.data-wrong]="row.controls.productId.invalid || null"
+                      [refused]="refusedOf(row.controls.productId) !== null"
                       [search]="searchProducts"
                       [explainNone]="explainProducts"
                       [value]="productOf(row)"
