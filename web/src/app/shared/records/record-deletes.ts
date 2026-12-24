@@ -170,6 +170,7 @@ export class RecordDeletes {
   ): Promise<boolean> {
     let candidates: MergePreview[];
     try {
+      await this.words();
       candidates = await this.api.previewMerge(companyId, subject, ids);
     } catch (error) {
       this.refused(error);

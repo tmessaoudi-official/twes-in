@@ -489,6 +489,11 @@ describe('RecordDeletes', () => {
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(failureToasts()).toEqual(['records.errors.not_found']);
+    // What says why is opened before the API is asked, or a screen without those texts would show their key.
+    expect(texts.open).toHaveBeenCalled();
+    expect(texts.open.mock.invocationCallOrder[0]).toBeLessThan(
+      api.previewMerge.mock.invocationCallOrder.at(-1)!,
+    );
   });
 
   describe('a file put back from « Récemment supprimés »', () => {
