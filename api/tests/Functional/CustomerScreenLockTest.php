@@ -160,6 +160,24 @@ final class CustomerScreenLockTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'the proof that let them out once is spent');
     }
 
+    /** A proof given for something else before the screen was turned to the customer does not let them out of it. */
+    public function testAProofGivenBeforeTheScreenWasLockedDoesNotOpenIt(): void
+    {
+        $this->stepUp(self::PASSWORD);
+        $this->postJson($this->companyPath().'/customer-screen/lock', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->sendJson('DELETE', self::LOCK);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame('step_up_required', $this->json()['error'] ?? null);
+        $this->getJson($this->companyPath().'/customers');
+        self::assertSame('customer_screen_locked', $this->json()['error'] ?? null, 'still held');
+        $this->stepUp(self::PASSWORD);
+        $this->sendJson('DELETE', self::LOCK);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'proved again, the clerk is out');
+    }
+
     public function testTheLockedScreenNamesItsCompanyAndShowsItsLogoAndChangesNothingOfIt(): void
     {
         // Audit 2026-10-06 V-33: a window facing customers carries the company's name and logo, the ones printed on
