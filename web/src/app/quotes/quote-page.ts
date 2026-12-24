@@ -47,6 +47,7 @@ import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import { linePriced } from '../shared/customer-display/line-price';
 import { LineCatalogue } from '../invoices/line-catalogue';
 import { taxNames } from '../invoices/tax-names';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -206,6 +207,11 @@ export class QuotePage {
     return options === null ? [] : everyUnit(options);
   });
   protected readonly busy = this.facade.busy;
+  /**
+   * Saves and steps, one at a time: each may wait before a request marks the page busy (the customer still being read, a
+   * question's words still being fetched), and pressed again meanwhile it would ask or send twice.
+   */
+  private readonly acting = new OneAtATime();
   protected readonly error = this.facade.error;
   /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
   protected readonly readFailed = this.facade.readFailed;
@@ -521,7 +527,7 @@ export class QuotePage {
         icon: 'send',
         primary: true,
         disabled: busy,
-        run: () => void this.send(),
+        run: () => void this.acting.run(() => this.send()),
         shown: status === 'draft' && this.mayWrite(),
         // Numbering is for good and the content is fixed from then on, but a quote not yet answered is classed without
         // follow-up, its number kept, as a validated delivery note is cancelled: corrected, not final.
@@ -627,7 +633,7 @@ export class QuotePage {
         label: 'document.duplicate',
         icon: 'content_copy',
         disabled: busy,
-        run: () => void this.duplicate(),
+        run: () => void this.acting.run(() => this.duplicate()),
         // Whatever its state: the copy is a new draft carrying what was typed, none of what the quote earned since.
         shown: this.mayWrite() && this.current() != null,
       },
@@ -881,7 +887,11 @@ export class QuotePage {
     return /^-?[0.]+$/.test(amount);
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.acting.run(() => this.saveTyped());
+  }
+
+  private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
     const showed = this.sync.sending();

@@ -524,6 +524,23 @@ describe('AccountPage', () => {
       expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
     });
 
+    // The rule on a password's length is read first, and the button waits for nothing yet.
+    it('sends it once when pressed again before the rule on its length is read', async () => {
+      auth.changePassword.mockResolvedValue('current_password');
+      const root = await render('security');
+      fill(root, 'account-password-current', 'ancien-mot-de-passe');
+      fill(root, 'account-password-new', 'nouveau-mot-de-passe');
+      fill(root, 'account-password-again', 'nouveau-mot-de-passe');
+      fixture.detectChanges();
+      const form = byTestId(root, 'account-password-new')!.closest('form')!;
+
+      form.dispatchEvent(new Event('submit'));
+      form.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+
+      expect(auth.changePassword).toHaveBeenCalledOnce();
+    });
+
     it('says that a password changed before this one was sent stands, and that this one was not kept', async () => {
       auth.changePassword.mockResolvedValue('changed_before');
       const root = await render('security');

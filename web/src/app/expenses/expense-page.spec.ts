@@ -1798,7 +1798,7 @@ describe('ExpensePage', () => {
     expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 
-  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+  it('asks once about what is typed before duplicating, and copies nothing for whoever stays', async () => {
     const asked = vi
       .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
       .mockReturnValue(of(false));
@@ -1811,6 +1811,8 @@ describe('ExpensePage', () => {
       .actions()
       .find((each) => each.id === 'duplicate');
 
+    duplicate!.run!();
+    // Pressed again before the question is answered: the first press's question stands.
     duplicate!.run!();
     await settle();
     expect(asked).toHaveBeenCalledOnce();

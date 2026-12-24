@@ -4,6 +4,7 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { OneAtATime } from '../actions/one-at-a-time';
 import { Feedback } from '../feedback/feedback';
 import { DurationWords } from '../i18n/duration-pipe';
 import { TextsParts } from '../i18n/texts-part';
@@ -95,6 +96,10 @@ export class RecordDeletes {
   private readonly jobs = inject(ImportJobs);
   private readonly effects = inject(SayEffects);
   private readonly live = inject(LiveChanges);
+  /** The deletes on their way: nothing marks the screen busy while their words are fetched, so a second press is dropped. */
+  private readonly removing = new Set<string>();
+  /** One merge offered at a time: its preview and its dialog are fetched before anything shows. */
+  private readonly offering = new OneAtATime();
 
   /** Deletes the records, all of them or none; answers whether they went. */
   async remove(
@@ -102,6 +107,9 @@ export class RecordDeletes {
     subject: string,
     items: readonly RemovedItem[],
   ): Promise<boolean> {
+    const asked = [companyId, subject, ...items.map((item) => item.id)].join(' ');
+    if (this.removing.has(asked)) return false;
+    this.removing.add(asked);
     try {
       await this.words();
       const removal = await this.api.remove(
@@ -124,6 +132,8 @@ export class RecordDeletes {
     } catch (error) {
       this.refused(error);
       return false;
+    } finally {
+      this.removing.delete(asked);
     }
   }
 
@@ -135,7 +145,11 @@ export class RecordDeletes {
    * Asks which of the records is kept, saying what the merge does to each of the others, then merges them into it;
    * answers whether they went, false too when the person merged nothing.
    */
-  async offerMerge(companyId: string, data: RecordMergeDialogData): Promise<boolean> {
+  offerMerge(companyId: string, data: RecordMergeDialogData): Promise<boolean> {
+    return this.offered(() => this.askThenMerge(companyId, data));
+  }
+
+  private async askThenMerge(companyId: string, data: RecordMergeDialogData): Promise<boolean> {
     // The dialog is loaded when first asked, as no page opens it on arrival; a part that could not be fetched is the
     // network, said as the words' failure is.
     let component: typeof RecordMergeDialog;
@@ -170,6 +184,24 @@ export class RecordDeletes {
     ids: readonly string[],
     shape: { readonly settings: boolean; readonly aliased: boolean },
   ): Promise<boolean> {
+    return this.offered(() => this.previewThenOffer(companyId, subject, ids, shape));
+  }
+
+  /** False for a second press while the first is still being prepared or asked. */
+  private async offered(offer: () => Promise<boolean>): Promise<boolean> {
+    let went = false;
+    await this.offering.run(async () => {
+      went = await offer();
+    });
+    return went;
+  }
+
+  private async previewThenOffer(
+    companyId: string,
+    subject: string,
+    ids: readonly string[],
+    shape: { readonly settings: boolean; readonly aliased: boolean },
+  ): Promise<boolean> {
     let candidates: MergePreview[];
     try {
       await this.words();
@@ -178,7 +210,7 @@ export class RecordDeletes {
       this.refused(error);
       return false;
     }
-    return this.offerMerge(companyId, { subject, candidates, ...shape });
+    return this.askThenMerge(companyId, { subject, candidates, ...shape });
   }
 
   /**

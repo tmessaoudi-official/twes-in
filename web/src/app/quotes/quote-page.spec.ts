@@ -562,6 +562,8 @@ describe('QuotePage', () => {
 
     q('document-action-save')!.click();
     await settle();
+    q('document-action-save')!.click();
+    await settle();
     expect(facade.revise).not.toHaveBeenCalled();
     expect(q('quote-customer-error')).toBeNull();
 
@@ -569,6 +571,7 @@ describe('QuotePage', () => {
     await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
     await settle();
+    expect(facade.revise).toHaveBeenCalledTimes(1);
     expect(q('quote-customer-error')).toBeNull();
   });
 
@@ -2383,7 +2386,7 @@ describe('QuotePage', () => {
       );
     });
 
-    it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+    it('asks once about what is typed before duplicating, and copies nothing for whoever stays', async () => {
       const asked = vi
         .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
         .mockReturnValue(of(false));
@@ -2396,6 +2399,8 @@ describe('QuotePage', () => {
         .actions()
         .find((each) => each.id === 'duplicate');
 
+      duplicate!.run!();
+      // Pressed again before the question is answered: the first press's question stands.
       duplicate!.run!();
       await settle();
       expect(asked).toHaveBeenCalledOnce();

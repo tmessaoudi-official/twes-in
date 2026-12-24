@@ -532,7 +532,7 @@ export class ExpensePage {
         label: 'document.duplicate',
         icon: 'content_copy',
         disabled: busy,
-        run: () => void this.duplicate(),
+        run: () => void this.opening.run(() => this.duplicate()),
         // Whatever its state: the copy is a new draft carrying what was typed, none of what the expense earned since.
         shown: this.mayWrite() && this.current() != null,
       },

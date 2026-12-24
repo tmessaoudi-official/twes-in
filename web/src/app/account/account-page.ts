@@ -348,6 +348,8 @@ export class AccountPage implements OnInit {
   protected async changePassword(): Promise<void> {
     if (this.passwordBusy() || !this.passwordReady()) return;
     await this.passwordRule.read();
+    // Pressed again while the rule was read: the first press sends it.
+    if (this.passwordBusy()) return;
     this.passwordNewLeft.set(true);
     this.passwordAgainLeft.set(true);
     if (this.passwordNewShort()) {

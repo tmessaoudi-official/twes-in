@@ -22,6 +22,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -142,6 +143,8 @@ export class PurchaseOrderPage {
   protected readonly stages = PURCHASE_ORDER_STATUS_STAGES;
   protected readonly shownOf = shownOrderStatus;
   protected readonly busy = this.facade.busy;
+  /** A copy waits for the question about what is unsaved, which nothing marks busy: pressed again, it would ask twice. */
+  private readonly acting = new OneAtATime();
   private readonly translate = inject(TranslateService);
   protected readonly error = this.facade.error;
   /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
@@ -438,7 +441,7 @@ export class PurchaseOrderPage {
         label: 'document.duplicate',
         icon: 'content_copy',
         disabled: busy,
-        run: () => void this.duplicate(),
+        run: () => void this.acting.run(() => this.duplicate()),
         // Whatever its state: the copy is a new draft carrying what was typed, none of what the order earned since.
         shown: this.mayWrite() && this.current() != null,
       },

@@ -256,7 +256,7 @@ export class InvoiceActions {
         frequency: (invoice) => (draft(invoice) ? 'rare' : 'frequent'),
         effect: { kind: 'plain' },
         shown: (invoice) => invoiceMay.duplicate(invoice, rights),
-        run: (invoice) => void this.duplicate(invoice),
+        run: (invoice) => void this.opening.run(() => this.duplicate(invoice)),
       },
       {
         id: 'print-duplicate',

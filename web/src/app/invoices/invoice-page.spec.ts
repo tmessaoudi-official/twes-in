@@ -591,6 +591,8 @@ describe('InvoicePage', () => {
 
     q('document-action-save')!.click();
     await settle();
+    q('document-action-save')!.click();
+    await settle();
     expect(facade.revise).not.toHaveBeenCalled();
     expect(q('invoice-customer-error')).toBeNull();
 
@@ -598,6 +600,7 @@ describe('InvoicePage', () => {
     await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
     await settle();
+    expect(facade.revise).toHaveBeenCalledTimes(1);
     expect(q('invoice-customer-error')).toBeNull();
   });
 
@@ -1768,6 +1771,27 @@ describe('InvoicePage', () => {
     );
     await vi.waitFor(() => expect(effectToasts()).toEqual(['invoices.issued:corrigeable']));
     error.set(null);
+  });
+
+  it('asks once about a sale beyond the stock when issuing is pressed again meanwhile', async () => {
+    // The question's words are fetched the first time, and nothing marks the page busy until it opens.
+    let answer: (confirmed: boolean) => void = () => undefined;
+    shortSales.confirmed.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    facade.reviseAndIssue.mockResolvedValueOnce(null);
+    invoice.set(draft);
+    await open('i1');
+    for (let press = 0; press < 2; press++) {
+      q('document-action-issue')!.click();
+      await asked();
+      over('confirm-run')!.click();
+      await settle();
+    }
+    expect(shortSales.confirmed).toHaveBeenCalledOnce();
+    expect(facade.reviseAndIssue).toHaveBeenCalledOnce();
+
+    answer(true);
+    await vi.waitFor(() => expect(effectToasts()).toEqual(['invoices.issued:corrigeable']));
+    expect(facade.reviseAndIssue).toHaveBeenCalledTimes(2);
   });
 
   it('issues nothing when a sale beyond the stock is not confirmed, and says it on its line', async () => {
@@ -4398,7 +4422,7 @@ describe('InvoicePage', () => {
     });
   });
 
-  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+  it('asks once about what is typed before duplicating, and copies nothing for whoever stays', async () => {
     const asked = vi
       .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
       .mockReturnValue(of(false));
@@ -4411,6 +4435,8 @@ describe('InvoicePage', () => {
       .actions()
       .find((each) => each.id === 'duplicate');
 
+    duplicate!.run!();
+    // Pressed again before the question is answered: the first press's question stands.
     duplicate!.run!();
     await settle();
     expect(asked).toHaveBeenCalledOnce();

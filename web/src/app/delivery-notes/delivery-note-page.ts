@@ -82,6 +82,7 @@ import { typedText } from '../shared/form/typed-text';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { DocumentActions } from '../shared/ui/document-actions';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -206,6 +207,11 @@ export class DeliveryNotePage {
     return options === null ? [] : everyUnit(options);
   });
   protected readonly busy = this.facade.busy;
+  /**
+   * Saves and steps, one at a time: each may wait before a request marks the page busy (the customer still being read, a
+   * question's words still being fetched), and pressed again meanwhile it would ask or send twice.
+   */
+  private readonly acting = new OneAtATime();
   protected readonly error = this.facade.error;
   /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
   protected readonly readFailed = this.facade.readFailed;
@@ -575,7 +581,7 @@ export class DeliveryNotePage {
         icon: 'check',
         primary: true,
         disabled: busy,
-        run: () => void this.validate(),
+        run: () => void this.acting.run(() => this.validate()),
         shown: this.canValidate(),
         // Numbering is for good, so neither a click nor the bare key validates unasked (EFF-01, row 45).
         confirm: {
@@ -591,7 +597,7 @@ export class DeliveryNotePage {
         label: 'delivery_notes.actions.validate_deliver',
         icon: 'local_shipping',
         disabled: busy,
-        run: () => void this.validateAndDeliver(),
+        run: () => void this.acting.run(() => this.validateAndDeliver()),
         shown: this.canValidate(),
         confirm: {
           kind: 'corrigeable',
@@ -677,7 +683,7 @@ export class DeliveryNotePage {
         label: 'document.duplicate',
         icon: 'content_copy',
         disabled: busy,
-        run: () => void this.duplicate(),
+        run: () => void this.acting.run(() => this.duplicate()),
         // Whatever its state: the copy is a new draft carrying what was typed, none of what the note earned since.
         shown: this.mayWrite() && this.current() != null,
       },
@@ -1077,7 +1083,11 @@ export class DeliveryNotePage {
     if (saved !== null) this.receiver()?.reset(saved);
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.acting.run(() => this.saveTyped());
+  }
+
+  private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
     const showed = this.sync.sending();

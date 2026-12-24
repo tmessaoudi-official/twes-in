@@ -858,6 +858,8 @@ describe('DeliveryNotePage', () => {
 
     q('document-action-save')!.click();
     await settle();
+    q('document-action-save')!.click();
+    await settle();
     expect(facade.revise).not.toHaveBeenCalled();
     expect(q('delivery-note-customer-error')).toBeNull();
 
@@ -865,6 +867,7 @@ describe('DeliveryNotePage', () => {
     await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
     await settle();
+    expect(facade.revise).toHaveBeenCalledTimes(1);
     expect(q('delivery-note-customer-error')).toBeNull();
   });
 
@@ -1174,6 +1177,27 @@ describe('DeliveryNotePage', () => {
       expect(note()?.version).toBe(3);
       expect(facade[call].mock.lastCall?.[3]).toBe(2);
       error.set(null);
+    });
+
+    it(`asks once about a sale beyond the stock when pressed again meanwhile (${action})`, async () => {
+      // The question's words are fetched the first time, and nothing marks the page busy until it opens.
+      let answer: (confirmed: boolean) => void = () => undefined;
+      shortSales.confirmed.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      facade[call].mockResolvedValueOnce(null);
+      note.set(draft);
+      await open('n1');
+      for (let press = 0; press < 2; press++) {
+        q(`document-action-${action}`)!.click();
+        await settle();
+        over('confirm-run')!.click();
+        await settle();
+      }
+      expect(shortSales.confirmed).toHaveBeenCalledOnce();
+      expect(facade[call]).toHaveBeenCalledOnce();
+
+      answer(true);
+      await vi.waitFor(() => expect(effectToasts()).toEqual([toast]));
+      expect(facade[call]).toHaveBeenCalledTimes(2);
     });
 
     it(`numbers the note once a sale beyond the stock is confirmed (${action})`, async () => {
@@ -3117,7 +3141,7 @@ describe('DeliveryNotePage', () => {
     });
   });
 
-  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+  it('asks once about what is typed before duplicating, and copies nothing for whoever stays', async () => {
     const asked = vi
       .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
       .mockReturnValue(of(false));
@@ -3130,6 +3154,8 @@ describe('DeliveryNotePage', () => {
       .actions()
       .find((each) => each.id === 'duplicate');
 
+    duplicate!.run!();
+    // Pressed again before the question is answered: the first press's question stands.
     duplicate!.run!();
     await settle();
     expect(asked).toHaveBeenCalledOnce();

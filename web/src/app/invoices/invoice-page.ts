@@ -92,6 +92,7 @@ import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { DocumentActions } from '../shared/ui/document-actions';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { onRecord } from '../shared/actions/record-action';
 import { kindAmong, type ActionConfirm, type ScreenAction } from '../shared/actions/screen-action';
@@ -233,6 +234,11 @@ export class InvoicePage {
     return options === null ? [] : everyUnit(options);
   });
   protected readonly busy = this.facade.busy;
+  /**
+   * Saves and steps, one at a time: each may wait before a request marks the page busy (the customer still being read, a
+   * question's words still being fetched), and pressed again meanwhile it would ask or send twice.
+   */
+  private readonly acting = new OneAtATime();
   protected readonly error = this.facade.error;
   /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
   protected readonly readFailed = this.facade.readFailed;
@@ -694,7 +700,7 @@ export class InvoicePage {
         icon: 'send',
         primary: true,
         disabled: busy,
-        run: () => void this.issue(),
+        run: () => void this.acting.run(() => this.issue()),
         shown: this.canIssue(),
         // Numbering is for good, so neither a click nor the bare key issues unasked (EFF-01, row 45). What is typed is
         // saved first, so the question quotes the figures that will be issued, and keeping the draft keeps them.
@@ -1346,7 +1352,11 @@ export class InvoicePage {
   /** An amount the API wrote as zero at any scale, "0" or "0.000". */
   protected readonly isZero = isZero;
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.acting.run(() => this.saveTyped());
+  }
+
+  private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
     const showed = this.sync.sending();

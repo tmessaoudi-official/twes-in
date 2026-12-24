@@ -136,6 +136,23 @@ describe('RecordDeletes', () => {
     expect(api.restore).toHaveBeenCalledWith('c1', 'r1');
   });
 
+  // The words are fetched before the API is asked, and nothing marks the screen busy meanwhile.
+  it('deletes once what is pressed twice, and another record beside it', async () => {
+    api.remove.mockResolvedValue(REMOVAL);
+
+    const first = deletes.remove('c1', 'vendor', REMOVAL.items);
+    const again = deletes.remove('c1', 'vendor', REMOVAL.items);
+    const other = deletes.remove('c1', 'vendor', [{ id: 'v2', label: 'F-002' }]);
+
+    expect(await Promise.all([first, again, other])).toEqual([true, false, true]);
+    expect(api.remove.mock.calls).toEqual([
+      ['c1', 'vendor', ['v1']],
+      ['c1', 'vendor', ['v2']],
+    ]);
+    // Over once answered: put back meanwhile, it can be deleted again.
+    expect(await deletes.remove('c1', 'vendor', REMOVAL.items)).toBe(true);
+  });
+
   it('puts an undone import back with its stock on the worker, and says what it did beyond its records', async () => {
     api.restoreImport.mockResolvedValue('j1');
     api.restoreJob.mockResolvedValue(restoreEnded('j1', { effects: [margin] }));
@@ -478,6 +495,20 @@ describe('RecordDeletes', () => {
       data: { subject: 'vendor', candidates: preview, settings: false, aliased: true },
     });
     expect(api.merge).toHaveBeenCalledWith('c1', 'vendor', 'v1', ['v2']);
+  });
+
+  it('offers one merge when asked twice before its dialog opens', async () => {
+    api.previewMerge.mockResolvedValue([]);
+    dialog.open.mockClear();
+    dialog.open.mockReturnValueOnce({ afterClosed: () => of(null) });
+    const shape = { settings: false, aliased: true };
+
+    const first = deletes.offerMergeOf('c1', 'vendor', ['v1', 'v2'], shape);
+    const again = deletes.offerMergeOf('c1', 'vendor', ['v1', 'v2'], shape);
+
+    expect(await Promise.all([first, again])).toEqual([false, false]);
+    expect(api.previewMerge).toHaveBeenCalledOnce();
+    expect(dialog.open).toHaveBeenCalledOnce();
   });
 
   it('opens nothing when the preview is refused, and says why', async () => {
