@@ -303,6 +303,18 @@ describe('InvoicesFacade', () => {
     expect(facade.busy()).toBe(false);
   });
 
+  it('reads the sheet’s document again: gone once the API says so, as it was read while it cannot be asked', async () => {
+    api.invoice.mockResolvedValueOnce({ ...issued, version: 9 });
+    expect(await facade.peekAgain('c1', issued)).toEqual({ ...issued, version: 9 });
+    expect(api.invoice).toHaveBeenLastCalledWith('c1', issued.id);
+
+    api.invoice.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    expect(await facade.peekAgain('c1', issued)).toBe(issued);
+    api.invoice.mockRejectedValueOnce(new InvoicesRefused('not_found'));
+    expect(await facade.peekAgain('c1', issued)).toBeNull();
+    expect(facade.error()).toBeNull();
+  });
+
   it('marks a step busy until it answers, even during a quiet reload or when a read ends first', async () => {
     let seen: boolean | null = null;
     api.cancel.mockImplementationOnce(() => {

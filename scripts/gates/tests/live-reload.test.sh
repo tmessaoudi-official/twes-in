@@ -19,6 +19,8 @@ printf '@Component({}) export class APage { init() { void this.facade.loadValuat
 out=$(run "$d"); check "a page that reads through its facade and never reloads is named" $? 1 "$out" "x/a-page.ts"
 printf '@Component({}) export class APage { look() { return this.api.find(id, words); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a page that reads through its API and never reloads is named" $? 1 "$out" "x/a-page.ts"
+printf '@Component({}) export class ASheet { open() { return this.facade.peek(id, open); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a sheet that peeks at a record beside its list and never reloads is named" $? 1 "$out" "x/a-page.ts"
 printf '@Component({}) export class APage { readonly record = liveRecord(this.facade.loadOne(id)); }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a page keeping its record live passes" $? 0 "$out" "OK"
 printf '@Component({}) export class APanel { init() { void this.homes.load(id, productId); } }\n' > "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A

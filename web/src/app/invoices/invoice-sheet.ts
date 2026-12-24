@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -26,6 +27,7 @@ import { onRecord } from '../shared/actions/record-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { DocumentActions } from '../shared/ui/document-actions';
 import { LatestRequest } from '../shared/feedback/request-state';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { InvoiceActions } from './invoice-actions';
 import { daysLate, paidShare, shownStatus, stillOwed } from './invoice-forms';
@@ -125,26 +127,39 @@ export class InvoiceSheet {
       untracked(async () => {
         if (!companyId) return;
         this.invoice.set(undefined);
-        await this.requests.take(
-          () => this.facade.peek(companyId, id),
-          (read) => {
-            this.invoice.set(read);
-            // Opened from the list by a click or a key: the reader goes on from its heading.
-            queueMicrotask(() => this.heading()?.nativeElement.focus());
-          },
-        );
+        await this.read(companyId, id);
       });
     });
+    // A payment taken elsewhere leaves nothing to collect here: the same kinds the list behind reads its rows again on.
+    inject(LiveChanges).reloadOn(
+      ['invoice', 'customer', 'delivery_note'],
+      async () => {
+        const companyId = this.company()?.id;
+        if (companyId) await this.read(companyId, this.invoiceId());
+      },
+      inject(DestroyRef),
+    );
+  }
+
+  /** Reads the document, over the one shown until it answers; one shown for the first time takes the focus. */
+  private async read(companyId: string, id: string): Promise<void> {
+    const shown = this.invoice();
+    await this.requests.take(
+      () => (shown ? this.facade.peekAgain(companyId, shown) : this.facade.peek(companyId, id)),
+      (read) => {
+        const opened = this.invoice() === undefined;
+        this.invoice.set(read);
+        // Opened from the list by a click or a key: the reader goes on from its heading.
+        if (opened) queueMicrotask(() => this.heading()?.nativeElement.focus());
+      },
+    );
   }
 
   /** The document read again after an action of its bar, and the list told. */
   private async changed(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    await this.requests.take(
-      () => this.facade.peek(companyId, this.invoiceId()),
-      (read) => this.invoice.set(read),
-    );
+    await this.read(companyId, this.invoiceId());
     this.touched.emit();
   }
 

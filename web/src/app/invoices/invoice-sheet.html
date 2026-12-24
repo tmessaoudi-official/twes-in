@@ -81,7 +81,7 @@
               | translate
                 : {
                     paid: (invoice.amountPaid | amount: scale()),
-                    total: (invoice.total | amount: scale()),
+                    total: (invoice.netToPay | amount: scale()),
                   }
           "
           data-testid="invoice-sheet-progress"
@@ -95,7 +95,7 @@
                 | translate
                   : {
                       paid: (invoice.amountPaid | amount: scale()),
-                      total: (invoice.total | amount: scale()),
+                      total: (invoice.netToPay | amount: scale()),
                     }
             }}
           </span>

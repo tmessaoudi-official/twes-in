@@ -5,7 +5,7 @@
 # that went without kept showing old prices, stock values and price lists until reloaded (audit 2026-10-06, C-7), and
 # the panels inside pages (a customer's statement, the invoices home, an invoice's reminders) did the same while only
 # `*-page.ts` was asked (hunt C1-C6). A site is any component under web/src/app, specs excluded, that reads through one of
-# its members (a load, reload, find, list or read call on `this.<member>`, or a stock read: onHand, stockTotals,
+# its members (a load, reload, find, list, read or peek call on `this.<member>`, or a stock read: onHand, stockTotals,
 # substitutes, the figures a line editor says beside what is typed). A screen that has a reason not to is listed
 # below with that reason, and reds once it no longer needs its line: gone, reading nothing, or reading again on changes.
 # Usage: live-reload.sh [--root DIR] [--floor N] [--exempt FILE] (FILE: `path=reason` lines in place of the list below)
@@ -43,7 +43,7 @@ if [[ -n "$exempt_file" ]]; then
   while IFS='=' read -r file reason; do [[ -n "$file" ]] && exempt[$file]=$reason; done < "$exempt_file"
 fi
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
-reads='this\.[A-Za-z]+\.(load|reload|find|list|read|onHand|stockTotals|substitutes)[A-Za-z]*\('
+reads='this\.[A-Za-z]+\.(load|reload|find|list|read|peek|onHand|stockTotals|substitutes)[A-Za-z]*\('
 hears='reloadOn|LiveRecord|liveRecord|RecordSync|leaveOnceOpen'
 status=0
 # An exemption outlives its reason in silence: the count sheet kept its line once it read again on changes, so the day it

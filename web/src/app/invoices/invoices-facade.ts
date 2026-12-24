@@ -73,7 +73,7 @@ export class InvoicesFacade {
   /** Each field the last step was refused on, with why; empty after a step the API took. */
   readonly refusals = this.state.refusals;
 
-  /** What the list screen needs besides its page: the options that name its drafts' customers. */
+  /** What the list screen needs besides its page: the options, for the amounts' currency and the establishments' names. */
   async loadListContext(companyId: string): Promise<void> {
     await this.read(() =>
       this.contexts.take(
@@ -155,6 +155,18 @@ export class InvoicesFacade {
       return await this.api.invoice(companyId, id);
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * The sheet's document read again while it is shown: null once the API says it can no longer be read, and as it was
+   * read when the API cannot be asked, so a connection lost for a moment never empties the sheet.
+   */
+  async peekAgain(companyId: string, shown: InvoiceRow): Promise<InvoiceRow | null> {
+    try {
+      return await this.api.invoice(companyId, shown.id);
+    } catch (error) {
+      return codeOf(error) === 'network' ? shown : null;
     }
   }
 

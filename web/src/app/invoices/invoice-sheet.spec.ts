@@ -15,6 +15,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import { provideQuietFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import {
   PageMemoryStorage,
   SETTINGS_STORAGE,
@@ -126,6 +127,7 @@ describe('InvoiceSheet', () => {
     options: signal<InvoiceOptions | null>(options).asReadonly(),
     busy: signal(false).asReadonly(),
     peek: vi.fn(),
+    peekAgain: vi.fn(),
     pdfUrl: (companyId: string, id: string) => `/api/companies/${companyId}/invoices/${id}/pdf`,
     pdfCopyUrl: (companyId: string, id: string, kind: string) =>
       `/api/companies/${companyId}/invoices/${id}/pdf/${kind}`,
@@ -197,6 +199,45 @@ describe('InvoiceSheet', () => {
     expect(text('invoice-sheet-due')).toContain('5 950,000 payés sur 11 900,000');
     expect(text('invoice-sheet-due')).toContain('Échéance dans 24 j');
     expect(q('invoice-sheet-progress')?.getAttribute('aria-valuenow')).toBe('50');
+  });
+
+  it('counts what is paid against the net to pay, as what is left is, when a tax is withheld at source', async () => {
+    await open({
+      ...invoice,
+      total: '2143.000',
+      withholdings: [{ code: 'RS1', rate: '1.000', base: '2143.000', amount: '21.430' }],
+      netToPay: '2121.570',
+      amountPaid: '1060.785',
+      amountDue: '1060.785',
+    });
+
+    expect(text('invoice-sheet-due')).toContain('1 060,785 payés sur 2 121,570');
+    expect(q('invoice-sheet-progress')?.getAttribute('aria-label')).toMatch(/sur 2\s121,570$/);
+    expect(q('invoice-sheet-progress')?.getAttribute('aria-valuenow')).toBe('50');
+  });
+
+  it('reads the document again when somebody else changes it, leaving the focus where it is', async () => {
+    await open();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    facade.peekAgain.mockReset().mockResolvedValue({
+      ...invoice,
+      status: 'paid',
+      amountDue: '0.000',
+      amountPaid: '11900.000',
+    });
+
+    await announceSaved('invoice', 'i1', { id: 'u2', name: 'Nadia' }, 'invoice.payment_recorded');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(facade.peekAgain).toHaveBeenCalledExactlyOnceWith('c1', invoice);
+    expect(text('invoice-sheet-status')).toContain('Soldée');
+    expect(q('invoice-sheet-due')).toBeNull();
+    expect(q('document-action-record-payment')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 
   it('shows the document opened last, whatever answers after it', async () => {
