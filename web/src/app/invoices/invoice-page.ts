@@ -29,6 +29,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import { refusedError } from '../shared/form/refusal-words';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { Select, type SelectOption } from '../shared/form/select';
@@ -980,8 +981,24 @@ export class InvoicePage {
   protected readonly showsPayments = computed(() => !this.isCreditNote() && this.isOpen());
   /** What the document's customer has to their credit, read each time the document is; "0" until then. */
   protected readonly creditBalance = signal('0');
+  /** Why that balance could not be read, said beside the payments: applying it is not offered, and would be missed. */
+  protected readonly creditUnread = signal<ReadFailure | null>(null);
   /** The customer that balance is of. */
   private creditOf: string | null = null;
+
+  private async readCredit(companyId: string, asked: InvoiceRow): Promise<void> {
+    const balance = await this.facade.customerCredit(companyId, asked.customerId);
+    if (this.current() !== asked) return;
+    this.creditUnread.set(typeof balance === 'string' ? null : balance.failure);
+    this.creditBalance.set(typeof balance === 'string' ? balance : '0');
+  }
+
+  /** « Réessayer » beside a credit that could not be read. */
+  protected rereadCredit(): void {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (companyId && current) void this.readCredit(companyId, current);
+  }
 
   /** The products « Ajouter à… » sent here, put on the lines as scans would be: priced and taxed by this document's rule. */
   private async takeIn(asked: readonly string[]): Promise<TakenIn | null> {
@@ -1131,16 +1148,17 @@ export class InvoicePage {
     effect(() => {
       const companyId = this.company()?.id;
       const current = this.current();
-      const mayPay = this.mayPay();
-      const asked = companyId && current && mayPay && this.owes(current) ? current : null;
+      // The balance is the customer's money: whoever may not read customers is not told of it, nor that it is unread.
+      const mayUse = this.mayPay() && this.auth.hasPermission('customer.read');
+      const asked = companyId && current && mayUse && this.owes(current) ? current : null;
       untracked(() => {
         // Nothing to use until it is read: another document's customer, or this one's before a payment, says nothing.
-        if (asked === null || asked.customerId !== this.creditOf) this.creditBalance.set('0');
+        if (asked === null || asked.customerId !== this.creditOf) {
+          this.creditBalance.set('0');
+          this.creditUnread.set(null);
+        }
         this.creditOf = asked?.customerId ?? null;
-        if (asked === null || !companyId) return;
-        void this.facade.customerCredit(companyId, asked.customerId).then((balance) => {
-          if (this.current() === asked) this.creditBalance.set(balance);
-        });
+        if (asked !== null && companyId) void this.readCredit(companyId, asked);
       });
     });
     // What the sale comes to as typed while the draft is edited, so the counter never shows the customer an

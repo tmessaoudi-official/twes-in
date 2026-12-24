@@ -10,6 +10,7 @@ import {
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import type { ActionConfirm } from '../shared/actions/screen-action';
+import type { NotRead } from '../shared/errors/unknown-refusal';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { Feedback } from '../shared/feedback/feedback';
 import { Session } from '../shared/session/session';
@@ -55,7 +56,7 @@ describe('StockMoveFailures', () => {
   const asked: ActionConfirm[] = [];
   const facade = {
     failedMoves:
-      vi.fn<(companyId: string, documentId: string) => Promise<StockMoveFailureRow[] | null>>(),
+      vi.fn<(companyId: string, documentId: string) => Promise<StockMoveFailureRow[] | NotRead>>(),
     replayMove: vi.fn<(companyId: string, failureId: string) => Promise<boolean>>(),
     settleMove: vi.fn<(companyId: string, failureId: string) => Promise<void>>(),
   };
@@ -132,6 +133,25 @@ describe('StockMoveFailures', () => {
     await open();
 
     expect(q('stock-move-failures')).toBeNull();
+  });
+
+  it('says the moves could not be read, rather than nothing, keeping what was shown, and reads them again', async () => {
+    facade.failedMoves.mockResolvedValue({ failure: 'network' });
+    await open();
+    expect(q('stock-moves-unread')?.textContent).toContain('inventory.moves_unread');
+    expect(q('stock-move-failures')).toBeNull();
+
+    facade.failedMoves.mockResolvedValue([failure]);
+    q('stock-moves-retry')!.click();
+    await settled();
+    expect(q('stock-moves-unread')).toBeNull();
+    expect(q('stock-move-failure')).not.toBeNull();
+
+    facade.failedMoves.mockResolvedValue({ failure: { unknown: 'quota_spent' } });
+    await announceSaved('stock', 'd1');
+    await settled();
+    expect(q('stock-moves-unread')).not.toBeNull();
+    expect(q('stock-move-failure')).not.toBeNull();
   });
 
   it('asks nothing of whoever cannot read the stock', async () => {

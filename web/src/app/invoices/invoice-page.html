@@ -554,6 +554,16 @@
           <mat-card-content>
             <div class="flex flex-col gap-4">
               <h2 class="text-heading">{{ 'invoices.payments.title' | translate }}</h2>
+              @if (creditUnread(); as failure) {
+                <app-read-failed
+                  testId="invoice-credit-unread"
+                  retryTestId="invoice-credit-retry"
+                  [failure]="failure"
+                  (retry)="rereadCredit()"
+                >
+                  {{ 'invoices.payments.credit_unread' | translate }}
+                </app-read-failed>
+              }
               @if (invoice.payments.length === 0) {
                 <p data-testid="invoice-payments-none">
                   {{ 'invoices.payments.none' | translate }}

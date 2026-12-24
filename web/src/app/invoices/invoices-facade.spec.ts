@@ -119,6 +119,7 @@ describe('InvoicesFacade', () => {
     issue: vi.fn(),
     cancel: vi.fn(),
     creditNote: vi.fn(),
+    customerCredit: vi.fn(),
     recordPayment: vi.fn(),
     overpay: vi.fn(),
     deletePayment: vi.fn(),
@@ -336,6 +337,15 @@ describe('InvoicesFacade', () => {
     api.invoice.mockRejectedValueOnce(refusedFor(answer, new InvoicesRefused({ unknown: '403' })));
 
     expect(await facade.peekAgain('c1', issued)).toEqual({ failure: { unknown: '403' } });
+  });
+
+  it('answers why a customer’s credit could not be read, never a credit of nothing', async () => {
+    api.customerCredit.mockResolvedValueOnce('300.000');
+    expect(await facade.customerCredit('c1', 'k1')).toBe('300.000');
+
+    api.customerCredit.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    expect(await facade.customerCredit('c1', 'k1')).toEqual({ failure: 'network' });
+    expect(facade.error()).toBeNull();
   });
 
   it('marks a step busy until it answers, even during a quiet reload or when a read ends first', async () => {

@@ -339,13 +339,12 @@ export class InvoicesFacade {
     );
   }
 
-  /** What the customer has to their credit; zero when it cannot be read, since it only decides whether to offer applying it. */
-  async customerCredit(companyId: string, customerId: string): Promise<string> {
+  /** What the customer has to their credit, or why it could not be read: unread is not « none », and the page says so. */
+  async customerCredit(companyId: string, customerId: string): Promise<string | NotRead> {
     try {
       return await this.api.customerCredit(companyId, customerId);
-    } catch {
-      // failure-kept: it only decides whether applying a credit is offered.
-      return '0';
+    } catch (error) {
+      return { failure: failureOf(error) };
     }
   }
 

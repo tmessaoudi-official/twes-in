@@ -480,6 +480,7 @@ describe('InvoicePage', () => {
       'invoice.credit',
       'payment.write',
       'payment.remove',
+      'customer.read',
     ].forEach((each) => granted.add(each));
     facade.loadInvoice.mockReset().mockResolvedValue(undefined);
     facade.nextNumber.mockReset().mockResolvedValue(null);
@@ -2635,16 +2636,36 @@ describe('InvoicePage', () => {
     expect(over('document-menu-apply-credit')).toBeNull();
   });
 
-  it('does not offer the credit to someone who may not record a payment', async () => {
-    facade.customerCredit.mockResolvedValue('300.000');
-    granted.delete('payment.write');
+  it('says a credit that could not be read, rather than nothing to apply, and reads it again', async () => {
+    facade.customerCredit.mockResolvedValue({ failure: { unknown: 'quota_spent' } });
     invoice.set(issued);
     await open('i1');
-    expect(facade.customerCredit).not.toHaveBeenCalled();
-    q('document-more')?.click();
+
+    expect(q('invoice-credit-unread')?.textContent).toContain('invoices.payments.credit_unread');
+    expect(q('invoice-credit-unread')?.textContent).toContain('feedback.unknown_refusal');
+
+    facade.customerCredit.mockResolvedValue('300.000');
+    q('invoice-credit-retry')!.click();
     await settle();
-    expect(over('document-menu-apply-credit')).toBeNull();
+    expect(q('invoice-credit-unread')).toBeNull();
+    q('document-more')!.click();
+    await settle();
+    expect(over('document-menu-apply-credit')).not.toBeNull();
   });
+
+  it.each(['payment.write', 'customer.read'])(
+    'does not ask the credit without %s',
+    async (right) => {
+      facade.customerCredit.mockResolvedValue('300.000');
+      granted.delete(right);
+      invoice.set(issued);
+      await open('i1');
+      expect(facade.customerCredit).not.toHaveBeenCalled();
+      q('document-more')?.click();
+      await settle();
+      expect(over('document-menu-apply-credit')).toBeNull();
+    },
+  );
 
   it('keeps what was paid beyond an invoice paid in full to the customer’s credit, never on one still due', async () => {
     invoice.set(issued);

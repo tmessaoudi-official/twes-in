@@ -90,6 +90,7 @@ describe('InventoryFacade', () => {
     levels: vi.fn(),
     locations: vi.fn(),
     movements: vi.fn(),
+    failedMoves: vi.fn(),
     createLocation: vi.fn(),
     reviseLocation: vi.fn(),
     deleteLocation: vi.fn(),
@@ -255,6 +256,16 @@ describe('InventoryFacade', () => {
     expect(await facade.productNamed('c1', 'p9')).toEqual({ failure: 'network' });
     expect(api.pickProducts).toHaveBeenLastCalledWith('c1', { ids: ['p9'] });
     // The panel that opens on it says so in its own words.
+    expect(facade.error()).toBeNull();
+  });
+
+  it('answers why a document’s failed moves could not be read, beside the document alone', async () => {
+    api.failedMoves
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+
+    expect(await facade.failedMoves('c1', 'd1')).toEqual([]);
+    expect(await facade.failedMoves('c1', 'd1')).toEqual({ failure: 'network' });
     expect(facade.error()).toBeNull();
   });
 

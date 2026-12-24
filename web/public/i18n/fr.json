@@ -1285,7 +1285,8 @@
         "card": "Carte",
         "other": "Autre"
       },
-      "credit_applied": "Le crédit du client est appliqué à la facture."
+      "credit_applied": "Le crédit du client est appliqué à la facture.",
+      "credit_unread": "Le crédit du client n’a pas pu être lu : il ne peut pas être appliqué pour l’instant."
     },
     "portfolio": {
       "open": "Portefeuille chèques et traites",
@@ -2044,6 +2045,7 @@
   },
   "inventory": {
     "no_company": "Choisissez d’abord une entreprise.",
+    "moves_unread": "L’état du stock de ce document n’a pas pu être lu.",
     "save": "Enregistrer",
     "cancel": "Fermer",
     "edit": "Modifier",

@@ -1285,7 +1285,8 @@
         "card": "Card",
         "other": "Other"
       },
-      "credit_applied": "The customer’s credit is applied to the invoice."
+      "credit_applied": "The customer’s credit is applied to the invoice.",
+      "credit_unread": "The customer’s credit could not be read: it cannot be applied for now."
     },
     "portfolio": {
       "open": "Cheque and traite portfolio",
@@ -2044,6 +2045,7 @@
   },
   "inventory": {
     "no_company": "Choose a company first.",
+    "moves_unread": "The state of this document’s stock could not be read.",
     "save": "Save",
     "cancel": "Close",
     "edit": "Edit",

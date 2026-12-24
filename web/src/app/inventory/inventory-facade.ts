@@ -214,15 +214,17 @@ export class InventoryFacade {
   }
 
   /**
-   * A document's stock moves that failed, or null when they could not be read: shown beside the document, so a refusal
+   * A document's stock moves that failed, or why they could not be read: shown beside the document, so a refusal
    * neither marks the screen busy nor fills its error line.
    */
-  async failedMoves(companyId: string, documentId: string): Promise<StockMoveFailureRow[] | null> {
+  async failedMoves(
+    companyId: string,
+    documentId: string,
+  ): Promise<StockMoveFailureRow[] | NotRead> {
     try {
       return await this.api.failedMoves(companyId, documentId);
-    } catch {
-      // failure-kept: what was shown beside the document stays, until it is read again.
-      return null;
+    } catch (error) {
+      return { failure: failureOf(error) };
     }
   }
 
