@@ -56,6 +56,28 @@ final class ImportUndoNamesItsMovementMigrationTest extends KernelTestCase
         );
     }
 
+    public function testTwoFilesOfTheSameGoodsUndoneInTurnEachHaveTheirOwnMovement(): void
+    {
+        $first = $this->receipt('10', '5', '10:00', Uuid::v7());
+        $second = $this->receipt('10', '5', '10:01', Uuid::v7());
+        $undos = [];
+        foreach ([[$second, '10:02'], [$first, '10:04']] as [$movement, $time]) {
+            $undos[] = $this->save(StockMovement::reversal($movement, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $this->at($time)));
+        }
+        $back = $this->save(StockMovement::reversal($undos[1], StockMovement::SOURCE_IMPORT_REDO, $undos[1]->getSourceId() ?? Uuid::v7(), null, $this->at('10:05')));
+        $again = $this->save(StockMovement::reversal($first, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $this->at('10:06')));
+        $connection = $this->em()->getConnection();
+        $connection->executeStatement('UPDATE stock_movement SET reverses_source_id = NULL');
+
+        $this->migrate();
+
+        [$first, $second] = [$first->getId()->toRfc4122(), $second->getId()->toRfc4122()];
+        self::assertSame(
+            [$second, $first, $first, $first],
+            array_map(static fn (StockMovement $movement): mixed => $connection->fetchOne('SELECT reverses_source_id FROM stock_movement WHERE id = ?', [$movement->getId()->toRfc4122()]), [...$undos, $back, $again]),
+        );
+    }
+
     protected function setUp(): void
     {
         self::bootKernel();
