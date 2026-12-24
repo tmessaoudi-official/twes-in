@@ -149,10 +149,10 @@ export class ProductReorderPointsSection implements OnInit {
     else this.bases.update((bases) => ({ ...bases, [row.establishmentId]: row.quantity }));
   }
 
-  /** Whether what is typed is a quantity the API would take, and differs from what is kept. */
+  /** Whether what is typed is a quantity the API would take, or nothing for no alert, and differs from what is kept. */
   protected savable(row: ProductReorderPointRow): boolean {
     const value = typedText(this.valueOf(row));
-    return QUANTITY.test(value) && value !== plain(row.quantity);
+    return (value === '' || QUANTITY.test(value)) && value !== plain(row.quantity);
   }
 
   protected malformed(row: ProductReorderPointRow): boolean {
@@ -164,6 +164,8 @@ export class ProductReorderPointsSection implements OnInit {
     const companyId = this.companyId();
     if (companyId === null || !this.savable(row)) return;
     const quantity = typedText(this.valueOf(row));
+    // An emptied field is the point cleared, said and undone as the cross beside it does.
+    if (quantity === '') return this.clear(row);
     const outcome = await this.points.set(
       companyId,
       this.productId(),

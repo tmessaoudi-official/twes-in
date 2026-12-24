@@ -259,6 +259,27 @@ describe('ProductReorderPointsSection', () => {
     expect(facade.set).toHaveBeenLastCalledWith('c1', 'p1', 'e-SIEGE', '12.000', 8);
   });
 
+  // The sentence above the points says an empty one means no alert: emptying the field is the same act as the cross.
+  it('takes an emptied field as a point cleared, offering to put it back, and one that held nothing as no change', async () => {
+    await open();
+
+    await typeInto('SFAX', '4');
+    await typeInto('SFAX', '');
+    expect((q('product-reorder-save-SFAX') as HTMLButtonElement).disabled).toBe(true);
+
+    await typeInto('SIEGE', '');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+    expect((q('product-reorder-save-SIEGE') as HTMLButtonElement).disabled).toBe(false);
+    q('product-reorder-save-SIEGE')!.click();
+    await fixture.whenStable();
+
+    expect(facade.set).toHaveBeenCalledExactlyOnceWith('c1', 'p1', 'e-SIEGE', null, 7);
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
+    expect(said.map((each) => each.key)).toEqual(['products.reorder.cleared']);
+    expect(said[0].action?.key).toBe('products.reorder.undo');
+  });
+
   it('shows somebody who may not write the points and changes nothing', async () => {
     rows.set([row('SIEGE', '12.500'), row('SFAX', null)]);
     await open(true);
