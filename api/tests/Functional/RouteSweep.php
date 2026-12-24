@@ -37,6 +37,11 @@ trait RouteSweep
         'year' => '2026',
     ];
 
+    /** A placeholder's value on one route alone, whose code reads it before it asks who is calling. */
+    private const array ROUTE_PLACEHOLDERS = [
+        '/api/companies/{companyId}/invoices/{invoiceId}/pdf/{kind}' => ['kind' => 'duplicate'],
+    ];
+
     /**
      * The same path for the same route every time, an id named after its placeholder, so two requests differ only by
      * what the caller gave.
@@ -52,7 +57,7 @@ trait RouteSweep
             // A route that allows a few literal values only, such as the JSON-LD context's `_format` or a file's
             // `pdf|zip`, gets the first of them.
             $requirement = $route->getRequirement($variable);
-            $values[$variable] = $given[$variable] ?? (null !== $requirement && 1 === preg_match('/^\w+(\|\w+)*$/', $requirement)
+            $values[$variable] = $given[$variable] ?? self::ROUTE_PLACEHOLDERS[$route->getPath()][$variable] ?? (null !== $requirement && 1 === preg_match('/^\w+(\|\w+)*$/', $requirement)
                 ? explode('|', $requirement)[0]
                 : self::placeholder($variable, $requirement));
         }

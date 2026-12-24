@@ -537,6 +537,10 @@ when@test:
                 - { name: kernel.event_listener, event: kernel.controller, method: onController, priority: 1024 }
                 - { name: kernel.event_listener, event: kernel.response, method: onResponseEarly, priority: 1024 }
                 - { name: kernel.event_listener, event: kernel.response, method: onResponseLate, priority: -128 }
+        # A sweep's empty body reaches the question of who is calling, which comes after the checks of its fields.
+        App\Tests\Support\UnvalidatedRequests:
+            decorates: 'api_platform.validator'
+            arguments: ['@.inner', '@request_stack']
         App\Tests\Support\Module\LedgerFixtureModule:
             tags: ['app.modules.declarations']
         # The worker's part: what a request left in the outbox runs once it has answered, below the company filter's lift.
