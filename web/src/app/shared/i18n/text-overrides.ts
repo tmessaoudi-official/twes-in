@@ -17,7 +17,8 @@ export function partTexts(name: string): string {
 
 /**
  * The screens' texts the installation words otherwise, and the company's own over them once a company is entered, as
- * the API answers them: read once a language, read again once forgotten (another company, a text changed).
+ * the API answers them: read once a language, read again once forgotten (another company, a text changed). A read that
+ * fails answers the words last read of the same company, so those on screen stay, and none where none was ever read.
  */
 @Injectable({ providedIn: 'root' })
 export class TextOverrides {
@@ -25,18 +26,27 @@ export class TextOverrides {
   // Asked when a language loads, which the translate service does as it starts, before the session can be built.
   private readonly injector = inject(Injector);
   private readonly read = new Map<string, Promise<ScreenOverrides>>();
+  /** What was last read, by the same key: kept once forgotten, for a read that fails afterwards. */
+  private readonly lastRead = new Map<string, ScreenOverrides>();
 
   of(language: string): Promise<ScreenOverrides> {
     const company = this.injector.get(Session).me()?.company?.id ?? null;
     const key = `${company ?? ''}|${language}`;
     let overrides = this.read.get(key);
     if (overrides === undefined) {
-      // A failure leaves the shipped words, which every screen can show, and is asked again the next time; one that
-      // comes after the wording was read again leaves the newer answer in place.
-      const asked: Promise<ScreenOverrides> = this.api.overrides(company, language).catch(() => {
-        if (this.read.get(key) === asked) this.read.delete(key);
-        return {};
-      });
+      // A failure leaves the words read before, or the shipped ones where there are none, and is asked again the next
+      // time; one that comes after the wording was read again leaves the newer answer in place.
+      const before = this.lastRead.get(key) ?? {};
+      const asked: Promise<ScreenOverrides> = this.api.overrides(company, language).then(
+        (words) => {
+          if (this.read.get(key) === asked) this.lastRead.set(key, words);
+          return words;
+        },
+        () => {
+          if (this.read.get(key) === asked) this.read.delete(key);
+          return before;
+        },
+      );
       overrides = asked;
       this.read.set(key, asked);
     }

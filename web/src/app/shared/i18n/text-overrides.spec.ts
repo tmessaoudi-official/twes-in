@@ -94,6 +94,28 @@ describe('TextOverrides', () => {
     expect(await next).toEqual({ screen: { home: 'Start' } });
   });
 
+  it('answers the words it held of the same company when they cannot be read again', async () => {
+    me.set({ user: { id: 'u' }, company: { id: 'c1', countryCode: 'TN', currency: 'TND' } });
+    const first = overrides.of('fr');
+    http.expectOne('/api/companies/c1/texts/fr').flush({ screen: { home: 'Accueil Acme' } });
+    await first;
+
+    overrides.forget();
+    const again = overrides.of('fr');
+    http
+      .expectOne('/api/companies/c1/texts/fr')
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+    expect(await again).toEqual({ screen: { home: 'Accueil Acme' } });
+
+    // Another company never borrows them: its own could not be read, so the shipped words stand.
+    me.set({ user: { id: 'u' }, company: { id: 'c2', countryCode: 'TN', currency: 'TND' } });
+    const other = overrides.of('fr');
+    http
+      .expectOne('/api/companies/c2/texts/fr')
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+    expect(await other).toEqual({});
+  });
+
   it('keeps the wording read since when an older read fails late', async () => {
     const old = overrides.of('fr');
     const failing = http.expectOne('/api/texts/fr');
