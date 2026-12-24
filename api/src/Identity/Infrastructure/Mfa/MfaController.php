@@ -11,6 +11,7 @@ namespace App\Identity\Infrastructure\Mfa;
 
 use ApiPlatform\Validator\Exception\ValidationException;
 use App\Identity\Application\Login\SignInFactors;
+use App\Identity\Application\Mfa\PasskeysElsewhere;
 use App\Identity\Application\Mfa\RegenerateRecoveryCodes;
 use App\Identity\Application\Mfa\SecondFactorAlreadyEnrolled;
 use App\Identity\Application\Mfa\SecondFactorLockout;
@@ -165,6 +166,8 @@ final readonly class MfaController
             return new JsonResponse(['error' => 'totp_not_enrolled'], Response::HTTP_NOT_FOUND);
         } catch (AuthenticatorRequired) {
             return new JsonResponse(['error' => 'mfa_authenticator_required'], Response::HTTP_CONFLICT);
+        } catch (PasskeysElsewhere) {
+            return new JsonResponse(['error' => 'mfa_passkeys_elsewhere'], Response::HTTP_CONFLICT);
         } catch (StepUpRequired) {
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }

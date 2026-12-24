@@ -9,12 +9,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Application\Login\PasskeySignInRefused;
+use App\Identity\Application\Login\PasskeySignInSettings;
 use App\Identity\Application\Mfa\Passkey\PasskeyHostSettings;
 use App\Identity\Application\Mfa\Passkey\PasskeysFollowTheirName;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\InvalidSettingValue;
 use App\Settings\Application\SettingContext;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeAuthenticator;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -168,6 +173,67 @@ final class PasskeyHostTest extends ApiTestCase
         self::assertSame([$new->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($this->json(), 'allowCredentials')));
     }
 
+    /**
+     * A key made on the name left behind still asks for a second factor at sign-in and can answer none: an app removed
+     * beside it alone would lock its account out, so it goes once that key is removed, or another added.
+     */
+    public function testAnAuthenticatorIsNotRemovedWhileThePasskeysLeftWorkOnlyElsewhere(): void
+    {
+        $this->withPasskeyLeftBehind('someone@twes.local');
+        $this->sendJson('DELETE', '/api/auth/mfa/authenticator');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'mfa_passkeys_elsewhere'], $this->json());
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM "user" WHERE email = ? AND totp_confirmed_at IS NOT NULL', ['someone@twes.local']), 'the app stays');
+        $this->getJson('/api/auth/me');
+        self::assertFalse($this->section($this->json(), 'stepUpProof')['passkey'] ?? null, 'a key that cannot answer is not offered as a proof');
+
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$this->passkeyIds()[0]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->sendJson('DELETE', '/api/auth/mfa/authenticator');
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'with no key left, the password alone opens the account again');
+    }
+
+    /** The one key that still answers is the last factor, whatever keys of the other name are listed beside it. */
+    public function testTheLastPasskeyThatStillWorksIsNotRemovedBesideOnesThatDoNot(): void
+    {
+        $this->withPasskeyLeftBehind('someone@twes.local');
+        $this->postJson('/api/auth/mfa/passkeys/options', null);
+        $this->postJson('/api/auth/mfa/passkeys', ['name' => 'Phone', 'credential' => (new FakeAuthenticator('https://'.self::TAILNET, self::TAILNET))->register($this->json())]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->sendJson('DELETE', '/api/auth/mfa/authenticator');
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'a key that works stands beside the app');
+        [$old, $new] = $this->passkeyIds();
+
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$new);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'mfa_passkeys_elsewhere'], $this->json());
+
+        $company = $this->em()->getConnection();
+        $company->executeStatement('UPDATE company SET mfa_required = true');
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$new);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'mfa_last_factor'], $this->json(), 'said as such where a second factor is required');
+        self::assertSame([$old, $new], $this->passkeyIds());
+
+        $company->executeStatement('UPDATE company SET mfa_required = false');
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$old);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'the one that no longer works goes');
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$new);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'then the last one, where none is required');
+    }
+
+    public function testAPasskeyThatWorksOnlyElsewhereDoesNotSignInAlone(): void
+    {
+        $this->em()->persist(new Setting(SettingAddress::platform(), PasskeySignInSettings::ALLOWED, true, self::heldNow()));
+        $this->em()->flush();
+        $this->withPasskeyLeftBehind('someone@twes.local');
+
+        $this->sendJson('PUT', '/api/auth/mfa/passkey-sign-in', ['enabled' => true]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(PasskeySignInRefused::NEEDS_PASSKEY, $this->json()['error'] ?? null);
+    }
+
     public function testGoingBackToTheDefaultIsRefusedAsAChangeIs(): void
     {
         $this->asOperator();
@@ -202,6 +268,27 @@ final class PasskeyHostTest extends ApiTestCase
         self::assertSame([['propertyPath' => PasskeyHostSettings::ON_TAILNET_NAME, 'reason' => PasskeysFollowTheirName::PASSKEY_ONLY_FACTOR, 'params' => ['count' => 1]]], $this->refusals());
     }
 
+    /** Signed in, just proved, with an app and a passkey made on the name the installation has left since. */
+    private function withPasskeyLeftBehind(string $email): void
+    {
+        $this->withPasskey($email, new FakeAuthenticator(), authenticatorApp: true, company: $this->createCompany('Acme'));
+        $this->signOut();
+        $this->asOperator();
+        $this->sendJson('PUT', self::SETTING, ['value' => true]);
+        self::assertResponseIsSuccessful();
+        $this->signOut();
+        $this->login($email, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+    }
+
+    /** @return list<string> the signed-in account's passkeys, oldest first */
+    private function passkeyIds(): array
+    {
+        $this->getJson('/api/auth/mfa/passkeys');
+
+        return array_map(static fn (mixed $p): string => \is_array($p) && \is_string($p['id'] ?? null) ? $p['id'] : '', array_values($this->arrayAt($this->json(), 'passkeys')));
+    }
+
     private function signOut(): void
     {
         $this->client->getCookieJar()->clear();
@@ -214,9 +301,10 @@ final class PasskeyHostTest extends ApiTestCase
         $this->stepUp(self::PASSWORD);
     }
 
-    private function withPasskey(string $email, FakeAuthenticator $authenticator, bool $authenticatorApp): void
+    private function withPasskey(string $email, FakeAuthenticator $authenticator, bool $authenticatorApp, ?Company $company = null): void
     {
-        $this->createUser($email, self::PASSWORD, authenticator: $authenticatorApp ?: null);
+        // A clerk: an owner reached over Tailscale carries a second factor whatever the company says.
+        $this->createUser($email, self::PASSWORD, $company, ['customer.read'], 'Clerk', authenticator: $authenticatorApp ?: null);
         $this->login($email, self::PASSWORD);
         $this->stepUp(self::PASSWORD);
         $this->postJson('/api/auth/mfa/passkeys/options', null);

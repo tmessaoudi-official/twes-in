@@ -43,6 +43,7 @@
       "invalid_passkey": "That passkey could not be verified. Try again, or use another way to sign in.",
       "mfa_last_factor": "A company you belong to requires two-step verification, so your last way to verify cannot be removed.",
       "mfa_authenticator_required": "Two-step verification is required for your account, so the authenticator app cannot be removed, only replaced.",
+      "mfa_passkeys_elsewhere": "The passkeys that would be left do not work at the current address: remove them first, or add a passkey that works here.",
       "passkey_not_found": "That passkey no longer exists.",
       "totp_not_enrolled": "No authenticator app is set up.",
       "passkey_cancelled": "No passkey was used. Try again, and follow what your device asks.",

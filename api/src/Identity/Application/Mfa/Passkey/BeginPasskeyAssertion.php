@@ -11,7 +11,6 @@ namespace App\Identity\Application\Mfa\Passkey;
 
 use App\Identity\Application\PasskeyCeremonies;
 use App\Identity\Domain\Model\Passkey;
-use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use Symfony\Component\Uid\Uuid;
 
@@ -24,18 +23,16 @@ final readonly class BeginPasskeyAssertion
 {
     public function __construct(
         private UserRepository $users,
-        private PasskeyRepository $passkeys,
+        private WorkingPasskeys $passkeys,
         private PasskeyCeremonies $ceremonies,
-        private PasskeyHost $host,
     ) {
     }
 
-    /** @throws PasskeyRefused when the account has no passkey */
+    /** @throws PasskeyRefused when the account has no passkey that works here */
     public function handle(Uuid $userId): string
     {
         $user = $this->users->ofId($userId) ?? throw new PasskeyRefused();
-        $here = array_filter($this->passkeys->ofUser($user), fn (Passkey $passkey): bool => $this->host->madeHere($passkey->getHost()));
-        $ids = array_values(array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $here));
+        $ids = array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->of($user));
 
         if ([] === $ids) {
             throw new PasskeyRefused();

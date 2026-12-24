@@ -36,6 +36,8 @@ export const LOGIN_ERRORS = [
   'totp_not_enrolled',
   // An authenticator removal refused: the account must carry a second factor, so it is replaced, never removed.
   'mfa_authenticator_required',
+  // A removal refused: the passkeys left were made on another name, and the next sign-in would ask one that cannot answer.
+  'mfa_passkeys_elsewhere',
   // A password change that did not go through (the API's own reasons).
   'current_password',
   'too_short',

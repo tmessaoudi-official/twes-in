@@ -19,6 +19,7 @@ use App\Identity\Application\Mfa\Passkey\PasskeyNotFound;
 use App\Identity\Application\Mfa\Passkey\PasskeyRefused;
 use App\Identity\Application\Mfa\Passkey\RegisterPasskey;
 use App\Identity\Application\Mfa\Passkey\RemovePasskey;
+use App\Identity\Application\Mfa\PasskeysElsewhere;
 use App\Identity\Application\Mfa\RegenerateRecoveryCodesWithPasskey;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Domain\Model\Passkey;
@@ -131,6 +132,8 @@ final readonly class PasskeyController
             return new JsonResponse(['error' => 'passkey_not_found'], Response::HTTP_NOT_FOUND);
         } catch (LastSecondFactor) {
             return new JsonResponse(['error' => 'mfa_last_factor'], Response::HTTP_CONFLICT);
+        } catch (PasskeysElsewhere) {
+            return new JsonResponse(['error' => 'mfa_passkeys_elsewhere'], Response::HTTP_CONFLICT);
         } catch (StepUpRequired) {
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }

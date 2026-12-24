@@ -11,6 +11,7 @@ namespace App\Identity\Application\StepUp;
 
 use App\Identity\Application\CompanyProof\CompanyEntrySettings;
 use App\Identity\Application\CompanyProof\EntryProof;
+use App\Identity\Application\Mfa\Passkey\WorkingPasskeys;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Settings\Application\ReadSetting;
@@ -23,8 +24,8 @@ use App\Tenancy\Domain\Repository\MembershipRepository;
  * What a prompt asking who is at the screen asks, one answer for the step-up and a company's entry: only the proofs the
  * account holds. The password always, but where the account's only second factor is a passkey and one is required, as
  * a password alone would be the weaker proof. The authenticator code beside the password where a second factor is
- * required and the account has an authenticator, never in its place. A passkey wherever the account holds one, whatever
- * the installation's passkey sign-in; a company's or role's own switch still decides whether one ENTERS that company.
+ * required and the account has an authenticator, never in its place. A passkey wherever the account holds one that
+ * works on the name in force, whatever the installation's passkey sign-in; a company's or role's own switch still decides whether one ENTERS that company.
  *
  * A step-up asks the code where a company of the account requires a second factor, as its sign-in does; a company's
  * entry where that company, or where the installation is reached from for the member's role there, requires one.
@@ -34,6 +35,7 @@ final readonly class ScreenProofs
     public function __construct(
         private MfaRequirement $requirement,
         private PasskeyRepository $passkeys,
+        private WorkingPasskeys $working,
         private ReadSetting $settings,
         private MembershipRepository $memberships,
     ) {
@@ -68,11 +70,11 @@ final readonly class ScreenProofs
 
     private function asked(User $user, bool $required, bool $passkeyTaken): EntryProof
     {
-        $holdsPasskey = $this->passkeys->countFor($user) > 0;
-        $passkeyIsTheFactor = $required && !$user->hasTotp() && $holdsPasskey;
+        // Counted whatever name it was made on: a password must not become enough because the installation moved.
+        $passkeyIsTheFactor = $required && !$user->hasTotp() && $this->passkeys->countFor($user) > 0;
 
         return new EntryProof(
-            $holdsPasskey && ($passkeyIsTheFactor || $passkeyTaken),
+            $passkeyIsTheFactor || ($passkeyTaken && [] !== $this->working->of($user)),
             $required && $user->hasTotp(),
             !$passkeyIsTheFactor,
         );

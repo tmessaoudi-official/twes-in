@@ -15,6 +15,8 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\Login\SwitchPasskeySignIn;
+use App\Identity\Application\Mfa\Passkey\WorkingPasskeys;
+use App\Identity\Application\Mfa\PasskeysElsewhere;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Application\StepUp\ConfirmStepUp;
@@ -30,6 +32,7 @@ use Symfony\Component\Uid\Uuid;
  * Forgets the account's authenticator app, typically a phone lost or replaced: another is then enrolled as the first
  * was. An account that must carry a second factor, an operator's or a member's of a company requiring one, keeps it
  * whatever passkeys stand beside it: a phone changed is a replacement there, which never leaves the account without one.
+ * Nor does it go while the only passkeys beside it were made on another name: the sign-in would ask one that cannot answer.
  */
 final readonly class RemoveAuthenticator implements DeclaresAuditActions
 {
@@ -38,6 +41,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
     public function __construct(
         private UserRepository $users,
         private MfaRequirement $requirement,
+        private WorkingPasskeys $passkeys,
         private AuditTrail $audit,
         private Transactions $transactions,
         private ConfirmStepUp $stepUp,
@@ -50,6 +54,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
     /**
      * @throws AuthenticatorNotEnrolled when the account has no authenticator in force
      * @throws AuthenticatorRequired    when the account must carry a second factor
+     * @throws PasskeysElsewhere        when the account's passkeys were all made on another name
      * @throws StepUpRequired           when this sign-in has no fresh proof: a taken session must not strip the account's factors
      */
     public function handle(Uuid $userId): void
@@ -80,6 +85,10 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
 
         if ($this->requirement->appliesTo($user)) {
             throw new AuthenticatorRequired();
+        }
+
+        if ($this->passkeys->leavesOnlyOthers($user)) {
+            throw new PasskeysElsewhere();
         }
 
         return $user;

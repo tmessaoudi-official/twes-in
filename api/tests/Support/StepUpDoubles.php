@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Identity\Application\CompanyProof\CompanyEntrySettings;
+use App\Identity\Application\Mfa\Passkey\WorkingPasskeys;
 use App\Identity\Application\Mfa\SecondFactors;
 use App\Identity\Application\Mfa\VerifySecondFactor;
 use App\Identity\Application\SecretCipher;
@@ -18,6 +19,7 @@ use App\Identity\Application\TotpCodes;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\RecoveryCodeRepository;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Identity\Infrastructure\Passkey\ConfiguredPasskeyHost;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
@@ -30,10 +32,13 @@ final class StepUpDoubles
 {
     public static function screenProofs(MembershipRepository $memberships, PasskeyRepository $passkeys): ScreenProofs
     {
+        $settings = new ReadSetting(new ResolveSettings(new SettingCatalog([new CompanyEntrySettings()]), new InMemorySettings()));
+
         return new ScreenProofs(
             new MfaRequirement($memberships, '', ''),
             $passkeys,
-            new ReadSetting(new ResolveSettings(new SettingCatalog([new CompanyEntrySettings()]), new InMemorySettings())),
+            new WorkingPasskeys($passkeys, new ConfiguredPasskeyHost($settings, 'localhost', [], '')),
+            $settings,
             $memberships,
         );
     }

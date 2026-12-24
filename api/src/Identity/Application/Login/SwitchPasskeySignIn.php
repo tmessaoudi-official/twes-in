@@ -14,12 +14,12 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Identity\Application\Mfa\Passkey\WorkingPasskeys;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Domain\Model\User;
-use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
@@ -40,7 +40,7 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
 
     public function __construct(
         private UserRepository $users,
-        private PasskeyRepository $passkeys,
+        private WorkingPasskeys $passkeys,
         private ReadSetting $settings,
         private ConfirmStepUp $stepUp,
         private AuditTrail $audit,
@@ -126,10 +126,10 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
         }
     }
 
-    /** A passkey that can sign in alone. One made before the browser was asked says nothing of where it lives, and may well be on the device. */
+    /** A passkey that can sign in alone, on the name in force. One made before the browser was asked says nothing of where it lives, and may well be on the device. */
     private function holdsAWayIn(User $user): bool
     {
-        foreach ($this->passkeys->ofUser($user) as $passkey) {
+        foreach ($this->passkeys->of($user) as $passkey) {
             if (false !== $passkey->isDiscoverable()) {
                 return true;
             }

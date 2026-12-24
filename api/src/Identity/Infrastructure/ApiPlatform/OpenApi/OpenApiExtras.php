@@ -68,7 +68,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             'properties' => [
                 'error' => [
                     'type' => 'string',
-                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', 'link_not_usable', 'session_not_found', 'platform_operator', 'sole_owner', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
+                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'mfa_passkeys_elsewhere', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', 'link_not_usable', 'session_not_found', 'platform_operator', 'sole_owner', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
                 ],
             ],
         ]);
@@ -387,7 +387,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                 '401' => $errorResponse('Not signed in'),
                 '403' => $errorResponse('No fresh proof of who is at the screen (step_up_required)'),
                 '404' => $errorResponse('No such passkey on this account'),
-                '409' => $errorResponse('The last factor of an account a company requires to have one'),
+                '409' => $errorResponse('`mfa_last_factor`: the last factor that works, of an account a company requires to have one; `mfa_passkeys_elsewhere`: the passkeys left were all made on another name and could not answer at the next sign-in'),
             ],
             summary: 'Remove a passkey',
             parameters: [new Parameter('id', 'path', 'The passkey', true, schema: ['type' => 'string', 'format' => 'uuid'])],
@@ -413,7 +413,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                 '401' => $errorResponse('Not signed in'),
                 '403' => $errorResponse('No fresh proof of who is at the screen (step_up_required)'),
                 '404' => $errorResponse('No authenticator in force on this account (totp_not_enrolled)'),
-                '409' => $errorResponse('The last factor of an account a company requires to have one'),
+                '409' => $errorResponse('`mfa_authenticator_required`: a company requires a second factor of the account; `mfa_passkeys_elsewhere`: its passkeys were all made on another name and could not answer at the next sign-in'),
             ],
             summary: 'Remove the authenticator app',
         )));
