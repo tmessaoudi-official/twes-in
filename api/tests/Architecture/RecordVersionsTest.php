@@ -14,9 +14,11 @@ use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
+use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use App\Settings\Infrastructure\ApiPlatform\Payload\SettingChangeRow;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -147,6 +149,61 @@ final class RecordVersionsTest extends KernelTestCase
         // Fewer DELETEs found than there are means the discovery broke, not that the rule holds.
         self::assertGreaterThanOrEqual(17, \count($found), 'every DELETE is read');
         foreach ([...array_keys(self::DELETES_WITHOUT), ...self::DELETES_NOT_YET] as $listed) {
+            if (!\in_array($listed, $found, true)) {
+                $wrong[] = "$listed is listed but no DELETE has that address";
+            }
+        }
+        self::assertSame([], $wrong);
+    }
+
+    /**
+     * Deletes answered by a plain controller, which API Platform's metadata does not hold, each for its reason; the rest
+     * document a required `version` as an operation's does.
+     */
+    private const array ROUTES_WITHOUT = [
+        '/api/auth/account' => 'a person\'s own account, asked behind who is at the screen',
+        '/api/auth/customer-screen' => 'the session\'s own state, left',
+        '/api/auth/mfa/authenticator' => 'a factor, never edited, asked behind who is at the screen',
+        '/api/auth/mfa/passkeys/{id}' => 'a passkey, never edited, asked behind who is at the screen',
+        '/api/auth/sessions' => 'the person\'s other sessions, ended',
+        '/api/auth/sessions/{id}' => 'a session, ended',
+        '/api/companies/{companyId}/logo' => 'a picture, never edited, and put back by its undo',
+        '/api/companies/{companyId}/members/{userId}/sessions' => 'a member\'s sessions, ended',
+        '/api/companies/{companyId}/members/{userId}/sessions/{sessionId}' => 'a member\'s session, ended',
+        '/api/companies/{companyId}/scan-pairings/{id}' => 'a phone\'s pairing, ended',
+        '/api/companies/{companyId}/support-access' => 'support\'s access, closed whatever it was opened for',
+        '/api/me/company' => 'the session\'s own company, left',
+    ];
+
+    /** The same rule for a delete no operation declares: a wording was once taken back over one written since. */
+    public function testEveryDeleteOfAPlainControllerNamesTheVersionItReadOrSaysWhyNot(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $paths = $container->get(OpenApiFactoryInterface::class)()->getPaths();
+
+        $found = [];
+        $wrong = [];
+        foreach ($container->get(RouterInterface::class)->getRouteCollection() as $route) {
+            if (!\in_array('DELETE', $route->getMethods(), true) || null !== $route->getDefault('_api_resource_class')) {
+                continue;
+            }
+            $path = $route->getPath();
+            $found[] = $path;
+            $takes = false;
+            foreach ($paths->getPath($path)?->getDelete()?->getParameters() ?? [] as $parameter) {
+                $takes = $takes || ('version' === $parameter->getName() && 'query' === $parameter->getIn() && $parameter->getRequired());
+            }
+            $listed = \array_key_exists($path, self::ROUTES_WITHOUT);
+            if ($takes && $listed) {
+                $wrong[] = "$path names its version: strike it off the list";
+            } elseif (!$takes && !$listed) {
+                $wrong[] = "$path deletes without a required ?version= in its document";
+            }
+        }
+
+        self::assertGreaterThanOrEqual(14, \count($found), 'every plain DELETE is read');
+        foreach (array_keys(self::ROUTES_WITHOUT) as $listed) {
             if (!\in_array($listed, $found, true)) {
                 $wrong[] = "$listed is listed but no DELETE has that address";
             }

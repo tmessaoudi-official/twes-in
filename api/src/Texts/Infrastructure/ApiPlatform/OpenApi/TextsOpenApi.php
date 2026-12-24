@@ -17,6 +17,7 @@ use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
+use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Texts\Application\TextOverrideRefused;
 use App\Texts\Domain\ValueObject\TextAddress;
 use App\Texts\Domain\ValueObject\TextRefusal;
@@ -116,6 +117,12 @@ final readonly class TextsOpenApi implements OpenApiFactoryInterface
                 new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['oneOf' => [['$ref' => '#/components/schemas/ConstraintViolation'], ['$ref' => '#/components/schemas/TextOverrideRefusal']]]))]),
             ),
         ];
+        $read = new Parameter('version', 'query', 'The version the text was read at; one saved since answers 409.', true, schema: DeleteVersion::SCHEMA);
+        $takenBack = [
+            '401' => new Response('Not signed in'),
+            '409' => $written['409'],
+            '422' => new Response('No version, or not a whole number from 1: a violation on version', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['$ref' => '#/components/schemas/ConstraintViolation']))])),
+        ];
         $notSpoken = new Response('Not a language the screens speak');
 
         $find = [
@@ -169,9 +176,9 @@ final readonly class TextsOpenApi implements OpenApiFactoryInterface
             delete: new Operation(
                 operationId: 'resetInstallationText',
                 tags: ['Texts'],
-                responses: ['204' => new Response('The original is back'), '401' => new Response('Not signed in'), '403' => new Response('Not an operator, or step_up_required')],
+                responses: $takenBack + ['204' => new Response('The original is back'), '403' => new Response('Not an operator, or step_up_required')],
                 summary: 'Put the shipped text back for the installation',
-                parameters: $address,
+                parameters: [...$address, $read],
             ),
         ));
         $paths->addPath('/api/companies/{companyId}/texts/{language}/{domain}/{key}', new PathItem(
@@ -186,9 +193,9 @@ final readonly class TextsOpenApi implements OpenApiFactoryInterface
             delete: new Operation(
                 operationId: 'resetCompanyText',
                 tags: ['Texts'],
-                responses: ['204' => new Response('The installation\'s text, or the shipped one, is back'), '401' => new Response('Not signed in'), '404' => new Response('No such company for this person, or company.texts not held there')],
+                responses: $takenBack + ['204' => new Response('The installation\'s text, or the shipped one, is back'), '404' => new Response('No such company for this person, or company.texts not held there')],
                 summary: 'Put back for one company what the installation shows',
-                parameters: [$company, ...$address],
+                parameters: [$company, ...$address, $read],
             ),
         ));
 

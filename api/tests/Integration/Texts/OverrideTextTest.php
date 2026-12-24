@@ -166,8 +166,8 @@ final class OverrideTextTest extends KernelTestCase
         $this->overrideText()->override(null, $address, 'Sales invoice', 0, null);
         $this->overrideText()->override($company, $address, 'Our invoice', 0, null);
 
-        self::assertTrue($this->overrideText()->reset($company, $address, null));
-        self::assertFalse($this->overrideText()->reset($company, $address, null), 'nothing left to take back');
+        self::assertTrue($this->overrideText()->reset($company, $address, 1, null));
+        self::assertFalse($this->overrideText()->reset($company, $address, 1, null), 'nothing left to take back');
 
         self::assertNull($this->row($company));
         self::assertSame('Sales invoice', $this->db()->fetchOne("SELECT value FROM text_override WHERE company_id IS NULL AND language = 'en' AND domain = 'pdf' AND text_key = 'invoice.title'"));
@@ -175,6 +175,24 @@ final class OverrideTextTest extends KernelTestCase
             ['text.overridden', 'text.reset'],
             $this->db()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_type = 'text' AND company_id = ? ORDER BY action", [$company->getId()->toRfc4122()]),
         );
+    }
+
+    public function testAResetOfAWordingSavedSinceIsRefusedAndLeavesIt(): void
+    {
+        $company = $this->company('Rétablir');
+        $address = new TextAddress('fr', 'pdf', 'invoice.title');
+        $this->overrideText()->override($company, $address, 'Facture de vente', 0, null);
+        $this->overrideText()->override($company, $address, 'Facture client', 1, null);
+
+        try {
+            $this->overrideText()->reset($company, $address, 1, null);
+            self::fail('took back a wording it never read');
+        } catch (RecordChanged) {
+        }
+        self::assertSame(['value' => 'Facture client', 'version' => 2], $this->row($company));
+
+        self::assertTrue($this->overrideText()->reset($company, $address, 2, null));
+        self::assertNull($this->row($company));
     }
 
     /**

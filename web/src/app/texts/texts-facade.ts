@@ -111,9 +111,10 @@ export class TextsFacade {
     level: TextLevel,
     language: string,
     text: Pick<TextRow, 'domain' | 'key'>,
+    version: number,
   ): Promise<TextOutcome<null>> {
     return this.outcome(level, async () => {
-      await this.api.reset(level, language, text);
+      await this.api.reset(level, language, text, version);
       return null;
     });
   }

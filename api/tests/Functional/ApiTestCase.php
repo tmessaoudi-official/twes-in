@@ -41,6 +41,7 @@ use App\Tests\Support\InboxDown;
 use App\Tests\Support\MailServerDown;
 use App\Tests\Support\PastFiscalGuard;
 use App\Texts\Application\OverrideText;
+use App\Texts\Domain\Repository\TextOverrideRepository;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Doctrine\ORM\EntityManagerInterface;
@@ -177,7 +178,11 @@ abstract class ApiTestCase extends WebTestCase
         $company = null === $companyId ? null : ($this->em()->find(Company::class, $companyId) ?? throw new \LogicException('No such company.'));
         $texts = static::getContainer()->get(OverrideText::class);
         $address = new TextAddress('fr', 'pdf', $key);
-        $texts->reset($company, $address, null);
+        foreach (static::getContainer()->get(TextOverrideRepository::class)->of($company, $address->language) as $worded) {
+            if ($worded->address() == $address) {
+                $texts->reset($company, $address, $worded->getVersion(), null);
+            }
+        }
         if (null !== $value) {
             $texts->override($company, $address, $value, 0, null);
         }

@@ -94,13 +94,23 @@ final readonly class OverrideText implements DeclaresAuditActions
         });
     }
 
-    /** @return bool whether a text was there to take back */
-    public function reset(?Company $company, TextAddress $address, ?Uuid $actorUserId): bool
+    /**
+     * Takes back the text at the version the caller read. None there any more is what was asked: the same reset sent
+     * again after its answer was lost, or another person's.
+     *
+     * @return bool whether a text was there to take back
+     *
+     * @throws RecordChanged
+     */
+    public function reset(?Company $company, TextAddress $address, int $version, ?Uuid $actorUserId): bool
     {
-        return $this->transactions->run(function () use ($company, $address, $actorUserId): bool {
+        return $this->transactions->run(function () use ($company, $address, $version, $actorUserId): bool {
             $override = $this->overrides->lockedFind($company, $address);
             if (null === $override) {
                 return false;
+            }
+            if ($override->getVersion() !== $version) {
+                throw new RecordChanged();
             }
             // What its text's move between files left behind goes with it, or the next start would bring it back.
             foreach ([$override, ...$this->overrides->lockedLeftBehind($override)] as $wording) {

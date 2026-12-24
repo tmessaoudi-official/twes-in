@@ -67,8 +67,9 @@ describe('TextsFacade', () => {
   it('never asks a company’s writer for a proof the API does not ask', async () => {
     api.reset.mockRejectedValueOnce(stepUpAnswer);
 
-    const outcome = await facade.reset(company, 'fr', title);
+    const outcome = await facade.reset(company, 'fr', title, 4);
 
+    expect(api.reset).toHaveBeenCalledWith(company, 'fr', title, 4);
     expect(proof.request).not.toHaveBeenCalled();
     // An answer the API gave is named by its code, never said as « try again in a moment ».
     expect(outcome).toEqual({ kept: false, refusal: { unknown: 'step_up_required' } });

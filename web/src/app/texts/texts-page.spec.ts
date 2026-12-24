@@ -313,11 +313,11 @@ describe('TextsPage', () => {
     );
     expect(effectToasts()).toEqual(['texts.saved:annulable']);
 
-    // Nothing was worded at this level before: « Annuler » takes the new wording away.
+    // Nothing was worded at this level before: « Annuler » takes the new wording away, over the version it was kept at.
     facade.reset.mockResolvedValue({ kept: true, answer: null });
     offeredNext()?.run();
     await fixture.whenStable();
-    expect(facade.reset).toHaveBeenCalledWith({ kind: 'company', companyId: 'c1' }, 'fr', TITLE);
+    expect(facade.reset).toHaveBeenCalledWith({ kind: 'company', companyId: 'c1' }, 'fr', TITLE, 1);
     expect(successToasts()).toContain('texts.undone');
   });
 
@@ -353,7 +353,7 @@ describe('TextsPage', () => {
     action('reset').run?.(view(mine));
     await fixture.whenStable();
 
-    expect(facade.reset).toHaveBeenCalledWith({ kind: 'company', companyId: 'c1' }, 'fr', mine);
+    expect(facade.reset).toHaveBeenCalledWith({ kind: 'company', companyId: 'c1' }, 'fr', mine, 4);
     expect(effectToasts()).toEqual(['texts.reset_done:annulable']);
     facade.write.mockResolvedValue({ kept: true, answer: { value: 'Facture client', version: 1 } });
     offeredNext()?.run();
@@ -365,6 +365,22 @@ describe('TextsPage', () => {
       'Facture client',
       0,
     );
+  });
+
+  it('says a wording saved since was not taken back, from its row as from « Annuler »', async () => {
+    await open();
+    facade.reset.mockResolvedValue({ kept: false, refusal: 'changed' });
+    action('reset').run?.(view({ ...TITLE, company: 'Facture client', version: 4 }));
+    await fixture.whenStable();
+    expect(failureToasts()).toEqual(['texts.refusals.changed']);
+
+    closedWith = { value: 'Note', version: 1 };
+    action('edit').run?.(view(TITLE));
+    await fixture.whenStable();
+    offeredNext()?.run();
+    await fixture.whenStable();
+    expect(failureToasts()).toEqual(['texts.refusals.changed', 'texts.refusals.changed']);
+    expect(successToasts()).not.toContain('texts.undone');
   });
 
   it('offers to keep a wording whose original changed, written again over the version read', async () => {

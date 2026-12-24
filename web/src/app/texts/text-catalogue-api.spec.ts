@@ -82,8 +82,11 @@ describe('TextCatalogueApi', () => {
     put.flush({ value: 'Facture de vente', original: 'Facture', version: 1 });
     expect(await written).toEqual({ value: 'Facture de vente', version: 1 });
 
-    const taken = api.reset(company, 'fr', { domain: 'screen:two-factor', key: 'auth.title' });
-    const remove = http.expectOne('/api/companies/c1/texts/fr/screen:two-factor/auth.title');
+    const taken = api.reset(company, 'fr', { domain: 'screen:two-factor', key: 'auth.title' }, 3);
+    // The version read, so a wording saved since is refused rather than taken away unseen.
+    const remove = http.expectOne(
+      '/api/companies/c1/texts/fr/screen:two-factor/auth.title?version=3',
+    );
     expect(remove.request.method).toBe('DELETE');
     remove.flush(null, { status: 204, statusText: 'No Content' });
     await taken;
@@ -121,6 +124,15 @@ describe('TextCatalogueApi', () => {
         { status: 409, statusText: 'Conflict' },
       );
     await expect(since).rejects.toEqual(new TextRefused('changed'));
+
+    const takenBack = api.reset(company, 'fr', title, 1);
+    http
+      .expectOne('/api/companies/c1/texts/fr/pdf/invoice.title?version=1')
+      .flush(
+        { type: '/problems/record-changed', title: 'Changed', status: 409, detail: 'x' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(takenBack).rejects.toEqual(new TextRefused('changed'));
   });
 
   it('lets any other failure through as it came, a reason it does not know included', async () => {
@@ -133,10 +145,10 @@ describe('TextCatalogueApi', () => {
       });
     await expect(unknown).rejects.not.toBeInstanceOf(TextRefused);
 
-    const demo = api.reset(company, 'fr', title);
+    const demo = api.reset(company, 'fr', title, 1);
     const answer = demoAnswer();
     http
-      .expectOne('/api/companies/c1/texts/fr/pdf/invoice.title')
+      .expectOne('/api/companies/c1/texts/fr/pdf/invoice.title?version=1')
       .flush(answer.error, { status: answer.status, statusText: answer.statusText });
     const error = await demo.catch((caught: unknown) => caught);
     expect(saidAlready(error)).toBe(true);

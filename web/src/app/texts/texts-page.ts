@@ -208,7 +208,7 @@ export class TextsPage implements OnInit {
     const before = this.own(row);
     if (level === null || before === null) return;
     const language = this.language();
-    const outcome = await this.facade.reset(level, language, row);
+    const outcome = await this.facade.reset(level, language, row, row.version);
     if (!outcome.kept) {
       this.refused(outcome.refusal);
       return;
@@ -219,7 +219,7 @@ export class TextsPage implements OnInit {
     });
   }
 
-  /** « Annuler »: the wording the level had before, written again over the version the change left, or taken away. */
+  /** « Annuler »: the wording the level had before written again, or the new one taken away, over the version the change left. */
   private async putBack(
     level: TextLevel,
     language: string,
@@ -229,7 +229,7 @@ export class TextsPage implements OnInit {
   ): Promise<void> {
     const outcome =
       before === null
-        ? await this.facade.reset(level, language, row)
+        ? await this.facade.reset(level, language, row, version)
         : await this.facade.write(level, language, row, before, version);
     if (outcome.kept) this.feedback.success('texts.undone');
     else this.refused(outcome.refusal);

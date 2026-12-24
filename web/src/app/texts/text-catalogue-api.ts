@@ -59,14 +59,19 @@ export class TextCatalogueApi {
     }
   }
 
-  /** Takes this level's wording away: the text reads as the level under it, or as shipped. */
+  /** Takes this level's wording away at the version read: the text reads as the level under it, or as shipped. */
   async reset(
     level: TextLevel,
     language: string,
     text: Pick<TextRow, 'domain' | 'key'>,
+    version: number,
   ): Promise<void> {
     try {
-      await firstValueFrom(this.http.delete<null>(address(level, language, text)));
+      await firstValueFrom(
+        this.http.delete<null>(address(level, language, text), {
+          params: { version: String(version) },
+        }),
+      );
     } catch (error) {
       throw refused(error);
     }

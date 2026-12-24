@@ -84,7 +84,7 @@ final class TextOverridesTest extends ApiTestCase
         $this->sendJson('PUT', '/api/platform/texts'.self::PART, ['value' => 'Double vérification', 'version' => 0]);
         self::assertResponseIsSuccessful();
         self::assertSame([['text', 'text.changed', null]], $everyone());
-        $this->sendJson('DELETE', '/api/platform/texts'.self::PART);
+        $this->sendJson('DELETE', '/api/platform/texts'.self::PART.'?version=1');
         self::assertResponseIsSuccessful();
         self::assertSame([['text', 'text.changed', null], ['text', 'text.changed', null]], $everyone());
 
@@ -174,7 +174,21 @@ final class TextOverridesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type'] ?? null);
 
+        // Taking a wording back says which one it read too: one written since stays.
         $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['value_required', []], $this->refusalOf('version'));
+        $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => 1]);
+        self::assertResponseIsSuccessful();
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=1');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('/problems/record-changed', $this->json()['type'] ?? null);
+        self::assertStringStartsWith('application/problem+json', (string) $this->client->getResponse()->headers->get('Content-Type'));
+
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=2');
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        // Sent again after its answer was lost: already done, never a conflict.
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=2');
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => 0]);
         self::assertResponseIsSuccessful('the reset took the text back: a first one is written again');

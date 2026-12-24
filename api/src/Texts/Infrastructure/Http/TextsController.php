@@ -15,6 +15,7 @@ use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Domain\ValueObject\ListFilters;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
+use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -47,7 +48,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * A change answers 200 with the text, the original it replaces and its version; 422 a violation on `value` for a
  * wording refused (TextValueRefused), or on `value` or `version` sent as neither a text nor a version; 422 `{error}` for a
  * text that cannot be worded otherwise (TextOverrideRefused); 409 `/problems/record-changed` over a version saved since;
- * 403 `step_up_required` for an operator without a proof given again a few minutes ago. The catalogue refuses an address
+ * 403 `step_up_required` for an operator without a proof given again a few minutes ago. A text taken back names the
+ * version read (`?version=`) and meets the same 409; one no longer there answers 204, as asked. The catalogue refuses an address
  * it does not read on the parameter it names, `filter_refused`, as every list does.
  */
 #[AsController]
@@ -102,13 +104,12 @@ final readonly class TextsController
         return $this->write($request, null, new TextAddress($language, $domain, $key));
     }
 
-    #[Route('/api/platform/texts/{language}/{domain}/{key}', name: 'api_platform_text_reset', requirements: self::REQUIREMENTS, methods: ['DELETE'])]
-    public function resetInstallation(string $language, string $domain, string $key): Response
+    #[Route('/api/platform/texts/{language}/{domain}/{key}', name: 'api_platform_text_reset', requirements: self::REQUIREMENTS, defaults: ['_api_respond' => true], methods: ['DELETE'])]
+    public function resetInstallation(Request $request, string $language, string $domain, string $key): Response
     {
         $this->refuseUnlessOperator();
-        $this->override->reset(null, new TextAddress($language, $domain, $key), $this->account()->getId());
 
-        return new Response(null, Response::HTTP_NO_CONTENT);
+        return $this->reset($request, null, new TextAddress($language, $domain, $key));
     }
 
     #[Route('/api/companies/{companyId}/texts/{language}/{domain}/{key}', name: 'api_company_text_write', requirements: self::REQUIREMENTS, defaults: ['_api_respond' => true], methods: ['PUT'])]
@@ -117,12 +118,10 @@ final readonly class TextsController
         return $this->write($request, $this->companyFor($companyId, TextsPermission::WRITE), new TextAddress($language, $domain, $key));
     }
 
-    #[Route('/api/companies/{companyId}/texts/{language}/{domain}/{key}', name: 'api_company_text_reset', requirements: self::REQUIREMENTS, methods: ['DELETE'])]
-    public function resetCompany(string $companyId, string $language, string $domain, string $key): Response
+    #[Route('/api/companies/{companyId}/texts/{language}/{domain}/{key}', name: 'api_company_text_reset', requirements: self::REQUIREMENTS, defaults: ['_api_respond' => true], methods: ['DELETE'])]
+    public function resetCompany(Request $request, string $companyId, string $language, string $domain, string $key): Response
     {
-        $this->override->reset($this->companyFor($companyId, TextsPermission::WRITE), new TextAddress($language, $domain, $key), $this->account()->getId());
-
-        return new Response(null, Response::HTTP_NO_CONTENT);
+        return $this->reset($request, $this->companyFor($companyId, TextsPermission::WRITE), new TextAddress($language, $domain, $key));
     }
 
     private function screens(Request $request, ?Company $company, string $language): Response
@@ -209,17 +208,33 @@ final readonly class TextsController
             // error-codes: TextOverrideRefused
             return new JsonResponse(['error' => $refused->reason, 'detail' => $refused->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (RecordChanged $changed) {
-            // A plain route's exception would be Symfony's error page: the problem is answered as API Platform words it.
-            $problem = new RecordChangedProblem($changed);
-
-            return new JsonResponse(
-                ['type' => $problem->getType(), 'title' => $problem->getTitle(), 'status' => $problem->getStatus(), 'detail' => $problem->getDetail()],
-                $problem->getStatus(),
-                ['Content-Type' => 'application/problem+json'],
-            );
+            return self::savedSince($changed);
         }
 
         return new JsonResponse(self::described($override));
+    }
+
+    private function reset(Request $request, ?Company $company, TextAddress $address): Response
+    {
+        try {
+            $this->override->reset($company, $address, DeleteVersion::of(['request' => $request]), $this->account()->getId());
+        } catch (RecordChanged $changed) {
+            return self::savedSince($changed);
+        }
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /** A plain route's exception would be Symfony's error page: the problem is answered as API Platform words it. */
+    private static function savedSince(RecordChanged $changed): JsonResponse
+    {
+        $problem = new RecordChangedProblem($changed);
+
+        return new JsonResponse(
+            ['type' => $problem->getType(), 'title' => $problem->getTitle(), 'status' => $problem->getStatus(), 'detail' => $problem->getDetail()],
+            $problem->getStatus(),
+            ['Content-Type' => 'application/problem+json'],
+        );
     }
 
     /** @return array{value: string, original: string, version: int} */
