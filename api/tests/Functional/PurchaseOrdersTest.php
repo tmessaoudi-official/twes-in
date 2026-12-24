@@ -935,6 +935,28 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    /** A sent order keeps naming the product merged away, whose goods come in as the product kept: at that one's home. */
+    public function testALineWhoseProductWasMergedAwaySinceArrivesAtTheHomeOfTheProductKept(): void
+    {
+        $this->postJson($this->companyPath().'/stock-locations', ['establishmentId' => $this->establishment(), 'parentId' => $this->site, 'kind' => 'rack', 'code' => 'R1', 'name' => 'Rayon 1']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $rack = $this->stringAt($this->json(), 'id');
+        static::getContainer()->get(KeepProductHomes::class)->set($this->company, Uuid::fromString($this->screws), Uuid::fromString($rack), null);
+        $id = $this->sent([['productId' => $this->paint, 'quantity' => '2'], ['productId' => $this->screws, 'quantity' => '10']]);
+        [$merged, $kept] = $this->lineIds($id);
+        $this->em()->getConnection()->executeStatement('UPDATE product SET is_active = false, merged_into_id = ? WHERE id = ?', [$this->screws, $this->paint]);
+        $this->em()->clear();
+
+        $this->signedIn('receiver', self::RECEIVER);
+        $this->getJson($this->path($id).'/receiving');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [['orderLineId' => $merged, 'locationId' => $rack], ['orderLineId' => $kept, 'locationId' => $rack]],
+            $this->rows($this->json(), 'homes'),
+        );
+    }
+
     public function testAShopWhoseStockWasNeverOpenedIsOfferedItsOwnPlaceToReceiveInto(): void
     {
         // A company's first receipt can come before anyone opened its stock pages, which make the default place: the

@@ -26,8 +26,8 @@ interface ReceivingPlaces
     public function placesOf(Company $company, Uuid $establishmentId): array;
 
     /**
-     * Where each of these products lives in the establishment, by product id: its first home there. A product with no
-     * home there is left out.
+     * Where each of these products lives in the establishment, by the product id asked: its first home there, or that of
+     * the product it was merged into. A product with no home there is left out.
      *
      * @param list<Uuid> $productIds
      *
