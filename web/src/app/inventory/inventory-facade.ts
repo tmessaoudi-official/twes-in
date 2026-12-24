@@ -2,7 +2,7 @@
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
 import { OpenSubject } from '../shared/feedback/open-subject';
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import { InventoryApi, InventoryRefused } from './inventory-api';
 import type { PickAsked } from '../shared/form/pick-api';
 import type { ExportFormat } from '../shared/list/export-address';
@@ -61,10 +61,16 @@ export class InventoryFacade {
   /** What the movements list last asked for, so a movement arriving elsewhere reads that same page again. */
   private movementsSearch: StockMovementSearch | null = null;
   private readonly floorsSignal = sessionSignal<readonly StockFloorRow[]>([]);
+  private readonly floorsReadSignal = sessionSignal(false);
+  private readonly locationsReadSignal = sessionSignal(false);
+  /** The floor whose rectangles were read, and the one whose building was: null from the moment another is opened. */
+  private readonly drawnReadSignal = sessionSignal<string | null>(null);
+  private readonly builtReadSignal = sessionSignal<string | null>(null);
   private readonly drawingsSignal = sessionSignal<readonly StockDrawingRow[]>([]);
   /** The floor whose rectangles are held: another floor's, and what its shelves hold, leave the screen with it. */
   private readonly drawnFloor = new OpenSubject(() => {
     this.drawingsSignal.set([]);
+    this.drawnReadSignal.set(null);
     this.holdingsSignal.set(new Map());
   });
   private readonly optionReads = new LatestRequest();
@@ -77,7 +83,10 @@ export class InventoryFacade {
   private drawingsFloorId: string | null = null;
   private readonly structuresSignal = sessionSignal<readonly StockStructureRow[]>([]);
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
-  private readonly builtFloor = new OpenSubject(() => this.structuresSignal.set([]));
+  private readonly builtFloor = new OpenSubject(() => {
+    this.structuresSignal.set([]);
+    this.builtReadSignal.set(null);
+  });
   /** Which floor's building is in hand, so a live change reads that same floor again. */
   private structuresFloorId: string | null = null;
   private readonly contentsSignal = sessionSignal<LocationContents | null>(null);
@@ -101,6 +110,17 @@ export class InventoryFacade {
   /** What the stock is worth; null until read. */
   readonly valuation = this.valuationSignal.asReadonly();
   readonly floors = this.floorsSignal.asReadonly();
+  /** Whether the floors were read at all: « none » is said of what was read, not of a read on its way or that failed. */
+  readonly floorsRead = this.floorsReadSignal.asReadonly();
+  /**
+   * The floor whose plan is known whole, its rectangles, its building and the places they are drawn for; null while any
+   * of them is not. What is drawn is empty until then, which is not a bare floor.
+   */
+  readonly planRead = computed(() =>
+    this.locationsReadSignal() && this.drawnReadSignal() === this.builtReadSignal()
+      ? this.drawnReadSignal()
+      : null,
+  );
   /** What is drawn on the floor being looked at, never on all of them at once. */
   readonly drawings = this.drawingsSignal.asReadonly();
   /** The building on that same floor: its own layer, because nothing on it holds goods. */
@@ -511,10 +531,10 @@ export class InventoryFacade {
   /**
    * The plan screen's own context: the floors, the locations a rectangle can be drawn for, and the establishments
    * the floors belong to. The rectangles of the floor being looked at are read separately, because a person moves
-   * between floors far more often than the company gains one.
+   * between floors far more often than the company gains one. False when it could not be read, which `error` says.
    */
-  async loadPlanContext(companyId: string): Promise<void> {
-    await this.read(() =>
+  async loadPlanContext(companyId: string): Promise<boolean> {
+    return this.read(() =>
       Promise.all([
         this.reloadOptions(companyId),
         this.reloadLocations(companyId),
@@ -523,12 +543,15 @@ export class InventoryFacade {
     );
   }
 
-  /** What is drawn on one floor. Only the latest floor asked for is shown, as the lists do it. */
-  async loadDrawings(companyId: string, floorId: string): Promise<void> {
+  /**
+   * What is drawn on one floor. Only the latest floor asked for is shown, as the lists do it. False when it could not be
+   * read; one another read overtook is no failure, and what follows it is still to be read.
+   */
+  async loadDrawings(companyId: string, floorId: string): Promise<boolean> {
     const counted = this.holdingsRequests.next();
     this.drawingsFloorId = floorId;
-    await this.read(() =>
-      this.drawnFloor.open(
+    return this.read(async () => {
+      await this.drawnFloor.open(
         floorId,
         () =>
           Promise.all([
@@ -537,10 +560,11 @@ export class InventoryFacade {
           ]),
         ([drawings, holdings]) => {
           this.drawingsSignal.set(drawings);
+          this.drawnReadSignal.set(floorId);
           if (counted()) this.holdingsSignal.set(holdings);
         },
-      ),
-    );
+      );
+    });
   }
 
   /** What each shelf of the floor in hand holds, read again after a movement: the drawings themselves did not move. */
@@ -754,17 +778,20 @@ export class InventoryFacade {
 
   /**
    * The building on one floor. Only the latest floor asked for is shown, as the drawings do it: a person moves
-   * between floors faster than two reads come back.
+   * between floors faster than two reads come back. False as for the drawings.
    */
-  async loadStructures(companyId: string, floorId: string): Promise<void> {
+  async loadStructures(companyId: string, floorId: string): Promise<boolean> {
     this.structuresFloorId = floorId;
-    await this.read(() =>
-      this.builtFloor.open(
+    return this.read(async () => {
+      await this.builtFloor.open(
         floorId,
         () => this.api.structures(companyId, floorId),
-        (structures) => this.structuresSignal.set(structures),
-      ),
-    );
+        (structures) => {
+          this.structuresSignal.set(structures);
+          this.builtReadSignal.set(floorId);
+        },
+      );
+    });
   }
 
   /** The floor in hand, read again: what a live change brought belongs on it or does not. */
@@ -795,19 +822,25 @@ export class InventoryFacade {
   private reloadFloors(companyId: string): Promise<boolean> {
     return this.floorReads.take(
       () => this.api.floors(companyId),
-      (floors) => this.floorsSignal.set(floors),
+      (floors) => {
+        this.floorsSignal.set(floors);
+        this.floorsReadSignal.set(true);
+      },
     );
   }
 
   private reloadLocations(companyId: string): Promise<boolean> {
     return this.locationReads.take(
       () => this.api.locations(companyId),
-      (locations) => this.locationsSignal.set(locations),
+      (locations) => {
+        this.locationsSignal.set(locations);
+        this.locationsReadSignal.set(true);
+      },
     );
   }
 
-  private async read(load: () => Promise<unknown>): Promise<void> {
-    await this.state.read(load);
+  private read(load: () => Promise<unknown>): Promise<boolean> {
+    return this.state.read(load);
   }
 
   private async write(

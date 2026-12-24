@@ -423,6 +423,12 @@ export class StockMapPage implements OnInit {
   });
   /** Which floor that is, unmoved when the same one is read again. */
   private readonly shownFloorId = computed(() => this.floor()?.id ?? null);
+  /** Whether the floors were read: a company is invited to draw its first one only when it is known to have none. */
+  protected readonly floorsRead = this.facade.floorsRead;
+  /** Whether what is drawn on the floor shown is known: until it is, a board with nothing on it is no bare floor. */
+  protected readonly planRead = computed(
+    () => this.shownFloorId() !== null && this.facade.planRead() === this.shownFloorId(),
+  );
 
   // ——— the floor's draft: what is arranged and not saved yet ———
 
@@ -436,8 +442,15 @@ export class StockMapPage implements OnInit {
   });
   /** How many shapes of the floor shown are changed and not saved. */
   protected readonly planChanges = computed(() => changeCount(this.draft()));
-  /** A draft of this floor found in the browser, offered until it is taken up or let go. */
-  protected readonly offered = signal<PlanDraft | null>(null);
+  /**
+   * A draft of this floor kept in this browser from an earlier visit, offered until it is taken up or let go. It is
+   * looked for as soon as the floor shows, before what is drawn on it is read: nothing changes while it is offered, and
+   * a shape posed in between would be kept over it.
+   */
+  protected readonly offered = linkedSignal<string | null, PlanDraft | null>({
+    source: this.shownFloorId,
+    computation: (floorId) => untracked(() => this.keptDraft(floorId)),
+  });
   protected readonly keptCount = computed(() => {
     const kept = this.offered();
 
@@ -811,6 +824,17 @@ export class StockMapPage implements OnInit {
     return badges;
   });
   protected readonly mayReadProducts = computed(() => this.auth.hasPermission('product.read'));
+  /** The layers of the floor shown that hold something looked for. */
+  private readonly litLayers = computed(
+    () => [
+      ...new Set(
+        this.drawnRows()
+          .filter((drawing) => this.hits().has(drawing.locationId))
+          .map(layerOf),
+      ),
+    ],
+    { equal: sameIds },
+  );
   /** The search answered for a floor already chosen: a floor holding none of it is opened once, never again. */
   private jumpedFor: string | null = null;
 
@@ -1007,6 +1031,13 @@ export class StockMapPage implements OnInit {
       if (holding) untracked(() => void this.showFloor(holding.id));
     });
 
+    // What a search lights is seen: a layer switched off that holds some of it shows again, once, since a person who
+    // then switches it off again means it.
+    effect(() => {
+      const lit = this.litLayers();
+      untracked(() => lit.forEach((layer) => this.showLayer(layer)));
+    });
+
     // A scan in Consulter is a search; while arranging it is left to the product card, as anywhere else.
     inject(ScanBus).handle((scan) => this.scanned(scan));
 
@@ -1095,11 +1126,14 @@ export class StockMapPage implements OnInit {
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
+    void this.readPlan();
+  }
+
+  /** The floors, then the one shown: not after a failure, whose line the next read would take off the page. */
+  private async readPlan(): Promise<void> {
     const companyId = this.company()?.id;
-    if (!companyId) return;
-    void this.facade
-      .loadPlanContext(companyId)
-      .then(() => this.showFloor(this.floor()?.id ?? null));
+    if (!companyId || !(await this.facade.loadPlanContext(companyId))) return;
+    await this.showFloor(this.floor()?.id ?? null);
   }
 
   async ngOnInit(): Promise<void> {
@@ -1135,8 +1169,7 @@ export class StockMapPage implements OnInit {
     );
     // The palette's walls, doors, posts and docks are drawn at the sizes the company's settings say.
     this.live.reloadOn(['setting'], () => this.facade.loadPlanContext(companyId), this.destroyRef);
-    await this.facade.loadPlanContext(companyId);
-    await this.showFloor(this.floor()?.id ?? null);
+    await this.readPlan();
   }
 
   // ——— the draft: each floor's, written in one place and kept in this browser ———
@@ -1166,30 +1199,35 @@ export class StockMapPage implements OnInit {
     }
   }
 
-  /** A draft of this floor kept in this browser from an earlier visit, offered to take up or let go. */
-  private offerKept(floorId: string | null): void {
-    this.offered.set(null);
+  /** What this browser kept of a floor from an earlier visit, or null; the page's own draft of it goes first. */
+  private keptDraft(floorId: string | null): PlanDraft | null {
     const companyId = this.company()?.id;
     if (
       !companyId ||
       !floorId ||
       changeCount(this.drafts().get(floorId) ?? emptyDraft(floorId)) > 0
     )
-      return;
+      return null;
     let text: string | null;
     try {
       text = this.planStorage.getItem(planDraftKey(companyId, floorId));
     } catch {
-      return;
+      return null;
     }
     const kept = parseDraft(text, floorId);
-    if (kept !== null && changeCount(kept) > 0) this.offered.set(kept);
+    return kept !== null && changeCount(kept) > 0 ? kept : null;
   }
 
-  /** « Reprendre »: the kept draft on the board, but what someone else changed since, which is theirs now. */
-  protected resume(): void {
+  /**
+   * « Reprendre »: the kept draft on the board, but what someone else changed since, which is theirs now. It is held
+   * against what is saved: pressed before that is read, or after it could not be, the floor is read first, and the
+   * draft stays offered should that fail, rather than read as changed by someone else, shape after shape.
+   */
+  protected async resume(): Promise<void> {
     const kept = this.offered();
-    if (kept === null || kept.floorId !== this.floor()?.id) return;
+    if (kept === null) return;
+    if (!this.planRead()) await this.readPlan();
+    if (this.offered() !== kept || !this.planRead()) return;
     this.offered.set(null);
     const { draft, dropped } = this.rebasedOnShown(kept);
     this.setDraft(kept.floorId, draft);
@@ -1233,6 +1271,7 @@ export class StockMapPage implements OnInit {
       this.change((draft) =>
         placeFor(placeDrawing(draft, id, rect, null), id, placeOfValues(values)),
       );
+      this.showLayerOf(id);
 
       return;
     }
@@ -1240,6 +1279,7 @@ export class StockMapPage implements OnInit {
     this.change((draft) =>
       placeDrawing(draft, id, rect, saved, locationId === '' ? undefined : locationId),
     );
+    this.showLayerOf(id);
   }
 
   private fromStructureForm(id: string, values: FormValues): void {
@@ -1297,6 +1337,7 @@ export class StockMapPage implements OnInit {
 
       return made.draft;
     });
+    this.showLayerOf(key);
     if (key !== null) this.openDrawing(key);
 
     return key;
@@ -1318,7 +1359,7 @@ export class StockMapPage implements OnInit {
     const { step, sources } = stepOf(draft, savedDrawings);
     const saved = await this.facade.changePlan(companyId, floor.id, step);
     if (saved === null) {
-      await this.planRefused(companyId, floor.id, sources);
+      await this.planRefused(companyId, floor, sources);
 
       return;
     }
@@ -1328,7 +1369,10 @@ export class StockMapPage implements OnInit {
     this.setDraft(floor.id, since);
     if (this.floor()?.id === floor.id) this.goOnWith(ids, changeCount(since) > 0, carry);
     if (late.length > 0) {
-      this.feedback.failure('inventory.plan.saved_as_sent', { codes: late.join(', ') });
+      this.feedback.failure('inventory.plan.saved_as_sent', {
+        floor: floor.name,
+        codes: late.join(', '),
+      });
 
       return;
     }
@@ -1346,7 +1390,7 @@ export class StockMapPage implements OnInit {
       { count },
       this.takingBack(
         companyId,
-        floor.id,
+        floor,
         back,
         step.newPlaces.map((one) => one.code),
       ),
@@ -1359,7 +1403,7 @@ export class StockMapPage implements OnInit {
    */
   private takingBack(
     companyId: string,
-    floorId: string,
+    floor: StockFloorRow,
     back: { step: PlanStep; createdPlaces: string[] },
     codes: readonly string[],
   ): FeedbackAction | undefined {
@@ -1367,7 +1411,7 @@ export class StockMapPage implements OnInit {
 
     return {
       key: 'inventory.plan.undo',
-      run: () => void this.undoPlan(companyId, floorId, back, codes),
+      run: () => void this.undoPlan(companyId, floor, back, codes),
     };
   }
 
@@ -1408,16 +1452,17 @@ export class StockMapPage implements OnInit {
   /**
    * Takes a saved step back, unless what it changed was changed again since: that work is not written over, nor left on
    * a version this very undo makes old. A place the step created and that could not be deleted (goods came into it
-   * since) is named, the rest being undone.
+   * since) is named, the rest being undone. The toast is pressed from anywhere on the page: what it could not do names
+   * the floor it is of.
    */
   private async undoPlan(
     companyId: string,
-    floorId: string,
+    { id: floorId, name: floor }: StockFloorRow,
     back: { step: PlanStep; createdPlaces: string[] },
     codes: readonly string[],
   ): Promise<void> {
     if (changesWhatStepDoes(this.drafts().get(floorId) ?? emptyDraft(floorId), back.step)) {
-      this.feedback.failure('inventory.plan.undo_held');
+      this.feedback.failure('inventory.plan.undo_held', { floor });
 
       return;
     }
@@ -1434,7 +1479,7 @@ export class StockMapPage implements OnInit {
       return kept.length === 0;
     });
     if (kept.length > 0) {
-      this.feedback.failure('inventory.plan.undone_but_places', { codes: kept.join(', ') });
+      this.feedback.failure('inventory.plan.undone_but_places', { floor, codes: kept.join(', ') });
     }
   }
 
@@ -1442,11 +1487,11 @@ export class StockMapPage implements OnInit {
    * A step refused. Saved by someone else since: the floor is read again and only their shapes are let go, the rest
    * of the draft kept and said. Refused for one shape: that shape is chosen with its form open, where the error is.
    * The person may stand on another floor by now: the draft is held against its own floor's shapes, read for it, and
-   * no shape of the floor shown is opened for it, new ones being numbered from one on each.
+   * no shape of the floor shown is opened for it, new ones being numbered from one on each. What is said names it.
    */
   private async planRefused(
     companyId: string,
-    floorId: string,
+    { id: floorId, name: floor }: StockFloorRow,
     sources: PlanStepSources,
   ): Promise<void> {
     if (this.facade.error() === 'record_changed') {
@@ -1468,9 +1513,13 @@ export class StockMapPage implements OnInit {
         this.floors().find((one) => one.id === floorId) ?? null,
       );
       this.setDraft(floorId, draft);
-      this.feedback.failure('inventory.plan.plan_changed', { count: dropped });
+      this.feedback.failure('inventory.plan.plan_changed', { floor, count: dropped });
 
       return;
+    }
+    // The line above the board says why, over a floor that is not the refused one.
+    if (this.floor()?.id !== floorId && this.error() !== null) {
+      this.feedback.failure('inventory.plan.floor_not_saved', { floor });
     }
     const entry = this.facade.refusedEntry();
     const refused = this.facade.refusals();
@@ -1499,10 +1548,11 @@ export class StockMapPage implements OnInit {
 
   /** « Abandonner les changements »: the board back to what is saved, with « Annuler » on the toast to undo that. */
   protected discardPlan(): void {
-    const floorId = this.floor()?.id;
+    const floor = this.floor();
     const draft = this.draft();
     const count = changeCount(draft);
-    if (!floorId || count === 0) return;
+    if (floor === null || count === 0) return;
+    const floorId = floor.id;
     this.putToolsDown();
     this.letGo();
     this.setDraft(floorId, emptyDraft(floorId));
@@ -1514,7 +1564,7 @@ export class StockMapPage implements OnInit {
         run: () => {
           // Only onto a board left as saved: work begun since is not overwritten by what was let go.
           if (changeCount(this.drafts().get(floorId) ?? emptyDraft(floorId)) > 0) {
-            this.feedback.failure('inventory.plan.undo_held');
+            this.feedback.failure('inventory.plan.undo_held', { floor: floor.name });
 
             return;
           }
@@ -1552,18 +1602,17 @@ export class StockMapPage implements OnInit {
     this.drag = null;
     this.editingStructure.set(null);
     this.selectedStructureId.set(null);
-    if (this.offered()?.floorId !== floorId) this.offered.set(null);
-    if (companyId && floorId) {
-      // Another floor opened meanwhile: neither this one's building nor its kept draft goes over that one.
-      const left = (): boolean => this.floor()?.id !== floorId;
-      await this.facade.loadDrawings(companyId, floorId);
-      if (left()) return;
-      await this.facade.loadStructures(companyId, floorId);
-      if (left()) return;
-    } else {
+    if (!companyId || !floorId) {
       this.facade.forgetFloor();
+
+      return;
     }
-    this.offerKept(floorId);
+    // Its building is not read once another floor is opened, which it would go over, nor after a failure, whose line a
+    // read that succeeds would take off the page.
+    const read = await this.facade.loadDrawings(companyId, floorId);
+    if (read && this.floor()?.id === floorId) {
+      await this.facade.loadStructures(companyId, floorId);
+    }
   }
 
   /**
@@ -1653,6 +1702,10 @@ export class StockMapPage implements OnInit {
 
       return;
     }
+    this.chooseOrJoin(event, drawing);
+  }
+
+  private chooseOrJoin(event: MouseEvent, drawing: StockDrawingRow): void {
     if (!event.shiftKey || this.moving() !== null) {
       this.select(drawing);
 
@@ -1664,9 +1717,12 @@ export class StockMapPage implements OnInit {
     this.chooseGroup(chosen);
   }
 
-  /** A rectangle chosen in « Dessiné sur cet étage », as a click on the plan chooses it, and shown there. */
+  /**
+   * A rectangle chosen in « Dessiné sur cet étage », as a click on the plan chooses it, and shown there. A press in the
+   * list ends no drag: one let go off its rectangle sends no click, and this one is not taken for it.
+   */
   protected chooseListed(event: MouseEvent, drawing: StockDrawingRow): void {
-    this.choose(event, drawing);
+    this.chooseOrJoin(event, drawing);
     this.bringIntoView(drawing);
   }
 
@@ -2116,11 +2172,12 @@ export class StockMapPage implements OnInit {
 
   protected async saveRepeat(): Promise<void> {
     const companyId = this.company()?.id;
-    const floorId = this.floor()?.id;
+    const floor = this.floor();
     const drawingId = this.selectedId();
-    if (!companyId || !floorId || drawingId === null || !this.repeatReady() || this.busy()) return;
+    if (!companyId || floor === null || drawingId === null || !this.repeatReady() || this.busy())
+      return;
 
-    const made = await this.facade.repeatDrawing(companyId, floorId, drawingId, {
+    const made = await this.facade.repeatDrawing(companyId, floor.id, drawingId, {
       count: this.repeatCount(),
       spacing: String(this.repeatGap() ?? 0),
       way: this.repeatWay(),
@@ -2134,13 +2191,13 @@ export class StockMapPage implements OnInit {
       structureBuilds: [],
     };
     // Nothing of the floor was changed besides, so all there is to take back is what was made.
-    const back = inverseOf(stepOf(emptyDraft(floorId), []).step, created, [], [], made, []);
+    const back = inverseOf(stepOf(emptyDraft(floor.id), []).step, created, [], [], made, []);
     this.feedback.success(
       'inventory.plan.repeated',
       undefined,
       this.takingBack(
         companyId,
-        floorId,
+        floor,
         back,
         made.map((copy) => copy.locationCode),
       ),
@@ -2482,8 +2539,12 @@ export class StockMapPage implements OnInit {
     this.view.set(view.scale <= PLAN_ZOOM_MIN ? null : view);
   }
 
-  /** A nearer view moved onto a shape chosen elsewhere than on the plan, which else would look not found there. */
+  /**
+   * The plan showing a shape chosen elsewhere than on it, which else would look not found there: its layer switched on
+   * again, and a nearer view moved onto it.
+   */
   private bringIntoView(row: StockDrawingRow | StockStructureRow): void {
+    this.showLayer('locationKind' in row ? layerOf(row) : 'structure');
     const view = this.view();
     if (view !== null) this.look(shownWithin(this.frame(), view, rectOf(row)));
   }
@@ -2918,6 +2979,16 @@ export class StockMapPage implements OnInit {
     return !this.hidden().includes(layer);
   }
 
+  private showLayer(layer: string): void {
+    if (!this.shown(layer)) this.hidden.update((hidden) => hidden.filter((one) => one !== layer));
+  }
+
+  /** The layer of a rectangle just posed, or moved to another one by its form: what is being worked on is seen. */
+  private showLayerOf(id: string | null): void {
+    const row = this.drawnRows().find((one) => one.id === id);
+    if (row !== undefined) this.showLayer(layerOf(row));
+  }
+
   /** Whether a gesture may take what is on this layer: what is not seen is no more the pointer's than what is locked. */
   private answersPointer(layer: string): boolean {
     return this.shown(layer) && !this.isLocked(layer);
@@ -2949,10 +3020,11 @@ export class StockMapPage implements OnInit {
   /**
    * A locked layer is still drawn and still read; it simply stops answering the pointer, which is the board's own
    * promise — "elle se verrouille d'un clic pour ne plus l'attraper en déplaçant un rayonnage". Its form is
-   * untouched, so everything on a locked layer stays reachable by keyboard.
+   * untouched, so everything on a locked layer stays reachable by keyboard. It holds in Aménager alone, where shapes are
+   * moved and where the lock is taken off: in Consulter a press only reads.
    */
   protected isLocked(layer: string): boolean {
-    return this.locked().includes(layer);
+    return this.arranging() && this.locked().includes(layer);
   }
 
   protected chooseView(view: StockMapView): void {
@@ -2996,6 +3068,7 @@ export class StockMapPage implements OnInit {
 
       return made.draft;
     });
+    if (key !== null) this.showLayer('structure');
     const posed = this.builtRows().find((piece) => piece.id === key);
     if (posed !== undefined) this.openStructure(posed);
   }
@@ -3124,8 +3197,8 @@ export class StockMapPage implements OnInit {
 
   /**
    * Only a floor with no location drawn on it is offered. It goes at once, its walls and racks with it, into
-   * « Récemment supprimés », whose toast offers « Annuler »: nothing asks first. The live change it sets off shows
-   * the floor that is left.
+   * « Récemment supprimés », whose toast offers « Annuler »: nothing asks first, the form saying beside the button what
+   * of the floor is not saved. The live change it sets off shows the floor that is left.
    */
   protected async removeFloor(row: StockFloorRow): Promise<void> {
     const companyId = this.company()?.id;

@@ -27,8 +27,10 @@
       "floor_saved": "Floor saved.",
       "undo": "Undo",
       "undone": "Plan change undone.",
-      "undone_but_places": "Plan change undone. Locations left, as deleting them was refused: {{codes}}.",
-      "undo_held": "Nothing was undone: the plan has been changed again since.",
+      "undone_but_places": "Change to the plan of “{{floor}}” undone. Locations left, as deleting them was refused: {{codes}}.",
+      "undo_held": "Nothing was undone: the plan of “{{floor}}” has been changed again since.",
+      "floor_not_saved": "The plan of “{{floor}}” was not saved: the reason is above the plan, and its changes are waiting.",
+      "floor_unsaved": "{count, plural, one {{{count}} unsaved change goes with this floor; this browser keeps it for the floor’s return} other {{{count}} unsaved changes go with this floor; this browser keeps them for the floor’s return}}.",
       "floor_section": "The floor",
       "level_hint": "The ground floor is 0; a storey above it is a larger number, up to 200.",
       "drawing_section": "The location drawn",
@@ -274,8 +276,8 @@
         "close_panel": "Close the panel"
       },
       "plan_saved": "Plan saved: {{count}} {count, plural, one {change} other {changes}}.",
-      "saved_as_sent": "Plan saved, with the codes and names as they were sent ({{codes}}): what was typed afterwards is corrected in the stock locations.",
-      "plan_changed": "Someone else saved this plan in the meantime: nothing was saved. The shapes they changed were read again ({{count}}); the rest waits for “Save”.",
+      "saved_as_sent": "Plan of “{{floor}}” saved, with the codes and names as they were sent ({{codes}}): what was typed afterwards is corrected in the stock locations.",
+      "plan_changed": "Someone else saved the plan of “{{floor}}” in the meantime: nothing was saved. The shapes they changed were read again ({{count}}); the rest waits for “Save”.",
       "plan_discarded": "Plan reverted to what was saved: {{count}} {count, plural, one {change} other {changes}} removed.",
       "repeat_waits": "Save the plan to repeat this shape.",
       "draft": {

@@ -567,6 +567,53 @@ describe('InventoryFacade', () => {
     expect(facade.error()).toBe('network');
   });
 
+  it('says the floors were read only once they answered, never while asked nor after a failure', async () => {
+    api.floors.mockRejectedValueOnce(new InventoryRefused('network'));
+    expect(facade.floorsRead()).toBe(false);
+    expect(await facade.loadPlanContext('c1')).toBe(false);
+    expect(facade.floorsRead()).toBe(false);
+
+    expect(await facade.loadPlanContext('c1')).toBe(true);
+    expect(facade.floorsRead()).toBe(true);
+  });
+
+  it('names the floor whose plan was read once its places, rectangles and building all were', async () => {
+    api.locations.mockRejectedValueOnce(new InventoryRefused('network'));
+    await facade.loadPlanContext('c1');
+    expect(await facade.loadDrawings('c1', 'f1')).toBe(true);
+    expect(await facade.loadStructures('c1', 'f1')).toBe(true);
+    // What a new rectangle is drawn for is not known: its place would read as gone.
+    expect(facade.planRead()).toBeNull();
+    await facade.loadPlanContext('c1');
+    expect(facade.planRead()).toBe('f1');
+
+    api.drawings.mockRejectedValueOnce(new InventoryRefused('network'));
+    expect(await facade.loadDrawings('c1', 'f2')).toBe(false);
+    expect(facade.planRead()).toBeNull();
+    await facade.loadStructures('c1', 'f2');
+    expect(facade.planRead()).toBeNull();
+    await facade.loadDrawings('c1', 'f2');
+    expect(facade.planRead()).toBe('f2');
+
+    // Asked again and refused, the floor shown is still the one read.
+    api.structures.mockRejectedValueOnce(new InventoryRefused('network'));
+    await facade.loadStructures('c1', 'f2');
+    expect(facade.planRead()).toBe('f2');
+    facade.forgetFloor();
+    expect(facade.planRead()).toBeNull();
+  });
+
+  it('answers no failure for a read another one overtook, so what follows it is still read', async () => {
+    const [first, second] = await Promise.all([
+      facade.loadDrawings('c1', 'f1'),
+      facade.loadDrawings('c1', 'f1'),
+    ]);
+    expect([first, second]).toEqual([true, true]);
+    expect(
+      await Promise.all([facade.loadStructures('c1', 'f1'), facade.loadStructures('c1', 'f1')]),
+    ).toEqual([true, true]);
+  });
+
   it('reads the locations again after a repeat, not only the floor', async () => {
     await facade.loadStockContext('c1');
     api.locations.mockClear();

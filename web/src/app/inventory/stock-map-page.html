@@ -492,6 +492,16 @@
             >
               @if (editingFloor(); as editing) {
                 @if (editing !== 'new' && editing.drawingCount === 0 && mayRemove()) {
+                  <!-- What is arranged and not saved goes with the floor, and is kept here for its return. -->
+                  @if (planChanges() + keptCount(); as count) {
+                    <p
+                      class="w-full text-sm text-on-surface-variant"
+                      data-testid="stock-floor-unsaved"
+                      [attr.data-count]="count"
+                    >
+                      {{ 'inventory.plan.floor_unsaved' | translate: { count } }}
+                    </p>
+                  }
                   <button
                     mat-button
                     type="button"
@@ -525,7 +535,7 @@
       }
     </ng-template>
 
-    @if (company() && floors().length === 0) {
+    @if (company() && floorsRead() && floors().length === 0) {
       <!--
         A company that has never drawn its depot sees what a plan is and how it is made, in the brief's three steps,
         with one thing to press. Whoever cannot draw here is told who can, and where, rather than shown a button that
@@ -568,7 +578,7 @@
           </mat-card-content>
         </mat-card>
       }
-    } @else if (company()) {
+    } @else if (company() && floors().length > 0) {
       <!--
         Three places, and where each goes is the window's: the rail of floors and lists, the board, and the panel of
         whatever is chosen. Widest, the panel stands on the far side of the board, where the eye goes from a shape to its
@@ -813,7 +823,11 @@
                 </span>
               </button>
             } @empty {
-              <p data-testid="stock-map-empty">{{ 'inventory.plan.nothing_drawn' | translate }}</p>
+              @if (planRead()) {
+                <p data-testid="stock-map-empty">
+                  {{ 'inventory.plan.nothing_drawn' | translate }}
+                </p>
+              }
             }
           </div>
 
@@ -1445,6 +1459,7 @@
                 the moment a rectangle is being placed, and sits in a corner so the bare floor stays there to trace on.
               -->
                 @if (
+                  planRead() &&
                   drawnRows().length === 0 &&
                   editing() === null &&
                   editingStructure() === null &&
