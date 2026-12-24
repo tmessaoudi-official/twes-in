@@ -56,7 +56,7 @@ export interface TejFileDialogData {
             testId="tej-month"
             [options]="months"
             [ngModel]="month()"
-            (ngModelChange)="month.set($event)"
+            (ngModelChange)="choose($event)"
           />
         </div>
         @if (refusal(); as refused) {
@@ -123,6 +123,13 @@ export class TejFileDialog {
   protected readonly refusal = signal<Extract<TejFileAnswer, { kind: 'refused' }> | null>(null);
   protected readonly failed = signal(false);
 
+  /** Another month: what was said of the one asked before no longer holds, and neither sentence names its month. */
+  protected choose(month: string): void {
+    this.month.set(month);
+    this.refusal.set(null);
+    this.failed.set(false);
+  }
+
   protected async download(): Promise<void> {
     const month = this.month();
     if (month === '' || this.facade.busy()) return;
@@ -134,14 +141,16 @@ export class TejFileDialog {
       answer = await this.facade.tejFile(this.data.companyId, month);
     }
     // A failure an interceptor has said already (the demo's refusal) leaves no error, and no line here either.
-    this.failed.set(answer === null && this.facade.error() !== null);
+    // Nor does an answer about a month left meanwhile, which would be read as the one chosen since.
+    const still = this.month() === month;
+    this.failed.set(still && answer === null && this.facade.error() !== null);
     if (answer === null) return;
     if (answer.kind === 'refused') {
-      this.refusal.set(answer);
+      if (still) this.refusal.set(answer);
       return;
     }
     if (answer.kind === 'step_up') {
-      this.failed.set(true);
+      this.failed.set(still);
       return;
     }
     this.saver.save(answer.file, answer.filename);

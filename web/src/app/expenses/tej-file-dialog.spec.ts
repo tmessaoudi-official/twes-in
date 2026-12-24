@@ -66,6 +66,16 @@ describe('TejFileDialog', () => {
   }
   const q = (root: HTMLElement, testId: string): HTMLElement | null =>
     root.querySelector(`[data-testid="${testId}"]`);
+  function chooseJuly(fixture: ReturnType<typeof open>): void {
+    q(fixture.nativeElement, 'tej-month')!.click();
+    fixture.detectChanges();
+    const july = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (option) =>
+        option.querySelector('[data-option-label]')?.textContent?.trim() === 'juillet 2026',
+    );
+    july!.click();
+    fixture.detectChanges();
+  }
 
   beforeEach(() => {
     facade.tejFile.mockReset();
@@ -152,17 +162,46 @@ describe('TejFileDialog', () => {
       expenses: [],
     });
     const fixture = open();
-    q(fixture.nativeElement, 'tej-month')!.click();
-    fixture.detectChanges();
-    const july = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (option) =>
-        option.querySelector('[data-option-label]')?.textContent?.trim() === 'juillet 2026',
-    );
-    july!.click();
-    fixture.detectChanges();
+    chooseJuly(fixture);
     q(fixture.nativeElement, 'tej-download')!.click();
     await fixture.whenStable();
     expect(facade.tejFile).toHaveBeenCalledWith('c1', '2026-07');
+  });
+
+  // Neither sentence names its month, so under another one it would speak of a month nobody asked for.
+  it.each([
+    ['refused', 'tej-refusal'],
+    ['not made', 'tej-failed'],
+  ])('forgets that a month was %s once another is chosen', async (how, line) => {
+    facade.tejFile.mockImplementation(async () => {
+      if (how === 'refused')
+        return { kind: 'refused', code: 'nothing_to_declare', params: {}, expenses: [] };
+      error.set('network');
+      return null;
+    });
+    const fixture = open();
+    q(fixture.nativeElement, 'tej-download')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q(fixture.nativeElement, line)).not.toBeNull();
+
+    chooseJuly(fixture);
+
+    expect(q(fixture.nativeElement, line)).toBeNull();
+    expect(facade.tejFile).toHaveBeenCalledExactlyOnceWith('c1', '2026-08');
+  });
+
+  it('says nothing of a month left for another one before its answer came', async () => {
+    let answer: (value: TejFileAnswer) => void = () => undefined;
+    facade.tejFile.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const fixture = open();
+    q(fixture.nativeElement, 'tej-download')!.click();
+    chooseJuly(fixture);
+    answer({ kind: 'refused', code: 'nothing_to_declare', params: {}, expenses: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture.nativeElement, 'tej-refusal')).toBeNull();
   });
 
   it('says why the month cannot be declared, each payment linked with what it lacks', async () => {
