@@ -171,7 +171,10 @@ export const invoiceMay = {
 export interface InvoiceActionsOptions {
   /** What the document's customer has to their credit; a screen that has not read it offers no « Utiliser l'avoir ». */
   creditBalance?: () => string;
-  /** Said after an action changed the document, to a screen whose own change never comes back to it as a live one. */
+  /**
+   * Said after an action changed the document, or was refused because it had changed: the screen reads it at once,
+   * where the live change this tab's own answer names comes a moment later, and never for a refusal.
+   */
   changed?: (invoice: InvoiceRow) => void;
   /** Said once the document is deleted, to a screen that showed it alone; else it is told the document changed. */
   gone?: () => void;

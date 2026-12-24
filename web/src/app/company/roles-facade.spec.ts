@@ -63,8 +63,7 @@ describe('RolesFacade', () => {
   });
 
   it('reads the signed-in state again after a role changed, because that can be your own rights', async () => {
-    // Nothing else tells the shell: a live change never comes back to the tab that made it, so without this the
-    // menu and every permission-gated control stay as they were until the browser is refreshed (2026-09-20).
+    // The menu and every permission-gated control follow with the save, not once the tab hears its own change.
     api.revise.mockResolvedValue(undefined);
 
     expect(await facade.revise('c1', 'r1', 'Vendeur', ['customer.read', 'customer.write'], 1)).toBe(

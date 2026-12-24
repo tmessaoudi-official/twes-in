@@ -241,7 +241,10 @@ export class InvoicesPage implements OnInit {
     void this.facade.loadStatusCounts(companyId, this.search);
   }
 
-  /** Read again after a row's or the sheet's action changed a document: a tab's own change never comes back to it. */
+  /**
+   * Read again at once after a row's or the sheet's action: the live change this tab's own answer names comes a moment
+   * later, and an action refused because the document had changed names none.
+   */
   protected reloadNow(): void {
     const companyId = this.company()?.id;
     if (companyId) void this.reload(companyId);

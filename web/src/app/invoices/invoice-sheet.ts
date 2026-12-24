@@ -72,7 +72,7 @@ export class InvoiceSheet {
   /** The company's day (YYYY-MM-DD), which says whether the document is late and by how much. */
   readonly today = input.required<string>();
   readonly closed = output<void>();
-  /** Said once an action changed the document, so the list reads its rows again: its own change never comes back to it. */
+  /** Said once an action of its bar changed the document, or found it changed, so the list reads its rows at once. */
   readonly touched = output<void>();
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');

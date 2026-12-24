@@ -447,7 +447,7 @@ export class PlatformFacade {
 
   /**
    * Saves the channels changed, together or not at all, and shows what the platform then holds; the signed-in state is
-   * read again, since this tab's own help panel offers them and a live change never comes back to the tab that made it.
+   * read again with the save, since this tab's own help panel offers them.
    */
   async saveSupport(changes: Partial<PlatformSupport>): Promise<boolean> {
     const saved = await this.saveSettings(
@@ -485,7 +485,7 @@ export class PlatformFacade {
 
   /**
    * Saves what becomes of a phone outside the ranges its country hands out, with the version read; the signed-in state
-   * is read again, since this tab's own phone fields read the policy from it and a live change never comes back here.
+   * is read again with the save, since this tab's own phone fields read the policy from it.
    */
   async savePhones(policy: PhonesOutsideRanges): Promise<boolean> {
     const key = this.phonesSignal()?.key;

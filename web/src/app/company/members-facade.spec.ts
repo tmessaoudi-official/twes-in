@@ -79,8 +79,8 @@ describe('MembersFacade', () => {
   });
 
   it('reads the signed-in state again after a membership changed, which can be your own', async () => {
-    // An admin who removes or re-roles themselves is changing what they may do; nothing else tells the shell,
-    // because a live change never comes back to the tab that made it (developer sweep, 2026-09-20).
+    // An admin who removes or re-roles themselves is changing what they may do: the shell must know it before the
+    // list is read again, which their new rights may refuse.
     api.members.mockResolvedValue([owner]);
     api.removeMember.mockResolvedValue(undefined);
 

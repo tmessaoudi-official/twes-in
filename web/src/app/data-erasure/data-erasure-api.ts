@@ -26,7 +26,7 @@ export interface Erasure {
   readonly erasedAt: string;
   readonly effectiveAt: string;
   readonly state: 'pending' | 'undone' | 'final';
-  /** What open screens reload once it went or came back; the API never echoes a change to the tab that made it. */
+  /** The kinds of change said once it went or came back, on which open screens read again. */
   readonly kinds: readonly string[];
 }
 

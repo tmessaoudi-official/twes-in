@@ -61,9 +61,8 @@ export class CompanySettings {
     return this.state.write(call, {
       reread: () => {
         // What was just written is a value the whole application reads: the accent, the density, the language, the
-        // company's defaults. A live change never comes back to the tab that caused it, so this tab reads the chain
-        // again itself — otherwise the colour changed only after a refresh. Before this page's own read, whose failure
-        // must not keep it from the application.
+        // company's defaults. Read again at once, rather than a moment later when this tab hears its own change, and
+        // before this page's own read, whose failure must not keep it from the application.
         this.live.refresh();
         return this.fetch(companyId);
       },

@@ -75,8 +75,8 @@ describe('CompanySettings', () => {
   });
 
   it('makes what it wrote take effect at once, without a refresh of the browser', async () => {
-    // These ARE the application's own values — the accent, the density, the language. A live change never comes
-    // back to the tab that caused it, so this tab must read the chain again itself (developer, 2026-09-20).
+    // These ARE the application's own values — the accent, the density, the language: the chain is read again with
+    // the save, not once the tab hears its own change.
     await facade.save('c1', [{ key: 'presentation.accent', value: '#aa0000', version: 0 }]);
     expect(refreshed).toBe(1);
 
