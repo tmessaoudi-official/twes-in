@@ -11,6 +11,9 @@ import {
 } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // What the API refuses on a document's save is said under the field it names, in its own words, on every document's
 // editor: a line's under the line. The product is retired between choosing it and saving, which the form cannot see,
@@ -36,37 +39,34 @@ for (const kind of ['invoices', 'quotes', 'delivery-notes'] as const) {
     await inACompany(page, CSRF);
     const customer = await aCustomer(page, customerNumber);
     const product = await aProduct(page, reference);
-    try {
-      await page.goto(`/${kind}/new`);
-      const party = { invoices: 'invoice', quotes: 'quote', 'delivery-notes': 'delivery-note' }[
-        kind
-      ];
-      await page.getByTestId(`${party}-customer`).fill(customerNumber);
-      await page.getByRole('option', { name: new RegExp(`^${customerNumber} · `) }).click();
-      await pickProduct(page, 'line-0-product', reference);
-      await page.getByTestId('line-0-quantity').fill('1');
-
-      if (kind === 'invoices') {
-        // The document's own refusal lands under its own field, in the words of its reason.
-        await page.getByTestId('field-discountAmount').fill('50');
-        await page.getByTestId('document-action-save').click();
-        await expect(page.getByTestId('field-error-discountAmount')).toContainText(
-          'La remise du document dépasse ce que font ses lignes',
-        );
-        await page.getByTestId('field-discountAmount').fill('');
-      }
-
-      await forget(page, [product]);
-      await page.getByTestId('document-action-save').click();
-
-      await expect(page.getByTestId('line-0-product-error')).toHaveText(
-        `Le produit « ${reference} » est désactivé : choisissez-en un autre, ou réactivez-le dans Produits.`,
-      );
-      await expect(page).toHaveURL(new RegExp(`/${kind}/new$`));
-    } finally {
+    afterCase(async () => {
       await forget(page, [product]).catch(() => undefined);
       await removed(page, 'customer', customer);
+    });
+    await page.goto(`/${kind}/new`);
+    const party = { invoices: 'invoice', quotes: 'quote', 'delivery-notes': 'delivery-note' }[kind];
+    await page.getByTestId(`${party}-customer`).fill(customerNumber);
+    await page.getByRole('option', { name: new RegExp(`^${customerNumber} · `) }).click();
+    await pickProduct(page, 'line-0-product', reference);
+    await page.getByTestId('line-0-quantity').fill('1');
+
+    if (kind === 'invoices') {
+      // The document's own refusal lands under its own field, in the words of its reason.
+      await page.getByTestId('field-discountAmount').fill('50');
+      await page.getByTestId('document-action-save').click();
+      await expect(page.getByTestId('field-error-discountAmount')).toContainText(
+        'La remise du document dépasse ce que font ses lignes',
+      );
+      await page.getByTestId('field-discountAmount').fill('');
     }
+
+    await forget(page, [product]);
+    await page.getByTestId('document-action-save').click();
+
+    await expect(page.getByTestId('line-0-product-error')).toHaveText(
+      `Le produit « ${reference} » est désactivé : choisissez-en un autre, ou réactivez-le dans Produits.`,
+    );
+    await expect(page).toHaveURL(new RegExp(`/${kind}/new$`));
   });
 }
 
@@ -80,25 +80,24 @@ test('an order line whose product was retired since it was chosen is refused und
   await inACompany(page, CSRF);
   const product = await aProduct(page, reference);
   const vendor = await aVendor(page, vendorNumber);
-  try {
-    await page.goto(`/purchases/new?vendorId=${vendor}`);
-    await expect(page.getByTestId('field-vendorId')).toHaveValue(
-      new RegExp(`Quincaillerie ${vendorNumber}`),
-    );
-    await pickProduct(page, 'purchase-line-0-product', reference);
-    await page.getByTestId('purchase-line-0-quantity').fill('1');
-    await forget(page, [product]);
-    await page.getByTestId('document-action-save').click();
-
-    await expect(page.getByTestId('purchase-line-0-product-error')).toHaveText(
-      `Le produit « ${reference} » est désactivé : choisissez-en un autre, ou réactivez-le dans Produits.`,
-    );
-    // Said under the field, it is not said again on the line as a whole.
-    await expect(page.getByTestId('purchase-line-0-refused')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, [product]).catch(() => undefined);
     await retireVendor(page, vendor);
-  }
+  });
+  await page.goto(`/purchases/new?vendorId=${vendor}`);
+  await expect(page.getByTestId('field-vendorId')).toHaveValue(
+    new RegExp(`Quincaillerie ${vendorNumber}`),
+  );
+  await pickProduct(page, 'purchase-line-0-product', reference);
+  await page.getByTestId('purchase-line-0-quantity').fill('1');
+  await forget(page, [product]);
+  await page.getByTestId('document-action-save').click();
+
+  await expect(page.getByTestId('purchase-line-0-product-error')).toHaveText(
+    `Le produit « ${reference} » est désactivé : choisissez-en un autre, ou réactivez-le dans Produits.`,
+  );
+  // Said under the field, it is not said again on the line as a whole.
+  await expect(page.getByTestId('purchase-line-0-refused')).toHaveCount(0);
 });
 
 // A step asked in a dialog keeps the dialog open when refused, and says why under the field it names.
@@ -110,38 +109,37 @@ test('a quote answered on a day after today keeps the answer asked, saying why u
   await signIn(page);
   await inACompany(page, CSRF);
   const customer = await aCustomer(page, customerNumber);
-  try {
-    await page.goto('/quotes/new');
-    await page.getByTestId('quote-customer').fill(customerNumber);
-    await page.getByRole('option', { name: new RegExp(`^${customerNumber} · `) }).click();
-    await page.getByTestId('line-0-description').fill(`Tournage ${run}`);
-    await page.getByTestId('line-0-quantity').fill('1');
-    await page.getByTestId('line-0-price').fill('100');
-    await page.getByTestId('document-action-save').click();
-    await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
-    await page.getByTestId('document-action-send').click();
-    await page.getByTestId('confirm-run').click();
-    await expect(page.getByTestId('quote-status')).toContainText(/Envoyé|Sent/);
-
-    await page.getByTestId('document-action-accept').click();
-    await expect(page.getByTestId('quote-answered-on')).toBeFocused();
-    // Two days ahead is after today on any company's clock.
-    const ahead = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-    const [year, month, day] = ahead.split('-');
-    await page.getByTestId('quote-answered-on').fill(`${day}/${month}/${year}`);
-    await page.getByTestId('quote-answer-confirm').click();
-
-    await expect(page.getByTestId('quote-answered-on-error')).toHaveText(
-      'Date refusée : aujourd’hui au plus tard.',
-    );
-    await expect(page.getByTestId('quote-answer-title')).toBeVisible();
-    await expect(page.getByTestId('quote-error')).toHaveCount(0);
-    // Put right, the same dialog records the answer.
-    await page.getByTestId('quote-answered-on').fill('');
-    await page.getByTestId('quote-answer-confirm').click();
-    await expect(page.getByTestId('quote-status')).toContainText(/Accepté|Accepted/);
-  } finally {
+  afterCase(async () => {
     // The quote names the customer, so it is retired rather than deleted.
     await retireCustomer(page, customer);
-  }
+  });
+  await page.goto('/quotes/new');
+  await page.getByTestId('quote-customer').fill(customerNumber);
+  await page.getByRole('option', { name: new RegExp(`^${customerNumber} · `) }).click();
+  await page.getByTestId('line-0-description').fill(`Tournage ${run}`);
+  await page.getByTestId('line-0-quantity').fill('1');
+  await page.getByTestId('line-0-price').fill('100');
+  await page.getByTestId('document-action-save').click();
+  await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
+  await page.getByTestId('document-action-send').click();
+  await page.getByTestId('confirm-run').click();
+  await expect(page.getByTestId('quote-status')).toContainText(/Envoyé|Sent/);
+
+  await page.getByTestId('document-action-accept').click();
+  await expect(page.getByTestId('quote-answered-on')).toBeFocused();
+  // Two days ahead is after today on any company's clock.
+  const ahead = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const [year, month, day] = ahead.split('-');
+  await page.getByTestId('quote-answered-on').fill(`${day}/${month}/${year}`);
+  await page.getByTestId('quote-answer-confirm').click();
+
+  await expect(page.getByTestId('quote-answered-on-error')).toHaveText(
+    'Date refusée : aujourd’hui au plus tard.',
+  );
+  await expect(page.getByTestId('quote-answer-title')).toBeVisible();
+  await expect(page.getByTestId('quote-error')).toHaveCount(0);
+  // Put right, the same dialog records the answer.
+  await page.getByTestId('quote-answered-on').fill('');
+  await page.getByTestId('quote-answer-confirm').click();
+  await expect(page.getByTestId('quote-status')).toContainText(/Accepté|Accepted/);
 });

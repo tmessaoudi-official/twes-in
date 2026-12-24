@@ -6,6 +6,9 @@ import { wcagViolations } from './axe';
 import { sidewaysOverflow } from './overflow';
 import { expectHolds, pickOption } from './select';
 import { chooseLanguage } from './language';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // The sidebar's desktop state through the real stack: the [ key turns it into a rail of named icons, the choice is
 // the person's presentation setting and outlives a reload. One database is shared by the whole suite, so the
@@ -42,34 +45,33 @@ test('the [ key collapses the sidebar to a rail of named icons, which outlives a
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await forgetSidebar(page);
-  try {
-    await page.reload();
-    const nav = page.getByTestId('shell-nav');
-    await expect(nav).toHaveAttribute('data-sidebar', 'expanded');
-
-    const saved = page.waitForResponse(
-      (response) =>
-        response.url().includes(`/settings/${SIDEBAR}`) && response.request().method() === 'PUT',
-    );
-    await page.keyboard.press('BracketLeft');
-    await expect(nav).toHaveAttribute('data-sidebar', 'rail');
-    expect((await saved).ok()).toBe(true);
-    await expect(page.getByTestId('nav-home')).toHaveAccessibleName(/Accueil/);
-    // The page takes back the width the sidebar gave up.
-    await expect
-      .poll(async () => (await page.locator('#main-content').boundingBox())?.x ?? Infinity)
-      .toBeLessThan(200);
-
-    await page.reload();
-    await expect(nav).toHaveAttribute('data-sidebar', 'rail');
-    // Saved before the cleanup forgets it, or the save lands after and the next scenario opens on it.
-    const expanded = choiceSaved(page, SIDEBAR);
-    await page.getByTestId('sidebar-toggle').click();
-    await expect(nav).toHaveAttribute('data-sidebar', 'expanded');
-    await expanded;
-  } finally {
+  afterCase(async () => {
     await forgetSidebar(page);
-  }
+  });
+  await page.reload();
+  const nav = page.getByTestId('shell-nav');
+  await expect(nav).toHaveAttribute('data-sidebar', 'expanded');
+
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().includes(`/settings/${SIDEBAR}`) && response.request().method() === 'PUT',
+  );
+  await page.keyboard.press('BracketLeft');
+  await expect(nav).toHaveAttribute('data-sidebar', 'rail');
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByTestId('nav-home')).toHaveAccessibleName(/Accueil/);
+  // The page takes back the width the sidebar gave up.
+  await expect
+    .poll(async () => (await page.locator('#main-content').boundingBox())?.x ?? Infinity)
+    .toBeLessThan(200);
+
+  await page.reload();
+  await expect(nav).toHaveAttribute('data-sidebar', 'rail');
+  // Saved before the cleanup forgets it, or the save lands after and the next scenario opens on it.
+  const expanded = choiceSaved(page, SIDEBAR);
+  await page.getByTestId('sidebar-toggle').click();
+  await expect(nav).toHaveAttribute('data-sidebar', 'expanded');
+  await expanded;
 });
 
 test('the rail stays as tall as the window, so its foot is on screen however long the page', async ({
@@ -278,39 +280,38 @@ test('an entry not built yet says what it will do, and hiding what is coming tak
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await forget(page, SHOW_COMING);
-  try {
-    await page.reload();
-    const register = page.getByTestId('nav-register');
-    await expect(register.getByTestId('soon')).toBeVisible();
-    await register.click();
-    await expect(page).toHaveURL(/\/coming\/register$/);
-    await expect(page.getByTestId('coming-heading')).toBeVisible();
-    await expect(page.getByTestId('coming-meanwhile').locator('a')).toHaveAttribute(
-      'href',
-      '/invoices/new',
-    );
-    // Whether the roadmap schedules it, never which row: a customer reads this page.
-    await expect(page.getByTestId('coming-roadmap')).toHaveText('Planifié');
-    // Row 150: every planned module of the API's catalogue is in the menu, in the section where it will live.
-    await page.getByTestId('nav-works').click();
-    await expect(page).toHaveURL(/\/coming\/works$/);
-    await expect(page.getByTestId('coming-version')).toBeVisible();
-    await page.goto('/coming/portal');
-    await expect(page.getByTestId('coming-roadmap')).toHaveText('Pas encore planifié');
-    await page.goto('/coming/works');
-
-    const hidden = choiceSaved(page, 'presentation.show-coming', 'false');
-    await page.getByTestId('coming-hide').click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('nav-register')).toHaveCount(0);
-    await hidden;
-    await page.reload();
-    await expect(page.getByTestId('nav-home')).toBeVisible();
-    await expect(page.getByTestId('nav-register')).toHaveCount(0);
-    await expect(page.getByTestId('nav-works')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, SHOW_COMING);
-  }
+  });
+  await page.reload();
+  const register = page.getByTestId('nav-register');
+  await expect(register.getByTestId('soon')).toBeVisible();
+  await register.click();
+  await expect(page).toHaveURL(/\/coming\/register$/);
+  await expect(page.getByTestId('coming-heading')).toBeVisible();
+  await expect(page.getByTestId('coming-meanwhile').locator('a')).toHaveAttribute(
+    'href',
+    '/invoices/new',
+  );
+  // Whether the roadmap schedules it, never which row: a customer reads this page.
+  await expect(page.getByTestId('coming-roadmap')).toHaveText('Planifié');
+  // Row 150: every planned module of the API's catalogue is in the menu, in the section where it will live.
+  await page.getByTestId('nav-works').click();
+  await expect(page).toHaveURL(/\/coming\/works$/);
+  await expect(page.getByTestId('coming-version')).toBeVisible();
+  await page.goto('/coming/portal');
+  await expect(page.getByTestId('coming-roadmap')).toHaveText('Pas encore planifié');
+  await page.goto('/coming/works');
+
+  const hidden = choiceSaved(page, 'presentation.show-coming', 'false');
+  await page.getByTestId('coming-hide').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('nav-register')).toHaveCount(0);
+  await hidden;
+  await page.reload();
+  await expect(page.getByTestId('nav-home')).toBeVisible();
+  await expect(page.getByTestId('nav-register')).toHaveCount(0);
+  await expect(page.getByTestId('nav-works')).toHaveCount(0);
 });
 
 // docs/SPEC.md § 7, 2026-09-26 11:17, row 151: beside a settings page the list stays where it is while the page scrolls,
@@ -322,49 +323,48 @@ test('the Paramètres list stays put while a page scrolls, and folds to a rail w
   await signIn(page);
   await inACompany(page, CSRF);
   await forget(page, SETTINGS_LIST);
-  try {
-    await page.goto('/settings');
-    const list = page.getByTestId('settings-nav');
-    const content = page.getByTestId('settings-page');
-    await expect(page.getByTestId('settings-coming')).toBeVisible();
-    const before = await list.boundingBox();
-    // The page is longer than the window, and it is the page that scrolls, not the panel around both.
-    expect(await content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    await content.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await expect(page.getByTestId('settings-coming')).toBeInViewport();
-    const after = await list.boundingBox();
-    expect(after?.y).toBe(before?.y);
-    expect(after?.height).toBe(before?.height);
-    // Full height under the top bar: the list ends where the panel does, its foot on screen.
-    await expect(page.getByTestId('settings-list-fold')).toBeInViewport();
-    // Nothing inside the page reaches past it to stretch the panel: a hidden text or a check mark placed against the
-    // panel made it as long as the page, and the wheel at the page's end then carried the list off screen.
-    const panel = page.locator('.twes-shell-content');
-    expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-    const area = await content.boundingBox();
-    await page.mouse.move(
-      (area?.x ?? 0) + (area?.width ?? 0) / 2,
-      (area?.y ?? 0) + (area?.height ?? 0) / 2,
-    );
-    for (let turn = 0; turn < 10; turn += 1) await page.mouse.wheel(0, 600);
-    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
-    await expect(page.getByTestId('settings-list-fold')).toBeInViewport();
-
-    // Out of any field, where a bare key is the shell's.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await page.keyboard.press(']');
-    await expect(list).toHaveAttribute('data-list', 'rail');
-    expect(Math.round((await list.boundingBox())?.width ?? 0)).toBe(80);
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.reload();
-    await expect(page.getByTestId('settings-nav')).toHaveAttribute('data-list', 'rail');
-    await page.getByTestId('settings-search').click();
-    await expect(page.getByTestId('settings-nav')).toHaveAttribute('data-list', 'expanded');
-    await expect(page.getByTestId('settings-filter')).toBeFocused();
-  } finally {
+  afterCase(async () => {
     await forget(page, SETTINGS_LIST);
-  }
+  });
+  await page.goto('/settings');
+  const list = page.getByTestId('settings-nav');
+  const content = page.getByTestId('settings-page');
+  await expect(page.getByTestId('settings-coming')).toBeVisible();
+  const before = await list.boundingBox();
+  // The page is longer than the window, and it is the page that scrolls, not the panel around both.
+  expect(await content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await content.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(page.getByTestId('settings-coming')).toBeInViewport();
+  const after = await list.boundingBox();
+  expect(after?.y).toBe(before?.y);
+  expect(after?.height).toBe(before?.height);
+  // Full height under the top bar: the list ends where the panel does, its foot on screen.
+  await expect(page.getByTestId('settings-list-fold')).toBeInViewport();
+  // Nothing inside the page reaches past it to stretch the panel: a hidden text or a check mark placed against the
+  // panel made it as long as the page, and the wheel at the page's end then carried the list off screen.
+  const panel = page.locator('.twes-shell-content');
+  expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  const area = await content.boundingBox();
+  await page.mouse.move(
+    (area?.x ?? 0) + (area?.width ?? 0) / 2,
+    (area?.y ?? 0) + (area?.height ?? 0) / 2,
+  );
+  for (let turn = 0; turn < 10; turn += 1) await page.mouse.wheel(0, 600);
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.getByTestId('settings-list-fold')).toBeInViewport();
+
+  // Out of any field, where a bare key is the shell's.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press(']');
+  await expect(list).toHaveAttribute('data-list', 'rail');
+  expect(Math.round((await list.boundingBox())?.width ?? 0)).toBe(80);
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByTestId('settings-nav')).toHaveAttribute('data-list', 'rail');
+  await page.getByTestId('settings-search').click();
+  await expect(page.getByTestId('settings-nav')).toHaveAttribute('data-list', 'expanded');
+  await expect(page.getByTestId('settings-filter')).toBeFocused();
 });
 
 // docs/SPEC.md § 7, 2026-09-26 22:54, row 153: the folded rail never scrolls as a whole. A wheel over the gear slid it
@@ -412,29 +412,28 @@ test('a menu section folds from its heading, stays folded after a reload, and op
   await signIn(page);
   await inACompany(page, CSRF);
   await forget(page, FOLDED);
-  try {
-    await page.goto('/');
-    const fold = page.getByTestId('nav-fold-manage');
-    await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('nav-watch')).toBeVisible();
-
-    await fold.click();
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('nav-watch')).toBeHidden();
-    await expect(page.getByTestId('nav-invoices')).toBeVisible();
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.reload();
-    await expect(page.getByTestId('nav-fold-manage')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('nav-watch')).toBeHidden();
-
-    await page.goto('/watch');
-    await expect(page.getByTestId('nav-fold-manage')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('nav-watch')).toBeVisible();
-    await expect(page.getByTestId('nav-watch')).toHaveAttribute('aria-current', 'page');
-  } finally {
+  afterCase(async () => {
     await forget(page, FOLDED);
-  }
+  });
+  await page.goto('/');
+  const fold = page.getByTestId('nav-fold-manage');
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('nav-watch')).toBeVisible();
+
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('nav-watch')).toBeHidden();
+  await expect(page.getByTestId('nav-invoices')).toBeVisible();
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByTestId('nav-fold-manage')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('nav-watch')).toBeHidden();
+
+  await page.goto('/watch');
+  await expect(page.getByTestId('nav-fold-manage')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('nav-watch')).toBeVisible();
+  await expect(page.getByTestId('nav-watch')).toHaveAttribute('aria-current', 'page');
 });
 
 // docs/SPEC.md § 7, 2026-09-25 19:01: « Mon compte » from the member's menu, where « Montrer ce qui arrive » is set.
@@ -444,29 +443,28 @@ test('« Mon compte » opens from the member’s menu and turns what is coming o
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await forget(page, SHOW_COMING);
-  try {
-    await page.reload();
-    await expect(page.getByTestId('nav-register')).toBeVisible();
-    await page.getByTestId('user-menu').click();
-    await page.getByTestId('account-page-link').click();
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole('tab')).toHaveCount(4);
-
-    await page.getByRole('tab', { name: /Préférences/ }).click();
-    await expect(page).toHaveURL(/\/account\?tab=preferences$/);
-    // The menu changes before the API has kept the choice: wait for the save, or the cleanup below runs first and
-    // the save lands after it, leaving what is coming hidden for every later scenario of the run.
-    const saved = page.waitForResponse(
-      (response) =>
-        response.url().includes('/settings/presentation.show-coming') &&
-        response.request().method() === 'PUT',
-    );
-    await page.getByTestId('account-show-coming').getByRole('switch').click();
-    expect((await saved).status()).toBe(200);
-    await expect(page.getByTestId('nav-register')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, SHOW_COMING);
-  }
+  });
+  await page.reload();
+  await expect(page.getByTestId('nav-register')).toBeVisible();
+  await page.getByTestId('user-menu').click();
+  await page.getByTestId('account-page-link').click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('tab')).toHaveCount(4);
+
+  await page.getByRole('tab', { name: /Préférences/ }).click();
+  await expect(page).toHaveURL(/\/account\?tab=preferences$/);
+  // The menu changes before the API has kept the choice: wait for the save, or the cleanup below runs first and
+  // the save lands after it, leaving what is coming hidden for every later scenario of the run.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().includes('/settings/presentation.show-coming') &&
+      response.request().method() === 'PUT',
+  );
+  await page.getByTestId('account-show-coming').getByRole('switch').click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId('nav-register')).toHaveCount(0);
 });
 
 // docs/SPEC.md § 7, 2026-09-24 22:51, row 125: each person gives the shell's keys their own, and restores the ruled ones.
@@ -477,36 +475,35 @@ test('a person gives « Créer » a key of their own in Préférences, which out
   await signIn(page);
   await inACompany(page, CSRF);
   await forget(page, SHORTCUTS);
-  try {
-    await page.goto('/account?tab=preferences');
-    const field = page.getByTestId('account-key-create');
-    await expect(field).toHaveValue('C');
-    // A key a page uses is refused with its reason, and the field goes back to the key kept.
-    await field.fill('s');
-    await expect(page.getByTestId('account-key-create-error')).toBeVisible();
-    await expect(field).toHaveValue('C');
-    await field.fill('k');
-    await expect(page.getByTestId('account-key-create-error')).toHaveCount(0);
-    await expect(field).toHaveValue('K');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // The API keeps it: after a reload, K opens « Créer » and the rail says K.
-    await page.goto('/');
-    await page.reload();
-    await expect(page.getByTestId('greeting')).toBeVisible();
-    await expect(page.getByTestId('create-open').locator('kbd')).toHaveAttribute('data-glyph', 'K');
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await page.keyboard.press('k');
-    await expect(page.locator('[data-testid^="create-new-"]').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    await page.goto('/account?tab=preferences');
-    await page.getByTestId('account-keys-restore').click();
-    await expect(field).toHaveValue('C');
-    await expect(page.getByTestId('account-keys-restore')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, SHORTCUTS);
-  }
+  });
+  await page.goto('/account?tab=preferences');
+  const field = page.getByTestId('account-key-create');
+  await expect(field).toHaveValue('C');
+  // A key a page uses is refused with its reason, and the field goes back to the key kept.
+  await field.fill('s');
+  await expect(page.getByTestId('account-key-create-error')).toBeVisible();
+  await expect(field).toHaveValue('C');
+  await field.fill('k');
+  await expect(page.getByTestId('account-key-create-error')).toHaveCount(0);
+  await expect(field).toHaveValue('K');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // The API keeps it: after a reload, K opens « Créer » and the rail says K.
+  await page.goto('/');
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('create-open').locator('kbd')).toHaveAttribute('data-glyph', 'K');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('k');
+  await expect(page.locator('[data-testid^="create-new-"]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/account?tab=preferences');
+  await page.getByTestId('account-keys-restore').click();
+  await expect(field).toHaveValue('C');
+  await expect(page.getByTestId('account-keys-restore')).toHaveCount(0);
 });
 
 // docs/SPEC.md § 7, 2026-09-25 12:45, row 130: a date and a number format of one's own, kept by the API.
@@ -518,26 +515,25 @@ test('a person chooses how days and figures read in Préférences, which outlive
   await inACompany(page, CSRF);
   await forget(page, 'presentation.date-format');
   await forget(page, 'presentation.number-format');
-  try {
-    await page.goto('/account?tab=preferences');
-    const preview = page.getByTestId('account-format-preview');
-    await expectHolds(page, 'account-date-format', 'account-date-format-option-auto');
-    await expect(preview).toContainText(/\d{2}\/\d{2}\/\d{4}/);
-
-    await pickOption(page, 'account-date-format', 'account-date-format-option-ymd');
-    await pickOption(page, 'account-number-format', 'account-number-format-option-comma-dot');
-    await expect(preview).toContainText(/\d{4}-\d{2}-\d{2}/);
-    await expect(preview).toContainText('1,234.56');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.reload();
-    await expectHolds(page, 'account-number-format', 'account-number-format-option-comma-dot');
-    await expect(preview).toContainText(/\d{4}-\d{2}-\d{2}/);
-    await expect(preview).toContainText('1,234.56');
-  } finally {
+  afterCase(async () => {
     await forget(page, 'presentation.date-format');
     await forget(page, 'presentation.number-format');
-  }
+  });
+  await page.goto('/account?tab=preferences');
+  const preview = page.getByTestId('account-format-preview');
+  await expectHolds(page, 'account-date-format', 'account-date-format-option-auto');
+  await expect(preview).toContainText(/\d{2}\/\d{2}\/\d{4}/);
+
+  await pickOption(page, 'account-date-format', 'account-date-format-option-ymd');
+  await pickOption(page, 'account-number-format', 'account-number-format-option-comma-dot');
+  await expect(preview).toContainText(/\d{4}-\d{2}-\d{2}/);
+  await expect(preview).toContainText('1,234.56');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.reload();
+  await expectHolds(page, 'account-number-format', 'account-number-format-option-comma-dot');
+  await expect(preview).toContainText(/\d{4}-\d{2}-\d{2}/);
+  await expect(preview).toContainText('1,234.56');
 });
 
 // What belongs to the device in hand, the scanner’s beep and its gap test, is on « Cet appareil », not in Préférences.
@@ -570,24 +566,23 @@ test('« Mon compte » brings its own texts, never shows a key, and follows a la
   });
   await signIn(page);
   await forget(page, 'presentation.language');
-  try {
-    await page.goto('/');
-    await expect(page.getByTestId('greeting')).toBeVisible();
-    expect(fetched.filter((path) => path.startsWith('/i18n/account/'))).toEqual([]);
-
-    await page.goto('/account?tab=preferences');
-    await expect(page.getByRole('tab', { name: /Préférences/ })).toBeVisible();
-    expect(fetched).toContain('/i18n/account/fr.json');
-    await expect(page.locator('main')).not.toContainText(/\baccount\.[a-z_]/);
-
-    await chooseLanguage(page, 'en');
-    await expect(page.getByRole('tab', { name: /Preferences/ })).toBeVisible();
-    await expect(page.getByTestId('account-show-coming')).toContainText('Show what is coming');
-    expect(fetched).toContain('/i18n/account/en.json');
-    await expect(page.locator('main')).not.toContainText(/\baccount\.[a-z_]/);
-  } finally {
+  afterCase(async () => {
     await forget(page, 'presentation.language');
-  }
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  expect(fetched.filter((path) => path.startsWith('/i18n/account/'))).toEqual([]);
+
+  await page.goto('/account?tab=preferences');
+  await expect(page.getByRole('tab', { name: /Préférences/ })).toBeVisible();
+  expect(fetched).toContain('/i18n/account/fr.json');
+  await expect(page.locator('main')).not.toContainText(/\baccount\.[a-z_]/);
+
+  await chooseLanguage(page, 'en');
+  await expect(page.getByRole('tab', { name: /Preferences/ })).toBeVisible();
+  await expect(page.getByTestId('account-show-coming')).toContainText('Show what is coming');
+  expect(fetched).toContain('/i18n/account/en.json');
+  await expect(page.locator('main')).not.toContainText(/\baccount\.[a-z_]/);
 });
 
 test.describe('a document scrolled under the top bar', () => {

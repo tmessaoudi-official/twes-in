@@ -5,6 +5,9 @@ import { choose } from './select';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { answerStepUp } from './step-up';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // « Rapports » through the real stack (docs/SPEC.md § 7, 2026-09-24 12:05): an expense recorded under this run's own
 // category is counted in « Dépenses par catégorie » for this month, its row opens the expenses list narrowed to it, and
@@ -66,81 +69,80 @@ test('a recorded expense is counted by category, opens its list, and the report 
   const description = `Fournitures ${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  try {
-    await page.goto('/expenses/categories');
-    await page.getByTestId('expense-category-add').click();
-    await page.getByTestId('field-name').fill(category);
-    await page.getByTestId('expense-category-save').click();
-    await expect(page.getByTestId(`expense-category-${category}`)).toBeVisible();
-    const id = await categoryId(page, category);
-
-    // Dated today by default, so inside « Ce mois-ci », the period a report opens on.
-    await page.goto('/expenses/new');
-    await page.getByTestId('field-description').fill(description);
-    await page.getByTestId('field-categoryId').click();
-    await page.getByRole('option', { name: category }).click();
-    await page.getByTestId('bill-line-0-gross').fill('119');
-    await choose(page, 'bill-line-0-taxes', /19\s%\)?$/);
-    await page.getByTestId('record-save').click();
-    await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    await page.getByTestId('record-record').click();
-    await expect(page.getByTestId('expense-fixed')).toBeVisible();
-
-    await page.goto('/reports');
-    const card = page.getByTestId('report-expenses-by-category');
-    await expect(card).toContainText('Dépenses par catégorie');
-    await card.click();
-    await expect(page).toHaveURL(/\/reports\/expenses-by-category\?/);
-    await expect(page.getByTestId('report-title')).toContainText('Dépenses par catégorie');
-
-    // This month against the month before, by default: both read back in the address.
-    const opened = new URL(page.url());
-    const from = opened.searchParams.get('from') ?? '';
-    const to = opened.searchParams.get('to') ?? '';
-    expect(from).toMatch(/^\d{4}-\d{2}-01$/);
-    expect(to >= from).toBe(true);
-    expect(opened.searchParams.get('compare')).toBe('previous');
-
-    const drill = page.getByTestId(`report-drill-${id}`);
-    await expect(drill).toHaveText(category);
-    const row = page.getByTestId('report-table').getByRole('row').filter({ has: drill });
-    await expect(row).toContainText('119');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // With nothing to compare, the period alone is read, and the row is still there.
-    await page.getByTestId('report-compare').click();
-    await page.getByTestId('report-compare-none').click();
-    await expect.poll(() => new URL(page.url()).searchParams.get('compare')).toBe('none');
-    await expect(row).toContainText('119');
-
-    const download = page.waitForEvent('download');
-    await page.getByTestId('report-export').click();
-    await page.getByTestId('report-export-csv').click();
-    const stepUp = page.getByTestId('step-up-password');
-    const asked = await Promise.race([
-      download.then(() => false),
-      stepUp.waitFor({ state: 'visible' }).then(
-        () => true,
-        () => false,
-      ),
-    ]);
-    if (asked) {
-      await answerStepUp(page, OPERATOR_PASSWORD);
-    }
-    expect((await download).suggestedFilename()).toBe(`expenses-by-category_${from}_${to}.csv`);
-
-    // The row opens the expenses list narrowed to what it counted: this category, recorded or paid, this period.
-    await drill.click();
-    await expect(page).toHaveURL(/\/expenses\?/);
-    const list = new URL(page.url()).searchParams;
-    expect(list.get('category')).toBe(id);
-    expect(list.get('status')).toBe('recorded,paid');
-    expect(list.get('date.from')).toBe(from);
-    expect(list.get('date.to')).toBe(to);
-    await expect(page.getByTestId('expenses-table')).toContainText(description);
-  } finally {
+  afterCase(async () => {
     await retire(page, category);
+  });
+  await page.goto('/expenses/categories');
+  await page.getByTestId('expense-category-add').click();
+  await page.getByTestId('field-name').fill(category);
+  await page.getByTestId('expense-category-save').click();
+  await expect(page.getByTestId(`expense-category-${category}`)).toBeVisible();
+  const id = await categoryId(page, category);
+
+  // Dated today by default, so inside « Ce mois-ci », the period a report opens on.
+  await page.goto('/expenses/new');
+  await page.getByTestId('field-description').fill(description);
+  await page.getByTestId('field-categoryId').click();
+  await page.getByRole('option', { name: category }).click();
+  await page.getByTestId('bill-line-0-gross').fill('119');
+  await choose(page, 'bill-line-0-taxes', /19\s%\)?$/);
+  await page.getByTestId('record-save').click();
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  await page.getByTestId('record-record').click();
+  await expect(page.getByTestId('expense-fixed')).toBeVisible();
+
+  await page.goto('/reports');
+  const card = page.getByTestId('report-expenses-by-category');
+  await expect(card).toContainText('Dépenses par catégorie');
+  await card.click();
+  await expect(page).toHaveURL(/\/reports\/expenses-by-category\?/);
+  await expect(page.getByTestId('report-title')).toContainText('Dépenses par catégorie');
+
+  // This month against the month before, by default: both read back in the address.
+  const opened = new URL(page.url());
+  const from = opened.searchParams.get('from') ?? '';
+  const to = opened.searchParams.get('to') ?? '';
+  expect(from).toMatch(/^\d{4}-\d{2}-01$/);
+  expect(to >= from).toBe(true);
+  expect(opened.searchParams.get('compare')).toBe('previous');
+
+  const drill = page.getByTestId(`report-drill-${id}`);
+  await expect(drill).toHaveText(category);
+  const row = page.getByTestId('report-table').getByRole('row').filter({ has: drill });
+  await expect(row).toContainText('119');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // With nothing to compare, the period alone is read, and the row is still there.
+  await page.getByTestId('report-compare').click();
+  await page.getByTestId('report-compare-none').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('compare')).toBe('none');
+  await expect(row).toContainText('119');
+
+  const download = page.waitForEvent('download');
+  await page.getByTestId('report-export').click();
+  await page.getByTestId('report-export-csv').click();
+  const stepUp = page.getByTestId('step-up-password');
+  const asked = await Promise.race([
+    download.then(() => false),
+    stepUp.waitFor({ state: 'visible' }).then(
+      () => true,
+      () => false,
+    ),
+  ]);
+  if (asked) {
+    await answerStepUp(page, OPERATOR_PASSWORD);
   }
+  expect((await download).suggestedFilename()).toBe(`expenses-by-category_${from}_${to}.csv`);
+
+  // The row opens the expenses list narrowed to what it counted: this category, recorded or paid, this period.
+  await drill.click();
+  await expect(page).toHaveURL(/\/expenses\?/);
+  const list = new URL(page.url()).searchParams;
+  expect(list.get('category')).toBe(id);
+  expect(list.get('status')).toBe('recorded,paid');
+  expect(list.get('date.from')).toBe(from);
+  expect(list.get('date.to')).toBe(to);
+  await expect(page.getByTestId('expenses-table')).toContainText(description);
 });
 
 test('a sales report takes its options from the screen into the address, its columns and its file', async ({

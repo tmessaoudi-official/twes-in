@@ -8,6 +8,9 @@ import { listAnswered, RECORD_ROW } from './rows';
 import { inACompany, signIn } from './session';
 import { runDigits, runToken } from './run';
 import { chooseLanguage } from './language';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // A list hides its lowest columns when they do not fit and names them in the chooser. On the widest page every
 // column shown at first fits at its declared width: a default column hidden there would read « masquée faute de
@@ -215,30 +218,29 @@ test.describe('no list cuts a value', () => {
   // fill the card, so measuring it widened the column by the room it was given, a little more at every measure.
   test('a column is as wide as its values, not as the room the table gave it', async ({ page }) => {
     const invoice = await aDraft(page, customer);
-    try {
-      await page.setViewportSize({ width: 1280, height: 900 });
-      await page.goto(`/invoices?customer=${customer}`);
-      await expect(page.locator(RECORD_ROW)).toHaveCount(1);
-      const settled = async (): Promise<string> => {
-        let before = '';
-        await expect
-          .poll(async () => {
-            const now = await tableMinWidth(page);
-            const same = now === before;
-            before = now;
-            return same;
-          })
-          .toBe(true);
-        return before;
-      };
-      const narrow = await settled();
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await settled();
-      await page.setViewportSize({ width: 1280, height: 900 });
-      expect(await settled()).toBe(narrow);
-    } finally {
+    afterCase(async () => {
       await cancelDraft(page, invoice);
-    }
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/invoices?customer=${customer}`);
+    await expect(page.locator(RECORD_ROW)).toHaveCount(1);
+    const settled = async (): Promise<string> => {
+      let before = '';
+      await expect
+        .poll(async () => {
+          const now = await tableMinWidth(page);
+          const same = now === before;
+          before = now;
+          return same;
+        })
+        .toBe(true);
+      return before;
+    };
+    const narrow = await settled();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await settled();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect(await settled()).toBe(narrow);
   });
 
   // A customer's name a person typed may be longer than any laptop leaves it: it takes another line, and sends no column
@@ -250,56 +252,53 @@ test.describe('no list cuts a value', () => {
     });
     const shortNamed = await aCustomer(page, `S${digits}`, { name: 'Sahel' });
     const invoices = [await aDraft(page, longNamed), await aDraft(page, shortNamed)];
-    try {
-      await page.setViewportSize({ width: 1280, height: 900 });
-      const squeezedFor = async (customerId: string): Promise<string[]> => {
-        await page.goto(`/invoices?customer=${customerId}`);
-        await expect(page.locator(RECORD_ROW)).toHaveCount(1);
-        await page.evaluate(() => document.fonts.ready);
-        return squeezedNow();
-      };
-      const squeezedNow = async (): Promise<string[]> => {
-        await page.getByTestId('list-columns').click();
-        await expect(page.getByTestId('list-columns-reset')).toBeVisible();
-        // settled-read: the chooser is open (its reset shown), which draws its squeezed entries with it; none is an answer too
-        const squeezed = await page
-          .locator('[data-testid^="list-column-squeezed-"]')
-          .evaluateAll((entries) =>
-            entries.map((entry) => entry.getAttribute('data-testid') ?? ''),
-          );
-        await page.keyboard.press('Escape');
-        return squeezed;
-      };
-      const besideAShortName = await squeezedFor(shortNamed);
-      expect(besideAShortName).not.toContain('list-column-squeezed-status');
-      expect(await squeezedFor(longNamed)).toEqual(besideAShortName);
-      await expect(page.getByTestId('list-header-status')).toBeVisible();
-      const name = page.locator(`${RECORD_ROW} td[data-column="customer"] .twes-value`);
-      await expect.poll(() => drawnLines(name)).toBeGreaterThan(1);
-      expect((await cutValues(page)).cut).toEqual([]);
-      // A wrapping cell draws as wide as the room it is given, so measuring it would keep a wider window's room: the rows
-      // read on a wide window, then a narrower one, the list sends away no column a fresh page at that width keeps. At
-      // 1360 the card is narrower than at 1600 and no column has to give way, so a kept room would send one away.
-      await page.setViewportSize({ width: 1360, height: 900 });
-      const freshAt1360 = await squeezedFor(longNamed);
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await page.reload();
-      await expect(page.locator(RECORD_ROW)).toHaveCount(1);
-      const tableWidth = (): Promise<number> =>
-        page.evaluate(() => document.querySelector('table.mat-mdc-table')?.clientWidth ?? 0);
-      await expect.poll(tableWidth).toBeGreaterThan(1050);
-      await page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-      );
-      await page.setViewportSize({ width: 1360, height: 900 });
-      await expect.poll(() => scrollsSideways(page)).toBe(false);
-      expect(await squeezedNow()).toEqual(freshAt1360);
-      expect((await cutValues(page)).cut).toEqual([]);
-    } finally {
+    afterCase(async () => {
       for (const invoice of invoices) await cancelDraft(page, invoice);
       await retireCustomer(page, longNamed);
       await retireCustomer(page, shortNamed);
-    }
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const squeezedFor = async (customerId: string): Promise<string[]> => {
+      await page.goto(`/invoices?customer=${customerId}`);
+      await expect(page.locator(RECORD_ROW)).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      return squeezedNow();
+    };
+    const squeezedNow = async (): Promise<string[]> => {
+      await page.getByTestId('list-columns').click();
+      await expect(page.getByTestId('list-columns-reset')).toBeVisible();
+      // settled-read: the chooser is open (its reset shown), which draws its squeezed entries with it; none is an answer too
+      const squeezed = await page
+        .locator('[data-testid^="list-column-squeezed-"]')
+        .evaluateAll((entries) => entries.map((entry) => entry.getAttribute('data-testid') ?? ''));
+      await page.keyboard.press('Escape');
+      return squeezed;
+    };
+    const besideAShortName = await squeezedFor(shortNamed);
+    expect(besideAShortName).not.toContain('list-column-squeezed-status');
+    expect(await squeezedFor(longNamed)).toEqual(besideAShortName);
+    await expect(page.getByTestId('list-header-status')).toBeVisible();
+    const name = page.locator(`${RECORD_ROW} td[data-column="customer"] .twes-value`);
+    await expect.poll(() => drawnLines(name)).toBeGreaterThan(1);
+    expect((await cutValues(page)).cut).toEqual([]);
+    // A wrapping cell draws as wide as the room it is given, so measuring it would keep a wider window's room: the rows
+    // read on a wide window, then a narrower one, the list sends away no column a fresh page at that width keeps. At
+    // 1360 the card is narrower than at 1600 and no column has to give way, so a kept room would send one away.
+    await page.setViewportSize({ width: 1360, height: 900 });
+    const freshAt1360 = await squeezedFor(longNamed);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.reload();
+    await expect(page.locator(RECORD_ROW)).toHaveCount(1);
+    const tableWidth = (): Promise<number> =>
+      page.evaluate(() => document.querySelector('table.mat-mdc-table')?.clientWidth ?? 0);
+    await expect.poll(tableWidth).toBeGreaterThan(1050);
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await expect.poll(() => scrollsSideways(page)).toBe(false);
+    expect(await squeezedNow()).toEqual(freshAt1360);
+    expect((await cutValues(page)).cut).toEqual([]);
   });
 
   // The status floor is its longest label in any language, so on a laptop the room it does not need goes to the
@@ -308,21 +307,20 @@ test.describe('no list cuts a value', () => {
     page,
   }) => {
     const invoice = await aDraft(page, customer);
-    try {
-      // The widest page, where every column fits whatever this run's customer is called.
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await page.goto(`/invoices?customer=${customer}`);
-      // The draft, and the run's other drafts already cancelled, none of them the longest status.
-      await expect(page.locator('td[data-column="status"] app-status-badge').first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      const longest = await longestStatusCell(page);
-      await expect(page.getByTestId('list-resize-status')).toHaveAttribute(
-        'aria-valuenow',
-        String(longest),
-      );
-    } finally {
+    afterCase(async () => {
       await cancelDraft(page, invoice);
-    }
+    });
+    // The widest page, where every column fits whatever this run's customer is called.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`/invoices?customer=${customer}`);
+    // The draft, and the run's other drafts already cancelled, none of them the longest status.
+    await expect(page.locator('td[data-column="status"] app-status-badge').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const longest = await longestStatusCell(page);
+    await expect(page.getByTestId('list-resize-status')).toHaveAttribute(
+      'aria-valuenow',
+      String(longest),
+    );
   });
 });
 
@@ -370,19 +368,18 @@ test('a column given way for rows a filter removes comes back for the rows left'
   const run = `V${runDigits()}`;
   const wide = await aVendorIn(page, `${run}-W`, 'W'.repeat(120));
   const short = await aVendorIn(page, `${run}-S`, 'Sfax');
-  try {
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await page.goto(`/vendors?q=${run}`);
-    await expect(page.locator(RECORD_ROW)).toHaveCount(2);
-    // A city wider than the card leaves no room: its column gives way, and the chooser says so.
-    await expect(page.locator('th[data-column="city"]')).toHaveCount(0);
-    await page.getByTestId('list-filter').fill(`${run}-S`);
-    await expect(page.locator(RECORD_ROW)).toHaveCount(1);
-    await expect(page.locator('td[data-column="city"]')).toHaveText('Sfax');
-  } finally {
+  afterCase(async () => {
     await retireVendor(page, wide);
     await retireVendor(page, short);
-  }
+  });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`/vendors?q=${run}`);
+  await expect(page.locator(RECORD_ROW)).toHaveCount(2);
+  // A city wider than the card leaves no room: its column gives way, and the chooser says so.
+  await expect(page.locator('th[data-column="city"]')).toHaveCount(0);
+  await page.getByTestId('list-filter').fill(`${run}-S`);
+  await expect(page.locator(RECORD_ROW)).toHaveCount(1);
+  await expect(page.locator('td[data-column="city"]')).toHaveText('Sfax');
 });
 
 // A phone's card shows a long value whole over several lines rather than run past the card: a city of 120 letters
@@ -397,20 +394,17 @@ test(
     await inACompany(page, CSRF);
     const run = `V${runDigits()}`;
     const wide = await aVendorIn(page, `${run}-W`, 'W'.repeat(120));
-    try {
-      await page.goto(`/vendors?q=${run}`);
-      const city = page.getByTestId('list-card-part-city');
-      await expect(city).toHaveCount(1);
-      await expect(city).toContainText('W'.repeat(120));
-      expect(await sidewaysOverflow(page), 'the card must not widen the page').toBeLessThanOrEqual(
-        0,
-      );
-      const card = await page.locator('[data-testid^="list-card-subtitle-"]').boundingBox();
-      const part = await city.boundingBox();
-      expect(part!.x + part!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
-    } finally {
+    afterCase(async () => {
       await retireVendor(page, wide);
-    }
+    });
+    await page.goto(`/vendors?q=${run}`);
+    const city = page.getByTestId('list-card-part-city');
+    await expect(city).toHaveCount(1);
+    await expect(city).toContainText('W'.repeat(120));
+    expect(await sidewaysOverflow(page), 'the card must not widen the page').toBeLessThanOrEqual(0);
+    const card = await page.locator('[data-testid^="list-card-subtitle-"]').boundingBox();
+    const part = await city.boundingBox();
+    expect(part!.x + part!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
   },
 );
 

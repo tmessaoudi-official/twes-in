@@ -5,6 +5,9 @@ import { aCustomer, aDraftInvoice, removed } from './catalogue';
 import { landed } from './landed';
 import { runToken } from './run';
 import { inACompany, signIn } from './session';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 const CSRF = '0123456789abcdef0123456789abcdef';
 
@@ -254,15 +257,14 @@ test('signed in, a document draws from the tokens', async ({ page }) => {
   await inACompany(page, CSRF);
   let customer: string | null = null;
   let invoice: string | null = null;
-  try {
-    customer = await aCustomer(page, reference);
-    invoice = await aDraftInvoice(page, customer, reference);
-    await page.goto(`/invoices/${invoice}`);
-    await expect(page.getByTestId('invoice-status')).toBeVisible({ timeout: 20_000 });
-    await page.waitForLoadState('networkidle');
-    await swapsWhole(page, 'record-read');
-  } finally {
+  afterCase(async () => {
     if (invoice !== null) await removed(page, 'invoice', invoice);
     if (customer !== null) await removed(page, 'customer', customer);
-  }
+  });
+  customer = await aCustomer(page, reference);
+  invoice = await aDraftInvoice(page, customer, reference);
+  await page.goto(`/invoices/${invoice}`);
+  await expect(page.getByTestId('invoice-status')).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState('networkidle');
+  await swapsWhole(page, 'record-read');
 });

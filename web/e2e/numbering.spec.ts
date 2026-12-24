@@ -4,6 +4,9 @@ import { signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { rowAction } from './rows';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G3b through the real stack: the seeded Tunisian company starts with its default establishment, coded the way its
 // preset says, and a numbering series per document type on it. The owner changes how invoices are numbered, sees the
@@ -65,29 +68,28 @@ test('the owner reformats invoices and sees the next number before saving', asyn
   const original = await invoices(page);
   const code = original.establishmentCode;
   const next = String(original.nextNumber).padStart(4, '0');
-  try {
-    await page.goto('/company/establishments');
-    await expect(page.getByTestId(`establishment-${code}`)).toBeVisible();
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.goto('/company/numbering');
-    await rowAction(page, `series-${code}-invoice`, 'edit').click();
-    await page.getByTestId('field-format').fill('FAC-{EST}-{YY}-{SEQ:4}');
-    await expect(page.getByTestId('series-preview')).toContainText(
-      new RegExp(`FAC-${code}-\\d{2}-${next}`),
-    );
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.getByTestId('series-save').click();
-    await expect(toast(page)).toContainText('La numérotation a été enregistrée.');
-
-    await page.reload();
-    await expect(page.getByTestId(`series-${code}-invoice`)).toContainText(
-      new RegExp(`FAC-${code}-\\d{2}-${next}`),
-    );
-  } finally {
+  afterCase(async () => {
     await putSeries(page, original);
-  }
+  });
+  await page.goto('/company/establishments');
+  await expect(page.getByTestId(`establishment-${code}`)).toBeVisible();
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.goto('/company/numbering');
+  await rowAction(page, `series-${code}-invoice`, 'edit').click();
+  await page.getByTestId('field-format').fill('FAC-{EST}-{YY}-{SEQ:4}');
+  await expect(page.getByTestId('series-preview')).toContainText(
+    new RegExp(`FAC-${code}-\\d{2}-${next}`),
+  );
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.getByTestId('series-save').click();
+  await expect(toast(page)).toContainText('La numérotation a été enregistrée.');
+
+  await page.reload();
+  await expect(page.getByTestId(`series-${code}-invoice`)).toContainText(
+    new RegExp(`FAC-${code}-\\d{2}-${next}`),
+  );
 });
 
 // A format the API refuses for a reason only its rules know is said under the field, in the words of the texts part a

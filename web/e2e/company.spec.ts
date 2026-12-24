@@ -12,6 +12,9 @@ import { pickOption } from './select';
 import { answerStepUp, proveByApi } from './step-up';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // The G1b switcher, through the real bundle, nginx, FrankenPHP and PostgreSQL. The second company is opened by
 // the operator on /platform; what the owner and the operator then do between them goes through the API.
@@ -102,41 +105,7 @@ test('an operator opens a company from the platform, and the switcher moves the 
   );
   expect(invited).toBe(201);
 
-  try {
-    // The operator already has an account, so accepting asks for nothing (docs/SPEC.md § 7, 2026-09-15).
-    const token = await invitationTokenFor(request, CODES_OPERATOR_EMAIL, { since: invitedAt });
-    const accepted = await page.evaluate(
-      async ([link, csrf]) =>
-        (
-          await fetch(`/api/invitations/${link}/accept`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-            body: '{}',
-          })
-        ).status,
-      [token, CSRF] as const,
-    );
-    expect(accepted).toBe(201);
-
-    await page.goto('/');
-    await expect(page.getByTestId('company-name')).toHaveText('Demo');
-
-    await page.getByTestId('company-switcher').click();
-    await expect(page.getByTestId(`company-option-${name}`)).toBeVisible();
-    expect(await wcagViolations(page), 'the company switcher, open').toEqual([]);
-    await page.getByTestId(`company-option-${name}`).click();
-    await expect(page.getByTestId('company-name')).toHaveText(name);
-    // Two companies now: entering the second asks once in this sign-in who is at the screen, before any of its pages.
-    await expect(page.getByTestId('company-proof-panel')).toBeVisible();
-    await page.getByTestId('company-proof-password').fill(OPERATOR_PASSWORD);
-    await page.getByTestId('company-proof-confirm').click();
-    await expect(page.getByTestId('company-proof-panel')).toHaveCount(0);
-
-    // The working company is the session, not client state, so a full reload keeps it.
-    await page.reload();
-    await expect(page.getByTestId('company-name')).toHaveText(name);
-    await expect(page.getByTestId('company-line')).toContainText(name);
-  } finally {
+  afterCase(async () => {
     const operatorId = await userIdOf(page);
     await proveByApi(ownerPage, OWNER_PASSWORD);
     const removed = await ownerPage.evaluate(
@@ -151,7 +120,40 @@ test('an operator opens a company from the platform, and the switcher moves the 
     );
     await theirs.close();
     expect(removed).toBe(204);
-  }
+  });
+  // The operator already has an account, so accepting asks for nothing (docs/SPEC.md § 7, 2026-09-15).
+  const token = await invitationTokenFor(request, CODES_OPERATOR_EMAIL, { since: invitedAt });
+  const accepted = await page.evaluate(
+    async ([link, csrf]) =>
+      (
+        await fetch(`/api/invitations/${link}/accept`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+          body: '{}',
+        })
+      ).status,
+    [token, CSRF] as const,
+  );
+  expect(accepted).toBe(201);
+
+  await page.goto('/');
+  await expect(page.getByTestId('company-name')).toHaveText('Demo');
+
+  await page.getByTestId('company-switcher').click();
+  await expect(page.getByTestId(`company-option-${name}`)).toBeVisible();
+  expect(await wcagViolations(page), 'the company switcher, open').toEqual([]);
+  await page.getByTestId(`company-option-${name}`).click();
+  await expect(page.getByTestId('company-name')).toHaveText(name);
+  // Two companies now: entering the second asks once in this sign-in who is at the screen, before any of its pages.
+  await expect(page.getByTestId('company-proof-panel')).toBeVisible();
+  await page.getByTestId('company-proof-password').fill(OPERATOR_PASSWORD);
+  await page.getByTestId('company-proof-confirm').click();
+  await expect(page.getByTestId('company-proof-panel')).toHaveCount(0);
+
+  // The working company is the session, not client state, so a full reload keeps it.
+  await page.reload();
+  await expect(page.getByTestId('company-name')).toHaveText(name);
+  await expect(page.getByTestId('company-line')).toContainText(name);
 });
 
 test('the members page lists the company members', async ({ page }) => {

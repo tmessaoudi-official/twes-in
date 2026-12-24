@@ -3,6 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { retireCustomer } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // A page's « Bientôt » actions are dashed in its bar where they fit and in « ⋮ » where they would not: shown, they
 // must never add a row to the header. Each width is judged by the header itself, with and without them, so the test
@@ -150,34 +153,33 @@ test('a page bar shows what is coming dashed only where the header keeps its row
   const number = `E2E-SOON-${runToken()}`;
   const found: Record<string, Rows> = {};
   let made: { customer: string; invoice: string } | null = null;
-  try {
-    for (const bar of BARS) {
-      made = await anIssuedInvoice(page, number);
-      await page.goto(bar.page + made.invoice);
-      await expect(page.getByTestId(bar.bar)).toBeVisible();
-      for (const width of [1440, 1280, 1024, 900]) {
-        await page.setViewportSize({ width, height: 900 });
-        // The bar measures again once the window has settled: two frames, then its answer.
-        await page.evaluate(
-          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  afterCase(async () => {
+    if (made !== null) await retireCustomer(page, made.customer);
+  });
+  for (const bar of BARS) {
+    made = await anIssuedInvoice(page, number);
+    await page.goto(bar.page + made.invoice);
+    await expect(page.getByTestId(bar.bar)).toBeVisible();
+    for (const width of [1440, 1280, 1024, 900]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The bar measures again once the window has settled: two frames, then its answer.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const now = await rows(page, bar.bar);
+      found[`${bar.bar} ${width}`] = now;
+      await page.screenshot({ path: testInfo.outputPath(`${bar.bar}-${width}.png`) });
+      if (now.shown) {
+        expect(now.withThem, `${bar.bar} at ${width} px: shown, they added a row`).toBe(
+          now.without,
         );
-        const now = await rows(page, bar.bar);
-        found[`${bar.bar} ${width}`] = now;
-        await page.screenshot({ path: testInfo.outputPath(`${bar.bar}-${width}.png`) });
-        if (now.shown) {
-          expect(now.withThem, `${bar.bar} at ${width} px: shown, they added a row`).toBe(
-            now.without,
-          );
-          await expect(page.getByTestId(`planned-action-${bar.module}`)).toBeVisible();
-        } else {
-          await page.getByTestId(bar.more).click();
-          await expect(page.getByTestId(bar.inMenu)).toBeVisible();
-          await page.keyboard.press('Escape');
-        }
+        await expect(page.getByTestId(`planned-action-${bar.module}`)).toBeVisible();
+      } else {
+        await page.getByTestId(bar.more).click();
+        await expect(page.getByTestId(bar.inMenu)).toBeVisible();
+        await page.keyboard.press('Escape');
       }
     }
-    testInfo.annotations.push({ type: 'rows', description: JSON.stringify(found) });
-  } finally {
-    if (made !== null) await retireCustomer(page, made.customer);
   }
+  testInfo.annotations.push({ type: 'rows', description: JSON.stringify(found) });
 });

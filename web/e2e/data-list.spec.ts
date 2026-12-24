@@ -7,6 +7,9 @@ import { OPERATOR_EMAIL as EMAIL, inACompany, signIn as logIn } from './session'
 import { sidewaysOverflow } from './overflow';
 import { expectHolds, pickOption } from './select';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G2b and G3b: presentation preferences survive a reload, and a fresh browser, through the API's presentation
 // chain, and the list chrome every screen shares stays accessible with its column chooser open, at desktop and
@@ -257,14 +260,13 @@ test('compact density follows the person into a fresh browser', async ({ page, b
 
   // A second browser context shares no storage with the first: only the API can carry the choice over.
   const elsewhere = await browser.newContext({ baseURL: test.info().project.use.baseURL });
-  try {
-    const other = await elsewhere.newPage();
-    await logIn(other);
-    await expect(other.getByTestId('greeting')).toBeVisible();
-    await expect(other.locator('html')).toHaveClass(/density-compact/);
-  } finally {
+  afterCase(async () => {
     await elsewhere.close();
-  }
+  });
+  const other = await elsewhere.newPage();
+  await logIn(other);
+  await expect(other.getByTestId('greeting')).toBeVisible();
+  await expect(other.locator('html')).toHaveClass(/density-compact/);
 });
 
 test(
@@ -327,50 +329,49 @@ test('on a laptop the stock list shows each row’s quantity clear of the row ac
   // The seeded company holds no stock, so the run receives its own, and the list is searched for it.
   const reference = `E2E-QTY-${runToken()}`;
   const productId = await aProduct(page, reference);
-  try {
-    await stockKept(page, productId, true);
-    await page.evaluate(
-      async ([csrf, id]) => {
-        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-        const base = `/api/companies/${me.company.id}`;
-        const locations = (await (await fetch(`${base}/stock-locations`)).json()) as {
-          id: string;
-        }[];
-        const received = await fetch(`${base}/stock-movements`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'csrf-token': csrf,
-            'idempotency-key': crypto.randomUUID(),
-          },
-          body: JSON.stringify({
-            operation: 'receive',
-            productId: id,
-            locationId: locations[0]!.id,
-            quantity: '12',
-          }),
-        });
-        if (!received.ok) throw new Error(`receiving answered ${received.status}`);
-      },
-      ['0123456789abcdef0123456789abcdef', productId] as const,
-    );
-    await page.goto('/stock');
-    await page.getByTestId('list-filter').fill(reference);
-    const quantity = page.locator('td[data-column="quantity"]').first();
-    await expect(quantity).toContainText('12');
-    const [cell, actions] = await Promise.all([
-      quantity.boundingBox(),
-      page.locator('td.twes-row-actions').first().boundingBox(),
-    ]);
-    expect(cell).not.toBeNull();
-    expect(actions).not.toBeNull();
-    expect(
-      cell!.x + cell!.width,
-      'the quantity ends before the pinned actions begin',
-    ).toBeLessThanOrEqual(actions!.x + 1);
-  } finally {
+  afterCase(async () => {
     await forget(page, [productId]);
-  }
+  });
+  await stockKept(page, productId, true);
+  await page.evaluate(
+    async ([csrf, id]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const base = `/api/companies/${me.company.id}`;
+      const locations = (await (await fetch(`${base}/stock-locations`)).json()) as {
+        id: string;
+      }[];
+      const received = await fetch(`${base}/stock-movements`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'csrf-token': csrf,
+          'idempotency-key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          operation: 'receive',
+          productId: id,
+          locationId: locations[0]!.id,
+          quantity: '12',
+        }),
+      });
+      if (!received.ok) throw new Error(`receiving answered ${received.status}`);
+    },
+    ['0123456789abcdef0123456789abcdef', productId] as const,
+  );
+  await page.goto('/stock');
+  await page.getByTestId('list-filter').fill(reference);
+  const quantity = page.locator('td[data-column="quantity"]').first();
+  await expect(quantity).toContainText('12');
+  const [cell, actions] = await Promise.all([
+    quantity.boundingBox(),
+    page.locator('td.twes-row-actions').first().boundingBox(),
+  ]);
+  expect(cell).not.toBeNull();
+  expect(actions).not.toBeNull();
+  expect(
+    cell!.x + cell!.width,
+    'the quantity ends before the pinned actions begin',
+  ).toBeLessThanOrEqual(actions!.x + 1);
 });
 
 // A list with no row actions pinned its LAST header to the table's right edge while that column's cells scrolled on,

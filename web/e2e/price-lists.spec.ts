@@ -4,6 +4,9 @@ import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { rowMenuItem, rowMore } from './rows';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Price lists through the real stack: the owner opens the screen, files a list for everyone, finds it in the list,
 // deletes it asking nothing, takes it back from the toast and deletes it again. One database is shared by the whole suite, so the name is unique to
@@ -34,35 +37,34 @@ test('the owner files a price list, finds it, and deletes it', async ({ page }) 
   await signIn(page);
   await inACompany(page, CSRF);
   const name = `Promo ${Date.now()}`;
-  try {
-    await page.goto('/price-lists');
-    await expect(page.getByTestId('price-lists-title')).toBeVisible();
-
-    await page.getByTestId('price-list-add').click();
-    await page.getByTestId('price-list-name').fill(name);
-    await page.getByTestId('price-list-save').click();
-    await expect(toast(page)).toBeVisible();
-
-    const row = `price-list-${name}`;
-    await expect(page.getByTestId(row)).toContainText('Tous les clients');
-    await expect(page.getByTestId(row)).toContainText('Toujours');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
-    await rowMore(page, row).click();
-    await rowMenuItem(page, 'delete').click();
-    await expect(page.getByTestId('confirm-run')).toHaveCount(0);
-    await expect(toast(page)).toContainText(`« ${name} » est supprimé.`);
-    await expect(page.getByTestId(row)).toHaveCount(0);
-    await toast(page).getByTestId('toast-action').click();
-    await expect(page.getByTestId(row)).toContainText('Tous les clients');
-
-    await rowMore(page, row).click();
-    await rowMenuItem(page, 'delete').click();
-    await expect(page.getByTestId(row)).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, name);
-  }
+  });
+  await page.goto('/price-lists');
+  await expect(page.getByTestId('price-lists-title')).toBeVisible();
+
+  await page.getByTestId('price-list-add').click();
+  await page.getByTestId('price-list-name').fill(name);
+  await page.getByTestId('price-list-save').click();
+  await expect(toast(page)).toBeVisible();
+
+  const row = `price-list-${name}`;
+  await expect(page.getByTestId(row)).toContainText('Tous les clients');
+  await expect(page.getByTestId(row)).toContainText('Toujours');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
+  await rowMore(page, row).click();
+  await rowMenuItem(page, 'delete').click();
+  await expect(page.getByTestId('confirm-run')).toHaveCount(0);
+  await expect(toast(page)).toContainText(`« ${name} » est supprimé.`);
+  await expect(page.getByTestId(row)).toHaveCount(0);
+  await toast(page).getByTestId('toast-action').click();
+  await expect(page.getByTestId(row)).toContainText('Tous les clients');
+
+  await rowMore(page, row).click();
+  await rowMenuItem(page, 'delete').click();
+  await expect(page.getByTestId(row)).toHaveCount(0);
 });
 
 // The editor is hand-written, not a descriptor form: a name past the length the API keeps is said under its field as it
@@ -91,29 +93,26 @@ test('a name another list carries is refused under the name, and the editor keep
   await signIn(page);
   await inACompany(page, CSRF);
   const name = `Promo ${Date.now()}`;
-  try {
-    await page.evaluate(
-      async ([csrf, listName]) => {
-        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-        const created = await fetch(`/api/companies/${me.company.id}/price-lists`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({ name: listName }),
-        });
-        if (!created.ok) throw new Error(`filing ${listName} answered ${created.status}`);
-      },
-      [CSRF, name] as const,
-    );
-    await page.goto('/price-lists');
-    await page.getByTestId('price-list-add').click();
-    await page.getByTestId('price-list-name').fill(name);
-    await page.getByTestId('price-list-save').click();
-
-    await expect(page.getByTestId('price-list-name-error')).toContainText(
-      'Ce nom est déjà pris ici',
-    );
-    await expect(page.getByTestId('price-list-name')).toHaveValue(name);
-  } finally {
+  afterCase(async () => {
     await forget(page, name);
-  }
+  });
+  await page.evaluate(
+    async ([csrf, listName]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const created = await fetch(`/api/companies/${me.company.id}/price-lists`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ name: listName }),
+      });
+      if (!created.ok) throw new Error(`filing ${listName} answered ${created.status}`);
+    },
+    [CSRF, name] as const,
+  );
+  await page.goto('/price-lists');
+  await page.getByTestId('price-list-add').click();
+  await page.getByTestId('price-list-name').fill(name);
+  await page.getByTestId('price-list-save').click();
+
+  await expect(page.getByTestId('price-list-name-error')).toContainText('Ce nom est déjà pris ici');
+  await expect(page.getByTestId('price-list-name')).toHaveValue(name);
 });

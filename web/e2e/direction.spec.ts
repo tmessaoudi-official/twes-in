@@ -6,6 +6,9 @@ import { forgetPresentationChoices } from './presentation';
 import { inACompany, signIn } from './session';
 import { chooseLanguage } from './language';
 import { landed } from './landed';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 const CSRF = '0123456789abcdef0123456789abcdef';
 
@@ -80,51 +83,50 @@ test('a screen in Arabic turns over and speaks Arabic', async ({ page }, testInf
 test('a value cut short in Arabic keeps its start in sight', async ({ page }, testInfo) => {
   const number = `RTL-${Date.now()}-QUINCAILLERIE`;
   const id = await aCustomer(page, number);
-  try {
-    await chooseArabic(page);
-    await page.goto('/customers');
-    await page.getByTestId('list-filter').fill(number);
-    const row = page.getByTestId('customers-table').locator('tr', { hasText: number });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('td .twes-value').first()).toBeVisible();
-    // The arrow towards the line's start narrows a column: the right one in Arabic, 16 px a press.
-    for (const column of ['number', 'name']) {
-      await page.getByTestId(`list-resize-${column}`).focus();
-      for (let press = 0; press < 10; press += 1) await page.keyboard.press('ArrowRight');
-    }
-    await page.screenshot({ path: testInfo.outputPath('customers-rtl-cut.png'), fullPage: false });
-
-    // settled-read: the row is drawn (one row, its first value shown): the read is of its boxes once the presses are done
-    const cut = await row.locator('td .twes-value').evaluateAll((boxes) =>
-      boxes
-        .filter((box) => box.scrollWidth > box.clientWidth)
-        .map((box) => {
-          const text = document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode() as Text;
-          const start = text.data.search(/\S/);
-          const range = document.createRange();
-          range.setStart(text, start);
-          range.setEnd(text, start + 1);
-          const first = range.getBoundingClientRect();
-          const shown = box.getBoundingClientRect();
-          return {
-            value: box.textContent?.trim(),
-            firstInSight: first.left >= shown.left - 0.5 && first.right <= shown.right + 0.5,
-          };
-        }),
-    );
-    expect(
-      cut.map((each) => each.value),
-      'the number is cut, the name takes another line',
-    ).toEqual([number]);
-    const name = row.locator('td[data-column="name"]');
-    expect(
-      await name.evaluate((cell) => cell.scrollWidth <= cell.clientWidth + 1),
-      'the name is whole',
-    ).toBe(true);
-    expect(cut.filter((each) => !each.firstInSight)).toEqual([]);
-  } finally {
+  afterCase(async () => {
     await removed(page, 'customer', id);
+  });
+  await chooseArabic(page);
+  await page.goto('/customers');
+  await page.getByTestId('list-filter').fill(number);
+  const row = page.getByTestId('customers-table').locator('tr', { hasText: number });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('td .twes-value').first()).toBeVisible();
+  // The arrow towards the line's start narrows a column: the right one in Arabic, 16 px a press.
+  for (const column of ['number', 'name']) {
+    await page.getByTestId(`list-resize-${column}`).focus();
+    for (let press = 0; press < 10; press += 1) await page.keyboard.press('ArrowRight');
   }
+  await page.screenshot({ path: testInfo.outputPath('customers-rtl-cut.png'), fullPage: false });
+
+  // settled-read: the row is drawn (one row, its first value shown): the read is of its boxes once the presses are done
+  const cut = await row.locator('td .twes-value').evaluateAll((boxes) =>
+    boxes
+      .filter((box) => box.scrollWidth > box.clientWidth)
+      .map((box) => {
+        const text = document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode() as Text;
+        const start = text.data.search(/\S/);
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + 1);
+        const first = range.getBoundingClientRect();
+        const shown = box.getBoundingClientRect();
+        return {
+          value: box.textContent?.trim(),
+          firstInSight: first.left >= shown.left - 0.5 && first.right <= shown.right + 0.5,
+        };
+      }),
+  );
+  expect(
+    cut.map((each) => each.value),
+    'the number is cut, the name takes another line',
+  ).toEqual([number]);
+  const name = row.locator('td[data-column="name"]');
+  expect(
+    await name.evaluate((cell) => cell.scrollWidth <= cell.clientWidth + 1),
+    'the name is whole',
+  ).toBe(true);
+  expect(cut.filter((each) => !each.firstInSight)).toEqual([]);
 });
 
 // A telephone number holds no letter to give it a direction, so on an Arabic screen it would take the screen's and read
@@ -136,75 +138,74 @@ test('a telephone number reads as it is written on an Arabic screen', async ({
 }, testInfo) => {
   const phone = '+216 74 000 000';
   const id = await aCustomer(page, `RTL-TEL-${Date.now()}`);
-  try {
-    await chooseArabic(page);
-    await page.goto(`/customers/${id}`);
-    await page.getByRole('tab', { name: 'جهات الاتصال' }).click();
-    const contacts = page.getByTestId('customer-tab-contacts');
-    await contacts.getByTestId('contact-add').click();
-    await contacts.getByTestId('field-firstName').fill('Leila');
-    const field = contacts.getByTestId('field-phone');
-    await field.fill(phone);
-    await page.screenshot({
-      path: testInfo.outputPath('contact-phone-field-rtl.png'),
-      fullPage: false,
-    });
+  afterCase(async () => {
+    await removed(page, 'customer', id);
+  });
+  await chooseArabic(page);
+  await page.goto(`/customers/${id}`);
+  await page.getByRole('tab', { name: 'جهات الاتصال' }).click();
+  const contacts = page.getByTestId('customer-tab-contacts');
+  await contacts.getByTestId('contact-add').click();
+  await contacts.getByTestId('field-firstName').fill('Leila');
+  const field = contacts.getByTestId('field-phone');
+  await field.fill(phone);
+  await page.screenshot({
+    path: testInfo.outputPath('contact-phone-field-rtl.png'),
+    fullPage: false,
+  });
 
-    // A field draws its text where no Range reaches: the same text is laid out beside it under the field's own direction
-    // rules, which are what decide the order.
-    const plusFirstInField = await field.evaluate((input: HTMLInputElement) => {
-      const style = getComputedStyle(input);
-      const mirror = document.createElement('div');
-      mirror.style.direction = style.direction;
-      mirror.style.unicodeBidi = style.unicodeBidi;
-      mirror.style.font = style.font;
-      mirror.style.position = 'absolute';
-      mirror.style.width = '600px';
-      mirror.textContent = input.value;
-      input.parentElement?.appendChild(mirror);
+  // A field draws its text where no Range reaches: the same text is laid out beside it under the field's own direction
+  // rules, which are what decide the order.
+  const plusFirstInField = await field.evaluate((input: HTMLInputElement) => {
+    const style = getComputedStyle(input);
+    const mirror = document.createElement('div');
+    mirror.style.direction = style.direction;
+    mirror.style.unicodeBidi = style.unicodeBidi;
+    mirror.style.font = style.font;
+    mirror.style.position = 'absolute';
+    mirror.style.width = '600px';
+    mirror.textContent = input.value;
+    input.parentElement?.appendChild(mirror);
+    const at = (index: number) => {
+      const range = document.createRange();
+      range.setStart(mirror.firstChild as Text, index);
+      range.setEnd(mirror.firstChild as Text, index + 1);
+      return range.getBoundingClientRect().left;
+    };
+    const plusFirst = at(0) < at(input.value.length - 1);
+    mirror.remove();
+    return plusFirst;
+  });
+  expect(plusFirstInField, 'the field').toBe(true);
+
+  await contacts.getByTestId('contact-save').click();
+  const cell = page
+    .getByTestId('contacts-table')
+    .locator('[data-column="phone"]', { hasText: '000' });
+  await expect(cell).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('contact-phone-rtl.png'), fullPage: false });
+  const plusFirstInList = await cell.evaluate((box, written) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const text = node as Text;
+      const start = text.data.indexOf(written);
+      // The list keeps copies of its values it measures widths from; only the one drawn on the screen counts.
+      if (
+        start < 0 ||
+        !text.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
       const at = (index: number) => {
         const range = document.createRange();
-        range.setStart(mirror.firstChild as Text, index);
-        range.setEnd(mirror.firstChild as Text, index + 1);
+        range.setStart(text, start + index);
+        range.setEnd(text, start + index + 1);
         return range.getBoundingClientRect().left;
       };
-      const plusFirst = at(0) < at(input.value.length - 1);
-      mirror.remove();
-      return plusFirst;
-    });
-    expect(plusFirstInField, 'the field').toBe(true);
-
-    await contacts.getByTestId('contact-save').click();
-    const cell = page
-      .getByTestId('contacts-table')
-      .locator('[data-column="phone"]', { hasText: '000' });
-    await expect(cell).toHaveCount(1);
-    await page.screenshot({ path: testInfo.outputPath('contact-phone-rtl.png'), fullPage: false });
-    const plusFirstInList = await cell.evaluate((box, written) => {
-      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-        const text = node as Text;
-        const start = text.data.indexOf(written);
-        // The list keeps copies of its values it measures widths from; only the one drawn on the screen counts.
-        if (
-          start < 0 ||
-          !text.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-        )
-          continue;
-        const at = (index: number) => {
-          const range = document.createRange();
-          range.setStart(text, start + index);
-          range.setEnd(text, start + index + 1);
-          return range.getBoundingClientRect().left;
-        };
-        return at(0) < at(written.length - 1);
-      }
-      return null;
-    }, phone);
-    expect(plusFirstInList, 'the list').toBe(true);
-  } finally {
-    await removed(page, 'customer', id);
-  }
+      return at(0) < at(written.length - 1);
+    }
+    return null;
+  }, phone);
+  expect(plusFirstInList, 'the list').toBe(true);
 });
 
 // The screens a shop opens first, each without a WCAG failure in Arabic: a label that does not fit, a name not
@@ -285,26 +286,25 @@ test('a person reading Arabic prints the company documents in their own language
     },
     [CSRF, customer] as const,
   );
-  try {
-    await chooseArabic(page);
-    await page.goto(`/invoices/${draft}`);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await page.getByTestId('document-more').click();
-    const href = (await page.getByTestId('document-menu-pdf').getAttribute('href')) ?? '';
-    await page.keyboard.press('Escape');
-    const printed = await page.evaluate(async (url) => {
-      const response = await fetch(url);
-      const text = new TextDecoder('latin1').decode(await response.arrayBuffer());
-      return {
-        status: response.status,
-        title: /\/Title (\([^)]*\)|<[0-9A-Fa-f]*>)/.exec(text)?.[1] ?? '',
-      };
-    }, href);
-    expect(printed).toEqual({ status: 200, title: expect.stringMatching(/^\(Facture\b/) });
-  } finally {
+  afterCase(async () => {
     await removed(page, 'invoice', draft);
     await removed(page, 'customer', customer);
-  }
+  });
+  await chooseArabic(page);
+  await page.goto(`/invoices/${draft}`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await page.getByTestId('document-more').click();
+  const href = (await page.getByTestId('document-menu-pdf').getAttribute('href')) ?? '';
+  await page.keyboard.press('Escape');
+  const printed = await page.evaluate(async (url) => {
+    const response = await fetch(url);
+    const text = new TextDecoder('latin1').decode(await response.arrayBuffer());
+    return {
+      status: response.status,
+      title: /\/Title (\([^)]*\)|<[0-9A-Fa-f]*>)/.exec(text)?.[1] ?? '',
+    };
+  }, href);
+  expect(printed).toEqual({ status: 200, title: expect.stringMatching(/^\(Facture\b/) });
 });
 
 // A field's unit sits beside its value with a space between them whichever way the screen reads: Material gives a text

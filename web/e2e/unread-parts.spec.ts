@@ -4,6 +4,9 @@ import { aCustomer, aProduct, forget, removed } from './catalogue';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // A part another feature reads for a screen, refused, is said as that part not read with the code the API answered,
 // never as a lost connection nor in the screen's own words about its record. The API is made to refuse the part here:
@@ -56,18 +59,17 @@ test('a customer shows with its custom fields said unread in their place', async
   await signIn(page);
   await inACompany(page, CSRF);
   const id = await aCustomer(page, `UNR-${run}`);
-  try {
-    await refuse(page, /\/api\/companies\/[^/]+\/custom-fields\?/);
-    await page.goto(`/customers/${id}`);
-
-    await expect(page.getByTestId('customer-title')).toContainText(`Client UNR-${run}`);
-    await expect(page.getByTestId('section-unread-custom')).toHaveText(
-      'Les champs personnalisés n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
-    );
-  } finally {
+  afterCase(async () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await removed(page, 'customer', id);
-  }
+  });
+  await refuse(page, /\/api\/companies\/[^/]+\/custom-fields\?/);
+  await page.goto(`/customers/${id}`);
+
+  await expect(page.getByTestId('customer-title')).toContainText(`Client UNR-${run}`);
+  await expect(page.getByTestId('section-unread-custom')).toHaveText(
+    'Les champs personnalisés n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
+  );
 });
 
 test('a new customer is not created while its custom fields could not be read, and the toast says to reload', async ({
@@ -128,18 +130,17 @@ test('a product shows with its custom fields said unread in their place', async 
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, `UNR-${run}`);
-  try {
-    await refuse(page, /\/api\/companies\/[^/]+\/custom-fields\?/);
-    await page.goto(`/products/${productId}`);
-
-    await expect(page.getByTestId('product-title')).toContainText(`Vis UNR-${run}`);
-    await expect(page.getByTestId('section-unread-custom')).toHaveText(
-      'Les champs personnalisés n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
-    );
-  } finally {
+  afterCase(async () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await forget(page, [productId]);
-  }
+  });
+  await refuse(page, /\/api\/companies\/[^/]+\/custom-fields\?/);
+  await page.goto(`/products/${productId}`);
+
+  await expect(page.getByTestId('product-title')).toContainText(`Vis UNR-${run}`);
+  await expect(page.getByTestId('section-unread-custom')).toHaveText(
+    'Les champs personnalisés n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
+  );
 });
 
 test('the price lists stay listed and name the customer groups they could not read under their title', async ({
@@ -164,16 +165,15 @@ test("a product's homes stay listed and name the stock locations they could not 
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, `UNR-${run}`);
-  try {
-    await refuse(page, /\/api\/companies\/[^/]+\/stock-locations(\?|$)/);
-    await page.goto(`/products/${productId}`);
-    await page.getByRole('tab', { name: 'Où il est rangé' }).click();
-
-    await expect(page.getByTestId('product-homes-unread-stock_locations')).toHaveText(
-      'Les emplacements de stock n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
-    );
-  } finally {
+  afterCase(async () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await forget(page, [productId]);
-  }
+  });
+  await refuse(page, /\/api\/companies\/[^/]+\/stock-locations(\?|$)/);
+  await page.goto(`/products/${productId}`);
+  await page.getByRole('tab', { name: 'Où il est rangé' }).click();
+
+  await expect(page.getByTestId('product-homes-unread-stock_locations')).toHaveText(
+    'Les emplacements de stock n’ont pas pu être lus (code : not_found). Rechargez la page ; si cela continue, signalez ce code.',
+  );
 });

@@ -3,6 +3,9 @@ import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { signIn } from './session';
 import { toast } from './toast';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Live data (docs/SPEC.md § 7, 2026-09-17), through the real stack and Centrifugo: two tabs of the same company, one
 // adds a customer group and the other shows it without being reloaded, then sees it go when it is deleted.
@@ -157,52 +160,51 @@ test('an open customer takes what another person saved, and keeps what is being 
   await expect(watcher.getByTestId('customer-title')).toContainText(number);
   await watcher.evaluate(() => ((window as unknown as { liveMarker: boolean }).liveMarker = true));
 
-  try {
-    // Nothing typed: the saved phone arrives in place, and a toast says the record changed.
-    await reviseCustomer(writer, number, { phone: '71000001' });
-    await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 001', {
-      timeout: 10_000,
-    });
-    await expect(toast(watcher)).toContainText('a modifié cette fiche');
-    await expect(watcher.getByTestId('record-changed')).toHaveCount(0);
-
-    // Typing the name: the typed name stays, the other field updates, and the name waits for a choice.
-    await watcher.getByTestId('field-name').fill(`Mine ${run}`);
-    await reviseCustomer(writer, number, { name: `Theirs ${run}`, phone: '71000002' });
-    await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 002', {
-      timeout: 10_000,
-    });
-    await expect(watcher.getByTestId('record-changed')).toBeVisible();
-    await expect(watcher.getByTestId('field-name')).toHaveValue(`Mine ${run}`);
-    await expect(watcher.getByTestId('field-conflict-name')).toContainText(`Theirs ${run}`);
-    await watcher.getByTestId('field-take-theirs-name').click();
-    await expect(watcher.getByTestId('field-name')).toHaveValue(`Theirs ${run}`);
-    await expect(watcher.getByTestId('field-conflict-name')).toHaveCount(0);
-
-    // The form now stands on the version it merged: a change typed over it is saved, not refused.
-    await watcher.getByTestId('field-email').fill(`live-${run.toLowerCase()}@example.tn`);
-    await watcher.getByTestId('record-save').click();
-    await expect(toast(watcher)).toContainText('Le client a été enregistré.');
-
-    // A save whose announcement never reached this tab: the next save here is refused, what it changed is merged,
-    // what is typed stays, and saving again goes through.
-    expect(watcherTab).toBeDefined();
-    await reviseCustomer(writer, number, { phone: '71000003' }, watcherTab);
-    await watcher.getByTestId('field-name').fill(`Again ${run}`);
-    await watcher.getByTestId('record-save').click();
-    await expect(toast(watcher)).toContainText('Rien n’a été enregistré');
-    await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 003');
-    await expect(watcher.getByTestId('field-name')).toHaveValue(`Again ${run}`);
-    await watcher.getByTestId('record-save').click();
-    await expect(toast(watcher)).toContainText('Le client a été enregistré.');
-    await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 003');
-
-    expect(
-      await watcher.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
-    ).toBe(true);
-  } finally {
+  afterCase(async () => {
     await reviseCustomer(writer, number, { isActive: false });
-  }
+  });
+  // Nothing typed: the saved phone arrives in place, and a toast says the record changed.
+  await reviseCustomer(writer, number, { phone: '71000001' });
+  await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 001', {
+    timeout: 10_000,
+  });
+  await expect(toast(watcher)).toContainText('a modifié cette fiche');
+  await expect(watcher.getByTestId('record-changed')).toHaveCount(0);
+
+  // Typing the name: the typed name stays, the other field updates, and the name waits for a choice.
+  await watcher.getByTestId('field-name').fill(`Mine ${run}`);
+  await reviseCustomer(writer, number, { name: `Theirs ${run}`, phone: '71000002' });
+  await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 002', {
+    timeout: 10_000,
+  });
+  await expect(watcher.getByTestId('record-changed')).toBeVisible();
+  await expect(watcher.getByTestId('field-name')).toHaveValue(`Mine ${run}`);
+  await expect(watcher.getByTestId('field-conflict-name')).toContainText(`Theirs ${run}`);
+  await watcher.getByTestId('field-take-theirs-name').click();
+  await expect(watcher.getByTestId('field-name')).toHaveValue(`Theirs ${run}`);
+  await expect(watcher.getByTestId('field-conflict-name')).toHaveCount(0);
+
+  // The form now stands on the version it merged: a change typed over it is saved, not refused.
+  await watcher.getByTestId('field-email').fill(`live-${run.toLowerCase()}@example.tn`);
+  await watcher.getByTestId('record-save').click();
+  await expect(toast(watcher)).toContainText('Le client a été enregistré.');
+
+  // A save whose announcement never reached this tab: the next save here is refused, what it changed is merged,
+  // what is typed stays, and saving again goes through.
+  expect(watcherTab).toBeDefined();
+  await reviseCustomer(writer, number, { phone: '71000003' }, watcherTab);
+  await watcher.getByTestId('field-name').fill(`Again ${run}`);
+  await watcher.getByTestId('record-save').click();
+  await expect(toast(watcher)).toContainText('Rien n’a été enregistré');
+  await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 003');
+  await expect(watcher.getByTestId('field-name')).toHaveValue(`Again ${run}`);
+  await watcher.getByTestId('record-save').click();
+  await expect(toast(watcher)).toContainText('Le client a été enregistré.');
+  await expect(watcher.getByTestId('field-phone')).toHaveValue('71 000 003');
+
+  expect(
+    await watcher.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
+  ).toBe(true);
 });
 
 /** Adds the customer group `name` from `page` through the API, as another person would. */
@@ -273,34 +275,31 @@ test('a change made while the connection was away reaches the open list once it 
   await signIn(writer);
   await signIn(watcher);
 
-  try {
-    await watcher.goto('/customers/groups');
-    await expect(watcher.getByTestId('customer-group-add')).toBeVisible();
-    await watcher.evaluate(
-      () => ((window as unknown as { liveMarker: boolean }).liveMarker = true),
-    );
-
-    // The connection is up and hears: a change arrives through it before it is cut, so the next one is a reconnection.
-    await addGroup(writer, before);
-    await expect(watcher.getByTestId(`customer-group-${before}`)).toBeVisible({ timeout: 10_000 });
-
-    phase = 'cut';
-    await connection.socket?.close({ code: 3000, reason: 'cut by the test' });
-    await addGroup(writer, away);
-    // What was published while the connection was away is never sent again: it can only come from reading again.
-    await expect(watcher.getByTestId(`customer-group-${away}`)).toHaveCount(0);
-
-    phase = 'back';
-    // The client tries again after a pause that grows with each attempt refused, from half a second: the cut lasts one
-    // request, so a second or two, well inside this wait, which leaves the cleanup its time within the test's own.
-    await expect(watcher.getByTestId(`customer-group-${away}`)).toBeVisible({ timeout: 15_000 });
-    expect(counting).toBe(true);
-    expect(
-      await watcher.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
-    ).toBe(true);
-    // The session was read once for the connection back, not once by the screens and once more by its own question.
-    expect(sessionReads).toBe(1);
-  } finally {
+  afterCase(async () => {
     await removeGroups(writer, [before, away]);
-  }
+  });
+  await watcher.goto('/customers/groups');
+  await expect(watcher.getByTestId('customer-group-add')).toBeVisible();
+  await watcher.evaluate(() => ((window as unknown as { liveMarker: boolean }).liveMarker = true));
+
+  // The connection is up and hears: a change arrives through it before it is cut, so the next one is a reconnection.
+  await addGroup(writer, before);
+  await expect(watcher.getByTestId(`customer-group-${before}`)).toBeVisible({ timeout: 10_000 });
+
+  phase = 'cut';
+  await connection.socket?.close({ code: 3000, reason: 'cut by the test' });
+  await addGroup(writer, away);
+  // What was published while the connection was away is never sent again: it can only come from reading again.
+  await expect(watcher.getByTestId(`customer-group-${away}`)).toHaveCount(0);
+
+  phase = 'back';
+  // The client tries again after a pause that grows with each attempt refused, from half a second: the cut lasts one
+  // request, so a second or two, well inside this wait, which leaves the cleanup its time within the test's own.
+  await expect(watcher.getByTestId(`customer-group-${away}`)).toBeVisible({ timeout: 15_000 });
+  expect(counting).toBe(true);
+  expect(
+    await watcher.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
+  ).toBe(true);
+  // The session was read once for the connection back, not once by the screens and once more by its own question.
+  expect(sessionReads).toBe(1);
 });

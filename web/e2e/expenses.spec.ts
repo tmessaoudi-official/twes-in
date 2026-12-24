@@ -6,6 +6,9 @@ import { choose, expectFacetCount } from './select';
 import { wcagViolations } from './axe';
 import { toast } from './toast';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G9 through the real stack: in the seeded Tunisian company, the owner files a category, adds an expense under it with
 // VAT at 19 %, attaches a receipt and reads it back, records the expense and pays it. One database is shared by the
@@ -74,108 +77,107 @@ test('an expense is filed with its VAT and receipt, recorded, then paid', async 
   // The operator belongs to several companies once the demo fixtures are loaded, and a sign-in only picks one
   // for a single membership — so the session is put into a company explicitly rather than left on the chooser.
   await inACompany(page, CSRF);
-  try {
-    await page.goto('/expenses/categories');
-    await page.getByTestId('expense-category-add').click();
-    await page.getByTestId('field-name').fill(category);
-    await page.getByTestId('expense-category-save').click();
-    // The shared company keeps every run's categories: the list is filtered first, or the new one sorts onto page 2.
-    await page.getByTestId('list-filter').fill(category);
-    await expect(page.getByTestId(`expense-category-${category}`)).toBeVisible();
-
-    await page.getByTestId('expenses-tab').click();
-    await page.getByTestId('expense-add').click();
-    await expect(page).toHaveURL(/\/expenses\/new$/);
-    await page.getByTestId('field-description').fill(description);
-    await page.getByTestId('field-reference').fill(`F-${run}`);
-    await page.getByTestId('field-categoryId').click();
-    await page.getByRole('option', { name: category }).click();
-    // A new expense is typed as the receipt shows it, taxes included: 119 at 19 % is 100 before tax.
-    await page.getByTestId('bill-line-0-gross').fill('119');
-    // The rate is said once: « TVA 19 % », or « (19 %) » after a name that does not carry it.
-    await choose(page, 'bill-line-0-taxes', /19\s%\)?$/);
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('record-save').click();
-
-    await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    await expect(page.getByTestId('expense-title')).toContainText(description);
-    await expect(page.getByTestId('expense-tax')).toContainText('19');
-    await expect(page.getByTestId('expense-gross')).toContainText('119');
-    await expect(page.getByTestId('expense-attachments-empty')).toBeVisible();
-
-    await page.getByTestId('expense-attach').setInputFiles({
-      name: 'recu.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from(PDF),
-    });
-    const link = page.getByTestId('expense-attachment-open-recu.pdf');
-    await expect(link).toBeVisible();
-    // Playwright's own request context does not carry the session cookie here: read the file from inside the page.
-    const read = await page.evaluate(
-      async (href) => {
-        const response = await fetch(href);
-        return {
-          status: response.status,
-          type: response.headers.get('content-type'),
-          body: await response.text(),
-        };
-      },
-      (await link.getAttribute('href')) ?? '',
-    );
-    expect(read).toEqual({ status: 200, type: 'application/pdf', body: PDF });
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.getByTestId('record-record').click();
-    await expect(page.getByTestId('expense-fixed')).toBeVisible();
-    await expect(page.getByTestId('expense-detach-recu.pdf')).toHaveCount(0);
-    await page.getByTestId('field-paymentMethod').click();
-    await page.getByRole('option', { name: /esp[eè]ces|cash/i }).click();
-    // A withholding over 100 % passes the field's own pattern: the API refuses it, said under the field.
-    const rate = page.getByTestId('field-withholdingRate');
-    const proposed = await rate.inputValue();
-    await rate.fill('150');
-    await page.getByTestId('expense-pay').click();
-    await expect(page.getByTestId('field-error-withholdingRate')).toHaveText(
-      'Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.',
-    );
-    await expect(rate).toBeFocused();
-    await rate.fill(proposed);
-    await expect(page.getByTestId('field-error-withholdingRate')).toHaveCount(0);
-    await page.getByTestId('expense-pay').click();
-    await expect(page.getByTestId('expense-paid')).toBeVisible();
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // Demo is Tunisian: the TEJ operation nobody gave is said so, and given afterwards (docs/SPEC.md § 7,
-    // 2026-09-26 00:22).
-    const tej = page.getByTestId('expense-tej');
-    await expect(tej).toHaveAttribute('data-code', '');
-    await page.getByTestId('field-withholdingOperationCode').click();
-    await page.getByRole('option', { name: /^RS7_000006 — / }).click();
-    await page.getByTestId('expense-classify').click();
-    await expect(tej).toHaveAttribute('data-code', 'RS7_000006');
-    await expect(tej).toContainText('RS7_000006 — ');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // The API pages this list and the shared company outgrows one page, so the row is searched for rather than
-    // expected among the newest few.
-    await page.goto('/expenses');
-    await page.getByTestId('list-filter').fill(description);
-    await expect(page.getByTestId('expenses-table')).toContainText(description);
-    // Each status chip says how many it would list under that search (docs/SPEC.md § 7, 2026-09-26): this run's
-    // expense, found by what it is for, is paid.
-    await expectFacetCount(page, 'list-facet-status-paid', '1');
-    await expectFacetCount(page, 'list-facet-status-draft', '0');
-
-    // Row 197: several statuses chosen together are OR'd by the API, and a filter the row fails leaves it out.
-    const table = page.getByTestId('expenses-table');
-    await page.goto(`/expenses?status=draft,paid&q=${encodeURIComponent(description)}`);
-    await expect(table).toContainText(description);
-    await page.goto(`/expenses?status=draft,recorded&q=${encodeURIComponent(description)}`);
-    // The line saying nothing matches quotes the search words, so it is the line that is looked for.
-    await expect(page.getByTestId('list-no-match')).toBeVisible();
-  } finally {
+  afterCase(async () => {
     await retire(page, category);
-  }
+  });
+  await page.goto('/expenses/categories');
+  await page.getByTestId('expense-category-add').click();
+  await page.getByTestId('field-name').fill(category);
+  await page.getByTestId('expense-category-save').click();
+  // The shared company keeps every run's categories: the list is filtered first, or the new one sorts onto page 2.
+  await page.getByTestId('list-filter').fill(category);
+  await expect(page.getByTestId(`expense-category-${category}`)).toBeVisible();
+
+  await page.getByTestId('expenses-tab').click();
+  await page.getByTestId('expense-add').click();
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+  await page.getByTestId('field-description').fill(description);
+  await page.getByTestId('field-reference').fill(`F-${run}`);
+  await page.getByTestId('field-categoryId').click();
+  await page.getByRole('option', { name: category }).click();
+  // A new expense is typed as the receipt shows it, taxes included: 119 at 19 % is 100 before tax.
+  await page.getByTestId('bill-line-0-gross').fill('119');
+  // The rate is said once: « TVA 19 % », or « (19 %) » after a name that does not carry it.
+  await choose(page, 'bill-line-0-taxes', /19\s%\)?$/);
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('record-save').click();
+
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId('expense-title')).toContainText(description);
+  await expect(page.getByTestId('expense-tax')).toContainText('19');
+  await expect(page.getByTestId('expense-gross')).toContainText('119');
+  await expect(page.getByTestId('expense-attachments-empty')).toBeVisible();
+
+  await page.getByTestId('expense-attach').setInputFiles({
+    name: 'recu.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(PDF),
+  });
+  const link = page.getByTestId('expense-attachment-open-recu.pdf');
+  await expect(link).toBeVisible();
+  // Playwright's own request context does not carry the session cookie here: read the file from inside the page.
+  const read = await page.evaluate(
+    async (href) => {
+      const response = await fetch(href);
+      return {
+        status: response.status,
+        type: response.headers.get('content-type'),
+        body: await response.text(),
+      };
+    },
+    (await link.getAttribute('href')) ?? '',
+  );
+  expect(read).toEqual({ status: 200, type: 'application/pdf', body: PDF });
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.getByTestId('record-record').click();
+  await expect(page.getByTestId('expense-fixed')).toBeVisible();
+  await expect(page.getByTestId('expense-detach-recu.pdf')).toHaveCount(0);
+  await page.getByTestId('field-paymentMethod').click();
+  await page.getByRole('option', { name: /esp[eè]ces|cash/i }).click();
+  // A withholding over 100 % passes the field's own pattern: the API refuses it, said under the field.
+  const rate = page.getByTestId('field-withholdingRate');
+  const proposed = await rate.inputValue();
+  await rate.fill('150');
+  await page.getByTestId('expense-pay').click();
+  await expect(page.getByTestId('field-error-withholdingRate')).toHaveText(
+    'Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.',
+  );
+  await expect(rate).toBeFocused();
+  await rate.fill(proposed);
+  await expect(page.getByTestId('field-error-withholdingRate')).toHaveCount(0);
+  await page.getByTestId('expense-pay').click();
+  await expect(page.getByTestId('expense-paid')).toBeVisible();
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // Demo is Tunisian: the TEJ operation nobody gave is said so, and given afterwards (docs/SPEC.md § 7,
+  // 2026-09-26 00:22).
+  const tej = page.getByTestId('expense-tej');
+  await expect(tej).toHaveAttribute('data-code', '');
+  await page.getByTestId('field-withholdingOperationCode').click();
+  await page.getByRole('option', { name: /^RS7_000006 — / }).click();
+  await page.getByTestId('expense-classify').click();
+  await expect(tej).toHaveAttribute('data-code', 'RS7_000006');
+  await expect(tej).toContainText('RS7_000006 — ');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // The API pages this list and the shared company outgrows one page, so the row is searched for rather than
+  // expected among the newest few.
+  await page.goto('/expenses');
+  await page.getByTestId('list-filter').fill(description);
+  await expect(page.getByTestId('expenses-table')).toContainText(description);
+  // Each status chip says how many it would list under that search (docs/SPEC.md § 7, 2026-09-26): this run's
+  // expense, found by what it is for, is paid.
+  await expectFacetCount(page, 'list-facet-status-paid', '1');
+  await expectFacetCount(page, 'list-facet-status-draft', '0');
+
+  // Row 197: several statuses chosen together are OR'd by the API, and a filter the row fails leaves it out.
+  const table = page.getByTestId('expenses-table');
+  await page.goto(`/expenses?status=draft,paid&q=${encodeURIComponent(description)}`);
+  await expect(table).toContainText(description);
+  await page.goto(`/expenses?status=draft,recorded&q=${encodeURIComponent(description)}`);
+  // The line saying nothing matches quotes the search words, so it is the line that is looked for.
+  await expect(page.getByTestId('list-no-match')).toBeVisible();
 });
 
 // A supplier's bill as TEJ's own example prints it: 1000 at 19 % with FODEC, 200 at 7 %, and the stamp. Entered as
@@ -190,48 +192,47 @@ test('a bill at 19 % with FODEC and at 7 %, with the stamp, is entered as it is 
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');
   let created: string | null = null;
-  try {
-    await page.getByTestId('field-description').fill(`Quincaillerie ${run}`);
-    await page.getByTestId('bill-line-0-gross').fill('1201,9');
-    await choose(page, 'bill-line-0-taxes', /TVA\s19/);
-    await choose(page, 'bill-line-0-taxes', /FODEC/);
-    await page.getByTestId('bill-add-line').click();
-    await page.getByTestId('bill-line-1-gross').fill('214');
-    await choose(page, 'bill-line-1-taxes', /TVA\s7/);
-    await page
-      .getByTestId('bill-charges')
-      .getByRole('checkbox', { name: /timbre|stamp/i })
-      .check();
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('record-save').click();
-
-    await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    created = page.url().split('/').at(-1) ?? null;
-    // 1000 + FODEC 10 + VAT 19 % of 1010 + 200 + VAT 7 % of 200 + the stamp.
-    await expect(page.getByTestId('expense-gross')).toContainText('416,900');
-    await expect(page.getByTestId('expense-tax-TVA19')).toContainText('191,900');
-    await expect(page.getByTestId('expense-tax-FODEC')).toContainText('10,000');
-    await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,000');
-    await expect(page.getByTestId('expense-tax-TIMBRE')).toContainText('1,000');
-
-    // The supplier printed a millime more at 7 %: kept, and what twes-in works out is shown beside it.
-    await page.getByTestId('bill-printed-TVA7').fill('14,001');
-    await page.getByTestId('record-save').click();
-    await expect(page.getByTestId('expense-gross')).toContainText('416,901');
-    await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,001');
-    await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,000');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // Asks nothing: the draft goes to « Récemment supprimés », and the toast offers it back.
-    await page.getByTestId('record-more').click();
-    await page.getByTestId('record-menu-delete').click();
-    await expect(page).toHaveURL(/\/expenses$/);
-    await expect(toast(page).getByTestId('toast-action')).toBeVisible();
-    created = null;
-  } finally {
+  afterCase(async () => {
     // A failure partway leaves the draft: it is deleted here, so nothing stays in the shared company.
     if (created !== null) await removeExpense(page, created);
-  }
+  });
+  await page.getByTestId('field-description').fill(`Quincaillerie ${run}`);
+  await page.getByTestId('bill-line-0-gross').fill('1201,9');
+  await choose(page, 'bill-line-0-taxes', /TVA\s19/);
+  await choose(page, 'bill-line-0-taxes', /FODEC/);
+  await page.getByTestId('bill-add-line').click();
+  await page.getByTestId('bill-line-1-gross').fill('214');
+  await choose(page, 'bill-line-1-taxes', /TVA\s7/);
+  await page
+    .getByTestId('bill-charges')
+    .getByRole('checkbox', { name: /timbre|stamp/i })
+    .check();
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('record-save').click();
+
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  created = page.url().split('/').at(-1) ?? null;
+  // 1000 + FODEC 10 + VAT 19 % of 1010 + 200 + VAT 7 % of 200 + the stamp.
+  await expect(page.getByTestId('expense-gross')).toContainText('416,900');
+  await expect(page.getByTestId('expense-tax-TVA19')).toContainText('191,900');
+  await expect(page.getByTestId('expense-tax-FODEC')).toContainText('10,000');
+  await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,000');
+  await expect(page.getByTestId('expense-tax-TIMBRE')).toContainText('1,000');
+
+  // The supplier printed a millime more at 7 %: kept, and what twes-in works out is shown beside it.
+  await page.getByTestId('bill-printed-TVA7').fill('14,001');
+  await page.getByTestId('record-save').click();
+  await expect(page.getByTestId('expense-gross')).toContainText('416,901');
+  await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,001');
+  await expect(page.getByTestId('expense-tax-TVA7')).toContainText('14,000');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // Asks nothing: the draft goes to « Récemment supprimés », and the toast offers it back.
+  await page.getByTestId('record-more').click();
+  await page.getByTestId('record-menu-delete').click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(toast(page).getByTestId('toast-action')).toBeVisible();
+  created = null;
 });
 
 // A café receipt shows one total, the stamp in it: 12,900 at 19 % with the stamp is 10 before tax. Saved, the draft opens
@@ -244,26 +245,25 @@ test('a receipt is entered by its total, the stamp in it, and its net worked out
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');
   let created: string | null = null;
-  try {
-    await page.getByTestId('field-description').fill(`Café ${run}`);
-    await page.getByTestId('bill-line-0-gross').fill('12,9');
-    await choose(page, 'bill-line-0-taxes', /TVA\s19/);
-    await page
-      .getByTestId('bill-charges')
-      .getByRole('checkbox', { name: /timbre|stamp/i })
-      .check();
-    await expect(page.getByTestId('bill-line-0-gross-hint')).toContainText('10,000');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('record-save').click();
-
-    await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    created = page.url().split('/').at(-1) ?? null;
-    await expect(page.getByTestId('expense-gross')).toContainText('12,900');
-    await expect(page.getByTestId('bill-mode')).toHaveAttribute('data-mode', 'net');
-    await expect(page.getByTestId('bill-line-0-net')).toHaveValue('10,000');
-  } finally {
+  afterCase(async () => {
     if (created !== null) await removeExpense(page, created);
-  }
+  });
+  await page.getByTestId('field-description').fill(`Café ${run}`);
+  await page.getByTestId('bill-line-0-gross').fill('12,9');
+  await choose(page, 'bill-line-0-taxes', /TVA\s19/);
+  await page
+    .getByTestId('bill-charges')
+    .getByRole('checkbox', { name: /timbre|stamp/i })
+    .check();
+  await expect(page.getByTestId('bill-line-0-gross-hint')).toContainText('10,000');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('record-save').click();
+
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  created = page.url().split('/').at(-1) ?? null;
+  await expect(page.getByTestId('expense-gross')).toContainText('12,900');
+  await expect(page.getByTestId('bill-mode')).toHaveAttribute('data-mode', 'net');
+  await expect(page.getByTestId('bill-line-0-net')).toHaveValue('10,000');
 });
 
 // A refused recording is said on the field it was refused on: a draft is saved without a category, and recorded
@@ -274,23 +274,22 @@ test('a draft recorded without a category says so on its category', async ({ pag
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');
   let created: string | null = null;
-  try {
-    await page.getByTestId('field-description').fill(`Parking ${run}`);
-    await page.getByTestId('bill-line-0-gross').fill('5');
-    await page.getByTestId('record-save').click();
-    await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    created = page.url().split('/').at(-1) ?? null;
-
-    await page.getByTestId('record-record').click();
-    await expect(page.getByTestId('field-error-categoryId')).toContainText(
-      'Cette case doit être remplie.',
-    );
-    await expect(page.getByTestId('field-categoryId')).toBeFocused();
-    await expect(page.getByTestId('expense-fixed')).toHaveCount(0);
-    expect(await wcagViolations(page)).toEqual([]);
-  } finally {
+  afterCase(async () => {
     if (created !== null) await removeExpense(page, created);
-  }
+  });
+  await page.getByTestId('field-description').fill(`Parking ${run}`);
+  await page.getByTestId('bill-line-0-gross').fill('5');
+  await page.getByTestId('record-save').click();
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  created = page.url().split('/').at(-1) ?? null;
+
+  await page.getByTestId('record-record').click();
+  await expect(page.getByTestId('field-error-categoryId')).toContainText(
+    'Cette case doit être remplie.',
+  );
+  await expect(page.getByTestId('field-categoryId')).toBeFocused();
+  await expect(page.getByTestId('expense-fixed')).toHaveCount(0);
+  expect(await wcagViolations(page)).toEqual([]);
 });
 
 // docs/SPEC.md § 7, 2026-09-26: Demo is Tunisian, so the list offers the month's TEJ file. What a past month holds

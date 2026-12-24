@@ -55,7 +55,8 @@ absent "a web source with no spec runs no test" "$out" "web-test"
 out=$(plan "$d" web/e2e/x.spec.ts web/public/i18n/fr.json)
 check "an e2e spec and a translation are formatted" $? 0 "$out" "web-format e2e/x.spec.ts public/i18n/fr.json"
 check "an e2e spec is named as not run" 0 0 "$out" "web-e2e e2e/x.spec.ts"
-absent "nothing outside src/ is linted" "$out" "web-lint"
+check "…and linted, as the gate lints the browser tests" 0 0 "$out" "web-lint e2e/x.spec.ts"
+absent "a translation is not linted" "$(plan "$d" web/public/i18n/fr.json)" "web-lint"
 absent "an e2e spec is not given to ng test" "$out" "web-test"
 
 out=$(plan "$d" Makefile docs/START.md api/config/services.yaml web/src/app/api/types.ts)
@@ -158,7 +159,7 @@ absent "…not to eslint, which would lint the whole tree" "$out" "eslint"
 absent "…nor to ng test, which would run every spec" "$out" "ng test"
 
 out=$(dry "$d" web web/src/app/x/x-page.ts web/src/app/x/x-page.spec.ts web/e2e/x.spec.ts)
-check "eslint is given the sources" $? 0 "$out" "RUN (web) npx eslint src/app/x/x-page.spec.ts src/app/x/x-page.ts"
+check "eslint is given the sources" $? 0 "$out" "RUN (web) npx eslint e2e/x.spec.ts src/app/x/x-page.spec.ts src/app/x/x-page.ts"
 check "ng test is given each spec" 0 0 "$out" "RUN (web) npx ng test --watch=false --include=src/app/x/x-page.spec.ts"
 check "an e2e spec is said not run" 0 0 "$out" "make e2e"
 

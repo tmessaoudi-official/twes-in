@@ -4,6 +4,9 @@ import { aCustomer, aDraftInvoice, removed } from './catalogue';
 import { sidewaysOverflow } from './overflow';
 import { runDigits } from './run';
 import { inACompany, signIn } from './session';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // A phone's list card leads with the name the record is known by, the code and its day under it, the amount at the
 // end of that row and never cut; the whole card opens the record; the filters wait behind « Filtres (n) »; an active
@@ -74,12 +77,11 @@ test(
     const number = `PHL-${runDigits()}`;
     const customerId = await aCustomer(page, number);
     const invoiceId = await aDraftInvoice(page, customerId, number);
-    try {
-      await chipTakenOff(page, number);
-    } finally {
+    afterCase(async () => {
       await removed(page, 'invoice', invoiceId);
       await removed(page, 'customer', customerId);
-    }
+    });
+    await chipTakenOff(page, number);
   },
 );
 

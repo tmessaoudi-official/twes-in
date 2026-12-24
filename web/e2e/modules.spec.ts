@@ -3,6 +3,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G5 module registry through the real stack: in the seeded company, the owner switches the customers module off,
 // its entries leave the navigation, its page sends them home and its API answers 404; switching it back on brings
@@ -40,28 +43,7 @@ test('a module switched off leaves the navigation, its pages and its API until i
   page,
 }) => {
   await signIn(page);
-  try {
-    await switchModule(page, 'accounting_export', false);
-    await switchModule(page, 'recurring', false);
-    await switchModule(page, 'invoices', false);
-    await switchModule(page, 'delivery_notes', false);
-    await switchModule(page, 'price_lists', false);
-    await switchModule(page, 'quotes', false);
-    await page.goto('/company/modules');
-    await expect(page.getByTestId('nav-customers')).toBeVisible();
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.getByTestId('module-toggle-customers').getByRole('switch').click();
-    await expect(page.getByTestId('nav-customers')).toHaveCount(0);
-    expect(await customersStatus(page)).toBe(404);
-    await page.goto('/customers');
-    await expect(page).toHaveURL(/\/$/);
-
-    await page.goto('/company/modules');
-    await page.getByTestId('module-toggle-customers').getByRole('switch').click();
-    await expect(page.getByTestId('nav-customers')).toBeVisible();
-    expect(await customersStatus(page)).toBe(200);
-  } finally {
+  afterCase(async () => {
     await switchModule(page, 'customers', true);
     await switchModule(page, 'delivery_notes', true);
     await switchModule(page, 'price_lists', true);
@@ -70,7 +52,27 @@ test('a module switched off leaves the navigation, its pages and its API until i
     await switchModule(page, 'accounting_export', true);
     await switchModule(page, 'recurring', true);
     await switchModule(page, 'quotes', true);
-  }
+  });
+  await switchModule(page, 'accounting_export', false);
+  await switchModule(page, 'recurring', false);
+  await switchModule(page, 'invoices', false);
+  await switchModule(page, 'delivery_notes', false);
+  await switchModule(page, 'price_lists', false);
+  await switchModule(page, 'quotes', false);
+  await page.goto('/company/modules');
+  await expect(page.getByTestId('nav-customers')).toBeVisible();
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.getByTestId('module-toggle-customers').getByRole('switch').click();
+  await expect(page.getByTestId('nav-customers')).toHaveCount(0);
+  expect(await customersStatus(page)).toBe(404);
+  await page.goto('/customers');
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto('/company/modules');
+  await page.getByTestId('module-toggle-customers').getByRole('switch').click();
+  await expect(page.getByTestId('nav-customers')).toBeVisible();
+  expect(await customersStatus(page)).toBe(200);
 });
 
 // docs/SPEC.md § 7, 2026-10-06 21:02: the scanner is a module. Off, the bar offers no camera and no phone, and the
@@ -96,19 +98,17 @@ test('the scanner switched off offers no camera nor phone and opens no pairing, 
       }
       return opened.status;
     }, CSRF);
-  try {
-    await page.goto('/');
-    await expect(page.getByTestId('phone-pair')).toBeVisible();
-    await switchModule(page, 'scanning', false);
-    await page.reload();
-    await expect(page.getByTestId('nav-customers')).toBeVisible();
-    await expect(page.getByTestId('phone-pair')).toHaveCount(0);
-    await expect(page.getByTestId('camera-open')).toHaveCount(0);
-    expect(await pairing()).toBe(404);
-    await page.screenshot({ path: test.info().outputPath('scanner-off.png') });
-  } finally {
-    await switchModule(page, 'scanning', true);
-  }
+  const scanningOnAgain = afterCase(() => switchModule(page, 'scanning', true));
+  await page.goto('/');
+  await expect(page.getByTestId('phone-pair')).toBeVisible();
+  await switchModule(page, 'scanning', false);
+  await page.reload();
+  await expect(page.getByTestId('nav-customers')).toBeVisible();
+  await expect(page.getByTestId('phone-pair')).toHaveCount(0);
+  await expect(page.getByTestId('camera-open')).toHaveCount(0);
+  expect(await pairing()).toBe(404);
+  await page.screenshot({ path: test.info().outputPath('scanner-off.png') });
+  await scanningOnAgain();
   await page.reload();
   await expect(page.getByTestId('phone-pair')).toBeVisible();
   expect(await pairing()).toBe(201);
@@ -142,27 +142,26 @@ test('a company asks to be told when a planned module arrives, the operator read
 }) => {
   await signIn(page);
   await inACompany(page, CSRF);
-  try {
-    await page.goto('/company/modules');
-    const notify = page.getByTestId('module-notify-zakat');
-    await expect(notify).toHaveText(/Me prévenir|Notify me/);
-
-    await notify.click();
-    await expect(toast(page)).toContainText(/Zakat/);
-    await expect(page.getByTestId('module-notified-zakat')).toBeVisible();
-    await expect(notify).toHaveText(/Ne plus me prévenir|Stop notifying me/);
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.goto('/platform?tab=demand');
-    await expect(page.getByTestId('demand-zakat')).toContainText(/Zakat/);
-
-    await page.goto('/company/modules');
-    await page.getByTestId('module-notify-zakat').click();
-    await expect(page.getByTestId('module-notified-zakat')).toHaveCount(0);
-    await expect(page.getByTestId('module-notify-zakat')).toHaveText(/Me prévenir|Notify me/);
-  } finally {
+  afterCase(async () => {
     await setInterest(page, 'zakat', false);
-  }
+  });
+  await page.goto('/company/modules');
+  const notify = page.getByTestId('module-notify-zakat');
+  await expect(notify).toHaveText(/Me prévenir|Notify me/);
+
+  await notify.click();
+  await expect(toast(page)).toContainText(/Zakat/);
+  await expect(page.getByTestId('module-notified-zakat')).toBeVisible();
+  await expect(notify).toHaveText(/Ne plus me prévenir|Stop notifying me/);
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.goto('/platform?tab=demand');
+  await expect(page.getByTestId('demand-zakat')).toContainText(/Zakat/);
+
+  await page.goto('/company/modules');
+  await page.getByTestId('module-notify-zakat').click();
+  await expect(page.getByTestId('module-notified-zakat')).toHaveCount(0);
+  await expect(page.getByTestId('module-notify-zakat')).toHaveText(/Me prévenir|Notify me/);
 });
 
 // A value of the wrong type answers 422 with its violations (API Platform 5; it was 400 before), through the real

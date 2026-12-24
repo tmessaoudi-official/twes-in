@@ -5,6 +5,9 @@ import { runRowAction } from './rows';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { runDigits } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Row 179 through the real stack: an expense is made recurring from its bar, on the last Friday of each month and of
 // variable amount; the toast leads to « Récurrentes », a tab of Dépenses, which says how often in words; it is revised
@@ -85,55 +88,54 @@ test('an expense made recurring is listed under « Récurrentes » in words, rev
   await inACompany(page, CSRF);
   const description = `Internet ${runDigits()}`;
   const expenseId = await aDraftExpense(page, description);
-  try {
-    await page.goto(`/expenses/${expenseId}`);
-    await page.getByTestId('record-make-recurring').click();
-    await expect(page.getByTestId('recurring-expense-dialog-title')).toBeVisible();
-    // The dialog takes the focus once it has opened: typed before, the keys would reach the page behind.
-    await expect(page.locator('mat-dialog-container :focus')).toHaveCount(1);
-    // The weekday and its rank are asked only once a month's day is chosen that names one.
-    await expect(page.getByTestId('field-weekday')).toHaveCount(0);
-    await select(page, 'field-anchor', /dernier vendredi/);
-    await select(page, 'field-weekday', 'vendredi');
-    await expect(page.getByTestId('field-monthDay')).toHaveCount(0);
-    await page.getByTestId('field-variableAmount').locator('input').check();
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('recurring-expense-dialog-confirm').click();
-
-    await expect(toast(page)).toContainText('récurrente');
-    await toast(page).getByTestId('toast-action').click();
-    await expect(page).toHaveURL(/\/expenses\/recurring$/);
-    await expect(page.getByTestId('recurring-expenses-tab')).toBeVisible();
-
-    const row = page
-      .getByTestId('recurring-expenses-table')
-      .locator('[data-testid^="recurring-expense-"]', { hasText: description });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('[data-column="schedule"]')).toContainText(
-      'Chaque mois, le dernier vendredi',
-    );
-    await expect(row.locator('[data-column="amount"]')).toContainText('Montant variable');
-    await expect(row.locator('[data-column="state"]')).toContainText('Active');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await runRowAction(page, row, 'revise');
-    await expect(page.getByTestId('recurring-expense-dialog-title')).toBeVisible();
-    await expect(page.locator('mat-dialog-container :focus')).toHaveCount(1);
-    await page.getByTestId('field-every').fill('2');
-    await page.getByTestId('recurring-expense-dialog-confirm').click();
-    await expect(row.locator('[data-column="schedule"]')).toContainText(
-      'Tous les 2 mois, le dernier vendredi',
-    );
-
-    await runRowAction(page, row, 'pause');
-    await expect(row.locator('[data-column="state"]')).toContainText('En pause');
-
-    // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
-    await runRowAction(page, row, 'delete');
-    await expect(page.getByTestId('confirm-run')).toHaveCount(0);
-    await expect(toast(page)).toContainText('est supprimé');
-    await expect(row).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await tidy(page, expenseId);
-  }
+  });
+  await page.goto(`/expenses/${expenseId}`);
+  await page.getByTestId('record-make-recurring').click();
+  await expect(page.getByTestId('recurring-expense-dialog-title')).toBeVisible();
+  // The dialog takes the focus once it has opened: typed before, the keys would reach the page behind.
+  await expect(page.locator('mat-dialog-container :focus')).toHaveCount(1);
+  // The weekday and its rank are asked only once a month's day is chosen that names one.
+  await expect(page.getByTestId('field-weekday')).toHaveCount(0);
+  await select(page, 'field-anchor', /dernier vendredi/);
+  await select(page, 'field-weekday', 'vendredi');
+  await expect(page.getByTestId('field-monthDay')).toHaveCount(0);
+  await page.getByTestId('field-variableAmount').locator('input').check();
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('recurring-expense-dialog-confirm').click();
+
+  await expect(toast(page)).toContainText('récurrente');
+  await toast(page).getByTestId('toast-action').click();
+  await expect(page).toHaveURL(/\/expenses\/recurring$/);
+  await expect(page.getByTestId('recurring-expenses-tab')).toBeVisible();
+
+  const row = page
+    .getByTestId('recurring-expenses-table')
+    .locator('[data-testid^="recurring-expense-"]', { hasText: description });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('[data-column="schedule"]')).toContainText(
+    'Chaque mois, le dernier vendredi',
+  );
+  await expect(row.locator('[data-column="amount"]')).toContainText('Montant variable');
+  await expect(row.locator('[data-column="state"]')).toContainText('Active');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await runRowAction(page, row, 'revise');
+  await expect(page.getByTestId('recurring-expense-dialog-title')).toBeVisible();
+  await expect(page.locator('mat-dialog-container :focus')).toHaveCount(1);
+  await page.getByTestId('field-every').fill('2');
+  await page.getByTestId('recurring-expense-dialog-confirm').click();
+  await expect(row.locator('[data-column="schedule"]')).toContainText(
+    'Tous les 2 mois, le dernier vendredi',
+  );
+
+  await runRowAction(page, row, 'pause');
+  await expect(row.locator('[data-column="state"]')).toContainText('En pause');
+
+  // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
+  await runRowAction(page, row, 'delete');
+  await expect(page.getByTestId('confirm-run')).toHaveCount(0);
+  await expect(toast(page)).toContainText('est supprimé');
+  await expect(row).toHaveCount(0);
 });

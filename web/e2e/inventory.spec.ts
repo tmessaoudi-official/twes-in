@@ -6,6 +6,9 @@ import { wcagViolations } from './axe';
 import { aPlace, aProduct, forget, receivedAt, stockKept } from './catalogue';
 import { rowAction } from './rows';
 import { runDigits, runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G10 inventory through the real stack: in the seeded company, a product made for the run keeps stock; the owner
 // files a location under the default one of the company's default establishment, receives ten pieces there, a
@@ -285,47 +288,46 @@ test('a delivery shared over two places lands whole at both', async ({ page }) =
   const fixture = await prepare(page, reference, customerNumber);
   const { code, name } = fixture.establishment;
   const defaultLocation = `${code} — ${name}`;
-  try {
-    await page.goto('/stock/locations');
-    await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
-    await page.getByTestId('stock-location-add').click();
-    await page.getByTestId('field-establishmentId').click();
-    await page.getByRole('option', { name: defaultLocation, exact: true }).click();
-    await page.getByTestId('field-code').fill(locationCode);
-    await page.getByTestId('field-name').fill('Réserve e2e');
-    await page.getByTestId('stock-location-save').click();
-    const shelf = `${code} › ${locationCode} — Réserve e2e`;
-    await expect(page.getByTestId(`stock-location-${locationCode}`)).toContainText(shelf);
-
-    await page.goto('/stock');
-    await page.getByTestId('stock-receive').click();
-    await page.getByTestId('field-productId').fill(reference);
-    await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
-    await page.getByTestId('field-quantity').fill('10');
-    await page.getByTestId('stock-split').click();
-
-    // The place of the form is gone, the rows say where; nothing can be saved while some is left to place.
-    await expect(page.getByTestId('field-locationId')).toHaveCount(0);
-    await page.getByTestId('placement-0-quantity').fill('6');
-    await expect(page.getByTestId('placement-status')).toContainText('Il reste 4 à placer');
-    await page.getByTestId('stock-movement-save').click();
-    await expect(page.getByTestId('placement-refused')).toBeVisible();
-
-    await page.getByTestId('placement-1-location').click();
-    await page.getByRole('option', { name: shelf, exact: true }).click();
-    await page.getByTestId('placement-1-quantity').fill('4');
-    await expect(page.getByTestId('placement-status')).toContainText('Tout est placé');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('stock-movement-save').click();
-    await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
-
-    await page.getByTestId('list-filter').fill(reference);
-    await expect(quantity(page.getByTestId(`stock-${reference}-${code}`))).toHaveText('6');
-    await expect(quantity(page.getByTestId(`stock-${reference}-${locationCode}`))).toHaveText('4');
-  } finally {
+  afterCase(async () => {
     // The shelf is not deleted: a location that has seen a movement is kept (409), and this one has seen one.
     await retire(page, reference, customerNumber, '');
-  }
+  });
+  await page.goto('/stock/locations');
+  await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
+  await page.getByTestId('stock-location-add').click();
+  await page.getByTestId('field-establishmentId').click();
+  await page.getByRole('option', { name: defaultLocation, exact: true }).click();
+  await page.getByTestId('field-code').fill(locationCode);
+  await page.getByTestId('field-name').fill('Réserve e2e');
+  await page.getByTestId('stock-location-save').click();
+  const shelf = `${code} › ${locationCode} — Réserve e2e`;
+  await expect(page.getByTestId(`stock-location-${locationCode}`)).toContainText(shelf);
+
+  await page.goto('/stock');
+  await page.getByTestId('stock-receive').click();
+  await page.getByTestId('field-productId').fill(reference);
+  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByTestId('field-quantity').fill('10');
+  await page.getByTestId('stock-split').click();
+
+  // The place of the form is gone, the rows say where; nothing can be saved while some is left to place.
+  await expect(page.getByTestId('field-locationId')).toHaveCount(0);
+  await page.getByTestId('placement-0-quantity').fill('6');
+  await expect(page.getByTestId('placement-status')).toContainText('Il reste 4 à placer');
+  await page.getByTestId('stock-movement-save').click();
+  await expect(page.getByTestId('placement-refused')).toBeVisible();
+
+  await page.getByTestId('placement-1-location').click();
+  await page.getByRole('option', { name: shelf, exact: true }).click();
+  await page.getByTestId('placement-1-quantity').fill('4');
+  await expect(page.getByTestId('placement-status')).toContainText('Tout est placé');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('stock-movement-save').click();
+  await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
+
+  await page.getByTestId('list-filter').fill(reference);
+  await expect(quantity(page.getByTestId(`stock-${reference}-${code}`))).toHaveText('6');
+  await expect(quantity(page.getByTestId(`stock-${reference}-${locationCode}`))).toHaveText('4');
 });
 
 // The valuation follows the goods: moved to another place, they are worth what they were received at.
@@ -338,47 +340,46 @@ test('goods moved to another place leave the first, and the valuation counts the
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];
-  try {
-    ids.push(await aProduct(page, reference));
-    await stockKept(page, ids[0], true);
-    // Where `receivedAt` receives: the company's first place.
-    const first = await page.evaluate(async () => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const listed = await fetch(`/api/companies/${me.company.id}/stock-locations`);
-      if (!listed.ok) throw new Error(`listing the places answered ${listed.status}`);
-      return ((await listed.json()) as { code: string; name: string }[])[0];
-    });
-    // Kept after the run, as every place a movement names.
-    await aPlace(page, shelf, 'Réserve déplacée');
-    await receivedAt(page, ids[0], '2.5');
-
-    await page.goto('/stock');
-    await page.getByTestId('stock-move').click();
-    await page.getByTestId('field-productId').fill(reference);
-    await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
-    await page.getByTestId('field-locationId').click();
-    await page.getByRole('option', { name: `${first.code} — ${first.name}` }).click();
-    await page.getByTestId('field-toLocationId').click();
-    await page.getByRole('option', { name: `${shelf} — Réserve déplacée` }).click();
-    await page.getByTestId('field-quantity').fill('1');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('stock-movement-save').click();
-    await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
-
-    await page.goto(`/stock?product=${ids[0]}`);
-    await expect(quantity(page.getByTestId(`stock-${reference}-${shelf}`))).toHaveText('1');
-    await expect(quantity(page.getByTestId(`stock-${reference}-${first.code}`))).toHaveText('0');
-
-    await page.goto('/stock/valuation');
-    await page.getByTestId('list-filter').fill(reference);
-    const valued = page.getByTestId(`stock-valuation-${reference}`);
-    await expect(valued.locator('[data-column="quantity"]')).toHaveText(/^\s*1\s/);
-    await expect(valued.locator('[data-column="value"]')).toHaveText('2,500');
-    expect(await wcagViolations(page)).toEqual([]);
-  } finally {
+  afterCase(async () => {
     if (ids[0] !== undefined) await stockKept(page, ids[0], false);
     await forget(page, ids);
-  }
+  });
+  ids.push(await aProduct(page, reference));
+  await stockKept(page, ids[0], true);
+  // Where `receivedAt` receives: the company's first place.
+  const first = await page.evaluate(async () => {
+    const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+    const listed = await fetch(`/api/companies/${me.company.id}/stock-locations`);
+    if (!listed.ok) throw new Error(`listing the places answered ${listed.status}`);
+    return ((await listed.json()) as { code: string; name: string }[])[0];
+  });
+  // Kept after the run, as every place a movement names.
+  await aPlace(page, shelf, 'Réserve déplacée');
+  await receivedAt(page, ids[0], '2.5');
+
+  await page.goto('/stock');
+  await page.getByTestId('stock-move').click();
+  await page.getByTestId('field-productId').fill(reference);
+  await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
+  await page.getByTestId('field-locationId').click();
+  await page.getByRole('option', { name: `${first.code} — ${first.name}` }).click();
+  await page.getByTestId('field-toLocationId').click();
+  await page.getByRole('option', { name: `${shelf} — Réserve déplacée` }).click();
+  await page.getByTestId('field-quantity').fill('1');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('stock-movement-save').click();
+  await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
+
+  await page.goto(`/stock?product=${ids[0]}`);
+  await expect(quantity(page.getByTestId(`stock-${reference}-${shelf}`))).toHaveText('1');
+  await expect(quantity(page.getByTestId(`stock-${reference}-${first.code}`))).toHaveText('0');
+
+  await page.goto('/stock/valuation');
+  await page.getByTestId('list-filter').fill(reference);
+  const valued = page.getByTestId(`stock-valuation-${reference}`);
+  await expect(valued.locator('[data-column="quantity"]')).toHaveText(/^\s*1\s/);
+  await expect(valued.locator('[data-column="value"]')).toHaveText('2,500');
+  expect(await wcagViolations(page)).toEqual([]);
 });
 
 test('stock received at a location leaves with a validated delivery note and returns when it is cancelled', async ({
@@ -398,128 +399,127 @@ test('stock received at a location leaves with a validated delivery note and ret
   const fixture = await prepare(page, reference, customerNumber);
   const { code, name } = fixture.establishment;
   const defaultLocation = `${code} — ${name}`;
-  try {
-    await page.goto('/stock/locations');
-    await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
-    await page.getByTestId('stock-location-add').click();
-    await page.getByTestId('field-establishmentId').click();
-    await page.getByRole('option', { name: defaultLocation, exact: true }).click();
-    await page.getByTestId('field-code').fill(locationCode);
-    await page.getByTestId('field-name').fill('Réserve e2e');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('stock-location-save').click();
-    await expect(page.getByTestId(`stock-location-${locationCode}`)).toContainText(
-      `${code} › ${locationCode} — Réserve e2e`,
-    );
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.goto('/stock');
-    await page.getByTestId('stock-receive').click();
-    // Typed, not scrolled to: the picker answers the few that match, and only goods whose stock is kept.
-    await page.getByTestId('field-productId').fill(reference);
-    await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
-    await page.getByTestId('field-locationId').click();
-    await page.getByRole('option', { name: defaultLocation, exact: true }).click();
-    await page.getByTestId('field-quantity').fill('10');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('stock-movement-save').click();
-    await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
-    const row = page.getByTestId(`stock-${reference}-${code}`);
-    // The API pages this list and the shared company outgrows one page, so the row is searched for; the search is
-    // the list's own and does not survive a reload, so it is made again after each one.
-    const find = async (): Promise<void> => {
-      await page.getByTestId('list-filter').fill(reference);
-      await expect(row).toBeVisible();
-    };
-    await find();
-    await expect(quantity(row)).toHaveText('10');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    const noteId = await deliver(page, fixture);
-    await movementsReach(page, fixture.productId, 2);
-    await page.reload();
-    await find();
-    await expect(quantity(row)).toHaveText('7');
-
-    await cancel(page, noteId);
-    await movementsReach(page, fixture.productId, 3);
-    await page.reload();
-    await find();
-    await expect(quantity(row)).toHaveText('10');
-
-    // A loss takes goods out under a reason, which the movements then say.
-    await page.getByTestId('stock-loss').click();
-    await page.getByTestId('field-productId').fill(reference);
-    await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
-    await page.getByTestId('field-locationId').click();
-    await page.getByRole('option', { name: defaultLocation, exact: true }).click();
-    await page.getByTestId('field-quantity').fill('2');
-    await page.getByTestId('field-reason').click();
-    await page.getByRole('option', { name: 'Cassée', exact: true }).click();
-    await page.getByTestId('field-note').fill('Tombé du comptoir');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('stock-movement-save').click();
-    await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
-    await page.reload();
-    await find();
-    await expect(quantity(row)).toHaveText('8');
-
-    await rowAction(page, `stock-${reference}-${code}`, 'movements').click();
-    await expect(page).toHaveURL(new RegExp(`/stock/movements\\?productId=${fixture.productId}$`));
-    const movements = page.getByTestId('stock-movements-table');
-    await expect(movements.getByRole('row')).toHaveCount(5);
-    await expect(movements).toContainText(/Bon de livraison|Delivery note/);
-    await expect(page.getByTestId('movement-reason')).toContainText('Cassée');
-    await expect(page.getByTestId('movement-note')).toContainText('Tombé du comptoir');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // Row 74 (b): the loss keeps the photo of what broke, opened from its row, and a file attached by mistake comes off.
-    await page.locator('[data-testid^="row-action-loss-files-"]').click();
-    await expect(page.getByTestId('loss-files-none')).toBeVisible();
-    await page.getByTestId('loss-files-add').setInputFiles({
-      name: 'carton.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
-    });
-    await expect(toast(page)).toContainText('« carton.png » est joint à la perte.');
-    await expect(page.getByTestId('loss-file-open-carton.png')).toHaveAttribute(
-      'href',
-      /\/stock-movements\/[0-9a-f-]+\/attachments\/[0-9a-f-]+\/content$/,
-    );
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('loss-files-close').click();
-    // The closed dialog leaves only once its animation ends: reopened before that, two dialogs hold the same buttons.
-    await expect(page.getByTestId('loss-files-close')).toHaveCount(0);
-    await expect(page.getByTestId('movement-files')).toContainText('1 fichier joint');
-    await page.locator('[data-testid^="row-action-loss-files-"]').click();
-    await page.getByTestId('loss-file-remove-carton.png').click();
-    await expect(page.getByTestId('loss-files-none')).toBeVisible();
-    // Row 253: « Annuler » on the toast puts it back where it was; taken off again, it stays off.
-    await expect(toast(page)).toContainText('« carton.png » est retiré.');
-    await toast(page).getByRole('button', { name: 'Annuler' }).click();
-    await expect(toast(page)).toContainText('« carton.png » est remis à la perte.');
-    await expect(page.getByTestId('loss-file-open-carton.png')).toBeVisible();
-    await page.getByTestId('loss-file-remove-carton.png').click();
-    await expect(page.getByTestId('loss-files-none')).toBeVisible();
-    await page.getByTestId('loss-files-close').click();
-    await expect(page.getByTestId('movement-files')).toHaveCount(0);
-
-    // Row 197: the product the address names combines with the list's own filters, each answered by the API.
-    await page.goto(`/stock/movements?productId=${fixture.productId}&reason=broken`);
-    await expect(movements.getByRole('row')).toHaveCount(2);
-    await expect(page.getByTestId('movement-reason')).toContainText('Cassée');
-    // The loss, and the delivery note's departure and its return when it was cancelled.
-    await page.goto(`/stock/movements?productId=${fixture.productId}&source=loss,delivery_note`);
-    await expect(movements.getByRole('row')).toHaveCount(4);
-
-    // And the stock list's: one product, nothing below zero, then something that cannot be (row 197).
-    const stock = page.getByTestId('stock-table');
-    await page.goto(`/stock?product=${fixture.productId}&negative=no`);
-    await expect(stock.getByRole('row')).toHaveCount(2);
-    await expect(quantity(row)).toHaveText('8');
-    await page.goto(`/stock?product=${fixture.productId}&negative=yes`);
-    await expect(page.getByTestId('list-no-match')).toBeVisible();
-  } finally {
+  afterCase(async () => {
     await retire(page, reference, customerNumber, locationCode);
-  }
+  });
+  await page.goto('/stock/locations');
+  await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
+  await page.getByTestId('stock-location-add').click();
+  await page.getByTestId('field-establishmentId').click();
+  await page.getByRole('option', { name: defaultLocation, exact: true }).click();
+  await page.getByTestId('field-code').fill(locationCode);
+  await page.getByTestId('field-name').fill('Réserve e2e');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('stock-location-save').click();
+  await expect(page.getByTestId(`stock-location-${locationCode}`)).toContainText(
+    `${code} › ${locationCode} — Réserve e2e`,
+  );
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.goto('/stock');
+  await page.getByTestId('stock-receive').click();
+  // Typed, not scrolled to: the picker answers the few that match, and only goods whose stock is kept.
+  await page.getByTestId('field-productId').fill(reference);
+  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByTestId('field-locationId').click();
+  await page.getByRole('option', { name: defaultLocation, exact: true }).click();
+  await page.getByTestId('field-quantity').fill('10');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('stock-movement-save').click();
+  await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
+  const row = page.getByTestId(`stock-${reference}-${code}`);
+  // The API pages this list and the shared company outgrows one page, so the row is searched for; the search is
+  // the list's own and does not survive a reload, so it is made again after each one.
+  const find = async (): Promise<void> => {
+    await page.getByTestId('list-filter').fill(reference);
+    await expect(row).toBeVisible();
+  };
+  await find();
+  await expect(quantity(row)).toHaveText('10');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  const noteId = await deliver(page, fixture);
+  await movementsReach(page, fixture.productId, 2);
+  await page.reload();
+  await find();
+  await expect(quantity(row)).toHaveText('7');
+
+  await cancel(page, noteId);
+  await movementsReach(page, fixture.productId, 3);
+  await page.reload();
+  await find();
+  await expect(quantity(row)).toHaveText('10');
+
+  // A loss takes goods out under a reason, which the movements then say.
+  await page.getByTestId('stock-loss').click();
+  await page.getByTestId('field-productId').fill(reference);
+  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByTestId('field-locationId').click();
+  await page.getByRole('option', { name: defaultLocation, exact: true }).click();
+  await page.getByTestId('field-quantity').fill('2');
+  await page.getByTestId('field-reason').click();
+  await page.getByRole('option', { name: 'Cassée', exact: true }).click();
+  await page.getByTestId('field-note').fill('Tombé du comptoir');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('stock-movement-save').click();
+  await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
+  await page.reload();
+  await find();
+  await expect(quantity(row)).toHaveText('8');
+
+  await rowAction(page, `stock-${reference}-${code}`, 'movements').click();
+  await expect(page).toHaveURL(new RegExp(`/stock/movements\\?productId=${fixture.productId}$`));
+  const movements = page.getByTestId('stock-movements-table');
+  await expect(movements.getByRole('row')).toHaveCount(5);
+  await expect(movements).toContainText(/Bon de livraison|Delivery note/);
+  await expect(page.getByTestId('movement-reason')).toContainText('Cassée');
+  await expect(page.getByTestId('movement-note')).toContainText('Tombé du comptoir');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // Row 74 (b): the loss keeps the photo of what broke, opened from its row, and a file attached by mistake comes off.
+  await page.locator('[data-testid^="row-action-loss-files-"]').click();
+  await expect(page.getByTestId('loss-files-none')).toBeVisible();
+  await page.getByTestId('loss-files-add').setInputFiles({
+    name: 'carton.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+  });
+  await expect(toast(page)).toContainText('« carton.png » est joint à la perte.');
+  await expect(page.getByTestId('loss-file-open-carton.png')).toHaveAttribute(
+    'href',
+    /\/stock-movements\/[0-9a-f-]+\/attachments\/[0-9a-f-]+\/content$/,
+  );
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('loss-files-close').click();
+  // The closed dialog leaves only once its animation ends: reopened before that, two dialogs hold the same buttons.
+  await expect(page.getByTestId('loss-files-close')).toHaveCount(0);
+  await expect(page.getByTestId('movement-files')).toContainText('1 fichier joint');
+  await page.locator('[data-testid^="row-action-loss-files-"]').click();
+  await page.getByTestId('loss-file-remove-carton.png').click();
+  await expect(page.getByTestId('loss-files-none')).toBeVisible();
+  // Row 253: « Annuler » on the toast puts it back where it was; taken off again, it stays off.
+  await expect(toast(page)).toContainText('« carton.png » est retiré.');
+  await toast(page).getByRole('button', { name: 'Annuler' }).click();
+  await expect(toast(page)).toContainText('« carton.png » est remis à la perte.');
+  await expect(page.getByTestId('loss-file-open-carton.png')).toBeVisible();
+  await page.getByTestId('loss-file-remove-carton.png').click();
+  await expect(page.getByTestId('loss-files-none')).toBeVisible();
+  await page.getByTestId('loss-files-close').click();
+  await expect(page.getByTestId('movement-files')).toHaveCount(0);
+
+  // Row 197: the product the address names combines with the list's own filters, each answered by the API.
+  await page.goto(`/stock/movements?productId=${fixture.productId}&reason=broken`);
+  await expect(movements.getByRole('row')).toHaveCount(2);
+  await expect(page.getByTestId('movement-reason')).toContainText('Cassée');
+  // The loss, and the delivery note's departure and its return when it was cancelled.
+  await page.goto(`/stock/movements?productId=${fixture.productId}&source=loss,delivery_note`);
+  await expect(movements.getByRole('row')).toHaveCount(4);
+
+  // And the stock list's: one product, nothing below zero, then something that cannot be (row 197).
+  const stock = page.getByTestId('stock-table');
+  await page.goto(`/stock?product=${fixture.productId}&negative=no`);
+  await expect(stock.getByRole('row')).toHaveCount(2);
+  await expect(quantity(row)).toHaveText('8');
+  await page.goto(`/stock?product=${fixture.productId}&negative=yes`);
+  await expect(page.getByTestId('list-no-match')).toBeVisible();
 });

@@ -177,6 +177,21 @@ module.exports = defineConfig([
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
     },
   },
+  // Playwright closes the page of a case whose time ran out before its `finally` goes on: the cleanup written there fails
+  // and leaves its record in the company every scenario shares.
+  {
+    files: ['e2e/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'TryStatement > BlockStatement.finalizer',
+          message:
+            'tidiedAfterEach() (e2e/tidy) undoes what a case did after it, on a page still open once its time ran out: a finally finds it closed.',
+        },
+      ],
+    },
+  },
   // A form translates the labels of its choices, and a name somebody gave may be a branch of the texts (« import »).
   {
     files: ['src/app/**/*-forms.ts', 'src/app/shared/custom-fields/custom-fields.ts'],

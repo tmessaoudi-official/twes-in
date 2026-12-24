@@ -4,6 +4,9 @@ import { wcagViolations } from './axe';
 import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue';
 import { runDigits } from './run';
 import { inACompany, signIn } from './session';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // « À surveiller » tells whoever receives what the shop buys that an order's goods are due: the person who sent it and
 // the one at the door are often two. The order is listed once its day has come, leads to its page, and the subject
@@ -24,35 +27,34 @@ test('an order whose goods are due is on « À surveiller » for whoever receive
   const products: string[] = [];
   let vendorId: string | null = null;
   let orderId: string | null = null;
-  try {
-    products.push(await aProduct(page, reference));
-    await stockKept(page, products[0], true);
-    vendorId = await aVendor(page, vendorNumber);
-    // Two days back in UTC is past in every company's own day.
-    const due = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
-    orderId = await aSentOrder(page, vendorId, products[0], due);
-
-    await page.goto('/watch/purchase_order.to_receive');
-    const row = page
-      .getByTestId('watch-table')
-      .getByRole('row')
-      .filter({ hasText: `Quincaillerie ${vendorNumber}` });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('[data-column="late_days"]')).not.toHaveText('');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await expect(page.getByTestId('watch-elsewhere')).toHaveAttribute(
-      'href',
-      '/purchases?status=sent,partly_received',
-    );
-    await row.getByRole('link').first().click();
-    await expect(page).toHaveURL(new RegExp(`/purchases/${orderId}$`));
-  } finally {
+  afterCase(async () => {
     if (orderId !== null) await cancelOrder(page, orderId);
     if (products.length > 0) await stockKept(page, products[0], false);
     await forget(page, products);
     if (vendorId !== null) await retireVendor(page, vendorId);
-  }
+  });
+  products.push(await aProduct(page, reference));
+  await stockKept(page, products[0], true);
+  vendorId = await aVendor(page, vendorNumber);
+  // Two days back in UTC is past in every company's own day.
+  const due = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  orderId = await aSentOrder(page, vendorId, products[0], due);
+
+  await page.goto('/watch/purchase_order.to_receive');
+  const row = page
+    .getByTestId('watch-table')
+    .getByRole('row')
+    .filter({ hasText: `Quincaillerie ${vendorNumber}` });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('[data-column="late_days"]')).not.toHaveText('');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await expect(page.getByTestId('watch-elsewhere')).toHaveAttribute(
+    'href',
+    '/purchases?status=sent,partly_received',
+  );
+  await row.getByRole('link').first().click();
+  await expect(page).toHaveURL(new RegExp(`/purchases/${orderId}$`));
 });
 
 /** A draft of ten of the product expected on that day, sent through the API as the order screen sends it; its id. */

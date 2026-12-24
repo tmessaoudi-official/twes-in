@@ -5,6 +5,9 @@ import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfHeldBack } from './step-up';
 import { toast } from './toast';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Row 59 through the real stack: the owner opens the import screen for customers, takes the empty file, previews a
 // file the rules refuse and reads why, then previews and imports a clean one. One database is shared by the whole
@@ -184,49 +187,44 @@ test('an upsert says what it changes before it changes anything', async ({ page 
   await page.getByTestId('import-store').click();
   await expect(toast(page)).toContainText('Créations : 1');
 
-  try {
-    await page.getByTestId('import-mode').getByText('mettre à jour').click();
-
-    // The same file again changes nothing, and says so.
-    await choose(
-      page,
-      'clients.csv',
-      `number,name,kind\n${number},Menuiserie Kairouan,individual\n`,
-    );
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-unchanged')).toContainText('1');
-    await expect(page.getByTestId('import-changes')).toHaveCount(0);
-
-    await choose(
-      page,
-      'clients.csv',
-      `number,name,kind\n${number},Menuiserie Kairouan et Fils,individual\n`,
-    );
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-changes')).toContainText('Menuiserie Kairouan');
-    await expect(page.getByTestId('import-changes')).toContainText('Menuiserie Kairouan et Fils');
-    await expect(page.getByTestId('import-changed-columns')).toContainText('name');
-
-    // Asked first: « Ne rien importer » leaves the record as it was.
-    await page.getByTestId('import-store').click();
-    await expect(page.getByTestId('confirm-kind')).toHaveAttribute('data-kind', 'corrigeable');
-    await expect(page.getByTestId('confirm-message')).toContainText('name (1)');
-    await page.getByTestId('confirm-keep').click();
-    // The dialog's closing animation keeps it in the page a moment: the next one would make two.
-    await expect(page.getByTestId('confirm-keep')).toHaveCount(0);
-    await expect(page.getByTestId('import-changes')).toBeVisible();
-
-    await page.getByTestId('import-store').click();
-    await page.getByTestId('confirm-run').click();
-    // This import's own toast: the first import's may still be on screen, and leaving now would drop the run.
-    await expect(toast(page)).toContainText('mises à jour : 1');
-
-    await page.goto('/customers');
-    await page.getByTestId('list-filter').fill(number);
-    await expect(page.getByTestId('customers-table')).toContainText('Menuiserie Kairouan et Fils');
-  } finally {
+  afterCase(async () => {
     await retire(page, number);
-  }
+  });
+  await page.getByTestId('import-mode').getByText('mettre à jour').click();
+
+  // The same file again changes nothing, and says so.
+  await choose(page, 'clients.csv', `number,name,kind\n${number},Menuiserie Kairouan,individual\n`);
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-unchanged')).toContainText('1');
+  await expect(page.getByTestId('import-changes')).toHaveCount(0);
+
+  await choose(
+    page,
+    'clients.csv',
+    `number,name,kind\n${number},Menuiserie Kairouan et Fils,individual\n`,
+  );
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-changes')).toContainText('Menuiserie Kairouan');
+  await expect(page.getByTestId('import-changes')).toContainText('Menuiserie Kairouan et Fils');
+  await expect(page.getByTestId('import-changed-columns')).toContainText('name');
+
+  // Asked first: « Ne rien importer » leaves the record as it was.
+  await page.getByTestId('import-store').click();
+  await expect(page.getByTestId('confirm-kind')).toHaveAttribute('data-kind', 'corrigeable');
+  await expect(page.getByTestId('confirm-message')).toContainText('name (1)');
+  await page.getByTestId('confirm-keep').click();
+  // The dialog's closing animation keeps it in the page a moment: the next one would make two.
+  await expect(page.getByTestId('confirm-keep')).toHaveCount(0);
+  await expect(page.getByTestId('import-changes')).toBeVisible();
+
+  await page.getByTestId('import-store').click();
+  await page.getByTestId('confirm-run').click();
+  // This import's own toast: the first import's may still be on screen, and leaving now would drop the run.
+  await expect(toast(page)).toContainText('mises à jour : 1');
+
+  await page.goto('/customers');
+  await page.getByTestId('list-filter').fill(number);
+  await expect(page.getByTestId('customers-table')).toContainText('Menuiserie Kairouan et Fils');
 });
 
 // docs/SPEC.md § 7, 2026-10-15 20:00, Round 1 Q12: a CSV is read in the encoding it was written in, which the report
@@ -285,20 +283,19 @@ test('an opening-stock file is previewed with the stock each row leaves', async 
   await page.goto('/');
   const id = await aProduct(page, `OUV-${RUN}`);
   await stockKept(page, id, true);
-  try {
-    await page.goto('/imports/opening-stock');
-    await expect(page.getByTestId('import-columns')).toContainText('stock_count');
-    await expect(page.getByTestId('import-switch-recount')).toBeVisible();
-
-    await choose(page, 'stock.csv', `reference,stock_count\nOUV-${RUN},12\n`);
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-created')).toContainText('1');
-    await expect(page.getByTestId('import-notes')).toContainText('0 → 12');
-    await expect(page.getByTestId('import-already-imported')).toHaveCount(0);
-    await expect(page.getByTestId('import-store')).toBeEnabled();
-  } finally {
+  afterCase(async () => {
     await forget(page, [id]);
-  }
+  });
+  await page.goto('/imports/opening-stock');
+  await expect(page.getByTestId('import-columns')).toContainText('stock_count');
+  await expect(page.getByTestId('import-switch-recount')).toBeVisible();
+
+  await choose(page, 'stock.csv', `reference,stock_count\nOUV-${RUN},12\n`);
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-created')).toContainText('1');
+  await expect(page.getByTestId('import-notes')).toContainText('0 → 12');
+  await expect(page.getByTestId('import-already-imported')).toHaveCount(0);
+  await expect(page.getByTestId('import-store')).toBeEnabled();
 });
 
 // Row 246: a product file may bring quantities, and « Ignorer les quantités » reads it for its prices alone.
@@ -308,25 +305,24 @@ test('a product file adds stock, or is read for its prices alone', async ({ page
   await page.goto('/');
   const id = await aProduct(page, `QTE-${RUN}`);
   await stockKept(page, id, true);
-  try {
-    await page.goto('/imports/products');
-    await expect(page.getByTestId('import-columns')).toContainText('stock_add');
-    await page.getByTestId('import-mode').getByText('mettre à jour').click();
-
-    await choose(page, 'produits.csv', `reference,name,stock_add\nQTE-${RUN},Vis QTE,3\n`);
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-updated')).toContainText('1');
-    await expect(page.getByTestId('import-notes')).toContainText('0 → 3');
-
-    // The checkbox's host spans the row: a click at its centre lands beside the label and ticks nothing.
-    await page.getByTestId('import-switch-ignore_quantities').locator('input').check();
-    await expect(page.getByTestId('import-store')).toBeDisabled();
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-updated')).toContainText('1');
-    await expect(page.getByTestId('import-notes')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, [id]);
-  }
+  });
+  await page.goto('/imports/products');
+  await expect(page.getByTestId('import-columns')).toContainText('stock_add');
+  await page.getByTestId('import-mode').getByText('mettre à jour').click();
+
+  await choose(page, 'produits.csv', `reference,name,stock_add\nQTE-${RUN},Vis QTE,3\n`);
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-updated')).toContainText('1');
+  await expect(page.getByTestId('import-notes')).toContainText('0 → 3');
+
+  // The checkbox's host spans the row: a click at its centre lands beside the label and ticks nothing.
+  await page.getByTestId('import-switch-ignore_quantities').locator('input').check();
+  await expect(page.getByTestId('import-store')).toBeDisabled();
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-updated')).toContainText('1');
+  await expect(page.getByTestId('import-notes')).toHaveCount(0);
 });
 
 // « Annuler cet import »: the customers a file created go to « Récemment supprimés », the import reads as undone in

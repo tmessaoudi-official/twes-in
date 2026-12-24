@@ -4,6 +4,9 @@ import { OPERATOR_PASSWORD, leaveWhenAsked, signIn as signInAsOperator } from '.
 import { proveIfHeldBack } from './step-up';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // « Essayer la démo » through the real bundle, nginx, FrankenPHP, PostgreSQL and the demo worker: a visitor with no
 // account takes a sandbox of their own, works in it, reads the mails it kept, is refused the accountant's files in one
@@ -96,20 +99,18 @@ test('the operators switch the demo off, and the sign-in page stops offering it,
   await signInAsOperator(page);
   await page.goto('/platform');
   const visitor = await (await browser.newContext()).newPage();
-  try {
-    await setSwitch(page, 'platform-demo-enabled', false);
-    const asked = visitor.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/auth/demo') && response.request().method() === 'GET',
-    );
-    await visitor.goto('/login');
-    expect(await (await asked).json()).toMatchObject({ enabled: false });
-    await expect(visitor.getByTestId('login-continue')).toBeVisible();
-    await expect(visitor.getByTestId('login-demo')).toHaveCount(0);
-  } finally {
-    // One database is shared by the whole suite, and the demo is on unless an operator says otherwise.
-    await setSwitch(page, 'platform-demo-enabled', true);
-  }
+  // One database is shared by the whole suite, and the demo is on unless an operator says otherwise.
+  const demoOnAgain = afterCase(() => setSwitch(page, 'platform-demo-enabled', true));
+  await setSwitch(page, 'platform-demo-enabled', false);
+  const asked = visitor.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/demo') && response.request().method() === 'GET',
+  );
+  await visitor.goto('/login');
+  expect(await (await asked).json()).toMatchObject({ enabled: false });
+  await expect(visitor.getByTestId('login-continue')).toBeVisible();
+  await expect(visitor.getByTestId('login-demo')).toHaveCount(0);
+  await demoOnAgain();
   await visitor.goto('/login');
   await expect(visitor.getByTestId('login-demo-TN')).toBeVisible();
   await visitor.context().close();

@@ -2,6 +2,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { sendProving } from './step-up';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // What becomes of a phone outside the ranges its country hands out is the platform's to say, and every open screen
 // follows it at once (hunt-r32 freshness F1): a member's customer form, open since before the operator chose « Garder »,
@@ -18,28 +21,27 @@ test('a number refused on an open form is taken once the operator keeps such num
   const member = await (await browser.newContext()).newPage();
   await signIn(operator);
   const before = await policyOf(operator);
-  try {
-    await writePolicy(operator, 'refuse');
-    await signIn(member);
-    await inACompany(member, CSRF);
-    await member.goto('/customers/new');
-    // A Tunisian number of the right length that no Tunisian range hands out.
-    await member.getByTestId('field-phone').fill('80 123 456');
-    await member.getByTestId('field-phone').press('Tab');
-    await expect(member.getByTestId('field-error-phone')).toBeVisible();
-    // A marker a reload would erase: the verdict must change in this very document.
-    await member.evaluate(() => ((window as unknown as { liveMarker: boolean }).liveMarker = true));
-
-    await writePolicy(operator, 'keep');
-
-    await expect(member.getByTestId('field-error-phone')).toHaveCount(0, { timeout: 10_000 });
-    expect(
-      await member.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
-    ).toBe(true);
-    await expect(member.getByTestId('field-phone')).toHaveValue('80 123 456');
-  } finally {
+  afterCase(async () => {
     await writePolicy(operator, before);
-  }
+  });
+  await writePolicy(operator, 'refuse');
+  await signIn(member);
+  await inACompany(member, CSRF);
+  await member.goto('/customers/new');
+  // A Tunisian number of the right length that no Tunisian range hands out.
+  await member.getByTestId('field-phone').fill('80 123 456');
+  await member.getByTestId('field-phone').press('Tab');
+  await expect(member.getByTestId('field-error-phone')).toBeVisible();
+  // A marker a reload would erase: the verdict must change in this very document.
+  await member.evaluate(() => ((window as unknown as { liveMarker: boolean }).liveMarker = true));
+
+  await writePolicy(operator, 'keep');
+
+  await expect(member.getByTestId('field-error-phone')).toHaveCount(0, { timeout: 10_000 });
+  expect(
+    await member.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
+  ).toBe(true);
+  await expect(member.getByTestId('field-phone')).toHaveValue('80 123 456');
 });
 
 async function policyOf(page: Page): Promise<string> {

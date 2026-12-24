@@ -5,6 +5,9 @@ import { aCustomer, aProduct, forget, retireCustomer, stockKept } from './catalo
 import { listAnswered } from './rows';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Decisions Log 2026-10-28 00:13: « À surveiller › Sous zéro » holds every product a sale took below zero at a place,
 // reorder point or not, with « Compter » beside it opening the count there; a count takes it off.
@@ -114,57 +117,56 @@ test('a sale without stock puts the product « Sous zéro », and counting it th
   const ids: string[] = [];
   let customer: string | null = null;
   let place: string | null = null;
-  try {
-    ids.push(await aProduct(page, reference));
-    await stockKept(page, ids[0], true);
-    customer = await aCustomer(page, `CLI-Z${run}`);
-    place = await soldWithoutStock(page, ids[0], customer);
-
-    await page.goto('/watch');
-    const card = page.getByTestId('watch-subject-stock.below_zero');
-    await expect(card).toBeVisible();
-    await card.click();
-    await expect(page).toHaveURL(/\/watch\/stock\.below_zero/);
-    await page.goto('/watch/stock.below_zero?size=100');
-
-    const row = page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference });
-    await expect(row).toHaveCount(1);
-    // The quantity in what the product is counted in.
-    await expect(row.locator('[data-column="onHand"]')).toHaveText(new RegExp(`^-${SOLD} \\S+$`));
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // The movements say the same sale under « Sorties sans stock », until a count there follows it, linked from here.
-    await expect(page.getByTestId('watch-elsewhere-1')).toHaveAttribute(
-      'href',
-      '/stock/movements?withoutStock=yes',
-    );
-    const sold = (): ReturnType<Page['getByRole']> =>
-      page.getByTestId('stock-movements-table').getByRole('row').filter({ hasText: reference });
-    await page.goto(`/stock/movements?productId=${ids[0]}&withoutStock=yes`);
-    await expect(sold()).toHaveCount(1);
-
-    // « Compter » opens count mode at that place, the product's line waiting for what is there.
-    await page.goto('/watch/stock.below_zero?size=100');
-    await row.locator('[data-testid^="row-action-count-"]').click();
-    await expect(page).toHaveURL(new RegExp(`/stock/locations/${place}\\?product=${ids[0]}`));
-    await expect(page.getByTestId('stock-count-0')).toContainText(reference);
-    await page.getByTestId('stock-count-0-counted').fill('0');
-    await page.getByTestId('stock-count-record').click();
-    await expect(page.getByTestId('stock-count-empty')).toBeVisible();
-
-    await page.goto('/watch/stock.below_zero?size=100');
-    await expect(page.getByTestId('watch-table')).toBeVisible();
-    await listAnswered(page);
-    await expect(
-      page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference }),
-    ).toHaveCount(0);
-    // A list with a filter named that finds nothing says so of the filter, not that there are no movements at all.
-    await page.goto(`/stock/movements?productId=${ids[0]}&withoutStock=yes`);
-    await expect(page.getByTestId('list-no-match')).toBeVisible();
-    await expect(sold()).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     if (ids[0] !== undefined && place !== null) await countedAt(page, ids[0], place, '0');
     await forget(page, ids);
     if (customer !== null) await retireCustomer(page, customer);
-  }
+  });
+  ids.push(await aProduct(page, reference));
+  await stockKept(page, ids[0], true);
+  customer = await aCustomer(page, `CLI-Z${run}`);
+  place = await soldWithoutStock(page, ids[0], customer);
+
+  await page.goto('/watch');
+  const card = page.getByTestId('watch-subject-stock.below_zero');
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page).toHaveURL(/\/watch\/stock\.below_zero/);
+  await page.goto('/watch/stock.below_zero?size=100');
+
+  const row = page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference });
+  await expect(row).toHaveCount(1);
+  // The quantity in what the product is counted in.
+  await expect(row.locator('[data-column="onHand"]')).toHaveText(new RegExp(`^-${SOLD} \\S+$`));
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // The movements say the same sale under « Sorties sans stock », until a count there follows it, linked from here.
+  await expect(page.getByTestId('watch-elsewhere-1')).toHaveAttribute(
+    'href',
+    '/stock/movements?withoutStock=yes',
+  );
+  const sold = (): ReturnType<Page['getByRole']> =>
+    page.getByTestId('stock-movements-table').getByRole('row').filter({ hasText: reference });
+  await page.goto(`/stock/movements?productId=${ids[0]}&withoutStock=yes`);
+  await expect(sold()).toHaveCount(1);
+
+  // « Compter » opens count mode at that place, the product's line waiting for what is there.
+  await page.goto('/watch/stock.below_zero?size=100');
+  await row.locator('[data-testid^="row-action-count-"]').click();
+  await expect(page).toHaveURL(new RegExp(`/stock/locations/${place}\\?product=${ids[0]}`));
+  await expect(page.getByTestId('stock-count-0')).toContainText(reference);
+  await page.getByTestId('stock-count-0-counted').fill('0');
+  await page.getByTestId('stock-count-record').click();
+  await expect(page.getByTestId('stock-count-empty')).toBeVisible();
+
+  await page.goto('/watch/stock.below_zero?size=100');
+  await expect(page.getByTestId('watch-table')).toBeVisible();
+  await listAnswered(page);
+  await expect(
+    page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference }),
+  ).toHaveCount(0);
+  // A list with a filter named that finds nothing says so of the filter, not that there are no movements at all.
+  await page.goto(`/stock/movements?productId=${ids[0]}&withoutStock=yes`);
+  await expect(page.getByTestId('list-no-match')).toBeVisible();
+  await expect(sold()).toHaveCount(0);
 });

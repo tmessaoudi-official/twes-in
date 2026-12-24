@@ -524,7 +524,7 @@ scope the gate gives it, and a toolchain with nothing to check is not started (`
 
 ```sh
 make check            # php-cs-fixer, PHPStan (the whole tree, from its cache), and PHPUnit on the test files named;
-                      # prettier, eslint on web/src, and ng test on the specs named or beside a changed source
+                      # prettier, eslint on web/src and the browser tests, and ng test on the specs named or beside a changed source
 make check FIX=1      # the same, php-cs-fixer, prettier and eslint rewriting what they can
 ```
 

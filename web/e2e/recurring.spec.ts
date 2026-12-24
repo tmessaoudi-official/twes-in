@@ -4,6 +4,9 @@ import { wcagViolations } from './axe';
 import { runRowAction } from './rows';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Row 86 through the real stack: an invoice is made recurring from its « ⋮ », the toast leads to « Récurrentes », a tab
 // of Factures, which lists it; it is revised, paused there and deleted. The database is shared by the whole suite: the draft and
@@ -132,42 +135,41 @@ test('an invoice made recurring is listed under « Récurrentes », revised, pau
   await inACompany(page, CSRF);
   const number = `REC-${Date.now()}`;
   const made = await aDraftInvoice(page, number);
-  try {
-    await page.goto(`/invoices/${made.invoice}`);
-    await page.getByTestId('document-more').click();
-    await page.getByTestId('document-menu-make-recurring').click();
-    await expect(page.getByTestId('make-recurring-title')).toBeVisible();
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('make-recurring-confirm').click();
-
-    await expect(toast(page)).toContainText('récurrente');
-    await toast(page).getByTestId('toast-action').click();
-    await expect(page).toHaveURL(/\/invoices\/recurring$/);
-    await expect(page.getByTestId('recurring-tab')).toBeVisible();
-
-    const row = page
-      .getByTestId('recurring-table')
-      .locator('[data-testid^="recurring-"]', { hasText: `Client ${number}` });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('[data-column="schedule"]')).toContainText('Chaque mois');
-    await expect(row.locator('[data-column="state"]')).toContainText('Active');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await runRowAction(page, row, 'revise');
-    await page.getByTestId('field-every').fill('3');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('make-recurring-confirm').click();
-    await expect(row.locator('[data-column="schedule"]')).toContainText('Tous les 3 mois');
-
-    await runRowAction(page, row, 'pause');
-    await expect(row.locator('[data-column="state"]')).toContainText('En pause');
-
-    // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
-    await runRowAction(page, row, 'delete');
-    await expect(page.getByTestId('confirm-run')).toHaveCount(0);
-    await expect(toast(page)).toContainText('est supprimé');
-    await expect(row).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await tidy(page, made);
-  }
+  });
+  await page.goto(`/invoices/${made.invoice}`);
+  await page.getByTestId('document-more').click();
+  await page.getByTestId('document-menu-make-recurring').click();
+  await expect(page.getByTestId('make-recurring-title')).toBeVisible();
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('make-recurring-confirm').click();
+
+  await expect(toast(page)).toContainText('récurrente');
+  await toast(page).getByTestId('toast-action').click();
+  await expect(page).toHaveURL(/\/invoices\/recurring$/);
+  await expect(page.getByTestId('recurring-tab')).toBeVisible();
+
+  const row = page
+    .getByTestId('recurring-table')
+    .locator('[data-testid^="recurring-"]', { hasText: `Client ${number}` });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('[data-column="schedule"]')).toContainText('Chaque mois');
+  await expect(row.locator('[data-column="state"]')).toContainText('Active');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await runRowAction(page, row, 'revise');
+  await page.getByTestId('field-every').fill('3');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('make-recurring-confirm').click();
+  await expect(row.locator('[data-column="schedule"]')).toContainText('Tous les 3 mois');
+
+  await runRowAction(page, row, 'pause');
+  await expect(row.locator('[data-column="state"]')).toContainText('En pause');
+
+  // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
+  await runRowAction(page, row, 'delete');
+  await expect(page.getByTestId('confirm-run')).toHaveCount(0);
+  await expect(toast(page)).toContainText('est supprimé');
+  await expect(row).toHaveCount(0);
 });

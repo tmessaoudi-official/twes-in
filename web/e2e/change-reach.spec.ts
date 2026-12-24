@@ -6,13 +6,19 @@ import { runDigits } from './run';
 import { choose } from './select';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // FC#32 through the real stack: a customer's regime change reaching a draft still to be issued says so before the save,
 // with the dialog's own texts part (opened by the service, never by the route), and never chooses for the person:
 // keeping the form saves nothing, saving saves. The customer and the draft are the run's own, tidied afterwards.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
-type Made = { customer: string; invoice: string };
+interface Made {
+  customer: string;
+  invoice: string;
+}
 
 /** A standard-regime customer and one draft invoice whose line carries the 19 % VAT, through the API. */
 async function aCustomerWithATaxedDraft(page: Page, number: string): Promise<Made> {
@@ -86,14 +92,15 @@ async function tidy(page: Page, made: Made): Promise<void> {
         headers,
         body: 'null',
       });
-      // The write shape has no id: a body naming one is refused.
-      const { id: _, ...fields } = (await (
-        await fetch(`${base}/customers/${ids.customer}`)
-      ).json()) as Record<string, unknown>;
+      // The write shape has no id: a body naming one is refused, and JSON leaves out what is undefined.
+      const fields = (await (await fetch(`${base}/customers/${ids.customer}`)).json()) as Record<
+        string,
+        unknown
+      >;
       const retired = await fetch(`${base}/customers/${ids.customer}`, {
         method: 'PUT',
         headers,
-        body: JSON.stringify({ ...fields, isActive: false }),
+        body: JSON.stringify({ ...fields, id: undefined, isActive: false }),
       });
       return [cancelled.status, retired.status];
     },
@@ -108,38 +115,37 @@ test('a customer moved to a regime refusing what their draft carries is told fir
   await signIn(page);
   await inACompany(page, CSRF);
   const made = await aCustomerWithATaxedDraft(page, `REACH-${runDigits()}`);
-  try {
-    await page.goto(`/customers/${made.customer}`);
-    await choose(page, 'field-taxRegime', /exon/i);
-    await page.getByTestId('record-save').click();
-
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('Changer le régime fiscal du client');
-    await expect(page.getByTestId('change-reach-uses')).toContainText('1 brouillon de facture');
-    await expect(page.getByTestId('change-reach-kind')).toContainText('Corrigeable');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.screenshot({
-      path: test.info().outputPath('change-reach-customer-regime.png'),
-      animations: 'disabled',
-    });
-
-    // Keeping the form is the first answer: nothing is saved, and what was typed stays to save later.
-    await page.getByTestId('change-reach-keep').click();
-    await expect(dialog).toHaveCount(0);
-    expect(await regimeOf(page, made.customer)).toBe('standard');
-
-    await page.getByTestId('record-save').click();
-    await expect(page.getByTestId('change-reach-uses')).toContainText('1 brouillon de facture');
-    const saved = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' &&
-        new URL(response.url()).pathname.endsWith(`/customers/${made.customer}`),
-    );
-    await page.getByTestId('change-reach-save').click();
-    expect((await saved).ok()).toBe(true);
-    await expect(toast(page)).toContainText('Le client a été enregistré.');
-    expect(await regimeOf(page, made.customer)).toBe('exempt');
-  } finally {
+  afterCase(async () => {
     await tidy(page, made);
-  }
+  });
+  await page.goto(`/customers/${made.customer}`);
+  await choose(page, 'field-taxRegime', /exon/i);
+  await page.getByTestId('record-save').click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Changer le régime fiscal du client');
+  await expect(page.getByTestId('change-reach-uses')).toContainText('1 brouillon de facture');
+  await expect(page.getByTestId('change-reach-kind')).toContainText('Corrigeable');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.screenshot({
+    path: test.info().outputPath('change-reach-customer-regime.png'),
+    animations: 'disabled',
+  });
+
+  // Keeping the form is the first answer: nothing is saved, and what was typed stays to save later.
+  await page.getByTestId('change-reach-keep').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await regimeOf(page, made.customer)).toBe('standard');
+
+  await page.getByTestId('record-save').click();
+  await expect(page.getByTestId('change-reach-uses')).toContainText('1 brouillon de facture');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      new URL(response.url()).pathname.endsWith(`/customers/${made.customer}`),
+  );
+  await page.getByTestId('change-reach-save').click();
+  expect((await saved).ok()).toBe(true);
+  await expect(toast(page)).toContainText('Le client a été enregistré.');
+  expect(await regimeOf(page, made.customer)).toBe('exempt');
 });

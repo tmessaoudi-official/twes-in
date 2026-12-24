@@ -5,6 +5,9 @@ import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue'
 import { runDigits } from './run';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // « Reçu par » on a goods receipt through the real stack: the person receiving names who of the shop took the goods in
 // (a member offered by name, the person recording first, or a name typed), the order shows it on its receipt, it is put
@@ -25,64 +28,63 @@ test('a receipt names who received the goods, shows it, puts it right and is fou
   await inACompany(page, CSRF);
   const products: string[] = [];
   let vendorId: string | null = null;
-  try {
-    products.push(await aProduct(page, reference));
-    await stockKept(page, products[0], true);
-    vendorId = await aVendor(page, vendorNumber);
-    const orderId = await aSentOrder(page, vendorId, products[0]);
-    await page.goto(`/purchases/${orderId}`);
-
-    // The first part is received by a member: the field opens empty, offers the members with the person recording
-    // first, and copies the one picked.
-    await page.getByTestId('document-action-receive').click();
-    await expect(page.getByTestId('receive-day')).toBeFocused();
-    await page.getByTestId('receive-row-0-quantity').fill('4');
-    const name = page.getByTestId('receive-receiver-name');
-    await expect(name).toHaveValue('');
-    await name.click();
-    const offered = page.getByTestId('receive-receiver-contact');
-    await expect(offered.first()).toBeVisible();
-    await expect(offered.first()).not.toBeEmpty();
-    const member = (await offered.first().innerText()).trim();
-    await offered.first().click();
-    await expect(name).toHaveValue(member);
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('receive-confirm').click();
-    await expect(toast(page)).toContainText('le reste est toujours attendu');
-    const receipts = page.getByTestId('purchase-order-receipts');
-    await expect(receipts).toContainText(`Reçu par ${member}`);
-
-    // The rest is received by someone who is no member: a name typed.
-    await page.getByTestId('document-action-receive').click();
-    await expect(page.getByTestId('receive-day')).toBeFocused();
-    await page.getByTestId('receive-receiver-name').fill(typed);
-    await page.getByTestId('receive-confirm').click();
-    await expect(toast(page)).toContainText('toute la commande est reçue');
-    await expect(receipts).toContainText(`Reçu par ${typed}`);
-
-    // Put right: the newest receipt is listed first.
-    await receipts.locator('[data-testid$="-correct-receiver"]').first().click();
-    await expect(page.getByTestId('receiver-dialog-name')).toHaveValue(typed);
-    await page.getByTestId('receiver-dialog-name').fill(corrected);
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('receiver-dialog-save').click();
-    await expect(toast(page)).toContainText('Qui a reçu la marchandise est corrigé.');
-    await expect(receipts).toContainText(`Reçu par ${corrected}`);
-    await expect(receipts).not.toContainText(typed);
-
-    // The list finds the order by who received, and says it.
-    await page.goto(`/purchases?q=${encodeURIComponent(corrected)}`);
-    const listed = page.locator(`[data-testid="purchase-order-${orderId}"]`);
-    await expect(listed).toHaveCount(1);
-    // Every order the search keeps, in either layout; the « Nouvelle commande » link shares the prefix.
-    await expect(
-      page.locator('[data-testid^="purchase-order-"]:not([data-testid="purchase-order-add"])'),
-    ).toHaveCount(1);
-  } finally {
+  afterCase(async () => {
     if (products.length > 0) await stockKept(page, products[0], false);
     await forget(page, products);
     if (vendorId !== null) await retireVendor(page, vendorId);
-  }
+  });
+  products.push(await aProduct(page, reference));
+  await stockKept(page, products[0], true);
+  vendorId = await aVendor(page, vendorNumber);
+  const orderId = await aSentOrder(page, vendorId, products[0]);
+  await page.goto(`/purchases/${orderId}`);
+
+  // The first part is received by a member: the field opens empty, offers the members with the person recording
+  // first, and copies the one picked.
+  await page.getByTestId('document-action-receive').click();
+  await expect(page.getByTestId('receive-day')).toBeFocused();
+  await page.getByTestId('receive-row-0-quantity').fill('4');
+  const name = page.getByTestId('receive-receiver-name');
+  await expect(name).toHaveValue('');
+  await name.click();
+  const offered = page.getByTestId('receive-receiver-contact');
+  await expect(offered.first()).toBeVisible();
+  await expect(offered.first()).not.toBeEmpty();
+  const member = (await offered.first().innerText()).trim();
+  await offered.first().click();
+  await expect(name).toHaveValue(member);
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('receive-confirm').click();
+  await expect(toast(page)).toContainText('le reste est toujours attendu');
+  const receipts = page.getByTestId('purchase-order-receipts');
+  await expect(receipts).toContainText(`Reçu par ${member}`);
+
+  // The rest is received by someone who is no member: a name typed.
+  await page.getByTestId('document-action-receive').click();
+  await expect(page.getByTestId('receive-day')).toBeFocused();
+  await page.getByTestId('receive-receiver-name').fill(typed);
+  await page.getByTestId('receive-confirm').click();
+  await expect(toast(page)).toContainText('toute la commande est reçue');
+  await expect(receipts).toContainText(`Reçu par ${typed}`);
+
+  // Put right: the newest receipt is listed first.
+  await receipts.locator('[data-testid$="-correct-receiver"]').first().click();
+  await expect(page.getByTestId('receiver-dialog-name')).toHaveValue(typed);
+  await page.getByTestId('receiver-dialog-name').fill(corrected);
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('receiver-dialog-save').click();
+  await expect(toast(page)).toContainText('Qui a reçu la marchandise est corrigé.');
+  await expect(receipts).toContainText(`Reçu par ${corrected}`);
+  await expect(receipts).not.toContainText(typed);
+
+  // The list finds the order by who received, and says it.
+  await page.goto(`/purchases?q=${encodeURIComponent(corrected)}`);
+  const listed = page.locator(`[data-testid="purchase-order-${orderId}"]`);
+  await expect(listed).toHaveCount(1);
+  // Every order the search keeps, in either layout; the « Nouvelle commande » link shares the prefix.
+  await expect(
+    page.locator('[data-testid^="purchase-order-"]:not([data-testid="purchase-order-add"])'),
+  ).toHaveCount(1);
 });
 
 /** A draft of ten of the product, sent through the API as the order screen sends it; its id. */

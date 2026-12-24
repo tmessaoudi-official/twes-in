@@ -183,12 +183,12 @@ export async function retireVendor(page: Page, id: string): Promise<void> {
     async ([csrf, vendorId]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
       const address = `/api/companies/${me.company.id}/vendors/${vendorId}`;
-      // The write shape has no id: a body naming one is refused.
-      const { id: _, ...fields } = (await (await fetch(address)).json()) as Record<string, unknown>;
+      // The write shape has no id: a body naming one is refused, and JSON leaves out what is undefined.
+      const fields = (await (await fetch(address)).json()) as Record<string, unknown>;
       const revised = await fetch(address, {
         method: 'PUT',
         headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({ ...fields, isActive: false }),
+        body: JSON.stringify({ ...fields, id: undefined, isActive: false }),
       });
       if (!revised.ok) throw new Error(`retiring ${vendorId} answered ${revised.status}`);
     },
@@ -205,12 +205,12 @@ export async function retireCustomer(page: Page, id: string): Promise<void> {
     async ([csrf, customerId]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
       const address = `/api/companies/${me.company.id}/customers/${customerId}`;
-      // The write shape has no id: a body naming one is refused.
-      const { id: _, ...fields } = (await (await fetch(address)).json()) as Record<string, unknown>;
+      // The write shape has no id: a body naming one is refused, and JSON leaves out what is undefined.
+      const fields = (await (await fetch(address)).json()) as Record<string, unknown>;
       const revised = await fetch(address, {
         method: 'PUT',
         headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({ ...fields, isActive: false }),
+        body: JSON.stringify({ ...fields, id: undefined, isActive: false }),
       });
       if (!revised.ok) throw new Error(`retiring ${customerId} answered ${revised.status}`);
     },
@@ -235,15 +235,14 @@ export async function forget(page: Page, ids: string[]): Promise<void> {
           body: JSON.stringify({ barcodes: [], version }),
         });
         if (!cleared.ok) throw new Error(`clearing the codes of ${id} answered ${cleared.status}`);
-        const {
-          id: _,
-          barcodes: __,
-          ...fields
-        } = (await (await fetch(`${base}/products/${id}`)).json()) as Record<string, unknown>;
+        const fields = (await (await fetch(`${base}/products/${id}`)).json()) as Record<
+          string,
+          unknown
+        >;
         const retired = await fetch(`${base}/products/${id}`, {
           method: 'PUT',
           headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({ ...fields, isActive: false }),
+          body: JSON.stringify({ ...fields, id: undefined, barcodes: undefined, isActive: false }),
         });
         if (!retired.ok) throw new Error(`retiring ${id} answered ${retired.status}`);
       }

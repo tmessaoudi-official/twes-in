@@ -3,6 +3,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // Invoice design slice 1 through the real stack (docs/SPEC.md § 8 row 217): the owner opens « Modèles de documents »,
 // sees the company's latest invoice as Gotenberg renders it, tries another layout and another room for the logo, which
@@ -151,14 +154,15 @@ async function tidy(page: Page, made: { customer: string; invoice: string }): Pr
         headers: { 'content-type': 'application/json', 'csrf-token': csrf },
         body: 'null',
       });
-      // The write shape has no id: a body naming one is refused.
-      const { id: _, ...fields } = (await (
-        await fetch(`${base}/customers/${ids.customer}`)
-      ).json()) as Record<string, unknown>;
+      // The write shape has no id: a body naming one is refused, and JSON leaves out what is undefined.
+      const fields = (await (await fetch(`${base}/customers/${ids.customer}`)).json()) as Record<
+        string,
+        unknown
+      >;
       const retired = await fetch(`${base}/customers/${ids.customer}`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({ ...fields, isActive: false }),
+        body: JSON.stringify({ ...fields, id: undefined, isActive: false }),
       });
       return [cancelled.status, retired.status];
     },
@@ -172,50 +176,49 @@ test('the owner tries a layout on the latest invoice and saves it', async ({ pag
   await inACompany(page, CSRF);
   const held = await heldDesign(page);
   const made = await aDraftInvoice(page, `DSG-${Date.now()}`);
-  try {
-    await page.goto('/company/documents');
-    const picture = page.getByTestId('documents-preview-image');
-    await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/, { timeout: 15_000 });
-    const before = await picture.getAttribute('src');
-
-    // Chosen with the keyboard as well as the pointer: a radio group moves with its arrows.
-    await page.getByTestId('documents-layout-modern').locator('input').check();
-    await expect(page.getByTestId('record-save')).toBeEnabled();
-    await expect(picture).not.toHaveAttribute('src', before ?? '', { timeout: 15_000 });
-    await expect(picture).not.toHaveAttribute('aria-busy', 'true');
-    expect(await wcagViolations(page)).toEqual([]);
-
-    // The logo's room, freed from its proportions: each size is typed on its own, and the preview is asked with both.
-    // The shared company may have no logo, so the picture itself may not change.
-    await page.getByTestId('documents-logo-lock').click();
-    await expect(page.getByTestId('documents-logo-lock')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('documents-logo-stretched')).toBeVisible();
-    const tried = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        url.pathname.endsWith('/invoice-design-preview') &&
-        url.searchParams.get('logoWidth') === '60' &&
-        url.searchParams.get('logoHeight') === '25' &&
-        url.searchParams.get('logoProportions') === 'free'
-      );
-    });
-    await page.getByTestId('documents-logo-width').fill('60');
-    await page.getByTestId('documents-logo-height').fill('25');
-    await expect(page.getByTestId('documents-logo-width')).toHaveValue('60');
-    expect((await tried).status()).toBe(200);
-    await expect(picture).not.toHaveAttribute('aria-busy', 'true');
-
-    await page.getByTestId('record-save').click();
-    await expect(toast(page)).toContainText('Présentation des documents enregistrée.');
-    await expect(page.getByTestId('record-save')).toBeDisabled();
-
-    await page.reload();
-    await expect(page.getByTestId('documents-layout-modern').locator('input')).toBeChecked();
-    await expect(page.getByTestId('documents-logo-width')).toHaveValue('60');
-    await expect(page.getByTestId('documents-logo-height')).toHaveValue('25');
-    await expect(page.getByTestId('documents-logo-lock')).toHaveAttribute('aria-pressed', 'false');
-  } finally {
+  afterCase(async () => {
     await restoreDesign(page, held);
     await tidy(page, made);
-  }
+  });
+  await page.goto('/company/documents');
+  const picture = page.getByTestId('documents-preview-image');
+  await expect(picture).toHaveAttribute('src', /^data:image\/png;base64,/, { timeout: 15_000 });
+  const before = await picture.getAttribute('src');
+
+  // Chosen with the keyboard as well as the pointer: a radio group moves with its arrows.
+  await page.getByTestId('documents-layout-modern').locator('input').check();
+  await expect(page.getByTestId('record-save')).toBeEnabled();
+  await expect(picture).not.toHaveAttribute('src', before ?? '', { timeout: 15_000 });
+  await expect(picture).not.toHaveAttribute('aria-busy', 'true');
+  expect(await wcagViolations(page)).toEqual([]);
+
+  // The logo's room, freed from its proportions: each size is typed on its own, and the preview is asked with both.
+  // The shared company may have no logo, so the picture itself may not change.
+  await page.getByTestId('documents-logo-lock').click();
+  await expect(page.getByTestId('documents-logo-lock')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('documents-logo-stretched')).toBeVisible();
+  const tried = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith('/invoice-design-preview') &&
+      url.searchParams.get('logoWidth') === '60' &&
+      url.searchParams.get('logoHeight') === '25' &&
+      url.searchParams.get('logoProportions') === 'free'
+    );
+  });
+  await page.getByTestId('documents-logo-width').fill('60');
+  await page.getByTestId('documents-logo-height').fill('25');
+  await expect(page.getByTestId('documents-logo-width')).toHaveValue('60');
+  expect((await tried).status()).toBe(200);
+  await expect(picture).not.toHaveAttribute('aria-busy', 'true');
+
+  await page.getByTestId('record-save').click();
+  await expect(toast(page)).toContainText('Présentation des documents enregistrée.');
+  await expect(page.getByTestId('record-save')).toBeDisabled();
+
+  await page.reload();
+  await expect(page.getByTestId('documents-layout-modern').locator('input')).toBeChecked();
+  await expect(page.getByTestId('documents-logo-width')).toHaveValue('60');
+  await expect(page.getByTestId('documents-logo-height')).toHaveValue('25');
+  await expect(page.getByTestId('documents-logo-lock')).toHaveAttribute('aria-pressed', 'false');
 });

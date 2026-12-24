@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 import { aProduct, forget } from './catalogue';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { answerStepUp, proveByApi } from './step-up';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // The customer screen stands at one establishment and says that establishment's stock (docs/SPEC.md row 207). An
 // establishment can never be removed and the suite shares one database, so the second one is answered by the route
@@ -54,55 +57,7 @@ test(
       });
     });
 
-    try {
-      await page.goto('/customer-screen');
-      await expect(page.getByTestId('customer-screen-places')).toBeVisible();
-      // The window faces customers: it names the company, under the lock (audit 2026-10-06, V-33).
-      await expect(page.getByTestId('company-brand-name')).not.toBeEmpty();
-      await expect(page.getByTestId('customer-screen-form')).toBeHidden();
-      await page.screenshot({ path: test.info().outputPath('customer-screen-places.png') });
-      await page.getByTestId(`customer-screen-place-${real.code}`).click();
-      await expect(page.getByTestId('customer-screen-place')).toContainText(real.name);
-      await expect(page.getByTestId('customer-screen-words')).toBeFocused();
-
-      const asked = page.waitForRequest((request) =>
-        request.url().includes('/customer-screen/availability'),
-      );
-      await page.getByTestId('customer-screen-words').fill(reference);
-      await page.getByTestId('customer-screen-words').press('Enter');
-      expect(new URL((await asked).url()).searchParams.get('establishmentId')).toBe(real.id);
-      await expect(page.getByTestId('customer-screen-name')).toContainText(reference);
-      await page.screenshot({ path: test.info().outputPath('customer-screen-found.png') });
-
-      // The device remembers where it stands: opened again, it asks nothing.
-      await page.reload();
-      await expect(page.getByTestId('customer-screen-place')).toContainText(real.name);
-      await expect(page.getByTestId('customer-screen-places')).toBeHidden();
-      await page.getByTestId('customer-screen-place-change').click();
-      await expect(page.getByTestId('customer-screen-places')).toBeVisible();
-      await page.getByTestId(`customer-screen-place-${real.code}`).click();
-
-      // The API holds the whole sign-in, not this tab: another tab lands on the screen, and a typed call is refused.
-      const other = await page.context().newPage();
-      await other.goto('/customers');
-      await expect(other).toHaveURL(/\/customer-screen$/);
-      await other.close();
-      const refused = await page.evaluate(async () => {
-        const me = (await (await fetch('/api/auth/me')).json()) as {
-          company: { id: string };
-          customerScreenCompanyId: string | null;
-        };
-        const answer = await fetch(`/api/companies/${me.company.id}/customers`);
-        return { held: me.customerScreenCompanyId, status: answer.status };
-      });
-      expect(refused).toEqual({ held: expect.any(String), status: 403 });
-
-      // Leaving it takes the password again.
-      await page.getByTestId('customer-screen-leave').click();
-      await expect(page.getByTestId('step-up-title')).toBeVisible();
-      await answerStepUp(page, OPERATOR_PASSWORD);
-      await expect(page).toHaveURL(/\/$/);
-    } finally {
+    afterCase(async () => {
       // The operator's session is shared by every scenario after this one: a failure above must not leave it held.
       const held = await page.evaluate(
         async () =>
@@ -124,6 +79,53 @@ test(
       }
       await page.unroute('**/api/companies/*/establishments');
       await forget(page, [product]);
-    }
+    });
+    await page.goto('/customer-screen');
+    await expect(page.getByTestId('customer-screen-places')).toBeVisible();
+    // The window faces customers: it names the company, under the lock (audit 2026-10-06, V-33).
+    await expect(page.getByTestId('company-brand-name')).not.toBeEmpty();
+    await expect(page.getByTestId('customer-screen-form')).toBeHidden();
+    await page.screenshot({ path: test.info().outputPath('customer-screen-places.png') });
+    await page.getByTestId(`customer-screen-place-${real.code}`).click();
+    await expect(page.getByTestId('customer-screen-place')).toContainText(real.name);
+    await expect(page.getByTestId('customer-screen-words')).toBeFocused();
+
+    const asked = page.waitForRequest((request) =>
+      request.url().includes('/customer-screen/availability'),
+    );
+    await page.getByTestId('customer-screen-words').fill(reference);
+    await page.getByTestId('customer-screen-words').press('Enter');
+    expect(new URL((await asked).url()).searchParams.get('establishmentId')).toBe(real.id);
+    await expect(page.getByTestId('customer-screen-name')).toContainText(reference);
+    await page.screenshot({ path: test.info().outputPath('customer-screen-found.png') });
+
+    // The device remembers where it stands: opened again, it asks nothing.
+    await page.reload();
+    await expect(page.getByTestId('customer-screen-place')).toContainText(real.name);
+    await expect(page.getByTestId('customer-screen-places')).toBeHidden();
+    await page.getByTestId('customer-screen-place-change').click();
+    await expect(page.getByTestId('customer-screen-places')).toBeVisible();
+    await page.getByTestId(`customer-screen-place-${real.code}`).click();
+
+    // The API holds the whole sign-in, not this tab: another tab lands on the screen, and a typed call is refused.
+    const other = await page.context().newPage();
+    await other.goto('/customers');
+    await expect(other).toHaveURL(/\/customer-screen$/);
+    await other.close();
+    const refused = await page.evaluate(async () => {
+      const me = (await (await fetch('/api/auth/me')).json()) as {
+        company: { id: string };
+        customerScreenCompanyId: string | null;
+      };
+      const answer = await fetch(`/api/companies/${me.company.id}/customers`);
+      return { held: me.customerScreenCompanyId, status: answer.status };
+    });
+    expect(refused).toEqual({ held: expect.any(String), status: 403 });
+
+    // Leaving it takes the password again.
+    await page.getByTestId('customer-screen-leave').click();
+    await expect(page.getByTestId('step-up-title')).toBeVisible();
+    await answerStepUp(page, OPERATOR_PASSWORD);
+    await expect(page).toHaveURL(/\/$/);
   },
 );

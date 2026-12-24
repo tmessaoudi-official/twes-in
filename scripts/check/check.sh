@@ -45,6 +45,7 @@ plan() {
           if [[ "$rel" == *.spec.ts ]]; then spec=$rel; else spec=${rel%.*}.spec.ts; fi
           [[ -f "web/$spec" ]] && web_test+=("$spec")
         fi
+        [[ "$rel" == e2e*/*.ts || "$rel" == playwright*.config.ts ]] && web_lint+=("$rel")
         [[ "$rel" == e2e*/*.spec.ts ]] && web_e2e+=("$rel") ;;
       *) unchecked+=("$f") ;;
     esac

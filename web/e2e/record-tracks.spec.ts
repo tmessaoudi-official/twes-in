@@ -7,6 +7,9 @@ import { choose } from './select';
 import { sidewaysOverflow } from './overflow';
 import { aCustomer, BILLED_IN_TUNIS, retireCustomer } from './catalogue';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // A record page's two tracks (design proposal § 5, § 7.3 step 8): the page box decides, in rem, whether the summary
 // stands at the inline end beside the main track, stuck under the header while it scrolls, or first in one column. A
@@ -14,7 +17,12 @@ import { runToken } from './run';
 // only its customer, which it switches off.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
-type Kind = { path: string; prefix: string; totals: string; form: string };
+interface Kind {
+  path: string;
+  prefix: string;
+  totals: string;
+  form: string;
+}
 const INVOICE: Kind = {
   path: '/invoices/new',
   prefix: 'invoice',
@@ -102,23 +110,20 @@ test.describe('a record page decides its tracks on its own box', () => {
       expect(fr.summary.height).toBeLessThanOrEqual(900 - (header.y + header.height));
 
       await chooseLanguage(page, 'ar');
-      try {
-        await toTop(page);
-        // Read in one go, again until it holds: the shell lays itself out anew in the other direction.
-        await expect
-          .poll(() =>
-            page.evaluate(() => {
-              const summary = document
-                .querySelector('.twes-record-summary')!
-                .getBoundingClientRect();
-              const main = document.querySelector('.twes-record-main')!.getBoundingClientRect();
-              return summary.right <= main.left + 1;
-            }),
-          )
-          .toBe(true);
-      } finally {
+      afterCase(async () => {
         await chooseLanguage(page, 'fr');
-      }
+      });
+      await toTop(page);
+      // Read in one go, again until it holds: the shell lays itself out anew in the other direction.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const summary = document.querySelector('.twes-record-summary')!.getBoundingClientRect();
+            const main = document.querySelector('.twes-record-main')!.getBoundingClientRect();
+            return summary.right <= main.left + 1;
+          }),
+        )
+        .toBe(true);
     });
 
     test(`${kind.prefix}: on a phone, one column with the summary first`, async ({ page }) => {
@@ -140,32 +145,31 @@ test.describe('a record page decides its tracks on its own box', () => {
     async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('twes.text-size', '125'));
       await page.setViewportSize({ width: 320, height: 640 });
-      try {
-        for (const kind of [INVOICE, QUOTE, NOTE]) {
-          await typed(page, kind, customer);
-          await expect(page.locator('html')).toHaveClass(/\btwes-text-125\b/);
-          expect(await sidewaysOverflow(page), kind.path).toBeLessThanOrEqual(0);
-        }
-        const order = await page.evaluate(async () => {
-          const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-          const listed = await fetch(`/api/companies/${me.company.id}/purchase-orders`);
-          if (!listed.ok) return null;
-          const body = (await listed.json()) as {
-            member: { id: string; totalNet: string | null }[];
-          };
-          return body.member.find((row) => row.totalNet !== null)?.id ?? null;
-        });
-        for (const path of ['/purchases/new', ...(order === null ? [] : [`/purchases/${order}`])]) {
-          await page.goto(path);
-          await expect(page.locator('h1').first(), path).toBeVisible();
-          await landed(page, path);
-          if (path !== '/purchases/new') {
-            await expect(page.getByTestId('purchase-order-totals')).toBeVisible();
-          }
-          expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
-        }
-      } finally {
+      afterCase(async () => {
         await page.evaluate(() => localStorage.removeItem('twes.text-size'));
+      });
+      for (const kind of [INVOICE, QUOTE, NOTE]) {
+        await typed(page, kind, customer);
+        await expect(page.locator('html')).toHaveClass(/\btwes-text-125\b/);
+        expect(await sidewaysOverflow(page), kind.path).toBeLessThanOrEqual(0);
+      }
+      const order = await page.evaluate(async () => {
+        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+        const listed = await fetch(`/api/companies/${me.company.id}/purchase-orders`);
+        if (!listed.ok) return null;
+        const body = (await listed.json()) as {
+          member: { id: string; totalNet: string | null }[];
+        };
+        return body.member.find((row) => row.totalNet !== null)?.id ?? null;
+      });
+      for (const path of ['/purchases/new', ...(order === null ? [] : [`/purchases/${order}`])]) {
+        await page.goto(path);
+        await expect(page.locator('h1').first(), path).toBeVisible();
+        await landed(page, path);
+        if (path !== '/purchases/new') {
+          await expect(page.getByTestId('purchase-order-totals')).toBeVisible();
+        }
+        expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
       }
     },
   );

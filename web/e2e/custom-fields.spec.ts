@@ -3,6 +3,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G4 custom fields through the real stack: in the seeded Tunisian company, the owner declares a choice field for
 // customers, files a customer with a value for it, and finds the value again. One database is shared by the whole
@@ -70,31 +73,30 @@ test('a custom field declared for customers is filled in on a customer and kept'
   const field = `field-custom__${key}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  try {
-    await page.goto('/company/custom-fields');
-    await page.getByTestId('custom-field-add').click();
-    await page.getByTestId('field-key').fill(key);
-    await page.getByTestId('field-label').fill(label);
-    await page.getByTestId('field-type').click();
-    await page.getByRole('option', { name: /^(Choice|Choix)$/ }).click();
-    await page.getByTestId('field-choices').fill('Détail\nGros');
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('custom-field-save').click();
-    await expect(page.getByTestId(`custom-field-${key}`)).toContainText(label);
-
-    await page.goto('/customers/new');
-    await page.getByTestId('field-number').fill(number);
-    await page.getByTestId('field-name').fill(`Médina Import ${run}`);
-    await page.getByTestId('field-identifier__matricule_fiscal').fill('1234567A/B/M/000');
-    await page.getByTestId(field).click();
-    await page.getByRole('option', { name: 'Gros' }).click();
-    expect(await wcagViolations(page)).toEqual([]);
-    await page.getByTestId('record-save').click();
-
-    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
-    await page.reload();
-    await expect(page.getByTestId(field)).toContainText('Gros');
-  } finally {
+  afterCase(async () => {
     await retire(page, key, number);
-  }
+  });
+  await page.goto('/company/custom-fields');
+  await page.getByTestId('custom-field-add').click();
+  await page.getByTestId('field-key').fill(key);
+  await page.getByTestId('field-label').fill(label);
+  await page.getByTestId('field-type').click();
+  await page.getByRole('option', { name: /^(Choice|Choix)$/ }).click();
+  await page.getByTestId('field-choices').fill('Détail\nGros');
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('custom-field-save').click();
+  await expect(page.getByTestId(`custom-field-${key}`)).toContainText(label);
+
+  await page.goto('/customers/new');
+  await page.getByTestId('field-number').fill(number);
+  await page.getByTestId('field-name').fill(`Médina Import ${run}`);
+  await page.getByTestId('field-identifier__matricule_fiscal').fill('1234567A/B/M/000');
+  await page.getByTestId(field).click();
+  await page.getByRole('option', { name: 'Gros' }).click();
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.getByTestId('record-save').click();
+
+  await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(page.getByTestId(field)).toContainText('Gros');
 });

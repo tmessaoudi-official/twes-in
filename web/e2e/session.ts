@@ -93,10 +93,10 @@ export async function workIn(page: Page, name: string): Promise<void> {
  */
 export async function inACompany(page: Page, csrf: string): Promise<void> {
   const proof = await page.evaluate(async (token) => {
-    type Me = {
+    interface Me {
       company: { id: string; name: string } | null;
       companyProof: { passkey: boolean; code: boolean; password: boolean } | null;
-    };
+    }
     const read = async () => (await (await fetch('/api/auth/me')).json()) as Me;
     let me = await read();
     if (me.company?.name !== 'Demo') {

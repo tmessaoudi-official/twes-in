@@ -3,6 +3,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 /** The token every e2e sends with a write, as the others declare it. */
 const CSRF = '0123456789abcdef0123456789abcdef';
@@ -97,15 +100,14 @@ test("the company's default colour takes effect at once, with no refresh", async
   const wanted = (await accent.inputValue()) === '#760906' ? '#1f6feb' : '#760906';
   const before = await primary(page);
 
-  try {
-    await accent.fill(wanted);
-    await page.getByTestId('record-save').click();
-    await expect(toast(page)).toContainText('Les paramètres ont été enregistrés.');
-
-    // The page was never reloaded: the colour tokens on the document changed under it.
-    await expect.poll(async () => primary(page)).not.toBe(before);
-  } finally {
+  afterCase(async () => {
     // The company is every scenario's: left in this colour, a later scan or picture reads it instead of the default.
     await forgetPreference(page, 'presentation.accent', 'company');
-  }
+  });
+  await accent.fill(wanted);
+  await page.getByTestId('record-save').click();
+  await expect(toast(page)).toContainText('Les paramètres ont été enregistrés.');
+
+  // The page was never reloaded: the colour tokens on the document changed under it.
+  await expect.poll(async () => primary(page)).not.toBe(before);
 });

@@ -5,6 +5,9 @@ import { aProduct, forget, gtin, withCodes } from './catalogue';
 import { fakeCameraShowing } from './fake-camera';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // docs/SPEC.md § 7, 2026-09-23 09:45, slice 3: the device's camera scans like a handheld scanner, continuously, and
 // what it reads goes where a scanner's keystrokes go. Chrome's fake camera plays a picture of a real EAN-13, so the
@@ -30,30 +33,29 @@ test('the camera puts a product in view on the draft invoice once, as a till cou
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];
-  try {
-    ids.push(await aProduct(page, `CAM-${run}`));
-    await withCodes(page, ids[0], [code]);
-
-    await page.goto('/invoices/new');
-    await expect(page.getByTestId('line-0-description')).toBeVisible();
-    await page.getByTestId('camera-open').click();
-    await expect(page.getByTestId('camera-scan-panel')).toBeVisible();
-
-    await expect(page.getByTestId('line-0-description')).toHaveValue(`Vis CAM-${run}`, {
-      timeout: 20_000,
-    });
-    await expect(page.getByTestId('camera-last-read')).toContainText(code);
-    // The code stays in view: a camera sees it on every frame, and it still counts once.
-    await page.waitForTimeout(2_000);
-    await expect(page.getByTestId('line-0-quantity')).toHaveValue('1');
-    await expect(page.getByTestId('line-1')).toHaveCount(0);
-    expect(await wcagViolations(page)).toEqual([]);
-
-    await page.getByTestId('camera-close').click();
-    await expect(page.getByTestId('camera-scan-panel')).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await forget(page, ids);
-  }
+  });
+  ids.push(await aProduct(page, `CAM-${run}`));
+  await withCodes(page, ids[0], [code]);
+
+  await page.goto('/invoices/new');
+  await expect(page.getByTestId('line-0-description')).toBeVisible();
+  await page.getByTestId('camera-open').click();
+  await expect(page.getByTestId('camera-scan-panel')).toBeVisible();
+
+  await expect(page.getByTestId('line-0-description')).toHaveValue(`Vis CAM-${run}`, {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId('camera-last-read')).toContainText(code);
+  // The code stays in view: a camera sees it on every frame, and it still counts once.
+  await page.waitForTimeout(2_000);
+  await expect(page.getByTestId('line-0-quantity')).toHaveValue('1');
+  await expect(page.getByTestId('line-1')).toHaveCount(0);
+  expect(await wcagViolations(page)).toEqual([]);
+
+  await page.getByTestId('camera-close').click();
+  await expect(page.getByTestId('camera-scan-panel')).toHaveCount(0);
 });
 
 test('the decoder ships with the licence texts of what it compiles in, beside it', async ({

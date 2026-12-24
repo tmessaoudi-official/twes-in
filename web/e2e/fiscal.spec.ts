@@ -3,6 +3,9 @@ import { expect, Page, test } from '@playwright/test';
 import { signIn } from './session';
 import { toast } from './toast';
 import { rowAction } from './rows';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // G3a through the real bundle, nginx, FrankenPHP and PostgreSQL: the seeded company carries its Tunisian preset's
 // taxes, units and customer regimes, and its owner revises one. The revision is undone at the end, because one
@@ -40,16 +43,15 @@ test('the seeded company lists its preset taxes and regimes, and its owner revis
   expect(original).not.toBe('');
   const renamed = `Timbre ${Date.now()}`;
   await renameStamp(page, renamed);
-  try {
-    await expect(page.getByTestId('tax-TIMBRE')).toContainText(renamed);
-    // A stamp is an amount per document: its revision form offers an amount and no rate.
-    await rowAction(page, 'tax-TIMBRE', 'edit').click();
-    await expect(page.getByTestId('field-amount')).toBeVisible();
-    await expect(page.getByTestId('field-rate')).toHaveCount(0);
-    await page.getByTestId('tax-cancel').click();
-  } finally {
+  afterCase(async () => {
     await renameStamp(page, original);
-  }
+  });
+  await expect(page.getByTestId('tax-TIMBRE')).toContainText(renamed);
+  // A stamp is an amount per document: its revision form offers an amount and no rate.
+  await rowAction(page, 'tax-TIMBRE', 'edit').click();
+  await expect(page.getByTestId('field-amount')).toBeVisible();
+  await expect(page.getByTestId('field-rate')).toHaveCount(0);
+  await page.getByTestId('tax-cancel').click();
 });
 
 test('the units page lists the preset units', async ({ page }) => {
@@ -108,11 +110,9 @@ test('a unit carries its name in each language documents print in, as a person w
 
   const written = `Kilo ${Date.now()}`;
   await nameKilogram(page, field, written);
-  try {
-    expect((await kilogramNames(page))[language]).toBe(written);
-  } finally {
-    await nameKilogram(page, field, original);
-  }
+  const namedAsBefore = afterCase(() => nameKilogram(page, field, original));
+  expect((await kilogramNames(page))[language]).toBe(written);
+  await namedAsBefore();
   expect((await kilogramNames(page))[language] ?? '').toBe(original);
 });
 
@@ -145,12 +145,7 @@ test('a name in a language let go leaves the unit, and comes back through « Ajo
     (request) => request.method() === 'PUT' && /\/units\/[^/]+$/.test(request.url()),
   );
   await page.getByTestId('unit-save').click();
-  try {
-    const body = (await saved).postDataJSON() as { names: Record<string, string> };
-    expect(Object.keys(body.names)).not.toContain(language);
-    await expect(toast(page)).toContainText('L’unité a été enregistrée.');
-    expect((await kilogramNames(page))[language]).toBeUndefined();
-  } finally {
+  const namedAgain = afterCase(async () => {
     await rowAction(page, 'unit-KGM', 'edit').click();
     // Asked for again once the save let it go; still there when the save did not happen.
     if ((await page.getByTestId(`field-name-${language}`).count()) === 0) {
@@ -160,6 +155,11 @@ test('a name in a language let go leaves the unit, and comes back through « Ajo
     }
     await page.getByTestId(`field-name-${language}`).fill(original);
     await saveUnit(page);
-  }
+  });
+  const body = (await saved).postDataJSON() as { names: Record<string, string> };
+  expect(Object.keys(body.names)).not.toContain(language);
+  await expect(toast(page)).toContainText('L’unité a été enregistrée.');
+  expect((await kilogramNames(page))[language]).toBeUndefined();
+  await namedAgain();
   expect((await kilogramNames(page))[language]).toBe(original);
 });

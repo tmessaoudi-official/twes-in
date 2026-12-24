@@ -4,6 +4,9 @@ import { runDigits } from './run';
 import { inACompany, signIn } from './session';
 import { listAnswered, rowMenuItem, rowMore } from './rows';
 import { toast } from './toast';
+import { tidiedAfterEach } from './tidy';
+
+const afterCase = tidiedAfterEach();
 
 // The categories a shop files its goods under come from a file of their own, offered on the categories page and first
 // in the products page's imports, before the products that name them.
@@ -18,43 +21,40 @@ test('a file of categories, a subcategory under one named above, is offered wher
   const child = `0Sub-${runDigits()}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  try {
-    await page.goto('/products');
-    await page.getByTestId('products-import').click();
-    await expect(page.getByTestId('products-import-categories')).toHaveAttribute(
-      'href',
-      '/imports/product-categories',
-    );
-    await page.keyboard.press('Escape');
-
-    await page.goto('/products/categories');
-    await page.getByTestId('product-categories-import').click();
-    await expect(page).toHaveURL(/\/imports\/product-categories$/);
-    await expect(page.getByTestId('import-title')).toHaveText(
-      'Importer des catégories de produits',
-    );
-    await page.getByTestId('import-file').setInputFiles({
-      name: 'categories.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(`name,parent\n${parent},\n${child},${parent}\n`, 'utf8'),
-    });
-    await page.getByTestId('import-preview').click();
-    await expect(page.getByTestId('import-created')).toContainText('2');
-    await page.getByTestId('import-store').click();
-    await expect(toast(page)).toContainText('2');
-
-    await page.goto('/products/categories');
-    await expect(page.getByTestId(`product-category-${parent}`)).toBeVisible();
-    await expect(page.getByTestId(`product-category-${child}`)).toContainText(parent);
-
-    // The category goes with the subcategory chosen beside it: the subcategory no longer holds it.
-    expect(await removeTogether(page, [parent, child])).toBe(201);
-    await page.reload();
-    await listAnswered(page);
-    await expect(page.getByTestId(`product-category-${parent}`)).toHaveCount(0);
-  } finally {
+  afterCase(async () => {
     await removeTogether(page, [child, parent]);
-  }
+  });
+  await page.goto('/products');
+  await page.getByTestId('products-import').click();
+  await expect(page.getByTestId('products-import-categories')).toHaveAttribute(
+    'href',
+    '/imports/product-categories',
+  );
+  await page.keyboard.press('Escape');
+
+  await page.goto('/products/categories');
+  await page.getByTestId('product-categories-import').click();
+  await expect(page).toHaveURL(/\/imports\/product-categories$/);
+  await expect(page.getByTestId('import-title')).toHaveText('Importer des catégories de produits');
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'categories.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`name,parent\n${parent},\n${child},${parent}\n`, 'utf8'),
+  });
+  await page.getByTestId('import-preview').click();
+  await expect(page.getByTestId('import-created')).toContainText('2');
+  await page.getByTestId('import-store').click();
+  await expect(toast(page)).toContainText('2');
+
+  await page.goto('/products/categories');
+  await expect(page.getByTestId(`product-category-${parent}`)).toBeVisible();
+  await expect(page.getByTestId(`product-category-${child}`)).toContainText(parent);
+
+  // The category goes with the subcategory chosen beside it: the subcategory no longer holds it.
+  expect(await removeTogether(page, [parent, child])).toBe(201);
+  await page.reload();
+  await listAnswered(page);
+  await expect(page.getByTestId(`product-category-${parent}`)).toHaveCount(0);
 });
 
 // Where the company takes the links off (records.configuration_links), a category holding a subcategory is offered its
@@ -70,37 +70,36 @@ test('a category holding a subcategory goes where the company takes the links of
   await created(page, parent, null);
   await created(page, child, parent);
   let cleared = false;
-  try {
-    await page.goto('/products/categories');
-    const row = `product-category-${parent}`;
-    await expect(page.getByTestId(row)).toBeVisible();
-    // Refused as the company keeps it: not offered.
-    await expect(rowMore(page, row)).toHaveCount(0);
-
-    await linksCleared(page, true);
-    cleared = true;
-    await page.reload();
-    await rowMore(page, row).click();
-    await rowMenuItem(page, 'delete').click();
-    await expect(toast(page)).toContainText(`« ${parent} » est supprimé`);
-    await expect(page.getByTestId(`product-category-${child}`)).not.toContainText(parent);
-    await toast(page).getByTestId('toast-close').click();
-    await expect(toast(page)).toHaveText(
-      /Le lien vers la fiche supprimée a été retiré de 1 sous-catégorie/,
-    );
-    await toast(page).getByTestId('toast-close').click();
-
-    await page.goto('/company/recently-deleted');
-    const removal = page.locator('[data-testid^="removal-"]', { hasText: parent });
-    await expect(removal).toHaveCount(1);
-    await removal.getByRole('button').click();
-    await expect(toast(page)).toContainText('remis');
-    await page.goto('/products/categories');
-    await expect(page.getByTestId(`product-category-${child}`)).toContainText(parent);
-  } finally {
+  afterCase(async () => {
     if (cleared) await linksCleared(page, false);
     await removeTogether(page, [child, parent]);
-  }
+  });
+  await page.goto('/products/categories');
+  const row = `product-category-${parent}`;
+  await expect(page.getByTestId(row)).toBeVisible();
+  // Refused as the company keeps it: not offered.
+  await expect(rowMore(page, row)).toHaveCount(0);
+
+  await linksCleared(page, true);
+  cleared = true;
+  await page.reload();
+  await rowMore(page, row).click();
+  await rowMenuItem(page, 'delete').click();
+  await expect(toast(page)).toContainText(`« ${parent} » est supprimé`);
+  await expect(page.getByTestId(`product-category-${child}`)).not.toContainText(parent);
+  await toast(page).getByTestId('toast-close').click();
+  await expect(toast(page)).toHaveText(
+    /Le lien vers la fiche supprimée a été retiré de 1 sous-catégorie/,
+  );
+  await toast(page).getByTestId('toast-close').click();
+
+  await page.goto('/company/recently-deleted');
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: parent });
+  await expect(removal).toHaveCount(1);
+  await removal.getByRole('button').click();
+  await expect(toast(page)).toContainText('remis');
+  await page.goto('/products/categories');
+  await expect(page.getByTestId(`product-category-${child}`)).toContainText(parent);
 });
 
 /** Files a category through the API, under the named one when given. */
