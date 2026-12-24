@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Tools\DsnParser;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -157,6 +159,52 @@ final class DeepHealthTest extends WebTestCase
 
         self::assertSame($reported ? ['oldestWaiting'] : [], $body['failing']);
         self::assertSame($reported, null !== $body['readings']['oldestWaitingSeconds']);
+    }
+
+    /**
+     * A job's whole work is one transaction, and what its consumer says while it runs is part of it: from another session
+     * the message reads as last said before the work began, however long ago, and is held all the same. One whose
+     * consumer is gone holds nothing: its transaction went with it.
+     */
+    #[TestWith([true])]
+    #[TestWith([false], 'its consumer gone')]
+    public function testAJobHeldInsideItsOwnLongTransactionIsStillHeld(bool $alive): void
+    {
+        $client = self::client();
+        $connection = $client->getContainer()->get('doctrine.dbal.default_connection');
+        self::assertInstanceOf(Connection::class, $connection);
+        $url = $_SERVER['DATABASE_URL'] ?? null;
+        self::assertIsString($url);
+        $params = new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url);
+        $params['dbname'] = $connection->getDatabase() ?? self::fail('The test connection names no database.');
+        $consumer = DriverManager::getConnection($params);
+        $held = $consumer->fetchOne(<<<'SQL'
+            INSERT INTO messenger_messages (body, headers, queue_name, created_at, available_at, delivered_at)
+            -- test-clock: committed by a session of its own, on the clock the deep health reads
+            SELECT '{}', '[]', 'imports', at, at, at FROM (SELECT now() AT TIME ZONE 'UTC' - interval '10 minutes' AS at) placed RETURNING id
+            SQL);
+        self::assertIsInt($held);
+        // Taken back before the message goes: the row read is locked until the reading's own transaction ends, here the test's.
+        $connection->beginTransaction();
+        try {
+            if ($alive) {
+                $consumer->beginTransaction();
+                // test-clock: as Messenger's keepalive writes it, with the wall clock
+                $consumer->executeStatement("UPDATE messenger_messages SET delivered_at = now() AT TIME ZONE 'UTC' WHERE id = ?", [$held]);
+            }
+            self::queue($client, 'imports', '-20 minutes');
+
+            $body = self::read($client);
+        } finally {
+            $connection->rollBack();
+            if ($consumer->isTransactionActive()) {
+                $consumer->rollBack();
+            }
+            $consumer->executeStatement('DELETE FROM messenger_messages WHERE id = ?', [$held]);
+            $consumer->close();
+        }
+
+        self::assertSame($alive ? [] : ['oldestWaiting'], $body['failing']);
     }
 
     /** The test database archives nothing, as a machine whose backup layer is missing or broken would. */

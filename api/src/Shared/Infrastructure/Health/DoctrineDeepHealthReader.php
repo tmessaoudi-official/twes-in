@@ -59,13 +59,17 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
 
     /**
      * Messenger writes its timestamps in UTC; a retry scheduled for later is not waiting yet, nor is one being handled. An
-     * import or a demo's build runs for minutes, one at a time: one behind another waits its turn while the consumer says
-     * it still holds that one, every thirty seconds, and up to the operator's limit, past which a job that never ends is
-     * holding the queue. A consumer silent past the transports' `redeliver_timeout` holds nothing.
+     * import or a demo's build runs for minutes, one at a time: one behind another waits its turn while the consumer still
+     * holds that one, and up to the operator's limit, past which a job that never ends is holding the queue. It says so
+     * every thirty seconds, and a job's work being one transaction, what it says there is seen here by the row it locks
+     * alone. A consumer silent past the transports' `redeliver_timeout`, and locking nothing, holds nothing.
      */
     private function oldestWaitingSeconds(): ?int
     {
         $age = $this->connection->fetchOne(<<<'SQL'
+            WITH unlocked AS MATERIALIZED (
+                SELECT id FROM messenger_messages WHERE queue_name IN ('imports', 'demo') AND delivered_at IS NOT NULL FOR SHARE SKIP LOCKED
+            )
             -- database-clock: Messenger stamps available_at with the wall clock, and a health check measures real waiting
             SELECT floor(extract(epoch FROM (now() AT TIME ZONE 'UTC') - min(available_at)))
             FROM messenger_messages waiting
@@ -77,8 +81,9 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
                     AND available_at >= now() AT TIME ZONE 'UTC' - make_interval(secs => :turn)
                     AND EXISTS (
                         SELECT 1 FROM messenger_messages held
-                        -- database-clock: the consumer stamps the message it holds with the wall clock
-                        WHERE held.queue_name = waiting.queue_name AND held.delivered_at > now() AT TIME ZONE 'UTC' - interval '120 seconds'
+                        WHERE held.queue_name = waiting.queue_name AND held.delivered_at IS NOT NULL
+                            -- database-clock: the consumer stamps the message it holds with the wall clock
+                            AND (held.delivered_at > now() AT TIME ZONE 'UTC' - interval '120 seconds' OR held.id NOT IN (SELECT id FROM unlocked))
                     )
                 )
             SQL, ['turn' => $this->behindAJobLimit]);
