@@ -23,7 +23,8 @@
       "carried_many": "Le stock des produits fusionnés passe au produit conservé."
     },
     "not_moved": {
-      "left_out": "Certaines lignes de {{number}} n’ont pas mis à jour le stock : une autre unité que celle du produit, ou aucune quantité.",
+      "left_out": "Certaines lignes de {{number}} n’ont pas mis à jour le stock : unité différente, quantité absente, ou lot absent, périmé ou insuffisant.",
+      "not_returned": "Une partie des marchandises retournées de {{number}} n’est pas revenue en stock : unité différente, déjà retournée, sans sortie correspondante ou sans numéro de série.",
       "failed": "Le stock de {{number}} n’a pas pu être mis à jour : la page du document permet de le reprendre.",
       "many": "{{count}} {count, plural, one {document n’a pas mis à jour tout son stock.} other {documents n’ont pas mis à jour tout leur stock.}}"
     },

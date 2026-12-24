@@ -73,7 +73,9 @@ export class StockEffectsSaid {
               key:
                 text(first, 'outcome') === 'failed'
                   ? 'effects.not_moved.failed'
-                  : 'effects.not_moved.left_out',
+                  : text(first, 'document') === 'credit_note'
+                    ? 'effects.not_moved.not_returned'
+                    : 'effects.not_moved.left_out',
               params: { number: text(first, 'number') },
             };
       case REVERSED_COST_KEPT: {

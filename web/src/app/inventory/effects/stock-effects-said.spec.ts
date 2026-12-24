@@ -161,6 +161,13 @@ describe('StockEffectsSaid', () => {
       ),
     ]);
     await say([
+      effect(
+        DOCUMENT_NOT_MOVED,
+        { document: 'credit_note', outcome: 'left_out', number: 'AV-1' },
+        'c1',
+      ),
+    ]);
+    await say([
       effect(DOCUMENT_NOT_MOVED, { document: 'invoice', outcome: 'failed', number: 'FAC-3' }, 'i3'),
       effect(DOCUMENT_NOT_MOVED, { document: 'invoice', outcome: 'failed', number: 'FAC-4' }, 'i4'),
     ]);
@@ -168,6 +175,7 @@ describe('StockEffectsSaid', () => {
     expect(said()).toEqual([
       { key: 'effects.not_moved.left_out', params: { number: 'FAC-1' } },
       { key: 'effects.not_moved.failed', params: { number: 'BL-2' } },
+      { key: 'effects.not_moved.not_returned', params: { number: 'AV-1' } },
       { key: 'effects.not_moved.many', params: { count: 2 } },
     ]);
   });

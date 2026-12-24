@@ -23,7 +23,8 @@
       "carried_many": "The merged products' stock goes to the product kept."
     },
     "not_moved": {
-      "left_out": "Some lines of {{number}} did not update the stock: another unit than the product's, or no quantity.",
+      "left_out": "Some lines of {{number}} did not update the stock: another unit, no quantity, or a lot missing, expired or short.",
+      "not_returned": "Some of the goods {{number}} returns did not come back to stock: another unit, already returned, no matching sale or no serial number.",
       "failed": "The stock of {{number}} could not be updated: the document's page can move it again.",
       "many": "{{count}} {count, plural, one {document did not update all its stock.} other {documents did not update all their stock.}}"
     },
