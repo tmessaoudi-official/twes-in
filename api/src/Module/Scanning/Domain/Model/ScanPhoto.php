@@ -18,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A photo the paired phone took, waiting for the tab that lent it to take it. Its bytes wait here, briefly, rather than
  * among the company's files: a stored file is kept for ever and counts in what the company keeps, while this one is
- * either taken, and then sent on as any photo from the device, or cleared once nobody took it in time.
+ * either taken, and then sent on as any photo from the device, or cleared once its wait is over.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'scan_photo')]
@@ -51,6 +51,10 @@ class ScanPhoto implements CompanyOwned
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
+    /** When the tab first took it; from then it no longer counts among those its phone may leave waiting. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $takenAt = null;
+
     public function __construct(ScanPairing $pairing, string $mime, string $contents, \DateTimeImmutable $now)
     {
         $this->id = Uuid::v7();
@@ -79,6 +83,11 @@ class ScanPhoto implements CompanyOwned
     public function getMime(): string
     {
         return $this->mime;
+    }
+
+    public function getTakenAt(): ?\DateTimeImmutable
+    {
+        return $this->takenAt;
     }
 
     public function getContents(): string

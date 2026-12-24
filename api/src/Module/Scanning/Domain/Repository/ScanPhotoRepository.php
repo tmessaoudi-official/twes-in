@@ -15,14 +15,15 @@ use Symfony\Component\Uid\Uuid;
 interface ScanPhotoRepository
 {
     /**
-     * Keeps the photo unless its pairing already holds that many still waiting, sent since `$since`; whether it was
+     * Keeps the photo unless its pairing already holds that many nobody took, sent since `$since`; whether it was
      * kept. Counting and keeping are one step for the pairing: two photos sent at once cannot both count under it.
      */
     public function saveWhileFewerThan(ScanPhoto $photo, int $held, \DateTimeImmutable $since): bool;
 
     public function ofPairing(Uuid $pairingId, Uuid $photoId): ?ScanPhoto;
 
-    public function remove(ScanPhoto $photo): void;
+    /** Notes the photo taken, or lets it go when it was already: it is handed over once, then once more. */
+    public function taken(ScanPhoto $photo, \DateTimeImmutable $now): void;
 
     /** Clears every photo the phone sent before that moment; how many were cleared. */
     public function removeSentBefore(\DateTimeImmutable $moment): int;

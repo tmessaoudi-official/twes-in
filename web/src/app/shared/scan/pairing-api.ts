@@ -116,7 +116,7 @@ export class PairingApi {
     return this.call(this.http.post<void>(`/api/scan-pairings/${id}/photos`, body, phone(key)));
   }
 
-  /** The photo the phone took, once: it no longer waits after this. */
+  /** The photo the phone took: handed over once, then once more should its answer have been lost. */
   takePhoto(companyId: string, id: string, photoId: string): Promise<Blob> {
     return this.call(
       this.http.post(

@@ -268,6 +268,34 @@ describe('PhonePairing', () => {
     });
   });
 
+  it('asks once more for a photo whose answer was lost, and puts it where the screen takes photos', async () => {
+    const took: File[] = [];
+    TestBed.runInInjectionContext(() =>
+      pairing.takePhotos(async (file) => {
+        took.push(file);
+        return { outcome: 'done', message: 'products.photos.from_phone', params: {} };
+      }),
+    );
+    api.takePhoto.mockRejectedValueOnce(new PairingRefused('network'));
+
+    pairing.receive(publication('photo', { scan: SCAN, photo: 'ph-1' }));
+    await vi.waitFor(() => expect(api.echo).toHaveBeenCalled());
+
+    expect(api.takePhoto).toHaveBeenCalledTimes(2);
+    expect(took).toHaveLength(1);
+    expect(api.echo.mock.calls[0][2]).toMatchObject({ outcome: 'done' });
+  });
+
+  it('says a photo was lost when the network fails it twice', async () => {
+    api.takePhoto.mockRejectedValue(new PairingRefused('network'));
+
+    pairing.receive(publication('photo', { scan: SCAN, photo: 'ph-1' }));
+    await vi.waitFor(() => expect(api.echo).toHaveBeenCalled());
+
+    expect(api.takePhoto).toHaveBeenCalledTimes(2);
+    expect(api.echo.mock.calls[0][2]).toMatchObject({ message: 'scan.phone.photo.lost' });
+  });
+
   it('says a photo was lost when it can no longer be taken', async () => {
     const took: File[] = [];
     TestBed.runInInjectionContext(() =>

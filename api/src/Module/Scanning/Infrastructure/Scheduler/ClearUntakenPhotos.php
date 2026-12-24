@@ -14,8 +14,8 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
- * Clears, on the worker's schedule, the photos a phone sent that no tab took in time: a tab closed, or a person who
- * walked away. Taking one is already refused once its wait is over, so this only frees the rows; running it twice, or
+ * Clears, on the worker's schedule, the photos a phone sent whose wait is over: taken, and kept for the tab to ask once
+ * more, or never, the tab closed or its person gone. Taking one is already refused once its wait is over, so this only frees the rows; running it twice, or
  * on two workers, clears nothing more.
  */
 #[AsPeriodicTask(frequency: '10 minutes')]
@@ -29,7 +29,7 @@ final readonly class ClearUntakenPhotos
     {
         $cleared = $this->photos->clearUntaken();
         if ($cleared > 0) {
-            $this->logger->info('{count} photos from paired phones were never taken and are cleared', ['count' => $cleared]);
+            $this->logger->info('{count} photos from paired phones are cleared, their wait over', ['count' => $cleared]);
         }
     }
 }

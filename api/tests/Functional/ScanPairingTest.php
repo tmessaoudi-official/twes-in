@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Identity\Domain\Model\User;
+use App\Module\Scanning\Application\PhonePhotos;
 use App\Module\Scanning\Domain\Model\ScanPairing;
 use App\Module\Scanning\Domain\Model\ScanPhoto;
 use App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos;
@@ -286,10 +287,47 @@ final class ScanPairingTest extends ApiTestCase
         self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));
         self::assertSame('nosniff', $this->client->getResponse()->headers->get('X-Content-Type-Options'));
         self::assertSame($sent, $this->client->getResponse()->getContent(), 'the photo as the phone sent it');
-        self::assertSame(0, $this->em()->getRepository(ScanPhoto::class)->count([]), 'taking it is the end of its wait');
+
+        // The answer that carried it was lost on its way: the tab asks once more, and is handed the same photo.
+        $this->postJson($this->pairingPath($id)."/photos/$photo/take", null);
+        self::assertResponseIsSuccessful();
+        self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));
+        self::assertSame($sent, $this->client->getResponse()->getContent(), 'the same photo');
+        self::assertSame(0, $this->em()->getRepository(ScanPhoto::class)->count([]), 'taking it once more is the end of its wait');
 
         $this->postJson($this->pairingPath($id)."/photos/$photo/take", null);
-        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'taken once');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'taken twice at most');
+    }
+
+    /** What the tab took no longer waits for it, though it is kept for the tab to ask once more: the phone goes on. */
+    public function testAPhotoTakenLeavesItsPlaceToTheNextAndIsClearedWhenItsWaitEnds(): void
+    {
+        [$id, $link] = $this->open();
+        $key = $this->claim($link);
+        $sends = function () use ($id, $key): string {
+            $this->uploadFile("/api/scan-pairings/$id/photos", 'photo.jpg', self::jpeg(20, 20), parameters: ['scan' => self::SCAN], server: ['HTTP_X_PAIRING_KEY' => $key]);
+            self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+            $photo = $this->publisher->last()['data']['photo'] ?? null;
+            self::assertIsString($photo);
+
+            return $photo;
+        };
+        $photos = array_map($sends, range(1, PhonePhotos::HELD_MAX));
+        $this->login('till@twes.local', 'password-1234');
+        $this->postJson($this->pairingPath($id)."/photos/{$photos[0]}/take", null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(PhonePhotos::HELD_MAX, $this->em()->getRepository(ScanPhoto::class)->count([]), 'kept until its wait ends');
+
+        $this->phone();
+        $sends();
+
+        $this->moveClock('+16 minutes');
+        try {
+            static::getContainer()->get(ClearUntakenPhotos::class)();
+            self::assertSame(0, $this->em()->getRepository(ScanPhoto::class)->count([]));
+        } finally {
+            $this->clockBack();
+        }
     }
 
     public function testThePhoneSendsOnlyAPictureNoLargerThanAPhotoMayBe(): void

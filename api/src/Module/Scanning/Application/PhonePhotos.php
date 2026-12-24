@@ -20,10 +20,11 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A photo the paired phone takes for the tab that lent it. The phone hands the picture over with its key; it waits
- * here while the tab is told, and the tab takes it once, under its own session, to send it on wherever the person is,
- * such as a product's photos, exactly as a picture picked from the computer would be. The phone learns nothing of what
- * became of it but what the tab echoes. Only a picture is held, read from its bytes, no larger than a product's photo
- * may be, and only a few at a time for one pairing.
+ * here while the tab is told, and the tab takes it, under its own session, to send it on wherever the person is, such as
+ * a product's photos, exactly as a picture picked from the computer would be. Taken, it is kept until its wait ends for
+ * the tab to ask once more: an answer lost on its way would otherwise lose the photo with it. The phone learns nothing of
+ * what became of it but what the tab echoes. Only a picture is held, read from its bytes, no larger than a product's
+ * photo may be, and only a few untaken at a time for one pairing.
  */
 final readonly class PhonePhotos
 {
@@ -69,7 +70,7 @@ final readonly class PhonePhotos
     }
 
     /**
-     * The photo, once, for the person who lent the phone; its wait ends as it is taken.
+     * The photo, for the person who lent the phone: once, then once more within its wait, which that ends.
      *
      * @return array{string, string} its type and its bytes
      *
@@ -79,16 +80,17 @@ final readonly class PhonePhotos
     {
         $pairing = $this->pairingRecords->ofUser($userId, $pairingId) ?? throw new ScanPairingRefused('unknown');
         $photo = $this->photos->ofPairing($pairing->getId(), $photoId);
-        if (null === $photo || !$photo->waits($this->clock->now())) {
+        $now = $this->clock->now();
+        if (null === $photo || !$photo->waits($now)) {
             throw new ScanPairingRefused('unknown');
         }
         $taken = [$photo->getMime(), $photo->getContents()];
-        $this->photos->remove($photo);
+        $this->photos->taken($photo, $now);
 
         return $taken;
     }
 
-    /** Every photo nobody took in time; how many. */
+    /** Every photo whose wait is over, taken or not; how many. */
     public function clearUntaken(): int
     {
         return $this->photos->removeSentBefore(ScanPhoto::waitedSince($this->clock->now()));

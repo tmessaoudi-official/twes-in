@@ -32,6 +32,7 @@ final readonly class DoctrineScanPhotoRepository implements ScanPhotoRepository
                 ->from(ScanPhoto::class, 'p')
                 ->where('IDENTITY(p.pairing) = :pairing')
                 ->andWhere('p.createdAt > :since')
+                ->andWhere('p.takenAt IS NULL')
                 ->setParameter('pairing', $photo->getPairing()->getId(), 'uuid')
                 ->setParameter('since', $since, 'datetime_immutable')
                 ->getQuery()
@@ -53,8 +54,23 @@ final readonly class DoctrineScanPhotoRepository implements ScanPhotoRepository
         return null !== $photo && $photo->getPairing()->getId()->equals($pairingId) ? $photo : null;
     }
 
-    public function remove(ScanPhoto $photo): void
+    public function taken(ScanPhoto $photo, \DateTimeImmutable $now): void
     {
+        // Written apart from the entity, whose bytes, read since, a flush would write back whole.
+        $first = $this->entityManager->createQueryBuilder()
+            ->update(ScanPhoto::class, 'p')
+            ->set('p.takenAt', ':now')
+            ->where('p.id = :photo')
+            ->andWhere('p.takenAt IS NULL')
+            ->setParameter('now', $now, 'datetime_immutable')
+            ->setParameter('photo', $photo->getId(), 'uuid')
+            ->getQuery()
+            ->execute();
+        if (1 === Rows::int($first)) {
+            $this->entityManager->detach($photo);
+
+            return;
+        }
         $this->entityManager->remove($photo);
         $this->entityManager->flush();
     }

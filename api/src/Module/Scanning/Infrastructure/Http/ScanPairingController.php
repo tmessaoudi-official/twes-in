@@ -87,7 +87,7 @@ final readonly class ScanPairingController
         return $this->guarded($companyId, fn () => $this->pairings->echo($this->userId(), Uuid::fromString($id), $echo), Response::HTTP_ACCEPTED);
     }
 
-    /** The photo the phone took, once: the bytes as it sent them, which the tab then sends on as its own. */
+    /** The photo the phone took: the bytes as it sent them, which the tab then sends on as its own. */
     #[Route(self::PATH.'/{id}/photos/{photoId}/take', name: 'api_scan_pairing_photo_take', requirements: ['companyId' => Requirement::UUID, 'id' => Requirement::UUID, 'photoId' => Requirement::UUID], methods: ['POST'])]
     public function takePhoto(string $companyId, string $id, string $photoId): Response
     {

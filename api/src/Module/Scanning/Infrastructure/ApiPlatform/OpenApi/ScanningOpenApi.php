@@ -172,15 +172,15 @@ final readonly class ScanningOpenApi implements OpenApiFactoryInterface
             operationId: 'takeScanPairingPhoto',
             tags: $tags,
             responses: [
-                '200' => new Response('The photo as the phone sent it; it no longer waits', new \ArrayObject([
+                '200' => new Response('The photo as the phone sent it; it no longer counts among those waiting', new \ArrayObject([
                     'image/jpeg' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary'])),
                     'image/png' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary'])),
                     'image/webp' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary'])),
                 ])),
                 '404' => $refused,
             ],
-            summary: 'The tab takes a photo its phone took, once',
-            description: 'Only the person who lent the phone, and only within a quarter of an hour of the photo.',
+            summary: 'The tab takes a photo its phone took',
+            description: 'Only the person who lent the phone, and only within a quarter of an hour of the photo; once, then once more should the answer have been lost.',
             parameters: [$company, $pairing, new Parameter('photoId', 'path', 'The photo, as the tab was told', true, schema: $uuid)],
         )));
         $paths->addPath('/api/scan-pairings/{id}/choices', new PathItem(post: new Operation(

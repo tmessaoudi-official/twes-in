@@ -237,7 +237,7 @@ export class PhonePairing {
     if (this.seen.length > SEEN_MAX) this.seen.shift();
     let outcome: PhotoOutcome;
     try {
-      const bytes = await this.api.takePhoto(companyId, state.id, photoId);
+      const bytes = await this.taken(companyId, state.id, photoId);
       const taker = this.takers.at(-1);
       outcome =
         taker === undefined
@@ -256,6 +256,16 @@ export class PhonePairing {
       product: null,
       choices: [],
     });
+  }
+
+  /** The photo's bytes, asked once more when the network lost the answer: the API keeps it for that. */
+  private async taken(companyId: string, pairing: string, photoId: string): Promise<Blob> {
+    try {
+      return await this.api.takePhoto(companyId, pairing, photoId);
+    } catch (error) {
+      if (!(error instanceof PairingRefused) || error.reason !== 'network') throw error;
+      return this.api.takePhoto(companyId, pairing, photoId);
+    }
   }
 
   /** What the phone is told of a product the scan named; nothing for a refusal or a code nobody holds. */
