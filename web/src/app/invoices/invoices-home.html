@@ -1,18 +1,11 @@
-@if (error() !== null) {
-  <div role="alert" data-testid="home-invoices-error" class="flex flex-wrap items-center gap-2">
-    <span class="text-error">{{
-      'feedback.panel_failed' | translate: { panel: ('nav.invoices' | translate) }
-    }}</span>
-    <button
-      mat-button
-      type="button"
-      (click)="retry()"
-      [appLabel]="'feedback.retry_panel' | translate: { panel: ('nav.invoices' | translate) }"
-      data-testid="home-invoices-retry"
-    >
-      {{ 'feedback.retry' | translate }}
-    </button>
-  </div>
+@if (failed(); as why) {
+  <app-panel-failed
+    title="nav.invoices"
+    testId="home-invoices-error"
+    retryTestId="home-invoices-retry"
+    [failure]="why"
+    (retry)="retry()"
+  />
 }
 @if (summary(); as s) {
   <!-- Twelve columns, every tile the whole row on a phone: the margin and what was invoiced, then three figures, the

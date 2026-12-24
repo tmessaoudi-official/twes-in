@@ -9,10 +9,11 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
+import type { ReadFailure } from '../../shared/errors/unknown-refusal';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
 import { HOME_TEXTS } from '../../shared/i18n/home-texts';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import { LiveChanges } from '../../shared/realtime/live-changes';
@@ -20,7 +21,7 @@ import { withSessionKinds } from '../../shared/session/session-kinds';
 import { KpiTile } from '../../shared/ui/kpi-tile';
 import { InventoryApi } from '../inventory-api';
 import type { StockSearch } from '../inventory-types';
-import { Label } from '../../shared/a11y/label';
+import { PanelFailed } from '../../shared/feedback/panel-failed';
 
 /** What the panel read: the stock's worth for whoever may read costs, and what is wrong in it for every reader. */
 interface StockFigures {
@@ -51,39 +52,25 @@ const COUNT_ONLY: StockSearch = {
  */
 @Component({
   selector: 'app-stock-home',
-  imports: [Label, KpiTile, MatButtonModule, RouterLink, TranslatePipe],
+  imports: [KpiTile, PanelFailed, RouterLink, TranslatePipe],
   template: `
-    @if (wordless()) {
-      <div role="alert" class="flex flex-wrap items-center gap-2" data-testid="home-stock-error">
-        <span class="text-error">{{
-          'feedback.panel_failed' | translate: { panel: ('nav.stock' | translate) }
-        }}</span>
-        <button
-          mat-button
-          type="button"
-          (click)="retry()"
-          [appLabel]="'feedback.retry_panel' | translate: { panel: ('nav.stock' | translate) }"
-          data-testid="home-stock-retry"
-        >
-          {{ 'feedback.retry' | translate }}
-        </button>
-      </div>
+    @if (wordless(); as why) {
+      <app-panel-failed
+        title="nav.stock"
+        testId="home-stock-error"
+        retryTestId="home-stock-retry"
+        [failure]="why"
+        (retry)="retry()"
+      />
     } @else if (ready()) {
-      @if (failed()) {
-        <div role="alert" class="flex flex-wrap items-center gap-2" data-testid="home-stock-error">
-          <span class="text-error">{{
-            'feedback.panel_failed' | translate: { panel: ('nav.stock' | translate) }
-          }}</span>
-          <button
-            mat-button
-            type="button"
-            (click)="retry()"
-            [appLabel]="'feedback.retry_panel' | translate: { panel: ('nav.stock' | translate) }"
-            data-testid="home-stock-retry"
-          >
-            {{ 'feedback.retry' | translate }}
-          </button>
-        </div>
+      @if (failed(); as why) {
+        <app-panel-failed
+          title="nav.stock"
+          testId="home-stock-error"
+          retryTestId="home-stock-retry"
+          [failure]="why"
+          (retry)="retry()"
+        />
       } @else if (shown(); as f) {
         <app-kpi-tile
           data-testid="home-stock"
@@ -141,13 +128,13 @@ export class StockHome implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly figures = signal<StockFigures | null>(null);
-  protected readonly failed = signal(false);
+  protected readonly failed = signal<ReadFailure | null>(null);
   private readonly opened = signal(false);
   /** Its own words did not come: said in the root's words, which are always there, rather than a key or nothing. */
-  protected readonly wordless = signal(false);
+  protected readonly wordless = signal<ReadFailure | null>(null);
   /** Drawn once its words are there, so it never shows a key, and once something was read. */
   protected readonly ready = computed(
-    () => this.opened() && (this.figures() !== null || this.failed()),
+    () => this.opened() && (this.figures() !== null || this.failed() !== null),
   );
   protected readonly currency = computed(() => this.auth.me()?.company?.currency ?? null);
   /** A currency's decimals are CLDR's for the currency, whatever the language. */
@@ -190,9 +177,9 @@ export class StockHome implements OnInit {
     try {
       await this.texts.open(HOME_TEXTS);
       this.opened.set(true);
-      this.wordless.set(false);
-    } catch {
-      this.wordless.set(true);
+      this.wordless.set(null);
+    } catch (error) {
+      this.wordless.set(failureOf(error));
     }
   }
 
@@ -212,10 +199,10 @@ export class StockHome implements OnInit {
         negative: negative.total,
         expired: expired.total,
       });
-      this.failed.set(false);
-    } catch {
+      this.failed.set(null);
+    } catch (error) {
       if (request !== this.requests) return;
-      this.failed.set(true);
+      this.failed.set(failureOf(error));
     }
   }
 }

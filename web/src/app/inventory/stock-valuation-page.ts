@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PageTabs } from '../shared/ui/page-tabs';
@@ -69,6 +70,7 @@ export class StockValuationPage {
   protected readonly listSaysFailure = computed(
     () => this.readFailed() && this.valuation()?.lines.length === 0,
   );
+  protected readonly failure = computed(() => readFailureOf(this.error()));
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayRead = computed(() => this.auth.hasPermission('product.cost.read'));
   /** Whether some stock has no known cost, which the total leaves out. */

@@ -10,6 +10,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { SESSION_KINDS } from '../shared/session/session-kinds';
 import { WatchFacade } from './watch-facade';
@@ -27,6 +28,7 @@ class StaticLoader implements TranslateLoader {
       feedback: {
         retry: 'Réessayer',
         panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+        unknown_refusal: 'L’API a répondu {{code}}.',
         retry_panel: 'Réessayer : {{panel}}',
       },
       nav: { watch: 'À surveiller' },
@@ -37,7 +39,7 @@ class StaticLoader implements TranslateLoader {
 // docs/SPEC.md § 7, 2026-09-24 12:10: the home shows how many conditions « À surveiller » holds, the whole count the API reports.
 describe('WatchHome', () => {
   const current = signal<WatchSummary | null>(null);
-  const failure = signal<'unavailable' | null>(null);
+  const failure = signal<ReadFailure | null>(null);
   const facade = { summary: current.asReadonly(), error: failure.asReadonly(), load: vi.fn() };
   const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<WatchHome>;
@@ -96,13 +98,14 @@ describe('WatchHome', () => {
   });
 
   it('says the count could not be read and reads it again from the line, rather than drawing nothing', async () => {
-    failure.set('unavailable');
+    failure.set({ unknown: 'quota_spent' });
     await open();
 
     expect(q('home-watch-error')?.getAttribute('role')).toBe('alert');
     expect(q('home-watch-error')?.textContent).toContain(
       'Le panneau À surveiller n’a pas pu être lu.',
     );
+    expect(q('home-watch-error')?.textContent).toContain('L’API a répondu quota_spent.');
     expect(q('home-watch-retry')?.getAttribute('aria-label')).toBe('Réessayer : À surveiller');
 
     facade.load.mockImplementation(() => {
@@ -125,7 +128,7 @@ describe('WatchHome', () => {
       subjects: [{ kind: 'a', count: 3 }],
       readAgainIn: 86400,
     });
-    failure.set('unavailable');
+    failure.set({ unknown: 'quota_spent' });
     await open();
 
     expect(q('home-watch-error')).toBeNull();

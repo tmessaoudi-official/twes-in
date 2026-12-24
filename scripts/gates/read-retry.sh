@@ -3,12 +3,14 @@
 # A page that could not read something says so through the one shared line, `<app-read-failed>`, whose « Réessayer »
 # hands `(retry)` to the page to read as on opening (S5.22's canon); it is offered only after a read failed, never
 # under a refused save. Every `<app-read-failed>` binds `(retry)` on its tag. No page draws its own `feedback.retry`
-# button: only the shared line, DataList's failed state, the activity bar and a home panel (its button named by
-# `feedback.retry_panel`) do. A line that offers no retry says why beside it, `<!-- read-retry: <why> -->`, and the why
+# button: only the shared line, DataList's failed state, the activity bar and `<app-panel-failed>`, what every home panel
+# says in its place, do. A line that offers no retry says why beside it, `<!-- read-retry: <why> -->`, and the why
 # is never empty. An alert of a page's own whose test id ends in -unread, -unreachable or -unreadable is such a line: it
 # needs that reason just above it, or a button of its own reading again just below (`(click)="rereadCustomer()"`).
 # A line of fixed words, `{{ 'x' | translate }}` alone, hands `[failure]` what the facade kept, so what the API answered
-# is named after them; one with no answer to name says why inside it, `<!-- read-failure: <why> -->`.
+# is named after them; one with no answer to name says why inside it, `<!-- read-failure: <why> -->`. So does a list,
+# whose sentence is fixed too: one told `[failed]` by anything but a `readFailed()`, whose page says the facade's error in
+# a line of its own, hands `[failure]`, or says why just above it.
 # Reads templates and components from the index, specs excluded, and reds below a floor of shared
 # lines, so a pattern that stops matching cannot pass over nothing.
 # Usage: read-retry.sh [--root DIR] [--floor N]
@@ -28,6 +30,7 @@ canon=(
   web/src/app/shared/feedback/read-failed.ts
   web/src/app/shared/list/data-list.html
   web/src/app/shared/feedback/activity-bar.ts
+  web/src/app/shared/feedback/panel-failed.ts
 )
 # An exclude pathspec (':!*.spec.ts') lists nothing under the toolchain's git once a spec is staged: filtered instead.
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
@@ -46,6 +49,9 @@ for file in "${files[@]}"; do
         status=1 ;;
       unnamed)
         printf 'read-retry: FAIL — %s:%s says a fixed sentence without [failure]: what the API answered is not named\n' "$file" "$line"
+        status=1 ;;
+      listed)
+        printf 'read-retry: FAIL — %s:%s a list says it could not be read without [failure]: what the API answered is not named\n' "$file" "$line"
         status=1 ;;
       reason) reasons=$((reasons + 1)) ;;
       noreason)
@@ -71,6 +77,12 @@ for file in "${files[@]}"; do
       $words =~ s/<!--.*?-->//gs;
       printf "unnamed\t%d\n", at($here) if !$kept && $tag !~ /\[failure\]=/ && $words !~ /\|\s*refusal\b/ && $words =~ /^\s*\{\{\s*\x27[^{}]*\|\s*translate\b/;
     }
+    while (/<app-data-list\b((?:[^>"]|"[^"]*")*)>/g) {
+      my ($tag, $here) = ($1, $-[0]);
+      next if $tag !~ /\[failed\]="([^"]*)"/ or $1 =~ /\breadFailed\(\)$/ or $tag =~ /\[failure\]=/;
+      next if substr($_, $here > 400 ? $here - 400 : 0, $here > 400 ? 400 : $here) =~ /read-failure:\s*(?!-->)\S/;
+      printf "listed\t%d\n", at($here)
+    }
     while (/read-retry:(.*?)-->/gs) { my $why = $1; printf "%s\t%d\n", ($why =~ /\S/ ? "reason" : "noreason"), at($-[0]) }
     while (/<\w[\w-]*\b(?:[^>"]|"[^"]*")*>/g) {
       my ($tag, $here, $end) = ($&, $-[0], $+[0]);
@@ -80,10 +92,7 @@ for file in "${files[@]}"; do
       printf "silent\t%d\n", at($here)
     }
     while (/\x27feedback\.retry\x27/g) {
-      my $here = $-[0]; my $before = substr($_, $here > 400 ? $here - 400 : 0, $here > 400 ? 400 : $here);
-      # A home panel names its button by the panel it reads again.
-      next if $before =~ /feedback\.retry_panel[^<]*$/s;
-      printf "own\t%d\n", at($here)
+      printf "own\t%d\n", at($-[0])
     }' "$root/$file")
 done
 if ((shared < floor)); then

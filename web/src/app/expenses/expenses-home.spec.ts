@@ -40,6 +40,7 @@ class StaticLoader implements TranslateLoader {
       feedback: {
         retry: 'Réessayer',
         panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+        unknown_refusal: 'L’API a répondu {{code}}.',
         retry_panel: 'Réessayer : {{panel}}',
       },
       nav: { expenses: 'Dépenses' },
@@ -74,7 +75,7 @@ describe('ExpensesHome', () => {
   }
 
   beforeEach(() => {
-    facade.loadSummary.mockReset().mockResolvedValue(true);
+    facade.loadSummary.mockReset().mockResolvedValue(null);
     live.reloadOn.mockReset();
     current.set(summary);
     TestBed.configureTestingModule({
@@ -128,7 +129,7 @@ describe('ExpensesHome', () => {
 
   it('says the summary could not be read and reads it again from the line, never an empty panel', async () => {
     current.set(null);
-    facade.loadSummary.mockResolvedValue(false);
+    facade.loadSummary.mockResolvedValue({ unknown: 'quota_spent' });
     await open();
 
     const find = (id: string): HTMLElement | null =>
@@ -138,11 +139,13 @@ describe('ExpensesHome', () => {
     expect(find('home-expenses-error')?.textContent).toContain(
       'Le panneau Dépenses n’a pas pu être lu.',
     );
+    // What the API answered, so a report says more than « n’a pas pu être lu ».
+    expect(find('home-expenses-error')?.textContent).toContain('L’API a répondu quota_spent.');
     expect(find('home-expenses-retry')?.getAttribute('aria-label')).toBe('Réessayer : Dépenses');
 
     facade.loadSummary.mockImplementation(() => {
       current.set(summary);
-      return Promise.resolve(true);
+      return Promise.resolve(null);
     });
     find('home-expenses-retry')?.click();
     await fixture.whenStable();
@@ -154,7 +157,7 @@ describe('ExpensesHome', () => {
   });
 
   it('keeps the summary it read when a later read fails', async () => {
-    facade.loadSummary.mockResolvedValue(false);
+    facade.loadSummary.mockResolvedValue('network');
     await open();
 
     expect(text()).toContain('1 234,500');

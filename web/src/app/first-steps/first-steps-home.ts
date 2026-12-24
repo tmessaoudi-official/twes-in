@@ -9,17 +9,18 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { FirstStepsApi } from './first-steps-api';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { FIRST_STEP_LINKS, FIRST_STEPS_KINDS, type FirstSteps } from './first-steps-types';
-import { Label } from '../shared/a11y/label';
+import { PanelFailed } from '../shared/feedback/panel-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
@@ -29,7 +30,7 @@ import { LatestRequest } from '../shared/feedback/request-state';
  */
 @Component({
   selector: 'app-first-steps-home',
-  imports: [Label, MatButtonModule, MatCardModule, MatIconModule, RouterLink, TranslatePipe],
+  imports: [PanelFailed, MatCardModule, MatIconModule, RouterLink, TranslatePipe],
   templateUrl: './first-steps-home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -41,8 +42,8 @@ export class FirstStepsHome implements OnInit {
 
   private readonly current = signal<FirstSteps | null>(null);
   protected readonly links = FIRST_STEP_LINKS;
-  /** The last read failed: said in place of the list, which a failed read never leaves stale. */
-  protected readonly failed = signal(false);
+  /** Why the last read failed: said in place of the list, which a failed read never leaves stale. */
+  protected readonly failed = signal<ReadFailure | null>(null);
   /** Shown while something remains. */
   protected readonly shown = computed(() => {
     const steps = this.current();
@@ -82,12 +83,12 @@ export class FirstStepsHome implements OnInit {
         () => this.api.read(companyId),
         (steps) => {
           this.current.set(steps);
-          this.failed.set(false);
+          this.failed.set(null);
         },
       );
-    } catch {
+    } catch (error) {
       this.current.set(null);
-      this.failed.set(true);
+      this.failed.set(failureOf(error));
     }
   }
 }

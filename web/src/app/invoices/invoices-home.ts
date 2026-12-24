@@ -9,7 +9,6 @@ import {
   inject,
   untracked,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -17,6 +16,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { formatMonth } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, RatePipe } from '../shared/i18n/format-pipes';
+import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { KpiTile } from '../shared/ui/kpi-tile';
@@ -24,7 +24,7 @@ import { versus } from '../shared/ui/versus';
 import { agingBars, agingLabel, chaseDue, collectedBars, initials } from './invoice-summary-view';
 import { InvoicesFacade } from './invoices-facade';
 import type { AgingBucket } from './invoices-types';
-import { Label } from '../shared/a11y/label';
+import { PanelFailed } from '../shared/feedback/panel-failed';
 
 /**
  * Each aging bucket's colour, from the theme's status tokens: the later, the warmer, by its rank, the open bracket past
@@ -46,16 +46,7 @@ const AGING_COLOURS: Readonly<Record<AgingBucket, string>> = {
  */
 @Component({
   selector: 'app-invoices-home',
-  imports: [
-    Label,
-    MatButtonModule,
-    MatCardModule,
-    RouterLink,
-    TranslatePipe,
-    AmountPipe,
-    KpiTile,
-    RatePipe,
-  ],
+  imports: [PanelFailed, MatCardModule, RouterLink, TranslatePipe, AmountPipe, KpiTile, RatePipe],
   templateUrl: './invoices-home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -65,7 +56,8 @@ export class InvoicesHome {
   private readonly format = inject(FormatFacade);
 
   protected readonly summary = this.facade.summary;
-  protected readonly error = this.facade.error;
+  /** Why the last request failed, said over the figures it read before. */
+  protected readonly failed = computed(() => readFailureOf(this.facade.error()));
   private readonly companyId = computed(() => this.auth.me()?.company?.id ?? null);
 
   protected readonly month = computed(() => {

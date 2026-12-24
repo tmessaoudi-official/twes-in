@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -30,6 +31,7 @@ class StaticLoader implements TranslateLoader {
       feedback: {
         retry: 'Réessayer',
         panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+        unknown_refusal: 'L’API a répondu {{code}}.',
         retry_panel: 'Réessayer : {{panel}}',
       },
     });
@@ -121,7 +123,9 @@ describe('FirstStepsHome', () => {
   });
 
   it('says the steps could not be read and reads them again from the line, rather than vanishing', async () => {
-    api.read.mockReset().mockRejectedValue(new Error('down'));
+    api.read
+      .mockReset()
+      .mockRejectedValue(new HttpErrorResponse({ status: 409, error: { error: 'quota_spent' } }));
     fixture = TestBed.createComponent(FirstStepsHome);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -133,6 +137,7 @@ describe('FirstStepsHome', () => {
     expect(q('home-first-steps-error')?.textContent).toContain(
       'Le panneau Premiers pas n’a pas pu être lu.',
     );
+    expect(q('home-first-steps-error')?.textContent).toContain('L’API a répondu quota_spent.');
     expect(q('home-first-steps-retry')?.getAttribute('aria-label')).toBe(
       'Réessayer : Premiers pas',
     );

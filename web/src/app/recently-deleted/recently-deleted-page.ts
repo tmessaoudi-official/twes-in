@@ -3,6 +3,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   type OnInit,
@@ -11,6 +12,8 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { DurationPipe, DurationWords } from '../shared/i18n/duration-pipe';
 import { AuthFacade } from '../auth/auth-facade';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { MomentPipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { DELETABLE_SUBJECTS, RecordDeletes } from '../shared/records/record-deletes';
@@ -67,8 +70,9 @@ export class RecentlyDeletedPage implements OnInit {
 
   /** Null until the first read answers. */
   protected readonly rows = signal<readonly BinRow[] | null>(null);
-  /** A read that failed: the list then shows its failure in place of rows it can no longer vouch for. */
-  protected readonly failed = signal(false);
+  /** Why the last read failed: the list then says it in place of rows it can no longer vouch for. */
+  protected readonly failure = signal<ReadFailure | null>(null);
+  protected readonly failed = computed(() => this.failure() !== null);
   /** The delete being put back: every button waits for it, so no second restore starts meanwhile. */
   protected readonly restoring = signal<string | null>(null);
 
@@ -167,11 +171,11 @@ export class RecentlyDeletedPage implements OnInit {
             ...removals.map((removal): BinRow => ({ kind: 'removal', id: removal.id, removal })),
             ...files.map((file): BinRow => ({ kind: 'file', id: file.id, file })),
           ]);
-          this.failed.set(false);
+          this.failure.set(null);
         },
       );
-    } catch {
-      this.failed.set(true);
+    } catch (error) {
+      this.failure.set(failureOf(error));
     }
   }
 }

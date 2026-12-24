@@ -11,6 +11,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import type { RefusedFilter } from '../errors/filter-refused';
+import type { ReadFailure } from '../errors/unknown-refusal';
 import { Session } from '../session/session';
 import { provideQuietFeedback, RecordedFeedback } from '../testing/feedback';
 import { Feedback } from '../feedback/feedback';
@@ -97,6 +98,7 @@ const descriptor: ListDescriptor<Customer> = {
       [rows]="rows()"
       [loading]="loading()"
       [failed]="failed()"
+      [failure]="failure()"
       (retry)="retries.push(1)"
       testId="customers-table"
       [rowTestId]="rowTestId"
@@ -121,6 +123,7 @@ class Host {
   readonly rows = signal<Customer[]>(all);
   readonly loading = signal(false);
   readonly failed = signal(false);
+  readonly failure = signal<ReadFailure | null>(null);
   readonly retries: number[] = [];
   readonly rowTestId = (row: Customer) => `customer-${row.id}`;
 }
@@ -632,6 +635,20 @@ describe('DataList', () => {
 
     expect(q('list-failed')?.textContent?.trim()).toBe('The list could not be loaded.');
     expect(q('customers-empty')).toBeNull();
+  });
+
+  it('names what the API answered after its sentence, and adds nothing for a lost connection', async () => {
+    fixture.componentInstance.rows.set([]);
+    fixture.componentInstance.failed.set(true);
+    fixture.componentInstance.failure.set({ unknown: 'quota_spent' });
+    await settle();
+    expect(q('list-failed')?.textContent?.trim()).toMatch(
+      /^The list could not be loaded\.\s+feedback\.unknown_refusal$/,
+    );
+
+    fixture.componentInstance.failure.set('network');
+    await settle();
+    expect(q('list-failed')?.textContent?.trim()).toBe('The list could not be loaded.');
   });
 
   // A list that could not be read offers to read it again where it says so, as the home panels do, rather than sending

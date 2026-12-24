@@ -1,18 +1,11 @@
-@if (failed()) {
-  <div role="alert" class="flex flex-wrap items-center gap-2" data-testid="home-first-steps-error">
-    <span class="text-error">{{
-      'feedback.panel_failed' | translate: { panel: ('first_steps.title' | translate) }
-    }}</span>
-    <button
-      mat-button
-      type="button"
-      (click)="retry()"
-      [appLabel]="'feedback.retry_panel' | translate: { panel: ('first_steps.title' | translate) }"
-      data-testid="home-first-steps-retry"
-    >
-      {{ 'feedback.retry' | translate }}
-    </button>
-  </div>
+@if (failed(); as why) {
+  <app-panel-failed
+    title="first_steps.title"
+    testId="home-first-steps-error"
+    retryTestId="home-first-steps-retry"
+    [failure]="why"
+    (retry)="retry()"
+  />
 } @else if (shown(); as steps) {
   <mat-card appearance="outlined" data-testid="home-first-steps" data-tour="first-steps">
     <mat-card-content>

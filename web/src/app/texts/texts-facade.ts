@@ -2,7 +2,7 @@
 
 import { computed, inject, Injectable } from '@angular/core';
 import { saidAlready } from '../shared/errors/said-already';
-import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import type { ReadFailure, UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { keptAs } from '../shared/form/form-merge';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
@@ -34,8 +34,7 @@ export class TextsFacade {
   private readonly api = inject(TextCatalogueApi);
   private readonly stepUp = inject(StepUp);
   private readonly pageSignal = sessionSignal<TextPage>({ rows: [], total: 0 });
-  /** A read fails in one way only, the API not reached or refusing: the page says so without a reason. */
-  private readonly state = requestState<true>(() => true);
+  private readonly state = requestState<ReadFailure>(failureOf);
   private readonly latest = new LatestRequest();
 
   readonly rows = computed(() => this.pageSignal().rows);
@@ -43,6 +42,8 @@ export class TextsFacade {
   readonly busy = this.state.busy;
   /** Whether the list could not be read: a refused save does not count, nor does it make the list unreadable. */
   readonly failed = this.state.readFailed;
+  /** Why it could not be read, which the list names. */
+  readonly failure = this.state.error;
   /** The filter the API refused the last read for, which the list names with « Effacer ce filtre »; false when none. */
   readonly readRefusedFilter = this.state.readRefusedFilter;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -52,6 +52,7 @@ class StaticLoader implements TranslateLoader {
         errors: { network: 'Le serveur ne répond pas.' },
       },
       duration: { hours: '{{count}} h' },
+      feedback: { unknown_refusal: 'L’API a répondu {{code}}.' },
     });
   }
 }
@@ -282,9 +283,13 @@ describe('RecentlyDeletedPage', () => {
     expect(q('removals-empty')?.textContent).toContain('Rien de supprimé.');
   });
 
-  it('says when the list cannot be read', async () => {
-    api.pending.mockRejectedValue(new Error('down'));
+  it('says when the list cannot be read, naming what the API answered', async () => {
+    api.pending.mockRejectedValue(
+      new HttpErrorResponse({ status: 409, error: { error: 'quota_spent' } }),
+    );
     await open();
+
+    expect(q('list-failed')?.textContent).toContain('L’API a répondu quota_spent.');
 
     expect(q('list-failed-state')?.getAttribute('role')).toBe('alert');
     expect(q('removals-empty')).toBeNull();
@@ -294,7 +299,7 @@ describe('RecentlyDeletedPage', () => {
     await open();
     expect(q('removal-r1')).not.toBeNull();
 
-    api.pending.mockRejectedValue(new Error('down'));
+    api.pending.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await (live.reloadOn.mock.calls[0][1] as () => Promise<void>)();
     fixture.detectChanges();
 
@@ -303,7 +308,7 @@ describe('RecentlyDeletedPage', () => {
   });
 
   it('reads the list again on « Réessayer »', async () => {
-    api.pending.mockRejectedValueOnce(new Error('down')).mockResolvedValue([]);
+    api.pending.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue([]);
     await open();
     expect(q('list-failed')).not.toBeNull();
 
@@ -365,7 +370,7 @@ describe('RecentlyDeletedPage', () => {
   });
 
   it('says the list cannot be read when its files cannot, rather than show the deletes alone', async () => {
-    files.pending.mockRejectedValue(new Error('down'));
+    files.pending.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await open();
 
     expect(q('list-failed')).not.toBeNull();

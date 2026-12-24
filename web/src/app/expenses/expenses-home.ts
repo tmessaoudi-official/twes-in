@@ -9,9 +9,9 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { formatMonth } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe } from '../shared/i18n/format-pipes';
@@ -19,7 +19,8 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { KpiTile } from '../shared/ui/kpi-tile';
 import { versus } from '../shared/ui/versus';
 import { ExpensesFacade } from './expenses-facade';
-import { Label } from '../shared/a11y/label';
+import { PanelFailed } from '../shared/feedback/panel-failed';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * The expenses module's panel on the home page (docs/SPEC.md § 7, 2026-10-04, row 113): what was recorded in expenses
@@ -28,7 +29,7 @@ import { Label } from '../shared/a11y/label';
  */
 @Component({
   selector: 'app-expenses-home',
-  imports: [Label, KpiTile, MatButtonModule, TranslatePipe, AmountPipe],
+  imports: [KpiTile, PanelFailed, TranslatePipe, AmountPipe],
   templateUrl: './expenses-home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -49,9 +50,9 @@ export class ExpensesHome implements OnInit {
     return summary === null ? null : versus(summary.month, summary.lastMonth);
   });
 
-  /** The last read failed: said only while nothing was ever read, a summary read before staying shown. */
-  protected readonly failed = computed(() => this.unread() && this.summary() === null);
-  private readonly unread = signal(false);
+  /** Why the last read failed: said only while nothing was ever read, a summary read before staying shown. */
+  protected readonly failed = computed(() => (this.summary() === null ? this.unread() : null));
+  private readonly unread = signal<ReadFailure | null>(null);
 
   async ngOnInit(): Promise<void> {
     const companyId = this.auth.me()?.company?.id;
@@ -66,7 +67,12 @@ export class ExpensesHome implements OnInit {
     if (companyId) await this.load(companyId);
   }
 
+  private readonly reads = new LatestRequest();
+
   private async load(companyId: string): Promise<void> {
-    this.unread.set(!(await this.facade.loadSummary(companyId)));
+    await this.reads.take(
+      () => this.facade.loadSummary(companyId),
+      (why) => this.unread.set(why),
+    );
   }
 }

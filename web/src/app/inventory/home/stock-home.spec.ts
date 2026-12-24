@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -33,6 +34,7 @@ const TEXTS = {
   feedback: {
     retry: 'Réessayer',
     panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+    unknown_refusal: 'L’API a répondu {{code}}.',
     retry_panel: 'Réessayer : {{panel}}',
   },
   nav: { stock: 'Stock' },
@@ -167,18 +169,21 @@ describe('StockHome', () => {
     );
   });
 
-  it('says the stock could not be read rather than drawing nothing', async () => {
-    levels.mockRejectedValue(new Error('down'));
+  it('says the stock could not be read, naming what the API answered, rather than drawing nothing', async () => {
+    levels.mockRejectedValue(
+      new HttpErrorResponse({ status: 409, error: { error: 'quota_spent' } }),
+    );
     const { find } = await render();
 
     expect(find('home-stock-error')?.getAttribute('role')).toBe('alert');
     expect(find('home-stock-error')?.textContent).toContain('Le panneau Stock n’a pas pu être lu.');
+    expect(find('home-stock-error')?.textContent).toContain('L’API a répondu quota_spent.');
     expect(find('home-stock-retry')?.getAttribute('aria-label')).toBe('Réessayer : Stock');
     expect(find('home-stock')).toBeNull();
   });
 
   it('offers to read the stock again where it says it could not, and shows it once read', async () => {
-    levels.mockRejectedValue(new Error('down'));
+    levels.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     const { fixture, find } = await render();
     levels.mockReset().mockResolvedValue({ rows: [], total: 0 });
 
@@ -194,7 +199,7 @@ describe('StockHome', () => {
   });
 
   it('says in the root’s words that the panel could not be read when its own texts did not come, and opens them again', async () => {
-    open.mockRejectedValue(new Error('down'));
+    open.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     const { fixture, el, find } = await render();
 
     expect(find('home-stock-error')?.getAttribute('role')).toBe('alert');

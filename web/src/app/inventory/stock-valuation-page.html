@@ -53,6 +53,7 @@
         [rows]="v.lines"
         [loading]="busy()"
         [failed]="readFailed()"
+        [failure]="failure()"
         (retry)="readAgain()"
         testId="stock-valuation-table"
         [rowTestId]="rowTestId"

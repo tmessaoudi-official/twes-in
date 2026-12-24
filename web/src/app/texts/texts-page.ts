@@ -78,6 +78,7 @@ export class TextsPage implements OnInit {
 
   protected readonly loading = this.facade.busy;
   protected readonly failed = this.facade.failed;
+  protected readonly failure = this.facade.failure;
   protected readonly refusedFilter = this.facade.readRefusedFilter;
   protected readonly total = this.facade.total;
   protected readonly views = computed(() => {

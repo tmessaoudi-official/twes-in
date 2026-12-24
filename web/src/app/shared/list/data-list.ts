@@ -122,6 +122,7 @@ import {
   type RefusedListFilter,
 } from './list-filters';
 import type { RefusedFilter } from '../errors/filter-refused';
+import { type ReadFailure, refusalKey } from '../errors/unknown-refusal';
 import { menuOrder } from '../actions/record-action';
 import { isControlKeystroke } from '../actions/shortcuts';
 import { runAction } from '../actions/run-action';
@@ -381,6 +382,15 @@ export class DataList<Row> implements OnInit {
   readonly loading = input.required<boolean>();
   /** Whether the last read failed, which the list says instead of calling itself empty. */
   readonly failed = input.required<boolean>();
+  /**
+   * Why, for a page whose own line does not say it: an answer the API gave is named after the list's sentence, a lost
+   * connection adds nothing.
+   */
+  readonly failure = input<ReadFailure | null>(null);
+  protected readonly failureNamed = computed(() => {
+    const failure = this.failure();
+    return failure === null || failure === 'network' ? null : refusalKey('feedback', failure);
+  });
   /**
    * Whether that read failed because the API refused a filter it asked for (a facade's `readRefusedFilter()`): an
    * address kept from before, or typed by hand. Reading again would meet the same refusal, so the list says so and offers

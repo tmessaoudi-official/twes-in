@@ -24,7 +24,7 @@ import type {
   TejFileAnswer,
 } from './expenses-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import type { ReadFailure, UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The expenses of the company being worked in, their categories, and the expense open with its files. */
@@ -101,17 +101,16 @@ export class ExpensesFacade {
     );
   }
 
-  /** Reads what the home shows; says whether it could, the last summary staying when it could not. */
-  async loadSummary(companyId: string): Promise<boolean> {
+  /** Reads what the home shows; answers why it could not, the last summary staying, or null once read. */
+  async loadSummary(companyId: string): Promise<ReadFailure | null> {
     try {
       await this.summaries.take(
         () => this.api.summary(companyId),
         (summary) => this.summarySignal.set(summary),
       );
-      return true;
-    } catch {
-      // failure-kept: the panel is told, and says so in its place.
-      return false;
+      return null;
+    } catch (error) {
+      return failureOf(error);
     }
   }
 

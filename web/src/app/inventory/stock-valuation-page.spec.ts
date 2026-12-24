@@ -15,6 +15,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -71,7 +72,7 @@ const worth: StockValuation = {
 describe('StockValuationPage', () => {
   const valuation = signal<StockValuation | null>(worth);
   const readFailed = signal(false);
-  const shownError = signal<InventoryError | null>(null);
+  const shownError = signal<InventoryError | UnknownRefusal | null>(null);
   const facade = {
     valuation: valuation.asReadonly(),
     error: shownError.asReadonly(),
@@ -102,6 +103,7 @@ describe('StockValuationPage', () => {
   beforeEach(() => {
     readFailed.set(false);
     shownError.set(null);
+    valuation.set(worth);
     mayRead = true;
     facade.loadValuation.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
@@ -181,6 +183,16 @@ describe('StockValuationPage', () => {
 
     expect(facade.loadValuation).not.toHaveBeenCalled();
     expect(q('stock-valuation-forbidden')).not.toBeNull();
+  });
+
+  it('names what the API answered in the list, which says the failure when it has no line to show', async () => {
+    valuation.set({ ...worth, lines: [] });
+    readFailed.set(true);
+    shownError.set({ unknown: 'quota_spent' });
+    await open();
+
+    expect(q('stock-valuation-error')).toBeNull();
+    expect(q('list-failed')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('offers « Réessayer » only after a read failed, never under a refused save, and reads again as on opening', async () => {

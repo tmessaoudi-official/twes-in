@@ -24,6 +24,7 @@ import {
 import { InvoicesFacade } from './invoices-facade';
 import { InvoicesHome } from './invoices-home';
 import { announceSaved } from '../shared/testing/live';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { InvoicesError, InvoiceSummary } from './invoices-types';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 
@@ -33,6 +34,7 @@ class StaticLoader implements TranslateLoader {
       feedback: {
         retry: 'Réessayer',
         panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+        unknown_refusal: 'L’API a répondu {{code}}.',
         retry_panel: 'Réessayer : {{panel}}',
       },
       nav: { invoices: 'Factures' },
@@ -144,7 +146,7 @@ const summary: InvoiceSummary = {
 
 describe('InvoicesHome', () => {
   const current = signal<InvoiceSummary | null>(summary);
-  const error = signal<InvoicesError | null>(null);
+  const error = signal<InvoicesError | UnknownRefusal | null>(null);
   const facade = {
     summary: current.asReadonly(),
     error: error.asReadonly(),
@@ -331,8 +333,14 @@ describe('InvoicesHome', () => {
     await settle();
     // Said as every home panel says it, naming which (S5.18); the activity bar says the server is unreachable.
     expect(text('home-invoices-error')).toContain('Le panneau Factures n’a pas pu être lu.');
+    expect(text('home-invoices-error')).not.toContain('L’API a répondu');
     expect(q('home-invoices-retry')?.getAttribute('aria-label')).toBe('Réessayer : Factures');
     expect(q('home-outstanding')).toBeNull();
+
+    // An answer the API gave is named, whether the page has words for its code or not.
+    error.set({ unknown: 'quota_spent' });
+    await settle();
+    expect(text('home-invoices-error')).toContain('L’API a répondu quota_spent.');
   });
 
   it('offers to read the summary again where it says it could not be read', async () => {

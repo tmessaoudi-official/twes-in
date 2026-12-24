@@ -46,10 +46,13 @@ describe('TextsFacade', () => {
     expect(facade.total()).toBe(7);
     expect(facade.failed()).toBe(false);
 
-    api.page.mockRejectedValueOnce(new Error('down'));
+    api.page.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 409, error: { error: 'quota_spent' } }),
+    );
     await facade.load(company, 'fr', query);
     expect(facade.rows()).toEqual([]);
     expect(facade.failed()).toBe(true);
+    expect(facade.failure()).toEqual({ unknown: 'quota_spent' });
   });
 
   it('asks the operator to prove who is at the screen before the installation’s text, and then writes it', async () => {
@@ -153,7 +156,7 @@ describe('TextsFacade', () => {
         refusal: 'changed',
       });
 
-      api.page.mockRejectedValueOnce(new Error('down'));
+      api.page.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
       expect(await facade.write(company, 'fr', title, 'Facture client', 5)).toEqual({
         kept: false,
         refusal: 'changed',

@@ -16,6 +16,12 @@ export interface NotRead {
   readonly failure: ReadFailure;
 }
 
+/** The same for a facade's error where the screen says one sentence of its own: a code it has words for is named too. */
+export function readFailureOf(error: string | UnknownRefusal | null): ReadFailure | null {
+  if (error === null || error === 'network') return error;
+  return typeof error === 'string' ? { unknown: error } : error;
+}
+
 export const UNKNOWN_REFUSAL = 'feedback.unknown_refusal';
 
 /** A fault of the page itself rather than an answer (`failureOf`): said in a sentence of its own, naming no code. */

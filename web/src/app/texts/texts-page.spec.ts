@@ -33,6 +33,7 @@ import {
 } from '../shared/testing/feedback';
 import type { TextDialogData } from './text-dialog';
 import type { RefusedFilter } from '../shared/errors/filter-refused';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { TextsFacade } from './texts-facade';
 import { TextsPage } from './texts-page';
 import type { TextRow } from './texts-types';
@@ -70,6 +71,7 @@ describe('TextsPage', () => {
     total: signal(0),
     busy: signal(false),
     failed: signal(false),
+    failure: signal<ReadFailure | null>(null),
     readRefusedFilter: signal<false | RefusedFilter>(false),
     load: vi.fn().mockResolvedValue(undefined),
     write: vi.fn(),
@@ -145,6 +147,17 @@ describe('TextsPage', () => {
     if (shown === undefined) throw new Error('No row shown');
     return shown;
   }
+
+  it('names what the API answered under a list that could not be read', async () => {
+    await open();
+    facade.failed.set(true);
+    facade.failure.set({ unknown: 'quota_spent' });
+    fixture.detectChanges();
+    const shown = fixture.nativeElement as HTMLElement;
+    expect(shown.querySelector('[data-testid="list-failed"]')?.textContent).toContain(
+      'feedback.unknown_refusal',
+    );
+  });
 
   // A switch the catalogue refuses is named by the filter a person set it from, which offers to clear that one alone.
   it('names the filter the catalogue refused the read for, by the parameter it was sent as', async () => {

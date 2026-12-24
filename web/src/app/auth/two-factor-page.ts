@@ -39,6 +39,7 @@ import { onTypedText, typedText } from '../shared/form/typed-text';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import {
   type ReadFailure,
+  readFailureOf,
   refusalKey,
   type UnknownRefusal,
 } from '../shared/errors/unknown-refusal';
@@ -497,7 +498,7 @@ export class TwoFactorPage {
 
   private async loadPasskeys(): Promise<void> {
     const outcome = await this.auth.listPasskeys();
-    this.passkeysUnread.set(outcome.ok ? null : unreadFor(outcome.error));
+    this.passkeysUnread.set(outcome.ok ? null : (readFailureOf(outcome.error) ?? 'network'));
     if (outcome.ok) {
       this.passkeys.set(outcome.passkeys);
       this.passkeysKnown.set(true);
@@ -514,10 +515,4 @@ export class TwoFactorPage {
 /** A secret in groups of four, which is how people copy a key by hand. */
 function grouped(secret: string | undefined): string {
   return secret?.match(/.{1,4}/g)?.join(' ') ?? '';
-}
-
-/** Why the keys could not be read; one an interceptor has said already adds nothing to the page's own words. */
-function unreadFor(error: string | UnknownRefusal | null): ReadFailure {
-  if (error === null || error === 'network') return 'network';
-  return typeof error === 'string' ? { unknown: error } : error;
 }

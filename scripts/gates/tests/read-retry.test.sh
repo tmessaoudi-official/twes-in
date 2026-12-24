@@ -52,4 +52,20 @@ printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()
 out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a fixed sentence saying why it names no answer passes" $? 0 "$out" "OK — 3 "
 printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  <!-- read-failure: -->\n  %s\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a read-failure marker with no reason is named" $? 1 "$out" "x/h.html:1 says a fixed sentence"
+rm "$d/web/src/app/x/h.html"
+printf '<p>one</p>\n<app-data-list\n  [failed]="failed()"\n  (retry)="again()"\n/>\n' > "$d/web/src/app/x/l.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a list told it failed by its page's own mark, with no failure, is named" $? 1 "$out" "x/l.html:2 a list says"
+printf '<app-data-list [failed]="failed()" [failure]="failure()" (retry)="again()" />\n' > "$d/web/src/app/x/l.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a list handing its failure passes" $? 0 "$out" "OK — 2 "
+printf '<app-data-list [failed]="facade.readFailed()" (retry)="again()" />\n' > "$d/web/src/app/x/l.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a list whose page says its facade's error passes" $? 0 "$out" "OK — 2 "
+printf '<!-- read-failure: the line above names it -->\n<app-data-list [failed]="failed()" (retry)="again()" />\n' > "$d/web/src/app/x/l.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a list saying why it hands none passes" $? 0 "$out" "OK — 2 "
+printf '<!-- read-failure: -->\n<app-data-list [failed]="failed()" (retry)="again()" />\n' > "$d/web/src/app/x/l.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a list whose reason is empty is named" $? 1 "$out" "x/l.html:2 a list says"
+rm "$d/web/src/app/x/l.html"
+printf '<button [appLabel]="%s">\n  %s\n</button>\n' "'feedback.retry_panel' | translate" "{{ 'feedback.retry' | translate }}" > "$d/web/src/app/x/p.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a home panel drawing its own button is named" $? 1 "$out" "x/p.html:2 draws its own"
+mv "$d/web/src/app/x/p.html" "$d/web/src/app/shared/feedback/panel-failed.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "the panels' shared line draws it" $? 0 "$out" "OK — 2 "
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

@@ -8,7 +8,6 @@ import {
   inject,
   type OnInit,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -18,12 +17,12 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { WatchFacade } from './watch-facade';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { WATCHED_KINDS } from './watch-types';
-import { Label } from '../shared/a11y/label';
+import { PanelFailed } from '../shared/feedback/panel-failed';
 
 /** The home's count of « À surveiller » (docs/SPEC.md § 7, 2026-09-24 12:10), linked to the list itself. */
 @Component({
   selector: 'app-watch-home',
-  imports: [Label, MatButtonModule, MatCardModule, MatIconModule, RouterLink, TranslatePipe],
+  imports: [PanelFailed, MatCardModule, MatIconModule, RouterLink, TranslatePipe],
   templateUrl: './watch-home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -34,9 +33,9 @@ export class WatchHome implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly summary = this.facade.summary;
-  /** The count could not be read: said only while none was ever read, a count read before staying shown. */
-  protected readonly failed = computed(
-    () => this.facade.error() !== null && this.summary() === null,
+  /** Why the count could not be read: said only while none was ever read, a count read before staying shown. */
+  protected readonly failed = computed(() =>
+    this.summary() === null ? this.facade.error() : null,
   );
 
   async ngOnInit(): Promise<void> {

@@ -12,6 +12,7 @@
     [rows]="failed() ? [] : (rows() ?? [])"
     [loading]="rows() === null && !failed()"
     [failed]="failed()"
+    [failure]="failure()"
     (retry)="readAgain()"
     testId="removals"
     [rowTestId]="rowTestId"

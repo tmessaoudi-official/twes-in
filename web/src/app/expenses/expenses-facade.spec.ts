@@ -121,12 +121,14 @@ describe('ExpensesFacade', () => {
       month: '150.000',
       lastMonth: '70.000',
     };
-    api.summary.mockResolvedValueOnce(summary).mockRejectedValueOnce(new Error('offline'));
+    api.summary
+      .mockResolvedValueOnce(summary)
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
 
-    expect(await facade.loadSummary('c1')).toBe(true);
+    expect(await facade.loadSummary('c1')).toBeNull();
     expect(facade.summary()).toEqual(summary);
 
-    expect(await facade.loadSummary('c1')).toBe(false);
+    expect(await facade.loadSummary('c1')).toBe('network');
     expect(facade.summary()).toEqual(summary);
   });
 

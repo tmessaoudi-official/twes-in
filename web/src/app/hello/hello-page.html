@@ -51,26 +51,14 @@
           @if (panel.component; as component) {
             <ng-container *ngComponentOutlet="component" />
           } @else {
-            <div
-              role="alert"
-              class="flex flex-wrap items-center gap-2"
-              [attr.data-testid]="'home-panel-failed-' + panel.key"
-            >
-              <span class="text-error">{{
-                'feedback.panel_failed' | translate: { panel: (panel.titleKey | translate) }
-              }}</span>
-              <button
-                mat-button
-                type="button"
-                (click)="retry(panel.key)"
-                [appLabel]="
-                  'feedback.retry_panel' | translate: { panel: (panel.titleKey | translate) }
-                "
-                [attr.data-testid]="'home-panel-retry-' + panel.key"
-              >
-                {{ 'feedback.retry' | translate }}
-              </button>
-            </div>
+            <!-- Its code did not come: no answer of the API's to name. -->
+            <app-panel-failed
+              [title]="panel.titleKey"
+              [testId]="'home-panel-failed-' + panel.key"
+              [retryTestId]="'home-panel-retry-' + panel.key"
+              [failure]="null"
+              (retry)="retry(panel.key)"
+            />
           }
         </div>
       }

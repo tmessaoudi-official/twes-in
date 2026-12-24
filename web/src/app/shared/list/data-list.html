@@ -973,7 +973,12 @@
           </button>
         }
       } @else {
-        <span data-testid="list-failed">{{ 'list.failed' | translate }}</span>
+        <span data-testid="list-failed">
+          {{ 'list.failed' | translate }}
+          @if (failureNamed(); as said) {
+            {{ said.key | translate: said.params }}
+          }
+        </span>
         <button mat-button type="button" (click)="tryAgain()" data-testid="list-retry">
           {{ 'feedback.retry' | translate }}
         </button>
