@@ -38,12 +38,14 @@ final class RoleTextsMigrationTest extends ApiTestCase
             'emails roles.admin gérant',
             'emails roles.member équipier',
             'emails roles.owner patron',
+            'roles admin gérant',
             'roles member ancien mot',
-        ], $this->wordings(), 'each follows its text but where one is already in force, a second run changing nothing');
+            'roles owner patron',
+        ], $this->wordings(), 'each follows its text but where one is already in force, a second run changing nothing, and stays where the release before reads it');
 
         $this->migrate(up: false);
 
-        self::assertSame(['emails roles.member équipier', 'roles admin gérant', 'roles member ancien mot', 'roles owner patron'], $this->wordings(), 'down() gives the release before what it reads');
+        self::assertSame(['emails roles.member équipier', 'roles admin gérant', 'roles member ancien mot', 'roles owner patron'], $this->wordings(), 'down() leaves the release before what it reads, and no copy');
     }
 
     /** @return list<string> */

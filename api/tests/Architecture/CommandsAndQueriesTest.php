@@ -121,7 +121,7 @@ final class CommandsAndQueriesTest extends TestCase
         TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told, outside its version, and its notification is the signal',
         TellOperatorsOfUnsentMail::class => 'the worker telling of a mail it gave up on, with no actor: it changes nothing but the notifications it leaves, which are its record',
         TellGrantsEndedByTheInstallation::class => 'a start with no actor: the end it tells of is journalled by the installation that gave it, and its notification is the signal',
-        FollowMovedTexts::class => 'the start moving a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',
+        FollowMovedTexts::class => 'the start copying a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',
     ];
 
     /** @var array<class-string, list<string>>|null */

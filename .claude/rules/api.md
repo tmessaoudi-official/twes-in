@@ -86,7 +86,7 @@ the end of § Lessons here; one about writing a test goes to
   `Texts` (« Textes »: any text the screens, the mails and the printed documents show, worded otherwise for the installation by
   an operator, then for a company by its owner (`company.texts`), which wins there; `ShippedTexts` is the release's catalogue
   the images carry, the `TextsInForce` port (`OverridingTranslator`, the translator itself) what a mail or a PDF writes, the fiscal texts locked; a changed original is flagged; a wording is stored under the file that shipped its text, and
-  `FollowMovedTexts`, `app:texts:follow-moved`, a start step of the api's entrypoint, moves it after a text moved into a page's part),
+  `FollowMovedTexts`, `app:texts:follow-moved`, a start step of the api's entrypoint, copies it there after a text moved into a page's part, the row it was in left for the release before),
   `Legal` (the legal pages' versions, read by anyone at `GET /api/legal/{page}/{language}`; the shipped drafts are
   `api/resources/legal/<page>.<language>.md`, written at start where a page has none; the operator writes a new
   version and validates the latest through `/api/platform/legal-texts`, from `/platform/legal`; each version keeps the

@@ -14,6 +14,9 @@ use App\Tenancy\Domain\Model\Company;
 use App\Texts\Application\Catalogue\TextCatalogue;
 use App\Texts\Application\Catalogue\TextCatalogueQuery;
 use App\Texts\Application\FollowMovedTexts;
+use App\Texts\Application\OverrideText;
+use App\Texts\Application\ReadTextOverrides;
+use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -46,6 +49,50 @@ final class FollowMovedTextsTest extends KernelTestCase
         self::assertSame(0, $this->follow()->follow(), 'a second start moves nothing');
     }
 
+    /** An update taken back starts the release before it on the same rows, and that one reads a wording under the file it was written in. */
+    public function testTheReleaseBeforeStillReadsTheWordingWhereItWasWritten(): void
+    {
+        $company = $this->company('Reprise');
+        $this->stored($company, 'screen', self::MOVED, 'Étiquettes de la boutique', '2026-10-25 09:00:00');
+
+        $this->follow()->follow();
+
+        $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');
+        self::assertSame('Étiquettes de la boutique', $read['screen'][self::MOVED] ?? null, 'what the release before lays over its own file');
+        self::assertSame('Étiquettes de la boutique', $read['screen:labels'][self::MOVED] ?? null);
+    }
+
+    public function testAWordingTakenBackIsNotBroughtBackByTheOneLeftBehind(): void
+    {
+        $company = $this->company('Annulée');
+        $this->stored($company, 'screen', self::MOVED, 'Étiquettes de la boutique', '2026-10-25 09:00:00');
+        // The installation's own is another level's: a company taking its wording back leaves it alone.
+        $this->stored(null, 'screen', self::MOVED, 'Pour toute l’installation', '2026-10-25 09:00:00');
+        $this->follow()->follow();
+
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), null));
+
+        self::assertSame(0, $this->follow()->follow());
+        $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');
+        self::assertSame('Pour toute l’installation', $read['screen:labels'][self::MOVED] ?? null, 'the next start leaves it taken back');
+        self::assertSame('Pour toute l’installation', $read['screen'][self::MOVED] ?? null, 'and so would the release before');
+    }
+
+    public function testAWordingWrittenWhileTheUpdateWasTakenBackFollowsOverTheOlderCopy(): void
+    {
+        $company = $this->company('Entre deux');
+        $this->stored($company, 'screen', self::MOVED, 'Étiquettes, avant', '2026-10-25 09:00:00');
+        $this->follow()->follow();
+        // The release before is back: it writes the wording where it reads it.
+        $this->db()->update('text_override', ['value' => 'Étiquettes, entre-temps', 'updated_at' => '2026-10-26 09:00:00'], ['company_id' => $company->getId()->toRfc4122(), 'domain' => 'screen']);
+        static::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        self::assertSame(1, $this->follow()->follow());
+
+        self::assertSame(1, $this->listed($company, 'Étiquettes, entre-temps')['total']);
+        self::assertSame(0, $this->follow()->follow());
+    }
+
     public function testAWordingNeverReplacesOneAlreadyAtItsPlaceNorMovesWhereNoScreenFileShipsItsText(): void
     {
         $company = $this->company('Restes');
@@ -71,6 +118,8 @@ final class FollowMovedTextsTest extends KernelTestCase
                 ['company' => 'Restes', 'domain' => 'screen', 'text_key' => 'products.labels.nowhere', 'value' => 'Disparu'],
                 ['company' => 'Restes', 'domain' => 'screen:labels', 'text_key' => 'products.labels.back', 'value' => 'Retour, dernier'],
                 ['company' => 'Restes', 'domain' => 'screen:labels', 'text_key' => 'products.labels.copies', 'value' => 'Copies, après'],
+                ['company' => 'Restes', 'domain' => 'screen:settings', 'text_key' => 'products.labels.back', 'value' => 'Retour, dernier'],
+                ['company' => '', 'domain' => 'screen', 'text_key' => self::MOVED, 'value' => 'Pour toute l’installation'],
                 ['company' => '', 'domain' => 'screen:labels', 'text_key' => self::MOVED, 'value' => 'Pour toute l’installation'],
             ],
             array_map(

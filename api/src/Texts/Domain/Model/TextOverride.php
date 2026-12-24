@@ -11,6 +11,7 @@ namespace App\Texts\Domain\Model;
 
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Domain\ValueObject\TextAddress;
+use App\Texts\Domain\ValueObject\TextSyntax;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -122,15 +123,16 @@ class TextOverride
     }
 
     /**
-     * A release moved its text into another screen file: the wording goes with it, unchanged, and stays the one in force
-     * there. Only a screen text moves between files; an API text's domain is the code's.
+     * The same wording for the screen file a release moved its text into, as written and when: this one stays where the
+     * release before reads it. Only a screen text moves between files; an API text's domain is the code's.
      */
-    public function followInto(string $domain): void
+    public function inFile(string $domain): self
     {
-        $screen = static fn (string $file): bool => TextAddress::SCREEN === $file || str_starts_with($file, TextAddress::SCREEN.':');
-        if (!$screen($this->domain) || !$screen($domain)) {
+        $address = new TextAddress($this->language, $domain, $this->key);
+        if (TextSyntax::Screen !== $this->address()->syntax() || TextSyntax::Screen !== $address->syntax()) {
             throw new \LogicException(\sprintf('Only a screen text moves between files, not %s to %s.', $this->domain, $domain));
         }
-        $this->domain = $domain;
+
+        return new self($this->company, $address, $this->value, $this->original, $this->updatedAt);
     }
 }

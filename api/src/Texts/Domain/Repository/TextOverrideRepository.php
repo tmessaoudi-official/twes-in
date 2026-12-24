@@ -29,6 +29,12 @@ interface TextOverrideRepository
      */
     public function lockedScreenTexts(): array;
 
+    /**
+     * @return list<TextOverride> that level's other wordings of a screen text, left under the files that shipped it before;
+     *                            their rows held until the transaction this runs in ends
+     */
+    public function lockedLeftBehind(TextOverride $override): array;
+
     /** A first text meeting another written meanwhile at the same address is refused as a save made since. */
     public function save(TextOverride $override): void;
 

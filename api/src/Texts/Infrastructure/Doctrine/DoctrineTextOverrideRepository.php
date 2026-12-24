@@ -15,6 +15,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Texts\Domain\Model\TextOverride;
 use App\Texts\Domain\Repository\TextOverrideRepository;
 use App\Texts\Domain\ValueObject\TextAddress;
+use App\Texts\Domain\ValueObject\TextSyntax;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -77,6 +78,30 @@ final readonly class DoctrineTextOverrideRepository implements TextOverrideRepos
             ->setHint(Query::HINT_REFRESH, true);
 
         return Rows::entities($query->getResult(), TextOverride::class);
+    }
+
+    public function lockedLeftBehind(TextOverride $override): array
+    {
+        $address = $override->address();
+        if (TextSyntax::Screen !== $address->syntax()) {
+            return [];
+        }
+        $query = $this->entityManager->createQueryBuilder()
+            ->select('t')
+            ->from(TextOverride::class, 't')
+            ->where('t.language = :language')
+            ->andWhere('t.key = :key')
+            ->andWhere('t.domain <> :domain')
+            ->andWhere('t.domain = :screen OR t.domain LIKE :part')
+            ->setParameter('language', $address->language)
+            ->setParameter('key', $address->key)
+            ->setParameter('domain', $address->domain)
+            ->setParameter('screen', TextAddress::SCREEN)
+            ->setParameter('part', TextAddress::SCREEN.':%')
+            ->orderBy('t.id', \SortDirection::Ascending);
+        self::forLevel($query, $override->getCompany());
+
+        return Rows::entities($query->getQuery()->setLockMode(LockMode::PESSIMISTIC_WRITE)->getResult(), TextOverride::class);
     }
 
     public function save(TextOverride $override): void

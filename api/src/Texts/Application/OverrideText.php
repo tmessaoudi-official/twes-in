@@ -102,7 +102,10 @@ final readonly class OverrideText implements DeclaresAuditActions
             if (null === $override) {
                 return false;
             }
-            $this->overrides->remove($override);
+            // What its text's move between files left behind goes with it, or the next start would bring it back.
+            foreach ([$override, ...$this->overrides->lockedLeftBehind($override)] as $wording) {
+                $this->overrides->remove($wording);
+            }
             $this->record(self::RESET, $override, $actorUserId);
 
             return true;

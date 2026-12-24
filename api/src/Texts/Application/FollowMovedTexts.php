@@ -22,8 +22,10 @@ use App\Texts\Domain\ValueObject\TextSyntax;
  * into a page's own file would otherwise lose the company's or the installation's words without a word said. A screen
  * key is in one file only (the web's parity spec refuses a key in two), so the key names where its wording goes.
  *
- * Nothing is deleted and no wording changes: one already at the new place stays in force there, the one written last
- * follows when two were left behind, and one whose text no screen file ships any more stays where it is.
+ * The wording is copied, and the row it was written in stays: an update found unhealthy starts the release before it on
+ * the same rows, and that one reads a wording only under the file it knew. Of several left for one text, the one written
+ * last is in force, whether it is already at the new place or was written on a release taken back since; one whose text no
+ * screen file ships any more stays alone where it is. Taking a wording back removes every row of it (OverrideText).
  */
 final readonly class FollowMovedTexts
 {
@@ -39,13 +41,14 @@ final readonly class FollowMovedTexts
     {
         return $this->transactions->run(function (): int {
             $wordings = $this->overrides->lockedScreenTexts();
-            $taken = [];
+            $held = [];
             foreach ($wordings as $wording) {
-                $taken[self::place($wording->getCompany(), $wording->address())] = true;
+                $held[self::place($wording->getCompany(), $wording->address())] = $wording;
             }
             $files = [];
+            $settled = [];
             $moved = 0;
-            // The latest written first, so of two wordings left behind for one text, that one takes its place.
+            // The latest written first, so of two wordings of one text, that one is in force.
             foreach ($wordings as $wording) {
                 $address = $wording->address();
                 $files[$address->language] ??= $this->screenFileOfEachKey($address->language);
@@ -53,24 +56,32 @@ final readonly class FollowMovedTexts
                 if (null === $file) {
                     continue;
                 }
-                // Taken where it already is, or by another wording of that text there: nothing moves.
                 $there = self::place($wording->getCompany(), new TextAddress($address->language, $file, $address->key));
-                if (isset($taken[$there])) {
+                if (isset($settled[$there])) {
                     continue;
                 }
-                $this->move($wording, $file);
-                $taken[$there] = true;
-                ++$moved;
+                $settled[$there] = true;
+                $moved += $this->bring($wording, $file, $held[$there] ?? null);
             }
 
             return $moved;
         });
     }
 
-    private function move(TextOverride $wording, string $file): void
+    /** @return int 1 where the wording was brought to its file, 0 where the one held there is the one in force */
+    private function bring(TextOverride $wording, string $file, ?TextOverride $held): int
     {
-        $wording->followInto($file);
-        $this->overrides->save($wording);
+        if (null === $held) {
+            $this->overrides->save($wording->inFile($file));
+
+            return 1;
+        }
+        if ($held->getUpdatedAt() >= $wording->getUpdatedAt() || !$held->change($wording->getValue(), $wording->getOriginal(), $wording->getUpdatedAt())) {
+            return 0;
+        }
+        $this->overrides->save($held);
+
+        return 1;
     }
 
     /** @return array<string, string> the screen file shipping each key in that language */
