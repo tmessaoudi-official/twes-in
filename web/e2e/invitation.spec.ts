@@ -49,7 +49,8 @@ test('an invited address sets a password from the mailed link and then signs in'
   await page.getByTestId('invitation-password').fill(NEW_PASSWORD);
   await page.getByTestId('invitation-submit').click();
 
-  // Accepting makes the account; it deliberately does not sign anybody in.
+  // Accepting makes the account; it deliberately does not sign anybody in, and the sign-in page says it was done.
+  await expect(toast(page)).toContainText(`${invited} a rejoint Demo.`);
   await expect(page).toHaveURL(/\/login$/);
 
   await signIn(page, invited, NEW_PASSWORD);

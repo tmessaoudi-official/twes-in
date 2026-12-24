@@ -4,6 +4,7 @@
     "offer": "Vous êtes invité à rejoindre {{company}} en tant que {{role}}.",
     "has_account": "Cette adresse a déjà un compte : accepter y ajoute l’entreprise, et vous vous connectez comme d’habitude pour y travailler.",
     "join": "Rejoindre l’entreprise",
+    "joined": "{{email}} a rejoint {{company}}.",
     "display_name": "Votre nom",
     "display_name_required": "Votre nom est obligatoire.",
     "password": "Choisissez un mot de passe",

@@ -13,7 +13,8 @@ import { AcceptInvitationPage } from './accept-invitation-page';
 import { InvitationFacade } from './invitation-facade';
 import type { InvitationError, InvitationOffer } from './invitation-types';
 import { provideStillAppearance } from '../shared/testing/appearance';
-import { provideQuietFeedback } from '../shared/testing/feedback';
+import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { Feedback } from '../shared/feedback/feedback';
 import { provideKnownPasswordRule } from '../shared/testing/password-rule';
 
 class StaticLoader implements TranslateLoader {
@@ -34,6 +35,7 @@ class StaticLoader implements TranslateLoader {
           role_gone:
             'Le rôle de cette invitation n’existe plus dans l’entreprise. Demandez une nouvelle invitation.',
         },
+        joined: '{{email}} a rejoint {{company}}.',
         submit: 'Créer mon compte',
         journal:
           'Ce que vous ferez chez {{company}} sera inscrit dans son journal d’activité. Voir',
@@ -77,6 +79,8 @@ describe('AcceptInvitationPage', () => {
 
   const byTestId = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+
+  const toasts = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
 
   async function render(shown: InvitationOffer | null): Promise<void> {
     current.set(shown);
@@ -161,6 +165,46 @@ describe('AcceptInvitationPage', () => {
 
     expect(invitation.accept).toHaveBeenCalledWith('a-token');
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it.each([
+    ['one that exists', true, 'invitation-join'],
+    ['a new one', false, 'invitation-submit'],
+  ])(
+    'says who joined which company, the account being %s, since the sign-in it opens says nothing',
+    async (_, hasAccount, button) => {
+      // The session read again after joining takes the offer away: what is said was read before.
+      invitation.accept.mockImplementation(async () => {
+        current.set(null);
+        return true;
+      });
+      await render({ ...offer, hasAccount });
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      for (const [testId, value] of [
+        ['invitation-name', 'Sonia'],
+        ['invitation-password', 'a-long-enough-password'],
+      ]) {
+        const input = byTestId(testId) as HTMLInputElement | null;
+        if (input === null) continue;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      }
+      byTestId(button)?.click();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(toasts()).toMatchObject([
+        { key: 'invitation.joined', params: { email: 'stranger@example.test', company: 'Acme' } },
+      ]);
+    },
+  );
+
+  it('says nobody joined when the API refuses it', async () => {
+    invitation.accept.mockResolvedValue(false);
+    await render({ ...offer, hasAccount: true });
+    byTestId('invitation-join')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(toasts()).toEqual([]);
   });
 
   // Signing in would say it; the page says it first, with the reason and whom to ask, above the form it still offers.

@@ -10,6 +10,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { RoleKeyPipe } from '../shared/i18n/role-key';
 import { LegalLink } from '../shared/legal/legal-link';
 import { InvitationFacade } from './invitation-facade';
+import type { InvitationOffer } from './invitation-types';
+import { Feedback } from '../shared/feedback/feedback';
 import { SignedOutLayout } from '../auth/signed-out-layout';
 import { PasswordToggle } from '../shared/form/password-toggle';
 import { heldToPasswordRule } from '../shared/password/password-rule';
@@ -52,6 +54,7 @@ export class AcceptInvitationPage implements OnInit {
   protected readonly budget = inject(SpentBudget);
   private readonly invitation = inject(InvitationFacade);
   private readonly router = inject(Router);
+  private readonly feedback = inject(Feedback);
 
   protected readonly offer = this.invitation.offer;
   protected readonly busy = this.invitation.busy;
@@ -88,9 +91,9 @@ export class AcceptInvitationPage implements OnInit {
       return;
     }
     const { displayName, password } = this.form.getRawValue();
+    const offer = this.offer();
     if (await this.invitation.accept(this.token(), typedText(displayName), password)) {
-      // The account exists now, but no session does: signing in is a separate, deliberate step.
-      await this.router.navigateByUrl('/login');
+      await this.joined(offer);
     }
   }
 
@@ -99,8 +102,21 @@ export class AcceptInvitationPage implements OnInit {
     if (this.busy()) {
       return;
     }
-    if (await this.invitation.accept(this.token())) {
-      await this.router.navigateByUrl('/login');
+    const offer = this.offer();
+    if (await this.invitation.accept(this.token())) await this.joined(offer);
+  }
+
+  /**
+   * The account is a member now, but no session was opened: signing in is a separate, deliberate step. The address is
+   * named with the company, since a browser signed in as someone else goes on to that person's own home.
+   */
+  private async joined(offer: InvitationOffer | null): Promise<void> {
+    if (offer !== null) {
+      this.feedback.success('invitation.joined', {
+        email: offer.email,
+        company: offer.companyName,
+      });
     }
+    await this.router.navigateByUrl('/login');
   }
 }
