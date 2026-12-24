@@ -120,6 +120,7 @@ DbalRecordStore::RECORD_STEP kept the order rows are removed in
 DbalRecordStore::OWNED_STEP kept the order rows are removed in
 DbalRecordStore::BELOW_STEP kept the order rows are removed in
 DbalRecordStore::CLEARED_STEP kept the order rows are removed in
+DbalCrossedRows::DROPPED_STEP kept the order rows are removed in
 PostgresSessionHandler::REFRESH_AFTER kept when a session's row is written again
 PostgresSessionHandler::CONNECTION_IDLE_TTL kept when an idle database connection is dropped
 DemoEntryController::TRY_AGAIN_AFTER kept the seconds a busy demo pool says to wait
