@@ -166,7 +166,7 @@ same "the gate, make check and make mutants each start postgres" "$found" 3
 # else, or a list that cannot be read, by the whole gate. The list is ci.yml's, so the two never disagree.
 scoped() {
   local d=$1; shift
-  (cd "$d" && SNAPSHOT_GATE_LOCK="$d.lock" SNAPSHOT_GATE_CMD="printf '%s' \"\$SNAPSHOT_GATE_SCOPE\" > '$d/scope'" env "$@" bash scripts/gate/snapshot-gate.sh run 2>&1)
+  (cd "$d" && SNAPSHOT_GATE_LOCK="$d.lock" SNAPSHOT_GATE_CMD="printf '%s' \"\$SNAPSHOT_GATE_SCOPE\" > '$d/.git/scope'" env "$@" bash scripts/gate/snapshot-gate.sh run 2>&1)
 }
 # The repository's own ci.yml, so the list is read as CI has it.
 ci_yml() {
@@ -174,29 +174,66 @@ ci_yml() {
   cp "$HERE/../../../.github/workflows/ci.yml" "$1/.github/workflows/ci.yml"
   git -C "$1" add .github; git -C "$1" commit -qm ci
 }
-d=$(repo); ci_yml "$d"; mkdir -p "$d/docs/plans" "$d/docs/research/a"
+# What is committed, gated whole and green: what the change staged next is measured against.
+gated() { git -C "$1" reset -q --hard; scoped "$1" SNAPSHOT_GATE_FULL=1 > /dev/null; }
+d=$(repo); ci_yml "$d"; gated "$d"; mkdir -p "$d/docs/plans" "$d/docs/research/a"
 echo plan > "$d/docs/plans/x.plan.md"; echo spec > "$d/docs/SPEC.md"; echo note > "$d/docs/research/a/b.md"
 git -C "$d" add docs
-out=$(scoped "$d"); same "a change inside CI's paths-ignore is gated as docs" "$(cat "$d/scope")" docs
+out=$(scoped "$d"); same "a change inside CI's paths-ignore is gated as docs" "$(cat "$d/.git/scope")" docs
 has "the green line names the scope" "$out" "green, docs only"
 git -C "$d" commit -qm docs
+echo again >> "$d/docs/SPEC.md"; git -C "$d" add -A
+scoped "$d" > /dev/null; same "a second one after it too: a tree the gates alone passed is a green one" "$(cat "$d/.git/scope")" docs
+git -C "$d" commit -qm more-docs
 echo again >> "$d/docs/plans/x.plan.md"; echo two > "$d/a.txt"; git -C "$d" add -A
-out=$(scoped "$d"); same "a change touching anything else is gated whole" "$(cat "$d/scope")" full
+out=$(scoped "$d"); same "a change touching anything else is gated whole" "$(cat "$d/.git/scope")" full
 has "the green line says so" "$out" "green, full"
-git -C "$d" reset -q --hard
+gated "$d"
 echo more >> "$d/docs/plans/x.plan.md"; git -C "$d" add -A
-scoped "$d" SNAPSHOT_GATE_FULL=1 >/dev/null; same "SNAPSHOT_GATE_FULL=1 gates a docs change whole" "$(cat "$d/scope")" full
-git -C "$d" reset -q --hard
+scoped "$d" SNAPSHOT_GATE_FULL=1 >/dev/null; same "SNAPSHOT_GATE_FULL=1 gates a docs change whole" "$(cat "$d/.git/scope")" full
+gated "$d"
 echo kept > "$d/docs/START.md"; git -C "$d" add -A
-scoped "$d" >/dev/null; same "a doc outside the list is gated whole" "$(cat "$d/scope")" full
-git -C "$d" reset -q --hard; git -C "$d" commit -qm start-md --allow-empty
+scoped "$d" >/dev/null; same "a doc outside the list is gated whole" "$(cat "$d/.git/scope")" full
+gated "$d"
 git -C "$d" mv a.txt docs/plans/a.txt
-scoped "$d" >/dev/null; same "a file moved into the list counts where it left too" "$(cat "$d/scope")" full
-git -C "$d" reset -q --hard
+scoped "$d" >/dev/null; same "a file moved into the list counts where it left too" "$(cat "$d/.git/scope")" full
+
+# Code committed without its gate, then a docs change staged on it: the gates alone would record that code green, never
+# having read it. The change is measured against the newest tree recorded green, not against the commit under it.
+gated "$d"
+echo ungated > "$d/a.txt"; git -C "$d" commit -qam ungated
+echo word >> "$d/docs/SPEC.md"; git -C "$d" add -A
+out=$(scoped "$d"); same "a docs change on code never gated is gated whole" "$(cat "$d/.git/scope")" full
+has "and says why, naming what was never gated" "$out" "a.txt changed since the last green tree"
+git -C "$d" commit -qm docs-on-it
+echo word >> "$d/docs/SPEC.md"; git -C "$d" add -A
+scoped "$d" >/dev/null; same "the one after it is a docs change again" "$(cat "$d/.git/scope")" docs
+git -C "$d" commit -qm docs-again
+echo broken > "$d/a.txt"; git -C "$d" commit -qam broken; echo word >> "$d/docs/SPEC.md"; git -C "$d" add -A
+(cd "$d" && SNAPSHOT_GATE_LOCK="$d.lock" SNAPSHOT_GATE_CMD='exit 1' bash scripts/gate/snapshot-gate.sh run > /dev/null 2>&1)
+echo word >> "$d/docs/SPEC.md"; git -C "$d" add -A
+scoped "$d" >/dev/null; same "a red tree is nothing to measure against" "$(cat "$d/.git/scope")" full
+# The same tree gated again and red, a fault of the machine or not, is green no more.
+(cd "$d" && SNAPSHOT_GATE_LOCK="$d.lock" SNAPSHOT_GATE_CMD='exit 1' SNAPSHOT_GATE_FULL=1 bash scripts/gate/snapshot-gate.sh run > /dev/null 2>&1)
+git -C "$d" commit -qm docs-red; echo word >> "$d/docs/SPEC.md"; git -C "$d" add -A
+scoped "$d" >/dev/null; same "nor is one green once and red since" "$(cat "$d/.git/scope")" full
+
+# No tree recorded green in this checkout: the pushed branch, which CI read, stands for it; with neither, all of it.
+d=$(repo); ci_yml "$d"; mkdir -p "$d/docs"; echo spec > "$d/docs/SPEC.md"; git -C "$d" add docs
+out=$(scoped "$d"); same "a docs change with nothing known green under it is gated whole" "$(cat "$d/.git/scope")" full
+has "and says so" "$out" "no tree is known green"
+d=$(repo); ci_yml "$d"; git -C "$d" update-ref refs/remotes/origin/master HEAD
+mkdir -p "$d/docs"; echo spec > "$d/docs/SPEC.md"; git -C "$d" add docs
+scoped "$d" >/dev/null; same "one on the pushed branch is gated as docs" "$(cat "$d/.git/scope")" docs
+d=$(repo); ci_yml "$d"; git -C "$d" update-ref refs/remotes/origin/master HEAD
+echo ungated > "$d/a.txt"; git -C "$d" commit -qam ungated
+mkdir -p "$d/docs"; echo spec > "$d/docs/SPEC.md"; git -C "$d" add docs
+out=$(scoped "$d"); same "one on code not on it yet is gated whole" "$(cat "$d/.git/scope")" full
+has "and names the branch it was measured against" "$out" "a.txt changed since origin/master"
 d=$(repo); mkdir -p "$d/docs/plans"; echo plan > "$d/docs/plans/x.plan.md"; git -C "$d" add -A
-scoped "$d" >/dev/null; same "without ci.yml's list every change is gated whole" "$(cat "$d/scope")" full
-d=$(repo); git -C "$d" commit -qm nothing --allow-empty
-scoped "$d" >/dev/null; same "a snapshot changing nothing is gated whole" "$(cat "$d/scope")" full
+scoped "$d" >/dev/null; same "without ci.yml's list every change is gated whole" "$(cat "$d/.git/scope")" full
+d=$(repo); ci_yml "$d"; gated "$d"; git -C "$d" commit -qm nothing --allow-empty
+scoped "$d" >/dev/null; same "a snapshot changing nothing is gated whole" "$(cat "$d/.git/scope")" full
 same "the gate inside runs make gate-docs for docs and make gate otherwise" \
   "$(grep -cE 'make --no-print-directory gate(-docs)? TOOLS_TMP' "$SCRIPT")" 2
 

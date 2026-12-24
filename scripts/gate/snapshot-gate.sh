@@ -15,6 +15,8 @@ set -uo pipefail
 root=$(git rev-parse --show-toplevel) || exit 2
 cd "$root" || exit 2
 records=$root/var/claude/gates
+# The newest tree that went green, kept once `commit` has taken its .green record away.
+last_green=$records/last-green
 worktree=$root/.claude/worktrees/gate
 lock=${SNAPSHOT_GATE_LOCK:-/tmp/twes-in-gate.lock}
 # While this mark exists the main session's batch goes first: flock serves its waiters in no order, and the main gate
@@ -28,29 +30,47 @@ is_main_tree() {
   [[ "$(git rev-parse --path-format=absolute --git-dir)" == "$(git rev-parse --path-format=absolute --git-common-dir)" ]]
 }
 
+# What a snapshot is measured against: the newest tree this checkout's gate recorded green, or, none being known, the
+# branch as the remote holds it, which CI read. Never the commit under it: code committed without its gate would then be
+# recorded green by a docs change staged on top, whose gates never read it. Prints the revision, then how it is called.
+measured_from() {
+  local tree branch
+  tree=$(cat "$last_green" 2>/dev/null)
+  if [[ -n "$tree" ]] && git cat-file -e "$tree^{tree}" 2>/dev/null; then
+    printf '%s\tthe last green tree %s\n' "$tree" "${tree:0:8}"
+    return
+  fi
+  branch=origin/$(git symbolic-ref -q --short HEAD)
+  git rev-parse -q --verify "refs/remotes/$branch^{commit}" > /dev/null && printf '%s\t%s\n' "refs/remotes/$branch" "$branch"
+}
+
 # A change touching only what CI's own paths-ignore lists (ci.yml's push trigger) is gated by every gate of the licence
 # list and none of the suites, `make gate-docs`, about a minute against a whole gate's half hour. The list is read from
 # ci.yml, so the two never disagree; a list that cannot be read, any other path (either end of a move counts), a snapshot
-# changing nothing, or SNAPSHOT_GATE_FULL=1 gets the whole gate.
+# changing nothing, nothing known green to measure from, or SNAPSHOT_GATE_FULL=1 gets the whole gate.
+# Sets `scope`, and `why` when the whole gate runs for something the person may not have staged themselves.
 scope_of() {
-  local snap=$1 path pattern matched changed=0 patterns=()
-  [[ "${SNAPSHOT_GATE_FULL:-}" == 1 ]] && { echo full; return; }
+  local snap=$1 path pattern matched changed=0 patterns=() from called
+  scope=full why=
+  [[ "${SNAPSHOT_GATE_FULL:-}" == 1 ]] && return
   mapfile -t patterns < <(awk '/^    paths-ignore:/ { on = 1; next } on && /^      - / { sub(/^      - /, ""); print; next } on && /^      #/ { next } on { exit }' \
     .github/workflows/ci.yml 2>/dev/null)
-  ((${#patterns[@]})) || { echo full; return; }
+  ((${#patterns[@]})) || return
+  IFS=$'\t' read -r from called < <(measured_from)
+  [[ -n "$from" ]] || { why="no tree is known green here, and this branch is not on the remote"; return; }
   while IFS= read -r path; do
     changed=1 matched=0
     for pattern in "${patterns[@]}"; do
       # shellcheck disable=SC2053 # the pattern is a glob: docs/plans/** matches below it
       [[ "$path" == $pattern ]] && { matched=1; break; }
     done
-    ((matched)) || { echo full; return; }
-  done < <(git diff --name-only --no-renames "$snap^" "$snap")
-  ((changed)) && echo docs || echo full
+    ((matched)) || { why="$path changed since $called"; return; }
+  done < <(git diff --name-only --no-renames "$from" "$snap")
+  if ((changed)); then scope=docs; else why="nothing changed since $called"; fi
 }
 
 run() {
-  local tree snap code log scope label
+  local tree snap code log scope why label
   if [[ -e "$main_first" ]] && ! is_main_tree; then
     refuse "the main session goes first while $main_first exists: run make check and the tests of your files, and gate once it is gone" 3
   fi
@@ -73,17 +93,20 @@ run() {
     git worktree add -q --detach "$worktree" "$snap" || refuse "the gate worktree could not be made at $worktree"
   fi
   log=$records/$snap.log
-  scope=$(scope_of "$snap")
+  scope_of "$snap"
   label=$([[ $scope == docs ]] && echo "docs only" || echo full)
   echo "snapshot-gate: gating ${snap:0:8} (tree ${tree:0:8}, $label) in $worktree, log $log"
+  [[ -n "$why" ]] && echo "snapshot-gate: the whole gate runs because $why"
   (cd "$worktree" && SNAPSHOT_GATE_SCOPE=$scope bash -c "${SNAPSHOT_GATE_CMD:-bash scripts/gate/snapshot-gate.sh inside}") > "$log" 2>&1
   code=$?
   rm -f "$records/$tree.green" "$records/$tree.red"
   if [[ $code -eq 0 ]]; then
     printf '%s\n' "$snap" > "$records/$tree.green"
+    printf '%s\n' "$tree" > "$last_green"
     echo "snapshot-gate: ${snap:0:8} tree ${tree:0:8} green, $label"
   else
     printf '%s\n' "$snap" > "$records/$tree.red"
+    [[ "$(cat "$last_green" 2>/dev/null)" == "$tree" ]] && rm -f "$last_green"
     echo "snapshot-gate: ${snap:0:8} tree ${tree:0:8} red (exit $code), log $log"
   fi
   return "$code"

@@ -588,6 +588,8 @@ make commit-gated MSG=<message file>       # commits exactly the last green tree
 - A snapshot that changes only what `ci.yml`'s `paths-ignore` lists (`docs/SPEC.md`, `docs/plans/`, `docs/research/`),
   read from `ci.yml` itself, is gated by `make gate-docs`, about a minute; any other path, either end of a move
   included, gets the whole gate, and so does `SNAPSHOT_GATE_FULL=1 make gate-snapshot`. The green line names the scope.
+  The change is measured against the newest tree this checkout recorded green, or the branch as the remote holds it when
+  there is none, never against the commit under it: code committed without its gate gets the whole one, and the run says so.
   CI gates such a push the same way, in the `docs-gates` workflow (`decision-stamps.yml`).
 - Should the script itself be broken, the manual path is the one it takes: `tree=$(git write-tree)` once the gate is green
   on that tree, `commit=$(git commit-tree -S "$tree" -p HEAD -F <message file>)`, then
