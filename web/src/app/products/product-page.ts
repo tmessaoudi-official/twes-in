@@ -299,14 +299,14 @@ export class ProductPage {
     // Its homes and reorder points are audited under kinds of their own and shown beside the form, which their change moves.
     kind: ['product', 'product_home_location', 'product_reorder_point'],
     // A unit switched off is in no list of units: its name is the one read with the product. A tax's is the options',
-    // read with it.
-    readsAgainOn: ['unit', 'tax_component'],
+    // read with it. The categories and the company's own fields are offered beside them, on a new product too.
+    readsAgainOn: ['unit', 'tax_component', 'product_category', 'custom_field'],
     id: this.id,
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
       const id = this.id();
-      if (companyId && id !== null) await this.facade.loadProduct(companyId, id);
+      if (companyId) await this.facade.loadProduct(companyId, id);
     },
     saved: () => {
       const current = this.current();

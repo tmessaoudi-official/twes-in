@@ -145,6 +145,13 @@ SHOWN = {
     'unitName': 'unit',
 }
 FIELD = '|'.join(SHOWN)
+# What a form or a filter offers to choose, held apart from the record: a choice added, renamed or taken away elsewhere
+# is offered as it now is. A company's categories are the products' or the expenses'.
+OFFERED = {
+    'customFields': ('custom_field',),
+    'groups': ('customer_group',),
+    'categories': ('product_category', 'expense_category'),
+}
 columns = 0
 for file in sys.argv[2:]:
     try:
@@ -185,6 +192,11 @@ for file in sys.argv[2:]:
         for _, _, _, name in lists(template):
             for declared_in, body in declarations(file, name) if name else []:
                 cells(declared_in, body)
+    for m in re.finditer(r'\bfacade\.(' + '|'.join(OFFERED) + r')\(\)', text):
+        if kinds.isdisjoint(OFFERED[m.group(1)]):
+            print(f'live-reload: FAIL — {file} offers {m.group(0)} and never names {" or ".join(OFFERED[m.group(1)])} '
+                  f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
+            break
     for (path, expression), kind in sorted(shown.items()):
         columns += 1
         if kind not in kinds:

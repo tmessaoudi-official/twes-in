@@ -1158,6 +1158,23 @@ describe('ExpensePage', () => {
     expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
   });
 
+  it.each([['e1'], [null]])(
+    'reads the categories it offers again once one changes elsewhere, keeping what is typed (%s)',
+    async (id) => {
+      expense.set(id === null ? null : draft);
+      await open(id ?? undefined);
+      type('field-description', 'Gasoil et péage');
+      await settle();
+      const reads = facade.loadExpense.mock.calls.length;
+
+      await announceSaved('expense_category', 'cat9');
+      await settle();
+
+      expect(facade.loadExpense.mock.calls.slice(reads)).toEqual([['c1', id]]);
+      expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
+    },
+  );
+
   // Its heading names the vendor as it is called today: one renamed elsewhere is read again without a word.
   it('says the vendor by its new name once it is renamed elsewhere', async () => {
     expense.set({ ...draft, vendorName: 'STEG' });

@@ -123,6 +123,11 @@ printf '<p>{{ expense.vendorName }}</p>\n' > "$d/web/src/app/x/a-page.html"; git
 out=$(run "$d"); check "an open record showing another's name and never hearing it is named" $? 1 "$out" "shows expense.vendorName and never names vendor"
 sed -i "s/\['setting'\]/['setting', 'vendor']/" "$d/web/src/app/x/a-panel.ts"; git -C "$d" add -A
 out=$(run "$d"); check "one hearing it through readsAgainOn passes" $? 0 "$out" "1 columns showing another record"
+# What a form offers to choose is held apart from its record: a category added elsewhere was not offered until a reload.
+d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind: 'product', readsAgainOn: ['unit'], reload: () => this.facade.loadOne(id) }); form = f(this.facade.categories()); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a form offering choices it never hears change is named" $? 1 "$out" "x/a-page.ts offers facade.categories() and never names product_category or expense_category"
+sed -i "s/\['unit'\]/['unit', 'product_category']/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and one hearing them passes" $? 0 "$out" "live-reload: OK"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A

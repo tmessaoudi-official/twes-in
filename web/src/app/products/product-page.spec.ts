@@ -491,6 +491,28 @@ describe('ProductPage', () => {
     expect((q('field-name') as HTMLInputElement).value).toBe('Portable 14');
   });
 
+  it.each([
+    ['product_category', 'p1'],
+    ['custom_field', 'p1'],
+    ['product_category', null],
+    ['custom_field', null],
+  ])(
+    'reads again what its form offers once a %s changes elsewhere, keeping what is typed (%s)',
+    async (kind, id) => {
+      product.set(id === null ? null : laptop);
+      await open(id ?? undefined);
+      type('field-name', 'Portable 14');
+      await settle();
+      const reads = facade.loadProduct.mock.calls.length;
+
+      await announceSaved(kind, 'x1');
+      await settle();
+
+      expect(facade.loadProduct.mock.calls.slice(reads)).toEqual([['c1', id]]);
+      expect((q('field-name') as HTMLInputElement).value).toBe('Portable 14');
+    },
+  );
+
   it('leaves who a product is bought from alone while the company keeps no vendor book', async () => {
     auth.hasModule.mockImplementation((module: string) => module !== 'vendors');
     product.set({

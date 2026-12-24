@@ -220,14 +220,14 @@ export class CustomerPage {
   /** The saved version the form stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
     kind: 'customer',
-    // The taxes it may hold are named by the options, read with it.
-    readsAgainOn: ['tax_component'],
+    // What its form offers, a new customer's too: the taxes named by the options, the groups and the company's own fields.
+    readsAgainOn: ['tax_component', 'customer_group', 'custom_field'],
     id: this.id,
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
       const id = this.id();
-      if (companyId && id !== null) await this.facade.loadCustomer(companyId, id);
+      if (companyId) await this.facade.loadCustomer(companyId, id);
     },
     saved: () => {
       const current = this.current();

@@ -240,13 +240,14 @@ export class ExpensePage {
   protected readonly sync = liveRecord({
     kind: 'expense',
     id: this.id,
-    // The company's days of grace say whether it reads « En retard », and it names its vendor.
-    readsAgainOn: ['setting', 'vendor'],
+    // The company's days of grace say whether it reads « En retard », and it names its vendor. It offers
+    // the categories, on a new expense too.
+    readsAgainOn: ['setting', 'vendor', 'expense_category'],
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
       const id = this.id();
-      if (companyId && id !== null) await this.facade.loadExpense(companyId, id);
+      if (companyId) await this.facade.loadExpense(companyId, id);
     },
     saved: () => {
       const current = this.current();

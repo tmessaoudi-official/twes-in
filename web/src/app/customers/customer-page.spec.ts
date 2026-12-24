@@ -789,6 +789,22 @@ describe('CustomerPage', () => {
     expect(facade.loadCustomer.mock.calls.slice(reads)).toEqual([['c1', 'k1']]);
   });
 
+  it.each([
+    ['customer_group', 'k1'],
+    ['custom_field', 'k1'],
+    ['customer_group', null],
+    ['custom_field', null],
+  ])('reads again what its form offers once a %s changes elsewhere (%s)', async (kind, id) => {
+    customer.set(id === null ? null : carthage);
+    await open(id ?? undefined);
+    const heard = live.reloadOn.mock.calls.find(([kinds]) => kinds.includes(kind));
+    const reads = facade.loadCustomer.mock.calls.length;
+
+    await heard?.[1]();
+
+    expect(facade.loadCustomer.mock.calls.slice(reads)).toEqual([['c1', id]]);
+  });
+
   // FC#32: a customer's new tax regime counts the drafts it reaches before the save, and the person decides.
   it.each([
     [false, 0],
