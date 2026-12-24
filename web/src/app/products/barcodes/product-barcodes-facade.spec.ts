@@ -105,6 +105,35 @@ describe('ProductBarcodes', () => {
     expect(facade.refusal()).toBeNull();
   });
 
+  // The API answers the codes by role, then by code; the screen sends them as they stand on it, a new one last.
+  it.each([
+    ['the codes sent', '4006381333931', 'saved'],
+    ['another code', '96385074', 'changed'],
+  ] as const)(
+    'compares codes sent again without minding their order: holding %s',
+    async (_held, code, outcome) => {
+      const pack: ProductBarcode = { ...unit, role: 'pack', code: '13017620422000', quantity: 6 };
+      const added: ProductBarcode = { ...unit, code: '4006381333931' };
+      api.replaceBarcodes.mockRejectedValue(
+        new BarcodesRefused({
+          code: 'record_changed',
+          index: null,
+          field: null,
+          heldBy: null,
+          reason: null,
+          params: {},
+        }),
+      );
+      const held = [unit, { ...added, code }, pack];
+      api.product.mockResolvedValue({ barcodes: held, version: 4 });
+
+      expect(await facade.save('c1', 'p1', [unit, pack, added], 3)).toBe(outcome);
+
+      if (outcome === 'saved') expect(products.barcodesSaved).toHaveBeenCalledWith('p1', held, 4);
+      else expect(products.barcodesSaved).not.toHaveBeenCalled();
+    },
+  );
+
   it('offers every active vendor as the supplier of a code, past the first page of them', async () => {
     const all = Array.from({ length: 130 }, (_, at) => ({
       id: `v${at + 1}`,

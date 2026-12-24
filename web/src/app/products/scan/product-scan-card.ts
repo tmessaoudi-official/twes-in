@@ -105,6 +105,15 @@ export class ProductScanCard implements OnInit {
   protected readonly attaching = signal(false);
 
   private destroyed = false;
+  /** Takes back what a lent phone was offered; nothing while the code is still looked up. */
+  private withdraw: () => void = () => undefined;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.withdraw();
+    });
+  }
 
   protected readonly actions = computed((): readonly ScanAction[] => {
     const scan = this.scan();
@@ -200,7 +209,8 @@ export class ProductScanCard implements OnInit {
       this.failed.set(error instanceof ProductsRefused ? error.code : failureOf(error));
       return;
     }
-    this.offerToAPhone();
+    // Closed while the code was looked up: a phone is not offered the choices of a card no longer there.
+    if (!this.destroyed) this.offerToAPhone();
   }
 
   /**
@@ -211,7 +221,7 @@ export class ProductScanCard implements OnInit {
     const scan = this.scan();
     if (scan === undefined) return;
     const found = scan !== null;
-    const withdraw = this.offers.offer({
+    this.withdraw = this.offers.offer({
       code: this.code,
       message: !found
         ? 'scan.phone.unknown'
@@ -232,10 +242,6 @@ export class ProductScanCard implements OnInit {
         const action = this.actions().find((candidate) => candidate.id === id);
         if (action !== undefined) this.run(action);
       },
-    });
-    this.destroyRef.onDestroy(() => {
-      this.destroyed = true;
-      withdraw();
     });
   }
 

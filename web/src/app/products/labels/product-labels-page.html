@@ -30,6 +30,18 @@
     </div>
   </header>
 
+  @if (error(); as code) {
+    <app-read-failed
+      class="print:hidden"
+      testId="product-labels-error"
+      retryTestId="product-labels-retry"
+      [retryable]="code !== 'not_found'"
+      (retry)="readAgain()"
+    >
+      {{ code | refusal: 'products.errors' }}
+    </app-read-failed>
+  }
+
   @if (product(); as product) {
     @if (codes().length > 1) {
       <fieldset

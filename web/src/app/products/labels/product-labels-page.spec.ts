@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormatFacade } from '../../shared/i18n/format-facade';
 import { Session } from '../../shared/session/session';
 import { ProductLabelsPage } from './product-labels-page';
-import { ProductsApi } from '../products-api';
+import { ProductsApi, ProductsRefused } from '../products-api';
 import type { LabelledProduct } from '../products-types';
 
 class StaticLoader implements TranslateLoader {
@@ -51,6 +51,7 @@ describe('ProductLabelsPage', () => {
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     fixture.detectChanges();
     await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
 
@@ -195,6 +196,34 @@ describe('ProductLabelsPage', () => {
     expect(labels[0].querySelector('svg[role="img"]')?.getAttribute('aria-label')).toBe('VIS-6X40');
     expect(labels[0].textContent).toContain('~1.190 TND');
     expect(q('product-labels-none-ticked')).toBeNull();
+  });
+
+  it('says why the label could not be read, and reads it again on « Réessayer »', async () => {
+    api.labels.mockRejectedValueOnce(new ProductsRefused('network'));
+    await open();
+    expect(q('product-labels-error')?.textContent).toContain('products.errors.network');
+    expect(all('product-label')).toHaveLength(0);
+
+    q('product-labels-retry')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(api.labels).toHaveBeenCalledTimes(2);
+    expect(q('product-labels-error')).toBeNull();
+    expect(all('product-label')).toHaveLength(1);
+  });
+
+  it('says the product is not found when the answer holds none, off the paper', async () => {
+    api.labels.mockResolvedValue([]);
+    await open();
+
+    const said = q('product-labels-error');
+    expect(said?.textContent).toContain('products.errors.not_found');
+    expect(said?.closest('.print\\:hidden')).not.toBeNull();
+    // Reading again would find it no more.
+    expect(q('product-labels-retry')).toBeNull();
   });
 
   it('leads back to the product, with the link left off the paper', async () => {

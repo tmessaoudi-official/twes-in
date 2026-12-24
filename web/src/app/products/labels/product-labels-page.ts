@@ -21,9 +21,13 @@ import { FormatFacade } from '../../shared/i18n/format-facade';
 import { Session } from '../../shared/session/session';
 import { LabelCopies } from './label-copies';
 import { labelCode, ProductLabel } from './product-label';
-import { ProductsApi } from '../products-api';
-import type { LabelCode, LabelledProduct } from '../products-types';
+import { ProductsApi, ProductsRefused } from '../products-api';
+import type { LabelCode, LabelledProduct, ProductsError } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
+import { ReadFailed } from '../../shared/feedback/read-failed';
+import { RefusalPipe } from '../../shared/errors/refusal-pipe';
+import type { UnknownRefusal } from '../../shared/errors/unknown-refusal';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
 import { LatestRequest } from '../../shared/feedback/request-state';
 
 /**
@@ -37,6 +41,8 @@ import { LatestRequest } from '../../shared/feedback/request-state';
 @Component({
   selector: 'app-product-labels-page',
   imports: [
+    RefusalPipe,
+    ReadFailed,
     MatButtonModule,
     MatCheckboxModule,
     MatIconModule,
@@ -60,6 +66,8 @@ export class ProductLabelsPage {
   readonly code = input<string>();
 
   protected readonly product = signal<LabelledProduct | null>(null);
+  /** Why there is no label: the read's failure, or `not_found` when the answer holds no such product. */
+  protected readonly error = signal<ProductsError | UnknownRefusal | null>(null);
   /** What a customer pays for what each code enters, by code, with the company's currency. */
   protected readonly prices = computed((): Readonly<Record<string, string | null>> => {
     const currency = this.session.me()?.company?.currency ?? '';
@@ -118,6 +126,11 @@ export class ProductLabelsPage {
     this.document.defaultView?.print();
   }
 
+  /** « Réessayer »: the product's label read as on opening. */
+  protected readAgain(): void {
+    void this.load(this.productId());
+  }
+
   private readonly reads = new LatestRequest();
 
   private async load(productId: string): Promise<void> {
@@ -125,9 +138,17 @@ export class ProductLabelsPage {
     if (!company) return;
     // The label printed is always the product's of the address: nothing is shown until it is read.
     this.product.set(null);
-    await this.reads.take(
-      () => this.api.labels(company.id, [productId]),
-      ([product]) => this.product.set(product ?? null),
-    );
+    this.error.set(null);
+    try {
+      await this.reads.take(
+        () => this.api.labels(company.id, [productId]),
+        ([product]) => {
+          this.product.set(product ?? null);
+          if (product === undefined) this.error.set('not_found');
+        },
+      );
+    } catch (error) {
+      this.error.set(error instanceof ProductsRefused ? error.code : failureOf(error));
+    }
   }
 }

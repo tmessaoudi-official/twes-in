@@ -288,6 +288,19 @@ describe('ProductScanCard', () => {
     expect(navigate).toHaveBeenCalledWith('/products/p1?tab=codes');
   });
 
+  it('offers a paired phone nothing once closed before the code was looked up', async () => {
+    let answer: (found: ProductScan) => void = () => undefined;
+    scan.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    const offered = vi.spyOn(TestBed.inject(ScanOffers), 'offer');
+
+    fixture.destroy();
+    answer(pack);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(offered).not.toHaveBeenCalled();
+  });
+
   it('offers a code nobody holds as unknown, and withdraws the offer when it closes', async () => {
     scan.mockResolvedValue(null);
     await open('999');

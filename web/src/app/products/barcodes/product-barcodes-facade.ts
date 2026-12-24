@@ -130,17 +130,21 @@ export class ProductBarcodes {
   ): Promise<'saved' | 'changed'> {
     try {
       const held = await this.api.product(companyId, productId);
+      // The API answers them by role, then by code, whatever the order sent: each held code answers one sent.
+      const left = [...held.barcodes];
       const same =
-        held.barcodes.length === rows.length &&
-        rows.every((row, at) => {
-          const kept = held.barcodes[at];
-          return (
-            kept !== undefined &&
-            kept.role === row.role &&
-            keptAs(row.code, kept.code) &&
-            kept.quantity === row.quantity &&
-            (kept.supplierId ?? null) === (row.supplierId ?? null)
+        left.length === rows.length &&
+        rows.every((row) => {
+          const at = left.findIndex(
+            (kept) =>
+              kept.role === row.role &&
+              keptAs(row.code, kept.code) &&
+              kept.quantity === row.quantity &&
+              (kept.supplierId ?? null) === (row.supplierId ?? null),
           );
+          if (at < 0) return false;
+          left.splice(at, 1);
+          return true;
         });
       if (!same) return 'changed';
       this.products.barcodesSaved(productId, held.barcodes, held.version);
