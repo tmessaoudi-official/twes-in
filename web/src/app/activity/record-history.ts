@@ -18,12 +18,21 @@ import { AuthFacade } from '../auth/auth-facade';
 import { MomentPipe } from '../shared/i18n/format-pipes';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { LiveChanges } from '../shared/realtime/live-changes';
-import { ActivityApi } from './activity-api';
+import { ActivityApi, ActivityRefused } from './activity-api';
 import { ActivityFieldsPipe } from './activity-fields-pipe';
 import { actionKey } from './activity-list';
 import { ACTIVITY_TEXTS } from './activity-texts';
-import { unnamedActorKey, type ActivityRow, type ActivitySearch } from './activity-types';
+import {
+  unnamedActorKey,
+  type ActivityError,
+  type ActivityRow,
+  type ActivitySearch,
+} from './activity-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { saidAlready } from '../shared/errors/said-already';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** How many of a record's latest entries its « Historique » shows; the journal holds the rest. */
 export const HISTORY_SIZE = 20;
@@ -34,15 +43,15 @@ export const HISTORY_SIZE = 20;
  */
 @Component({
   selector: 'app-record-history',
-  imports: [ReadFailed, ActivityFieldsPipe, RouterLink, TranslatePipe, MomentPipe],
+  imports: [ReadFailed, RefusalPipe, ActivityFieldsPipe, RouterLink, TranslatePipe, MomentPipe],
   template: `
-    @if (error()) {
+    @if (error(); as code) {
       <app-read-failed
         testId="record-history-error"
         retryTestId="record-history-retry"
         (retry)="readAgain()"
       >
-        {{ 'activity.errors.network' | translate }}
+        {{ code | refusal: 'activity.errors' }}
       </app-read-failed>
     } @else if (rows()?.length === 0) {
       <p class="text-on-surface-variant" data-testid="record-history-empty">
@@ -96,7 +105,8 @@ export class RecordHistory implements OnInit {
 
   /** Null until the journal answered for this record: « rien » is said of what was read. */
   protected readonly rows = signal<readonly ActivityRow[] | null>(null);
-  protected readonly error = signal(false);
+  /** Why the journal could not be read, as it said it: only a lost connection is said as one. */
+  protected readonly error = signal<ActivityError | UnknownRefusal | null>(null);
   protected readonly actionKey = actionKey;
   protected readonly unnamedActorKey = unnamedActorKey;
   private readonly companyId = computed(() => this.auth.me()?.company?.id ?? null);
@@ -109,7 +119,7 @@ export class RecordHistory implements OnInit {
       const recordId = this.recordId();
       untracked(() => {
         this.rows.set(null);
-        this.error.set(false);
+        this.error.set(null);
         void this.load(companyId, kind, recordId);
       });
     });
@@ -148,9 +158,10 @@ export class RecordHistory implements OnInit {
       const page = await this.api.entries(companyId, search);
       if (request !== this.request) return;
       this.rows.set(page.rows);
-      this.error.set(false);
-    } catch {
-      if (request === this.request) this.error.set(true);
+      this.error.set(null);
+    } catch (error) {
+      if (request !== this.request || saidAlready(error)) return;
+      this.error.set(error instanceof ActivityRefused ? error.code : failureOf(error));
     }
   }
 }

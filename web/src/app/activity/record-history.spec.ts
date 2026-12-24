@@ -21,17 +21,19 @@ import {
 } from '../shared/settings/settings-facade';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
-import { ActivityApi } from './activity-api';
+import { ActivityApi, ActivityRefused } from './activity-api';
 import type { ActivityRow } from './activity-types';
 import { HISTORY_SIZE, RecordHistory } from './record-history';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      feedback: { unknown_refusal: 'Refusé (code : {{code}}).' },
       activity: {
         nobody: 'Personne',
         deleted_account: 'Compte supprimé',
         history: { none: 'Rien encore', all: 'Tout voir' },
+        errors: { network: 'Serveur injoignable.', not_found: 'Journal fermé.' },
         actions: { customer: { revised: 'a modifié le client' } },
       },
     });
@@ -110,7 +112,7 @@ describe('RecordHistory', () => {
   });
 
   it('says the history could not be read, and reads it again on « Réessayer »', async () => {
-    api.entries.mockRejectedValueOnce(new Error('offline'));
+    api.entries.mockRejectedValueOnce(new ActivityRefused('network'));
     fixture = TestBed.createComponent(Host);
     await settle();
     expect(q('record-history-error')).not.toBeNull();
@@ -120,6 +122,18 @@ describe('RecordHistory', () => {
 
     expect(q('record-history-error')).toBeNull();
     expect(api.entries).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['a lost connection', new ActivityRefused('network'), 'Serveur injoignable.'],
+    ['a right taken away', new ActivityRefused('not_found'), 'Journal fermé.'],
+    ['an answer without words', new ActivityRefused({ unknown: '500' }), 'Refusé (code : 500).'],
+  ])('says %s as what it is, never as the network', async (_case, refusal, said) => {
+    api.entries.mockRejectedValueOnce(refusal);
+    fixture.componentInstance.id.set('c10');
+    await settle();
+
+    expect(q('record-history-error')?.textContent?.trim()).toBe(said);
   });
 
   it("asks the journal for the record's latest entries, newest first", () => {
