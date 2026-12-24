@@ -186,24 +186,28 @@ describe('UnsavedChanges', () => {
 
   // « Mon compte » of a shut company stands outside the shell, on a route no guard asks over: its answer, consumed by
   // nothing, silenced the question of the next page with work on it.
-  it('keeps no answer for the page after, when the one it was given for went without being asked', async () => {
-    for (const given of [() => service().savedAndLeaving(), () => service().sessionEnded()]) {
+  it.each([
+    ['saved and leaving', (changes: UnsavedChanges) => changes.savedAndLeaving()],
+    ['session ended', (changes: UnsavedChanges) => changes.sessionEnded()],
+  ])(
+    'keeps no answer for the page after, when the one it was given for went without being asked: %s',
+    async (_, give) => {
+      // two-pages: the subject is what the second page inherits from the first.
       const page = TestBed.createComponent(Page);
       page.componentInstance.changes.set(1);
       page.detectChanges();
-      given();
+      give(service());
       page.destroy();
 
       const next = TestBed.createComponent(Page);
       next.componentInstance.changes.set(1);
       next.detectChanges();
       answer = false;
-      asked = 0;
+
       expect([await leaving(), asked]).toEqual([false, 1]);
       expect(openedWith).toMatchObject({ title: 'form.leave.title' });
-      next.destroy();
-    }
-  });
+    },
+  );
 
   it('takes no answer from a page with nothing to lose, which nothing asks', async () => {
     service().savedAndLeaving();
