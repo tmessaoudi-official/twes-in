@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { addressOf } from './address';
 import { wcagViolations } from './axe';
 import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue';
+import { download } from './download';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { runToken } from './run';
@@ -87,14 +88,11 @@ test('an order is started from its vendor, sent, received in two parts, and its 
     await page.keyboard.press('Escape');
   }
   expect(pdfHref).toMatch(/\/purchase-orders\/[0-9a-f-]{36}\/pdf$/);
-  // Fetched from inside the page, which holds the session cookie Playwright's own requests do not send.
-  const printed = await page.evaluate(async (address) => {
-    const response = await fetch(address);
-    if (!response.ok) throw new Error(`the order's PDF answered ${response.status}`);
-    const head = new TextDecoder().decode((await response.arrayBuffer()).slice(0, 5));
-    return { type: response.headers.get('content-type'), head };
-  }, pdfHref!);
-  expect(printed).toEqual({ type: 'application/pdf', head: '%PDF-' });
+  expect(await download(page, pdfHref!)).toMatchObject({
+    status: 200,
+    type: 'application/pdf',
+    magic: '%PDF-',
+  });
 
   // The first delivery brings four of the ten.
   await page.getByTestId('document-action-receive').click();

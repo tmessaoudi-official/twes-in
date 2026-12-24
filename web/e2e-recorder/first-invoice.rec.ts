@@ -88,6 +88,8 @@ test('« Votre première facture », filmed', async ({ page, browser, baseURL })
     await expect(film.getByTestId('tour-card')).toHaveCount(0);
     await film.waitForTimeout(1_500);
   } finally {
+    // A context writes its film as it closes, so a guide that stopped midway leaves what it showed. It is this file's
+    // own, not the case's page, which Playwright closes when the time runs out.
     await filming.close();
   }
   const video = film.video();
