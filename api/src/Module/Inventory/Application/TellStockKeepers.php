@@ -127,6 +127,12 @@ final readonly class TellStockKeepers
         $this->notMoved($companyId, $creditNoteId, 'credit_note', 'failed', $number, $actor);
     }
 
+    /** Goods received against an order moved no stock for some of its lines: said in the answer, to whoever has them in hand. */
+    public function orderLeftLinesOut(Uuid $orderId, string $number): void
+    {
+        $this->effects->said(new Effect(self::DOCUMENT_NOT_MOVED, $orderId, ['document' => 'purchase_order', 'outcome' => 'left_out', 'number' => $number]));
+    }
+
     /**
      * @param 'invoice'|'credit_note'|'delivery_note' $document
      * @param 'left_out'|'failed'                     $outcome

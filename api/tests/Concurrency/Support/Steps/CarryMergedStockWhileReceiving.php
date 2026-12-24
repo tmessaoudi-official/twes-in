@@ -46,7 +46,7 @@ final class CarryMergedStockWhileReceiving implements RaceStep
             $container->get(StockMovementRepository::class)->lockValueOf($middle);
             Signal::raise($connection, $signal);
             Signal::awaitAnotherBlocked($connection);
-            $line = static fn (Uuid $product): OrderedGoods => new OrderedGoods(Uuid::v7(), $product, $place, '3', null, null, false);
+            $line = static fn (Uuid $product): OrderedGoods => new OrderedGoods(Uuid::v7(), $product, RacerContext::unitOf($container, $product), $place, '3', null, null, false);
 
             return \count($container->get(KeepStock::class)->receiveOrdered($company, [$line($middle), $line($high)], new ReceiptDocument(), null, null));
         });

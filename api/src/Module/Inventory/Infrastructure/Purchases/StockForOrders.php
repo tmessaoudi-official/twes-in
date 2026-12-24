@@ -14,6 +14,7 @@ use App\Module\Inventory\Application\OrderedGoods;
 use App\Module\Inventory\Application\OrderedGoodsRefused;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptDocuments;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
+use App\Module\Inventory\Application\TellStockKeepers;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\ValueObject\CostBasis;
 use App\Module\Inventory\Domain\ValueObject\CostOnReceive;
@@ -37,7 +38,7 @@ final readonly class StockForOrders implements StockIntake
     /** The fields a stock refusal names, as the receipt's own lines name them. */
     private const array FIELDS = ['lot' => 'lotCode'];
 
-    public function __construct(private KeepStock $stock, private ReceiptDocuments $documents, private ReadSetting $settings)
+    public function __construct(private KeepStock $stock, private ReceiptDocuments $documents, private ReadSetting $settings, private TellStockKeepers $tell)
     {
     }
 
@@ -54,6 +55,7 @@ final readonly class StockForOrders implements StockIntake
         $goods = array_map(static fn (IntakeLine $line): OrderedGoods => new OrderedGoods(
             $line->sourceId,
             $line->productId,
+            $line->unitId,
             $line->locationId,
             $line->quantity,
             null === $line->lotCode ? null : new NamedLot($line->lotCode, $line->lotExpiresOn),
@@ -69,6 +71,9 @@ final readonly class StockForOrders implements StockIntake
             }, $actorUserId);
         } catch (OrderedGoodsRefused $refused) {
             throw new IntakeRefused($refused->index, self::FIELDS[$refused->refusal->field] ?? $refused->refusal->field, $refused->getMessage(), $refused, $refused->refusal->reason, $refused->refusal->params);
+        }
+        if ($this->stock->leavesOrderedOut($company, $goods)) {
+            $this->tell->orderLeftLinesOut($document->orderId, $document->orderNumber);
         }
     }
 

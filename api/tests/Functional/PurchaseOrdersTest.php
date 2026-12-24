@@ -384,6 +384,34 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['order_not_open', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
     }
 
+    /**
+     * No unit converts into another: goods ordered in one and counted in another since move nothing, neither stock nor
+     * cost, and whoever receives them hears it, while the order records that they came and the other lines go in.
+     */
+    public function testGoodsOrderedInAUnitTheProductIsNoLongerCountedInMoveNoStockAndSaySo(): void
+    {
+        $this->give('stock.cost_on_receive', 'last');
+        $this->em()->getConnection()->executeStatement("UPDATE product SET tracking = 'none' WHERE id = ?", [$this->paint]);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10', 'unitPriceNet' => '5'], ['productId' => $this->paint, 'quantity' => '4', 'unitPriceNet' => '20']]);
+        $kilogram = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('KGM', $this->company->getId());
+        self::assertNotNull($kilogram);
+        $this->em()->getConnection()->executeStatement('UPDATE product SET unit_id = ? WHERE id = ?', [$kilogram->getId(), $this->screws]);
+        [$first, $second] = $this->lineIds($id);
+
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [
+            ['orderLineId' => $first, 'locationId' => $this->site, 'quantity' => '10'],
+            ['orderLineId' => $second, 'locationId' => $this->site, 'quantity' => '4'],
+        ]]);
+
+        self::assertResponseIsSuccessful();
+        $said = $this->effects('stock.document_not_moved');
+        $order = $this->json();
+        self::assertSame(['received', '10.000'], [$order['status'], $this->rows($order, 'lines')[0]['received'] ?? null], 'the order records that they came');
+        self::assertSame([['product' => $this->paint, 'quantity' => '4.000']], $this->em()->getConnection()->fetchAllAssociative('SELECT product_id::text AS product, quantity FROM stock_movement'));
+        self::assertSame(['0.2500', '20.0000'], $this->em()->getConnection()->fetchFirstColumn('SELECT cost_price FROM product WHERE id IN (?, ?) ORDER BY cost_price', [$this->screws, $this->paint]));
+        self::assertSame([['kind' => 'stock.document_not_moved', 'id' => $id, 'params' => ['document' => 'purchase_order', 'outcome' => 'left_out', 'number' => $order['number']]]], $said);
+    }
+
     /** A sent order keeps naming what the vendor was sent; merged away since, its goods come in as the product kept. */
     public function testGoodsOrderedOfAProductMergedSinceComeInAsTheProductKept(): void
     {

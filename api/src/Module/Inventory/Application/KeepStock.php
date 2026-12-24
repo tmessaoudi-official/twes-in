@@ -120,8 +120,9 @@ final readonly class KeepStock
     /**
      * Goods that arrived against an order to a vendor, line by line: each line a receipt of its own naming the line it
      * comes from as its source, all stored or none, then each product's cost moved once, from its last receipt, as one
-     * delivery moves it. A line of goods whose stock is not kept moves nothing: the order records that it came. `$apply`
-     * is the person's choice of cost, honoured only where the company's setting offers one.
+     * delivery moves it. A line of goods whose stock is not kept, or ordered in another unit than their stock is counted
+     * in now, moves nothing: the order records that it came. `$apply` is the person's choice of cost, honoured only where
+     * the company's setting offers one.
      *
      * @param non-empty-list<OrderedGoods> $lines in the order the receipt gives them
      *
@@ -143,7 +144,7 @@ final readonly class KeepStock
                     if (null === $this->locations->ofIdInCompany($line->locationId, $company->getId())) {
                         throw new InvalidStockMovement('locationId', 'No stock location of this company has this id.', reason: 'unknown_choice');
                     }
-                    if (!$this->tracked($product)) {
+                    if (!$this->tracked($product) || !self::countedAsOrdered($product, $line)) {
                         continue;
                     }
                     [$receipt, $typed] = $this->receiptAt($company, $product->getId(), $line->locationId, $line->quantity, $actorUserId, $line->lot, $line->unitCost, $document, $line->costToComplete, null, $line->sourceId);
@@ -166,9 +167,29 @@ final readonly class KeepStock
     }
 
     /**
+     * Whether some of the goods received move no stock though theirs is kept, being ordered in another unit than it.
+     *
+     * @param list<OrderedGoods> $lines
+     */
+    public function leavesOrderedOut(Company $company, array $lines): bool
+    {
+        return array_any($lines, function (OrderedGoods $line) use ($company): bool {
+            $product = $this->products->ofIdInCompany($line->productId, $company->getId())?->standingFor();
+
+            return null !== $product && $this->tracked($product) && !self::countedAsOrdered($product, $line);
+        });
+    }
+
+    /** No unit converts into another: goods ordered in one say nothing of a stock counted in another since. */
+    private static function countedAsOrdered(Product $product, OrderedGoods $line): bool
+    {
+        return $product->getUnit()->getId()->equals($line->unitId);
+    }
+
+    /**
      * What the lines receive is held before any is written, the lots first and then the stocks, each in one order whatever
      * the lines': two deliveries naming the same goods the other way round wait for one another instead of each holding
-     * what the other needs. A line whose goods are unknown or not kept holds nothing: it is refused or passed over in its turn.
+     * what the other needs. A line whose goods are unknown, not kept or counted otherwise holds nothing: it is refused or passed over in its turn.
      *
      * @param non-empty-list<OrderedGoods> $lines
      *
@@ -180,7 +201,7 @@ final readonly class KeepStock
         $products = [];
         foreach ($lines as $index => $line) {
             $product = $this->products->ofIdInCompany($line->productId, $company->getId())?->standingFor();
-            if (null === $product || !$this->tracked($product)) {
+            if (null === $product || !$this->tracked($product) || !self::countedAsOrdered($product, $line)) {
                 continue;
             }
             $products[$product->getId()->toRfc4122()] = $product->getId();

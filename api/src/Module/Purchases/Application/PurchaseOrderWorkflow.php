@@ -168,13 +168,13 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             $lines = [];
             foreach ($receipt->getLines() as $line) {
                 $cost = $line->getUnitCost() ?? $line->getOrderLine()->getUnitPriceNet();
-                $lines[] = new IntakeLine($line->getId(), $line->getOrderLine()->getProductId(), $line->getLocationId(), $line->getQuantity(), $line->getLotCode(), $line->getLotExpiresOn(), $cost, !$seesCost && null === $cost);
+                $lines[] = new IntakeLine($line->getId(), $line->getOrderLine()->getProductId(), $line->getOrderLine()->getUnit()->getId(), $line->getLocationId(), $line->getQuantity(), $line->getLotCode(), $line->getLotExpiresOn(), $cost, !$seesCost && null === $cost);
             }
             if ([] === $lines) {
                 throw new \LogicException('The order records no receipt without lines.');
             }
             try {
-                $this->stock->receive($company, new IntakeDocument($order->getVendorId(), $receipt->getSupplierReference(), $receipt->getReceivedOn()), $lines, $seesCost ? $apply : null, $actorUserId);
+                $this->stock->receive($company, new IntakeDocument($order->getVendorId(), $receipt->getSupplierReference(), $receipt->getReceivedOn(), $order->getId(), $order->getNumber() ?? throw new \LogicException('An order goods arrive against was sent, and numbered.')), $lines, $seesCost ? $apply : null, $actorUserId);
             } catch (IntakeRefused $refused) {
                 throw new InvalidPurchaseOrder(null === $refused->index ? $refused->field : \sprintf('lines[%d].%s', $refused->index, $refused->field), $refused->getMessage(), $refused->reason, $refused->params);
             }

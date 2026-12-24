@@ -21,7 +21,8 @@ interface StockIntake
 {
     /**
      * Puts each line's goods where it says, as receipts from the document's vendor. A product whose stock is not kept
-     * moves nothing and is not refused: the order still records that it came.
+     * moves nothing and is not refused: the order still records that it came. So does a line ordered in another unit than
+     * its product is counted in now, no unit converting into another, which whoever receives it is told.
      *
      * @param non-empty-list<IntakeLine> $lines in the order the receipt gives them
      *

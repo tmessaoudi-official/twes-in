@@ -11,10 +11,13 @@ namespace App\Module\Purchases\Application;
 
 use Symfony\Component\Uid\Uuid;
 
-/** Where a receipt's goods came from, as the stock keeps it beside each movement: the vendor, its delivery's number and the day. */
+/**
+ * Where a receipt's goods came from, as the stock keeps it beside each movement: the vendor, its delivery's number and
+ * the day; and the order they answer, which names what the stock has to say of them.
+ */
 final readonly class IntakeDocument
 {
-    public function __construct(public Uuid $vendorId, public ?string $supplierReference, public \DateTimeImmutable $receivedOn)
+    public function __construct(public Uuid $vendorId, public ?string $supplierReference, public \DateTimeImmutable $receivedOn, public Uuid $orderId, public string $orderNumber)
     {
     }
 }

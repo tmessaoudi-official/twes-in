@@ -46,6 +46,12 @@ final class RacerContext
         return Rows::text(\is_array($list) ? ($list[$index] ?? null) : null);
     }
 
+    /** The unit a product is counted in, read without loading the product: a step loads it at the moment its race asks. */
+    public static function unitOf(TestContainer $container, Uuid $productId): Uuid
+    {
+        return Uuid::fromString(Rows::text($container->get('doctrine.dbal.default_connection')->fetchOne('SELECT unit_id::text FROM product WHERE id = ?', [$productId->toRfc4122()])));
+    }
+
     /**
      * The user signed in, as a request's firewall leaves them: a racer has no request, and what reads the acting account
      * (CompanyGuard::may, an import subject's columns) finds nobody otherwise.
