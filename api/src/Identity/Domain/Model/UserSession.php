@@ -150,6 +150,12 @@ class UserSession
         return \count($this->companies) !== $before;
     }
 
+    /** @return list<string> the companies it entered, by id */
+    public function getCompanies(): array
+    {
+        return $this->companies;
+    }
+
     public function hasEntered(Uuid $companyId): bool
     {
         return \in_array($companyId->toRfc4122(), $this->companies, true);

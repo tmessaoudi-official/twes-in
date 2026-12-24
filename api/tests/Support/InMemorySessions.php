@@ -51,6 +51,16 @@ final class InMemorySessions implements UserSessionRepository
     /** How many times a session was stored, so a case tells a write from a record merely changed in memory. */
     public int $saves = 0;
 
+    public function recordOnce(UserSession $session): UserSession
+    {
+        $recorded = array_find($this->all, static fn (UserSession $other): bool => $other->getSessionHash() === $session->getSessionHash());
+        if (null === $recorded) {
+            $this->save($session);
+        }
+
+        return $recorded ?? $session;
+    }
+
     public function save(UserSession $session): void
     {
         ++$this->saves;

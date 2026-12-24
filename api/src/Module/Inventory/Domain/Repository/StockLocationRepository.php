@@ -29,6 +29,12 @@ interface StockLocationRepository
 
     public function defaultOf(Uuid $establishmentId): ?StockLocation;
 
+    /**
+     * Stores an establishment's main place and answers it, or the one another request started meanwhile: a page asks
+     * for the places several times at once, and each finds none.
+     */
+    public function startDefault(StockLocation $default): StockLocation;
+
     public function ofCodeInEstablishment(string $code, Uuid $establishmentId): ?StockLocation;
 
     /**

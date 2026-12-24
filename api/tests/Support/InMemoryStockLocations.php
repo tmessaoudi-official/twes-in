@@ -43,6 +43,16 @@ final class InMemoryStockLocations implements StockLocationRepository
         return array_find($this->locations, static fn (StockLocation $l) => $l->isDefault() && $l->getEstablishment()->getId()->equals($establishmentId));
     }
 
+    public function startDefault(StockLocation $default): StockLocation
+    {
+        $started = $this->defaultOf($default->getEstablishment()->getId());
+        if (null === $started) {
+            $this->save($default);
+        }
+
+        return $started ?? $default;
+    }
+
     public function ofCodeInEstablishment(string $code, Uuid $establishmentId): ?StockLocation
     {
         return array_find($this->locations, static fn (StockLocation $l) => $l->getCode() === $code && $l->getEstablishment()->getId()->equals($establishmentId));

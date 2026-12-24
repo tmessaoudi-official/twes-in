@@ -32,5 +32,11 @@ interface UserSessionRepository
     /** Marks every session of this account ended, as a new password or security stamp ends them all. */
     public function revokeEveryOf(User $user, \DateTimeImmutable $now): void;
 
+    /**
+     * Stores a session met for the first time and answers its record. The requests a page sends together right after a
+     * sign-in each meet it first: one record is made, and the others are answered that one. Null when it is gone again.
+     */
+    public function recordOnce(UserSession $session): ?UserSession;
+
     public function save(UserSession $session): void;
 }

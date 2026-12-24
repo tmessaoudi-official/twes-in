@@ -13,6 +13,7 @@ use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;
 use App\Shared\Infrastructure\Doctrine\HeldTree;
 use App\Shared\Infrastructure\Doctrine\Rows;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -52,6 +53,31 @@ final readonly class DoctrineStockLocationRepository implements StockLocationRep
     public function defaultOf(Uuid $establishmentId): ?StockLocation
     {
         return $this->entityManager->getRepository(StockLocation::class)->findOneBy(['establishment' => $establishmentId, 'isDefault' => true]);
+    }
+
+    public function startDefault(StockLocation $default): StockLocation
+    {
+        // The insert gives way in the database rather than being persisted: a flush refused by the unique main place
+        // closes the entity manager, and a read was then refused for a place nobody asked it to make.
+        // No index is named: the one on the code meets the other's insert as well, whichever is reached first.
+        $this->entityManager->getConnection()->executeStatement(
+            'INSERT INTO stock_location (id, company_id, establishment_id, kind, code, name, is_default, version, created_at, updated_at)
+                VALUES (:id, :company, :establishment, :kind, :code, :name, true, :version, :now, :now)
+             ON CONFLICT DO NOTHING',
+            [
+                'id' => $default->getId()->toRfc4122(),
+                'company' => $default->getCompany()->getId()->toRfc4122(),
+                'establishment' => $default->getEstablishment()->getId()->toRfc4122(),
+                'kind' => $default->getKind()->value,
+                'code' => $default->getCode(),
+                'name' => $default->getName(),
+                'version' => $default->getVersion(),
+                'now' => $default->getCreatedAt(),
+            ],
+            ['now' => Types::DATETIME_IMMUTABLE],
+        );
+
+        return $this->defaultOf($default->getEstablishment()->getId()) ?? throw new \LogicException('A main place started or met a moment ago is there.');
     }
 
     public function ofCodeInEstablishment(string $code, Uuid $establishmentId): ?StockLocation

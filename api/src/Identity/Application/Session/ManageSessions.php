@@ -73,9 +73,12 @@ final readonly class ManageSessions implements DeclaresAuditActions
             $this->sessions->removeOlderThan($user, $now->sub($this->limit()));
             $session = new UserSession($user, $sessionId, $device, $address, $now);
             $session->entered($companies);
-            $this->sessions->save($session);
-
-            return;
+            // Another request of the same page may have recorded it meanwhile: this one then notes what it has to on that
+            // record, as any later request does.
+            $known = $this->sessions->recordOnce($session);
+            if (null === $known) {
+                return;
+            }
         }
         if ($known->isRevoked()) {
             return;

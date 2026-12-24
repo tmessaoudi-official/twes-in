@@ -290,6 +290,11 @@ class StockLocation implements CompanyOwned
         return $this->isDefault;
     }
 
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     public function getVersion(): int
     {
         return $this->version;

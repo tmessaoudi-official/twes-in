@@ -66,13 +66,8 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
 
     public function defaultOf(Establishment $establishment): StockLocation
     {
-        $default = $this->locations->defaultOf($establishment->getId());
-        if (null === $default) {
-            $default = StockLocation::defaultOf($establishment, $this->clock->now());
-            $this->locations->save($default);
-        }
-
-        return $default;
+        return $this->locations->defaultOf($establishment->getId())
+            ?? $this->locations->startDefault(StockLocation::defaultOf($establishment, $this->clock->now()));
     }
 
     /** @throws StockLocationNotFound */
