@@ -475,10 +475,14 @@ describe('AuthFacade', () => {
   });
 
   it('forgets the session once the password is changed, which ended it, and says why a change was refused', async () => {
-    api.changePassword.mockResolvedValueOnce(undefined);
-    expect(await facade.changePassword('ancien', 'nouveau-long-mot')).toBe('changed');
-    expect(api.changePassword).toHaveBeenCalledWith('ancien', 'nouveau-long-mot');
-    expect(facade.me()).toBeNull();
+    for (const came of ['changed', 'changed_before'] as const) {
+      api.me.mockResolvedValue(owner);
+      await facade.load();
+      api.changePassword.mockResolvedValueOnce(came);
+      expect(await facade.changePassword('ancien', 'nouveau-long-mot')).toBe(came);
+      expect(api.changePassword).toHaveBeenCalledWith('ancien', 'nouveau-long-mot');
+      expect(facade.me()).toBeNull();
+    }
 
     for (const code of [
       'current_password',

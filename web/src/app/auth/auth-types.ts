@@ -236,11 +236,12 @@ export type LoginOutcome =
   | { status: 'refused'; error: LoginError | UnknownRefusal };
 
 /**
- * How a password change came out: made, or the one reason it was not; null when an interceptor said why already
- * (`saidAlready`), so the page shows nothing more.
+ * How a password change came out: made, not made because another new password had ended the session before it, or the one
+ * reason it was refused; null when an interceptor said why already (`saidAlready`), so the page shows nothing more.
  */
 export type PasswordChangeOutcome =
   | 'changed'
+  | 'changed_before'
   | 'current_password'
   | 'too_short'
   | 'too_long'

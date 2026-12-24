@@ -309,17 +309,17 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   }
 
   /**
-   * A new password for the signed-in account. It ends every session, this one too, so a change made here forgets the
-   * session at once and the person signs in again with the new password.
+   * A new password for the signed-in account. It ends every session, this one too, so a change made here, or before it
+   * elsewhere, forgets the session at once and the person signs in again with the password in force.
    */
   async changePassword(
     currentPassword: string,
     newPassword: string,
   ): Promise<PasswordChangeOutcome | null> {
     try {
-      await this.api.changePassword(currentPassword, newPassword);
+      const came = await this.api.changePassword(currentPassword, newPassword);
       this.signedOut();
-      return 'changed';
+      return came;
     } catch (error) {
       if (saidAlready(error)) return null;
       const code = codeOf(error);

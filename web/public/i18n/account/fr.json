@@ -27,6 +27,7 @@
       "again": "Confirmer le nouveau mot de passe",
       "submit": "Changer le mot de passe",
       "changed": "Le mot de passe a été changé. Connectez-vous avec le nouveau.",
+      "changed_before": "Votre mot de passe avait déjà été changé : celui que vous venez d’envoyer n’a pas été enregistré. Connectez-vous avec celui choisi lors de ce changement.",
       "problems": {
         "current_password": "Le mot de passe actuel n’est pas le bon.",
         "too_short": "Le nouveau mot de passe doit avoir au moins {{min}} caractères.",

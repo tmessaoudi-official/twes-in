@@ -362,9 +362,10 @@ export class AccountPage implements OnInit {
     this.passwordProblem.set(null);
     const outcome = await this.auth.changePassword(this.passwordCurrent(), this.passwordNew());
     this.passwordBusy.set(false);
-    if (outcome === 'changed') {
+    if (outcome === 'changed' || outcome === 'changed_before') {
       this.forgetPassword();
-      this.feedback.success('account.password.changed');
+      if (outcome === 'changed') this.feedback.success('account.password.changed');
+      else this.feedback.notice('account.password.changed_before');
       await this.router.navigateByUrl('/login');
       return;
     }

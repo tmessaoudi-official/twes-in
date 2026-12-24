@@ -82,6 +82,8 @@ export class AuthRefused extends Error {
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
+  /** A new password sent whose answer never came, until the next one is sent: its change may have been made. */
+  private lostPassword: string | null = null;
 
   /** Who the session belongs to; rejects with AuthRefused("authentication_required") when nobody. */
   async me(): Promise<SignedInState> {
@@ -182,15 +184,29 @@ export class AuthApi {
     return [...answer.recoveryCodes];
   }
 
-  /** Replaces the password; the API then ends every session, this one included. Rejects with the reason it was refused. */
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  /**
+   * Replaces the password; the API then ends every session, this one included. `changed_before` when the session was
+   * already ended by another new password, which stands: this one was kept nowhere. Rejects with the reason it was refused.
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<'changed' | 'changed_before'> {
+    const lost = this.lostPassword;
+    this.lostPassword = null;
     try {
       await firstValueFrom(
         this.http.put<void>('/api/auth/password', { currentPassword, newPassword }),
       );
+      return 'changed';
     } catch (error) {
-      // Sent again after its answer was lost: the session it is refused for is the one this very change ended.
-      if (sessionEndOf(error)?.done === 'password_changed') return;
+      // The answer says that a new password ended the session, never which: only the same one sent again after its
+      // answer was lost is known to be the one that did.
+      if (sessionEndOf(error)?.done === 'password_changed')
+        return newPassword === lost ? 'changed' : 'changed_before';
+      // An API that broke after the change answers 500, and says no more than no answer whether it was made.
+      if (isUnreachable(error) || (error instanceof HttpErrorResponse && error.status === 500))
+        this.lostPassword = newPassword;
       throw refused(error);
     }
   }

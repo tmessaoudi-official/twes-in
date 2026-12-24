@@ -524,6 +524,20 @@ describe('AccountPage', () => {
       expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
     });
 
+    it('says that a password changed before this one was sent stands, and that this one was not kept', async () => {
+      auth.changePassword.mockResolvedValue('changed_before');
+      const root = await render('security');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      await submit(root, 'ancien-mot-de-passe', 'nouveau-mot-de-passe', 'nouveau-mot-de-passe');
+
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+        { kind: 'notice', key: 'account.password.changed_before', params: undefined },
+      ]);
+      expect(navigate).toHaveBeenCalledWith('/login');
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    });
+
     it('says why a change was refused and stays on the page', async () => {
       auth.changePassword.mockResolvedValue('current_password');
       const root = await render('security');

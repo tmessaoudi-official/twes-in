@@ -27,6 +27,7 @@
       "again": "Confirm the new password",
       "submit": "Change password",
       "changed": "Your password was changed. Sign in with the new one.",
+      "changed_before": "Your password had already been changed: the one you just sent was not saved. Sign in with the one chosen in that change.",
       "problems": {
         "current_password": "The current password is not the right one.",
         "too_short": "The new password must be at least {{min}} characters long.",

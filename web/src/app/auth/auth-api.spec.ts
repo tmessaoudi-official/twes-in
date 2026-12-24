@@ -432,7 +432,7 @@ describe('AuthApi', () => {
       newPassword: 'nouveau-mot-de-passe',
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
-    await changed;
+    await expect(changed).resolves.toBe('changed');
 
     const refused = api.changePassword('faux', 'nouveau-mot-de-passe');
     http.expectOne('/api/auth/password').flush(violation('currentPassword', 'current_password'), {
@@ -443,14 +443,15 @@ describe('AuthApi', () => {
   });
 
   it('takes a change sent again, its first answer lost, for the change it made', async () => {
-    const changed = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
-    http
-      .expectOne('/api/auth/password')
-      .flush(
-        { error: 'authentication_required', done: 'password_changed' },
-        { status: 401, statusText: 'Unauthorized' },
-      );
-    await expect(changed).resolves.toBeUndefined();
+    for (const lost of [0, 500, 502]) {
+      const first = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+      http.expectOne('/api/auth/password').flush(null, { status: lost, statusText: 'Lost' });
+      await expect(first).rejects.toBeInstanceOf(AuthRefused);
+
+      const again = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+      endedByANewPassword();
+      await expect(again).resolves.toBe('changed');
+    }
 
     // Ended any other way, nothing says the password was changed: it was not.
     for (const ended of [{}, { done: 'account_deletion', finalAt: '2026-10-20T15:00:00+00:00' }]) {
@@ -464,6 +465,46 @@ describe('AuthApi', () => {
       await expect(refused).rejects.toEqual(new AuthRefused('authentication_required'));
     }
   });
+
+  // The 401 says that a new password ended the session, never whose: one chosen on another device meanwhile is in force,
+  // and the one just sent was kept nowhere.
+  it('never takes a password changed elsewhere for the one just sent', async () => {
+    const sent = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+    endedByANewPassword();
+    await expect(sent).resolves.toBe('changed_before');
+
+    // Another one typed after the lost sending is not the one that went through.
+    const lost = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+    http.expectOne('/api/auth/password').flush(null, { status: 0, statusText: 'Lost' });
+    await expect(lost).rejects.toEqual(new AuthRefused('network'));
+    const other = api.changePassword('ancien-mot-de-passe', 'un-autre-mot-de-passe');
+    endedByANewPassword();
+    await expect(other).resolves.toBe('changed_before');
+
+    // Nor is one the API answered since it was lost: it was refused, so it was not made.
+    const refused = api.changePassword('faux', 'nouveau-mot-de-passe');
+    http.expectOne('/api/auth/password').flush(null, { status: 0, statusText: 'Lost' });
+    await expect(refused).rejects.toEqual(new AuthRefused('network'));
+    const answered = api.changePassword('faux', 'nouveau-mot-de-passe');
+    http.expectOne('/api/auth/password').flush(violation('currentPassword', 'current_password'), {
+      status: 422,
+      statusText: 'Unprocessable Content',
+    });
+    await expect(answered).rejects.toEqual(new AuthRefused('current_password'));
+    const since = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+    endedByANewPassword();
+    await expect(since).resolves.toBe('changed_before');
+  });
+
+  /** The API's answer to a password sent once the session was ended by a new one. */
+  function endedByANewPassword(): void {
+    http
+      .expectOne('/api/auth/password')
+      .flush(
+        { error: 'authentication_required', done: 'password_changed' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+  }
 
   it('carries what the working company asks before the sign-in acts in it, null once proved', async () => {
     const asked = api.me();
