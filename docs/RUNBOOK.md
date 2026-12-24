@@ -568,12 +568,15 @@ with which disk. The same request goes through once room is made.
 ## A shop's clock ran ahead
 
 Untried. A computer whose clock ran ahead numbers documents on days still to come. Once the clock is right again,
-numbering refuses every new document: its day is before the last one numbered (`before_last_day`, said on the screen with
-both days and « vérifiez l'horloge de l'ordinateur »), or in an earlier month or year than a sequence that has started
-again there (`before_last_period`). Nothing is lost; nothing new is numbered until this is done.
+numbering refuses every new document: its day is before the last one numbered (`before_last_day`), or in an earlier month
+or year than a sequence that has started again there (`before_last_period`). The screen gives both days: « Le dernier
+numéro a été donné le …, et l’horloge de l’ordinateur où l’application est installée indique le … ». Nothing is lost;
+nothing new is numbered until this is done.
 
-1. Put the clock right first: Windows' date and time, then `twes status` (under WSL, a clock off by more than a minute is
-   said there and alerted). Allowing earlier days on a clock still wrong moves the problem, it does not end it.
+1. Put the clock right first: Windows' date and time, or on Linux its own. Then read it where the application does,
+   `docker compose … exec -T api date -u`, against a phone's, as `twes status` says nothing of the clock (under WSL, `twes
+   tick` tells the operators when Linux's is more than a minute off Windows'; whether Windows' is right it cannot tell).
+   Allowing earlier days on a clock still wrong moves the problem, it does not end it.
 2. Find the company: `docker compose … exec -T api bin/console app:numbering:allow-earlier-days --help`, and its id in
    « Plateforme › Entreprises » (the address of its page).
 3. `docker compose … exec -T api bin/console app:numbering:allow-earlier-days <company id> <hours> --reason='<why>'`:
