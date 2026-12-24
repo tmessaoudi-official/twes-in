@@ -57,9 +57,14 @@
   }
   @if (error(); as code) {
     @if (refusalLine.for(code); as said) {
-      <p role="alert" data-testid="purchase-order-error" class="text-error">
+      <app-read-failed
+        testId="purchase-order-error"
+        retryTestId="purchase-order-retry"
+        [retryable]="readFailed()"
+        (retry)="readAgain()"
+      >
         {{ said.key | translate: said.params }}
-      </p>
+      </app-read-failed>
     }
   }
 

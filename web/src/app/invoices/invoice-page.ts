@@ -29,6 +29,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import { refusedError } from '../shared/form/refusal-words';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { Select, type SelectOption } from '../shared/form/select';
 import { keptForm } from '../shared/form/kept/kept-form';
@@ -141,6 +142,7 @@ const CHARGE_LEFT_OUT: Readonly<Record<ChargeLeftOutReason, string>> = {
 @Component({
   selector: 'app-invoice-page',
   imports: [
+    ReadFailed,
     RecordColumns,
     StickyHeaderSize,
     StockMoveFailures,
@@ -230,6 +232,8 @@ export class InvoicePage {
   });
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
+  protected readonly readFailed = this.facade.readFailed;
   private readonly refusalFigures = inject(RefusalFigures);
   /** The line above the form: what no field took, or the error's own words. */
   protected readonly refusalLine = new RefusalLine(
@@ -1214,6 +1218,12 @@ export class InvoicePage {
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
     });
+  }
+
+  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  protected readAgain(): void {
+    const companyId = this.company()?.id;
+    if (companyId) void this.facade.loadInvoice(companyId, this.id());
   }
 
   /** The customer the open document names, read again after a read that failed. */

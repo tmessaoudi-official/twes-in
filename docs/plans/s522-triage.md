@@ -52,6 +52,8 @@ activity/record-history.ts:39, customers/customer-account.html:11, customers/cus
 
 accounting-export/accounting-export-page.html:58 (an invalid period, checked in the browser), auth/two-factor-page.html:436, delivery-notes/delivery-note-page.html:138, delivery-notes/delivery-note-page.html:237, inventory/place-movement.html:14, inventory/stock-count-page.html:10, inventory/stock-locations-page.html:37, inventory/stock-page.html:45, invoices/invoice-page.html:125, invoices/invoice-page.html:334, invoices/invoice-page.html:472, price-lists/price-lists-page.html:75, price-lists/price-lists-page.html:94, products/product-barcodes.html:63, purchases/purchase-order-page.html:60, purchases/receive-dialog.html:25, quotes/quote-answer-dialog.ts:140, quotes/quote-deposit-dialog.ts:99, quotes/quote-page.html:85, quotes/quote-page.html:203, shared/company-proof/company-proof-dialog.ts:83, shared/step-up/step-up-dialog.ts:61.
 
+Five of these also say the page's own read that failed, which this list missed: the invoice, the quote, the delivery note, the order to a vendor and the stock count's sheet, their first line each. They belong to B, and offer « Réessayer » through the shared line since.
+
 ## E: not a failure (3)
 
 - platform/platform-page.html:172: the count of messages the worker gave up on, which is data, not a read that failed.

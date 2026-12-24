@@ -206,6 +206,7 @@ const accepted: QuoteRow = { ...sent, status: 'accepted', answeredOn: '2026-10-0
 
 describe('QuotePage', () => {
   const error = signal<QuotesError | null>(null);
+  const readFailed = signal(false);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const quote = signal<QuoteRow | null>(null);
   const optionsShown = signal<InvoiceOptions | null>(options);
@@ -218,6 +219,7 @@ describe('QuotePage', () => {
     fileRefusal: fileRefusal.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    readFailed: readFailed.asReadonly(),
     refusals: refusals.asReadonly(),
     loadQuote: vi.fn(),
     pickCustomers: vi.fn(async (_companyId: string, asked: PickAsked) =>
@@ -315,6 +317,7 @@ describe('QuotePage', () => {
   beforeEach(() => {
     deletes.remove.mockReset().mockResolvedValue(true);
     error.set(null);
+    readFailed.set(false);
     refusals.set([]);
     quote.set(null);
     attachments.set([]);
@@ -780,6 +783,21 @@ describe('QuotePage', () => {
     await vi.waitFor(() =>
       expect(q('quote-error')?.textContent?.trim()).toBe('Ajoutez au moins une ligne.'),
     );
+  });
+
+  it('offers « Réessayer » only after a read failed, never under a refused step, and reads again as on opening', async () => {
+    await open('q1');
+    error.set('network');
+    await settle();
+    expect(q('quote-error')).not.toBeNull();
+    expect(q('quote-retry')).toBeNull();
+
+    readFailed.set(true);
+    await settle();
+    facade.loadQuote.mockClear();
+    q('quote-retry')!.click();
+
+    expect(facade.loadQuote).toHaveBeenCalledExactlyOnceWith('c1', 'q1');
   });
 
   it('says why a send the quote’s state refuses was refused, naming the quote by its number', async () => {

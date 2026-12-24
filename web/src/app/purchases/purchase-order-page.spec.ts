@@ -159,12 +159,14 @@ const receiving: Receiving = {
 describe('PurchaseOrderPage', () => {
   const order = signal<PurchaseOrderRow | null>(null);
   const error = signal<PurchasesError | null>(null);
+  const readFailed = signal(false);
   const refused = signal<string | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const facade = {
     order: order.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    readFailed: readFailed.asReadonly(),
     refused: refused.asReadonly(),
     refusals: refusals.asReadonly(),
     loadOrder: vi.fn(),
@@ -257,6 +259,7 @@ describe('PurchaseOrderPage', () => {
   beforeEach(() => {
     order.set(null);
     error.set(null);
+    readFailed.set(false);
     refused.set(null);
     refusals.set([]);
     granted.clear();
@@ -679,6 +682,21 @@ describe('PurchaseOrderPage', () => {
     },
   );
 
+  it('offers « Réessayer » only after a read failed, never under a refused step, and reads again as on opening', async () => {
+    await open('o1');
+    error.set('network');
+    await settle();
+    expect(q('purchase-order-error')).not.toBeNull();
+    expect(q('purchase-order-retry')).toBeNull();
+
+    readFailed.set(true);
+    await settle();
+    facade.loadOrder.mockClear();
+    q('purchase-order-retry')!.click();
+
+    expect(facade.loadOrder).toHaveBeenCalledExactlyOnceWith('c1', 'o1');
+  });
+
   it('names each line by the vendor’s own code for its product, in a draft as on a sent order', async () => {
     order.set(orderIn('draft'));
     await open('o1');
@@ -696,6 +714,46 @@ describe('PurchaseOrderPage', () => {
     });
     await open('o1');
     expect(q('purchase-order-line-0-vendor-code')).toBeNull();
+  });
+
+  it('leaves the former vendor’s code off the lines once another vendor is chosen, until the order is saved', async () => {
+    facade.pickVendors.mockResolvedValue([
+      sotumag,
+      { ...sotumag, id: 'v2', number: 'FRN-0002', name: 'Carthage Fournitures' },
+    ]);
+    order.set(orderIn('draft'));
+    await open('o1');
+
+    await pick('field-vendorId', 'FRN-0002 · Carthage Fournitures');
+    expect(q('purchase-line-0-vendor-code')).toBeNull();
+
+    const saved = orderIn('draft');
+    order.set({
+      ...saved,
+      version: 5,
+      vendorId: 'v2',
+      vendorName: 'Carthage Fournitures',
+      lines: saved.lines.map((line) => ({ ...line, vendorCode: 'CF-778' })),
+    });
+    await settle();
+    expect(q('purchase-line-0-vendor-code')?.textContent).toContain('CF-778');
+  });
+
+  it('reads again the vendor a failed read left unnamed, with the order « Réessayer » reads', async () => {
+    facade.pickVendors.mockResolvedValueOnce([]);
+    order.set(orderIn('draft'));
+    await open('o1');
+    const shown = () => (q('field-vendorId') as HTMLInputElement).value;
+    expect(shown()).toBe('');
+    error.set('network');
+    readFailed.set(true);
+    await settle();
+
+    q('purchase-order-retry')!.click();
+    await settle();
+    await settle();
+
+    expect(shown()).toContain('Sotumag');
   });
 
   it('offers nothing on a sent order to whoever neither writes orders nor receives goods', async () => {

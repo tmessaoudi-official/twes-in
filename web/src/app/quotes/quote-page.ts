@@ -59,6 +59,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
@@ -126,6 +127,7 @@ export const QUOTE_PLANNED: readonly PlannedAction[] = [
 @Component({
   selector: 'app-quote-page',
   imports: [
+    ReadFailed,
     RecordColumns,
     StickyHeaderSize,
     MatButtonModule,
@@ -204,6 +206,8 @@ export class QuotePage {
   });
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
+  protected readonly readFailed = this.facade.readFailed;
   private readonly refusalFigures = inject(RefusalFigures);
   private readonly receiverCorrections = inject(ReceiverCorrections);
   /** What the API refused of the file last sent, in its words, said where files are chosen until one is kept. */
@@ -836,6 +840,12 @@ export class QuotePage {
         this.chooseCustomer({ id: found.id, code: found.number, name: found.name });
       });
     });
+  }
+
+  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  protected readAgain(): void {
+    const companyId = this.company()?.id;
+    if (companyId) void this.facade.loadQuote(companyId, this.id());
   }
 
   /** The customer the open quote names, read again after a read that failed. */

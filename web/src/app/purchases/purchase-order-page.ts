@@ -34,6 +34,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
@@ -93,6 +94,7 @@ export const PURCHASE_ORDER_PLANNED: readonly PlannedAction[] = [
 @Component({
   selector: 'app-purchase-order-page',
   imports: [
+    ReadFailed,
     RecordColumns,
     StickyHeaderSize,
     MatButtonModule,
@@ -141,6 +143,8 @@ export class PurchaseOrderPage {
   protected readonly busy = this.facade.busy;
   private readonly translate = inject(TranslateService);
   protected readonly error = this.facade.error;
+  /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
+  protected readonly readFailed = this.facade.readFailed;
   private readonly refusalFigures = inject(RefusalFigures);
   private readonly receiverCorrections = inject(ReceiverCorrections);
   /** The line above the form: what no field took, or the error's own words. */
@@ -271,6 +275,10 @@ export class PurchaseOrderPage {
     };
   }
 
+  /** The id of the vendor the form names, saved or just chosen; null for nobody. */
+  private readonly vendorNamed = signal<string | null>(null);
+  /** Bumped to read the vendor the form names again, once its read failed. */
+  private readonly vendorAsked = signal(0);
   /** Who the header names, as the picker answered it; the form carries the id. */
   private readonly vendor = signal<VendorOption | null>(null);
   private readonly knownVendors = new Map<string, VendorOption>();
@@ -292,15 +300,19 @@ export class PurchaseOrderPage {
   };
   /** The products the saved order names, read by id once it is open. */
   protected readonly named = signal<ReadonlyMap<string, ProductOption>>(new Map());
-  /** The vendor's own code for each product the saved order names, read again on every save. */
-  protected readonly vendorCodes = computed(
-    () =>
-      new Map(
-        (this.current()?.lines ?? []).flatMap((line) =>
-          line.vendorCode === null ? [] : [[line.productId, line.vendorCode] as const],
-        ),
+  /**
+   * The vendor's own code for each product the saved order names, read again on every save; none while the form names
+   * another vendor, whose codes come with the save.
+   */
+  protected readonly vendorCodes = computed(() => {
+    const current = this.current();
+    if (!current || this.vendorNamed() !== current.vendorId) return new Map<string, string>();
+    return new Map(
+      current.lines.flatMap((line) =>
+        line.vendorCode === null ? [] : [[line.productId, line.vendorCode] as const],
       ),
-  );
+    );
+  });
 
   /** The order read rather than filled in, once it no longer changes. */
   protected readonly asView = computed(() => !this.editable() && this.current() != null);
@@ -553,8 +565,10 @@ export class PurchaseOrderPage {
     effect((onCleanup) => {
       const form = this.form();
       const companyId = this.company()?.id;
+      this.vendorAsked();
       if (form === null || !companyId) return;
       const show = (vendorId: unknown): void => {
+        this.vendorNamed.set(typeof vendorId === 'string' && vendorId !== '' ? vendorId : null);
         if (typeof vendorId !== 'string' || vendorId === '') {
           this.vendor.set(null);
           return;
@@ -610,6 +624,17 @@ export class PurchaseOrderPage {
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
     });
+  }
+
+  /**
+   * « Réessayer », offered only after a read failed: read again as on opening, the vendor the form names too, whose
+   * own read may be the one that failed. The products are read with the order.
+   */
+  protected readAgain(): void {
+    const companyId = this.company()?.id;
+    if (!companyId) return;
+    void this.facade.loadOrder(companyId, this.id());
+    this.vendorAsked.update((asked) => asked + 1);
   }
 
   protected async save(): Promise<void> {

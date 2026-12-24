@@ -25,6 +25,7 @@ import { ProductScans } from '../products/scan/product-scans';
 import { Label } from '../shared/a11y/label';
 import { Feedback } from '../shared/feedback/feedback';
 import { RefusalLine } from '../shared/documents/refusal-line';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -63,6 +64,7 @@ import { typedText } from '../shared/form/typed-text';
 @Component({
   selector: 'app-stock-count-page',
   imports: [
+    ReadFailed,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -103,6 +105,8 @@ export class StockCountPage implements OnInit {
   protected readonly mayWrite = computed(() => this.auth.hasPermission('stock.write'));
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
+  protected readonly readFailed = this.facade.readFailed;
   private readonly translate = inject(TranslateService);
   private readonly figures = inject(RefusalFigures);
   /** The line above the sheet: what no line says itself, or the error's own words. */
@@ -178,6 +182,12 @@ export class StockCountPage implements OnInit {
       );
       if (missing.length > 0) untracked(() => void this.readContexts(missing));
     });
+  }
+
+  /** « Réessayer », offered only after a read failed: read again as on opening, the sheet kept. */
+  protected readAgain(): void {
+    const companyId = this.company()?.id;
+    if (companyId) void this.facade.loadStockContext(companyId);
   }
 
   async ngOnInit(): Promise<void> {

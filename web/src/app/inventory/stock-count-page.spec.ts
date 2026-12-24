@@ -105,6 +105,7 @@ const scanOf = (productId: string, extra: Record<string, unknown> = {}) => ({
 
 describe('StockCountPage', () => {
   const error = signal<InventoryError | null>(null);
+  const readFailed = signal(false);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const locations = signal<readonly StockLocationRow[]>([site, rack]);
   const facade = {
@@ -112,6 +113,7 @@ describe('StockCountPage', () => {
     options: signal<StockOptions | null>(null).asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    readFailed: readFailed.asReadonly(),
     refusals: refusals.asReadonly(),
     loadStockContext: vi.fn(),
     pickProducts: vi.fn(async (_companyId: string, asked: PickAsked) =>
@@ -148,6 +150,7 @@ describe('StockCountPage', () => {
 
   beforeEach(async () => {
     error.set(null);
+    readFailed.set(false);
     refusals.set([]);
     granted.clear();
     ['stock.read', 'stock.write', 'product.read'].forEach((each) => granted.add(each));
@@ -198,6 +201,20 @@ describe('StockCountPage', () => {
     expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('14');
     expect(q('stock-count-1')).toBeNull();
     expect(facade.pickProducts).toHaveBeenCalledWith('c1', { ids: ['p1'] });
+  });
+
+  it('offers « Réessayer » only after a read failed, never under a refused count, and reads again as on opening', async () => {
+    error.set('network');
+    await settle();
+    expect(q('stock-count-error')).not.toBeNull();
+    expect(q('stock-count-retry')).toBeNull();
+
+    readFailed.set(true);
+    await settle();
+    facade.loadStockContext.mockClear();
+    q('stock-count-retry')!.click();
+
+    expect(facade.loadStockContext).toHaveBeenCalledExactlyOnceWith('c1');
   });
 
   it('takes a code another shop also uses at the shop counted, and asks for the label where it names neither', async () => {

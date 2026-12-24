@@ -288,6 +288,7 @@ const issued: InvoiceRow = {
 
 describe('InvoicePage', () => {
   const error = signal<InvoicesError | null>(null);
+  const readFailed = signal(false);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const shortSales = { confirmed: vi.fn<(said: readonly FieldRefusal[]) => Promise<boolean>>() };
   const invoice = signal<InvoiceRow | null>(null);
@@ -297,6 +298,7 @@ describe('InvoicePage', () => {
     invoice: invoice.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    readFailed: readFailed.asReadonly(),
     refusals: refusals.asReadonly(),
     loadInvoice: vi.fn(),
     nextNumber: vi.fn(),
@@ -450,6 +452,7 @@ describe('InvoicePage', () => {
   function arrange(): void {
     deletes.remove.mockReset().mockResolvedValue(true);
     error.set(null);
+    readFailed.set(false);
     refusals.set([]);
     invoice.set(null);
     granted.clear();
@@ -3196,6 +3199,21 @@ describe('InvoicePage', () => {
     q('document-more')!.click();
     await settle();
     expect(over('document-menu-pdf')).not.toBeNull();
+  });
+
+  it('offers « Réessayer » only after a read failed, never under a refused step, and reads again as on opening', async () => {
+    await open('i1');
+    error.set('network');
+    await settle();
+    expect(q('invoice-error')).not.toBeNull();
+    expect(q('invoice-retry')).toBeNull();
+
+    readFailed.set(true);
+    await settle();
+    facade.loadInvoice.mockClear();
+    q('invoice-retry')!.click();
+
+    expect(facade.loadInvoice).toHaveBeenCalledExactlyOnceWith('c1', 'i1');
   });
 
   it('says why the API refused', async () => {

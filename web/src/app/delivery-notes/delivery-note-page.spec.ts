@@ -210,6 +210,7 @@ const validated: DeliveryNoteRow = {
 describe('DeliveryNotePage', () => {
   const shownOptions = signal<DeliveryNoteOptions | null>(options);
   const error = signal<DeliveryNotesError | null>(null);
+  const readFailed = signal(false);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const shortSales = { confirmed: vi.fn<(said: readonly FieldRefusal[]) => Promise<boolean>>() };
   const note = signal<DeliveryNoteRow | null>(null);
@@ -218,6 +219,7 @@ describe('DeliveryNotePage', () => {
     note: note.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    readFailed: readFailed.asReadonly(),
     refusals: refusals.asReadonly(),
     loadNote: vi.fn(),
     receivers: vi.fn(async () => []),
@@ -356,6 +358,7 @@ describe('DeliveryNotePage', () => {
     scans.named.mockReset().mockResolvedValue(null);
     Object.values(display).forEach((each) => each.mockReset());
     error.set(null);
+    readFailed.set(false);
     refusals.set([]);
     note.set(null);
     granted.clear();
@@ -1967,6 +1970,21 @@ describe('DeliveryNotePage', () => {
     expect(await inMenu('document-menu-')).toEqual([]);
     expect(q('line-add')).toBeNull();
     expect(q('document-action-pdf')).not.toBeNull();
+  });
+
+  it('offers « Réessayer » only after a read failed, never under a refused step, and reads again as on opening', async () => {
+    await open('n1');
+    error.set('network');
+    await settle();
+    expect(q('delivery-note-error')).not.toBeNull();
+    expect(q('delivery-note-retry')).toBeNull();
+
+    readFailed.set(true);
+    await settle();
+    facade.loadNote.mockClear();
+    q('delivery-note-retry')!.click();
+
+    expect(facade.loadNote).toHaveBeenCalledExactlyOnceWith('c1', 'n1');
   });
 
   it('says why the API refused', async () => {

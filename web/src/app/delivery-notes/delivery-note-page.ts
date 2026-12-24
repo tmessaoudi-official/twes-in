@@ -29,6 +29,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -122,6 +123,7 @@ export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
 @Component({
   selector: 'app-delivery-note-page',
   imports: [
+    ReadFailed,
     RecordColumns,
     StickyHeaderSize,
     QuantityTotalsView,
@@ -204,6 +206,8 @@ export class DeliveryNotePage {
   });
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** Whether `error` is a read’s failure, which « Réessayer » answers; a refused step is not. */
+  protected readonly readFailed = this.facade.readFailed;
   private readonly refusalFigures = inject(RefusalFigures);
   private readonly receiverCorrections = inject(ReceiverCorrections);
   /** The line above the form: what no field took, or the error's own words. */
@@ -1038,6 +1042,12 @@ export class DeliveryNotePage {
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
     });
+  }
+
+  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  protected readAgain(): void {
+    const companyId = this.company()?.id;
+    if (companyId) void this.facade.loadNote(companyId, this.id());
   }
 
   /** The customer the open note names, read again after a read that failed. */

@@ -124,9 +124,14 @@
   @if (error(); as code) {
     @if (code !== 'customer_unavailable') {
       @if (refusalLine.for(code); as said) {
-        <p role="alert" data-testid="invoice-error" class="text-error">
+        <app-read-failed
+          testId="invoice-error"
+          retryTestId="invoice-retry"
+          [retryable]="readFailed()"
+          (retry)="readAgain()"
+        >
           {{ said.key | translate: said.params }}
-        </p>
+        </app-read-failed>
       }
     }
   }
