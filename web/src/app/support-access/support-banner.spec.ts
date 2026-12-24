@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
@@ -9,7 +9,9 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { AuthApi } from '../auth/auth-api';
 import { AuthFacade } from '../auth/auth-facade';
+import { CompanyApi } from '../company/company-api';
 import { CompanyFacade } from '../company/company-facade';
 import { Session } from '../shared/session/session';
 import { noticeToasts, provideQuietFeedback } from '../shared/testing/feedback';
@@ -38,7 +40,12 @@ class StaticLoader implements TranslateLoader {
 
 describe('SupportBanner', () => {
   const me = signal<unknown>(null);
-  const companies = { switching: signal(false), leave: vi.fn(async () => true) };
+  const answers = signal(0);
+  const companies = {
+    switching: signal(false),
+    movedHere: vi.fn(() => false),
+    leave: vi.fn(async () => true),
+  };
   /** The session as the operator holds it once the grant is closed: in no company. */
   const closed = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
   const refresh = vi.fn();
@@ -46,6 +53,7 @@ describe('SupportBanner', () => {
   /** The shell reads the session again on every change of it and once the connection is back: what it then says. */
   function sessionRead(state: unknown): void {
     me.set(state);
+    answers.update((count) => count + 1);
     TestBed.tick();
   }
 
@@ -62,7 +70,7 @@ describe('SupportBanner', () => {
   }
 
   beforeEach(() => {
-    companies.switching.set(false);
+    companies.movedHere.mockReturnValue(false);
     refresh.mockClear();
     TestBed.configureTestingModule({
       imports: [SupportBanner],
@@ -74,7 +82,7 @@ describe('SupportBanner', () => {
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
         provideQuietFeedback(),
-        { provide: AuthFacade, useValue: { me, refresh } },
+        { provide: AuthFacade, useValue: { me, answers, refresh } },
         { provide: CompanyFacade, useValue: companies },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -151,12 +159,18 @@ describe('SupportBanner', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it('says nothing when the owner opens it again, or a member hears it', async () => {
+  it('says nothing when the owner opens it again', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('support', '2026-10-13T09:00:00+00:00');
     await announceSaved('support_grant', 'g2', null, 'support_access.granted');
     sessionRead({ ...(me() as object) });
 
+    expect(noticeToasts()).toEqual([]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says nothing to a member who hears it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('owner', '2026-10-13T09:00:00+00:00');
     await announceSaved('support_grant', 'g2', null, 'support_access.ended');
     sessionRead(closed);
@@ -171,7 +185,7 @@ describe('SupportBanner', () => {
       'left here just as another company’s grant moved',
       async () => {
         await announceSaved('support_grant', 'g9', null, 'support_access.ended');
-        companies.switching.set(true);
+        companies.movedHere.mockReturnValue(true);
         sessionRead(closed);
       },
     ],
@@ -188,6 +202,15 @@ describe('SupportBanner', () => {
       'left from another tab',
       async () => {
         TestBed.tick();
+        sessionRead(closed);
+      },
+    ],
+    [
+      // Every grant of every company is heard here: read since with nothing changed, this one was not what moved.
+      'left from another tab, long after a grant moved that was not its own',
+      async () => {
+        await announceSaved('support_grant', 'g9', null, 'support_access.ended');
+        sessionRead(me());
         sessionRead(closed);
       },
     ],
@@ -219,5 +242,109 @@ describe('SupportBanner', () => {
 
   it('says nothing while the company is not open to support', () => {
     expect(shown('owner', null).querySelector('[data-testid="support-banner"]')).toBeNull();
+  });
+});
+
+/** The session and the companies as the application holds them: the ways out settle long before an effect runs. */
+describe('SupportBanner, over the session as it is kept', () => {
+  const reading = {
+    user: { id: 'u1', isPlatformOperator: true },
+    company: { id: 'c1', name: 'Carthage', timezone: 'Africa/Tunis', role: 'support' },
+    supportAccessUntil: '2026-10-13T09:00:00+00:00',
+  };
+  const authApi = { me: vi.fn() };
+  const companyApi = { companies: vi.fn(), switchTo: vi.fn(), leave: vi.fn() };
+  let fixture: ComponentFixture<SupportBanner>;
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  /** The API answers the session with a fresh object each time, as JSON read again is. */
+  const says = (state: unknown) =>
+    authApi.me.mockImplementation(async () => structuredClone(state));
+  const settled = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  };
+
+  beforeEach(async () => {
+    companyApi.companies.mockResolvedValue([]);
+    companyApi.switchTo.mockResolvedValue(undefined);
+    companyApi.leave.mockResolvedValue(undefined);
+    TestBed.configureTestingModule({
+      imports: [SupportBanner],
+      providers: [
+        provideRouter([]),
+        provideTranslateService({
+          lang: 'fr',
+          fallbackLang: 'fr',
+          loader: provideTranslateLoader(() => new StaticLoader()),
+        }),
+        provideQuietFeedback(),
+        { provide: AuthApi, useValue: authApi },
+        { provide: CompanyApi, useValue: companyApi },
+        { provide: Session, useExisting: AuthFacade },
+        { provide: SettingsFacade, useClass: BrowserStorageSettings },
+        { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
+      ],
+    });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    says(reading);
+    await TestBed.inject(AuthFacade).load();
+    fixture = TestBed.createComponent(SupportBanner);
+    fixture.detectChanges();
+    // Coming in is said as a change of the grant, which the shell answers by reading the same session again.
+    await announceSaved('support_grant', 'g1', null, 'support.entered');
+    await TestBed.inject(AuthFacade).checkSession();
+    await settled();
+  });
+
+  /** A grant moved once more, and the session not read since: only who left tells the two ways out apart. */
+  const aGrantMoves = () => announceSaved('support_grant', 'g9', null, 'support_access.ended');
+
+  it('says nothing of the owner to an operator who pressed « Quitter »', async () => {
+    await aGrantMoves();
+    says({ ...reading, company: null, supportAccessUntil: null });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="support-banner-leave"]')!
+      .click();
+    await settled();
+
+    expect(TestBed.inject(AuthFacade).me()?.company).toBeNull();
+    expect(noticeToasts()).toEqual([]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/platform');
+  });
+
+  it('leaves an operator in the other company they chose, and says nothing of the owner of the first', async () => {
+    await aGrantMoves();
+    says({ ...reading, company: { ...reading.company, id: 'c2', name: 'Sfax' } });
+    await TestBed.inject(CompanyFacade).switchTo('c2');
+    await settled();
+
+    expect(TestBed.inject(AuthFacade).me()?.company?.id).toBe('c2');
+    expect(noticeToasts()).toEqual([]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of the owner when the company was left from another tab, whatever grant moved before', async () => {
+    says({ ...reading, company: null, supportAccessUntil: null });
+    await TestBed.inject(AuthFacade).checkSession();
+    await settled();
+
+    expect(noticeToasts()).toEqual([]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('still says the owner closed it, in a company come to by a switch made here', async () => {
+    says({ ...reading, company: { ...reading.company, id: 'c2', name: 'Sfax' } });
+    await TestBed.inject(CompanyFacade).switchTo('c2');
+    await settled();
+    await announceSaved('support_grant', 'g2', null, 'support_access.ended');
+    says({ ...reading, company: null, supportAccessUntil: null });
+    await TestBed.inject(AuthFacade).checkSession();
+    await settled();
+
+    expect(noticeToasts()).toEqual([
+      { key: 'support_access.closed_by_owner', params: { company: 'Sfax' } },
+    ]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/platform');
   });
 });

@@ -36,6 +36,8 @@ export class CompanyFacade {
   private readonly readFailedSignal = sessionSignal(false, 'person');
   private readonly reads = new LatestRequest();
   private grantEnds: ReturnType<typeof setTimeout> | null = null;
+  /** The sessions a switch or « Quitter » made here brought, held weakly: a session over is kept for nobody. */
+  private readonly broughtHere = new WeakSet<object>();
 
   readonly companies = this.companiesSignal.asReadonly();
   readonly switching = this.switchingSignal.asReadonly();
@@ -55,6 +57,15 @@ export class CompanyFacade {
     const offered = this.companiesSignal().length;
     return offered > 1 || (offered > 0 && this.current() === null);
   });
+
+  /**
+   * Whether the session held is the one a switch or « Quitter » of this tab brought, rather than one that moved without
+   * it. `switching` is over by the time a screen hears the session change, so it cannot tell the two apart.
+   */
+  movedHere(): boolean {
+    const held = this.auth.me();
+    return held !== null && this.broughtHere.has(held);
+  }
 
   async load(): Promise<readonly CompanyOption[]> {
     try {
@@ -150,7 +161,7 @@ export class CompanyFacade {
       await this.api.switchTo(companyId);
       // `load` here and NOT `refresh`, deliberately: the server has already moved, so keeping the old session on
       // a failed read would show one company while acting for another. Signing out is the safe end of that.
-      await this.auth.load();
+      await this.readMoved();
       return true;
     } catch (error) {
       if (sessionLeft(error)) return false;
@@ -179,13 +190,13 @@ export class CompanyFacade {
     this.switchingSignal.set(true);
     try {
       await this.api.leave();
-      await this.auth.load();
+      await this.readMoved();
       return true;
     } catch (error) {
       if (sessionLeft(error)) return false;
       // Left already by its own first sending, whose answer was lost: said as such where it was answered.
       if (answersUnder(error).some(nothingFoundSaid)) {
-        await this.auth.load();
+        await this.readMoved();
         return true;
       }
       if (!saidAlready(error)) this.feedback.failure('company.switch_failed');
@@ -193,5 +204,12 @@ export class CompanyFacade {
     } finally {
       this.switchingSignal.set(false);
     }
+  }
+
+  /** Reads the session a move made here brought, and keeps which one it is (`movedHere`). */
+  private async readMoved(): Promise<void> {
+    await this.auth.load();
+    const held = this.auth.me();
+    if (held !== null) this.broughtHere.add(held);
   }
 }

@@ -56,9 +56,15 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   private readonly injector = inject(Injector);
   private readonly stateSignal = signal<SignedInState | null>(null);
   private readonly statusSignal = signal<AuthStatus>('unknown');
+  private readonly answersSignal = signal(0);
 
   readonly me = this.stateSignal.asReadonly();
   readonly status = this.statusSignal.asReadonly();
+  /**
+   * How many times the API said who the session belongs to. A read bringing back what is held leaves `me` as it is, so
+   * this alone tells whoever waits for an answer that it came and changed nothing.
+   */
+  readonly answers = this.answersSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.statusSignal() === 'authenticated');
   /** A company the account belongs to requires a second factor and the account has none: nothing else works yet. */
   readonly needsEnrolment = computed(() => {
@@ -622,6 +628,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     this.session.heard(state);
     this.stateSignal.set(state);
     this.statusSignal.set('authenticated');
+    this.answersSignal.update((count) => count + 1);
   }
 
   /** A refused proof; one that ended the session leaves the app signed out with it. */

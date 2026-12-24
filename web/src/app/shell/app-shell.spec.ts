@@ -241,6 +241,7 @@ describe('AppShell', () => {
   const modules = signal<readonly string[]>(['customers']);
   const auth = {
     me: me.asReadonly(),
+    answers: signal(0).asReadonly(),
     subscription: computed(() => me()?.company?.subscription ?? null),
     access: computed(() => me()?.company?.access ?? 'full'),
     companyClosed: computed(() => {
@@ -263,6 +264,7 @@ describe('AppShell', () => {
     current: computed(() => me()?.company ?? null),
     canSwitch: signal(false).asReadonly(),
     switching: signal(false).asReadonly(),
+    movedHere: () => false,
     load: vi.fn(async () => []),
     switchTo: vi.fn(),
   };

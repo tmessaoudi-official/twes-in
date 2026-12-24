@@ -90,19 +90,27 @@ export class SupportBanner {
 
   /** The company last read through support's access, until the session says it is left. */
   private read: { readonly id: string; readonly name: string } | null = null;
-  /** Whether a grant changed, or may have while the connection was away, since the session last answered. */
-  private grantMoved = false;
+  /**
+   * How many answers of the session there were when a grant last changed, or may have while the connection was away;
+   * null once one came since. Every operator hears every grant of every company, the visit's own entry included: only
+   * the answer that follows says whether this company's is gone.
+   */
+  private grantMovedAt: number | null = null;
 
   constructor() {
     // The operator hears every grant on the platform's channel, and one closed while the connection was away is never
     // said again. The shell reads the session again on both: whether this grant is gone is in its answer, not asked twice.
     const live = inject(LiveChanges);
     const destroyRef = inject(DestroyRef);
-    live.on(['support_grant'], () => (this.grantMoved = true), destroyRef);
-    live.onReconnected(() => (this.grantMoved = true), destroyRef);
+    const moved = (): void => {
+      this.grantMovedAt = this.auth.answers();
+    };
+    live.on(['support_grant'], moved, destroyRef);
+    live.onReconnected(moved, destroyRef);
     effect(() => {
       const company = this.auth.me()?.company ?? null;
-      untracked(() => this.sessionRead(company));
+      const answers = this.auth.answers();
+      untracked(() => this.sessionRead(company, answers));
     });
   }
 
@@ -115,12 +123,16 @@ export class SupportBanner {
    * grant moved, the owner closed it, said once. One left here (« Quitter », another company chosen) or from another
    * tab is no owner's doing.
    */
-  private sessionRead(company: { id: string; name: string; role: string } | null): void {
-    const { read, grantMoved } = this;
+  private sessionRead(
+    company: { id: string; name: string; role: string } | null,
+    answers: number,
+  ): void {
+    const { read } = this;
+    const grantMoved = this.grantMovedAt !== null && answers > this.grantMovedAt;
     this.read = company?.role === 'support' ? { id: company.id, name: company.name } : null;
-    this.grantMoved = false;
+    if (grantMoved) this.grantMovedAt = null;
     if (read === null || !grantMoved || company?.id === read.id) return;
-    if (this.auth.me() === null || this.companies.switching()) return;
+    if (this.auth.me() === null || this.companies.movedHere()) return;
     this.feedback.notice('support_access.closed_by_owner', { company: read.name });
     void this.router.navigateByUrl('/platform');
   }
