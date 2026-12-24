@@ -18,6 +18,14 @@ interface SupportGrantRepository
     public function liveIn(Uuid $companyId, \DateTimeImmutable $now): ?SupportGrant;
 
     /**
+     * Every grant of the company live at that moment, the one ending last first: what ending its access ends, asked with
+     * the company's row held, so none opens beside them.
+     *
+     * @return list<SupportGrant>
+     */
+    public function allLiveIn(Uuid $companyId, \DateTimeImmutable $now): array;
+
+    /**
      * Every grant live at that moment, across companies, that opens to that reader: those naming no operator and those
      * naming them. What an operator's switcher offers, the limit counted after that choice.
      *

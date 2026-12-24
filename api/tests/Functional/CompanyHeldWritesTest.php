@@ -16,9 +16,11 @@ use App\Identity\Domain\ValueObject\Email;
 use App\Tenancy\Application\Approval\DecideCompanyApproval;
 use App\Tenancy\Application\Closing\CloseDownCompany;
 use App\Tenancy\Application\Closing\ClosePeriod;
+use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Company\RequireSecondFactor;
 use App\Tenancy\Application\Invitation\AcceptInvitation;
 use App\Tenancy\Application\Invitation\AcceptRequest;
+use App\Tenancy\Application\Support\ManageSupportAccess;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
@@ -85,13 +87,24 @@ final class CompanyHeldWritesTest extends ApiTestCase
         self::assertSame(['2026-01-31', $version + 2], [$this->stored('closed_through'), $this->storedVersion('company', $this->id())]);
     }
 
+    /** Closed down since it was read: support is let into no company its owner closed, to find it open once reopened. */
+    public function testSupportIsNotLetIntoACompanyClosedSince(): void
+    {
+        $this->provedAMomentAgo();
+        $this->savedSinceRead("status = 'closed'");
+
+        try {
+            static::getContainer()->get(ManageSupportAccess::class)->grant($this->company, $this->owner->getId(), 24);
+            self::fail('a company closed since was opened to support');
+        } catch (CompanyNotFound) {
+        }
+
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM support_grant'));
+    }
+
     public function testClosingDownAndReopeningAreWrittenOverSavesMadeSince(): void
     {
-        // The owner proved who they are a moment ago, in the session of the request this runs in.
-        $request = new Request();
-        $request->setSession(new Session(new MockArraySessionStorage()));
-        static::getContainer()->get(RequestStack::class)->push($request);
-        static::getContainer()->get(StepUpProofs::class)->remember($this->owner->getId(), self::heldNow(), true);
+        $this->provedAMomentAgo();
         $closing = static::getContainer()->get(CloseDownCompany::class);
 
         $version = $this->savedSinceRead();
@@ -114,6 +127,15 @@ final class CompanyHeldWritesTest extends ApiTestCase
         static::getContainer()->get(AcceptInvitation::class)->handle(new AcceptRequest($token->raw, 'Second Owner', 'a-long-password-5678'));
 
         self::assertSame([Company::STATUS_ACTIVE, $version + 2], [$this->stored('status'), $this->storedVersion('company', $this->id())]);
+    }
+
+    /** The owner proved who they are a moment ago, in the session of the request this runs in. */
+    private function provedAMomentAgo(): void
+    {
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        static::getContainer()->get(RequestStack::class)->push($request);
+        static::getContainer()->get(StepUpProofs::class)->remember($this->owner->getId(), self::heldNow(), true);
     }
 
     /**

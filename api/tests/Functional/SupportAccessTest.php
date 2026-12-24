@@ -11,6 +11,7 @@ namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Identity\Domain\Model\User;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -22,6 +23,7 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\SupportGrant;
 use App\Tests\Support\RecordingRealtimePublisher;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -439,6 +441,38 @@ final class SupportAccessTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->getJson($this->path('/customers'));
         self::assertResponseIsSuccessful();
+    }
+
+    /** « Fermer l'accès », a new window and closing the company each end every window still open, not the longest alone. */
+    #[DataProvider('waysToEndSupport')]
+    public function testEveryWindowStillOpenEndsAtOnce(string $way, int $left): void
+    {
+        $this->grant(72);
+        // Two owners opening at once could leave two: the second one is written as they left it.
+        $company = $this->em()->find(Company::class, $this->companyId()) ?? throw new \LogicException('no company');
+        $owner = $this->em()->getRepository(User::class)->findOneBy(['email' => self::OWNER]) ?? throw new \LogicException('no owner');
+        $this->em()->persist(new SupportGrant($company, $owner, 24, self::heldNow()));
+        $this->em()->flush();
+        $this->as(self::OWNER);
+        $this->stepUp(self::PASSWORD);
+
+        match ($way) {
+            'closing it' => $this->sendJson('DELETE', $this->path('/support-access')),
+            'opening it again' => $this->postJson($this->path('/support-access'), ['hours' => 1]),
+            default => $this->postJson($this->path('/close-down'), []),
+        };
+        self::assertResponseIsSuccessful();
+
+        self::assertSame($left, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM support_grant WHERE ended_at IS NULL'));
+        self::assertSame(2, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM support_grant WHERE ended_at IS NOT NULL AND ended_by_id IS NOT NULL'));
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function waysToEndSupport(): iterable
+    {
+        yield 'closing it' => ['closing it', 0];
+        yield 'opening it again' => ['opening it again', 1];
+        yield 'closing the company' => ['closing the company', 0];
     }
 
     /** Opening it again to another operator closes it to the one already inside, on their very next request. */

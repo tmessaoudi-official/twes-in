@@ -26,14 +26,25 @@ final readonly class DoctrineSupportGrantRepository implements SupportGrantRepos
 
     public function liveIn(Uuid $companyId, \DateTimeImmutable $now): ?SupportGrant
     {
+        return $this->liveOf($companyId, $now, 1)[0] ?? null;
+    }
+
+    public function allLiveIn(Uuid $companyId, \DateTimeImmutable $now): array
+    {
+        return $this->liveOf($companyId, $now, null);
+    }
+
+    /** @return list<SupportGrant> */
+    private function liveOf(Uuid $companyId, \DateTimeImmutable $now, ?int $limit): array
+    {
         /** @var list<SupportGrant> $live */
         $live = $this->entityManager->createQuery('SELECT g FROM '.SupportGrant::class.' g WHERE g.company = :company AND '.self::LIVE.' ORDER BY g.endsAt DESC, g.id DESC')
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
-            ->setMaxResults(1)
+            ->setMaxResults($limit)
             ->getResult();
 
-        return $live[0] ?? null;
+        return $live;
     }
 
     public function liveAt(\DateTimeImmutable $now, int $limit, Uuid $reader): array

@@ -12,6 +12,7 @@ namespace App\Tenancy\Infrastructure\Http;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Domain\Model\User;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
+use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Support\InvalidSupportOperator;
 use App\Tenancy\Application\Support\ManageSupportAccess;
 use App\Tenancy\Application\Support\OwnerOnly;
@@ -26,6 +27,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -96,6 +98,8 @@ final readonly class SupportAccessController
             throw DomainRule::refused('reason', \sprintf('What is wrong is said in %d characters at most.', SupportGrant::REASON_MAX), 'support_reason', ['max' => SupportGrant::REASON_MAX], $reason);
         } catch (InvalidSupportOperator $operator) {
             throw DomainRule::refused('operator', 'Choose one of the operators offered, or every operator.', 'support_operator', previous: $operator);
+        } catch (CompanyNotFound $closed) {
+            throw new NotFoundHttpException('No such company.', $closed);
         } catch (StepUpRequired) {
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }

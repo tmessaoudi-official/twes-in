@@ -20,13 +20,15 @@ final class InMemorySupportGrants implements SupportGrantRepository
 
     public function liveIn(Uuid $companyId, \DateTimeImmutable $now): ?SupportGrant
     {
-        foreach ($this->grants as $grant) {
-            if ($grant->getCompany()->getId()->equals($companyId) && $grant->isLiveAt($now)) {
-                return $grant;
-            }
-        }
+        return $this->allLiveIn($companyId, $now)[0] ?? null;
+    }
 
-        return null;
+    public function allLiveIn(Uuid $companyId, \DateTimeImmutable $now): array
+    {
+        $live = array_values(array_filter($this->grants, static fn (SupportGrant $grant): bool => $grant->getCompany()->getId()->equals($companyId) && $grant->isLiveAt($now)));
+        usort($live, static fn (SupportGrant $a, SupportGrant $b): int => $b->getEndsAt() <=> $a->getEndsAt());
+
+        return $live;
     }
 
     public function liveAt(\DateTimeImmutable $now, int $limit, Uuid $reader): array

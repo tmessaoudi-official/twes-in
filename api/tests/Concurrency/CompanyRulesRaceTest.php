@@ -21,14 +21,16 @@ use App\Tests\Concurrency\Support\Race;
 use App\Tests\Concurrency\Support\Steps\ActWhileTakenOffTheCompany;
 use App\Tests\Concurrency\Support\Steps\LeaveACompanyOwnerless;
 use App\Tests\Concurrency\Support\Steps\LowerOrRemoveAnOwner;
+use App\Tests\Concurrency\Support\Steps\OpenToSupport;
 use App\Tests\Concurrency\Support\Steps\SwitchAModule;
 use App\Tests\Functional\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * What holds of a company as a whole while two changes to different rows are decided at once: it keeps an owner, and a
- * module that is on has what it needs. Each change holds what it decides on (`MembershipRepository::lockedOfCompany`,
- * `CompaniesOwnedAlone::hold`, `ModuleStateRepository::lockedOfCompany`) and reads it again: without it each case is red.
+ * What holds of a company as a whole while two changes to different rows are decided at once: it keeps an owner, a module
+ * that is on has what it needs, and one window at most is open to support. Each change holds what it decides on
+ * (`MembershipRepository::lockedOfCompany`, `CompaniesOwnedAlone::hold`, `ModuleStateRepository::lockedOfCompany`,
+ * `CompanyRepository::lockedOfId`) and reads it again: without it each case is red.
  */
 final class CompanyRulesRaceTest extends ApiTestCase
 {
@@ -104,6 +106,19 @@ final class CompanyRulesRaceTest extends ApiTestCase
         $connection = $this->em()->getConnection();
         self::assertSame(3, Rows::int($connection->fetchOne('SELECT count(*) FROM membership WHERE company_id = ?', [$company->toRfc4122()])), 'the administrator alone is gone');
         self::assertSame(0, Rows::int($connection->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ?', [$company->toRfc4122()])));
+    }
+
+    public function testTheTwoOwnersOpeningToSupportAtOnceLeaveOneWindowOpen(): void
+    {
+        $outcomes = Race::run(OpenToSupport::class, 2, [
+            'company' => $this->company->getId()->toRfc4122(),
+            'owners' => [$this->ali->getUser()->getId()->toRfc4122(), $this->sonia->getUser()->getId()->toRfc4122()],
+        ]);
+
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        $connection = $this->em()->getConnection();
+        self::assertSame(2, Rows::int($connection->fetchOne('SELECT count(*) FROM support_grant WHERE company_id = ?', [$this->company->getId()->toRfc4122()])));
+        self::assertSame(1, Rows::int($connection->fetchOne('SELECT count(*) FROM support_grant WHERE company_id = ? AND ended_at IS NULL', [$this->company->getId()->toRfc4122()])), 'the second ended the first');
     }
 
     public function testAnOwnerStepsDownWhileTheOtherOnesAccountIsDeleted(): void

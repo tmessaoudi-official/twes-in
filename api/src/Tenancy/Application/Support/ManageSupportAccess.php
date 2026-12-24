@@ -20,11 +20,13 @@ use App\Identity\Domain\Model\User;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Domain\Exception\InvalidSupportReason;
 use App\Tenancy\Domain\Exception\InvalidSupportWindow;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Model\SupportGrant;
+use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use App\Tenancy\Domain\Repository\SupportGrantRepository;
 use Psr\Clock\ClockInterface;
@@ -52,6 +54,7 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
         private ConfirmStepUp $stepUp,
         private SupportWindows $windows,
         private SupportAccess $access,
+        private CompanyRepository $companies,
     ) {
     }
 
@@ -84,8 +87,8 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
     }
 
     /**
-     * Opens a new window from now, to every operator or to the one named; one still live is ended first, so there is only
-     * ever one, and an operator it no longer names is out on their next request. What the person can fix, the owner, the
+     * Opens a new window from now, to every operator or to the one named; one still live is ended first, the company's row
+     * held so that no other opens beside it, so there is only ever one, and an operator it no longer names is out on their next request. What the person can fix, the owner, the
      * window and whom it opens to, is said before the proof is asked.
      *
      * @throws OwnerOnly
@@ -93,6 +96,7 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
      * @throws InvalidSupportReason
      * @throws InvalidSupportOperator
      * @throws StepUpRequired
+     * @throws CompanyNotFound        when the company was closed meanwhile
      */
     public function grant(Company $company, Uuid $userId, mixed $hours, mixed $reason = null, mixed $operator = null): SupportGrant
     {
@@ -103,13 +107,21 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
         if (null !== $reason && !\is_string($reason)) {
             throw new InvalidSupportReason('What is wrong is said in words.');
         }
-        $now = $this->clock->now();
-        $grant = new SupportGrant($company, $owner, $hours, $now, $reason, $this->windows->offered, $this->named($company, $operator));
+        $operator = $this->named($company, $operator);
+        $from = fn (\DateTimeImmutable $now): SupportGrant => new SupportGrant($company, $owner, $hours, $now, $reason, $this->windows->offered, $operator);
+        // Judged now, before the proof; the window opened is the one drawn up once the company is held.
+        $from($this->clock->now());
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
 
-        return $this->transactions->run(function () use ($company, $owner, $grant, $now): SupportGrant {
+        return $this->transactions->run(function () use ($company, $owner, $from): SupportGrant {
+            if (!$this->held($company)->isActive()) {
+                throw new CompanyNotFound('No such company.');
+            }
+            // The clock as the company is held: a window opened while this one waited for the row began after it asked.
+            $now = $this->clock->now();
+            $grant = $from($now);
             $this->endLive($company, $owner, $now);
             $this->grants->save($grant);
             $this->record($grant, self::GRANTED, $owner);
@@ -124,6 +136,7 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
     {
         $owner = $this->owner($company, $userId);
         $this->transactions->run(function () use ($company, $owner): void {
+            $this->held($company);
             $ended = $this->endLive($company, $owner, $this->clock->now());
             if (null !== $ended) {
                 $this->tellTheCompany($ended, self::ENDED, $owner);
@@ -131,17 +144,23 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
         });
     }
 
+    /** Ends every window still live, the company's row held; the one that would have ended last is what its access was. */
     private function endLive(Company $company, User $owner, \DateTimeImmutable $now): ?SupportGrant
     {
-        $live = $this->grants->liveIn($company->getId(), $now);
-        if (null === $live) {
-            return null;
+        $live = $this->grants->allLiveIn($company->getId(), $now);
+        foreach ($live as $grant) {
+            $grant->end($owner, $now);
+            $this->grants->save($grant);
+            $this->record($grant, self::ENDED, $owner);
         }
-        $live->end($owner, $now);
-        $this->grants->save($live);
-        $this->record($live, self::ENDED, $owner);
 
-        return $live;
+        return $live[0] ?? null;
+    }
+
+    /** @throws CompanyNotFound */
+    private function held(Company $company): Company
+    {
+        return $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
     }
 
     /**
