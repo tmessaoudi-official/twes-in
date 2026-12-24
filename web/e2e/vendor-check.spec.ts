@@ -44,6 +44,7 @@ test('a vendor read from a file with a doubtful name and a note is named to chec
     await page.goto(`/vendors?q=${number}&toCheck=yes`);
     await expect(page.getByTestId(`vendor-${number}`)).toBeVisible();
     await page.goto(`/vendors?q=${number}&toCheck=no`);
+    await expect(page.getByTestId('list-no-match')).toBeVisible();
     await expect(page.getByTestId(`vendor-${number}`)).toHaveCount(0);
 
     await page.goto('/watch/vendor.to_check');

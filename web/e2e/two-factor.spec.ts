@@ -289,6 +289,7 @@ test('a company that requires two-step verification sends its owner to set it up
 
   // Required no more, the authenticator goes, a phone lost or replaced, and the page offers to set one up again.
   await page.goto('/two-factor');
+  await expect(page.getByTestId('two-factor-app-remove')).toBeVisible();
   await expect(page.getByTestId('two-factor-app-remove-required')).toHaveCount(0);
   await page.getByTestId('two-factor-app-remove').click();
   // A removed factor cannot be put back, so the removal says so first (docs/SPEC.md § 7, 2026-09-26 23:04).

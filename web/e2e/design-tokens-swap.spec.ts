@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test, type Page } from '@playwright/test';
+import { aCustomer, aDraftInvoice, removed } from './catalogue';
+import { landed } from './landed';
+import { runToken } from './run';
 import { inACompany, signIn } from './session';
 
 const CSRF = '0123456789abcdef0123456789abcdef';
@@ -194,19 +197,19 @@ async function swapsWhole(page: Page, family: string): Promise<void> {
   });
 }
 
-test('signed out, the sign-in, the phone scanner, the customer display and the legal pages draw from the tokens', async ({
+test('signed out, the sign-in, the phone scanner and the legal pages draw from the tokens', async ({
   page,
 }) => {
   for (const [family, path, landmark] of [
     ['sign-in', '/login', 'email'],
     ['phone-scanner', '/pair', null],
-    ['customer-facing', '/customer-display', null],
     ['legal', '/legal/privacy', null],
   ] as const) {
     await page.goto(path);
     if (landmark) await expect(page.getByTestId(landmark)).toBeVisible({ timeout: 20_000 });
     else await expect(page.locator('main, [role="main"], body > *').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
+    await landed(page, path);
     await swapsWhole(page, family);
   }
 });
@@ -215,6 +218,8 @@ const SIGNED_IN: readonly (readonly [string, string])[] = [
   ['home', '/'],
   ['watch', '/watch'],
   ['settings', '/company'],
+  // Outside the shell, but the company's own window: signed out, its address answers with the sign-in page.
+  ['customer-facing', '/customer-display'],
   ['list', '/invoices'],
   ['dialogs-toasts-empty', '/not-allowed'],
   ['customers-list', '/customers'],
@@ -238,19 +243,26 @@ for (const [family, path] of SIGNED_IN) {
     await page.goto(path);
     await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 });
     await page.waitForLoadState('networkidle');
+    await landed(page, path);
     await swapsWhole(page, family);
   });
 }
 
-test('signed in, a record read from the invoices list draws from the tokens', async ({ page }) => {
+test('signed in, a document draws from the tokens', async ({ page }) => {
+  const reference = `TOK-${runToken()}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await page.goto('/invoices');
-  const first = page.getByTestId(/^invoice-[0-9a-f-]{36}$/).first();
-  await expect(first, "the scenarios' company holds invoices").toBeVisible({ timeout: 20_000 });
-  const id = (await first.getAttribute('data-testid'))!.replace(/^invoice-/, '');
-  await page.goto(`/invoices/${id}`);
-  await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 });
-  await page.waitForLoadState('networkidle');
-  await swapsWhole(page, 'record-read');
+  let customer: string | null = null;
+  let invoice: string | null = null;
+  try {
+    customer = await aCustomer(page, reference);
+    invoice = await aDraftInvoice(page, customer, reference);
+    await page.goto(`/invoices/${invoice}`);
+    await expect(page.getByTestId('invoice-status')).toBeVisible({ timeout: 20_000 });
+    await page.waitForLoadState('networkidle');
+    await swapsWhole(page, 'record-read');
+  } finally {
+    if (invoice !== null) await removed(page, 'invoice', invoice);
+    if (customer !== null) await removed(page, 'customer', customer);
+  }
 });

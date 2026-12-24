@@ -23,6 +23,8 @@ test('a product names who it is bought from, found in the vendor book, and keeps
     vendorId = await aVendor(page, number);
     ids.push(await aProduct(page, reference));
     await page.goto(`/products/${ids[0]}`);
+    await expect(page.getByTestId('product-title')).toContainText(reference);
+    await expect(page.getByTestId('field-vendorIds')).toBeVisible();
     await expect(page.getByTestId('field-vendorIds-held')).toHaveCount(0);
 
     await page.getByTestId('field-vendorIds').fill(number);
@@ -46,6 +48,8 @@ test('a product names who it is bought from, found in the vendor book, and keeps
     await page.getByTestId('record-save').click();
     expect((await cleared).ok()).toBe(true);
     await page.reload();
+    await expect(page.getByTestId('product-title')).toContainText(reference);
+    await expect(page.getByTestId('field-vendorIds')).toBeVisible();
     await expect(page.getByTestId('field-vendorIds-held')).toHaveCount(0);
   } finally {
     await forget(page, ids);

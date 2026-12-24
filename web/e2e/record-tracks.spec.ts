@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { landed } from './landed';
 import { inACompany, leaveWhenAsked, signIn } from './session';
 import { chooseLanguage } from './language';
 import { choose } from './select';
@@ -157,6 +158,7 @@ test.describe('a record page decides its tracks on its own box', () => {
         for (const path of ['/purchases/new', ...(order === null ? [] : [`/purchases/${order}`])]) {
           await page.goto(path);
           await expect(page.locator('h1').first(), path).toBeVisible();
+          await landed(page, path);
           if (path !== '/purchases/new') {
             await expect(page.getByTestId('purchase-order-totals')).toBeVisible();
           }

@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget, stockKept } from './catalogue';
+import { listAnswered } from './rows';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -74,7 +75,8 @@ test('a product at its reorder point shows on « À surveiller », counted on th
     // Once cleared, the product leaves the table.
     await reorderPoint(page, ids[0], null);
     await page.goto('/watch/stock.reorder_point');
-    await expect(page.getByTestId('watch-subject-page')).toBeVisible();
+    await expect(page.getByTestId('watch-table')).toBeVisible();
+    await listAnswered(page);
     await expect(
       page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference }),
     ).toHaveCount(0);

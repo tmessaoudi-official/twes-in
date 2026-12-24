@@ -41,6 +41,7 @@ test('a product marked « À vérifier » with its note is named on its page, in
     await page.goto(`/products?q=${reference}&toCheck=yes`);
     await expect(page.getByTestId(`product-${reference}`)).toBeVisible();
     await page.goto(`/products?q=${reference}&toCheck=no`);
+    await expect(page.getByTestId('list-no-match')).toBeVisible();
     await expect(page.getByTestId(`product-${reference}`)).toHaveCount(0);
 
     // « À surveiller » lists it with what it lacks, its mark said first, and its note.
@@ -110,6 +111,7 @@ test('the reasons a company leaves out in Paramètres are said nowhere, until th
     await expect(page.getByTestId('product-title')).toContainText(reference);
     await expect(page.getByTestId('product-check-reasons')).toHaveCount(0);
     await page.goto(`/products?q=${reference}&toCheck=yes`);
+    await expect(page.getByTestId('list-no-match')).toBeVisible();
     await expect(page.getByTestId(`product-${reference}`)).toHaveCount(0);
     await page.goto(`/products?q=${reference}&toCheck=no`);
     await expect(page.getByTestId(`product-${reference}`)).toBeVisible();

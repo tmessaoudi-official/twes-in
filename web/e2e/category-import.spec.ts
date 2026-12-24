@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { runDigits } from './run';
 import { inACompany, signIn } from './session';
-import { rowMenuItem, rowMore } from './rows';
+import { listAnswered, rowMenuItem, rowMore } from './rows';
 import { toast } from './toast';
 
 // The categories a shop files its goods under come from a file of their own, offered on the categories page and first
@@ -50,6 +50,7 @@ test('a file of categories, a subcategory under one named above, is offered wher
     // The category goes with the subcategory chosen beside it: the subcategory no longer holds it.
     expect(await removeTogether(page, [parent, child])).toBe(201);
     await page.reload();
+    await listAnswered(page);
     await expect(page.getByTestId(`product-category-${parent}`)).toHaveCount(0);
   } finally {
     await removeTogether(page, [child, parent]);

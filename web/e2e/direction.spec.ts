@@ -5,6 +5,7 @@ import { aCustomer, removed } from './catalogue';
 import { forgetPresentationChoices } from './presentation';
 import { inACompany, signIn } from './session';
 import { chooseLanguage } from './language';
+import { landed } from './landed';
 
 const CSRF = '0123456789abcdef0123456789abcdef';
 
@@ -225,11 +226,8 @@ test('the screens a shop opens first pass WCAG in Arabic', async ({ page }) => {
   let fieldsRead = 0;
   for (const route of ARABIC_WALK) {
     await page.goto(route);
-    // A module switched off sends its route home, which would walk the home page again and read as covered.
-    await expect(page).toHaveURL(
-      (url) => url.pathname === route || url.pathname.startsWith(`${route}/`),
-    );
     await expect(page.locator('#main-content h1').first()).toBeVisible();
+    await landed(page, route);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     expect(await wcagViolations(page), route).toEqual([]);
     // What is typed reads the way it is written: no field here reads in the screen's direction instead.

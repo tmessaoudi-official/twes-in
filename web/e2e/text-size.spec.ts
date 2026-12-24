@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 
+import { landed } from './landed';
 import { sidewaysOverflow } from './overflow';
 import { forgetPresentationChoices } from './presentation';
 import { inACompany, signIn } from './session';
@@ -53,6 +54,7 @@ test.describe('at 125 % text', () => {
     for (const path of ['/', '/invoices', '/customers', '/company/profile', '/account']) {
       await page.goto(path);
       await expect(page.locator('h1').first(), path).toBeVisible();
+      await landed(page, path);
       expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
     }
   });
@@ -68,6 +70,7 @@ test.describe('at 125 % text', () => {
       for (const path of ['/', '/invoices', '/customers', '/account']) {
         await page.goto(path);
         await expect(page.locator('h1').first(), path).toBeVisible();
+        await landed(page, path);
         expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(0);
       }
     },

@@ -233,6 +233,7 @@ test('a note takes the customer’s address with one press, then one part of it 
   const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
+    await expect(page.getByTestId('delivery-note-customer')).toBeVisible();
     await expect(page.getByTestId('delivery-note-copy-customer-address')).toHaveCount(0);
     await page.getByTestId('delivery-note-customer').fill(customerNumber);
     await page.getByRole('option', { name: new RegExp(`^${customerNumber} · `) }).click();

@@ -40,6 +40,7 @@ test('a customer marked « À vérifier » with its note is named on its page, i
     await page.goto(`/customers?q=${number}&toCheck=yes`);
     await expect(page.getByTestId(`customer-${number}`)).toBeVisible();
     await page.goto(`/customers?q=${number}&toCheck=no`);
+    await expect(page.getByTestId('list-no-match')).toBeVisible();
     await expect(page.getByTestId(`customer-${number}`)).toHaveCount(0);
 
     // « À surveiller » lists it, its mark said, and opens it.
@@ -56,6 +57,7 @@ test('a customer marked « À vérifier » with its note is named on its page, i
     expect((await unmarked).ok()).toBe(true);
     await expect(page.getByTestId('customer-check')).toHaveCount(0);
     await page.goto(`/customers?q=${number}&toCheck=yes`);
+    await expect(page.getByTestId('list-no-match')).toBeVisible();
     await expect(page.getByTestId(`customer-${number}`)).toHaveCount(0);
   } finally {
     await removed(page, 'customer', id);

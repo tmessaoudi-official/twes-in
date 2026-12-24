@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aCustomer, aProduct, forget, retireCustomer, stockKept } from './catalogue';
+import { listAnswered } from './rows';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -152,7 +153,8 @@ test('a sale without stock puts the product « Sous zéro », and counting it th
     await expect(page.getByTestId('stock-count-empty')).toBeVisible();
 
     await page.goto('/watch/stock.below_zero?size=100');
-    await expect(page.getByTestId('watch-subject-page')).toBeVisible();
+    await expect(page.getByTestId('watch-table')).toBeVisible();
+    await listAnswered(page);
     await expect(
       page.getByTestId('watch-table').getByRole('row').filter({ hasText: reference }),
     ).toHaveCount(0);

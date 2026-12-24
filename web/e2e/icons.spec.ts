@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { landed } from './landed';
 import { inACompany, signIn } from './session';
 
 // docs/SPEC.md § 8 row 168: the icon font is cut to the icons src/app/shared/icons/icons.ts declares, so an icon it does
@@ -24,7 +25,9 @@ test('every icon on the main screens is drawn, none left as its name in letters'
     '/settings',
   ]) {
     await page.goto(path);
+    await expect(page.locator('main h1').first()).toBeVisible();
     await expect(page.locator('mat-icon').first()).toBeVisible();
+    await landed(page, path);
     await page.evaluate(() => document.fonts.ready);
     const inLetters = await page.$$eval('mat-icon', (icons) =>
       icons
@@ -47,8 +50,10 @@ test.describe('on a phone', { tag: '@phone' }, () => {
     await inACompany(page, CSRF);
     for (const path of ['/watch/invoices.late_customer', '/', '/invoices', '/account']) {
       await page.goto(path);
+      await expect(page.locator('main h1').first()).toBeVisible();
       await expect(page.locator('mat-icon:visible').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
+      await landed(page, path);
       await page.evaluate(() => document.fonts.ready);
       const squeezed = await page.$$eval('mat-icon', (icons) =>
         icons

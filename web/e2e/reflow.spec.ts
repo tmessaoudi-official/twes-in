@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 
+import { landed } from './landed';
 import { sidewaysOverflow } from './overflow';
 import { inACompany, signIn } from './session';
 
@@ -25,6 +26,7 @@ async function walk(page: Page): Promise<void> {
     await page.goto(path);
     const title = page.locator('h1').first();
     await expect(title, path).toBeVisible();
+    await landed(page, path);
     // A title cut by the width, rather than wrapped, would be content lost.
     await expect
       .poll(() => title.evaluate((element) => element.scrollWidth - element.clientWidth), {

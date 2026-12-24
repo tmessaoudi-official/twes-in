@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
+import { landed } from './landed';
 import { NOTICE_CLOSED, OPERATOR_EMAIL, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfHeldBack } from './step-up';
 import { toast } from './toast';
@@ -317,7 +318,8 @@ test('stores in the browser nothing the Cookies page does not declare', async ({
   await signIn(page);
   for (const path of ['/', '/invoices', '/members', '/account']) {
     await page.goto(path);
-    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('main h1').first()).toBeVisible();
+    await landed(page, path);
   }
   const cookies = (await context.cookies()).map((cookie) => cookie.name);
   const keys = await page.evaluate(() => [

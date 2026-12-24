@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { aCustomer, aProduct, aVendor, forget, retireCustomer, retireVendor } from './catalogue';
 import { forgetPresentationChoices } from './presentation';
 import { sidewaysOverflow } from './overflow';
+import { listAnswered, RECORD_ROW } from './rows';
 import { inACompany, signIn } from './session';
 import { runDigits, runToken } from './run';
 import { chooseLanguage } from './language';
@@ -13,8 +14,6 @@ import { chooseLanguage } from './language';
 // place » on any screen, whatever its values. A column that cannot fit is shown on request instead. The list is read
 // with no row, so the declared widths alone are weighed; long values widening a column is the scenario below.
 const CSRF = '0123456789abcdef0123456789abcdef';
-/** A row holding a record: the line that says a list is loading or empty is a row of the table too. */
-const RECORD_ROW = 'tr.mat-mdc-row:not(.mat-mdc-no-data-row)';
 const LISTS = [
   '/customers',
   '/products',
@@ -43,7 +42,7 @@ test('every column a list shows at first fits the widest page', async ({ page })
     // A list the API pages reads its words from the address and shows none; one that filters in the browser
     // (the locations) ignores them, and is weighed with its values.
     await page.goto(`${path}?q=qjxzvwqjxzvw`);
-    await expect.poll(() => answered(page), { message: path }).toBe(true);
+    await listAnswered(page, path);
     await page.getByTestId('list-columns').click();
     await expect(page.getByTestId('list-columns-reset'), path).toBeVisible();
     await expect(page.locator('[data-testid^="list-column-squeezed-"]'), path).toHaveCount(0);
@@ -75,7 +74,7 @@ test('on a laptop a list gives way only its columns of low priority', async ({ p
     await chooseLanguage(page, language);
     for (const path of LISTS) {
       await page.goto(`${path}?q=qjxzvwqjxzvw`);
-      await expect.poll(() => answered(page), { message: path }).toBe(true);
+      await listAnswered(page, path);
       await page.evaluate(() => document.fonts.ready);
       await page.getByTestId('list-columns').click();
       await expect(page.getByTestId('list-columns-reset'), path).toBeVisible();
@@ -97,17 +96,6 @@ test('on a laptop a list gives way only its columns of low priority', async ({ p
   }
   await chooseLanguage(page, 'fr');
 });
-
-/** Whether the list has answered: its rows, or the one line that says why there are none, once nothing is loading. */
-function answered(page: Page): Promise<boolean> {
-  return page.evaluate(
-    (recordRow) =>
-      document.querySelector(recordRow) !== null ||
-      (document.querySelector('tr.mat-mdc-no-data-row') !== null &&
-        document.querySelector('[data-testid="list-loading"]') === null),
-    RECORD_ROW,
-  );
-}
 
 /**
  * The values a list's rows show cut short, by the gallery audit's own test (a clipping box narrower than its text), and
@@ -159,7 +147,7 @@ async function noValueCut(page: Page, paths: readonly string[]): Promise<number>
     await expect(page.getByTestId('list-columns'), path).toBeVisible();
     // An empty list has nothing to cut; the count below makes sure most lists were read with rows.
     const rows = page.locator(RECORD_ROW);
-    await expect.poll(() => answered(page), { message: path }).toBe(true);
+    await listAnswered(page, path);
     if ((await rows.count()) === 0) continue;
     await expect.poll(async () => (await cutValues(page)).cut, { message: path }).toEqual([]);
     // Two frames later it still holds: the widths settled rather than passed through a moment that fits.
