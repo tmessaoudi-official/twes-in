@@ -175,6 +175,31 @@ final class ClerkRoleTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor who the members are');
     }
 
+    /** A contact mistyped at the counter is corrected there; taking one away stays with whoever may remove customers. */
+    public function testAClerkCorrectsAContactAndIsRefusedItsDeletion(): void
+    {
+        $company = '/api/companies/'.$this->company->getId()->toRfc4122();
+        $contacts = $company.'/customers/'.$this->customerId.'/contacts';
+        $this->login('clerk@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+        $this->postJson($contacts, ['firstName' => 'Leila', 'lastName' => 'Ben Sala', 'isPrimary' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $contact = $this->stringAt($this->json(), 'id');
+
+        $this->sendJson('PUT', $contacts.'/'.$contact, ['firstName' => 'Leila', 'lastName' => 'Ben Salah', 'isPrimary' => true, 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK, (string) $this->client->getResponse()->getContent());
+        self::assertSame('Ben Salah', $this->json()['lastName']);
+
+        $this->postJson($company.'/record-removals', ['subject' => 'contact', 'ids' => [$contact]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'deleting a contact is a manager\'s');
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM contact WHERE id = ?', [$contact]));
+
+        $this->login('manager@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+        $this->postJson($company.'/record-removals', ['subject' => 'contact', 'ids' => [$contact]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'who deletes it');
+    }
+
     /** Putting back a customer a manager deleted takes nothing away, so a clerk who sees it gone may restore it. */
     public function testAClerkPutsBackACustomerAManagerDeleted(): void
     {

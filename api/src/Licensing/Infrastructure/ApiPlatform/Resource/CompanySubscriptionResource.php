@@ -39,6 +39,10 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class CompanySubscriptionResource
 {
     public const string READ = 'company_subscription:read';
+    /**
+     * Both are the owner's alone, held by their « * »: what the company owes for the platform, and paying it, is between
+     * its owner and the operator. No group of the permissions catalogue offers them, so no role can be given either.
+     */
     public const string READ_PERMISSION = 'subscription.read';
     public const string PAY_PERMISSION = 'subscription.pay';
 
