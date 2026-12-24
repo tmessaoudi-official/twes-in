@@ -10,6 +10,7 @@ import type {
 } from '@angular/router';
 import { routes } from '../../app.routes';
 import { TextsParts } from '../../shared/i18n/texts-part';
+import { withFetchedRoutes } from '../../shared/testing/fetched-routes';
 import { COMPANY_CLOSING_TEXTS } from './company-closing-texts';
 
 /**
@@ -18,7 +19,7 @@ import { COMPANY_CLOSING_TEXTS } from './company-closing-texts';
  * /company/closing is the closed periods' page.
  */
 describe('the routes drawing the closing’s words', () => {
-  function route(path: string, among: readonly Route[] = routes): Route | undefined {
+  function route(path: string, among: readonly Route[]): Route | undefined {
     for (const one of among) {
       if (one.path === path) return one;
       const found = route(path, one.children ?? []);
@@ -39,7 +40,7 @@ describe('the routes drawing the closing’s words', () => {
           },
         ],
       });
-      const found = route(path);
+      const found = route(path, await withFetchedRoutes(routes));
       expect(found, path).toBeDefined();
       // Only the texts' guards are run to their end: another guard needs a session this case does not build.
       for (const guard of (found?.canActivate ?? []) as CanActivateFn[]) {

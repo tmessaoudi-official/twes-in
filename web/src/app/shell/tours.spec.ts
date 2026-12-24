@@ -3,6 +3,7 @@ import { type Route } from '@angular/router';
 import en from '../../../public/i18n/en.json';
 import fr from '../../../public/i18n/fr.json';
 import { routes } from '../app.routes';
+import { withFetchedRoutes } from '../shared/testing/fetched-routes';
 import { TOUR_ANCHORS } from '../shared/tour/tour-anchors';
 import { TOURS } from './tours';
 
@@ -44,8 +45,8 @@ describe('the guided tours', () => {
     expect(stray).toEqual([]);
   });
 
-  it('opens only pages the app has', () => {
-    const known = paths(routes);
+  it('opens only pages the app has', async () => {
+    const known = paths(await withFetchedRoutes(routes));
     const stray = TOURS.flatMap((tour) => tour.steps.flatMap((step) => step.route ?? [])).filter(
       (route) => !known.includes(route),
     );

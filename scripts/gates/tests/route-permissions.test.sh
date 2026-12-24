@@ -64,4 +64,12 @@ d=$(repo); routes "$d" "permissionGuard(VENDORS_NAV, '/vendors')" "permissionGua
 out=$(bash "$GATE" --root "$d" 2>&1); check "fewer declarations than the floor reds rather than passing over nothing" $? 1 "$out" "fewer than 40"
 d=$(repo); printf 'export const X = [];\n' > "$d/web/src/app/vendors/vendors-nav.ts"; routes "$d" "a" "b"
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a manifest that yields nothing reds" $? 1 "$out" "0 declarations"
+# A part of the application may declare its routes in a file of its own, fetched with its first page.
+d=$(repo); routes "$d" "permissionGuard(VENDORS_NAV, '/vendors')" "permissionGuard(VENDORS_NAV, '/vendors')"
+printf 'export const COMPANY_NAV = [{ key: "c", route: %s, permission: "p" }];\n' "'/company/roles'" > "$d/web/src/app/shell/company-nav.ts"
+company() { printf "export const COMPANY_ROUTES: Routes = guardUnsaved([\n  { path: 'company/roles', canActivate: [%s] },\n]);\n" "$1" > "$d/web/src/app/shell/company.routes.ts"; git -C "$d" add -A; }
+company "permissionGuard(COMPANY_NAV, '/company/roles')"
+out=$(bash "$GATE" --root "$d" --min 3 2>&1); check "a route declared in a routes file of its own, fetched later, is read" $? 0 "$out" "OK — 3 declarations, 5 routes guarded"
+company "textsOpened(X)"
+out=$(bash "$GATE" --root "$d" --min 3 2>&1); check "  and one there without its guard is named with its file" $? 1 "$out" "web/src/app/shell/company.routes.ts:2 'company/roles' lacks permissionGuard(COMPANY_NAV, '/company/roles')"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

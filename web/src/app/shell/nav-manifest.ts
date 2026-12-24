@@ -87,7 +87,8 @@ export const CORE_NAV: readonly NavEntry[] = [
 
 // « À surveiller » and the company settings live in a file of their own, data alone: the routes guard these pages and
 // sit on the first page, which then carries no more of this file than these arrays.
-export { MANAGE_NAV, SETTINGS_NAV } from './settings-nav';
+export { MANAGE_NAV } from './manage-nav';
+export { SETTINGS_NAV } from './settings-nav';
 
 /** Where an entry not built yet opens: one shared page, keyed by the entry (docs/SPEC.md § 7, 2026-09-25 11:17). */
 export const COMING_ROUTE = '/coming';

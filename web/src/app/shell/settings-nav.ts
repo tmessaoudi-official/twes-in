@@ -3,24 +3,9 @@
 import type { NavEntry } from './nav-manifest';
 
 /*
- * The core entries the routes guard as well as the menu shows: data alone, apart from the functions of nav-manifest.ts,
- * so the routes on the first page carry these arrays and nothing else of the shell.
+ * The settings entries their routes guard as well as the menu shows: data alone, apart from the functions of
+ * nav-manifest.ts, so the settings' own routes carry this array and nothing else of the shell.
  */
-
-/**
- * What the sidebar lists after the modules: « À surveiller » (docs/SPEC.md § 7, 2026-09-24 12:10), last of Gérer, for
- * whoever may read the company, each condition on it gated by its own module and permission.
- */
-export const MANAGE_NAV: readonly NavEntry[] = [
-  {
-    key: 'watch',
-    labelKey: 'nav.watch',
-    icon: 'visibility',
-    route: '/watch',
-    section: 'manage',
-    permission: 'company.read',
-  },
-];
 
 /** The company settings, in the order of the settings area's groups; each needs a permission. */
 export const SETTINGS_NAV: readonly NavEntry[] = [
