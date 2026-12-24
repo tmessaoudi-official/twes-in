@@ -201,6 +201,10 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
 - A raw DBAL result is `mixed` under PHPStan max and a bare cast is refused: read it through a validating helper
   (`Shared/Infrastructure/Doctrine/Rows`) that throws on the unexpected. A sort or uniqueness check over numbers must partition by
   the series (company, establishment, document type), or another company's own numbers interleave (2026-09-29).
+- A module numbering its documents says the numbers its table holds (`Tenancy/Application/Numbering/NumbersGiven`, one class per
+  document type, held by `NumbersGivenTest`): a series is refused a format under which it would give one of them again.
+- An import's undo and redo each name the imported movement they are about (`reverses_source_id`): a figure over stock movements
+  leaves out what was taken back through `Inventory/Infrastructure/Reports/GoodsTakenBack`, never by pairing opposite rows.
 - `doctrine:fixtures:load` (`make fixtures`; or `make tools CMD='cd api && bin/console doctrine:fixtures:load --append'`, on the
   host's network) needs Mailpit (`docker compose up -d --wait mailpit`, SMTP on :8093), or it dies
   mid-load with a connection refused; Centrifugo being down only warns (2026-09-29).

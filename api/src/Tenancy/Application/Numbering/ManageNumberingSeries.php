@@ -24,6 +24,7 @@ use App\Tenancy\Domain\Repository\NumberingSeriesRepository;
 use App\Tenancy\Domain\ValueObject\NumberFormat;
 use App\Tenancy\Domain\ValueObject\ResetPeriod;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Uid\Uuid;
 
 /** A company's numbering series: listed with the number each would issue next, and revised, each change audited. */
@@ -32,12 +33,14 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'numbering_series';
     public const string REVISED = 'numbering_series.revised';
 
+    /** @param iterable<NumbersGiven> $given */
     public function __construct(
         private NumberingSeriesRepository $series,
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
         private RecordVersions $versions,
+        #[AutowireIterator('app.numbering.given')] private iterable $given,
     ) {
     }
 
@@ -83,6 +86,7 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
                     throw new NumberingSeriesOverlap($code, $other->getFormat(), \sprintf('Numbers of this format could be those of the %s series of establishment %s (%s): give one of them {EST}, or text the other never prints.', $other->getDocumentType(), $code, $other->getFormat()));
                 }
             }
+            $this->assertGoesThroughNoneItGave($series, $format, $reset, $changes->nextNumber);
             if ($series->revise($format, $reset, $changes->nextNumber, $this->clock->now())) {
                 $this->series->save($series);
                 $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $series->getId(), self::REVISED, $actorUserId, ['format' => $series->getFormat(), 'next_number' => $series->getNextNumber(), 'reset_period' => $series->getResetPeriod()->value], $company->getId()));
@@ -90,6 +94,32 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
 
             return $series;
         });
+    }
+
+    /**
+     * Its own numbers too: a series put back to a format it had before, its sequence started again meanwhile, would
+     * resume below the last number given in it, and every document it reaches there would be refused as taken.
+     *
+     * @throws InvalidNumbering
+     */
+    private function assertGoesThroughNoneItGave(NumberingSeries $series, NumberFormat $format, ResetPeriod $reset, int $nextNumber): void
+    {
+        if ($format->pattern === $series->getFormat() && $reset === $series->getResetPeriod() && ($series->isNumbered() || $nextNumber === $series->getNextNumber())) {
+            return;
+        }
+        $day = $this->today()->setTimezone(new \DateTimeZone($series->getCompany()->getTimezone()));
+        $next = $series->isNumbered() ? $series->nextOn($day, $reset) : $nextNumber;
+        $code = $series->getEstablishment()->getCode();
+        foreach ($this->given as $numbers) {
+            if (!\in_array($series->getDocumentType(), $numbers->documentTypes(), true)) {
+                continue;
+            }
+            $highest = $numbers->highest($series->getCompany()->getId(), $series->getDocumentType(), $format->printedOn($day, $code));
+            if (null !== $highest && $highest >= $next) {
+                [$resumes, $last] = [$format->render($next, $day, $code), $format->render($highest, $day, $code)];
+                throw new InvalidNumbering('format', \sprintf('The series would resume at %s in this format, and documents already carry its numbers up to %s: write it another text.', $resumes, $last), 'format_numbers_given', ['next' => $resumes, 'last' => $last]);
+            }
+        }
     }
 
     public function auditActions(): array

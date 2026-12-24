@@ -99,6 +99,16 @@ final readonly class NumberFormat
         return $out;
     }
 
+    /** How the numbers it prints on that day read, around their sequence. */
+    public function printedOn(\DateTimeImmutable $date, string $establishmentCode): PrintedSequence
+    {
+        $sequence = array_find(self::parts($this->pattern), static fn (string $part): bool => str_starts_with($part, '{SEQ')) ?? throw new \LogicException('A format carries a sequence.');
+        [$before, $after] = explode($sequence, $this->pattern, 2);
+        $printed = static fn (string $around): string => strtr($around, ['{YYYY}' => $date->format('Y'), '{YY}' => $date->format('y'), '{MM}' => $date->format('m'), '{EST}' => $establishmentCode]);
+
+        return new PrintedSequence($printed($before), '{SEQ}' === $sequence ? 1 : (int) substr($sequence, 5, -1), $printed($after));
+    }
+
     /**
      * How many characters a number of this format can come to for an establishment coded `$code`, its sequence as wide as
      * a series counts: a number is kept on its document in as many characters as a format is written in, so one that

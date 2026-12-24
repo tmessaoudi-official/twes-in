@@ -2673,7 +2673,7 @@
       "before_last_day": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: the document would be dated before the previous one. Correct its date and time, or tell the person who looks after that computer, then try again.",
       "before_last_period": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: nothing is numbered before the last month numbered. Correct its date and time, or tell the person who looks after that computer, then try again.",
       "no_numbering_series": "The establishment {{establishment}} has no numbering series for this document: {{documentType}}. Give it one in Settings › Numbering, then try again.",
-      "series_number_taken": "The number {{number}} is already on another document of the company: the “{{documentType}}” series of the establishment {{establishment}} writes the same numbers as another. In Settings › Numbering, put the establishment’s code in its format, then try again."
+      "series_number_taken": "The number {{number}} is already on another document of the company: the “{{documentType}}” series of the establishment {{establishment}} writes numbers already given, by another or by itself before its format changed. In Settings › Numbering, put the establishment’s code or another text in its format, then try again."
     }
   },
   "live": {

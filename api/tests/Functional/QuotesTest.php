@@ -191,6 +191,36 @@ final class QuotesTest extends ApiTestCase
     }
 
     /**
+     * A series put back to a format it had before resumes where it stands: below the last number given in that format, it
+     * would go through numbers quotes already carry, so the format is refused where it is written, not at every sending.
+     */
+    public function testASeriesIsNotPutBackToAFormatWhoseNumbersItWouldGiveAgain(): void
+    {
+        $this->signedIn([...self::WRITER, 'company.read', 'company.settings']);
+        $this->writtenAs('Q-{YYYY}-{SEQ:4}', 'yearly', 1);
+        self::assertResponseIsSuccessful();
+        $sent = '';
+        foreach (range(1, 3) as $ignored) {
+            $this->postJson($this->path($this->draft()).'/send', null);
+            self::assertResponseIsSuccessful();
+            $sent = $this->stringAt($this->json(), 'number');
+        }
+        $this->writtenAs('Q-{YYYY}-{MM}-{SEQ:4}', 'monthly', 4);
+        self::assertResponseIsSuccessful('no quote carries a number of that format');
+        // A month began since, and one quote was sent in it.
+        $this->em()->getConnection()->executeStatement("UPDATE numbering_series SET next_number = 2 WHERE document_type = 'quote' AND company_id = ?", [$this->company->getId()->toRfc4122()]);
+
+        $this->writtenAs('Q-{YYYY}-{SEQ:4}', 'yearly', 2);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'format', 'reason' => 'format_numbers_given', 'params' => ['next' => substr($sent, 0, -1).'2', 'last' => $sent]]], $this->refusals());
+        $this->writtenAs('Q{YYYY}-{SEQ:4}', 'yearly', 2);
+        self::assertResponseIsSuccessful('another text gives none of them again');
+        $this->postJson($this->path($this->draft()).'/send', null);
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
      * A send the numbering refuses says which of its two refusals it is, never that the quote changed meanwhile: a number
      * another quote already carries names that number and its series, a series gone names the establishment and the
      * document. The quote stays a draft with no number either way.
@@ -1177,6 +1207,14 @@ final class QuotesTest extends ApiTestCase
         $this->getJson($this->companyPath().'/quote-options/customers/'.$this->customer->getId()->toRfc4122().'/receivers');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a reader of quotes is refused as for any right missing');
+    }
+
+    private function writtenAs(string $format, string $resetPeriod, int $nextNumber): void
+    {
+        $series = '/api/companies/'.$this->company->getId()->toRfc4122().'/numbering-series';
+        $this->getJson($series);
+        $row = array_find($this->jsonList(), static fn (array $row): bool => 'quote' === $row['documentType']) ?? self::fail('no quote series');
+        $this->sendJson('PUT', $series.'/'.$this->stringAt($row, 'id'), ['version' => $row['version'], 'format' => $format, 'nextNumber' => $nextNumber, 'resetPeriod' => $resetPeriod]);
     }
 
     /** @param list<string> $permissions */
