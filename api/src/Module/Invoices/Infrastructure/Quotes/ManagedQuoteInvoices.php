@@ -23,7 +23,6 @@ use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Model\Invoice;
-use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\Service\GoodsStillOut;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
@@ -228,7 +227,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
     {
         $standing = $this->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
         $open = array_values(array_filter($quotes, static fn (Quote $quote): bool => !isset($standing[$quote->getInvoiceId()?->toRfc4122() ?? ''])));
-        $gone = array_map($this->goodsOut->gone(...), $this->goneBefore($company, $open));
+        $gone = array_map(fn (array $before): array => $this->goodsOut->gone(...$before), $this->goneBefore($company, $open));
         $out = [];
         foreach ($quotes as $quote) {
             $left = $gone[$quote->getId()->toRfc4122()] ?? [];
@@ -300,17 +299,17 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
     /** What the invoice this quote had before, credited since, left with the customer: the next one bills it, and takes none of it out again. */
     private function stillOutOf(Quote $quote): GoodsStillOut
     {
-        return $this->goodsOut->since($this->goneBefore($quote->getCompany(), [$quote])[$quote->getId()->toRfc4122()] ?? null);
+        return $this->goodsOut->since(...$this->goneBefore($quote->getCompany(), [$quote])[$quote->getId()->toRfc4122()] ?? [null]);
     }
 
     /**
      * The invoice each quote had before the one it may be given now, by the quote's id: the one it names, issued or a draft
-     * given up whose lines say with what their goods left; or, when that draft says nothing or was erased, the last issued
-     * one drafted from the quote.
+     * given up; or, when that draft was erased, the last issued one drafted from the quote. With it, every issued invoice
+     * drafted from the quote: what one of them no longer sold, nothing on it says it left with the one before.
      *
      * @param list<Quote> $quotes
      *
-     * @return array<string, Invoice>
+     * @return array<string, array{Invoice, list<Invoice>}>
      */
     private function goneBefore(Company $company, array $quotes): array
     {
@@ -319,18 +318,17 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         foreach ([] === $ids ? [] : $this->invoices->withCorrectionsOfIdsInCompany($ids, $company->getId()) as $invoice) {
             $named[$invoice->getId()->toRfc4122()] = $invoice;
         }
-        $before = $without = [];
-        foreach ($quotes as $quote) {
-            $invoice = $named[$quote->getInvoiceId()?->toRfc4122() ?? ''] ?? null;
-            if (null !== $invoice) {
-                $before[$quote->getId()->toRfc4122()] = $invoice;
-            }
-            if (null === $invoice || (!$invoice->getStatus()->isIssued() && !array_any($invoice->getLines(), static fn (InvoiceLine $line): bool => null !== $line->getLeftWithLineId()))) {
-                $without[] = $quote->getId();
-            }
+        $issued = [];
+        foreach ($this->invoices->issuedOfQuotes($company->getId(), array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes)) as $invoice) {
+            $issued[$invoice->getQuoteId()?->toRfc4122() ?? throw new \LogicException('An invoice drafted from a quote names it.')][] = $invoice;
         }
-        foreach ($this->invoices->issuedOfQuotes($company->getId(), $without) as $invoice) {
-            $before[$invoice->getQuoteId()?->toRfc4122() ?? throw new \LogicException('An invoice drafted from a quote names it.')] = $invoice;
+        $before = [];
+        foreach ($quotes as $quote) {
+            $ofQuote = $issued[$quote->getId()->toRfc4122()] ?? [];
+            $invoice = $named[$quote->getInvoiceId()?->toRfc4122() ?? ''] ?? array_last($ofQuote);
+            if (null !== $invoice) {
+                $before[$quote->getId()->toRfc4122()] = [$invoice, $ofQuote];
+            }
         }
 
         return $before;

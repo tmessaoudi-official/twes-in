@@ -292,6 +292,42 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         }
     }
 
+    /**
+     * What the invoice in between no longer sells left with the one before it all the same: the quote's next invoice says
+     * so of each of its goods, whichever its last invoice kept, as a note of it does.
+     */
+    public function testGoodsTakenOffTheInvoiceInBetweenAreStillOut(): void
+    {
+        $other = $this->product('FR-2');
+        $this->received('40');
+        $this->received('40', productId: $other);
+        $keeping = fn (string $quote, int ...$kept): string => $this->keeping($this->invoiced($quote), ...$kept);
+        $ways = [
+            'a draft given up, one of the goods kept' => fn (string $quote): string => $this->cancelled($keeping($quote, 0, 2)),
+            'an invoice of one of the goods, credited' => function (string $quote) use ($keeping): void {
+                $this->creditedUnreturned($this->issued($keeping($quote, 0, 2)));
+            },
+            'an invoice of the service alone, credited' => function (string $quote) use ($keeping): void {
+                $this->creditedUnreturned($this->issued($keeping($quote, 2)));
+            },
+        ];
+        foreach ($ways as $way => $inBetween) {
+            $quote = $this->acceptedQuote($other);
+            $first = $this->issued($this->invoiced($quote));
+            $this->creditedUnreturned($first);
+            $out = [$this->onHand(), $this->onHand($other)];
+            $inBetween($quote);
+
+            $this->getJson($quote);
+            self::assertSame(['6.000', '3.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'), $way);
+            $next = $this->invoiced($quote);
+            self::assertSame([true, true, false], array_column($this->lines($next), 'alreadyOut'), $way);
+            self::assertSame(['invoiceId' => $first, 'number' => $this->numberOf($first)], $this->lines($next)[1]['leftWithInvoice'], $way);
+            $this->issued($next);
+            self::assertSame($out, [$this->onHand(), $this->onHand($other)], $way);
+        }
+    }
+
     public function testACopyOfADraftGivenUpFindsTheGoodsBeforeItOut(): void
     {
         $this->received('10');
@@ -551,10 +587,10 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         return $product->getId()->toRfc4122();
     }
 
-    private function received(string $quantity, ?string $lot = null): void
+    private function received(string $quantity, ?string $lot = null, ?string $productId = null): void
     {
         $this->getJson($this->path('stock-locations'));
-        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => $quantity, ...(null === $lot ? [] : ['lotCode' => $lot])]);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $productId ?? $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => $quantity, ...(null === $lot ? [] : ['lotCode' => $lot])]);
         self::assertResponseIsSuccessful();
     }
 
@@ -570,6 +606,16 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     private function revised(string $id, array $lines): void
     {
         $this->sendJson('PUT', $this->path('invoices', $id), ['version' => $this->storedVersion('invoice', $id), ...$this->invoice(array_map(static fn (array $line): array => array_intersect_key($line, array_flip(self::SENT_BACK)), $lines))]);
+    }
+
+    /** The draft, only these of its lines kept. */
+    private function keeping(string $id, int ...$kept): string
+    {
+        $lines = $this->lines($id);
+        $this->revised($id, array_map(static fn (int $index): array => $lines[$index], array_values($kept)));
+        self::assertResponseIsSuccessful();
+
+        return $id;
     }
 
     /**
@@ -649,11 +695,12 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         return array_intersect_key($line, array_flip([...self::SENT_BACK, 'sourceDeliveryNoteLineId', 'creditedLineId']));
     }
 
-    /** The path of an accepted quote of six pieces and a service. */
-    private function acceptedQuote(): string
+    /** The path of an accepted quote of six pieces, three of another product if one is named, and a service. */
+    private function acceptedQuote(?string $otherProductId = null): string
     {
         $this->postJson($this->path('quotes'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'lines' => [
             ['productId' => $this->productId, 'quantity' => '6'],
+            ...(null === $otherProductId ? [] : [['productId' => $otherProductId, 'quantity' => '3']]),
             ['description' => 'Pose', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '40', 'taxComponentIds' => []],
         ]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -713,9 +760,9 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         return $this->em()->getConnection()->fetchOne('SELECT number FROM invoice WHERE id = ?', [$invoiceId]);
     }
 
-    private function onHand(): string
+    private function onHand(?string $productId = null): string
     {
-        $sum = $this->em()->getConnection()->fetchOne('SELECT COALESCE(SUM(quantity), 0)::numeric(14, 0)::text FROM stock_movement WHERE product_id = ?', [$this->productId]);
+        $sum = $this->em()->getConnection()->fetchOne('SELECT COALESCE(SUM(quantity), 0)::numeric(14, 0)::text FROM stock_movement WHERE product_id = ?', [$productId ?? $this->productId]);
         self::assertIsString($sum);
 
         return $sum;

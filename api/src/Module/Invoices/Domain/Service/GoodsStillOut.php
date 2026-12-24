@@ -23,50 +23,57 @@ use Symfony\Component\Uid\Uuid;
  */
 final class GoodsStillOut
 {
-    /** @var array<string, Uuid> the first line of the earlier invoice selling it, by product and unit */
-    private array $lines = [];
-
-    /** @param array<string, Number> $quantities by `key()` */
-    private function __construct(private array $quantities)
+    /**
+     * @param array<string, Number> $quantities by `key()`
+     * @param array<string, Uuid>   $lines      the line each left with, by `key()`
+     */
+    private function __construct(private array $quantities, private readonly array $lines)
     {
     }
 
-    /** @param array<string, Number> $quantities by `key()` */
-    public static function since(Invoice $earlier, array $quantities): self
+    /**
+     * What left with one earlier invoice names its line; the earlier one may have sold less than those before it, whose
+     * own lines the rest names.
+     *
+     * @param array<string, Number> $quantities by `key()`
+     * @param array<string, Uuid>   $leftWith   a line of the invoices sharing its goods each is still out with, by `key()`
+     */
+    public static function since(Invoice $earlier, array $quantities, array $leftWith): self
     {
-        $out = new self($quantities);
+        $lines = [];
         foreach ($earlier->getLines() as $line) {
             $product = $line->getProduct();
             if (null !== $product) {
-                $out->lines[self::key($product, $line->getUnit())] ??= $line->getId();
+                $lines[self::key($product, $line->getUnit())] ??= $line->getId();
             }
         }
 
-        return $out;
+        return new self($quantities, $lines + $leftWith);
     }
 
     /**
      * The same, of a draft given up before it billed them: each names the line the draft said its goods left with.
      *
      * @param array<string, Number> $quantities by `key()`
+     * @param array<string, Uuid>   $leftWith   a line of the invoices before it each is still out with, by `key()`
      */
-    public static function before(Invoice $givenUp, array $quantities): self
+    public static function before(Invoice $givenUp, array $quantities, array $leftWith): self
     {
-        $out = new self($quantities);
+        $lines = [];
         foreach ($givenUp->getLines() as $line) {
             $product = $line->getProduct();
-            $leftWith = $line->getLeftWithLineId();
-            if (null !== $product && null !== $leftWith) {
-                $out->lines[self::key($product, $line->getUnit())] ??= $leftWith;
+            $named = $line->getLeftWithLineId();
+            if (null !== $product && null !== $named) {
+                $lines[self::key($product, $line->getUnit())] ??= $named;
             }
         }
 
-        return $out;
+        return new self($quantities, $lines + $leftWith);
     }
 
     public static function none(): self
     {
-        return new self([]);
+        return new self([], []);
     }
 
     /** One product, merged away since or not, counted in one unit: no unit converts into another. */

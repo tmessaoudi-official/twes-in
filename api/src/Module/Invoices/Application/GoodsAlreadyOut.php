@@ -34,17 +34,23 @@ final readonly class GoodsAlreadyOut
     /**
      * What a new invoice in place of this one finds already out: nothing unless it is credited whole, or is a draft given
      * up, which took nothing out and leaves out what it was to bill again.
+     *
+     * @param list<Invoice> $ofItsSale the issued invoices of the same sale that no line of this one may name
      */
-    public function since(?Invoice $earlier): GoodsStillOut
+    public function since(?Invoice $earlier, array $ofItsSale = []): GoodsStillOut
     {
         if (null !== $earlier && InvoiceStatus::Cancelled === $earlier->getStatus()) {
-            return GoodsStillOut::before($earlier, self::stillOut($this->others($earlier)));
+            $others = $this->others($earlier, $ofItsSale);
+
+            return GoodsStillOut::before($earlier, self::stillOut($others), self::stillOutWith($others));
         }
         if (null === $earlier || InvoiceType::Invoice !== $earlier->getType() || $earlier->isDeposit() || !$earlier->getStatus()->isIssued() || !$earlier->isCreditedWhole()) {
             return GoodsStillOut::none();
         }
 
-        return GoodsStillOut::since($earlier, self::stillOut([$earlier, ...$this->others($earlier)]));
+        $others = $this->others($earlier, $ofItsSale);
+
+        return GoodsStillOut::since($earlier, self::stillOut([$earlier, ...$others]), self::stillOutWith($others));
     }
 
     /**
@@ -52,12 +58,14 @@ final readonly class GoodsAlreadyOut
      * nobody owes the customer any more, so no other document hands it over a second time. One never issued took nothing
      * out itself.
      *
+     * @param list<Invoice> $ofItsSale the issued invoices of the same sale that no line of this one may name
+     *
      * @return array<string, Number> by GoodsStillOut::key()
      */
-    public function gone(Invoice $invoice): array
+    public function gone(Invoice $invoice, array $ofItsSale = []): array
     {
         $gone = [];
-        foreach ([...($invoice->getStatus()->isIssued() ? [$invoice] : []), ...$this->others($invoice)] as $each) {
+        foreach ([...($invoice->getStatus()->isIssued() ? [$invoice] : []), ...$this->others($invoice, $ofItsSale)] as $each) {
             $back = $each->quantitiesCameBack();
             foreach (self::goodsOf($each) as $key => $lines) {
                 foreach ($lines as $line) {
@@ -146,12 +154,52 @@ final readonly class GoodsAlreadyOut
         return $available;
     }
 
-    /** @return list<Invoice> the issued invoices of the same goods, itself left out */
-    private function others(Invoice $invoice): array
+    /**
+     * @param list<Invoice> $ofItsSale the issued invoices of the same sale, itself among them or not
+     *
+     * @return list<Invoice> the issued invoices of the same goods, itself left out
+     */
+    private function others(Invoice $invoice, array $ofItsSale = []): array
     {
         $companyId = $invoice->getCompany()->getId();
+        $others = [];
+        foreach ([$invoice, ...$ofItsSale] as $one) {
+            // One already reached shares its goods with all those reached from it.
+            if (isset($others[$one->getId()->toRfc4122()])) {
+                continue;
+            }
+            $others[$one->getId()->toRfc4122()] = $one;
+            foreach ($this->invoices->withCorrectionsOfIdsInCompany($this->invoices->idsSharingGoods($companyId, $one->getId()), $companyId) as $other) {
+                $others[$other->getId()->toRfc4122()] ??= $other;
+            }
+        }
+        unset($others[$invoice->getId()->toRfc4122()]);
 
-        return $this->invoices->withCorrectionsOfIdsInCompany($this->invoices->idsSharingGoods($companyId, $invoice->getId()), $companyId);
+        return array_values($others);
+    }
+
+    /**
+     * The first line each of the goods left with and never came back to, of the invoices credited whole.
+     *
+     * @param list<Invoice> $sharing the issued invoices of the goods
+     *
+     * @return array<string, Uuid> by GoodsStillOut::key()
+     */
+    private static function stillOutWith(array $sharing): array
+    {
+        $with = [];
+        foreach ($sharing as $invoice) {
+            $back = $invoice->isCreditedWhole() ? $invoice->quantitiesCameBack() : [];
+            foreach ($invoice->isCreditedWhole() ? self::goodsOf($invoice) : [] as $key => $lines) {
+                foreach ($lines as $line) {
+                    if (Decimal::of($line->getQuantityLeaving())->compare(Decimal::of($back[$line->getId()->toRfc4122()] ?? '0')) > 0) {
+                        $with[$key] ??= $line->getId();
+                    }
+                }
+            }
+        }
+
+        return $with;
     }
 
     /**
