@@ -159,6 +159,13 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertEqualsWithDelta(self::heldNow()->modify('+7 days')->getTimestamp(), (new \DateTimeImmutable($this->stringAt($body, 'reopenUntil')))->getTimestamp(), 60);
         self::assertSame(Company::STATUS_CLOSED, $this->companyStatus());
         self::assertSame(1, $this->journalCount('company.closed_down'));
+        foreach (['invitation.withdrawn' => $invitation->getId(), 'support_access.ended' => $grant->getId()] as $action => $ended) {
+            self::assertSame(
+                [['entity_id' => $ended->toRfc4122(), 'actor_user_id' => $this->owner->getId()->toRfc4122()]],
+                $this->em()->getConnection()->fetchAllAssociative('SELECT entity_id::text, actor_user_id::text FROM audit_log WHERE action = ? AND company_id = ?', [$action, $this->company->getId()->toRfc4122()]),
+                $action,
+            );
+        }
         self::assertSame(0, $this->numberOf('SELECT COUNT(*) FROM invitation WHERE company_id = ? AND accepted_at IS NULL'), 'an open invitation would let someone in');
         self::assertSame(1, $this->numberOf('SELECT COUNT(*) FROM support_grant WHERE company_id = ? AND ended_at IS NOT NULL'), 'support ends with it');
     }

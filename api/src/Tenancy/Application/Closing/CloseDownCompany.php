@@ -25,7 +25,10 @@ use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\CompanyChanges;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Company\CreateCompany;
+use App\Tenancy\Application\Invitation\InviteToCompany;
+use App\Tenancy\Application\Invitation\WithdrawInvitation;
 use App\Tenancy\Application\Member\OwnerOnly;
+use App\Tenancy\Application\Support\ManageSupportAccess;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
@@ -85,12 +88,15 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
             $this->companies->save($company);
             foreach ($this->invitations->openOfCompany($company->getId(), $now) as $invitation) {
                 $this->invitations->remove($invitation);
+                $this->audit->record(new AuditEntry(InviteToCompany::ENTITY_TYPE, $invitation->getId(), WithdrawInvitation::WITHDRAWN, $owner->getUser()->getId(), ['role' => $invitation->getRoleName()], $company->getId()));
             }
             // By the clock as the company is held: one opened while this waited for its row began after `$now`.
             $held = $this->clock->now();
             foreach ($this->supportGrants->allLiveIn($company->getId(), $held) as $grant) {
                 $grant->end($owner->getUser(), $held);
                 $this->supportGrants->save($grant);
+                // As the support page's own end is: the log says how long the operators could read the company.
+                $this->audit->record(new AuditEntry(ManageSupportAccess::ENTITY_TYPE, $grant->getId(), ManageSupportAccess::ENDED, $owner->getUser()->getId(), ['fields' => ['endsAt']], $company->getId()));
             }
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CLOSED_DOWN, $owner->getUser()->getId(), ['retainUntil' => $retainUntil->format('Y-m-d')], $company->getId()));
             $this->changes->said($company, self::CLOSED_DOWN);
