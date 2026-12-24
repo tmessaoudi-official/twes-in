@@ -16,7 +16,7 @@ Every command runs from the repository root unless it says `cd`. For version bum
 | `worker`     | not published                               | the work a request leaves for later (the mails, the PDFs to store, the stock a document moves), read from the `messenger_messages` table, and the schedule |
 | `demo-worker` | not published                              | builds the demo sandboxes, on a queue of its own, so no mail waits behind a build |
 | `import-worker` | not published                            | runs the files to import, an import's undo or restore and the files to write, on a queue of its own, so no mail waits behind one |
-| `lan`        | https://<this machine's address>:8443 (certificate root on http://…:8095/root.crt) | a phone's HTTPS door to `web`; started by `make up` only |
+| `lan`        | https://<this machine's address>:8443 (certificate root on http://…:8095/root.crt) | a phone's HTTPS door to `web`; started by `make up` only; `LAN_PORT` and `LAN_CA_PORT` move its two ports |
 
 Ports come from `.env`. To change one, set it in your shell (`WEB_PORT=9090 make up`) or in a `.env.local` next to
 `.env`. Only `web`, `api` and `lan` listen on every interface. The rest listen on `127.0.0.1` only.
@@ -110,8 +110,9 @@ This does three things, in order:
    (`DATABASE_MIGRATION_URL`). A failed migration leaves `api` unstarted instead of serving a half-migrated schema.
    You never run migrations by hand; `make migrate` runs the service again. Under `make up` a migration written while the
    stack runs is applied by `migrate-watch` (`infra/api/migrate-watch.sh`, `compose.live.yaml`) within seconds, through
-   the same script, so the live api never serves code ahead of its database; `docker compose logs migrate-watch` says
-   what it applied or why it failed. Once `api` starts
+   the same script, so the live api never serves code ahead of its database;
+   `COMPOSE_FILE=compose.yaml:compose.live.yaml docker compose logs migrate-watch` says what it applied or why it failed
+   (a plain `docker compose` reads `compose.yaml` alone, which has no such service). Once `api` starts
    (`infra/api/docker-entrypoint.sh`), it tells the companies that asked « Me prévenir » for a module this release brings
    (`app:modules:announce-arrivals`); each is told once, so a restart tells nobody again. It then chains the issued
    invoices and credit notes no hash chain holds yet, such as those issued before the chain existed, in their issue
@@ -480,8 +481,9 @@ too, `CONFIRM=yes` included: `make reset WITH_ISSUED_DOCUMENTS=yes` then asks yo
 volume there and the api down or failing, reset refuses rather than guess; `make up` first.
 
 `make reset CONFIRM=yes` skips the question, for scripts. It keeps the Docker images (the rebuild is quick) and
-`api/vendor` and `web/node_modules`. To also drop the images: `docker compose down --volumes --rmi local`, then
-`make up`.
+`api/vendor` and `web/node_modules`. To also drop the images, take down everything `make up` started, the live services
+and the phone's door included, which a plain `docker compose down` does not know of:
+`COMPOSE_FILE=compose.yaml:compose.live.yaml docker compose --profile lan down --volumes --rmi local`, then `make up`.
 
 What is **not** reset: anything outside this compose project. The volumes belong to project `twes-in` (or to
 `$COMPOSE_PROJECT_NAME`, see § 8).
@@ -617,13 +619,15 @@ Everything is keyed on the compose project name and the ports, so a throwaway st
 without touching its data:
 
 ```sh
-export COMPOSE_PROJECT_NAME=twes-try WEB_PORT=18090 API_PORT=18091 MAILPIT_UI_PORT=18092 \
-       MAILPIT_SMTP_PORT=18093 POSTGRES_PORT=15433 GOTENBERG_PORT=18094
-make up                                    # http://localhost:18090, Mailpit on http://localhost:18092
-docker compose down --volumes --rmi local  # when done, in the same shell
+export COMPOSE_PROJECT_NAME=twes-try COMPOSE_FILE=compose.yaml:compose.live.yaml \
+       WEB_PORT=18090 API_PORT=18091 MAILPIT_UI_PORT=18092 MAILPIT_SMTP_PORT=18093 \
+       POSTGRES_PORT=15433 GOTENBERG_PORT=18094 LAN_PORT=18443 LAN_CA_PORT=18095
+make up                                                  # http://localhost:18090, Mailpit on http://localhost:18092
+docker compose --profile lan down --volumes --rmi local  # when done, in the same shell
 ```
 
-Keep those variables exported for every `make` and `docker compose` command aimed at that stack. A shell without
+Keep those variables exported for every `make` and `docker compose` command aimed at that stack: `COMPOSE_FILE` names
+the files `make up` starts it from, so what only the live one declares is seen, and taken down, too. A shell without
 them addresses the default `twes-in` project. `make reset` works there too and wipes only that project's volumes. Its
 host-side step (§ 6, step 2) clears the caches of this checkout, which every stack shares, but they regenerate on
 the next build or gate.
@@ -641,7 +645,7 @@ the next build or gate.
 | The api image fails at `cache:clear` ("Cannot autowire service …") | Work in progress in the working tree went into the build (§ 2). Finish it, or bring up a clean worktree |
 | A forgotten-password, signup or invitation mail never arrives | The request only queues it and the `worker` sends it: `docker compose ps worker` must say running, `docker compose exec api bin/console messenger:stats` shows what waits, and `bin/console messenger:failed:show` what failed for good (retry it with `messenger:failed:retry`). Under `make up` the worker's consumer starts again every minute, inside its container, to read the code as it is |
 | The api container never starts | A migration failed: `docker compose logs migrate` shows which, and `api` waits until it passes |
-| Under `make up` every request answers 500 right after a change adding a migration | `migrate-watch` could not apply it: `docker compose logs migrate-watch` names the failing migration; fix it and save, or run `make up` |
+| Under `make up` every request answers 500 right after a change adding a migration | `migrate-watch` could not apply it: `COMPOSE_FILE=compose.yaml:compose.live.yaml docker compose logs migrate-watch` names the failing migration; fix it and save, or run `make up` |
 | The production api container stops at once, naming `APP_SECRET`, `APP_MFA_KEY` or a realtime key | Production refuses a missing secret and the development ones committed in `api/.env` (§ 10). Give it its own |
 | An operator is told « Contrôle des données en échec » | A data check found what no use case writes: an issued document changed or taken away, sums that no longer add up, a gap in a series' numbers, a row pointing into another company. The operator is told the check, the company and a count only. `make tools CMD='cd api && bin/console app:data:check --quietly'` names each finding, with each check's time and the peak memory; it exits 1 while anything is found, and the worker's log (`docker compose logs worker`) holds the same lines from the night's run |
 | An API answer is wrong, slow or refused, and the log does not say why | Open the profiler, development only: <http://localhost:8091/_profiler> lists the last requests, and every answer carries an `X-Debug-Token-Link` header to its own. It shows which voter decided, the listeners in order and their time, every query and their count, and the timeline. Imports are not profiled (§ 7 of `docs/SPEC.md`, 2026-09-19) |

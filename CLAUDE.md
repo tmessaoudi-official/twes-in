@@ -309,7 +309,7 @@ test in `gate-scripts.md` (`scripts/gates/**`, `scripts/tests/**`). Here: what a
   in turn, which took as long as side by side here (about 15 min) and times nothing out; side by side, the suites starved (2026-10-15).
 - Under `make up`, `migrate-watch` applies a migration written while the stack runs (it once failed sign-in twice in a day,
   on `role.version` and `demo_sandbox`, until `make up` ran). A migration edited after it was applied stays as first
-  applied: read `docker compose logs migrate-watch` and `doctrine_migration_versions` before blaming the code (2026-10-17).
+  applied: read `COMPOSE_FILE=compose.yaml:compose.live.yaml docker compose logs migrate-watch` and `doctrine_migration_versions` before blaming the code (2026-10-17).
 - `make up`'s api and worker run the `api-vendor` volume, which only the one-shot `migrate` service's `composer install`
   fills: after a Composer change the live api dies at boot until `make up` runs again (2026-10-16: « Rate limiter
   "mfa_verify" requires the Lock component », five hours unhealthy while CI, on fresh images, was green).
