@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Infrastructure\Reports;
 
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Infrastructure\Doctrine\InvoiceRules;
+use App\Module\Invoices\Infrastructure\Doctrine\LineNet;
 use App\Module\Reports\Application\ReportContext;
 use App\Module\Reports\Application\ReportPeriod;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
@@ -29,8 +30,7 @@ final class IssuedLines
         return 'SELECT i.id AS document, i.number, i.customer_snapshot ->> \'name\' AS party, i.issue_date,
                 '.($apart ? 'l.product_id' : KeptRecords::id('named')).' AS product_id, l.unit_id, l.unit_cost, l.line_net,
                 CASE WHEN i.document_type = :credit THEN -1 ELSE 1 END * l.quantity AS quantity,
-                CASE WHEN SUM(l.line_net) OVER (PARTITION BY i.id) = 0 THEN l.line_net
-                     ELSE l.line_net * i.total_net / SUM(l.line_net) OVER (PARTITION BY i.id) END AS net,
+                '.LineNet::SHARE.' AS net,
                 CASE WHEN i.document_type = :credit THEN -1 ELSE 1 END * l.quantity * l.unit_cost AS cost
            FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id
            LEFT JOIN product named ON named.id = l.product_id

@@ -320,6 +320,31 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertArrayNotHasKey('margin', $withoutCosts->totals);
     }
 
+    /** A deposit was already charged after the discount, so the line giving it back takes none of the final invoice's. */
+    public function testAFinalInvoicesDiscountIsSharedAmongWhatItSellsNeverTheDepositsItGivesBack(): void
+    {
+        $drill = $this->product('PER-08', 'Perceuse', $this->unit('C62'), category: $this->category('Perceuses'));
+        // 1000 less a discount of 100 is 900 sold: a deposit of 270 leaves 630, and one of 900 leaves nothing.
+        foreach ([['FAC-1', '270.000', '630.000'], ['FAC-2', '900.000', '0.000']] as [$number, $given, $left]) {
+            $deposit = $this->sold('ACO-'.$number, '2026-08-10', [[null, '1']], [$given], $given);
+            $final = $this->sold($number, '2026-09-10', [[$drill, '1'], [null, '1']], ['1000.000', '-'.$given], $left);
+            $this->costed($final, 1, '600');
+            $this->givingBack($final, 2, $deposit);
+        }
+        $this->em()->clear();
+
+        foreach ([SalesByProductReport::class, SalesByFamilyReport::class] as $report) {
+            $result = $this->report($report, '2026-09-01', '2026-09-21');
+            self::assertSame([
+                ['1800.000', '1800.000', '1200.000', '600.000'],
+                ['-1170.000', null, null, null],
+            ], array_map(static fn (array $line): array => array_map(static fn (string $column): int|string|null => $line['row']->cells[$column], ['net', 'costed_net', 'cost', 'margin']), $result->rows), $report);
+            self::assertSame('630.000', $result->totals['net']);
+        }
+        $summary = $this->summary();
+        self::assertSame(['630.000', '600.000', '1800.000'], [$summary->invoicedMonth, $summary->margin, $summary->marginBasis]);
+    }
+
     public function testEachFamilyIsItsProductsSalesNamedByItsPathAndTheLinesWithoutOneAreOneRow(): void
     {
         $piece = $this->unit('C62');
@@ -628,6 +653,12 @@ final class InvoiceReportsTest extends KernelTestCase
     private function costed(Invoice $invoice, int $position, string $unitCost): void
     {
         $this->pastFiscalGuard('gives an issued invoice the cost or savings the report reads', 'UPDATE invoice_line SET unit_cost = :cost WHERE invoice_id = :invoice AND position = :position', ['cost' => $unitCost, 'invoice' => $invoice->getId()->toRfc4122(), 'position' => $position]);
+    }
+
+    /** The line at that position gives the deposit back; set here as these documents are issued from figures given whole. */
+    private function givingBack(Invoice $invoice, int $position, Invoice $deposit): void
+    {
+        $this->pastFiscalGuard('gives an issued invoice the deposit the report reads', 'UPDATE invoice_line SET deducts_invoice_id = :deposit WHERE invoice_id = :invoice AND position = :position', ['deposit' => $deposit->getId()->toRfc4122(), 'invoice' => $invoice->getId()->toRfc4122(), 'position' => $position]);
     }
 
     private function pay(Invoice $invoice, string $day, string $amount, PaymentMethod $method = PaymentMethod::Transfer): Payment
