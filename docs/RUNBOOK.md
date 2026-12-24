@@ -533,7 +533,7 @@ Two doors to close, the network's first, then the application's.
 2. The application. The company's owner opens « Membres », the member's « ⋮ », « Appareils connectés »: each browser
    the member is signed in on that entered this company, by browser, address and last use. « Déconnecter » ends one,
    « Tout déconnecter » all of them, after the owner proves it is them. The session ends at its next request and its
-   live connection closes; the member is told by mail, and the company's « Activité » records it
+   live connection closes; the member is told by mail, and the company's « Journal d’activité » records it
    (`MemberSessionsTest`). A session the person used only in another company is not listed: that company's owner ends
    it, or the person does from « Mon compte › Appareils connectés ».
 3. The password. Ending a session does not stop someone who knows the password: the member changes it in « Mon compte »

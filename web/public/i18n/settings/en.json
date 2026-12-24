@@ -622,27 +622,27 @@
       "shape": {
         "rack": {
           "width": "Rack — width (m)",
-          "width_hint": "In metres, the width of a rack placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Racks already placed do not change.",
+          "width_hint": "In metres, the width of a rack placed with “Place on the plan” on the stock plan; it can be corrected there after. Racks already placed do not change.",
           "depth": "Rack — depth (m)",
-          "depth_hint": "In metres, the depth of a rack placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Racks already placed do not change."
+          "depth_hint": "In metres, the depth of a rack placed with “Place on the plan” on the stock plan; it can be corrected there after. Racks already placed do not change."
         },
         "zone": {
           "width": "Zone — width (m)",
-          "width_hint": "In metres, the width of a zone placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Zones already placed do not change.",
+          "width_hint": "In metres, the width of a zone placed with “Place on the plan” on the stock plan; it can be corrected there after. Zones already placed do not change.",
           "depth": "Zone — depth (m)",
-          "depth_hint": "In metres, the depth of a zone placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Zones already placed do not change."
+          "depth_hint": "In metres, the depth of a zone placed with “Place on the plan” on the stock plan; it can be corrected there after. Zones already placed do not change."
         },
         "aisle": {
           "width": "Aisle — width (m)",
-          "width_hint": "In metres, the width of an aisle placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Aisles already placed do not change.",
+          "width_hint": "In metres, the width of an aisle placed with “Place on the plan” on the stock plan; it can be corrected there after. Aisles already placed do not change.",
           "depth": "Aisle — depth (m)",
-          "depth_hint": "In metres, the depth of an aisle placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Aisles already placed do not change."
+          "depth_hint": "In metres, the depth of an aisle placed with “Place on the plan” on the stock plan; it can be corrected there after. Aisles already placed do not change."
         },
         "dock": {
           "width": "Dock — width (m)",
-          "width_hint": "In metres, the width of a dock placed from “Ready-made shapes” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change.",
+          "width_hint": "In metres, the width of a dock placed with “Place on the plan” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change.",
           "depth": "Dock — depth (m)",
-          "depth_hint": "In metres, the depth of a dock placed from “Ready-made shapes” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change."
+          "depth_hint": "In metres, the depth of a dock placed with “Place on the plan” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change."
         }
       },
       "structure": {

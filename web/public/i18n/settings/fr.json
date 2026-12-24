@@ -622,27 +622,27 @@
       "shape": {
         "rack": {
           "width": "Rayonnage — largeur (m)",
-          "width_hint": "La largeur, en mètres, d’un rayonnage posé depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas.",
+          "width_hint": "La largeur, en mètres, d’un rayonnage posé avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas.",
           "depth": "Rayonnage — profondeur (m)",
-          "depth_hint": "La profondeur, en mètres, d’un rayonnage posé depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas."
+          "depth_hint": "La profondeur, en mètres, d’un rayonnage posé avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas."
         },
         "zone": {
           "width": "Zone — largeur (m)",
-          "width_hint": "La largeur, en mètres, d’une zone posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas.",
+          "width_hint": "La largeur, en mètres, d’une zone posée avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas.",
           "depth": "Zone — profondeur (m)",
-          "depth_hint": "La profondeur, en mètres, d’une zone posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas."
+          "depth_hint": "La profondeur, en mètres, d’une zone posée avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas."
         },
         "aisle": {
           "width": "Allée — largeur (m)",
-          "width_hint": "La largeur, en mètres, d’une allée posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas.",
+          "width_hint": "La largeur, en mètres, d’une allée posée avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas.",
           "depth": "Allée — profondeur (m)",
-          "depth_hint": "La profondeur, en mètres, d’une allée posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas."
+          "depth_hint": "La profondeur, en mètres, d’une allée posée avec « Poser sur le plan », dans le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas."
         },
         "dock": {
           "width": "Quai — largeur (m)",
-          "width_hint": "La largeur, en mètres, d’un quai posé depuis « Formes prêtes à poser » sur le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas.",
+          "width_hint": "La largeur, en mètres, d’un quai posé avec « Poser sur le plan », dans le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas.",
           "depth": "Quai — profondeur (m)",
-          "depth_hint": "La profondeur, en mètres, d’un quai posé depuis « Formes prêtes à poser » sur le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas."
+          "depth_hint": "La profondeur, en mètres, d’un quai posé avec « Poser sur le plan », dans le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas."
         }
       },
       "structure": {
