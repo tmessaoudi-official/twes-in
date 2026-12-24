@@ -114,7 +114,7 @@ import_installation() { # archive
   mkdir -p "$keys" "$records"; chmod 700 "$keys"
   cp -a "$import_work/keys/." "$keys/"
   tar -xOf "$archive" releases.tar | tar -C "$records" -xf -
-  tar -xOf "$archive" state.tar | tar -C "$state" -xf -
+  tar -xOf "$archive" state.tar | tar -C "$state" "${ticks_own[@]/#/--exclude=./}" -xf -
   # Taken again after a cut, the installation held since: this import is the checkout's only writer, so a lock git left
   # is the cut's own (its checkout killed), and kept it would refuse this checkout and every later try.
   if [[ -n "$retake" && -e "$root/.git/index.lock" ]]; then
@@ -196,6 +196,13 @@ import_backups() { # archive, the folder a cut reset moved the backups to or not
   compose_fed run -T --rm --no-deps restore sh -c 'tar -C /backup -xf -' < <(tar -xOf "$1" backup.tar) \
     || import_cut "the backups could not be put in their folder"
 }
+# What a computer's ticks and starts note of that computer: when it started, woke and ticked, how its clock stands, the
+# unhealthy episode open, how long each step was late there, what was told that day. Read on another one, they would keep
+# its first alerts silent (an episode already open, a day already told) or raise one it did not earn (a step late by the
+# other's hours). Left out here rather than at the export, so an archive written by an earlier release is read the same.
+# What the shop knows stays: the releases refused, failed or told, the address its phones saved, the alerts waiting.
+ticks_own=(started-at woke-at last-tick due-ahead clock-off clock-unread unhealthy health.json health.header self-restarts
+  backup-stopped 'backup-late-*' 'sign-*' units-told checkout-told folder-told offsite-told)
 import_work='' import_archive='' import_told=''
 import_cut() { import_told=1; refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }
 # Any other step failing once it wrote (set -e, or a refusal inside start) says the same, from the EXIT trap.

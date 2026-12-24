@@ -1158,6 +1158,9 @@ backup_stopped() { # why
 # time it is late is counted while this computer is awake and the schedule runs that step or none, never queued behind
 # another, summed over the ticks under state/backup-late-<step>; past the step's own time limit and an hour it had a
 # whole try and did not succeed, stopped at each switching off or never started, which no failure tells: told once a day.
+# A failure told starts the count again, so a step failing at each try is said by its failures alone, while one that
+# failed once and never ended since is said late in its turn. An archive-check that fails mails nothing of itself, so its
+# lateness is counted through its failures.
 backup_late() { # the step the schedule runs, empty when none; the seconds awake since the tick before
   local lines step seconds limit counted day file since
   if ! lines=$(compose exec -T backup twes-backup late 2>/dev/null); then
@@ -1372,6 +1375,8 @@ tick() {
       # « Sauvegarde en retard » tell it once a day. What it finds is archive-hole's.
       elif [[ "$line" == *" failed "* && "$step" != archive-check ]] && ! listed "$line" backup-alerted; then
         append backup-alerted "$line"
+        # A whole try, told: its lateness is counted afresh from here.
+        rm -f "$state/backup-late-$step"
         case "$step" in
           archive-hole) section='A hole in the archive' ;;
           verify|offsite-check) section='A read-back found damage' ;;

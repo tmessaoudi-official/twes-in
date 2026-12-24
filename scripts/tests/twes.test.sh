@@ -1204,6 +1204,15 @@ late_ticks "$d" 17 32 "due-age 60 ran\n" "copy 90000 14400\n"
 d=$(installed); seen=''
 late_ticks "$d" 0 22 "due-age 60 ran\n" "offsite 90000 43200\n"
 [[ "$seen" != *step=offsite* ]]; check "  the off-site copy under its own limit, twelve hours" $? 0 "$seen" ""
+# A step that fails at each try leaves its last success old, so it is late too: the failure tells it, with its reason, and
+# never the lateness beside it, whose words (stopped at each switching off, or never started) would be wrong for it.
+d=$(installed); seen=''
+for ((k = 0; k <= 24; k++)); do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age 60 ran\ncopy try-$((k / 2)) failed no space left\n" LATE="copy 90000 14400\n" twes "$d" tick); seen+=$(told); done
+check "  a step failing at each try, six hours awake: its failure told" 0 0 "$seen" "installation.backup_failed step=copy"
+[[ "$seen" != *backup_stopped* ]]; check "  and nothing said of its lateness" $? 0 "$seen" ""
+seen=''
+for ((k = 25; k <= 48; k++)); do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age 60 ran\ncopy try-12 failed no space left\n" LATE="copy 90000 14400\n" twes "$d" tick); seen+=$(told); done
+check "  but one that failed, then never ended again, is told late: that failure is old" 0 0 "$seen" "installation.backup_stopped step=copy"
 d=$(installed)
 out=$(LATE_EXIT=64 twes "$d" tick); status=$?; [[ "$(told)" != *backup_stopped* ]]
 check "a backup service too old to say which steps are late: no alert" $? 0 "$(told)" ""
@@ -1625,6 +1634,24 @@ check "  the release's three images from the registry, the archive holding none"
 check "  what is left by hand listed, the other computer first" 0 0 "$out" "1. Switch the other computer's installation off for good"
 check "  written down" 0 0 "$(cat "$n/etc/state/imports")" "imported $OLD from $(uname -n) $(basename "$a")"
 check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
+# What the other computer's ticks had noted of itself (an unhealthy episode open, steps late since a time, what it told
+# that day) is its own: read here, it would keep this computer's first alerts silent or raise one it did not earn.
+src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
+echo 20000 > "$src_noted/etc/state/backup-late-copy"; echo $((NOON - 30 * 86400)) > "$src_noted/etc/state/due-ahead"
+for mark in backup-stopped folder-told offsite-told; do echo 2026-10-21 > "$src_noted/etc/state/$mark"; done
+for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
+echo v2026.10.01.0 > "$src_noted/etc/state/refused-releases"
+exporting "$src_noted" export "$on"; an=$(archive_in "$on")
+nn=$(bare "$src_noted/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | importing "$nn" import "$an"); check "import: a computer whose ticks had noted much" $? 0 "$out" "imported: $OLD"
+left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
+check "  nothing it had noted of itself comes along" 0 0 "[$left]" "[]"
+check "  what it knew of the releases does" 0 0 "$(cat "$nn/etc/state/refused-releases")" "v2026.10.01.0"
+check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-at")" "$NOON"
+out=$(AT=$((NOON + 900)) ALL_BAD=1 OUTCOMES="due-age -60 ran\n" LATE="copy 999999999 14400\n" twes "$nn" tick)
+check "  unhealthy at its first tick: told, whatever was open there" $? 0 "$(told)" "installation.unhealthy check=queue"
+[[ "$(told)" != *backup_stopped* ]]; check "  no backup called late, nor the schedule silent, for the time the other computer counted" $? 0 "$(told)" ""
+check "  and says no copy leaves this computer, told on the other that day" 0 0 "$(subject)" "Aucune copie des sauvegardes hors de cet ordinateur"
 n=$(bare "$src/twes-in"); out=$(printf 'not it\n' | importing "$n" import "$a"); check "  a wrong passphrase refused" $? 1 "$out" "the passphrase does not open the MANIFEST"
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 cp "$a" "$o/forged.tar"; repacked "$o/forged.tar" 'sed -i "s/^postgres-major 18$/postgres-major 17/" MANIFEST'
