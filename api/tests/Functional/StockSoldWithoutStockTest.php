@@ -28,6 +28,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MakesMovedDocuments;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -38,6 +39,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockSoldWithoutStockTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
+
     private Company $company;
     private string $visId;
     private string $gantId;
@@ -70,12 +73,12 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->places();
         // VIS at the site: 2 in, 5 out (to -3: short), 10 in, 3 out (to 4: covered), 6 out (to -2: short).
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '2', null, $this->at(1)));
-        $first = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '5', Uuid::v7(), $this->at(2)));
+        $first = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '5', $this->aDeliveryNoteAt($this->place($this->siteId)), $this->at(2)));
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '10', null, $this->at(3)));
-        $covered = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '3', Uuid::v7(), $this->at(4)));
-        $second = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '6', Uuid::v7(), $this->at(5)));
+        $covered = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '3', $this->anInvoiceAt($this->place($this->siteId)), $this->at(4)));
+        $second = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '6', $this->anInvoiceAt($this->place($this->siteId)), $this->at(5)));
         // GANT sold from the shelf with nothing there; a loss is no sale, whatever it leaves.
-        $gant = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->shelfId), '1', Uuid::v7(), $this->at(6)));
+        $gant = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->shelfId), '1', $this->aDeliveryNoteAt($this->place($this->shelfId)), $this->at(6)));
 
         self::assertSame([$gant, $second, $first], $this->listed('yes'), 'newest first, as the history is read');
         $flags = $this->flags('');
@@ -98,7 +101,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         self::assertSame([$gant], $this->listed('yes'));
 
         // A sale after the count that takes the place below zero again is listed again.
-        $again = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '7', Uuid::v7(), self::heldNow()->modify('+1 minute')));
+        $again = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '7', $this->aDeliveryNoteAt($this->place($this->siteId)), self::heldNow()->modify('+1 minute')));
         self::assertSame([$again, $gant], $this->listed('yes'));
     }
 
@@ -108,8 +111,8 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         // for ever: off for the product, for its category, for the company, or turned into a service, it is no longer one.
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
-        $vis = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', Uuid::v7(), $this->at(1)));
-        $gant = $this->moved(StockMovement::sale($this->product($this->gantId), $this->place($this->siteId), '1', Uuid::v7(), $this->at(2)));
+        $vis = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', $this->aDeliveryNoteAt($this->place($this->siteId)), $this->at(1)));
+        $gant = $this->moved(StockMovement::sale($this->product($this->gantId), $this->place($this->siteId), '1', $this->anInvoiceAt($this->place($this->siteId)), $this->at(2)));
         self::assertSame([$gant, $vis], $this->listed('yes'), 'both, while stock is kept of them');
 
         $connection = $this->em()->getConnection();
@@ -148,7 +151,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         // VIS's sale; until then the merge alone settles nothing.
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
-        $sale = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', Uuid::v7(), $this->at(1)));
+        $sale = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', $this->aDeliveryNoteAt($this->place($this->siteId)), $this->at(1)));
         $this->em()->getConnection()->executeStatement('UPDATE product SET merged_into_id = ?, is_active = false WHERE id = ?', [$this->gantId, $this->visId]);
         self::assertSame([$sale], $this->listed('yes'), 'merged, still to count');
 
@@ -170,7 +173,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         }
         self::assertSame([], $this->listed('yes'), 'a loss and a move are none');
 
-        $sale = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '1', Uuid::v7(), $this->at(3)));
+        $sale = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '1', $this->anInvoiceAt($this->place($this->siteId)), $this->at(3)));
         self::assertSame([$sale], $this->listed('yes'), 'a sale after them is');
     }
 
@@ -180,11 +183,11 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
         $moment = $this->at(1);
-        $short = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '3', Uuid::v7(), $moment));
+        $short = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '3', $this->aDeliveryNoteAt($this->place($this->siteId)), $moment));
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '5', null, $moment));
         $later = $this->at(2);
         $this->moved(StockMovement::receipt($this->product($this->gantId), $this->place($this->siteId), '5', null, $later));
-        $covered = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->siteId), '3', Uuid::v7(), $later));
+        $covered = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->siteId), '3', $this->aDeliveryNoteAt($this->place($this->siteId)), $later));
 
         self::assertSame([$short], $this->listed('yes'), 'sold before the receipt of its second: short; sold after: covered');
         self::assertContains($covered, $this->listed('no'));
@@ -195,11 +198,11 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
         $moment = $this->at(1);
-        $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', Uuid::v7(), $moment));
+        $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '2', $this->aDeliveryNoteAt($this->place($this->siteId)), $moment));
         $this->moved(StockMovement::count($this->product($this->visId), $this->place($this->siteId), '0', '0', null, $moment));
         $later = $this->at(2);
         $this->moved(StockMovement::count($this->product($this->gantId), $this->place($this->siteId), '0', '0', null, $later));
-        $after = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->siteId), '1', Uuid::v7(), $later));
+        $after = $this->moved(StockMovement::delivery($this->product($this->gantId), $this->place($this->siteId), '1', $this->aDeliveryNoteAt($this->place($this->siteId)), $later));
 
         self::assertSame([$after], $this->listed('yes'), 'a count made after a sale of its second settles it; one made before does not');
     }
@@ -210,7 +213,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '2', null, $this->at(1)));
-        $short = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '5', Uuid::v7(), $this->at(2)));
+        $short = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '5', $this->aDeliveryNoteAt($this->place($this->siteId)), $this->at(2)));
         $this->stepUp('password-1234');
 
         $this->exportFile($this->company().'/exports/stock-movements.csv');
@@ -235,14 +238,14 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         // the lot's sale left it at 1, though the place's sum is -2, so it is none.
         $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
         $this->places();
-        $unlotted = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '3', Uuid::v7(), $this->at(2)));
+        $unlotted = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '3', $this->aDeliveryNoteAt($this->place($this->siteId)), $this->at(2)));
         $this->tracked(true);
         $lot = StockLot::open($this->product($this->visId), 'L-1', null, self::heldNow());
         $this->em()->persist($lot);
         $this->em()->flush();
         $lotId = $lot->getId()->toRfc4122();
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '5', null, $this->at(1), $this->lot($lotId)));
-        $ofTheLot = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '4', Uuid::v7(), $this->at(3), $this->lot($lotId)));
+        $ofTheLot = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '4', $this->anInvoiceAt($this->place($this->siteId)), $this->at(3), $this->lot($lotId)));
         self::assertSame([$unlotted], $this->listed('yes'));
         self::assertContains($ofTheLot, $this->listed('no'));
         self::assertSame([[$this->visId, null, '-3.000']], $this->belowZero(), 'the row « Sous zéro » shows');
@@ -257,7 +260,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         // Merged, a lot goes on under its code (CarryMergedStock's twin): a count of the twin settles its sale, a count of
         // another lot of the product kept does not.
         $this->tracked(true);
-        $short = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '9', Uuid::v7(), $this->at(6), $this->lot($lotId)));
+        $short = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '9', $this->anInvoiceAt($this->place($this->siteId)), $this->at(6), $this->lot($lotId)));
         $twin = StockLot::open($this->product($this->gantId), 'L-1', null, self::heldNow());
         $other = StockLot::open($this->product($this->gantId), 'L-2', null, self::heldNow());
         $this->em()->persist($twin);

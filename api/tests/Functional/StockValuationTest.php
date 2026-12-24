@@ -21,6 +21,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MakesMovedDocuments;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -30,6 +31,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockValuationTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
+
     private Company $company;
     private string $laptopId;
     private string $mouseId;
@@ -232,7 +235,7 @@ final class StockValuationTest extends ApiTestCase
         $location = $this->em()->find(StockLocation::class, Uuid::fromString($locationId));
         self::assertNotNull($product);
         self::assertNotNull($location);
-        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($product, $location, $quantity, Uuid::v7(), self::heldNow()));
+        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($product, $location, $quantity, $this->anInvoiceAt($location), self::heldNow()));
     }
 
     private function site(): string

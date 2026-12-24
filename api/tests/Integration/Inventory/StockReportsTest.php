@@ -33,9 +33,9 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\MakesMovedDocuments;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * The Inventory module's reports as the database sums the movements: each column one reason goods moved, the days the
@@ -43,6 +43,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockReportsTest extends KernelTestCase
 {
+    use MakesMovedDocuments;
+
     private Company $company;
     private Company $globex;
     private Establishment $shop;
@@ -79,13 +81,13 @@ final class StockReportsTest extends KernelTestCase
         $this->save(StockMovement::receipt($screws, $this->shelf, '5', null, $this->at('2026-07-01 10:00')));
         // Half past midnight in Tunis on the 1st is still August in UTC: it belongs to the period.
         $this->save(StockMovement::receipt($drill, $this->shelf, '4', null, $this->at('2026-08-31 23:30')));
-        $sale = $this->save(StockMovement::sale($drill, $this->shelf, '3', Uuid::v7(), $this->at('2026-09-05 10:00')));
-        $delivery = $this->save(StockMovement::delivery($drill, $this->shelf, '2', Uuid::v7(), $this->at('2026-09-06 10:00')));
+        $sale = $this->save(StockMovement::sale($drill, $this->shelf, '3', $this->anInvoiceAt($this->shelf), $this->at('2026-09-05 10:00')));
+        $delivery = $this->save(StockMovement::delivery($drill, $this->shelf, '2', $this->aDeliveryNoteAt($this->shelf), $this->at('2026-09-06 10:00')));
         $this->save(StockMovement::returnOfNote([$delivery], $this->at('2026-09-07 10:00')));
-        $this->save(StockMovement::delivery($drill, $this->shelf, '1', Uuid::v7(), $this->at('2026-09-07 11:00')));
+        $this->save(StockMovement::delivery($drill, $this->shelf, '1', $this->aDeliveryNoteAt($this->shelf), $this->at('2026-09-07 11:00')));
         $this->save(StockMovement::loss($drill, $this->shelf, '1', StockLossReason::Broken, null, null, $this->at('2026-09-08 10:00')));
         $this->save(StockMovement::count($drill, $this->shelf, '10', '9', null, $this->at('2026-09-09 10:00')));
-        $this->save(StockMovement::returnOfSales([$sale], '1', Uuid::v7(), Uuid::v7(), $this->at('2026-09-10 10:00')));
+        $this->save(StockMovement::returnOfSales([$sale], '1', $this->anInvoiceAt($this->shelf), $this->anInvoiceAt($this->shelf), $this->at('2026-09-10 10:00')));
         // From the shelf to the back room of the same shop: in no column, and the closing is as it was.
         $backRoom = StockLocation::create($this->shop, $this->shelf, StockLocationKind::Zone, 'R1', 'Réserve', new \DateTimeImmutable('2026-01-01'));
         $this->em()->persist($backRoom);
@@ -125,19 +127,19 @@ final class StockReportsTest extends KernelTestCase
         $gone = $this->product('GAN-01', 'Gants');
         $hammers = $this->product('MAR-01', 'Marteau');
         $this->save(StockMovement::receipt($drill, $this->shelf, '10', null, $this->at('2026-08-01 10:00'), unitCost: '10'));
-        $this->save(StockMovement::delivery($drill, $this->shelf, '2', Uuid::v7(), $this->at('2026-09-06 10:00')));
+        $this->save(StockMovement::delivery($drill, $this->shelf, '2', $this->aDeliveryNoteAt($this->shelf), $this->at('2026-09-06 10:00')));
         // Never sold: its days run from the day it came in.
         $this->save(StockMovement::receipt($screws, $this->shelf, '5', null, $this->at('2026-07-01 10:00'), unitCost: '2'));
         $this->save(StockMovement::receipt($bolts, $this->yard, '2', null, $this->at('2026-12-01 10:00'), unitCost: '1'));
         $this->save(StockMovement::receipt($keys, $this->shelf, '3', null, $this->at('2026-08-01 10:00'), unitCost: '5'));
-        $this->save(StockMovement::sale($keys, $this->shelf, '1', Uuid::v7(), $this->at('2026-12-20 10:00')));
+        $this->save(StockMovement::sale($keys, $this->shelf, '1', $this->anInvoiceAt($this->shelf), $this->at('2026-12-20 10:00')));
         // Its only delivery note was cancelled: never sold, so its days run from the day it came in.
         $this->save(StockMovement::receipt($hammers, $this->shelf, '4', null, $this->at('2026-08-01 10:00'), unitCost: '3'));
-        $cancelled = $this->save(StockMovement::delivery($hammers, $this->shelf, '1', Uuid::v7(), $this->at('2026-12-20 10:00')));
+        $cancelled = $this->save(StockMovement::delivery($hammers, $this->shelf, '1', $this->aDeliveryNoteAt($this->shelf), $this->at('2026-12-20 10:00')));
         $this->save(StockMovement::returnOfNote([$cancelled], $this->at('2026-12-21 10:00')));
         // Nothing left: not dead stock, whatever its days.
         $this->save(StockMovement::receipt($gone, $this->shelf, '1', null, $this->at('2026-01-01 10:00'), unitCost: '1'));
-        $this->save(StockMovement::sale($gone, $this->shelf, '1', Uuid::v7(), $this->at('2026-01-02 10:00')));
+        $this->save(StockMovement::sale($gone, $this->shelf, '1', $this->anInvoiceAt($this->shelf), $this->at('2026-01-02 10:00')));
         $this->em()->clear();
 
         $result = $this->report(DeadStockReport::class);

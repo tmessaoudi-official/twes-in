@@ -20,10 +20,10 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\MakesMovedDocuments;
 use Doctrine\DBAL\Schema\Schema;
 use DoctrineMigrations\Version20261006090100;
 use Psr\Log\NullLogger;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * Stock held before movements carried a cost had no value, and the first sale after it was valued alone, so the
@@ -32,6 +32,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class OpeningStockValueTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
+
     public function testStockHeldBeforeValuationIsValuedAtTheCostPriceSoASaleLeavesTheRestWorthWhatItIs(): void
     {
         $company = $this->createCompany('Acme');
@@ -52,7 +54,7 @@ final class OpeningStockValueTest extends ApiTestCase
         $site = $this->em()->find(StockLocation::class, $site->getId());
         self::assertNotNull($vise);
         self::assertNotNull($site);
-        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($vise, $site, '10', Uuid::v7(), self::heldNow()));
+        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($vise, $site, '10', $this->anInvoiceAt($site), self::heldNow()));
 
         $values = [];
         foreach (static::getContainer()->get(StockMovementRepository::class)->valuation($company->getId()) as $value) {

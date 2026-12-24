@@ -42,6 +42,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\Events\FailingListener;
 use App\Tests\Support\Events\HandOverEvents;
+use App\Tests\Support\MakesMovedDocuments;
 use App\Tests\Support\MakesPictures;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -52,6 +53,7 @@ use Symfony\Component\Uid\Uuid;
 
 final class InventoryTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
     use MakesPictures;
 
     private Company $company;
@@ -2391,7 +2393,7 @@ final class InventoryTest extends ApiTestCase
         $siteLocation = $this->em()->find(StockLocation::class, Uuid::fromString($site));
         self::assertInstanceOf(StockLocation::class, $siteLocation);
         // Goods that left before any arrived: the level falls below zero, as a delivery may make it.
-        $this->em()->persist(StockMovement::delivery($cable, $siteLocation, '2', Uuid::v7(), $now));
+        $this->em()->persist(StockMovement::delivery($cable, $siteLocation, '2', $this->aDeliveryNoteAt($siteLocation), $now));
         $this->em()->flush();
         $this->sendJson('PUT', '/api/companies/'.$company->getId()->toRfc4122().'/products/'.$this->laptopId, ['version' => 1, 'reference' => 'ART-001', 'name' => 'Portable 14"', 'description' => null, 'kind' => 'goods', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '1250', 'costPrice' => null, 'categoryId' => null, 'defaultTaxComponentIds' => [], 'customFields' => [], 'isActive' => true, 'tracking' => 'lot']);
         self::assertResponseIsSuccessful();

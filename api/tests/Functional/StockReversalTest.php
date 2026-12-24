@@ -22,6 +22,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MakesMovedDocuments;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -31,6 +32,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockReversalTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
+
     private Company $company;
     private string $laptopId;
 
@@ -198,7 +201,7 @@ final class StockReversalTest extends ApiTestCase
         self::assertNotNull($product);
         self::assertNotNull($location);
         $repository = static::getContainer()->get(StockMovementRepository::class);
-        $sale = StockMovement::sale($product, $location, '1', Uuid::v7(), self::heldNow());
+        $sale = StockMovement::sale($product, $location, '1', $this->anInvoiceAt($location), self::heldNow());
         $ordered = StockMovement::receipt($product, $location, '2', null, self::heldNow(), sourceId: Uuid::v7());
         $imported = StockMovement::receipt($product, $location, '3', null, self::heldNow());
         $imported->importedBy(Uuid::v7());

@@ -28,6 +28,7 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\MakesMovedDocuments;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -38,6 +39,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class WatchTest extends ApiTestCase
 {
+    use MakesMovedDocuments;
+
     private Company $company;
     private string $establishmentId;
     private string $today;
@@ -665,7 +668,7 @@ final class WatchTest extends ApiTestCase
         $location = $this->location();
         $product = $this->em()->find(Product::class, $this->products[$reference]);
         self::assertNotNull($product);
-        $this->em()->persist(StockMovement::delivery($product, $location, $quantity, Uuid::v7(), self::heldNow()));
+        $this->em()->persist(StockMovement::delivery($product, $location, $quantity, $this->aDeliveryNoteAt($location), self::heldNow()));
         $this->em()->flush();
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE product_id = ? AND kind = 'out'", [$this->products[$reference]]), 'the delivery was recorded');
     }

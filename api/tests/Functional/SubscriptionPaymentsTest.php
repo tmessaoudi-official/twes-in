@@ -72,7 +72,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('op@twes.local', $message->getTo()[0]->getAddress());
-        self::assertSame('Règlement déclaré par une société', $message->getSubject());
+        self::assertSame('Règlement déclaré par une entreprise', $message->getSubject());
         self::assertStringContainsString('<bdi>Acme</bdi> a déclaré un règlement de 600,000 TND.', (string) $message->getHtmlBody());
         self::assertNotNull($message->getHeaders()->get('List-Unsubscribe'), 'its mail is switched off as every notification\'s is');
 
