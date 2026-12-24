@@ -59,7 +59,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
     {
         $query = $this->filtered($companyId, $search)->select('o');
         // A draft has no number and no issue day, so neither can settle a tie: the newest first, and the id last.
-        ListOrder::apply($query, $search->order, $this->sortedBy($query, $search), ['number', 'issueDate', 'expectedOn'], 'o.createdAt', \SortDirection::Descending)
+        ListOrder::apply($query, $search->order, $this->sortedBy($query, $search), ['number', 'issueDate', 'expectedOn'], 'o.createdAt', \SortDirection::Descending, numbers: ['number'])
             ->addOrderBy('o.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 

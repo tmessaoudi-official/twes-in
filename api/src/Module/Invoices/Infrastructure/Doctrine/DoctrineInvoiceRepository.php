@@ -65,7 +65,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         $query = $this->filtered($companyId, $search)->select('i', 'c');
         // A draft has no number, so the number cannot settle a tie the way a product's reference does: the newest
         // first, and the id last, which is unique and never null.
-        ListOrder::apply($query, $search->order, self::SORTED_BY, ['number', 'issueDate', 'dueDate'], 'i.createdAt', \SortDirection::Descending)
+        ListOrder::apply($query, $search->order, self::SORTED_BY, ['number', 'issueDate', 'dueDate'], 'i.createdAt', \SortDirection::Descending, numbers: ['number'])
             ->addOrderBy('i.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 

@@ -26,8 +26,11 @@ final class ListOrder
      * @param list<string>                                $nullable the sort keys whose column may be empty
      * @param \SortDirection                              $tieFirst which end of the tie-break comes first: a list whose own order is
      *                                                              newest-first settles ties that way too
+     * @param list<string>                                $numbers  the sort keys holding the number a series gave a document,
+     *                                                              the shorter first, so that 9 comes before 10; a number people
+     *                                                              type, a customer's, is read as the text it is
      */
-    public static function apply(QueryBuilder $query, array $order, array $columns, array $nullable, string $tieBreak, \SortDirection $tieFirst = \SortDirection::Ascending): QueryBuilder
+    public static function apply(QueryBuilder $query, array $order, array $columns, array $nullable, string $tieBreak, \SortDirection $tieFirst = \SortDirection::Ascending, array $numbers = []): QueryBuilder
     {
         foreach ($order as $sort => $direction) {
             $column = $columns[$sort] ?? throw new \InvalidArgumentException("This list is not sorted by $sort.");
@@ -36,6 +39,10 @@ final class ListOrder
                 $alias = 'empty_'.$sort;
                 // order-tie: the tie-break below goes last.
                 $query->addSelect("CASE WHEN $empty THEN 1 ELSE 0 END AS HIDDEN $alias")->addOrderBy($alias, \SortDirection::Ascending);
+            }
+            if (\in_array($sort, $numbers, true)) {
+                // order-tie: the tie-break below goes last.
+                $query->addSelect("LENGTH($column) AS HIDDEN length_$sort")->addOrderBy('length_'.$sort, self::direction($direction));
             }
             // order-tie: the tie-break below goes last.
             $query->addOrderBy($column, self::direction($direction));

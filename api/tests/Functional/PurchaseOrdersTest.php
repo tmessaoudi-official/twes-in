@@ -867,6 +867,12 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['draft' => 2, 'sent' => 1, 'partly_received' => 0, 'received' => 0, 'closed' => 0, 'cancelled' => 0, 'late' => 0], $this->json()['statuses']);
     }
 
+    public function testTheListSortedByNumberCountsAsItsSeriesDoes(): void
+    {
+        $this->signedIn('writer', self::WRITER);
+        $this->assertSortedByNumber('purchase_order', $this->path(), [$this->draft(), $this->draft(), $this->draft()]);
+    }
+
     public function testThePickersOfferGoodsAndTellTheCostOnlyToWhoeverMayReadIt(): void
     {
         $this->signedIn('writer', self::WRITER);

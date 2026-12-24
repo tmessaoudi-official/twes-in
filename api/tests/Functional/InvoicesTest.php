@@ -1690,6 +1690,18 @@ final class InvoicesTest extends ApiTestCase
         self::assertCount(1, $this->jsonList());
     }
 
+    public function testTheListSortedByNumberCountsAsItsSeriesDoes(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write']);
+        $drafts = [];
+        for ($each = 0; $each < 3; ++$each) {
+            $this->postJson($this->path(), $this->invoice());
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $drafts[] = $this->stringAt($this->json(), 'id');
+        }
+        $this->assertSortedByNumber('invoice', $this->path(), $drafts);
+    }
+
     public function testTheListIsAPageSearchedNarrowedAndSortedByTheApi(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);

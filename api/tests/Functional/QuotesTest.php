@@ -668,6 +668,12 @@ final class QuotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    public function testTheListSortedByNumberCountsAsItsSeriesDoes(): void
+    {
+        $this->signedIn(['quote.read', 'quote.write']);
+        $this->assertSortedByNumber('quote', $this->path(), [$this->draft(), $this->draft(), $this->draft()]);
+    }
+
     public function testTheListSearchesNarrowsAndCountsByStatus(): void
     {
         $this->signedIn(self::WRITER);

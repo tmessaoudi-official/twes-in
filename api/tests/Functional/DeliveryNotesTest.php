@@ -401,6 +401,12 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertNotNull($stored($first), 'the note keeping its PDF does not spend the batch');
     }
 
+    public function testTheListSortedByNumberCountsAsItsSeriesDoes(): void
+    {
+        $this->signedIn(['delivery_note.read', 'delivery_note.write']);
+        $this->assertSortedByNumber('delivery_note', $this->path(), [$this->draftWithALine(), $this->draftWithALine(), $this->draftWithALine()]);
+    }
+
     /** What one note's storing left unsaved goes with it: the next note's own write neither saves it nor is refused for it. */
     public function testANoteWhosePdfCannotBeRecordedLeavesTheNextOneItsOwn(): void
     {

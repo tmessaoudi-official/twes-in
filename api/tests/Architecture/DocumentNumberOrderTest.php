@@ -47,4 +47,25 @@ final class DocumentNumberOrderTest extends TestCase
         self::assertGreaterThanOrEqual(13, $byLength, 'the orders were found: a pattern finding none passes');
         self::assertSame([], $asText, 'these read 10 before 9: order by LENGTH(number), then by number');
     }
+
+    public function testAListSortedByADocumentsNumberReadsTheShorterFirst(): void
+    {
+        $lists = 0;
+        $asText = [];
+        foreach (self::DOCUMENTS as $folder) {
+            foreach (glob(self::SRC.$folder.'/Infrastructure/Doctrine/*.php') ?: [] as $file) {
+                $code = (string) file_get_contents($file);
+                if (!str_contains($code, 'ListOrder::apply(') || 1 !== preg_match('/\'number\' => \'\w+\.number\'/', $code)) {
+                    continue;
+                }
+                ++$lists;
+                if (1 !== preg_match('/ListOrder::apply\([^;]*\bnumbers: \[\'number\'\]/', $code)) {
+                    $asText[] = substr($file, \strlen(self::SRC));
+                }
+            }
+        }
+
+        self::assertGreaterThanOrEqual(4, $lists, 'the lists were found: a pattern finding none passes');
+        self::assertSame([], $asText, 'these read 10 before 9: hand ListOrder the key among its numbers');
+    }
 }

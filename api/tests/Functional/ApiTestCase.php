@@ -1150,6 +1150,24 @@ abstract class ApiTestCase extends WebTestCase
         static::getContainer()->set(InboxRepository::class, new InboxDown(new DoctrineInboxRepository($this->em())));
     }
 
+    /**
+     * A list of documents sorted by their number reads 9 before 10, whichever way it goes, as the reports do.
+     *
+     * @param list<string> $drafts three of them, given numbers of one series that grew a digit
+     */
+    protected function assertSortedByNumber(string $table, string $path, array $drafts): void
+    {
+        self::assertCount(3, $drafts);
+        foreach (['D-9', 'D-10', 'D-8'] as $index => $number) {
+            $this->em()->getConnection()->update($table, ['number' => $number], ['id' => $drafts[$index]]);
+        }
+        foreach (['asc' => ['D-8', 'D-9', 'D-10'], 'desc' => ['D-10', 'D-9', 'D-8']] as $direction => $numbers) {
+            $this->getJson("$path?order[number]=$direction");
+            self::assertResponseIsSuccessful();
+            self::assertSame($numbers, array_column($this->jsonList(), 'number'), $direction);
+        }
+    }
+
     /** The notification centre's table written to again: a fresh kernel, which a scheduled run asked next runs in. */
     protected function inboxBack(): void
     {
