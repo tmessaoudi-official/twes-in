@@ -1481,7 +1481,6 @@ export class StockMapPage implements OnInit {
     if (!floorId || count === 0) return;
     this.putToolsDown();
     this.letGo();
-    this.selectedStructureId.set(null);
     this.setDraft(floorId, emptyDraft(floorId));
     this.feedback.success(
       'inventory.plan.plan_discarded',
@@ -1657,6 +1656,7 @@ export class StockMapPage implements OnInit {
   /** « Tout désélectionner », a press of bare floor that does not travel, and Échap with nothing under way. */
   protected letGo(): void {
     this.chosen.set(new Set());
+    this.selectedStructureId.set(null);
   }
 
   // ——— a group, moved, turned and undrawn together (§ 7, 2026-10-09 17:45) ———
@@ -1680,7 +1680,11 @@ export class StockMapPage implements OnInit {
 
   /** The group as the board shows it now. */
   private groupRects(): ReadonlyMap<string, PlanRectangle> {
-    return new Map(this.chosenDrawings().map((drawing) => [drawing.id, rectOf(drawing)] as const));
+    return this.rectsOf(this.chosenDrawings());
+  }
+
+  private rectsOf(drawings: readonly StockDrawingRow[]): ReadonlyMap<string, PlanRectangle> {
+    return new Map(drawings.map((drawing) => [drawing.id, rectOf(drawing)] as const));
   }
 
   /** A press on a rectangle of the group takes hold of all of it: they move by one step, snapped once. */
@@ -1694,7 +1698,10 @@ export class StockMapPage implements OnInit {
       from: pointerMetres({ x: event.clientX, y: event.clientY }, frame, box),
       frame,
       box,
-      origins: this.groupRects(),
+      // One of a locked layer, put in the group from the list, is not the pointer's to move.
+      origins: this.rectsOf(
+        this.chosenDrawings().filter((drawing) => this.answersPointer(layerOf(drawing))),
+      ),
       before: this.draft(),
       past: false,
       startedAt: { x: event.clientX, y: event.clientY },
@@ -1803,10 +1810,14 @@ export class StockMapPage implements OnInit {
     () => this.windowClass() !== 'compact' || this.zoom() > 1,
   );
 
-  /** The handles around the rectangle being worked on, in its OWN unturned corners: the group turns them with it. */
+  /**
+   * The handles around the rectangle being worked on, in its OWN unturned corners: the group turns them with it. None
+   * on a locked layer, whose shapes are chosen from the list and changed by the form and the keys alone.
+   */
   protected readonly handles = computed(() => {
     const shape = this.shapes().find((one) => one.drawing.id === this.selectedId());
-    if (shape === undefined || !this.arranging()) return [];
+    if (shape === undefined || !this.arranging() || this.isLocked(layerOf(shape.drawing)))
+      return [];
 
     return handlesThatFit(shape.rect, this.gripRadius()).map((handle) => {
       const at = handleAt(shape.rect, handle);
@@ -1818,7 +1829,7 @@ export class StockMapPage implements OnInit {
   /** The same handles around a piece of the building, which now moves and resizes exactly as a rack does. */
   protected readonly structureHandles = computed(() => {
     const shape = this.builtShapes().find((one) => one.piece.id === this.selectedStructureId());
-    if (shape === undefined || !this.arranging()) return [];
+    if (shape === undefined || !this.arranging() || this.isLocked('structure')) return [];
 
     return handlesThatFit(shape.rect, this.gripRadius()).map((handle) => {
       const at = handleAt(shape.rect, handle);
@@ -2377,15 +2388,16 @@ export class StockMapPage implements OnInit {
     return true;
   }
 
-  /** The next or previous rectangle in the order the list shows them; false past either end, so Tab leaves. */
+  /** The next or previous rectangle seen, in the order the list shows them; false past either end, so Tab leaves. */
   private nextShape(direction: 1 | -1): boolean {
-    if (this.editing() !== null || this.editingStructure() !== null) return false;
-    const shapes = this.shapes();
-    const at = shapes.findIndex((one) => one.drawing.id === this.selectedId());
+    if (this.shapeFormOpen()) return false;
+    const rows = this.drawnRows();
+    const at = rows.findIndex((one) => one.id === this.selectedId());
     if (at === -1) return false;
-    const next = shapes[at + direction];
+    const ahead = direction === 1 ? rows.slice(at + 1) : rows.slice(0, at).reverse();
+    const next = ahead.find((one) => this.shown(layerOf(one)));
     if (next === undefined) return false;
-    this.select(next.drawing);
+    this.select(next);
 
     return true;
   }
@@ -2573,19 +2585,20 @@ export class StockMapPage implements OnInit {
   }
 
   /**
-   * A box that travelled chooses what it touches, even in part; a press that did not lets the choice go — unless a
-   * form is open, which a stray click beside it must not leave without its rectangle.
+   * A box that travelled chooses what it touches, even in part, but nothing of a layer hidden or locked; a press that
+   * did not lets the choice go — unless a form is open, which a stray click beside it must not leave without its shape.
    */
   private dropLasso(lasso: Lasso, event: PointerEvent): void {
     const travelled = this.lassoRect() !== null;
     this.lassoRect.set(null);
     if (!travelled) {
-      if (!lasso.extend && this.editing() === null) this.letGo();
+      if (!lasso.extend && !this.shapeFormOpen()) this.letGo();
 
       return;
     }
     const to = this.lassoTo(lasso, event);
     const touched = this.shapes()
+      .filter((shape) => this.answersPointer(layerOf(shape.drawing)))
       .filter((shape) => touchesBox(lasso.from, to, shape.rect))
       .map((shape) => shape.drawing.id);
     if (touched.length === 0 && lasso.extend) return;
@@ -2611,8 +2624,13 @@ export class StockMapPage implements OnInit {
       if (!isTypingTarget(event.target)) this.leaveFull();
       return;
     }
-    if (this.volumeShown() || this.editing() !== null) return;
+    if (this.volumeShown() || this.shapeFormOpen()) return;
     this.letGo();
+  }
+
+  /** Whether the form of a shape, a place's or the building's, is open: its shape then stays chosen beside it. */
+  private shapeFormOpen(): boolean {
+    return this.editing() !== null || this.editingStructure() !== null;
   }
 
   /** Ends a gesture under way, its rectangle put back as it stood; true when there was one. */
@@ -2819,16 +2837,46 @@ export class StockMapPage implements OnInit {
 
     return [
       { id: 'structure', count: this.builtRows().length },
-      { id: 'racks', count: drawings.filter((one) => one.locationKind === 'rack').length },
-      { id: 'zones', count: drawings.filter((one) => one.locationKind !== 'rack').length },
+      { id: 'racks', count: drawings.filter((one) => layerOf(one) === 'racks').length },
+      { id: 'zones', count: drawings.filter((one) => layerOf(one) === 'zones').length },
     ];
   });
 
   private readonly hidden = signal<readonly string[]>([]);
   private readonly locked = signal<readonly string[]>([]);
 
+  protected readonly layerOf = layerOf;
+
   protected shown(layer: string): boolean {
     return !this.hidden().includes(layer);
+  }
+
+  /** Whether a gesture may take what is on this layer: what is not seen is no more the pointer's than what is locked. */
+  private answersPointer(layer: string): boolean {
+    return this.shown(layer) && !this.isLocked(layer);
+  }
+
+  /**
+   * A layer hidden or locked lets go of what was chosen on it, or a key or the group's drag would still reach it. Its
+   * open form closes with a hidden shape, whose changes the draft keeps; a locked one stays, as its form is untouched.
+   * A movement being recorded keeps its place whatever is shown.
+   */
+  private letGoOfLayer(layer: string): void {
+    const kept = this.shown(layer) && this.shapeFormOpen();
+    if (kept || this.movement() !== null) return;
+    if (layer === 'structure') {
+      this.editingStructure.set(null);
+      this.selectedStructureId.set(null);
+
+      return;
+    }
+    const off = new Set(
+      this.drawnRows()
+        .filter((drawing) => layerOf(drawing) === layer)
+        .map((drawing) => drawing.id),
+    );
+    if (off.has(this.editing() ?? '')) this.editing.set(null);
+    this.chosen.set(new Set([...this.chosen()].filter((id) => !off.has(id))));
   }
 
   /**
@@ -2853,12 +2901,14 @@ export class StockMapPage implements OnInit {
     this.hidden.update((hidden) =>
       hidden.includes(layer) ? hidden.filter((one) => one !== layer) : [...hidden, layer],
     );
+    if (!this.shown(layer)) this.letGoOfLayer(layer);
   }
 
   protected toggleLocked(layer: string): void {
     this.locked.update((locked) =>
       locked.includes(layer) ? locked.filter((one) => one !== layer) : [...locked, layer],
     );
+    if (this.isLocked(layer)) this.letGoOfLayer(layer);
   }
 
   /**
@@ -3025,6 +3075,11 @@ function typed(target: EventTarget | null): boolean {
     target instanceof Element &&
     target.closest('input, textarea, select, button, [contenteditable]') !== null
   );
+}
+
+/** The layer a rectangle of stock is on: the racks, or the zones and every other place drawn. */
+function layerOf(drawing: StockDrawingRow): 'racks' | 'zones' {
+  return drawing.locationKind === 'rack' ? 'racks' : 'zones';
 }
 
 function metres(value: unknown): number {

@@ -1227,12 +1227,8 @@
                       [class.opacity-30]="
                         search() !== null && !hits().has(shape.drawing.locationId)
                       "
-                      [class.hidden]="
-                        !shown(shape.drawing.locationKind === 'rack' ? 'racks' : 'zones')
-                      "
-                      [class.pointer-events-none]="
-                        isLocked(shape.drawing.locationKind === 'rack' ? 'racks' : 'zones')
-                      "
+                      [class.hidden]="!shown(layerOf(shape.drawing))"
+                      [class.pointer-events-none]="isLocked(layerOf(shape.drawing))"
                       [attr.transform]="
                         'rotate(' +
                         shape.rect.rotation +

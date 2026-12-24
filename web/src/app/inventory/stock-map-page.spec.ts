@@ -4592,4 +4592,198 @@ describe('StockMapPage', () => {
 
     expect(q('stock-drawing-form')).toBeNull();
   });
+
+  // ——— what is chosen is what is seen and may be taken ———
+
+  const rackTwo: StockDrawingRow = {
+    ...drawn,
+    id: 'd3',
+    locationId: 'l5',
+    locationCode: 'R2',
+    y: '6.000',
+  };
+  const boxEverything = async (): Promise<void> => {
+    const svg = surface();
+    fire(svg, 'pointerdown', 1, 1);
+    fire(document, 'pointermove', 399, 399);
+    fire(document, 'pointerup', 399, 399);
+    await settle();
+  };
+
+  it.each(['shown', 'locked'])(
+    'leaves out of a box dragged on the plan what a layer switched off by « %s » holds',
+    async (control) => {
+      drawings.set([drawn, second, rackTwo]);
+      await settle();
+      press(`stock-layer-${control}-zones`);
+      await settle();
+      await boxEverything();
+
+      expect(chosenCodes().sort()).toEqual(['R1', 'R2']);
+      boardKey('Delete');
+      await settle();
+      expect((await savePlanned()).erasures.map((one) => one.drawingId)).toEqual(['d1', 'd3']);
+    },
+  );
+
+  it.each(['shown', 'locked'])(
+    'lets go of a layer’s shapes already chosen when it is switched off by « %s »',
+    async (control) => {
+      drawings.set([drawn, second, rackTwo]);
+      await settle();
+      await boxEverything();
+      expect(chosenCodes().sort()).toEqual(['R1', 'R2', 'Z1']);
+
+      press(`stock-layer-${control}-zones`);
+      await settle();
+      expect(chosenCodes().sort()).toEqual(['R1', 'R2']);
+
+      click(q('stock-structure-wall') as unknown as Element);
+      await settle();
+      press('stock-structure-close');
+      await settle();
+      expect(q('stock-map-selection')).not.toBeNull();
+      press(`stock-layer-${control}-structure`);
+      await settle();
+      expect(q('stock-map-selection')).toBeNull();
+      boardKey('Delete');
+      await settle();
+      expect(unsaved()).toBeNull();
+    },
+  );
+
+  it('closes the form of a shape its layer hides, and keeps it open when the layer is only locked', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    q('stock-drawing-edit')!.click();
+    await settle();
+    press('stock-layer-locked-racks');
+    await settle();
+    expect(q('stock-drawing-form')).not.toBeNull();
+    expect(chosenCodes()).toEqual(['R1']);
+
+    press('stock-layer-shown-racks');
+    await settle();
+    expect(q('stock-drawing-form')).toBeNull();
+    expect(chosenCodes()).toEqual([]);
+
+    click(q('stock-structure-wall') as unknown as Element);
+    await settle();
+    press('stock-layer-locked-structure');
+    await settle();
+    expect(q('stock-structure-form')).not.toBeNull();
+    press('stock-layer-shown-structure');
+    await settle();
+    expect(q('stock-structure-form')).toBeNull();
+  });
+
+  it('steps with Tab over a rectangle whose layer is hidden, and still onto a locked one', async () => {
+    drawings.set([drawn, second, rackTwo]);
+    await settle();
+    press('stock-layer-locked-zones');
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('Tab');
+    await settle();
+    expect(chosenCodes()).toEqual(['Z1']);
+
+    press('stock-layer-shown-zones');
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('Tab');
+    await settle();
+    expect(chosenCodes()).toEqual(['R2']);
+    boardKey('Tab', true);
+    await settle();
+    expect(chosenCodes()).toEqual(['R1']);
+  });
+
+  it('gives the pointer no hold on a locked shape chosen from the list, alone or in a group', async () => {
+    drawings.set([drawn, second]);
+    await settle();
+    press('stock-layer-locked-zones');
+    press('stock-layer-locked-structure');
+    await settle();
+    const grips = (): number =>
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid^="stock-drawing-grip-"], [data-testid^="stock-structure-handle-"]',
+      ).length;
+    q('stock-structure-row-s1')!.click();
+    await settle();
+    expect(q('stock-structure-form')).not.toBeNull();
+    expect(grips()).toBe(0);
+    q('stock-drawing-Z1')!.click();
+    await settle();
+    expect(chosenCodes()).toEqual(['Z1']);
+    expect(grips()).toBe(0);
+
+    q('stock-drawing-R1')!.click();
+    await settle();
+    expect(grips()).toBeGreaterThan(0);
+    click(q('stock-drawing-Z1') as HTMLElement, { shiftKey: true });
+    await settle();
+    expect(chosenCodes().sort()).toEqual(['R1', 'Z1']);
+    surface();
+    await drag(q('stock-drawing-rect-R1') as unknown as Element, 60);
+    expect((await savePlanned()).moves.map((one) => one.drawingId)).toEqual(['d1']);
+  });
+
+  it('lets a chosen piece of the building go on a press of bare floor and on Échap, never one whose form is open', async () => {
+    const bareFloor = async (): Promise<void> => {
+      const svg = surface();
+      fire(svg, 'pointerdown', 1, 399);
+      fire(document, 'pointerup', 1, 399);
+      await settle();
+    };
+    const escape = async (): Promise<void> => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+    };
+    const wallChosen = (): boolean =>
+      q('stock-structure-row-s1')!.getAttribute('aria-pressed') === 'true';
+
+    for (const letGo of [bareFloor, escape]) {
+      click(q('stock-structure-wall') as unknown as Element);
+      await settle();
+      await letGo();
+      expect(q('stock-structure-form')).not.toBeNull();
+      expect(wallChosen()).toBe(true);
+
+      press('stock-structure-close');
+      await settle();
+      expect(wallChosen()).toBe(true);
+      await letGo();
+      expect(wallChosen()).toBe(false);
+      boardKey('Delete');
+      await settle();
+      expect(unsaved()).toBeNull();
+    }
+  });
+
+  it('closes the panel of a wall chosen in full screen', async () => {
+    await consult();
+    press('stock-map-full');
+    await settle();
+    click(q('stock-structure-wall') as unknown as Element);
+    await settle();
+    expect(q('stock-map-selection')).not.toBeNull();
+
+    press('stock-map-panel-close');
+    await settle();
+    expect(q('stock-map-selection')).toBeNull();
+    expect(q('stock-map-panel-close')).toBeNull();
+  });
+
+  it('keeps the place a movement is being recorded from when its layer is hidden', async () => {
+    const here = await holdingOnR1();
+    here.act.emit({ operation: 'count', line: level });
+    await settle();
+    press('stock-layer-shown-racks');
+    await settle();
+
+    expect(q('place-movement')).not.toBeNull();
+    expect(chosenCodes()).toEqual(['R1']);
+  });
 });
