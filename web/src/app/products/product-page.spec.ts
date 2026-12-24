@@ -1437,17 +1437,45 @@ describe('ProductPage', () => {
     expect(q('product-main-photo')).toBeNull();
   });
 
-  it('opens on the codes when the address asks for them, as a scan does', async () => {
+  it('opens on the codes when the address asks for them, as a scan does, and names the tab chosen since', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?tab=codes');
     product.set(laptop);
-    fixture = TestBed.createComponent(ProductPage);
-    fixture.componentRef.setInput('productId', 'p1');
-    fixture.componentRef.setInput('tab', 'codes');
-    await settle();
+    await open('p1');
+    const onView = (): string =>
+      (
+        fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]') as HTMLElement
+      ).textContent!.trim();
+    expect(onView()).toBe('products.tabs.barcodes');
 
-    const selected = fixture.nativeElement.querySelector(
-      '[role="tab"][aria-selected="true"]',
-    ) as HTMLElement;
-    expect(selected.textContent).toContain('products.tabs.barcodes');
+    // Every tab drawn is named by the address its own choice wrote: a key missing or out of order opens another one.
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="tab"]') as NodeListOf<HTMLElement>,
+    ).map((tab) => tab.textContent!.trim());
+    expect(labels).toEqual([
+      'products.tabs.record',
+      'products.tabs.barcodes',
+      'products.tabs.photos',
+      'products.tabs.homes',
+      'products.tabs.costs',
+      'products.tabs.defaults',
+      'activity.history.title',
+    ]);
+    const named: string[] = [];
+    for (const label of labels) {
+      await openTab(label);
+      expect(onView()).toBe(label);
+      named.push(router.url);
+    }
+    expect(named).toEqual([
+      '/',
+      '/?tab=codes',
+      '/?tab=photos',
+      '/?tab=homes',
+      '/?tab=costs',
+      '/?tab=defaults',
+      '/?tab=history',
+    ]);
   });
 
   // One page a case: three pages in one case outran Vitest's five seconds under a gate's load.

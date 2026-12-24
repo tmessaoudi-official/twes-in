@@ -72,8 +72,8 @@
   <mat-tab-group
     data-testid="product-tabs"
     [preserveContent]="true"
-    [selectedIndex]="selectedTab()"
-    (selectedIndexChange)="selectedTab.set($event)"
+    [selectedIndex]="tabs.index()"
+    (selectedIndexChange)="tabs.choose($event)"
   >
     <mat-tab [label]="'products.tabs.record' | translate">
       <div class="flex flex-col gap-6 pt-4" data-testid="product-tab-record">

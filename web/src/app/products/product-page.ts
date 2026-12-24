@@ -9,7 +9,6 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -61,6 +60,7 @@ import { movementAddress } from '../inventory/inventory-types';
 import { RecordBar } from '../shared/form/record-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
+import { tabOnAddress } from '../shared/ui/tab-address';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -120,8 +120,6 @@ export class ProductPage {
 
   /** Bound from the route parameter by withComponentInputBinding(); absent on `products/new`. */
   readonly productId = input<string | undefined>(undefined);
-  /** `?tab=codes` opens the product on its codes: where a scan's card sends a person. */
-  readonly tab = input<string | undefined>(undefined);
   /** `?barcode=` on a new product: the code a scan card found nobody holding, listed on its codes once it exists. */
   readonly barcode = input<string | undefined>(undefined);
   /** `?add=` on a product: a code a scan card sent to be added, listed on its codes waiting to be saved. */
@@ -167,17 +165,17 @@ export class ProductPage {
         ?.barcodes.filter((code) => code.role === 'pack')
         .map((code) => code.quantity) ?? [],
   );
-  /**
-   * The tab on view. It starts on the one the address names once that tab exists — the codes tab only appears when
-   * the product has been read — and a reload of the same product leaves the person's own choice alone. The key is a
-   * `computed` of its own: a linkedSignal reruns whenever what its source READS changes, not when what it returns
-   * does, so a save answering with the product anew snapped an opened tab back to the record (CI e1b629d5).
-   */
-  private readonly tabKey = computed(() => `${this.tab() ?? ''}|${this.current() != null}`);
-  protected readonly selectedTab = linkedSignal<string, number>({
-    source: this.tabKey,
-    computation: (key: string) => (key === 'codes|true' ? 1 : 0),
-  });
+  /** The tabs drawn, in the page's order; all but the record's wait for the product. A scan's card opens `codes`. */
+  protected readonly tabs = tabOnAddress(
+    computed(() => [
+      'record',
+      ...(this.current() != null ? ['codes', 'photos'] : []),
+      ...(this.homesOf() !== null ? ['homes'] : []),
+      ...(this.costsOf() !== null ? ['costs'] : []),
+      ...(this.defaultsSubject() !== null ? ['defaults'] : []),
+      ...(this.historyOf() !== null ? ['history'] : []),
+    ]),
+  );
   /** The cost is read by whoever holds product.cost.read. */
   protected readonly showsCost = computed(() => this.auth.hasPermission('product.cost.read'));
   /**
