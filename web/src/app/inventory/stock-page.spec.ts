@@ -238,6 +238,13 @@ describe('StockPage', () => {
     await settle();
   }
 
+  /** Holds the next answer of a save, as a slow network does, until what this returns is called with it. */
+  function heldAnswer(save: typeof facade.record): (kept: boolean) => void {
+    let answer!: (kept: boolean) => void;
+    save.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)));
+    return (kept) => answer(kept);
+  }
+
   beforeEach(async () => {
     error.set(null);
     refusals.set([]);
@@ -560,6 +567,34 @@ describe('StockPage', () => {
       await settle();
       // A place's share typed is unsaved too.
       expect(TestBed.inject(UnsavedChanges).count()).toBe(unsaved + 1);
+      // Closed, nothing of it is left on screen to save or to lose.
+      q('stock-movement-cancel')!.click();
+      await settle();
+      expect(q('stock-movement-save')).toBeNull();
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    });
+
+    it('keeps a share typed while the delivery before it is being saved, and empties the others', async () => {
+      await openSplit();
+      type('placement-0-quantity', '6');
+      await settle();
+      type('placement-1-quantity', '4');
+      await settle();
+      const answer = heldAnswer(facade.receiveSplit);
+      q('stock-movement-save')!.click();
+      await settle();
+      type('field-quantity', '7');
+      type('placement-1-quantity', '5');
+      await settle();
+      answer(true);
+      await settle();
+      // The rows write what they hold a moment after they are drawn.
+      await settle();
+
+      expect((q('field-quantity') as HTMLInputElement).value).toBe('7');
+      expect((q('placement-0-quantity') as HTMLInputElement).value).toBe('');
+      expect((q('placement-1-quantity') as HTMLInputElement).value).toBe('5');
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(2);
     });
 
     it('records one request for the whole delivery once every unit is placed', async () => {
@@ -689,6 +724,25 @@ describe('StockPage', () => {
       expect(facade.record).not.toHaveBeenCalled();
       expect(facade.receiveSplit).not.toHaveBeenCalled();
       expect(successToasts()).toContain('inventory.stock.recorded');
+    });
+
+    it('keeps what is counted at a place while the count before it is being saved', async () => {
+      await openCount();
+      type('placement-0-quantity', '6');
+      await settle();
+      type('placement-1-quantity', '0');
+      await settle();
+      const answer = heldAnswer(facade.countSplit);
+      q('stock-movement-save')!.click();
+      await settle();
+      type('placement-0-quantity', '9');
+      await settle();
+      answer(true);
+      await settle();
+      await settle();
+
+      expect((q('placement-0-quantity') as HTMLInputElement).value).toBe('9');
+      expect((q('placement-1-quantity') as HTMLInputElement).value).toBe('');
     });
 
     it('refuses to save while a place has no count, and says so', async () => {
@@ -894,6 +948,47 @@ describe('StockPage', () => {
     expect((q('field-quantity') as HTMLInputElement).value).toBe('1');
   });
 
+  it('keeps what is typed for the next movement while the one before it is being saved, as unsaved', async () => {
+    q('stock-receive')!.click();
+    await settle();
+    await pick('field-productId', 'ART-4 · Casque');
+    type('field-lotCode', 'SN-001');
+    type('field-supplierReference', 'BL-7');
+    const answer = heldAnswer(facade.record);
+    q('stock-movement-save')!.click();
+    await settle();
+    type('field-lotCode', 'SN-002');
+    answer(true);
+    await settle();
+
+    expect(successToasts()).toContain('inventory.stock.recorded');
+    expect((q('field-lotCode') as HTMLInputElement).value).toBe('SN-002');
+    // What was left as it was sent belongs to the movement recorded.
+    expect(form().get('supplierReference')!.value).toBe('');
+    expect(form().get('quantity')!.value).toBe('1');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
+  it('leaves alone a movement opened after the one being saved was closed', async () => {
+    q('stock-receive')!.click();
+    await settle();
+    await pick('field-productId', 'ART-1 · Portable');
+    type('field-quantity', '10');
+    const answer = heldAnswer(facade.record);
+    q('stock-movement-save')!.click();
+    await settle();
+    q('stock-movement-cancel')!.click();
+    await settle();
+    q('stock-receive')!.click();
+    await settle();
+    type('field-quantity', '10');
+    answer(true);
+    await settle();
+
+    expect((q('field-quantity') as HTMLInputElement).value).toBe('10');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
   // docs/SPEC.md § 7, 2026-09-23 slice 7: a tracked product's movement names its lot.
   it('asks a lot of a product kept by lot, keeping what was typed, and records the goods into it', async () => {
     q('stock-receive')!.click();
@@ -1029,6 +1124,74 @@ describe('StockPage', () => {
       await scanned(glue.code);
 
       expect(values()).toMatchObject({ productId: 'p3', lotCode: 'SN-1', quantity: '1' });
+    });
+
+    it('fills the next movement with a label scanned while the one before it is being saved', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      await scanned(glue.code);
+      await settle();
+      const answer = heldAnswer(facade.record);
+      q('stock-movement-save')!.click();
+      await settle();
+      // The same lot again: twelve more, never added to the twelve being recorded.
+      const next = scanned(glue.code);
+      await settle();
+      expect(form().get('quantity')!.value).toBe('12');
+      answer(true);
+      expect(await next).toMatchObject({ kind: 'done', key: 'inventory.scan.filled' });
+      await settle();
+
+      expect(values()).toMatchObject({
+        productId: 'p3',
+        lotCode: 'L-09',
+        lotExpiresOn: '2027-05-31',
+        quantity: '12',
+      });
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(3);
+    });
+
+    it('fills the next movement with a label still looked up when the one before it was saved', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      await scanned(glue.code);
+      await settle();
+      let found!: (named: typeof glue) => void;
+      scans.named.mockReturnValueOnce(new Promise((resolve) => (found = resolve)));
+      const next = scanned(glue.code);
+      await settle();
+      const answer = heldAnswer(facade.record);
+      q('stock-movement-save')!.click();
+      await settle();
+      found(glue);
+      await settle();
+      expect(form().get('quantity')!.value).toBe('12');
+      answer(true);
+      expect(await next).toMatchObject({ kind: 'done' });
+      expect(values()).toMatchObject({ lotCode: 'L-09', quantity: '12' });
+    });
+
+    it('takes no label scanned while a movement then refused is being saved, which stays to be corrected', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      await scanned(glue.code);
+      await settle();
+      const answer = heldAnswer(facade.record);
+      q('stock-movement-save')!.click();
+      await settle();
+      scans.named.mockResolvedValue({ ...glue, lot: 'L-10' });
+      const next = scanned(glue.code);
+      answer(false);
+      expect(await next).toEqual({ kind: 'refused', key: 'inventory.scan.not_recorded' });
+      await settle();
+      expect(values()['lotCode']).toBe('L-09');
+
+      // Once it has been seen, a scan fills the form as before.
+      expect(await scanned(glue.code)).toMatchObject({ kind: 'done' });
+      expect(values()['lotCode']).toBe('L-10');
     });
 
     it('takes back a serial number scanned after a count was typed, which stays one piece', async () => {

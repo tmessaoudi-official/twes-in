@@ -2252,7 +2252,8 @@
       "filled": "{{name}}: product, lot and quantity filled in.",
       "filled_to_count": "{{name}}: product and lot filled in. Enter what is at each location.",
       "location_set": "{{name}}: location filled in.",
-      "location_ambiguous": "The code “{{code}}” names a location in several establishments: scan the location’s label."
+      "location_ambiguous": "The code “{{code}}” names a location in several establishments: scan the location’s label.",
+      "not_recorded": "The movement on screen was not recorded: correct it, then scan again."
     },
     "count": {
       "title": "Count",

@@ -82,6 +82,9 @@ import { addCount } from '../shared/scan/scan-lines';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import type { NotRead } from '../shared/errors/unknown-refusal';
 
+/** A scan made while a movement then refused was saved: filled over it, it would take away what was refused, unread. */
+const NOT_RECORDED: ScanOutcome = { kind: 'refused', key: 'inventory.scan.not_recorded' };
+
 /** What is on hand of each product whose stock is kept, per location, with goods received and counts recorded here. */
 @Component({
   selector: 'app-stock-page',
@@ -605,9 +608,12 @@ export class StockPage implements OnInit {
    * API's to say when the movement is saved.
    */
   private async scanned(scan: Scan): Promise<ScanOutcome> {
+    // Scanned while a movement is being saved, it is the next one's, whose form is the one that save leaves.
+    const recorded = await this.saving;
     const companyId = this.company()?.id;
     const form = this.form();
     if (!companyId || form === null) return { kind: 'unclaimed' };
+    if (!recorded) return NOT_RECORDED;
     const located = locationScanned(
       scan.code,
       this.facade.locations(),
@@ -634,6 +640,8 @@ export class StockPage implements OnInit {
     }
     const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
     if (product === undefined) return { kind: 'unclaimed' };
+    // Saved while the code was looked up: the same holds.
+    if (!(await this.saving)) return NOT_RECORDED;
 
     const before = form.getRawValue();
     const chosenBefore = this.product();
@@ -828,9 +836,7 @@ export class StockPage implements OnInit {
     }
     this.facade.clearError();
     this.product.set(null);
-    this.split.set(false);
-    this.parts.set([]);
-    this.unplaced.set(false);
+    this.dropSplit();
     this.operation.set(operation);
   }
 
@@ -863,11 +869,16 @@ export class StockPage implements OnInit {
   private stopSplit(): void {
     if (!this.split()) return;
     const first = this.parts()[0]?.locationId ?? '';
+    this.dropSplit();
+    // The form is rebuilt with its place again, over what was typed; the place is the first row's.
+    this.form()?.patchValue({ locationId: first });
+  }
+
+  /** The rows of a movement shared over several places go with it: kept, they would be counted as unsaved work. */
+  private dropSplit(): void {
     this.split.set(false);
     this.parts.set([]);
     this.unplaced.set(false);
-    // The form is rebuilt with its place again, over what was typed; the place is the first row's.
-    this.form()?.patchValue({ locationId: first });
   }
 
   protected setParts(parts: readonly Part[]): void {
@@ -877,6 +888,7 @@ export class StockPage implements OnInit {
 
   protected cancel(): void {
     this.operation.set(null);
+    this.dropSplit();
     this.facade.clearError();
     // Closed, the movement the address asked for is no longer asked: a reload does not open it again.
     if (this.asked().operation !== null) {
@@ -923,27 +935,57 @@ export class StockPage implements OnInit {
     this.started.set(this.form()?.getRawValue() ?? null);
   }
 
+  /** Whether the movement being saved was recorded, for a scan made meanwhile; true with none on its way. */
+  private saving: Promise<boolean> = Promise.resolve(true);
+
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const operation = this.operation();
-    if (!companyId || operation === null || this.busy()) return;
-    if (operation === 'receive' && this.split()) {
-      await this.saveSplit(companyId, values);
-      return;
+    const form = this.form();
+    if (!companyId || operation === null || form === null || this.busy()) return;
+    const sent = { form, values: form.getRawValue(), parts: this.parts() };
+    this.saving = this.send(companyId, operation, values);
+    try {
+      if (await this.saving) this.startNext(sent);
+    } finally {
+      this.saving = Promise.resolve(true);
     }
-    if (operation === 'count' && this.split()) {
-      await this.saveCount(companyId, values);
-      return;
-    }
-    if (await this.facade.record(companyId, movementInput(operation, values))) {
-      // The form stays open for the next one — a serial number after a serial number, a lot after a lot — on the same
-      // product and where it goes; what names this movement alone is emptied. « Annuler » is how it is closed.
-      const form = this.form();
-      if (form !== null) this.startNext(form);
-      this.feedback.success('inventory.stock.recorded');
+  }
+
+  /** True once recorded; otherwise what was refused, or is left to place, is said on the form. */
+  private async send(
+    companyId: string,
+    operation: StockOperation,
+    values: FormValues,
+  ): Promise<boolean> {
+    let recorded: boolean;
+    if (this.split() && operation === 'receive') {
+      // Nothing goes to the API until every unit has a place: the delivery is stored whole, so it is asked whole.
+      const stand = placement(
+        this.received(),
+        this.parts().map((part) => part.quantity),
+        this.decimals(),
+      );
+      if (stand.state !== 'done') {
+        this.unplaced.set(true);
+        return false;
+      }
+      const receipt = receiptInput(values, this.parts(), this.decimals());
+      recorded = await this.facade.receiveSplit(companyId, receipt);
+    } else if (this.split() && operation === 'count') {
+      // Every place is counted before anything is sent: a place left blank is not a place where nothing was found.
+      const parts = toCountParts(this.parts(), this.decimals());
+      if (parts === null) {
+        this.unplaced.set(true);
+        return false;
+      }
+      recorded = await this.facade.countSplit(companyId, countInput(values, parts));
     } else {
-      this.sayRefused();
+      recorded = await this.facade.record(companyId, movementInput(operation, values));
     }
+    if (recorded) this.feedback.success('inventory.stock.recorded');
+    else this.sayRefused();
+    return recorded;
   }
 
   /** Each field the API refused said on that field; the line above the form says what none of them took. */
@@ -953,52 +995,30 @@ export class StockPage implements OnInit {
     this.refusalLine.placed(refusals, unplaced);
   }
 
-  /** Nothing goes to the API until every unit has a place: the delivery is stored whole, so it is asked whole. */
-  private async saveSplit(companyId: string, values: FormValues): Promise<void> {
-    const stand = placement(
-      this.received(),
-      this.parts().map((part) => part.quantity),
-      this.decimals(),
-    );
-    if (stand.state !== 'done') {
-      this.unplaced.set(true);
-      return;
-    }
-    if (
-      await this.facade.receiveSplit(companyId, receiptInput(values, this.parts(), this.decimals()))
-    ) {
-      const form = this.form();
-      if (form !== null) this.startNext(form);
-      this.parts.update((parts) => parts.map((part) => ({ ...part, quantity: '' })));
-      this.feedback.success('inventory.stock.recorded');
-    } else {
-      this.sayRefused();
-    }
-  }
-
-  /** Every place is counted before anything is sent: a place left blank is not a place where nothing was found. */
-  private async saveCount(companyId: string, values: FormValues): Promise<void> {
-    const parts = toCountParts(this.parts(), this.decimals());
-    if (parts === null) {
-      this.unplaced.set(true);
-      return;
-    }
-    if (await this.facade.countSplit(companyId, countInput(values, parts))) {
-      const form = this.form();
-      if (form !== null) this.startNext(form);
-      this.parts.update((rows) => rows.map((part) => ({ ...part, quantity: '' })));
-      this.feedback.success('inventory.stock.recorded');
-    } else {
-      this.sayRefused();
-    }
-  }
-
-  private startNext(form: DescriptorFormGroup): void {
+  /**
+   * The form stays open for the next one — a serial number after a serial number, a lot after a lot — on the same
+   * product and where it goes; what names the movement recorded alone is emptied. What was changed since it was sent
+   * is the next one's: it stays, unsaved, and so does a movement opened meanwhile. « Annuler » is how it is closed.
+   */
+  private startNext(sent: {
+    readonly form: DescriptorFormGroup;
+    readonly values: FormValues;
+    readonly parts: readonly Part[];
+  }): void {
+    const form = this.form();
+    if (form === null || form !== sent.form) return;
     const kept = ['productId', 'locationId', 'toLocationId'];
     const serial = this.product()?.tracking === 'serial';
+    const now = form.getRawValue();
+    const begun: FormValues = {};
     for (const [id, control] of Object.entries(form.controls)) {
-      if (!kept.includes(id)) control.reset(id === 'quantity' && serial ? '1' : '');
+      const blank = id === 'quantity' && serial ? '1' : '';
+      begun[id] = kept.includes(id) ? (sent.values[id] ?? now[id]) : blank;
+      if (!kept.includes(id) && now[id] === sent.values[id]) control.reset(blank);
     }
-    this.started.set(form.getRawValue());
+    this.parts.update((parts) =>
+      parts.map((part) => (sent.parts.includes(part) ? { ...part, quantity: '' } : part)),
+    );
+    this.started.set(begun);
   }
 }
