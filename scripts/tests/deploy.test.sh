@@ -4,6 +4,9 @@ set -uo pipefail
 # None of the machine's own git settings: a developer's commit.gpgsign would sign the fixtures with a real key.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # every case's fixture is made here and goes with it
+# No input of the caller's: the docker below reads its own whole, and would wait for ever on one left open. A case that
+# types something pipes it in.
+exec < /dev/null
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }

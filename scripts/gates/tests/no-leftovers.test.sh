@@ -28,6 +28,10 @@ check "nothing is left after a failing run either" 0 0 "$(none_left)" "none"
 out=$(bash "$RUN" "$(fake args 'echo "got $1"')" two 2>&1); s=$?
 check "arguments reach the test" "$s" 0 "$out" "got two"
 
+# Run where the input stays open (a session's own pipe), a stand-in that reads its input whole would wait for ever.
+out=$(bash "$RUN" "$(fake reads 'read -r -t 2 _; echo "read=[$?]"')" < <(sleep 3) 2>&1); s=$?
+check "the test it runs is given no input to wait for" "$s" 0 "$out" "read=[1]"
+
 # A machine whose git signs every commit: the test it runs sees none of that setting.
 mkdir -p "$TMPDIR/home"; printf '[commit]\n\tgpgsign = true\n' > "$TMPDIR/home/.gitconfig"
 out=$(cd "$TMPDIR" && HOME=$TMPDIR/home bash "$RUN" "$(fake git 'echo "gpgsign=[$(git config --get commit.gpgsign)]"')" 2>&1); s=$?

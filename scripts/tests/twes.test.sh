@@ -7,6 +7,9 @@ set -uo pipefail
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR
 # Every case's fixture is made here and goes with it, each keyring's agents stopped first.
 trap 'for g in "$TMPDIR"/*gnupg "$TMPDIR"/*/etc/release-keys; do [[ -d "$g" ]] && GNUPGHOME=$g gpgconf --kill all 2>/dev/null; done; rm -rf "$TMPDIR"' EXIT
+# No input of the caller's: the docker below reads its own whole, and would wait for ever on one left open. A case that
+# types something pipes it in.
+exec < /dev/null
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
