@@ -341,6 +341,70 @@ describe('ApiSettings', () => {
     ]);
   });
 
+  it('keeps a refused choice through every read until the page is reloaded, as its message says', async () => {
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light')]);
+    api.change.mockRejectedValueOnce(new Error('offline'));
+    const facade = settings();
+    await settle();
+    facade.set(PRESENTATION.scheme, 'dark');
+    await settle();
+
+    // The connection back, then a change this tab made: each reads the chain, which never heard of the choice.
+    reconnected[0]();
+    await settle();
+    facade.set(PRESENTATION.density, 'compact');
+    heard[0].handler([]);
+    await settle();
+
+    expect(facade.value(PRESENTATION.scheme)()).toBe('dark');
+  });
+
+  it('follows the API again once a later choice of that setting is kept', async () => {
+    api.change.mockRejectedValueOnce(new Error('offline'));
+    const facade = settings();
+    await settle();
+    facade.set(PRESENTATION.scheme, 'dark');
+    await settle();
+    facade.set(PRESENTATION.scheme, 'light');
+    await settle();
+
+    // Changed since in another tab.
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light', at('user', 'dark'))]);
+    reconnected[0]();
+    await settle();
+
+    expect(facade.value(PRESENTATION.scheme)()).toBe('dark');
+  });
+
+  it('keeps a choice over a read asked before it was kept, which could not hold it', async () => {
+    const facade = settings();
+    await settle();
+    const early = deferred<SettingRow[]>();
+    api.chain.mockReturnValueOnce(early.promise);
+    reconnected[0]();
+
+    facade.set(PRESENTATION.scheme, 'dark');
+    await settle();
+    early.resolve([row('presentation.scheme', 'light')]);
+    await settle();
+
+    expect(facade.value(PRESENTATION.scheme)()).toBe('dark');
+  });
+
+  it('forgets a refused choice with the company it was made in', async () => {
+    api.change.mockRejectedValueOnce(new Error('offline'));
+    const facade = settings();
+    await settle();
+    facade.set(PRESENTATION.scheme, 'dark');
+    await settle();
+
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light')]);
+    me.set({ user: { id: 'u1' }, company: { id: 'c2' } });
+    await settle();
+
+    expect(facade.value(PRESENTATION.scheme)()).toBe('light');
+  });
+
   it('says a forgotten choice the API did not take, the level above shown for the page', async () => {
     api.reset.mockRejectedValue(new Error('offline'));
     const facade = settings();

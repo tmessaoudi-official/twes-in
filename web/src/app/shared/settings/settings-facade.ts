@@ -30,14 +30,13 @@ export abstract class SettingsFacade {
   /** Throws UnregisteredSetting. */
   abstract set<T>(setting: SettingDefinition<T>, value: T): void;
 
-  /** Forgets the choice: the value returns to the declared default. */
+  /** Forgets the person's choice: the value returns to what the level above holds, the declared default when none does. */
   abstract reset<T>(setting: SettingDefinition<T>): void;
 
   /**
-   * Reads the chain again. A change made through this facade is already live; this is for a change written by
-   * another route — the company settings screen writes whole rows through `SettingsApi` — which otherwise only
-   * reaches OTHER tabs, since a live change never comes back to the tab that caused it. Without it, changing the
-   * company's default colour changed nothing until the browser was refreshed (developer, 2026-09-20).
+   * Reads the chain again, for a screen that wrote a setting by another route than this facade, as the company's
+   * settings are through `SettingsApi`. The answer to such a write says what it changed, which this tab hears too; this
+   * asks at once, without counting on that word.
    */
   abstract refresh(): void;
 }

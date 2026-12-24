@@ -44,6 +44,12 @@ interface State {
   readonly read: boolean;
 }
 
+/** A choice made on this page: its value or that it was forgotten, and whether the API has kept it since. */
+interface Choice {
+  readonly value: unknown;
+  kept: boolean;
+}
+
 /** What a setting is answered from: the person, and their choice, or that nothing was read of it yet. */
 interface Answer<T> {
   readonly person: string | null;
@@ -79,8 +85,8 @@ export class ApiSettings extends SettingsFacade {
   );
   private readonly person = computed(() => this.session.me()?.user.id ?? null);
   private readonly state = signal<State>({ scope: null, known: new Map(), read: false });
-  /** Choices made while the chain is being read, which its answer must not overwrite. */
-  private pending = new Map<string, unknown>();
+  /** The choices a chain read cannot be trusted to hold: not kept yet, refused, or kept after it was asked. */
+  private choices = new Map<string, Choice>();
   private readonly chains = new LatestRequest();
 
   constructor() {
@@ -129,10 +135,11 @@ export class ApiSettings extends SettingsFacade {
       this.browser.set(setting, value);
       return;
     }
-    this.keep(scope, setting.key, value);
-    this.api
-      .change(scope.companyId, setting.key, 'user', value, undefined, undefined, true)
-      .catch((error: unknown) => this.notKept(error));
+    const choice = this.choose(scope, setting.key, value);
+    this.api.change(scope.companyId, setting.key, 'user', value, undefined, undefined, true).then(
+      () => (choice.kept = true),
+      (error: unknown) => this.notKept(error),
+    );
   }
 
   reset<T>(setting: SettingDefinition<T>): void {
@@ -142,10 +149,11 @@ export class ApiSettings extends SettingsFacade {
       this.browser.reset(setting);
       return;
     }
-    this.keep(scope, setting.key, FORGOTTEN);
-    this.api
-      .reset(scope.companyId, setting.key, 'user', undefined, undefined, true)
-      .catch((error: unknown) => this.notKept(error));
+    const choice = this.choose(scope, setting.key, FORGOTTEN);
+    this.api.reset(scope.companyId, setting.key, 'user', undefined, undefined, true).then(
+      () => (choice.kept = true),
+      (error: unknown) => this.notKept(error),
+    );
   }
 
   /**
@@ -163,10 +171,12 @@ export class ApiSettings extends SettingsFacade {
 
   private async load(scope: Scope | null, fresh = true): Promise<void> {
     if (fresh) {
-      this.pending = new Map();
+      this.choices = new Map();
       this.state.set({ scope, known: new Map(), read: false });
     }
     if (scope === null) return;
+    // A choice kept before the chain is asked is in its answer, or was changed since: the answer has the last word.
+    for (const [key, choice] of this.choices) if (choice.kept) this.choices.delete(key);
 
     const latest = this.chains.next();
     let rows: SettingRow[] | null = null;
@@ -181,18 +191,19 @@ export class ApiSettings extends SettingsFacade {
 
     let known: ReadonlyMap<string, Known> =
       rows === null ? state.known : new Map(rows.map((row) => [row.key, toKnown(row)]));
-    for (const [key, value] of this.pending) known = withUserValue(known, key, value);
-    this.pending = new Map();
+    for (const [key, { value }] of this.choices) known = withUserValue(known, key, value);
     this.state.set({ scope, known, read: state.read || rows !== null });
   }
 
-  private keep(scope: Scope, key: string, value: unknown): void {
-    this.pending.set(key, value);
+  private choose(scope: Scope, key: string, value: unknown): Choice {
+    const choice: Choice = { value, kept: false };
+    this.choices.set(key, choice);
     this.state.update((state) =>
       sameScope(state.scope, scope)
         ? { ...state, known: withUserValue(state.known, key, value) }
         : state,
     );
+    return choice;
   }
 
   private assertRegistered(setting: SettingDefinition<unknown>): void {
