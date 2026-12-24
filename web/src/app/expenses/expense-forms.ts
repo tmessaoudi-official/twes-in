@@ -31,6 +31,7 @@ import {
 } from './expenses-types';
 import { typedText } from '../shared/form/typed-text';
 import { plainDecimal } from '../shared/i18n/format';
+import type { Words } from '../shared/i18n/words/words';
 
 const FIELDS = 'expenses.fields';
 
@@ -682,9 +683,8 @@ export function billTaxName(options: ExpenseOptions, tax: ExpenseTax, percent: P
 }
 
 /** A fixed charge a bill may carry, with what it charges; null for one no longer offered, whose amount is not known. */
-export interface BillChargeOption {
+export interface BillChargeOption extends Words {
   id: string;
-  label: string;
   amount: string | null;
 }
 

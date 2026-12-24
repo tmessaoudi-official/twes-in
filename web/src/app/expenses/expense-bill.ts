@@ -27,6 +27,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import { Select } from '../shared/form/select';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe } from '../shared/i18n/format-pipes';
+import { WordsPipe } from '../shared/i18n/words/words';
 import {
   amountPattern,
   type BillGroup,
@@ -65,6 +66,7 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
     MatInputModule,
     MatRadioModule,
     TranslatePipe,
+    WordsPipe,
     DecimalInput,
     Select,
     AmountPipe,
@@ -101,6 +103,8 @@ export class ExpenseBill {
   private readonly grosses = new WeakMap<BillLineGroup, FormControl<string>>();
   /** The lines whose typed total no net reaches exactly, so the nearest was taken. */
   private readonly near = new WeakMap<BillLineGroup, boolean>();
+  /** The lines whose net was worked out from their amount taxes included; the others' amount is said from their net. */
+  private readonly fromTotal = new WeakSet<BillLineGroup>();
 
   protected readonly taxOptions = computed(() =>
     billTaxOptions(this.options(), this.saved(), this.percent),
@@ -169,6 +173,38 @@ export class ExpenseBill {
       });
       onCleanup(() => subscription.unsubscribe());
     });
+    let before: ExpenseOptions | null = null;
+    effect(() => {
+      const options = this.options();
+      const was = before;
+      before = options;
+      if (was !== null) untracked(() => this.figuresRead(was));
+    });
+  }
+
+  /**
+   * A rate or a charge revised elsewhere, read again while the bill is typed: the API works the bill out with it, so a
+   * total typed stays and its net is worked out again, and a net's total is said again. A line whose rate is no longer
+   * offered is left as it is.
+   */
+  private figuresRead(was: ExpenseOptions): void {
+    if (this.mode() !== 'gross') return;
+    for (const line of this.bill().controls.lines.controls) {
+      const now = this.figuresOf(line, this.options());
+      if (now === null || now === this.figuresOf(line, was)) continue;
+      if (this.fromTotal.has(line)) this.derive(line);
+      else this.fill(line);
+    }
+    this.revision.update((revision) => revision + 1);
+  }
+
+  /** What a line's net and its amount taxes included are worked out from, to be compared; null when not known. */
+  private figuresOf(line: BillLineGroup, options: ExpenseOptions): string | null {
+    const rates = this.ratesOf(line, options);
+    const charges = this.chargesFor(options);
+    return rates === null || charges === null
+      ? null
+      : JSON.stringify([rates, charges, options.currencyScale]);
   }
 
   /**
@@ -264,7 +300,10 @@ export class ExpenseBill {
 
   protected choose(mode: BillMode): void {
     this.mode.set(mode);
-    if (mode === 'gross') this.refill();
+    if (mode !== 'gross') return;
+    // The totals said now come from the nets, whatever total each was once worked out from.
+    this.bill().controls.lines.controls.forEach((line) => this.fromTotal.delete(line));
+    this.refill();
   }
 
   /** The line's amount taxes included, filled from its net the first time it is asked for. */
@@ -360,6 +399,7 @@ export class ExpenseBill {
   private derive(line: BillLineGroup): void {
     const control = this.grosses.get(line);
     if (this.mode() !== 'gross' || control === undefined) return;
+    this.fromTotal.add(line);
     const rates = this.ratesOf(line);
     const charges = this.chargesFor();
     const found =
@@ -377,14 +417,16 @@ export class ExpenseBill {
 
   /** Says again what each line comes to from its net, leaving the nets as they are and a line with none as typed. */
   private refill(): void {
-    for (const line of this.bill().controls.lines.controls) {
-      const control = this.grosses.get(line);
-      const gross = this.grossFor(line);
-      if (control === undefined || gross === null) continue;
-      control.setValue(gross, { emitEvent: false });
-      this.near.set(line, false);
-    }
+    this.bill().controls.lines.controls.forEach((line) => this.fill(line));
     this.revision.update((revision) => revision + 1);
+  }
+
+  private fill(line: BillLineGroup): void {
+    const control = this.grosses.get(line);
+    const gross = this.grossFor(line);
+    if (control === undefined || gross === null) return;
+    control.setValue(gross, { emitEvent: false });
+    this.near.set(line, false);
   }
 
   private grossFor(line: BillLineGroup): string | null {
@@ -396,8 +438,8 @@ export class ExpenseBill {
   }
 
   /** The rates on a line; null when one is no longer offered, whose rate is not known here. */
-  private ratesOf(line: BillLineGroup): LineRate[] | null {
-    const taxes = this.options().taxes;
+  private ratesOf(line: BillLineGroup, options = this.options()): LineRate[] | null {
+    const taxes = options.taxes;
     const rates: LineRate[] = [];
     for (const id of line.controls.taxComponentIds.value) {
       const tax = taxes.find((each) => each.id === id);
@@ -408,10 +450,10 @@ export class ExpenseBill {
   }
 
   /** The fixed charges a one-line bill's total carries; a bill at several rates is typed without them. */
-  private chargesFor(): string[] | null {
+  private chargesFor(options = this.options()): string[] | null {
     const bill = this.bill();
     if (bill.controls.lines.length !== 1) return [];
-    const charges = this.options().charges;
+    const charges = options.charges;
     const amounts: string[] = [];
     for (const id of bill.controls.charges.value) {
       const charge = charges.find((each) => each.id === id);

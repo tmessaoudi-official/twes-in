@@ -1492,6 +1492,80 @@ describe('ExpensePage', () => {
       );
     });
 
+    /** The rate and the stamp as revised elsewhere, under the same ids. */
+    const revised: ExpenseOptions = {
+      ...offered,
+      taxes: offered.taxes.map((tax) => (tax.id === 't1' ? { ...tax, rate: '13.000' } : tax)),
+      charges: [{ ...offered.charges[0]!, amount: '0.600' }],
+    };
+
+    it("keeps the receipt's total typed when its rate or its stamp is revised elsewhere, its net worked out again", async () => {
+      optionsState.set(offered);
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await open(undefined);
+      type('field-description', 'Café');
+      type('bill-line-0-gross', '119');
+      bill().controls.lines.at(0).controls.taxComponentIds.setValue(['t1']);
+      await settle();
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('100.000');
+
+      optionsState.set({ ...offered, taxes: revised.taxes });
+      await settle();
+      expect((q('bill-line-0-gross') as HTMLInputElement).value).toBe('119');
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('105.310');
+
+      (q('bill-charge-s1')?.querySelector('input') as HTMLInputElement).click();
+      type('bill-line-0-gross', '12,3');
+      await settle();
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('10.000');
+      optionsState.set(revised);
+      await settle();
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('10.354');
+
+      q('record-save')!.click();
+      await settle();
+      expect(facade.createExpense).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ lines: [{ amountNet: '10.354', taxComponentIds: ['t1'] }] }),
+      );
+    });
+
+    it('says again what a saved net comes to when its rate is revised elsewhere, the net left as saved', async () => {
+      optionsState.set(offered);
+      expense.set(draft);
+      await open('e1');
+      await chooseMode('gross');
+      expect((q('bill-line-0-gross') as HTMLInputElement).value).toBe('119,000');
+
+      optionsState.set(revised);
+      await settle();
+      expect((q('bill-line-0-gross') as HTMLInputElement).value).toBe('113,000');
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('100.000');
+      expect(q('record-changes')).toBeNull();
+    });
+
+    it('keeps the net worked out while a rate it carries is no longer offered', async () => {
+      optionsState.set(offered);
+      await open(undefined);
+      type('bill-line-0-gross', '119');
+      bill().controls.lines.at(0).controls.taxComponentIds.setValue(['t1']);
+      await settle();
+
+      optionsState.set({ ...offered, taxes: offered.taxes.filter((tax) => tax.id !== 't1') });
+      await settle();
+      expect(bill().controls.lines.at(0).controls.amountNet.value).toBe('100.000');
+    });
+
+    it("says a stamp by its company's own name, even one the texts hold words under", async () => {
+      optionsState.set({ ...offered, charges: [{ ...offered.charges[0]!, name: 'expenses' }] });
+      expense.set({ ...draft, documentTaxComponentIds: ['s1', 's-retired'] });
+      await open('e1');
+      expect(q('bill-charge-s1')?.querySelector('bdi')?.textContent).toBe('expenses');
+      expect(q('bill-charge-s1')?.textContent).not.toContain('[object Object]');
+      // One no longer offered is said in the screen's words.
+      expect(q('bill-charge-s-retired')?.textContent).toContain('expenses.bill.charge_retired');
+    });
+
     it("keeps each line's total typed taxes included when a line comes or goes, for a person who keeps totals", async () => {
       TestBed.inject(SettingsFacade).set(PRESENTATION.expenseLineChange, 'totals');
       optionsState.set(offered);

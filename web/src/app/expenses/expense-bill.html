@@ -165,7 +165,7 @@
             (change)="tick(charge.id, $event.checked)"
             [attr.data-testid]="'bill-charge-' + charge.id"
           >
-            {{ charge.label | translate }}
+            <bdi>{{ charge | words }}</bdi>
             @if (charge.amount !== null) {
               <span class="tabular-nums">
                 ({{ charge.amount | amount: options().currencyScale }}
