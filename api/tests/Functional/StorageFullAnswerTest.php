@@ -15,8 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A write the disk has no room for reaches the person as the web reads it (`storage-full-interceptor.ts`): 507 and the
- * type `/problems/storage-full`, with debug on or off, the screen saying it in its own texts; off debug the detail is
- * the status's words, as for every 5xx. Here through a company's logo, a file written on a request.
+ * type `/problems/storage-full`, with debug on or off, the screen saying it in its own texts and the detail
+ * in the problem's. Here through a company's logo, a file written on a request.
  */
 final class StorageFullAnswerTest extends ApiTestCase
 {
@@ -79,9 +79,7 @@ final class StorageFullAnswerTest extends ApiTestCase
         $answer = $this->json();
         self::assertSame('/problems/storage-full', $answer['type'] ?? null);
         self::assertSame(507, $answer['status'] ?? null);
-        // Off debug, API Platform puts the status's own words in a 5xx's detail, as a server error's message may say what
-        // it should not: the screen says it from the type, its own texts.
-        self::assertSame($debug ? "The installation's disk is full: this could not be done, and nothing was saved. Tell whoever runs the installation, then try again." : 'Internal Server Error', $answer['detail'] ?? null);
+        self::assertSame("The installation's disk is full: this could not be done, and nothing was saved. Tell whoever runs the installation, then try again.", $answer['detail'] ?? null);
         self::assertStringNotContainsString('companies/', (string) $this->client->getResponse()->getContent(), 'the path stays out of the answer');
     }
 }

@@ -16,7 +16,8 @@ use Symfony\Component\Routing\RouterInterface;
  * A refusal a plain controller answers with its reason (`DomainRule`, `ReceivedFile`) is written as violations only by
  * API Platform's error handling, which a route outside a resource takes through the default `_api_respond`. Without
  * it the screen meets a body it cannot read and says the code's words: restoring a receipt onto a recorded expense
- * answered 409 with no reason. Every route whose method, or a helper of its class it calls, throws one carries it.
+ * answered 409 with no reason. `ProblemsOnEveryRouteListener` sets it for a problem thrown to a screen's own request;
+ * the route says it for every other error as well. Every route whose method, or a helper of its class it calls, throws one carries it.
  */
 final class PlainRouteRefusalsTest extends KernelTestCase
 {

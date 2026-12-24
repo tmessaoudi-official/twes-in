@@ -25,11 +25,14 @@ export async function withJsonBody(error: unknown): Promise<unknown> {
 }
 
 /**
- * A 403 as an interceptor reads its code, whatever was asked for. Only a file's refusal waits to be read: any other
- * error is answered at once. The interceptor hands on the error it was given, whose Blob reading here leaves whole.
+ * An answer of the status an interceptor looks for, a refusal's 403 unless it says another, as it reads its code,
+ * whatever was asked for. Only a file's waits to be read: any other error is answered at once. The interceptor hands on
+ * the error it was given, whose Blob reading here leaves whole.
  */
-export function refusalRead(error: unknown): Observable<unknown> {
-  return error instanceof HttpErrorResponse && error.status === 403 && error.error instanceof Blob
+export function refusalRead(error: unknown, status = 403): Observable<unknown> {
+  return error instanceof HttpErrorResponse &&
+    error.status === status &&
+    error.error instanceof Blob
     ? from(withJsonBody(error))
     : of(error);
 }

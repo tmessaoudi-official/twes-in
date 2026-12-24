@@ -95,4 +95,65 @@ describe('busyInterceptor', () => {
     expect(noticeToasts()).toEqual([]);
     expect(failureToasts()).toEqual([]);
   });
+
+  describe('for a file, whose answer arrives as bytes', () => {
+    const FILE = '/api/companies/a/exports/customers.csv';
+
+    function busyFile(request: ReturnType<HttpTestingController['expectOne']>): void {
+      request.flush(new Blob([JSON.stringify(BUSY_BODY)], { type: 'application/problem+json' }), {
+        status: 409,
+        statusText: 'Conflict',
+        headers: { 'Retry-After': '1' },
+      });
+    }
+
+    it('sends it once more, unseen', async () => {
+      const controller = TestBed.inject(HttpTestingController);
+      let answer: unknown = null;
+      TestBed.inject(HttpClient)
+        .get(FILE, { responseType: 'blob' })
+        .subscribe((body) => (answer = body));
+
+      busyFile(controller.expectOne(FILE));
+      await vi.advanceTimersByTimeAsync(1_100);
+      const file = new Blob(['number\n']);
+      controller.expectOne(FILE).flush(file);
+
+      expect(answer).toBe(file);
+      expect(failureToasts()).toEqual([]);
+    });
+
+    it('says it in words when it is busy again, and the screen says nothing more', async () => {
+      const controller = TestBed.inject(HttpTestingController);
+      let failure: unknown = null;
+      TestBed.inject(HttpClient)
+        .get(FILE, { responseType: 'blob' })
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      busyFile(controller.expectOne(FILE));
+      await vi.advanceTimersByTimeAsync(1_100);
+      busyFile(controller.expectOne(FILE));
+      await vi.advanceTimersByTimeAsync(100);
+      controller.expectNone(FILE);
+
+      expect(failureToasts()).toEqual(['feedback.busy']);
+      expect(saidAlready(failure)).toBe(true);
+    });
+
+    it('hands any other conflict on as it came, untried again', async () => {
+      const controller = TestBed.inject(HttpTestingController);
+      let failure: unknown = null;
+      TestBed.inject(HttpClient)
+        .get(FILE, { responseType: 'blob' })
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      const said = new Blob([JSON.stringify({ error: 'nothing_to_export' })]);
+      controller.expectOne(FILE).flush(said, { status: 409, statusText: 'Conflict' });
+      await vi.advanceTimersByTimeAsync(5_000);
+      controller.expectNone(FILE);
+
+      expect((failure as HttpErrorResponse).error).toBe(said);
+      expect(failureToasts()).toEqual([]);
+    });
+  });
 });

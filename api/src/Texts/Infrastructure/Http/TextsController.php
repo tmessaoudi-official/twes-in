@@ -10,11 +10,9 @@ declare(strict_types=1);
 namespace App\Texts\Infrastructure\Http;
 
 use App\Identity\Infrastructure\Security\SecurityUser;
-use App\Shared\Application\RecordChanged;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Domain\ValueObject\ListFilters;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
-use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -207,8 +205,6 @@ final readonly class TextsController
         } catch (TextOverrideRefused $refused) {
             // error-codes: TextOverrideRefused
             return new JsonResponse(['error' => $refused->reason, 'detail' => $refused->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (RecordChanged $changed) {
-            return self::savedSince($changed);
         }
 
         return new JsonResponse(self::described($override));
@@ -216,25 +212,9 @@ final readonly class TextsController
 
     private function reset(Request $request, ?Company $company, TextAddress $address): Response
     {
-        try {
-            $this->override->reset($company, $address, DeleteVersion::of(['request' => $request]), $this->account()->getId());
-        } catch (RecordChanged $changed) {
-            return self::savedSince($changed);
-        }
+        $this->override->reset($company, $address, DeleteVersion::of(['request' => $request]), $this->account()->getId());
 
         return new Response(null, Response::HTTP_NO_CONTENT);
-    }
-
-    /** A plain route's exception would be Symfony's error page: the problem is answered as API Platform words it. */
-    private static function savedSince(RecordChanged $changed): JsonResponse
-    {
-        $problem = new RecordChangedProblem($changed);
-
-        return new JsonResponse(
-            ['type' => $problem->getType(), 'title' => $problem->getTitle(), 'status' => $problem->getStatus(), 'detail' => $problem->getDetail()],
-            $problem->getStatus(),
-            ['Content-Type' => 'application/problem+json'],
-        );
     }
 
     /** @return array{value: string, original: string, version: int} */
