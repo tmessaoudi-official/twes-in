@@ -33,10 +33,11 @@ interface DeclaresRemovedFiles
     public function restoreRoute(): string;
 
     /**
-     * The files taken off a record still there since the moment given: a file whose record was deleted goes back with its
-     * record, never on its own.
+     * The files taken off a record still there and still offered back at that moment: until the one each kept when it was
+     * taken off, or $window after it where none was kept. A file whose record was deleted goes back with its record, never
+     * on its own.
      *
      * @return list<RemovedFile>
      */
-    public function removedSince(Company $company, \DateTimeImmutable $since): array;
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array;
 }

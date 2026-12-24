@@ -12,6 +12,7 @@ namespace App\Records\Infrastructure\Http;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Records\Application\RemovedFiles\DeclaresRemovedFiles;
 use App\Records\Application\RemovedFiles\ReadRemovedFiles;
+use App\Records\Application\RemovedFiles\RemovedFile;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -42,15 +43,15 @@ final readonly class RemovedFilesController
             fn (DeclaresRemovedFiles $owner): bool => $this->guard->may($company, $owner->permission()) && (null === $owner->module() || $this->modules->isEnabled($company->getId(), $owner->module())),
         ));
 
-        return new JsonResponse(array_map(static fn (array $pending): array => [
-            'id' => $pending['file']->id->toRfc4122(),
-            'kind' => $pending['file']->kind,
-            'name' => $pending['file']->name,
-            'parentId' => $pending['file']->parentId->toRfc4122(),
-            'parentLabel' => $pending['file']->parentLabel,
-            'removedAt' => $pending['file']->removedAt->format(\DateTimeInterface::ATOM),
-            'effectiveAt' => $pending['effectiveAt']->format(\DateTimeInterface::ATOM),
-            'restorePath' => $pending['file']->restorePath,
+        return new JsonResponse(array_map(static fn (RemovedFile $file): array => [
+            'id' => $file->id->toRfc4122(),
+            'kind' => $file->kind,
+            'name' => $file->name,
+            'parentId' => $file->parentId->toRfc4122(),
+            'parentLabel' => $file->parentLabel,
+            'removedAt' => $file->removedAt->format(\DateTimeInterface::ATOM),
+            'effectiveAt' => $file->undoableUntil->format(\DateTimeInterface::ATOM),
+            'restorePath' => $file->restorePath,
         ], $this->read->pending($company, $owners)));
     }
 }

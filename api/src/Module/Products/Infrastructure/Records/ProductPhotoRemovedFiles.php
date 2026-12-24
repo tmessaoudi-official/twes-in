@@ -46,20 +46,21 @@ final readonly class ProductPhotoRemovedFiles implements DeclaresRemovedFiles
         return 'api_product_photo_restore';
     }
 
-    public function removedSince(Company $company, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return array_values(array_filter(array_map(function (ProductPhoto $photo) use ($company): ?RemovedFile {
+        return array_values(array_filter(array_map(function (ProductPhoto $photo) use ($company, $window): ?RemovedFile {
             $removedAt = $photo->getRemovedAt();
-            if (null === $removedAt) {
+            $undoableUntil = $photo->getUndoableUntil($window);
+            if (null === $removedAt || null === $undoableUntil) {
                 return null;
             }
             $product = $photo->getProduct();
 
-            return new RemovedFile($photo->getId(), $this->kind(), $photo->file(PhotoSize::Original)->getOriginalName(), $product->getId(), $product->getDetails()->name, $removedAt, $this->urls->generate($this->restoreRoute(), [
+            return new RemovedFile($photo->getId(), $this->kind(), $photo->file(PhotoSize::Original)->getOriginalName(), $product->getId(), $product->getDetails()->name, $removedAt, $undoableUntil, $this->urls->generate($this->restoreRoute(), [
                 'companyId' => $company->getId()->toRfc4122(),
                 'productId' => $product->getId()->toRfc4122(),
                 'photoId' => $photo->getId()->toRfc4122(),
             ]));
-        }, $this->photos->removedSince($company->getId(), $since))));
+        }, $this->photos->stillUndoable($company->getId(), $now, $window))));
     }
 }

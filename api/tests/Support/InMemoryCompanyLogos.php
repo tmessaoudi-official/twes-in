@@ -25,7 +25,7 @@ final class InMemoryCompanyLogos
         $files = new Files(new InMemoryFileStorage(), new InMemoryStoredFiles(), $clock);
 
         return new CompanyLogo(
-            new Attachments($files, new InMemoryAttachments(), $clock, 1024, ['image/png'], 2),
+            new Attachments($files, new InMemoryAttachments(), UndoWindows::ofADay(), $clock, 1024, ['image/png'], 2),
             new InMemoryAuditTrail(),
             new FakeTransactions(),
             $files,

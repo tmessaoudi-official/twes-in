@@ -12,6 +12,7 @@ namespace App\Files\Application;
 use App\Files\Domain\Model\Attachment;
 use App\Files\Domain\Model\StoredFile;
 use App\Files\Domain\Repository\AttachmentRepository;
+use App\Records\Application\RecordsUndoWindow;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -28,6 +29,7 @@ final readonly class Attachments
     public function __construct(
         private Files $files,
         private AttachmentRepository $attachments,
+        private RecordsUndoWindow $undo,
         private ClockInterface $clock,
         #[Autowire(param: 'app.files.upload_max_bytes')]
         private int $maxBytes,
@@ -109,10 +111,10 @@ final readonly class Attachments
         return $this->files->contents($attachment->getFile());
     }
 
-    /** Takes a file off: it leaves every list and count, and is kept so that it can be put back. */
+    /** Takes a file off: it leaves every list and count, and is kept so that it can be put back, offered for the company's window as it is now. */
     public function detach(Attachment $attachment): void
     {
-        $attachment->remove($this->clock->now());
+        $attachment->remove($this->clock->now(), $this->undo->undoableFor($attachment->getCompany()));
         $this->attachments->save($attachment);
     }
 
@@ -143,13 +145,13 @@ final readonly class Attachments
     }
 
     /**
-     * One kind of subject's files taken off at or after the moment given, newest first: « Récemment supprimés » lists them.
+     * One kind of subject's files taken off and still offered back, newest first: « Récemment supprimés » lists them.
      *
      * @return list<Attachment>
      */
-    public function removedSince(Company $company, string $entityType, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, string $entityType, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return $this->attachments->removedSince($company->getId(), $entityType, $since);
+        return $this->attachments->stillUndoable($company->getId(), $entityType, $now, $window);
     }
 
     private function tooMany(): AttachmentRefused

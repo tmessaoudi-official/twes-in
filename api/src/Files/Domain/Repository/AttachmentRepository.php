@@ -20,8 +20,13 @@ interface AttachmentRepository
     /** @return list<Attachment> one subject's attachments, oldest first, those taken off included */
     public function ofEntityWithRemoved(Uuid $companyId, string $entityType, Uuid $entityId): array;
 
-    /** @return list<Attachment> one kind of subject's attachments taken off at or after the moment given, newest first */
-    public function removedSince(Uuid $companyId, string $entityType, \DateTimeImmutable $since): array;
+    /**
+     * One kind of subject's attachments taken off and still offered back, newest first: until the moment each kept, or
+     * $window after it was taken off where none was kept.
+     *
+     * @return list<Attachment>
+     */
+    public function stillUndoable(Uuid $companyId, string $entityType, \DateTimeImmutable $now, \DateInterval $window): array;
 
     /**
      * How many attachments each of several subjects holds, those taken off left out, in one read: a list page counts its rows' at once.

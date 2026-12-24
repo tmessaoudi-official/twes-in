@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace App\Records\Infrastructure\RemovedFiles;
 
 use App\Files\Application\Attachments;
-use App\Files\Domain\Model\Attachment;
 use App\Records\Application\RemovedFiles\RemovedFile;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -32,9 +31,9 @@ final readonly class RemovedAttachments
      *
      * @return list<RemovedFile>
      */
-    public function since(Company $company, string $entityType, \DateTimeImmutable $since, string $kind, string $route, string $parentParameter, callable $labels): array
+    public function stillUndoable(Company $company, string $entityType, \DateTimeImmutable $now, \DateInterval $window, string $kind, string $route, string $parentParameter, callable $labels): array
     {
-        $removed = array_values(array_filter($this->attachments->removedSince($company, $entityType, $since), static fn (Attachment $attachment): bool => null !== $attachment->getRemovedAt()));
+        $removed = $this->attachments->stillUndoable($company, $entityType, $now, $window);
         if ([] === $removed) {
             return [];
         }
@@ -47,10 +46,11 @@ final readonly class RemovedAttachments
         foreach ($removed as $attachment) {
             $parent = $attachment->getEntityId()->toRfc4122();
             $removedAt = $attachment->getRemovedAt();
-            if (!\array_key_exists($parent, $read) || null === $removedAt) {
+            $undoableUntil = $attachment->getUndoableUntil($window);
+            if (!\array_key_exists($parent, $read) || null === $removedAt || null === $undoableUntil) {
                 continue;
             }
-            $files[] = new RemovedFile($attachment->getId(), $kind, $attachment->getFile()->getOriginalName(), $attachment->getEntityId(), $read[$parent], $removedAt, $this->urls->generate($route, [
+            $files[] = new RemovedFile($attachment->getId(), $kind, $attachment->getFile()->getOriginalName(), $attachment->getEntityId(), $read[$parent], $removedAt, $undoableUntil, $this->urls->generate($route, [
                 'companyId' => $company->getId()->toRfc4122(),
                 $parentParameter => $parent,
                 'attachmentId' => $attachment->getId()->toRfc4122(),

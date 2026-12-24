@@ -16,8 +16,12 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Products\Application\Photo\LetRemovedPhotosGo;
 use App\Module\Products\Application\Photo\ProductPhotoSettings;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
+use App\Records\Application\RecordsUndoSettings;
+use App\Settings\Application\ChangeSettings;
+use App\Settings\Application\SettingContext;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\ListLimits;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
@@ -237,6 +241,10 @@ final class ProductPhotosTest extends ApiTestCase
             array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $bin),
             'the bin names it under its product and puts it back where the gallery does',
         );
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), RecordsUndoSettings::UNDOABLE_FOR, SettingLevel::Company, 1, null);
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
+        self::assertSame($bin, $this->jsonList(), 'until the moment it was offered when removed, whatever the window is since');
         $this->getJson($this->photos($product));
         self::assertSame([$second => true], $this->mainByPhoto());
         $this->getJson($this->photos($product)."/$first/content?size=small");

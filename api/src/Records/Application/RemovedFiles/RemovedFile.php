@@ -15,10 +15,11 @@ use Symfony\Component\Uid\Uuid;
 final readonly class RemovedFile
 {
     /**
-     * @param string      $name        the file's name as it was sent
-     * @param string|null $parentLabel how the record reads (an expense's reference, a product's name); null when it has
-     *                                 none yet, such as a draft quote
-     * @param string      $restorePath the record's own address putting the file back
+     * @param string             $name          the file's name as it was sent
+     * @param string|null        $parentLabel   how the record reads (an expense's reference, a product's name); null when it has
+     *                                          none yet, such as a draft quote
+     * @param \DateTimeImmutable $undoableUntil until when the bin offers it
+     * @param string             $restorePath   the record's own address putting the file back
      */
     public function __construct(
         public Uuid $id,
@@ -27,6 +28,7 @@ final readonly class RemovedFile
         public Uuid $parentId,
         public ?string $parentLabel,
         public \DateTimeImmutable $removedAt,
+        public \DateTimeImmutable $undoableUntil,
         public string $restorePath,
     ) {
     }

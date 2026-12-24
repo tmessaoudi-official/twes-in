@@ -12,7 +12,12 @@ namespace App\Tests\Functional;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
+use App\Records\Application\RecordsUndoSettings;
 use App\Records\Application\RemovedFiles\ReadRemovedFiles;
+use App\Records\Application\RemovedFiles\RemovedFile;
+use App\Settings\Application\ChangeSettings;
+use App\Settings\Application\SettingContext;
+use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Unit\Files\Application\AttachmentsTest;
 use Symfony\Component\HttpFoundation\Response;
@@ -70,16 +75,44 @@ final class RemovedFilesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->getJson($this->companyPath().'/removed-files');
         self::assertCount(1, $this->jsonList(), 'taken off again, it is offered again');
-        // Read past the window by the bin's own reader: a day later the session has lapsed as well.
-        $read = static::getContainer()->get(ReadRemovedFiles::class);
-        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
-        $this->moveClock('+25 hours');
-        try {
-            $late = $read->pending($company, $read->owners());
-        } finally {
-            $this->clockBack();
-        }
-        self::assertSame([], $late, 'once the window has passed it is no longer offered');
+        self::assertSame([], $this->pendingAfter('+25 hours'), 'once the window has passed it is no longer offered');
+    }
+
+    /** The time offered when it was taken off is kept with it, as a delete's is: a window changed since moves neither end. */
+    public function testAWindowChangedSinceMovesNoFileAlreadyTakenOff(): void
+    {
+        $this->signedIn('buyer@twes.local', ['expense.read', 'expense.write']);
+        [$expenseId, $receiptId] = $this->expenseWithReceipt();
+        $this->sendJson('DELETE', $this->expensePath($expenseId).'/attachments/'.$receiptId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson($this->companyPath().'/removed-files');
+        $before = $this->jsonList();
+
+        $this->undoableFor(1);
+
+        $this->getJson($this->companyPath().'/removed-files');
+        self::assertSame($before, $this->jsonList());
+        self::assertCount(1, $this->pendingAfter('+23 hours'), 'offered for the day it was told');
+        self::assertCount(0, $this->pendingAfter('+25 hours'));
+
+        // Taken off under the hour, then the day set back: it keeps its hour.
+        $this->postJson($this->expensePath($expenseId).'/attachments/'.$receiptId.'/restore', null);
+        $this->sendJson('DELETE', $this->expensePath($expenseId).'/attachments/'.$receiptId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->undoableFor(24);
+        self::assertCount(0, $this->pendingAfter('+2 hours'));
+    }
+
+    /** A file taken off before its time was kept with it reads the company's window, as it did. */
+    public function testAFileTakenOffBeforeItsTimeWasKeptReadsTheCompanysWindow(): void
+    {
+        $this->signedIn('buyer@twes.local', ['expense.read', 'expense.write']);
+        [$expenseId, $receiptId] = $this->expenseWithReceipt();
+        $this->sendJson('DELETE', $this->expensePath($expenseId).'/attachments/'.$receiptId);
+        $this->em()->getConnection()->executeStatement('UPDATE attachment SET undoable_until = NULL WHERE id = ?', [$receiptId]);
+
+        self::assertCount(1, $this->pendingAfter('+23 hours'));
+        self::assertCount(0, $this->pendingAfter('+25 hours'));
     }
 
     public function testTheBinShowsAFileOnlyToWhoeverMayPutItBack(): void
@@ -107,6 +140,30 @@ final class RemovedFilesTest extends ApiTestCase
 
         $this->getJson($this->companyPath().'/removed-files');
         self::assertSame([], $this->jsonList(), 'the draft is in the bin, and its receipt with it');
+    }
+
+    /**
+     * Read by the bin's own reader: a day later the session has lapsed as well.
+     *
+     * @return list<RemovedFile>
+     */
+    private function pendingAfter(string $shift): array
+    {
+        $this->em()->clear();
+        $read = static::getContainer()->get(ReadRemovedFiles::class);
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
+        $this->moveClock($shift);
+        try {
+            return $read->pending($company, $read->owners());
+        } finally {
+            $this->clockBack();
+        }
+    }
+
+    private function undoableFor(int $hours): void
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), RecordsUndoSettings::UNDOABLE_FOR, SettingLevel::Company, $hours, null);
     }
 
     /** @return array{string, string} the draft expense and the receipt attached to it */

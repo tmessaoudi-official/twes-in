@@ -34,11 +34,11 @@ final class InMemoryAttachments implements AttachmentRepository
         return $attachments;
     }
 
-    public function removedSince(Uuid $companyId, string $entityType, \DateTimeImmutable $since): array
+    public function stillUndoable(Uuid $companyId, string $entityType, \DateTimeImmutable $now, \DateInterval $window): array
     {
         $attachments = array_values(array_filter(
             $this->attachments,
-            static fn (Attachment $a) => $a->getCompany()->getId()->equals($companyId) && $a->getEntityType() === $entityType && null !== $a->getRemovedAt() && $a->getRemovedAt() >= $since,
+            static fn (Attachment $a) => $a->getCompany()->getId()->equals($companyId) && $a->getEntityType() === $entityType && null !== $a->getUndoableUntil($window) && $a->getUndoableUntil($window) >= $now,
         ));
         usort($attachments, static fn (Attachment $a, Attachment $b) => [$b->getRemovedAt(), $b->getId()->toRfc4122()] <=> [$a->getRemovedAt(), $a->getId()->toRfc4122()]);
 

@@ -77,6 +77,10 @@ class ProductPhoto implements CompanyOwned
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $removedAt = null;
 
+    /** Until when the bin offers it, fixed when it was taken off; null while it is in the gallery, or for one taken off before it was kept. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $undoableUntil = null;
+
     public function __construct(Product $product, StoredFile $original, StoredFile $small, StoredFile $large, int $width, int $height, int $position, bool $isMain, \DateTimeImmutable $now)
     {
         $this->id = Uuid::v7();
@@ -152,6 +156,12 @@ class ProductPhoto implements CompanyOwned
         return $this->removedAt;
     }
 
+    /** Until when the bin offers it, $window after it was taken off where none was kept; null while it is in the gallery. */
+    public function getUndoableUntil(\DateInterval $window): ?\DateTimeImmutable
+    {
+        return $this->undoableUntil ?? $this->removedAt?->add($window);
+    }
+
     public function moveTo(int $position): void
     {
         $this->position = $position;
@@ -162,13 +172,15 @@ class ProductPhoto implements CompanyOwned
         $this->isMain = $main;
     }
 
-    public function remove(\DateTimeImmutable $now): void
+    public function remove(\DateTimeImmutable $now, \DateInterval $undoableFor): void
     {
         $this->removedAt = $now;
+        $this->undoableUntil = $now->add($undoableFor);
     }
 
     public function restore(): void
     {
         $this->removedAt = null;
+        $this->undoableUntil = null;
     }
 }

@@ -16,6 +16,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\InMemoryAttachments;
 use App\Tests\Support\InMemoryFileStorage;
 use App\Tests\Support\InMemoryStoredFiles;
+use App\Tests\Support\UndoWindows;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -38,7 +39,7 @@ final class AttachmentsTest extends TestCase
         $this->storage = new InMemoryFileStorage();
         $this->files = new InMemoryStoredFiles();
         $this->records = new InMemoryAttachments();
-        $this->attachments = new Attachments(new Files($this->storage, $this->files, $clock), $this->records, $clock, 1024, ['application/pdf', 'image/png'], 2);
+        $this->attachments = new Attachments(new Files($this->storage, $this->files, $clock), $this->records, UndoWindows::ofADay(), $clock, 1024, ['application/pdf', 'image/png'], 2);
         $this->acme = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->expenseId = Uuid::v7();
     }
@@ -79,7 +80,7 @@ final class AttachmentsTest extends TestCase
     public function testANameKeepsOnlyItsLastSegment(): void
     {
         foreach (['C:\\fakepath\\scan.pdf' => 'scan.pdf', '../../etc/passwd.pdf' => 'passwd.pdf', '   ' => 'attachment'] as $given => $kept) {
-            $attachment = (new Attachments(new Files(new InMemoryFileStorage(), new InMemoryStoredFiles(), new MockClock()), new InMemoryAttachments(), new MockClock(), 1024, ['application/pdf'], 2))
+            $attachment = (new Attachments(new Files(new InMemoryFileStorage(), new InMemoryStoredFiles(), new MockClock()), new InMemoryAttachments(), UndoWindows::ofADay(), new MockClock(), 1024, ['application/pdf'], 2))
                 ->attach($this->acme, 'expense', $this->expenseId, $given, self::PDF, null);
             self::assertSame($kept, $attachment->getFile()->getOriginalName(), $given);
         }

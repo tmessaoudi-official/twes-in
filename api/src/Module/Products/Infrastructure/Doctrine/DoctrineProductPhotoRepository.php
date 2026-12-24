@@ -74,14 +74,16 @@ final readonly class DoctrineProductPhotoRepository implements ProductPhotoRepos
         $this->entityManager->flush();
     }
 
-    public function removedSince(Uuid $companyId, \DateTimeImmutable $since): array
+    public function stillUndoable(Uuid $companyId, \DateTimeImmutable $now, \DateInterval $window): array
     {
         /** @var list<ProductPhoto> $photos */
         $photos = $this->entityManager->createQueryBuilder()
             ->select('p', 'product')->from(ProductPhoto::class, 'p')->join('p.product', 'product')
-            ->where('p.company = :company')->andWhere('p.removedAt >= :since')
+            ->where('p.company = :company')->andWhere('p.removedAt IS NOT NULL')
+            ->andWhere('p.undoableUntil >= :now OR (p.undoableUntil IS NULL AND p.removedAt >= :since)')
             ->orderBy('p.removedAt', \SortDirection::Descending)->addOrderBy('p.id', \SortDirection::Descending)
-            ->setParameter('company', $companyId, 'uuid')->setParameter('since', $since, 'datetime_immutable')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('now', $now, 'datetime_immutable')->setParameter('since', $now->sub($window), 'datetime_immutable')
             ->getQuery()->getResult();
 
         return $photos;

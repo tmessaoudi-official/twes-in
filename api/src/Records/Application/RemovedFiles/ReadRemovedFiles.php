@@ -15,8 +15,9 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * The files taken off records within the company's undo window, the same window a delete keeps, newest first. Past it
- * the file stays where its owner keeps it and is no longer offered here.
+ * The files taken off records and still offered back, newest first: each for the company's undo window as it was when it
+ * was taken off, as a delete keeps its own, so a change of the window moves none already offered. Past it the file stays
+ * where its owner keeps it and is no longer offered here.
  */
 final readonly class ReadRemovedFiles
 {
@@ -46,7 +47,7 @@ final readonly class ReadRemovedFiles
     /**
      * @param list<DeclaresRemovedFiles> $owners those the person may put back
      *
-     * @return list<array{file: RemovedFile, effectiveAt: \DateTimeImmutable}>
+     * @return list<RemovedFile>
      */
     public function pending(Company $company, array $owners): array
     {
@@ -54,14 +55,12 @@ final readonly class ReadRemovedFiles
             return [];
         }
         $window = $this->window->undoableFor($company);
-        $since = $this->clock->now()->sub($window);
+        $now = $this->clock->now();
         $files = [];
         foreach ($owners as $owner) {
-            foreach ($owner->removedSince($company, $since) as $file) {
-                $files[] = ['file' => $file, 'effectiveAt' => $file->removedAt->add($window)];
-            }
+            $files = [...$files, ...$owner->stillUndoable($company, $now, $window)];
         }
-        usort($files, static fn (array $a, array $b): int => [$b['file']->removedAt, $b['file']->id->toRfc4122()] <=> [$a['file']->removedAt, $a['file']->id->toRfc4122()]);
+        usort($files, static fn (RemovedFile $a, RemovedFile $b): int => [$b->removedAt, $b->id->toRfc4122()] <=> [$a->removedAt, $a->id->toRfc4122()]);
 
         return $files;
     }

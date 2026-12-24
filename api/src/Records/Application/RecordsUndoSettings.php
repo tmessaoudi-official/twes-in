@@ -21,9 +21,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * How long a company's deletes, merges and imports can be taken back: its own number of hours, from one up to what the
  * operator keeps (app.records.undoable_for), which is the default. The operator's value bounds it because « Récemment
  * supprimés » keeps copies (a vendor's bank details among them) no longer than the installation allows; a value saved
- * above an operator value lowered since reads as the operator's. Each delete, merge and import keeps the window in force
- * when it was made, so a change moves no undo already offered; RecordsUndoWindow reads it. Declared last of the
- * parties' settings, after how screens name a merged vendor (-200), on a row of its own.
+ * above an operator value lowered since reads as the operator's. Each delete, merge, import and file taken off keeps the
+ * window in force when it was made, so a change moves no undo already offered; RecordsUndoWindow reads it. Declared last
+ * of the parties' settings, after how screens name a merged vendor (-200), on a row of its own.
  */
 #[AsTaggedItem(priority: -210)]
 final readonly class RecordsUndoSettings implements DeclaresSettings

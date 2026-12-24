@@ -50,9 +50,9 @@ final readonly class StockLossRemovedFiles implements DeclaresRemovedFiles
         return 'api_stock_loss_attachment_restore';
     }
 
-    public function removedSince(Company $company, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return $this->attachments->since($company, KeepLossAttachments::ENTITY_TYPE, $since, $this->kind(), $this->restoreRoute(), 'movementId', function (array $ids) use ($company): array {
+        return $this->attachments->stillUndoable($company, KeepLossAttachments::ENTITY_TYPE, $now, $window, $this->kind(), $this->restoreRoute(), 'movementId', function (array $ids) use ($company): array {
             $labels = [];
             foreach ($this->connection->fetchFirstColumn(
                 'SELECT id FROM stock_movement WHERE company_id = :company AND id IN (:ids)',

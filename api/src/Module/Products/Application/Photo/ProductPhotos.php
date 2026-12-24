@@ -24,6 +24,7 @@ use App\Module\Products\Domain\Model\ProductPhoto;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\PhotoSize;
+use App\Records\Application\RecordsUndoWindow;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\RecordChanged;
@@ -59,6 +60,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
         private Transactions $transactions,
         private ClockInterface $clock,
         private ReadSetting $settings,
+        private RecordsUndoWindow $undo,
         #[Autowire(param: 'app.products.photos_per_product')]
         private int $perProduct,
         #[Autowire(param: 'app.products.photo_max_bytes')]
@@ -214,7 +216,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
             $gallery = $this->lockedGallery($company, $productId);
             $photo = self::find($gallery, $photoId);
             // Saved first, out of the gallery, so the next main photo never meets it in the unique index.
-            $photo->remove($this->clock->now());
+            $photo->remove($this->clock->now(), $this->undo->undoableFor($company));
             $this->photos->save($photo);
             $next = $photo->isMain() ? (array_values(array_filter($gallery, static fn (ProductPhoto $one): bool => $one !== $photo))[0] ?? null) : null;
             if (null !== $next) {

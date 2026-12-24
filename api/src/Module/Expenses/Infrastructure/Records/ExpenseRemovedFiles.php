@@ -47,9 +47,9 @@ final readonly class ExpenseRemovedFiles implements DeclaresRemovedFiles
         return 'api_expense_attachment_restore';
     }
 
-    public function removedSince(Company $company, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return $this->attachments->since($company, ManageExpenses::ENTITY_TYPE, $since, $this->kind(), $this->restoreRoute(), 'expenseId', function (array $ids) use ($company): array {
+        return $this->attachments->stillUndoable($company, ManageExpenses::ENTITY_TYPE, $now, $window, $this->kind(), $this->restoreRoute(), 'expenseId', function (array $ids) use ($company): array {
             $labels = [];
             foreach ($this->connection->fetchAllAssociative(
                 'SELECT id, COALESCE(reference, description) AS label FROM expense WHERE company_id = :company AND id IN (:ids)',

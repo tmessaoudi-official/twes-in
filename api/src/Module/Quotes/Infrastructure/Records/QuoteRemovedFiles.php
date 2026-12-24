@@ -47,9 +47,9 @@ final readonly class QuoteRemovedFiles implements DeclaresRemovedFiles
         return 'api_quote_attachment_restore';
     }
 
-    public function removedSince(Company $company, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return $this->attachments->since($company, ManageQuotes::ENTITY_TYPE, $since, $this->kind(), $this->restoreRoute(), 'quoteId', function (array $ids) use ($company): array {
+        return $this->attachments->stillUndoable($company, ManageQuotes::ENTITY_TYPE, $now, $window, $this->kind(), $this->restoreRoute(), 'quoteId', function (array $ids) use ($company): array {
             $labels = [];
             foreach ($this->connection->fetchAllAssociative(
                 'SELECT id, number FROM quote WHERE company_id = :company AND id IN (:ids)',

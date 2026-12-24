@@ -44,15 +44,16 @@ final readonly class DoctrineAttachmentRepository implements AttachmentRepositor
         return $attachments;
     }
 
-    public function removedSince(Uuid $companyId, string $entityType, \DateTimeImmutable $since): array
+    public function stillUndoable(Uuid $companyId, string $entityType, \DateTimeImmutable $now, \DateInterval $window): array
     {
         /** @var list<Attachment> $attachments */
         $attachments = $this->entityManager->createQueryBuilder()
             ->select('a')->from(Attachment::class, 'a')
-            ->where('a.company = :company')->andWhere('a.entityType = :type')->andWhere('a.removedAt >= :since')
+            ->where('a.company = :company')->andWhere('a.entityType = :type')->andWhere('a.removedAt IS NOT NULL')
+            ->andWhere('a.undoableUntil >= :now OR (a.undoableUntil IS NULL AND a.removedAt >= :since)')
             ->orderBy('a.removedAt', \SortDirection::Descending)->addOrderBy('a.id', \SortDirection::Descending)
             ->setParameter('company', $companyId, 'uuid')->setParameter('type', $entityType)
-            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)->setParameter('since', $now->sub($window), Types::DATETIME_IMMUTABLE)
             ->getQuery()->getResult();
 
         return $attachments;

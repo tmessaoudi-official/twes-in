@@ -35,8 +35,13 @@ interface ProductPhotoRepository
      */
     public function lockProduct(Uuid $productId): void;
 
-    /** @return list<ProductPhoto> a company's photos taken off at or after the moment given, newest first */
-    public function removedSince(Uuid $companyId, \DateTimeImmutable $since): array;
+    /**
+     * A company's photos taken off and still offered back, newest first: until the moment each kept, or $window after it
+     * was taken off where none was kept.
+     *
+     * @return list<ProductPhoto>
+     */
+    public function stillUndoable(Uuid $companyId, \DateTimeImmutable $now, \DateInterval $window): array;
 
     public function save(ProductPhoto $photo): void;
 

@@ -42,9 +42,9 @@ final readonly class CompanyLogoRemovedFiles implements DeclaresRemovedFiles
         return 'api_company_logo_restore';
     }
 
-    public function removedSince(Company $company, \DateTimeImmutable $since): array
+    public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
         // The company is the logo's record, so its route names it once, as companyId.
-        return $this->attachments->since($company, CompanyLogo::SUBJECT, $since, $this->kind(), $this->restoreRoute(), 'companyId', static fn (array $ids): array => [$company->getId()->toRfc4122() => $company->getName()]);
+        return $this->attachments->stillUndoable($company, CompanyLogo::SUBJECT, $now, $window, $this->kind(), $this->restoreRoute(), 'companyId', static fn (array $ids): array => [$company->getId()->toRfc4122() => $company->getName()]);
     }
 }
