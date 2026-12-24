@@ -630,7 +630,9 @@ or a company that asks.
 2. Run the check by hand to see the current state: `docker compose … exec api bin/console app:data:check`.
 3. For a delivery note whose move is missing: `… exec api bin/console app:stock:replay-delivery-note <company id>
    <delivery note id>`. It moves what the note says, and answers « already moved: nothing to do » for a note whose stock moved; either
-   way the note's recorded failure is settled with it, and leaves its page.
+   way the note's recorded failure is settled with it, and leaves its page. A warning « moved no stock » means the goods are
+   still counted on the shelf: the reasons above it say what to put right (a lot, a unit) before running it again, unless
+   the note's products keep no stock.
 4. For an issued invoice or credit note whose move is missing: `… exec api bin/console app:stock:replay-invoice <company id>
    <invoice id>`. It runs the move its issue ran, from the same lines, and answers the same way for one whose stock moved.
 5. Anything else the check names has no replay command yet: read the record, correct it through the screens (an

@@ -80,7 +80,7 @@ final class PermissionVoterTest extends TestCase
     public function testAClosedCompanyLetsItsMembersReadAndTakeItsBooksWhateverItsSubscription(): void
     {
         $owner = $this->member(new Role(Role::OWNER, ['*'], null, new \DateTimeImmutable()));
-        $this->company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('+7 days'));
+        $this->company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('2036-01-07'));
         $this->access->access = Access::Locked;
 
         self::assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($this->token($owner), null, ['invoice.read']));

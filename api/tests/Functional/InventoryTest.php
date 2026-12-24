@@ -1405,6 +1405,33 @@ final class InventoryTest extends ApiTestCase
         self::assertSame(['7.000'], array_column($this->levels(), 'quantity'));
     }
 
+    /** « Already moved » is what the runbook reads as the goods being out: a note that moved nothing never answers it. */
+    public function testTheCommandNeverSaysAlreadyMovedOfANoteThatMovedNothing(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $companyId = $this->company->getId()->toRfc4122();
+        $noteId = $this->validatedNote($this->customer(), '3');
+        $this->em()->getConnection()->executeStatement("DELETE FROM stock_movement WHERE source_type = 'delivery_note'");
+        $this->failedMove($noteId, 'delivery_note');
+        $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
+        $this->em()->flush();
+
+        $unmoved = $this->replay([$companyId, $noteId]);
+
+        self::assertSame(0, $unmoved->getStatusCode());
+        self::assertStringNotContainsString('already moved', $unmoved->getDisplay());
+        self::assertStringContainsString('moved no stock', $unmoved->getDisplay());
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_move_failure'), 'its failure stands');
+
+        $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        $cancelled = $this->replay([$companyId, $noteId]);
+        self::assertStringNotContainsString('already moved', $cancelled->getDisplay());
+        self::assertStringContainsString('took nothing out', $cancelled->getDisplay());
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_move_failure'), 'nothing is left to bring back');
+    }
+
     /**
      * A failed move is moved again from the document's page, not a console on the shop's computer (workflow hunt,
      * CON-1): listed for its document, moved once, then gone; one set right by hand is said settled.

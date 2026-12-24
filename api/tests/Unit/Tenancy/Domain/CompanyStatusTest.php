@@ -104,7 +104,7 @@ final class CompanyStatusTest extends TestCase
         foreach ([self::pending(), self::closed()] as $company) {
             $status = $company->getStatus();
             try {
-                $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('+7 days'));
+                $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('2036-01-07'));
                 self::fail("a $status company was closed down");
             } catch (\DomainException) {
             }
@@ -126,7 +126,7 @@ final class CompanyStatusTest extends TestCase
     private static function closed(): Company
     {
         $company = self::company();
-        $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('+7 days'));
+        $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('2036-01-07'));
 
         return $company;
     }

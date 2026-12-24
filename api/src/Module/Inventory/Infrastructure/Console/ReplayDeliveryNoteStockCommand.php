@@ -68,7 +68,9 @@ final class ReplayDeliveryNoteStockCommand extends Command
         $before = \count($this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company));
 
         if (DeliveryNoteStatus::Cancelled === $note->getStatus()) {
-            $this->move->cancelled($note->getId(), $company);
+            foreach ($this->move->cancelled($note->getId(), $company) as $reason) {
+                $io->warning($reason);
+            }
         } elseif (DeliveryNoteStatus::Draft !== $note->getStatus()) {
             if ($before > 0) {
                 $io->success(\sprintf('The stock of %s already moved: nothing to do.', $note->getNumber()));
@@ -89,9 +91,18 @@ final class ReplayDeliveryNoteStockCommand extends Command
         }
 
         $moved = \count($this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company)) - $before;
-        $io->success(0 === $moved
-            ? \sprintf('The stock of %s already moved: nothing to do.', $note->getNumber() ?? $note->getId()->toRfc4122())
-            : \sprintf('%s: %d movement%s written.', $note->getNumber() ?? $note->getId()->toRfc4122(), $moved, 1 === $moved ? '' : 's'));
+        $number = $note->getNumber() ?? $note->getId()->toRfc4122();
+        // « Already moved » is read as the goods being out: said only of a note that has a movement.
+        if (0 === $moved && DeliveryNoteStatus::Cancelled !== $note->getStatus()) {
+            $io->warning(\sprintf('%s moved no stock: its lines keep none, or the move failed again (see above, the log and the stock keepers\' notifications).', $number));
+
+            return Command::SUCCESS;
+        }
+        $io->success(match (true) {
+            0 !== $moved => \sprintf('%s: %d movement%s written.', $number, $moved, 1 === $moved ? '' : 's'),
+            0 === $before => \sprintf('%s is cancelled and took nothing out: nothing to bring back.', $number),
+            default => \sprintf('The stock of %s already moved: nothing to do.', $number),
+        });
 
         $this->failures->replayAllOf($company, $note->getId());
 

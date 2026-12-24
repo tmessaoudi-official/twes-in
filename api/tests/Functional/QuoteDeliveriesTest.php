@@ -871,7 +871,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
                 $this->credited($invoiceId, $credit);
             }
             $notes[$case] = $noteId;
-            // As the release before left it, whatever its credit note took back.
+            // issue-shortcut: as the release before left it, whatever its credit note took back, which no request does any more
             $this->em()->getConnection()->executeStatement("UPDATE delivery_note SET status = 'invoiced', invoiced_by_invoice_id = ? WHERE id = ?", [$invoiceId, $noteId]);
         }
         require_once \dirname(__DIR__, 2).'/migrations/Version20261223001500.php';
