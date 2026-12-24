@@ -1415,18 +1415,19 @@ tick() {
         append notified "$newest"
         tell installation.update_available "version=$newest" "previous=${current:--}"
         say "$newest is out; the owners are told"
-        why=$(security_mark "$newest")
+        why=$(security_marks "$newest" "$(running)")
         [[ -z "$why" ]] || mail_alert "[twes-in $(hostname)] Mise à jour de sécurité disponible : $newest" \
           "$newest corrige un défaut de sécurité : $why. Cet ordinateur tourne sur ${current:-une version sans étiquette}, et ses mises à jour se font à la main (twes policy notify) : appliquez-la dès que possible avec twes update, ou laissez-les se faire seules avec twes policy auto HH:MM-HH:MM, qui applique une version de sécurité au quart d'heure suivant."
       fi ;;
     auto)
-      # A release mending a security defect does not wait for the window: its mark is read only once its tag verifies.
+      # A release bringing the mend of a security defect does not wait for the window: its own, or one it left behind
+      # before this computer took it. A mark is read only once its tag verifies.
       if git -C "$root" fetch --quiet --tags origin; then
         read_releases=yes
         newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
         current=$(tag_of "$(running)")
         if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once \
-          && why=$(security_mark "$newest") && [[ -n "$why" ]]; then
+          && why=$(security_marks "$newest" "$(running)") && [[ -n "$why" ]]; then
           security_update "$newest" "$current" "$why" "$awake"
           return 0
         fi
@@ -1496,6 +1497,21 @@ sign_past() { # its name, its count over the hour (empty: not read), the value n
 # from a tag whose signature verified, since the mark is the tag's message, which anyone could write on a forged one.
 security_mark() {
   git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$1" | awk '!found && index($0, "SECURITY=") == 1 { print substr($0, 10); found = 1 }'
+}
+
+# Every such mark a release brings to a computer that has not taken it: the release's own and those of the releases made
+# since the one running, which it holds. Read on the newest alone, a mark was lost as soon as an ordinary release followed.
+security_marks() { # the release out, the commit running
+  local tags tag mark marks=''
+  tags=$(git -C "$root" tag --list "$release_tags" --merged "refs/tags/$1" --no-merged "$2" --sort=-v:refname) || return 1
+  while IFS= read -r tag; do
+    # None: this computer runs a commit past every release.
+    [[ -n "$tag" ]] || continue
+    mark=$(security_mark "$tag")
+    [[ -n "$mark" && -z "$(unsigned "$tag")" ]] || continue
+    marks+="${marks:+ ; }$mark"
+  done <<<"$tags"
+  printf '%s' "$marks"
 }
 
 # A security release applied outside the window, as the window's are: never in the first half hour after a start or a

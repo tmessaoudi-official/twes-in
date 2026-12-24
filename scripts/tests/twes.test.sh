@@ -271,6 +271,8 @@ origin() {
   [[ -z "${OLD_NAMES_OPERATORS:-}" ]] || { mkdir -p "$w/api/migrations"; echo '<?php' > "$w/api/migrations/Version20261118025051.php"; }
   git -C "$w" init -q -b master && git -C "$w" add -A && git -C "$w" commit -qm one && sign "$w" "$OLD" dev "$IMAGES"
   echo two > "$w/two"; git -C "$w" add -A && git -C "$w" commit -qm two && sign "$w" "$NEW" "${SIGN_NEW:-dev}" "$IMAGES${SECURITY_NEW:+$'\n'SECURITY=$SECURITY_NEW}"
+  # NEXT: an ordinary release made from the newest, which leaves it behind.
+  if [[ -n "${NEXT:-}" ]]; then echo three > "$w/three"; git -C "$w" add -A && git -C "$w" commit -qm three && sign "$w" "$NEXT" dev "$IMAGES"; fi
   # PATCH: a patch on the old release's own branch (the maintenance lane), tagged after the newest, master left as it is.
   if [[ -n "${PATCH:-}" ]]; then
     git -C "$w" checkout -q -b "release/${OLD:1:10}" "$OLD"; echo patch > "$w/patch"; git -C "$w" add -A
@@ -1302,6 +1304,25 @@ out=$(twes "$d" tick); [[ "$(deployed)" != *"--release"* ]]; check "  its backup
 out=$(AT=$((NOON + 900)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(deployed)" != *"--release"* ]]; check "  tried once a day, as the window's" $? 0 "$(deployed)" ""
 echo $((NOON + 86400 - 900)) > "$d/etc/state/last-tick" # on all day, ticking
 out=$(AT=$((NOON + 86400)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  and the next day again" $? 0 "$out" "updated to $NEW"
+# Left behind by an ordinary release before this computer took it, its mark holds for the one that brings its fix.
+late=v2026.10.22.1
+d=$(SECURITY_NEW="a session kept" NEXT=$late installed); twes "$d" policy auto 15:00-16:00 >/dev/null
+out=$(BACKUP_LABEL=$LABEL twes "$d" tick); check "a security release left behind by an ordinary one: that one applied at the next tick" $? 0 "$out" "updated to $late"
+check "  the developer mailed why" 0 0 "$(mailed)" "a session kept"
+check "  the owners told" 0 0 "$(told)" "installation.security_updated version=$late previous=$OLD"
+d=$(SECURITY_NEW="a session kept" NEXT=$late installed); twes "$d" policy auto 15:00-16:00 >/dev/null
+git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "t deployed $(git -C "$d/twes-in" rev-parse HEAD) release" >> "$d/etc/releases/history"
+out=$(BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(deployed)" != *"--release"* ]]; check "  already taken here: the ordinary one waits for its window" $? 0 "$(deployed)" ""
+d=$(SECURITY_NEW="a session kept" installed); twes "$d" policy auto 15:00-16:00 >/dev/null
+git -C "$d/twes-in" checkout -q --detach "$NEW"; git -C "$d/twes-in" commit -q --allow-empty -m past; echo "t deployed $(git -C "$d/twes-in" rev-parse HEAD) release" >> "$d/etc/releases/history"
+out=$(BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(cat "$d/etc/state/twes.log")" != *"a session kept"* ]]; check "  nor for a commit past every release" $? 0 "$(cat "$d/etc/state/twes.log")" ""
+d=$(SECURITY_NEW="a session kept" SIGN_NEW=other NEXT=$late installed); twes "$d" policy auto 15:00-16:00 >/dev/null
+out=$(BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(deployed)" != *"--release"* && "$(cat "$d/etc/state/twes.log")" != *"a session kept"* ]]
+check "  its mark on a tag the pinned key does not sign: never believed" $? 0 "$(deployed)$(cat "$d/etc/state/twes.log")" ""
+d=$(SECURITY_NEW="a session kept" NEXT=$late installed)
+out=$(twes "$d" tick); check "  notify: the developer mailed that its fix waits" $? 0 "$(subject)" "Mise à jour de sécurité disponible : $late"
+check "  why, in the mail" 0 0 "$(mailed)" "a session kept"
+out=$(AT=$((NOON + 900)) twes "$d" tick); [[ -z "$(mailed)" ]]; check "  once" $? 0 "$(mailed)" ""
 # Under notify the updates are run by hand: a security release is told at once, to the owners and by mail to the
 # developer, and applied by whoever runs them; under off, nothing.
 d=$(SECURITY_NEW="a session kept" installed)
