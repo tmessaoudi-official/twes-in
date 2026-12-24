@@ -2,6 +2,7 @@
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { QuietReads } from '../shared/feedback/quiet-reads';
 import { InventoryApi, InventoryRefused } from './inventory-api';
 import { InventoryFacade } from './inventory-facade';
 import type {
@@ -670,5 +671,21 @@ describe('InventoryFacade', () => {
 
     expect(api.drawings).not.toHaveBeenCalled();
     expect(facade.holdings().get('l1')).toBe(4);
+  });
+
+  /** The map's live reload reads what the shelves hold, then where the goods searched are: the second taking the first's line off left counts that could not be read shown as if they had been. */
+  it('says what a live reload could not read though it read on', async () => {
+    await facade.loadDrawings('c1', 'f1');
+    api.whereabouts.mockResolvedValue([]);
+    await facade.loadWhereabouts('c1', ['p1']);
+    api.holdings.mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
+
+    await TestBed.inject(QuietReads).quietly(async () => {
+      await facade.reloadHoldings('c1');
+      await facade.reloadWhereabouts('c1');
+    });
+
+    expect(facade.readFailed()).toBe(true);
+    expect(facade.error()).not.toBeNull();
   });
 });

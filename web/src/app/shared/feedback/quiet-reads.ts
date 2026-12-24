@@ -12,13 +12,22 @@ import { Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class QuietReads {
   private runs = 0;
+  private stretches = 0;
 
   quiet(): boolean {
     return this.runs > 0;
   }
 
+  /**
+   * The unbroken stretch of quiet work running now, or the last one: a reload reading several things in turn is one, so
+   * what an earlier read of it failed for is told from what a reload before it did. Reloads side by side share theirs.
+   */
+  stretch(): number {
+    return this.stretches;
+  }
+
   async quietly<T>(work: () => Promise<T>): Promise<T> {
-    this.runs++;
+    if (this.runs++ === 0) this.stretches++;
     try {
       return await work();
     } finally {

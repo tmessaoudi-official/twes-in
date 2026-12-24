@@ -202,6 +202,40 @@ describe('requestState', () => {
     expect(state.error()).toBeNull();
   });
 
+  it('keeps what one read of a reload failed for through the reads after it, until the next reload', async () => {
+    await quiet.quietly(async () => {
+      await state.read(() => Promise.reject(new Error('unreachable')));
+      await state.read(async () => undefined);
+      await state.readAfter(async () => undefined);
+    });
+    expect(state.error()).toBe('network');
+    expect(state.readFailed()).toBe(true);
+
+    await quiet.quietly(async () => {
+      await state.read(async () => undefined);
+      await state.read(async () => undefined);
+    });
+    expect(state.error()).toBeNull();
+    expect(state.readFailed()).toBe(false);
+  });
+
+  it('keeps a filter refused in a reload through the reads after it', async () => {
+    await quiet.quietly(async () => {
+      await state.read(() =>
+        Promise.reject(
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              violations: [{ propertyPath: 'status', payload: { reason: FILTER_REFUSED } }],
+            },
+          }),
+        ),
+      );
+      await state.read(async () => undefined);
+    });
+    expect(state.readFailed()).toBe(true);
+  });
+
   it('keeps a write refused while a reload was on its way, and says a reload’s failure over a refusal gone since', async () => {
     const reload = pending<void>();
     const reloading = quiet.quietly(() => state.read(() => reload.promise));

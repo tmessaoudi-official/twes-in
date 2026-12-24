@@ -21,4 +21,17 @@ describe('QuietReads', () => {
       .catch(() => undefined);
     expect(reads().quiet()).toBe(false);
   });
+
+  it('counts reloads side by side as one stretch, and one after the other as two', async () => {
+    let finish!: () => void;
+    const running = reads().quietly(() => new Promise<void>((resolve) => (finish = resolve)));
+    const first = reads().stretch();
+    await reads().quietly(async () => undefined);
+    expect(reads().stretch()).toBe(first);
+    finish();
+    await running;
+
+    await reads().quietly(async () => undefined);
+    expect(reads().stretch()).toBe(first + 1);
+  });
 });

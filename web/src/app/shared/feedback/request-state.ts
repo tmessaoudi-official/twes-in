@@ -54,7 +54,8 @@ function refusalsOn(error: unknown): readonly FieldRefusal[] {
  * screen's actions would turn disabled for its moment and a click already on its way would be refused unseen. A write
  * is always marked. An error is cleared when the next request starts, and kept until then, but for a write's: a reload
  * nobody asked for (another member's change heard) is no act of the person, so it clears and replaces only what a read
- * said, and a refused save stays on the screen until they act again. A read's failure never replaces a save refused
+ * said, and a refused save stays on the screen until they act again. Nor does it clear what an earlier read of that same
+ * reload failed for: one reading on after a failure would say everything was read. A read's failure never replaces a save refused
  * while it was on its way either: the refusal is the later answer. A write ends at the write: the reads that follow it
  * go to `reread`, never into the write's own call, where their failure would say a kept write as refused; the lint rule
  * `write-ends-at-the-write` holds it. A failure an interceptor
@@ -69,6 +70,8 @@ export class RequestState<E> {
   private readonly errorSignal = signal<E | null>(null);
   /** Whether the error shown was a write's refusal, which only the person's own next request takes away. */
   private readonly writeRefusedSignal = signal(false);
+  /** The reload whose read said the failure shown (`QuietReads.stretch`), or null when none did. */
+  private failedInReload: number | null = null;
   private running = 0;
 
   readonly busy: Signal<boolean> = this.busySignal.asReadonly();
@@ -113,7 +116,8 @@ export class RequestState<E> {
   async read(load: () => Promise<unknown>, options: ReadOptions = {}): Promise<boolean> {
     const quiet = this.quietReads.quiet();
     const end = quiet ? () => undefined : this.begin();
-    if (!(quiet && this.writeStandsRefused())) this.say(null, false);
+    if (!(quiet && (this.writeStandsRefused() || this.reloadFailedAlready())))
+      this.say(null, false);
     try {
       return (await load()) !== false;
     } catch (error) {
@@ -252,6 +256,10 @@ export class RequestState<E> {
     return untracked(this.writeRefusedSignal);
   }
 
+  private reloadFailedAlready(): boolean {
+    return this.failedInReload === this.quietReads.stretch();
+  }
+
   /** The failure of a read that was on its way: said, unless a save was refused by now, which the person has to see. */
   private sayReadAfter(error: unknown): void {
     if (!this.writeStandsRefused()) this.sayRead(error);
@@ -263,6 +271,7 @@ export class RequestState<E> {
     if (refused !== null) this.say(null, false, refused);
     else this.say(this.shown(error, this.code), false);
     this.refusedOn.set(refused !== null ? NONE : refusalsOn(error));
+    if (this.quietReads.quiet()) this.failedInReload = this.quietReads.stretch();
   }
 
   private say(
@@ -270,6 +279,7 @@ export class RequestState<E> {
     fromWrite: boolean,
     filterRefused: false | RefusedFilter = false,
   ): void {
+    this.failedInReload = null;
     this.errorSignal.set(error);
     this.writeRefusedSignal.set(fromWrite && error !== null);
     this.filterRefusedSignal.set(fromWrite ? false : filterRefused);
