@@ -314,5 +314,29 @@ cp "$ROOT/compose.yaml" "$tree/compose.yaml"
 out=$(env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --images ghcr.io/o "$TMPDIR/ignore" 2>&1)
 check "  and passes once they do again" $? 0 "$out" "runtime-advisories: OK"
 
+# --tree reads the base images the tree's own Dockerfiles name, for a push: :master still holds the images published before
+# it, so a pin just moved was read at its old version and the push that took the fix went red.
+for f in infra/api/Dockerfile; do mkdir -p "$tree/${f%/*}"; cp "$ROOT/$f" "$tree/$f"; done
+api_base=$(sed -nE 's/^FROM (dunglas\/frankenphp:[^[:space:]]+) AS base$/\1/p' "$ROOT/infra/api/Dockerfile")
+web_base=$(sed -nE 's/^FROM (nginx:[^[:space:]]+)$/\1/p' "$ROOT/infra/web/Dockerfile")
+database_base=$(sed -nE 's/^FROM (postgres:[^[:space:]]+)$/\1/p' "$ROOT/infra/postgres/Dockerfile")
+printf '%s\t%s\n' "php $api_base" "8.6.1" "frankenphp $api_base" "FrankenPHP v1.14.2 PHP 8.6.1 Caddy v2.11.9 h1:abc" \
+  "nginx $web_base" "nginx version: nginx/1.31.10" "postgres $database_base" "postgres (PostgreSQL) 18.8 (Debian 18.8-1.pgdg13+1)" >> "$TMPDIR/feeds/docker.tsv"
+php 8.6.0:none 8.6.1:security
+treed() { env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --tree "$TMPDIR/none" 2>&1; }
+: > "$TMPDIR/none"
+out=$(env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --images ghcr.io/o "$TMPDIR/none" 2>&1)
+check "the images published before a push still read at the version it leaves" $? 3 "$out" "php 8.6.0 (ghcr.io/o/twes-in-api:master): php-8.6.1"
+out=$(treed); check "  while --tree reads the version it takes, and passes" $? 0 "$out" "php 8.6.1 ($api_base)"
+for want in "frankenphp 1.14.2 ($api_base)" "nginx 1.31.10 ($web_base)" "postgresql 18.8 ($database_base)" "caddy 2.11.9 ($proxy)" "node $pin (the web build"; do
+  check "  and ${want%% *} from where the tree names it" 0 0 "$out" "$want"
+done
+lacks "  never from a published image" "$out" "twes-in-"
+php 8.6.0:none 8.6.1:none 8.6.2:security
+out=$(treed); check "  a pin its own feed reaches fails the push" $? 3 "$out" "php 8.6.1 ($api_base): php-8.6.2"
+php 8.6.0:none 8.6.1:security
+sed -i 's/^FROM nginx:/FROM registry.example\/nginx:/' "$tree/infra/web/Dockerfile"
+out=$(treed); check "  a Dockerfile whose base is no longer named as known fails it too" $? 1 "$out" "nginx: no « FROM nginx:<tag> » in infra/web/Dockerfile"
+
 echo "runtime advisories: $pass passed, $fail failed"
 ((fail == 0))

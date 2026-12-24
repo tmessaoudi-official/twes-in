@@ -1,10 +1,10 @@
 # The weekly read of the maintainers' own advisories (scripts/security/advisory-feeds.sh, docs/UPDATE.md): every
 # repository a Composer package comes from, and the monorepos publishing for their splits, read for published advisories
 # reaching a locked version, which composer audit misses until GitHub reviews them. And of the runtimes' own
-# (scripts/security/runtime-advisories.sh): PHP, Node, nginx, PostgreSQL, Caddy and FrankenPHP, read against the
-# versions our published images at :master carry, which no package audit reads. Weekly, so a new one shows within a
-# week; by hand; and on any push that changes the lock, a version read from the tree, the triage or the reads
-# themselves. Not one of ci.yml's required checks: it does not run on every push.
+# (scripts/security/runtime-advisories.sh): PHP, Node, nginx, PostgreSQL, Caddy and FrankenPHP, which no package audit
+# reads. Weekly and by hand, against the versions our published images at :master carry, so a new one shows within a
+# week; and on any push that changes the lock, a version read from the tree, the triage or the reads themselves, against
+# the versions that push names. Not one of ci.yml's required checks: it does not run on every push.
 name: advisory-feeds
 
 on:
@@ -22,6 +22,7 @@ on:
       - compose.yaml
       - compose.deploy.yaml
       - compose.onprem.yaml
+      - infra/api/Dockerfile
       - infra/monitor/compose.yaml
       - infra/postgres/Dockerfile
       - infra/web/Dockerfile
@@ -53,8 +54,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The images are public: docker reads them without a login. A branch's run reads :master's images too, the ones
-      # staging and the shops take, not the branch's own.
-      - run: bash scripts/security/runtime-advisories.sh --images "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+      # The images are public: docker reads them without a login. A push reads the base images its own Dockerfiles name:
+      # ci.yml publishes :master only at its end, so a push taking a fixed release found the old one there and failed on
+      # what it had just fixed.
+      - if: github.event_name == 'push'
+        run: bash scripts/security/runtime-advisories.sh --tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: github.event_name != 'push'
+        run: bash scripts/security/runtime-advisories.sh --images "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
         env:
           GH_TOKEN: ${{ github.token }}

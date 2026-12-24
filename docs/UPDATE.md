@@ -120,6 +120,8 @@ as the web image carries none) and fails on: a php-src GitHub advisory whose ran
 PHP's branch or Node's major newer than ours (triaged as `php-<release>` or `node-<release>`), a postgresql.org advisory whose fixed release of our major is past ours, an
 nginx.org advisory whose vulnerable range holds ours, or a Caddy or FrankenPHP GitHub advisory whose range does. Take the
 release, or triage it in `.advisoryignore`.
+A push that moves a pin reads PHP, FrankenPHP, nginx and PostgreSQL from the base images its own Dockerfiles name instead
+(`--tree`): `:master` still holds the images published before it.
 The two pages it scrapes must read as at least as many advisories as they held (postgresql.org 60, nginx.org 50): fewer
 means the page changed, and the run fails rather than reading a quiet week.
 The binaries shipped beside the runtimes are read the same way, their own GitHub advisories by range against the version

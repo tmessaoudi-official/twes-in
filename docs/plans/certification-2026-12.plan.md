@@ -17,6 +17,8 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-22 05:59] ASSUMED (review): Doctrine ORM stays at 3.7 — because 3.8 compares a date by its stored value, so two saves in one second no longer move the version of a document whose lines alone changed, and a stale editor was not refused; the four documents' own test caught it. Alternatives: a version moved by hand wherever children change, to be built before 3.8 is taken.
 - [2026-12-22 05:59] ASSUMED (review): The 148 other picks made while the fixes were written are in `certification-2026-12.picks.md`, one line each — because they are too many to read here. Alternatives: all of them in this log.
 - [2026-12-22 09:39] AGREED: The thirteen P1 findings left open are fixed on the session's branch, a failing test first, then pushed and read in CI (the developer, 2026-12-22). Their five picks are at the end of the picks file.
+- [2026-12-23 15:44] AGREED: Resume this certification and finish it before any new work or feature: everything certified and working correctly first, the red CI runs fixed on the way (the developer, 2026-12-23, by message).
+- [2026-12-23 15:54] ASSUMED (review): The open findings are read against today's code and fixed by at most two builders at a time, one on the API and one on the web, each in its own worktree; fresh reviewers read only on a frozen commit, at most five — because the ruled cap is two builders (2026-10-07) and the weekly limit is shared with the developer's other sessions; advisor() agreed. Alternatives: everything in one session, or five builders at once.
 
 ## Formal Plan
 
@@ -42,15 +44,15 @@ A security finding is named here in general terms only (docs/SPEC.md § 7, 2026-
 <!-- progress-block v1 -->
 | # | Step | Size | State | Evidence | Files |
 |---|------|------|-------|----------|-------|
-| L0 | The red weekly scans | M | doing | - | - |
+| L0 | The red weekly scans | M | done | runs 51039334376 and 51359615936 | scripts/security/runtime-advisories.sh, .github/workflows/advisory-feeds.yml |
 | L1 | Baseline: gate, stress, e2e | M | doing | - | - |
 | L2 | The last batch, 36 commits | L | doing | - | - |
 | L3 | The whole platform, area by area | L | doing | - | - |
 | L4 | The whole platform across areas, and in a browser | L | todo | - | - |
 <!-- /progress-block -->
-Where each stopped, on 2026-12-22:
+Where each stands:
 
-- L0: every pin and package at its newest stable release; the scans read the published images, so they turn green once this lands and the images are built again.
+- L0: done, 2026-12-23. Both scans are green on `ae2135b56` (advisory-feeds run 51039334376, second attempt; image-scan run 51359615936). The first attempt was red because it read the published images before that push had published its own; a push now reads the base images its own Dockerfiles name.
 - L1: the API and web suites, the licence gates, the race tests, the production images, the restore drill and the deployment, monitoring and staging checks pass; of 352 browser tests here, 350 passed in one run and the two others once corrected (one said an old wording, the other met a full disk). Not run: the update rehearsal, the chaos run, the release-candidate lane.
 - L2: one round read and fixed; no second clean round.
 - L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds. No P1 found so far is left open: the last thirteen are fixed. The rest of the web's first round was never built: 109 P2, 68 P3 and 26 P4 findings, a few of which other fixes may have settled, wait to be read against the code and built; their list is in the session's private notes.

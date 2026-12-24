@@ -26,13 +26,16 @@
 #   exit 2  usage, or a version list leaving a runtime out
 # Usage: runtime-advisories.sh --images <registry prefix> [.advisoryignore]   read the versions from our three images at
 #                                                                              :master and the proxy's by its digest
+#        runtime-advisories.sh --tree [.advisoryignore]                       the same, ours from the base images this
+#                                                                              tree's Dockerfiles name: for a push, whose
+#                                                                              own images :master does not hold yet
 #        runtime-advisories.sh <versions file> [.advisoryignore]              lines « <runtime> <version> <where> »
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 bash "$root/scripts/lib/host-needs.sh" runtime-advisories curl gh jq || exit 2
 # shellcheck source=lib/versions.sh
 source "$root/scripts/security/lib/versions.sh"
-usage() { echo "Usage: runtime-advisories.sh (--images <registry prefix> | <versions file>) [.advisoryignore]" >&2; exit 2; }
+usage() { echo "Usage: runtime-advisories.sh (--images <registry prefix> | --tree | <versions file>) [.advisoryignore]" >&2; exit 2; }
 required=(php frankenphp caddy nginx postgresql node centrifugo gotenberg mailpit gatus supercronic)
 # Advisories each scraped page held on 2026-12-10 (postgresql.org 118, nginx.org 85), less a margin for the oldest
 # falling off: fewer means the page is no longer read as it was laid out.
@@ -40,10 +43,25 @@ PG_FLOOR=60 NGINX_FLOOR=50
 
 names=() versions=() wheres=() unread=()
 add() { names+=("$1"); versions+=("$2"); wheres+=("$3"); }
-if [[ "${1:-}" == --images ]]; then
-  [[ -n "${2:-}" ]] || usage
-  prefix=${2%/}; shift 2
-  api=$prefix/twes-in-api:master web=$prefix/twes-in-web:master database=$prefix/twes-in-database:master
+if [[ "${1:-}" == --images || "${1:-}" == --tree ]]; then
+  if [[ "$1" == --images ]]; then
+    [[ -n "${2:-}" ]] || usage
+    prefix=${2%/}; shift 2
+    api=$prefix/twes-in-api:master web=$prefix/twes-in-web:master database=$prefix/twes-in-database:master
+  else
+    shift
+    api=$(sed -nE 's#^FROM (dunglas/frankenphp:[^[:space:]]+) AS base$#\1#p' "$root/infra/api/Dockerfile")
+    web=$(sed -nE 's#^FROM (nginx:[^[:space:]]+)$#\1#p' "$root/infra/web/Dockerfile")
+    database=$(sed -nE 's#^FROM (postgres:[^[:space:]]+)$#\1#p' "$root/infra/postgres/Dockerfile")
+    [[ -n "$api" ]] || unread+=("php and frankenphp: no « FROM dunglas/frankenphp:<tag> AS base » in infra/api/Dockerfile")
+    [[ -n "$web" ]] || unread+=("nginx: no « FROM nginx:<tag> » in infra/web/Dockerfile")
+    [[ -n "$database" ]] || unread+=("postgresql: no « FROM postgres:<tag> » in infra/postgres/Dockerfile")
+    if ((${#unread[@]})); then
+      echo "runtime-advisories: FAIL — a version that cannot be read cannot be checked:"
+      printf '  %s\n' "${unread[@]}"
+      exit 1
+    fi
+  fi
   mapfile -t proxies < <(grep -hoE '^[[:space:]]*image: caddy:[^[:space:]"]+@sha256:[0-9a-f]{64}' \
     "$root/compose.deploy.yaml" "$root/compose.onprem.yaml" "$root/infra/monitor/compose.yaml" | sed 's/^[[:space:]]*image: //' | sort -u)
   ((${#proxies[@]})) || unread+=("caddy: no proxy image named by its digest in the compose files")
