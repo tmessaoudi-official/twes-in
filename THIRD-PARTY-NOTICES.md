@@ -105,7 +105,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | spomky-labs/aes-key-wrap | 7.0.1 | MIT | runtime |
 | spomky-labs/cbor-php | 3.5.0 | MIT | runtime |
 | spomky-labs/otphp | 11.6.0 | MIT | runtime |
-| spomky-labs/pki-framework | 1.6.4 | MIT | runtime |
+| spomky-labs/pki-framework | 1.6.5 | MIT | runtime |
 | staabm/side-effects-detector | 1.0.6 | MIT | dev |
 | symfony/asset | 8.2.2 | MIT | runtime |
 | symfony/browser-kit | 8.2.2 | MIT | dev |
