@@ -33,6 +33,7 @@ import {
   type PaymentMethod,
 } from '../invoices-types';
 import { typedText } from '../../shared/form/typed-text';
+import { TYPING_PAUSE } from '../../shared/form/typing-pause';
 import { refusalKey } from '../../shared/errors/unknown-refusal';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
 
@@ -237,7 +238,7 @@ export class InvoiceBulkPayDialog {
   constructor() {
     void this.preview();
     this.group.controls['date']!.valueChanges.pipe(
-      debounceTime(300),
+      debounceTime(inject(TYPING_PAUSE)),
       distinctUntilChanged(),
       takeUntilDestroyed(inject(DestroyRef)),
     ).subscribe(() => void this.preview());

@@ -58,9 +58,7 @@ import {
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
-
-/** How long the choice rests before its preview is asked for: a picture per keystroke would be wasted. */
-export const PREVIEW_DELAY_MS = 300;
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 
 /**
  * How the company's documents print: a built-in layout, the accent, the room the logo may take and the watermark, tried on the
@@ -188,7 +186,7 @@ export class DocumentDesignPage implements OnInit {
     inject(UnsavedChanges).declare(this.changes);
     inject(ScreenActions).declare(this.recordActions);
     this.form.valueChanges
-      .pipe(debounceTime(PREVIEW_DELAY_MS), takeUntilDestroyed())
+      .pipe(debounceTime(inject(TYPING_PAUSE)), takeUntilDestroyed())
       .subscribe(() => void this.showPreview());
     this.form.valueChanges
       .pipe(takeUntilDestroyed())

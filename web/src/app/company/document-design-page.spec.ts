@@ -23,7 +23,8 @@ import {
 import { Session } from '../shared/session/session';
 import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { DocumentDesignFacade } from './document-design-facade';
-import { DocumentDesignPage, PREVIEW_DELAY_MS } from './document-design-page';
+import { DocumentDesignPage } from './document-design-page';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import type { PreviewState } from './document-design-types';
 
 class StaticLoader implements TranslateLoader {
@@ -189,6 +190,7 @@ describe('DocumentDesignPage', () => {
       providers: [
         ...provideQuietFeedback(),
         provideRouter([]),
+        { provide: TYPING_PAUSE, useValue: 0 },
         provideTranslateService({
           lang: 'fr',
           fallbackLang: 'fr',
@@ -264,9 +266,8 @@ describe('DocumentDesignPage', () => {
     design.preview.mockClear();
 
     (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
-    await settle();
     expect(design.preview).not.toHaveBeenCalled();
-    await settle(PREVIEW_DELAY_MS + 50);
+    await settle();
 
     expect(design.preview).toHaveBeenCalledExactlyOnceWith('c1', {
       layout: 'compact',
@@ -360,7 +361,7 @@ describe('DocumentDesignPage', () => {
     design.preview.mockClear();
 
     button('record-revert').click();
-    await settle(PREVIEW_DELAY_MS + 50);
+    await settle();
 
     expect(layoutChecked()).toBe('documents-layout-modern');
     expect(design.preview).toHaveBeenCalledExactlyOnceWith('c1', {
@@ -391,7 +392,7 @@ describe('DocumentDesignPage', () => {
     await settle();
     (q('documents-watermark-spread-spread')?.querySelector('input') as HTMLInputElement).click();
     (q('documents-watermark-turn-45')?.querySelector('input') as HTMLInputElement).click();
-    await settle(PREVIEW_DELAY_MS + 50);
+    await settle();
 
     expect(design.preview).toHaveBeenLastCalledWith('c1', {
       layout: 'modern',
@@ -429,7 +430,7 @@ describe('DocumentDesignPage', () => {
     for (const refused of ['200', '60.5']) {
       width.value = refused;
       width.dispatchEvent(new Event('input'));
-      await settle(PREVIEW_DELAY_MS + 50);
+      await settle();
       expect(design.preview).not.toHaveBeenCalled();
       // The bar's save stays offered while something changed; pressing it shows why instead of saving.
       button('record-save').click();
@@ -443,7 +444,7 @@ describe('DocumentDesignPage', () => {
 
     width.value = '60';
     width.dispatchEvent(new Event('input'));
-    await settle(PREVIEW_DELAY_MS + 50);
+    await settle();
     expect(height.value).toBe('20');
     expect(design.preview).toHaveBeenCalledExactlyOnceWith('c1', {
       layout: 'modern',
@@ -474,7 +475,7 @@ describe('DocumentDesignPage', () => {
     const height = q('documents-logo-height') as HTMLInputElement;
     height.value = '30';
     height.dispatchEvent(new Event('input'));
-    await settle(PREVIEW_DELAY_MS + 50);
+    await settle();
     expect((q('documents-logo-width') as HTMLInputElement).value).toBe('48');
     expect(design.preview).toHaveBeenLastCalledWith('c1', {
       layout: 'modern',

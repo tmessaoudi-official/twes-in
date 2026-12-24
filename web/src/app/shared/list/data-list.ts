@@ -129,6 +129,7 @@ import { ConfirmDialog } from '../ui/confirm-dialog';
 import type { ActionConfirm } from '../actions/screen-action';
 import { TextFactor, WINDOW_CLASS } from '../ui/window-class';
 import { typedText } from '../form/typed-text';
+import { TYPING_PAUSE } from '../form/typing-pause';
 
 /** `<ng-template appDataListCell="columnId" let-row>`: how one column's cell renders instead of its plain value. */
 @Directive({ selector: 'ng-template[appDataListCell]' })
@@ -170,8 +171,6 @@ const ACTION_SLOT = 40;
 const ACTIONS_PADDING = 32;
 /** What the next step's word adds to its icon: a word of about twelve letters. */
 const ACTION_WORD = 104;
-/** How long typing pauses before a list the API pages asks for the words. */
-export const LIST_SEARCH_PAUSE_MS = 300;
 
 const clampWidth = (width: number): number => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
 
@@ -371,6 +370,7 @@ export class DataList<Row> implements OnInit {
   private readonly format = inject(FormatFacade);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly typingPause = inject(TYPING_PAUSE);
 
   readonly descriptor = input.required<ListDescriptor<Row>>();
   readonly rows = input.required<readonly Row[]>();
@@ -1247,7 +1247,7 @@ export class DataList<Row> implements OnInit {
     this.searchTimer = setTimeout(() => {
       this.searchTimer = null;
       this.searched.set(words);
-    }, LIST_SEARCH_PAUSE_MS);
+    }, this.typingPause);
   }
 
   protected isActive(row: Row): boolean {

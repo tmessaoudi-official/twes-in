@@ -2,13 +2,13 @@
 
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TYPING_PAUSE } from '../form/typing-pause';
 import {
   type DocumentFigures,
   figuresByLine,
   type LineFigures,
   liveFigures,
   negated,
-  PREVIEW_DELAY,
   toDocumentFigures,
 } from './document-figures';
 
@@ -85,7 +85,7 @@ describe('liveFigures', () => {
   }
 
   function create() {
-    TestBed.configureTestingModule({ providers: [{ provide: PREVIEW_DELAY, useValue: 250 }] });
+    TestBed.configureTestingModule({ providers: [{ provide: TYPING_PAUSE, useValue: 250 }] });
     const shown = TestBed.runInInjectionContext(() => liveFigures(() => draft(), ask));
     TestBed.tick();
     return shown;
@@ -119,7 +119,7 @@ describe('liveFigures', () => {
     // A keystroke that changes nothing (a field touched, a value typed back) builds a new draft object.
     const typed = signal(0);
     const asked = vi.fn(async (body: { total: string }) => figures(body.total));
-    TestBed.configureTestingModule({ providers: [{ provide: PREVIEW_DELAY, useValue: 250 }] });
+    TestBed.configureTestingModule({ providers: [{ provide: TYPING_PAUSE, useValue: 250 }] });
     TestBed.runInInjectionContext(() => liveFigures(() => (typed(), { total: '5.000' }), asked));
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(250);

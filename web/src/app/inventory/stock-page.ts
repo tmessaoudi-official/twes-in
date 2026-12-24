@@ -27,6 +27,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { typedText } from '../shared/form/typed-text';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import type { PickOption } from '../shared/form/pick-field';
 import { type DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
@@ -110,6 +111,7 @@ export class StockPage implements OnInit {
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
   private readonly productScans = inject(ProductScans);
+  private readonly typingPause = inject(TYPING_PAUSE);
 
   /** Where a line's quantity came from: an address, so it is a real link rather than a button that navigates. */
   protected readonly list = computed<ListDescriptor<StockListRow>>(() => ({
@@ -476,7 +478,7 @@ export class StockPage implements OnInit {
         return;
       }
       const subscription = form.valueChanges
-        .pipe(startWith(null), debounceTime(250))
+        .pipe(startWith(null), debounceTime(this.typingPause))
         .subscribe(() => void this.askCost(form));
       onCleanup(() => subscription.unsubscribe());
     });

@@ -23,6 +23,7 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import type { PickAsked } from '../shared/form/pick-api';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import { InventoryFacade } from './inventory-facade';
 import type {
   InventoryError,
@@ -254,6 +255,7 @@ describe('StockPage', () => {
     TestBed.configureTestingModule({
       imports: [StockPage],
       providers: [
+        { provide: TYPING_PAUSE, useValue: 0 },
         ...provideQuietFeedback(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -733,7 +735,7 @@ describe('StockPage', () => {
       lastCost: '1100.0000',
       lastAt: '2026-10-01T09:00:00+00:00',
     };
-    const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 320));
+    const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
     it('shows the three figures beside the receipt and sends the choice made on them', async () => {
       facade.receiptCost.mockResolvedValue(view);

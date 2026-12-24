@@ -27,6 +27,7 @@ import { debounceTime } from 'rxjs';
 import { ScanGap } from '../scan/scan-gap';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
 import { typedText } from './typed-text';
+import { TYPING_PAUSE } from './typing-pause';
 
 /** One thing a person may pick: what they type to find it, and what they read to recognise it. */
 export interface PickOption {
@@ -40,9 +41,6 @@ export interface PickOption {
    */
   picture?: string | null;
 }
-
-/** How long a person stops typing before the API is asked (docs/SPEC.md § 7, 2026-09-17, ruling 3). */
-export const PICK_PAUSE_MS = 300;
 
 /**
  * A field that asks the API for the few things a person means, instead of being handed every one of them
@@ -234,7 +232,7 @@ export class PickField {
 
   private readonly words = toSignal(
     this.typed.valueChanges.pipe(
-      debounceTime(PICK_PAUSE_MS),
+      debounceTime(inject(TYPING_PAUSE)),
       takeUntilDestroyed(inject(DestroyRef)),
     ),
     { initialValue: '' as string | PickOption },

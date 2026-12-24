@@ -35,7 +35,7 @@ import { ProductOnView } from './product-on-view';
 import type { SettingRow } from '../shared/settings/settings-types';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { ArticleSettings } from './articles/article-settings-facade';
-import { PRICE_PREVIEW_DELAY } from './pricing/price-calculator';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import { ProductsFacade } from './products-facade';
 import type {
   ProductCategoryRow,
@@ -236,7 +236,7 @@ describe('ProductPage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ProductsFacade, useValue: facade },
-        { provide: PRICE_PREVIEW_DELAY, useValue: 0 },
+        { provide: TYPING_PAUSE, useValue: 0 },
         { provide: ArticleSettings, useValue: articleSettings },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },

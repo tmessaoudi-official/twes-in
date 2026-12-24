@@ -22,14 +22,10 @@ import {
 } from '../shared/settings/settings-facade';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import { InventoryFacade } from './inventory-facade';
 import type { LocationContents, StockLevelRow } from './inventory-types';
-import {
-  CONTENTS_SEARCH_FROM,
-  CONTENTS_SEARCH_PAUSE_MS,
-  type PlaceAct,
-  PlaceContents,
-} from './place-contents';
+import { CONTENTS_SEARCH_FROM, type PlaceAct, PlaceContents } from './place-contents';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -130,7 +126,7 @@ describe('PlaceContents', () => {
     const field = q('stock-contents-search') as HTMLInputElement;
     field.value = words;
     field.dispatchEvent(new Event('input'));
-    await new Promise((resolve) => setTimeout(resolve, CONTENTS_SEARCH_PAUSE_MS + 10));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await settle();
   }
 
@@ -162,6 +158,7 @@ describe('PlaceContents', () => {
           fallbackLang: 'fr',
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
+        { provide: TYPING_PAUSE, useValue: 0 },
         { provide: InventoryFacade, useValue: facade },
         { provide: COARSE_POINTER, useValue: finger.asReadonly() },
         {

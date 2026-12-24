@@ -68,6 +68,13 @@ const RESTRICTED_SYNTAX = [
     message:
       'revealInvalid() (shared/form/reveal-invalid) or DescriptorForm.showErrors() shows the errors and puts the cursor in the first wrong field.',
   },
+  // A pause of its own makes one screen answer slower than the next, and its spec wait it out.
+  {
+    selector:
+      "CallExpression[callee.name='debounceTime']:matches([arguments.0.type='Literal'], [arguments.0.name=/^[A-Z0-9_]+$/])",
+    message:
+      'inject(TYPING_PAUSE) (shared/form/typing-pause) is how long typing rests on every screen before it is acted on.',
+  },
   // Built where signals are read, a form is built again by any of them moving, over what is being typed.
   {
     selector:

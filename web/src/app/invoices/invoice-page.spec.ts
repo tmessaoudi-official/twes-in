@@ -30,11 +30,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { FileSaver } from '../shared/files/save-file';
 import { InvoicesFacade } from './invoices-facade';
 import { ShortSales } from '../inventory/short-sale-dialog';
-import {
-  type ChargeLeftOutReason,
-  PREVIEW_DELAY,
-  type PreviewBody,
-} from '../shared/documents/document-figures';
+import { type ChargeLeftOutReason, type PreviewBody } from '../shared/documents/document-figures';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import { ProductScans } from '../products/scan/product-scans';
 import { ScanBus } from '../shared/scan/scan-bus';
@@ -49,6 +45,7 @@ import type {
   ProductOption,
 } from './invoices-types';
 import type { PickAsked } from '../shared/form/pick-api';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import {
   effectsSaid,
   effectToasts,
@@ -533,7 +530,7 @@ describe('InvoicePage', () => {
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
-        { provide: PREVIEW_DELAY, useValue: 0 },
+        { provide: TYPING_PAUSE, useValue: 0 },
       ],
     });
   }

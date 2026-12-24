@@ -56,7 +56,7 @@ import {
 import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { LiveChanges } from '../shared/realtime/live-changes';
-import { PREVIEW_DELAY } from '../shared/documents/document-figures';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -419,7 +419,7 @@ describe('DeliveryNotePage', () => {
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
-        { provide: PREVIEW_DELAY, useValue: 0 },
+        { provide: TYPING_PAUSE, useValue: 0 },
       ],
     });
   }

@@ -14,6 +14,7 @@ import {
 } from '../../shared/settings/settings-facade';
 import { Feedback } from '../../shared/feedback/feedback';
 import type { DescriptorFormGroup } from '../../shared/form/form-builder';
+import { TYPING_PAUSE } from '../../shared/form/typing-pause';
 import { provideQuietFeedback, type RecordedFeedback } from '../../shared/testing/feedback';
 import { InvoiceBulkPayDialog } from './invoice-bulk-pay-dialog';
 import { InvoicesRefused } from '../invoices-api';
@@ -67,6 +68,7 @@ describe('InvoiceBulkPayDialog', () => {
       providers: [
         provideTranslateService({ lang: 'fr' }),
         provideQuietFeedback(),
+        { provide: TYPING_PAUSE, useValue: 0 },
         { provide: AuthFacade, useValue: { me: () => null } },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -136,7 +138,7 @@ describe('InvoiceBulkPayDialog', () => {
     const fixture = await open();
 
     dayOf(fixture).setValue('2026-10-01');
-    await settle(fixture, 350);
+    await settle(fixture);
 
     expect(checked).toHaveBeenLastCalledWith('c1', 'pay', ['a', 'b', 'c'], '2026-10-01');
     expect(el(fixture, 'invoice-bulk-pay-skipped-a')!.textContent).toContain(
@@ -247,7 +249,7 @@ describe('InvoiceBulkPayDialog', () => {
     ];
     const fixture = await open();
     dayOf(fixture).setValue('2026-10-12');
-    await settle(fixture, 350);
+    await settle(fixture);
 
     expect(said()).toEqual([]);
     expect(
@@ -267,7 +269,7 @@ describe('InvoiceBulkPayDialog', () => {
     ];
     const fixture = await open();
     dayOf(fixture).setValue('2026-10-10');
-    await settle(fixture, 350);
+    await settle(fixture);
 
     answerFirst(preview(left('a', 'FAC-1', 'paid')));
     await settle(fixture);

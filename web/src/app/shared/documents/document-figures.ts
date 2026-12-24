@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { computed, InjectionToken, inject, linkedSignal, type Signal } from '@angular/core';
+import { computed, inject, linkedSignal, type Signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, from, map, of, switchMap } from 'rxjs';
+import { TYPING_PAUSE } from '../form/typing-pause';
 
 /** One line as the calculator works it out: what it is before any discount, after its own, and what it adds. */
 export interface LineFigures {
@@ -136,15 +137,6 @@ export function toDocumentFigures(
 }
 
 /**
- * How long typing rests before the figures are asked for: long enough that a number typed is not asked digit by
- * digit, short enough that the figures follow the hand.
- */
-export const PREVIEW_DELAY = new InjectionToken<number>('PREVIEW_DELAY', {
-  providedIn: 'root',
-  factory: () => 250,
-});
-
-/**
  * A document's figures as it is typed. `draft` is what would be sent, or null when there is nothing to ask (a
  * document that no longer changes, or one missing who it is for); it is asked once it has rested, a later draft
  * replaces an answer still on its way, and an equal draft is not asked again. Null until the first answer, and
@@ -154,11 +146,11 @@ export function liveFigures<T>(
   draft: () => T | null,
   ask: (draft: T) => Promise<DocumentFigures | null>,
 ): Signal<DocumentFigures | null> {
-  const delay = inject(PREVIEW_DELAY);
+  const typingPause = inject(TYPING_PAUSE);
   const rested = computed(draft, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   return toSignal(
     toObservable(rested).pipe(
-      debounceTime(delay),
+      debounceTime(typingPause),
       switchMap((body) => (body === null ? of(null) : from(ask(body)))),
       map((figures) => figures ?? null),
     ),

@@ -7,7 +7,6 @@ import {
   computed,
   effect,
   inject,
-  InjectionToken,
   Injector,
   input,
   type Signal,
@@ -39,12 +38,8 @@ import {
 import { ProductsFacade } from '../products-facade';
 import type { PricePreviewLine } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
+import { TYPING_PAUSE } from '../../shared/form/typing-pause';
 import { decimalTyped } from '../../shared/i18n/format';
-
-/** How long typing must pause before a price is counted with its taxes, so a burst of keys asks once. */
-export const PRICE_PREVIEW_DELAY = new InjectionToken<number>('PRICE_PREVIEW_DELAY', {
-  factory: () => 250,
-});
 
 /**
  * The lines counted, the words of the API's refusal when the price cannot be totalled (one too large for an amount),
@@ -307,7 +302,7 @@ export class PriceCalculator {
   readonly packs = input<readonly number[]>([]);
 
   private readonly products = inject(ProductsFacade);
-  private readonly delay = inject(PRICE_PREVIEW_DELAY);
+  private readonly typingPause = inject(TYPING_PAUSE);
   private readonly injector = inject(Injector);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatFacade);
@@ -447,7 +442,7 @@ export class PriceCalculator {
           .then((said) => {
             if (turn === asked) shown.set(said);
           });
-      }, this.delay);
+      }, this.typingPause);
       onCleanup(() => clearTimeout(timer));
     });
     return shown.asReadonly();

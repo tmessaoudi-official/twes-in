@@ -30,14 +30,13 @@ import { InventoryFacade } from './inventory-facade';
 import type { StockLevelRow } from './inventory-types';
 import type { MovementAsked } from './place-movement';
 import { typedText } from '../shared/form/typed-text';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 
 /** What a line was asked to do, for the map's panel to open its movement. */
 export type PlaceAct = MovementAsked;
 
 /** Past this many lines a place is searched rather than read down: a shelf of six is read at a glance. */
 export const CONTENTS_SEARCH_FROM = 6;
-/** The words are asked once typing rests, as a paged list asks: one read per word, not one per letter. */
-export const CONTENTS_SEARCH_PAUSE_MS = 300;
 
 /**
  * « Ce qu'il y a ici »: what a place holds, with every place under it, and the homes there holding nothing, which are
@@ -68,6 +67,7 @@ export class PlaceContents {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly auth = inject(AuthFacade);
+  private readonly typingPause = inject(TYPING_PAUSE);
 
   readonly companyId = input.required<string>();
   readonly locationId = input.required<string>();
@@ -178,6 +178,6 @@ export class PlaceContents {
     this.searchTimer = setTimeout(() => {
       this.searchTimer = null;
       if (this.locationId() === place) this.searched.set(typedText(words));
-    }, CONTENTS_SEARCH_PAUSE_MS);
+    }, this.typingPause);
   }
 }

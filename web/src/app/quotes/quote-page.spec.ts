@@ -48,7 +48,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { QuotesRefused } from './quotes-api';
 import { QuotesFacade } from './quotes-facade';
-import { PREVIEW_DELAY } from '../shared/documents/document-figures';
+import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import type { QuoteAttachment, QuoteRow, QuotesError } from './quotes-types';
 import { TextsParts } from '../shared/i18n/texts-part';
 
@@ -397,7 +397,7 @@ describe('QuotePage', () => {
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
-        { provide: PREVIEW_DELAY, useValue: 0 },
+        { provide: TYPING_PAUSE, useValue: 0 },
       ],
     });
   });

@@ -9,7 +9,8 @@ import type { DescriptorFormGroup } from '../../shared/form/form-builder';
 import { FORM_REFUSAL_TEXTS } from '../../shared/form/form-refusal-texts';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import { FormatFacade } from '../../shared/i18n/format-facade';
-import { PRICE_PREVIEW_DELAY, PriceCalculator } from './price-calculator';
+import { TYPING_PAUSE } from '../../shared/form/typing-pause';
+import { PriceCalculator } from './price-calculator';
 import { ProductsFacade } from '../products-facade';
 import type { PricePreviewLine } from '../products-types';
 
@@ -93,7 +94,7 @@ describe('PriceCalculator', () => {
             percent: (value: string) => `~${value}\u00a0%`,
           },
         },
-        { provide: PRICE_PREVIEW_DELAY, useValue: 0 },
+        { provide: TYPING_PAUSE, useValue: 0 },
         { provide: TextsParts, useValue: { open: vi.fn(() => Promise.resolve()) } },
       ],
     });
