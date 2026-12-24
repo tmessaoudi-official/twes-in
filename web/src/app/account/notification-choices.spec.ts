@@ -297,6 +297,67 @@ describe('NotificationChoices', () => {
     expect(bell.refresh).not.toHaveBeenCalled();
   });
 
+  // Each change carries the whole row: two in flight at once let the first one's refusal put back what the second kept.
+  describe('two changes of one row, the second made before the first is answered', () => {
+    const answers: { keep: () => void; refuse: () => void }[] = [];
+    let root: HTMLElement;
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    const shown = () =>
+      ['bell', 'email'].map((channel) =>
+        switchOf(root, `notification-c1-stock.low-${channel}`)?.getAttribute('aria-checked'),
+      );
+
+    beforeEach(async () => {
+      answers.length = 0;
+      api.change.mockImplementation(
+        () =>
+          new Promise<void>((resolve, reject) =>
+            answers.push({ keep: resolve, refuse: () => reject(new Error('offline')) }),
+          ),
+      );
+      root = await render();
+      switchOf(root, 'notification-c1-stock.low-bell')!.click();
+      await settle();
+      switchOf(root, 'notification-c1-stock.low-email')!.click();
+      await settle();
+      expect(shown()).toEqual(['false', 'false']);
+    });
+
+    it('puts back the refused one alone', async () => {
+      answers[0]!.refuse();
+      await settle();
+      answers[1]!.keep();
+      await settle();
+
+      expect(shown()).toEqual(['true', 'false']);
+      expect(api.change).toHaveBeenCalledTimes(2);
+      expect(api.change.mock.calls[1]![0]).toMatchObject({ bell: true, email: false });
+    });
+
+    it('sends the second on top of the first, once the first is kept', async () => {
+      answers[0]!.keep();
+      await settle();
+      answers[1]!.keep();
+      await settle();
+
+      expect(shown()).toEqual(['false', 'false']);
+      expect(api.change.mock.calls[1]![0]).toMatchObject({ bell: false, email: false });
+    });
+  });
+
+  it('lets another row’s change go at once, whatever the first waits for', async () => {
+    api.change.mockReturnValue(new Promise(() => undefined));
+    const root = await render();
+    switchOf(root, 'notification-c1-stock.low-bell')!.click();
+    switchOf(root, 'notification-c2-stock.low-bell')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(api.change).toHaveBeenCalledTimes(2);
+  });
+
   it('puts the switch back, and says nothing more, when an interceptor said the refusal already', async () => {
     api.change.mockRejectedValue(demoAnswer());
     const root = await render();

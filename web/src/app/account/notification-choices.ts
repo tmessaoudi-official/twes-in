@@ -100,34 +100,59 @@ export class NotificationChoices implements OnInit {
     channel: 'bell' | 'email',
     event: MatSlideToggleChange,
   ): Promise<void> {
-    const changed = { ...choice, [channel]: event.checked };
-    this.replace(choice, changed);
+    const row = this.testId(choice);
+    const wanted = event.checked;
+    this.show(row, channel, wanted);
     // A list on its way may hold the switch as it was: it is dropped, and read again once this is kept.
     const overtaken = this.reading;
     const asked = this.asked;
     this.lists.next();
     this.reading = false;
     try {
-      await this.api.change(changed);
+      await this.inTurn(row, async () => {
+        const changed = { ...(this.held.get(row) ?? choice), [channel]: wanted };
+        await this.api.change(changed);
+        this.held.set(row, changed);
+      });
     } catch (error) {
-      this.replace(changed, choice);
+      const kept = (this.held.get(row) ?? choice)[channel];
+      this.show(row, channel, kept);
       // The binding reads the same value it last drew, so it would not move the switch back by itself.
-      event.source.checked = choice[channel];
+      event.source.checked = kept;
       if (!saidAlready(error)) this.feedback.failure('account.notifications.failed');
       if (overtaken) void this.load();
       return;
     }
+    this.show(row, channel, wanted);
     if (overtaken || asked !== this.asked) void this.load();
     // The bell counts on the API's side, and this tab hears no live change it caused itself.
     void this.bell.refresh();
   }
 
-  private replace(before: NotificationChoice, after: NotificationChoice): void {
+  private show(row: string, channel: 'bell' | 'email', on: boolean): void {
     this.choices.update((choices) =>
       (choices ?? []).map((each) =>
-        each.companyId === before.companyId && each.type === before.type ? after : each,
+        this.testId(each) === row ? { ...each, [channel]: on } : each,
       ),
     );
+  }
+
+  /** Each row as the API holds it, which a refused change goes back to. */
+  private held = new Map<string, NotificationChoice>();
+  private readonly turns = new Map<string, Promise<void>>();
+
+  /**
+   * One change of a row at a time, each made on the row as the one before left it: a change carries both switches, so
+   * two in flight would each send what the other had not been told was kept.
+   */
+  private inTurn(row: string, change: () => Promise<void>): Promise<void> {
+    const mine = (this.turns.get(row) ?? Promise.resolve()).then(change);
+    // The change says its own refusal: the next one only waits for it.
+    this.turns.set(
+      row,
+      mine.catch(() => undefined),
+    );
+    return mine;
   }
 
   private readonly lists = new LatestRequest();
@@ -143,6 +168,7 @@ export class NotificationChoices implements OnInit {
         () => this.api.list(),
         (choices) => {
           this.reading = false;
+          this.held = new Map(choices.map((choice) => [this.testId(choice), choice]));
           this.choices.set(choices);
           this.unreachable.set(false);
         },
