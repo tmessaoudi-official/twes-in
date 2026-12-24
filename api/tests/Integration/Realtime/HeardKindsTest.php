@@ -94,7 +94,7 @@ final class HeardKindsTest extends KernelTestCase
         $files = array_filter($this->files($root.'/web/src/app', 'ts'), static fn (string $file): bool => !str_ends_with($file, '.spec.ts'));
         $constants = [];
         foreach ($files as $file) {
-            preg_match_all("/const ([A-Z][A-Z_]+)\\b[^=;]*=\\s*(\\[[^\\]]*\\]|'[a-z_]+')/", (string) file_get_contents($file), $found, \PREG_SET_ORDER);
+            preg_match_all("/const ([A-Z][A-Z_]+)\\b[^=;]*=\\s*(?:new Set\\(\\s*)?(\\[[^\\]]*\\]|'[a-z_]+')/", (string) file_get_contents($file), $found, \PREG_SET_ORDER);
             foreach ($found as [, $name, $value]) {
                 $constants[$name] = $value;
             }
@@ -105,6 +105,9 @@ final class HeardKindsTest extends KernelTestCase
             $where = $this->relative($root, $file);
             preg_match_all('/(?:reloadOn|\\.on)\\(\\s*(\\[[^\\]]*\\]|[A-Z][A-Z_]+)/', $source, $found);
             $arguments = $found[1];
+            // The bell reads the person's own messages itself, against the kinds that move its count.
+            preg_match_all('/\b([A-Z][A-Z_]+)\.has\(\s*readLiveChange\(/', $source, $asked);
+            $arguments = [...$arguments, ...$asked[1]];
             preg_match_all('/(?:liveRecord|listRecord)\(\{/', $source, $records, \PREG_OFFSET_CAPTURE);
             foreach ($records[0] as [$call, $at]) {
                 $options = substr($source, $at + \strlen($call), 400);
