@@ -55,7 +55,7 @@ export class DocumentDesignApi {
 
   /**
    * The company logo's own proportions, its width over its height, which a locked size keeps; null when the company has
-   * no logo yet, or the picture cannot be read here.
+   * no logo yet, or the picture cannot be drawn here. A lost connection is thrown: it says nothing of the logo.
    */
   async logoRatio(companyId: string): Promise<number | null> {
     try {
@@ -69,7 +69,8 @@ export class DocumentDesignApi {
       const ratio = bitmap.height > 0 ? bitmap.width / bitmap.height : null;
       bitmap.close();
       return ratio;
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && isUnreachable(error)) throw error;
       // failure-kept: no proportions to hold, and the size is typed freely.
       return null;
     }

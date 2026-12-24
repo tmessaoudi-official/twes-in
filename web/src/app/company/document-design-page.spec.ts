@@ -21,6 +21,7 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import { Session } from '../shared/session/session';
+import { announceSaved } from '../shared/testing/live';
 import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { DocumentDesignFacade } from './document-design-facade';
 import { DocumentDesignPage } from './document-design-page';
@@ -181,6 +182,7 @@ describe('DocumentDesignPage', () => {
       ]);
       return true;
     });
+    design.loadLogoRatio.mockReset().mockResolvedValue(undefined);
     design.preview.mockReset().mockImplementation(async () => {
       picture.set('data:image/png;base64,UE5H');
       state.set('ready');
@@ -352,6 +354,26 @@ describe('DocumentDesignPage', () => {
     expect(successToasts()).toEqual(['documents.saved']);
     expect(failureToasts()).toEqual([]);
     expect(button('record-save').disabled).toBe(true);
+  });
+
+  it('follows a logo changed elsewhere: its proportions read again, and the picture asked again with what is being chosen', async () => {
+    await open();
+    expect(design.loadLogoRatio).toHaveBeenCalledExactlyOnceWith('c1');
+    const width = q('documents-logo-width') as HTMLInputElement;
+    width.value = '60';
+    width.dispatchEvent(new Event('input'));
+    await settle();
+    design.preview.mockClear();
+
+    await announceSaved('company', 'c1');
+    await settle();
+
+    expect(design.loadLogoRatio).toHaveBeenCalledTimes(2);
+    expect(design.preview).toHaveBeenCalledExactlyOnceWith(
+      'c1',
+      expect.objectContaining({ logoWidth: 60, logoHeight: 20 }),
+    );
+    expect(width.value).toBe('60');
   });
 
   it('goes back to the saved design, and shows it again', async () => {

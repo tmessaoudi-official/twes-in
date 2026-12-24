@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { DocumentDesignApi, PreviewRefused } from './document-design-api';
@@ -111,5 +111,11 @@ describe('DocumentDesignApi', () => {
       .flush(new Blob([]), { status: 404, statusText: 'Not Found' });
     expect(await none).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it('tells a logo the network kept from us from a company with none', async () => {
+    const lost = api.logoRatio('c1');
+    http.expectOne('/api/companies/c1/logo').error(new ProgressEvent('error'));
+    await expect(lost).rejects.toBeInstanceOf(HttpErrorResponse);
   });
 });

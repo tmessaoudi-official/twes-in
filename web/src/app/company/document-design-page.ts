@@ -231,16 +231,27 @@ export class DocumentDesignPage implements OnInit {
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
     const companyId = this.company()?.id;
-    if (companyId && this.mayManage()) void this.load(companyId);
+    if (companyId && this.mayManage()) void this.readAll(companyId);
   }
 
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || !this.mayManage()) return;
-    // Another tab or member saving a design: the form follows it unless something is being chosen here.
-    this.live.reloadOn(['setting'], () => this.load(companyId), this.destroyRef);
-    void this.design.loadLogoRatio(companyId);
-    await this.load(companyId);
+    // Another tab or member saving a design: the form follows it unless something is being chosen here. The logo is the
+    // company's: a new one changes the proportions a size keeps to, and the picture of what is chosen here too.
+    this.live.reloadOn(
+      ['setting', 'company'],
+      async () => {
+        await this.readAll(companyId);
+        if (this.changes() > 0) await this.showPreview();
+      },
+      this.destroyRef,
+    );
+    await this.readAll(companyId);
+  }
+
+  private async readAll(companyId: string): Promise<void> {
+    await Promise.all([this.design.loadLogoRatio(companyId), this.load(companyId)]);
   }
 
   protected async save(): Promise<void> {

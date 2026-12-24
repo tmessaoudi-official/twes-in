@@ -27,10 +27,14 @@ export class DocumentDesignFacade {
   readonly logoRatio = this.logoRatioSignal.asReadonly();
 
   async loadLogoRatio(companyId: string): Promise<void> {
-    await this.logos.take(
-      () => this.api.logoRatio(companyId),
-      (ratio) => this.logoRatioSignal.set(ratio),
-    );
+    try {
+      await this.logos.take(
+        () => this.api.logoRatio(companyId),
+        (ratio) => this.logoRatioSignal.set(ratio),
+      );
+    } catch {
+      // failure-kept: the proportions last read stay, and with none read a size is typed freely.
+    }
   }
 
   /** No picture, and why: what the page says when it has no design to ask for. Drops any answer still on its way. */

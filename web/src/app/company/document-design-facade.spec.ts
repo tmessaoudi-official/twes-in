@@ -30,7 +30,7 @@ describe('DocumentDesignFacade', () => {
       (_companyId: string, design: DocumentDesign) =>
         new Promise<string>((settle, refuse) => answers.push({ design, settle, refuse })),
     ),
-    logoRatio: vi.fn(async () => 3),
+    logoRatio: vi.fn(async (): Promise<number | null> => 3),
   };
   let facade: DocumentDesignFacade;
 
@@ -84,6 +84,19 @@ describe('DocumentDesignFacade', () => {
     await refused;
 
     expect([facade.picture(), facade.state()]).toEqual([null, 'nothing']);
+  });
+
+  it('keeps the proportions last read when they cannot be read again, and forgets those of a logo taken off', async () => {
+    await facade.loadLogoRatio('c1');
+    expect(facade.logoRatio()).toBe(3);
+
+    api.logoRatio.mockRejectedValueOnce(new Error('network'));
+    await facade.loadLogoRatio('c1');
+    expect(facade.logoRatio()).toBe(3);
+
+    api.logoRatio.mockResolvedValueOnce(null);
+    await facade.loadLogoRatio('c1');
+    expect(facade.logoRatio()).toBeNull();
   });
 
   it('says why there is nothing to ask for, and an answer still on its way does not undo it', async () => {
