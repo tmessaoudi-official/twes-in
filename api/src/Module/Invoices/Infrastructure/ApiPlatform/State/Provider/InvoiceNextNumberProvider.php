@@ -47,6 +47,7 @@ final readonly class InvoiceNextNumberProvider implements ProviderInterface
         $resource = new InvoiceNextNumberResource();
         $resource->number = $preview->number;
         $resource->operationCategory = $preview->operations?->value;
+        $resource->taxesWithoutExemption = $preview->taxesWithoutExemption;
 
         return $resource;
     }

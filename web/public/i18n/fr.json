@@ -1379,6 +1379,8 @@
       "print_current": "Imprimer une copie à jour",
       "issue_title": "Émettre cette facture ?",
       "issue_message": "Elle reçoit son numéro et ne se modifie plus : une erreur se corrige ensuite par un avoir.",
+      "issue_without_exemption": "La taxe {{taxes}} est à 0 % et n’indique aucune mention d’exonération : la facture ou l’avoir partira sans elle. Elle s’écrit dans Taxes, sur cette taxe. Vous pouvez aussi émettre maintenant.",
+      "issue_without_exemptions": "Ces taxes sont à 0 % et n’indiquent aucune mention d’exonération : {{taxes}}. La facture ou l’avoir partira sans elle. Elle s’écrit dans Taxes, sur chacune. Vous pouvez aussi émettre maintenant.",
       "issue_credit_note_title": "Émettre cet avoir ?",
       "issue_credit_note_message": "Il reçoit son numéro et ne se modifie plus.",
       "issue_credit_note_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} au crédit de {{customer}}, et ne se modifiera plus.",

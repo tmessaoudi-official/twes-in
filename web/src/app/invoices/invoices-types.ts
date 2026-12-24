@@ -527,11 +527,13 @@ export type LineDiscountEntry = 'per_line' | 'per_unit';
 export type OperationCategory = 'goods' | 'services' | 'both';
 export const OPERATION_CATEGORIES: readonly OperationCategory[] = ['goods', 'services', 'both'];
 
-/** What issuing a draft now would give it, said before it is done: its number and, where the law asks, its operations. */
+/** What issuing a draft now would give it, said before it is done: its number and what the law asks an invoice to say. */
 export interface IssuePreview {
   number: string;
   /** Null where the law asks none, or when nothing says what they are yet. */
   operationCategory: OperationCategory | null;
+  /** The taxes at 0 % VAT that would print no exemption, by name; empty where the law asks for none. */
+  taxesWithoutExemption: readonly string[];
 }
 
 /**

@@ -42,9 +42,12 @@ final readonly class NextInvoiceNumber
         $invoice = $this->invoices->ofIdInCompany($id, $company->getId()) ?? throw new InvoiceNotFound();
         $invoice->assertDraft('is numbered', issuing: true);
 
+        $fields = $this->presets->get($company->getFiscalPreset())->invoiceFields;
+
         return new IssuePreview(
             $this->next->of($company, $invoice->getEstablishment(), $invoice->getType()->value),
-            $this->presets->get($company->getFiscalPreset())->invoiceFields->operationCategory ? $invoice->operations() : null,
+            $fields->operationCategory ? $invoice->operations() : null,
+            $fields->exemptionMentions ? $invoice->taxesWithoutExemption() : [],
         );
     }
 }

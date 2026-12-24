@@ -1379,6 +1379,8 @@
       "print_current": "Print an up-to-date copy",
       "issue_title": "Issue this invoice?",
       "issue_message": "It receives its number and no longer changes: a mistake is then corrected with a credit note.",
+      "issue_without_exemption": "The tax {{taxes}} is at 0% and gives no exemption mention: the document will go out without it. It is written in Taxes, on that tax. You can also issue now.",
+      "issue_without_exemptions": "These taxes are at 0% and give no exemption mention: {{taxes}}. The document will go out without it. It is written in Taxes, on each of them. You can also issue now.",
       "issue_credit_note_title": "Issue this credit note?",
       "issue_credit_note_message": "It receives its number and no longer changes.",
       "issue_credit_note_message_numbered": "It will be numbered {{number}}, for {{total}} credited to {{customer}}, and will no longer change.",

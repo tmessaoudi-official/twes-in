@@ -99,8 +99,8 @@ in another [4][5]. The preset keeps the art. 293 B wording; changing it later is
 - The reference of the exemption provision (12°) is printed from two places: the mention of the customer's or the
   company's regime (§ 6), and, for a line carrying a VAT at 0 %, the « Mention d'exonération » the company wrote on that
   tax (preset `invoice_fields.exemption_mentions`), on invoices, deposit invoices and credit notes, kept as it read at
-  issue. An invoice carrying a VAT at 0 % whose tax words none is still issued without it: whether to refuse it is the
-  developer's to rule. Unvalidated.
+  issue. An invoice carrying a VAT at 0 % whose tax words none is issued without it, never refused, until an accountant
+  rules; the question asked before the issue names each such tax and where its mention is written. Unvalidated.
 - The e-invoicing reform adds the customer's SIREN, the delivery address when it differs, the category of the
   operation (goods, services or both) and whether the seller opted to pay VAT on debits. They apply from
   1 September 2026 for large and mid-sized companies and from 1 September 2027 for SMEs and micro-businesses [6][7].

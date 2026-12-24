@@ -46,4 +46,14 @@ final class InvoiceNextNumberResource
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'enum' => ['goods', 'services', 'both', null]])]
     #[Groups([self::READ])]
     public ?string $operationCategory = null;
+
+    /**
+     * The taxes at 0 % VAT the draft carries whose exemption mention is not written, by name, where the law asks the
+     * invoice for it: said before issuing, which never refuses it. Empty where the law asks none.
+     *
+     * @var list<string>
+     */
+    #[ApiProperty(required: true, schema: ['type' => 'array', 'items' => ['type' => 'string']])]
+    #[Groups([self::READ])]
+    public array $taxesWithoutExemption = [];
 }

@@ -126,6 +126,8 @@ export interface ActionConfirm {
    * Zone 1 ?" says which one where a bare "Supprimer ?" leaves a person counting rows (row 106).
    */
   messageParams?: Record<string, string>;
+  /** What the person may want to put right first, said apart from the question, which it never refuses. */
+  warning?: { readonly message: string; readonly params?: Record<string, string> };
   confirmLabel: string;
   /** The word on the button that does nothing, which is the one a person reaches for by mistake. */
   keepLabel: string;

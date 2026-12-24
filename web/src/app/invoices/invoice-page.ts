@@ -696,7 +696,13 @@ export class InvoicePage {
         // Numbering is for good, so neither a click nor the bare key issues unasked (EFF-01, row 45). What is typed is
         // saved first, so the question quotes the figures that will be issued, and keeping the draft keeps them.
         confirm: this.issueConfirm(),
-        before: () => this.saveBeforeIssue(),
+        before: async () => {
+          if (!(await this.saveBeforeIssue())) return false;
+          // The question says what to put right first, so it waits for what issuing gives now: the draft just saved, or a
+          // tax whose mention was written since.
+          await this.readPreview();
+          return true;
+        },
         confirmNow: () => this.issueConfirm(),
       },
       {
@@ -754,7 +760,17 @@ export class InvoicePage {
    * The number the draft would carry if issued now, with what it would state its operations are where the law asks,
    * said on the question before issuing; null until known.
    */
-  private readonly nextNumber = signal<IssuePreview | null>(null);
+  private readonly nextNumber = computed(() => {
+    const read = this.previewRead();
+    return read !== null && read.of === this.current() ? read.preview : null;
+  });
+  /** What the API answered of the draft as it was read, which says nothing of the draft read since. */
+  private readonly previewRead = signal<{
+    readonly of: InvoiceRow;
+    readonly preview: IssuePreview | null;
+  } | null>(null);
+  /** The read on its way, which the question waits for rather than ask for another. */
+  private previewReading: { readonly of: InvoiceRow; readonly done: Promise<void> } | null = null;
   /** The category of operations chosen in the form, saved or not; null for « from the lines » or no such field. */
   private readonly chosenOperations = computed<OperationCategory | null>(() => {
     this.typed();
@@ -796,12 +812,47 @@ export class InvoicePage {
     };
   }
 
+  /** Reads what issuing the draft on screen would give it now, asking once while an answer is on its way. */
+  private async readPreview(): Promise<void> {
+    const companyId = this.company()?.id;
+    const of = this.current();
+    if (!companyId || !of) return;
+    if (this.previewReading?.of !== of) {
+      const reading = {
+        of,
+        done: this.facade.nextNumber(companyId, of.id).then((preview) => {
+          if (this.previewReading === reading) this.previewReading = null;
+          if (this.current() === of) this.previewRead.set({ of, preview });
+        }),
+      };
+      this.previewReading = reading;
+    }
+    await this.previewReading.done;
+  }
+
+  /** The taxes at 0 % that would be issued without the exemption the law asks, named: issuing is never refused for it. */
+  private exemptionWarning(): Pick<ActionConfirm, 'warning'> {
+    const taxes = this.nextNumber()?.taxesWithoutExemption ?? [];
+    return taxes.length === 0
+      ? {}
+      : {
+          warning: {
+            message:
+              taxes.length === 1
+                ? 'invoices.actions.issue_without_exemption'
+                : 'invoices.actions.issue_without_exemptions',
+            params: { taxes: taxes.map((tax) => typedText(tax)).join(', ') },
+          },
+        };
+  }
+
   private issueConfirm(): ActionConfirm {
     return this.isCreditNote()
       ? {
           kind: 'definitif',
           title: 'invoices.actions.issue_credit_note_title',
           ...this.issuePreview(),
+          ...this.exemptionWarning(),
           confirmLabel: 'invoices.actions.confirm_issue',
           keepLabel: 'invoices.actions.keep',
         }
@@ -809,6 +860,7 @@ export class InvoicePage {
           kind: 'corrigeable',
           title: 'invoices.actions.issue_title',
           ...this.issuePreview(),
+          ...this.exemptionWarning(),
           confirmLabel: 'invoices.actions.confirm_issue',
           keepLabel: 'invoices.actions.keep',
         };
@@ -1071,13 +1123,7 @@ export class InvoicePage {
       const companyId = this.company()?.id;
       const current = this.current();
       const asked = companyId && current && this.canIssue() ? current : null;
-      untracked(() => {
-        this.nextNumber.set(null);
-        if (asked === null || !companyId) return;
-        void this.facade.nextNumber(companyId, asked.id).then((preview) => {
-          if (this.current() === asked) this.nextNumber.set(preview);
-        });
-      });
+      if (asked !== null) untracked(() => void this.readPreview());
     });
     const scans = inject(ScanBus);
     scans.handle((scan) => this.scanned(scan));

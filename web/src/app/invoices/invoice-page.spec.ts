@@ -89,6 +89,7 @@ class StaticLoader implements TranslateLoader {
         types: { credit_note: 'Avoir' },
         credit_note_draft_title: 'Avoir en brouillon',
         actions: {
+          issue_without_exemption: 'sans mention\u00a0: {{taxes}}',
           issue_message_numbered: 'N° {{number}} · {{total}} · {{customer}}',
           issue_message_numbered_both: 'N° {{number}} · biens et services',
           issue_message_numbered_services: 'N° {{number}} · services',
@@ -405,6 +406,13 @@ describe('InvoicePage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  /** « Émettre » saves and reads before it asks, in promises of its own that Angular does not count. */
+  async function asked(): Promise<void> {
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
   }
 
   function type(testId: string, value: string): void {
@@ -1213,7 +1221,7 @@ describe('InvoicePage', () => {
 
     expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
   });
 
@@ -1392,7 +1400,7 @@ describe('InvoicePage', () => {
     });
     type('line-0-quantity', '3');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     // Issuing numbers a fiscal document for good, so neither a click nor the bare key E does it unasked (EFF-01).
     expect(facade.reviseAndIssue).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(over('confirm-run')).not.toBeNull());
@@ -1425,13 +1433,17 @@ describe('InvoicePage', () => {
   });
 
   it('says before issuing the number the draft will carry, its total and who it is for', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
 
     expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
 
     const message = over('confirm-message')?.textContent ?? '';
     expect(message).toContain('N° FAC-2026-00143');
@@ -1440,12 +1452,16 @@ describe('InvoicePage', () => {
   });
 
   it('says before issuing a credit note the number it will carry, its amount and whom it credits', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'AV-2026-00007', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'AV-2026-00007',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set({ ...draft, type: 'credit_note', correctsInvoiceId: 'i0' });
     await open('i1');
 
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
 
     const message = over('confirm-message')?.textContent ?? '';
     expect(message).toContain('Avoir N° AV-2026-00007');
@@ -1476,20 +1492,59 @@ describe('InvoicePage', () => {
       facade.nextNumber.mockResolvedValue({
         number: 'FAC-2026-00143',
         operationCategory: answered,
+        taxesWithoutExemption: [],
       });
       invoice.set(typed === undefined ? draft : { ...draft, operationCategory: typed });
       await open('i1');
       q('document-action-issue')!.click();
-      await settle();
+      await asked();
       expect(over('confirm-message')?.textContent).toContain(says);
       over('confirm-keep')!.click();
       await settle();
     },
   );
 
+  // Said, never refused: the law asks the reference, and whether to issue without it is the person's.
+  it('names before issuing the taxes at 0 % that say no exemption, of the draft just saved, and issues all the same', async () => {
+    const preview = { number: 'FAC-2026-00143', operationCategory: null };
+    facade.nextNumber.mockResolvedValue({ ...preview, taxesWithoutExemption: [] });
+    invoice.set(draft);
+    await open('i1');
+    facade.revise.mockImplementation(() => {
+      const saved = { ...draft, total: '296.120' };
+      invoice.set(saved);
+      return Promise.resolve(saved);
+    });
+    // The answer about the draft just saved comes late: the question waits for it.
+    let answer: () => void = () => undefined;
+    facade.nextNumber.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ ...preview, taxesWithoutExemption: ['TVA 0 %'] });
+        }),
+    );
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-issue')!.click();
+    await vi.waitFor(() => expect(facade.nextNumber).toHaveBeenCalledTimes(2));
+    expect(over('confirm-message')).toBeNull();
+    answer();
+    await vi.waitFor(() =>
+      expect(over('confirm-warning')?.textContent).toContain('sans mention : TVA 0 %'),
+    );
+
+    over('confirm-run')!.click();
+    await settle();
+    expect(facade.reviseAndIssue).toHaveBeenCalledTimes(1);
+  });
+
   // The question quotes what will be issued, never the draft as last saved: issuing numbers it for good.
   it('saves what is typed before asking, so the question quotes the total and customer that will be issued', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
     facade.revise.mockImplementation(() => {
@@ -1501,7 +1556,7 @@ describe('InvoicePage', () => {
     await settle();
 
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     await vi.waitFor(() => expect(over('confirm-message')?.textContent).toContain('296,120'));
 
     expect(facade.revise).toHaveBeenCalledTimes(1);
@@ -1512,11 +1567,15 @@ describe('InvoicePage', () => {
   });
 
   it('asks straight away, saving nothing, when nothing typed is unsaved', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     await vi.waitFor(() => expect(over('confirm-message')).not.toBeNull());
     expect(facade.revise).not.toHaveBeenCalled();
     over('confirm-keep')!.click();
@@ -1524,14 +1583,18 @@ describe('InvoicePage', () => {
   });
 
   it('asks nothing when saving what is typed is refused', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
     facade.revise.mockResolvedValue(null);
     type('line-0-quantity', '3');
     await settle();
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
     await settle();
     expect(over('confirm-message')).toBeNull();
@@ -1552,7 +1615,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1591,7 +1654,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1625,7 +1688,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1658,7 +1721,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1680,7 +1743,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() => expect(over('credit-excess-title')).not.toBeNull());
@@ -1709,7 +1772,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() => expect(over('credit-excess-title')).not.toBeNull());
@@ -1729,7 +1792,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() => expect(offeredNext()?.key).toBe('invoices.suggest.record_payment'));
@@ -1772,7 +1835,7 @@ describe('InvoicePage', () => {
     invoice.set(draft);
     await open('i1');
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() => expect(effectToasts()).toEqual(['invoices.issued:corrigeable']));
@@ -2047,7 +2110,11 @@ describe('InvoicePage', () => {
   });
 
   it('asks nothing about issuing when saving what is typed meets a version saved since: it merges it first', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
     savedSinceBy('revise');
@@ -2055,7 +2122,7 @@ describe('InvoicePage', () => {
     await settle();
 
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     await vi.waitFor(() =>
       expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7'),
     );
@@ -2066,13 +2133,17 @@ describe('InvoicePage', () => {
   });
 
   it('issues nothing over a version saved since: it merges it and says so', async () => {
-    facade.nextNumber.mockResolvedValue({ number: 'FAC-2026-00143', operationCategory: null });
+    facade.nextNumber.mockResolvedValue({
+      number: 'FAC-2026-00143',
+      operationCategory: null,
+      taxesWithoutExemption: [],
+    });
     invoice.set(draft);
     await open('i1');
     savedSinceBy('reviseAndIssue');
 
     q('document-action-issue')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() =>

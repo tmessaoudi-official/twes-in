@@ -182,7 +182,7 @@ final readonly class DescribeFacturX
         }
         if (1 === \count($vat)) {
             $rate = Decimal::of($vat[0]->getRate());
-            if (0 === $rate->compare(0)) {
+            if ($vat[0]->isVatAtZero()) {
                 // Zero-rated (Z) or exempt (E)? A rate of nought does not say, and the component declares neither.
                 $gaps[] = self::gap('vat_category_unknown', ['line' => $position, 'code' => $vat[0]->getCode()]);
             }

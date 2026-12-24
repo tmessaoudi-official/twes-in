@@ -14,7 +14,6 @@ use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
-use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
@@ -1293,17 +1292,39 @@ class Invoice implements CompanyOwned
      */
     public function exemptionsOfItsTaxes(): array
     {
-        $said = [];
+        return array_values(array_unique(array_filter(
+            array_map(static fn (TaxComponent $tax): ?string => $tax->getExemptionMention(), $this->vatAtZero()),
+            static fn (?string $mention): bool => null !== $mention,
+        )));
+    }
+
+    /**
+     * The taxes charging no VAT on this document that say no provision exempting them, by name, each once in the order
+     * of the lines: where the law asks its reference, the document would be issued without it.
+     *
+     * @return list<string>
+     */
+    public function taxesWithoutExemption(): array
+    {
+        return array_values(array_map(
+            static fn (TaxComponent $tax): string => $tax->getName(),
+            array_filter($this->vatAtZero(), static fn (TaxComponent $tax): bool => null === $tax->getExemptionMention()),
+        ));
+    }
+
+    /** @return array<string, TaxComponent> the VATs at 0 % its lines carry, by code */
+    private function vatAtZero(): array
+    {
+        $taxes = [];
         foreach ($this->getLines() as $line) {
             foreach ($line->getTaxes() as $tax) {
-                $mention = $tax->getTaxComponent()->getExemptionMention();
-                if (null !== $mention && TaxFamily::Vat === $tax->getTaxComponent()->getFamily() && 0 === Decimal::of($tax->getRate())->compare(0)) {
-                    $said[] = $mention;
+                if ($tax->isVatAtZero()) {
+                    $taxes[$tax->getCode()] = $tax->getTaxComponent();
                 }
             }
         }
 
-        return array_values(array_unique($said));
+        return $taxes;
     }
 
     /** @return list<string> the exemptions it states, as they read at issue; none on a document issued before they were printed */

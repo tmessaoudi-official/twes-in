@@ -109,7 +109,11 @@ export class InvoicesApi {
           `${companyPath(companyId)}/invoices/${encodeURIComponent(id)}/next-number`,
         ),
       );
-      return { number: answer.number, operationCategory: operationsOf(answer.operationCategory) };
+      return {
+        number: answer.number,
+        operationCategory: operationsOf(answer.operationCategory),
+        taxesWithoutExemption: answer.taxesWithoutExemption,
+      };
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) return null;
       throw refusedFor(error, new InvoicesRefused(codeOf(error)));

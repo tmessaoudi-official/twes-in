@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Domain\Model;
 
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
+use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
@@ -123,6 +124,12 @@ class InvoiceLineTax implements CompanyOwned
     public function getRate(): string
     {
         return $this->rate;
+    }
+
+    /** A VAT that charges nothing, which says neither why nor under which category: exempt, zero-rated or due elsewhere. */
+    public function isVatAtZero(): bool
+    {
+        return TaxFamily::Vat === $this->taxComponent->getFamily() && 0 === Decimal::of($this->rate)->compare(0);
     }
 
     public function entersVatBase(): bool

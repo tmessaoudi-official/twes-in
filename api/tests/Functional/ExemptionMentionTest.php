@@ -87,6 +87,29 @@ final class ExemptionMentionTest extends ApiTestCase
         self::assertStringNotContainsString('<p class="mention" dir="auto">', $page);
     }
 
+    /** Said before it is numbered, and never refused: whether such an invoice may go out is not the software's to say. */
+    public function testWhatIssuingWouldGiveNamesTheVatAtZeroThatSaysNoExemptionAndIssuesAnyway(): void
+    {
+        $said = $this->tax('TVA0', '0', 'Exonération de TVA, article 261-4-4° du CGI');
+        $silent = $this->tax('TVA0B', '0', null);
+        $twice = $this->draft([$this->line('Formation', $silent), $this->line('Support', $silent), $this->line('Conseil', $said), $this->line('Repas', $this->shipped('TVA20'))]);
+
+        $this->getJson($this->invoicePath($twice).'/next-number');
+        self::assertResponseIsSuccessful();
+        self::assertSame([$silent->getName()], $this->json()['taxesWithoutExemption'] ?? null, 'once, however many lines carry it');
+        $this->getJson($this->invoicePath($this->draft([$this->line('Conseil', $said)])).'/next-number');
+        self::assertSame([], $this->json()['taxesWithoutExemption'] ?? null);
+
+        $this->postJson($this->invoicePath($twice).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        // A country whose texts ask for none has nothing to be told.
+        $draft = $this->draft([$this->line('Formation', $silent)]);
+        $this->em()->getConnection()->executeStatement("UPDATE company SET fiscal_preset = 'TN' WHERE id = ?", [$this->company->getId()->toRfc4122()]);
+        $this->getJson($this->invoicePath($draft).'/next-number');
+        self::assertSame([], $this->json()['taxesWithoutExemption'] ?? null);
+    }
+
     public function testTheTaxesSayWhetherTheirExemptionIsPrinted(): void
     {
         self::assertSame(['TVA20' => true], array_intersect_key($this->offered($this->company), ['TVA20' => true]));

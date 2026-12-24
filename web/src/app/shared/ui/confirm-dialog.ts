@@ -49,6 +49,12 @@ export function sameTyped(typed: string, expected: string): boolean {
     <h2 mat-dialog-title data-testid="confirm-title">{{ data.title | translate }}</h2>
     <mat-dialog-content>
       <p data-testid="confirm-message">{{ data.message | translate: data.messageParams }}</p>
+      @if (data.warning; as warning) {
+        <p class="mt-3 flex items-start gap-2 text-sm" data-testid="confirm-warning">
+          <mat-icon aria-hidden="true" class="shrink-0">error</mat-icon>
+          <span>{{ warning.message | translate: warning.params }}</span>
+        </p>
+      }
       <p
         class="mt-3 flex items-start gap-2 text-sm"
         data-testid="confirm-kind"
