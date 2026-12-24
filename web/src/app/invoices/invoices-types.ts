@@ -346,6 +346,8 @@ export interface InvoiceRow {
   creditNoteReason: string | null;
   /** A facture d'acompte: an invoice of part of a quote, given back on the invoice of the whole. */
   deposit: boolean;
+  /** Whether goods of its lines can come back to stock with it: a credit note of an invoice that billed goods. */
+  takesGoodsBack: boolean;
   /** The quote it was drafted from, a deposit or the invoice of the whole; null otherwise. */
   quoteId: string | null;
   /**

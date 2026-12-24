@@ -438,7 +438,7 @@
               [nets]="nets()"
               [figures]="lineFigures()"
               [readOnly]="!editable()"
-              [returnable]="isCreditNote()"
+              [returnable]="current()?.takesGoodsBack === true"
               [stock]="showsStock()"
               [establishmentId]="typedEstablishment()"
             />

@@ -63,6 +63,7 @@ const issued: InvoiceRow = {
   correctsInvoiceId: null,
   creditNoteReason: null,
   deposit: false,
+  takesGoodsBack: false,
   quoteId: null,
   deliveryNotes: [],
   deliveredBy: [],

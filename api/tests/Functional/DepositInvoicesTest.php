@@ -444,6 +444,33 @@ final class DepositInvoicesTest extends ApiTestCase
         return \is_int($counts['invoices.regime_refuses_tax'] ?? 0) ? $counts['invoices.regime_refuses_tax'] ?? 0 : self::fail('a count is a number');
     }
 
+    /** Nothing left stock with a deposit: its credit note never asks whether goods came back, as the final invoice's does. */
+    public function testOnlyACreditNoteOfAnInvoiceOfGoodsTakesGoodsBack(): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $depositId = $this->deposit($quoteId, ['depositPercentage' => '40', 'depositAmount' => null]);
+        $this->issue($depositId);
+        $asks = function (string $invoiceId): array {
+            $this->getJson($this->companyPath().'/invoices/'.$invoiceId);
+            $its = $this->json()['takesGoodsBack'] ?? null;
+            $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/credit-notes', ['creditNoteReason' => 'Retour']);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $credit = $this->json();
+            $this->getJson($this->companyPath().'/invoices/'.$this->stringAt($credit, 'id'));
+            self::assertSame($credit['takesGoodsBack'] ?? null, $this->json()['takesGoodsBack'] ?? null, 'read again');
+
+            return [$its, $credit['takesGoodsBack'] ?? null];
+        };
+        self::assertSame([false, false], $asks($depositId), 'a deposit');
+
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseIsSuccessful();
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $this->issue($finalId);
+        self::assertSame([false, true], $asks($finalId), 'an invoice of goods');
+    }
+
     /**
      * A deposit takes of its quote what it still charges: credited whole it takes nothing, credited in part it takes the
      * rest, both when another is drawn and when that one is issued. The quote nets 2310.000 and a 40 % deposit 924.000.

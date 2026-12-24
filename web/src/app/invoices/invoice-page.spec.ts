@@ -202,6 +202,7 @@ const draft: InvoiceRow = {
   correctsInvoiceId: null,
   creditNoteReason: null,
   deposit: false,
+  takesGoodsBack: false,
   quoteId: null,
   deliveryNotes: [],
   deliveredBy: [],
@@ -3217,6 +3218,7 @@ describe('InvoicePage', () => {
       type: 'credit_note',
       correctsInvoiceId: 'i0',
       creditNoteReason: 'Retour',
+      takesGoodsBack: true,
     });
     await open('i1');
     expect(q('line-0-returned')).not.toBeNull();
@@ -3234,6 +3236,11 @@ describe('InvoicePage', () => {
     ).toBe(true);
 
     invoice.set(draft);
+    await open('i1');
+    expect(q('line-0-returned')).toBeNull();
+
+    // A deposit's: nothing left stock with it, so nothing comes back.
+    invoice.set({ ...draft, type: 'credit_note', correctsInvoiceId: 'i0', takesGoodsBack: false });
     await open('i1');
     expect(q('line-0-returned')).toBeNull();
   });

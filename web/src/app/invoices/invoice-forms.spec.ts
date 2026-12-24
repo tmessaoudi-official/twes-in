@@ -113,6 +113,7 @@ function invoice(overrides: Partial<InvoiceRow> = {}): InvoiceRow {
     correctsInvoiceId: null,
     creditNoteReason: null,
     deposit: false,
+    takesGoodsBack: false,
     quoteId: null,
     deliveryNotes: [],
     deliveredBy: [],

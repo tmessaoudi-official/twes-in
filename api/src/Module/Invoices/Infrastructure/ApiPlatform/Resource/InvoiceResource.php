@@ -244,6 +244,11 @@ final class InvoiceResource
     #[Groups([self::READ])]
     public bool $deposit = false;
 
+    /** Whether goods of its lines can come back to stock with it: a credit note of an invoice that billed goods, never of a deposit. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $takesGoodsBack = false;
+
     /** The quote it was drafted from, a deposit or the invoice of the whole; null otherwise. */
     #[ApiProperty(writable: false, schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
     #[Groups([self::READ])]
@@ -713,6 +718,7 @@ final class InvoiceResource
         $resource->type = $invoice->getType()->value;
         $resource->correctsInvoiceId = $invoice->getCorrectedInvoice()?->getId()->toRfc4122();
         $resource->deposit = $invoice->isDeposit();
+        $resource->takesGoodsBack = $invoice->takesGoodsBack();
         $resource->quoteId = $invoice->getQuoteId()?->toRfc4122();
         $resource->deliveryNotes = array_map(static fn (SourceDeliveryNote $note): array => ['deliveryNoteId' => $note->id->toRfc4122(), 'number' => $note->number], $deliveryNotes);
         $resource->creditNoteReason = $invoice->getCreditNoteReason();

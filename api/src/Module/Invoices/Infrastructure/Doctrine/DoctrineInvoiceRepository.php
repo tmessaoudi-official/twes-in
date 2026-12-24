@@ -221,6 +221,10 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             'SELECT i, l, lt, p FROM '.Invoice::class.' i LEFT JOIN i.lines l LEFT JOIN l.taxes lt LEFT JOIN l.product p WHERE i.id IN (:ids)',
             'SELECT i, t FROM '.Invoice::class.' i LEFT JOIN i.documentTaxes t WHERE i.id IN (:ids)',
             'SELECT i, pay FROM '.Invoice::class.' i LEFT JOIN i.payments pay WHERE i.id IN (:ids)',
+            // A credit note reads its invoice's lines: what it gives back, and whether goods can come back with it.
+            ...(array_any($invoices, static fn (Invoice $invoice): bool => InvoiceType::CreditNote === $invoice->getType())
+                ? ['SELECT i, c, cl, cp FROM '.Invoice::class.' i JOIN i.correctsInvoice c LEFT JOIN c.lines cl LEFT JOIN cl.product cp WHERE i.id IN (:ids)']
+                : []),
         ] as $dql) {
             $this->entityManager->createQuery($dql)->setParameter('ids', $ids, ArrayParameterType::STRING)->getResult();
         }

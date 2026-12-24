@@ -726,6 +726,7 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
     correctsInvoiceId: raw.correctsInvoiceId ?? null,
     creditNoteReason: raw.creditNoteReason ?? null,
     deposit: raw.deposit ?? false,
+    takesGoodsBack: raw.takesGoodsBack ?? false,
     quoteId: raw.quoteId ?? null,
     // An answer that does not say it offers the cancel: none hides an action.
     offersCancel: raw.offersCancel !== false,

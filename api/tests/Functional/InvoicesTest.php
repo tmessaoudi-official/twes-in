@@ -494,6 +494,20 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame(['900.5000'], $this->costs($this->issuedCreditNoteOf($sold[2])), 'as credited, the cost its invoice froze');
     }
 
+    /** Each credit note reads its invoice's lines and products: once for the page, not once a row. */
+    public function testAPageOfCreditNotesReadsTheirInvoicesOnce(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $path = $this->path().'?documentType[]=credit_note';
+        $this->issuedCreditNoteOf($this->issuedInvoice());
+        $this->issuedCreditNoteOf($this->issuedInvoice());
+        $two = $this->statementsForAPageOf($path, 2);
+        $this->issuedCreditNoteOf($this->issuedInvoice());
+        $this->issuedCreditNoteOf($this->issuedInvoice());
+
+        self::assertSame($two, $this->statementsForAPageOf($path, 4));
+    }
+
     /** @return array<string, mixed> the credit note of the whole invoice, issued */
     private function issuedCreditNoteOf(string $invoice): array
     {

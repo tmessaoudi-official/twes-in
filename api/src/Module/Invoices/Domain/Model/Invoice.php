@@ -1076,6 +1076,15 @@ class Invoice implements CompanyOwned
     }
 
     /**
+     * Whether goods of its lines can come back to stock with it: a credit note of an invoice that billed goods, handed
+     * over by itself or by its delivery notes. A deposit names no product: its goods leave with the final invoice.
+     */
+    public function takesGoodsBack(): bool
+    {
+        return array_any($this->correctsInvoice?->getLines() ?? [], static fn (InvoiceLine $line): bool => null === $line->getDeduction() && true === $line->getProduct()?->isGoods());
+    }
+
+    /**
      * Its lines of goods it bills and hands over itself, in order: lines naming a product, neither taken from a delivery
      * note, which handed those goods over, nor giving a deposit back; none for a credit note or a deposit.
      *
