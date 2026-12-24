@@ -105,6 +105,6 @@ for installation in server shop; do
       || problem "the $installation starts $service on $image: name it by tag and index digest, <name>:<tag>@sha256:<64 hex> (docs/UPDATE.md)"
   done < <(jq -r --argjson ours "$ours" '.services | to_entries[]
     | select((.value.image // "") as $i | $ours | index($i) | not) | "\(.key)\t\(.value.image // "(no image)")"' <<<"$started")
-  wait "$!" || problem "jq could not read the $installation's configuration: ${started:0:200}"
+  wait "$!" || problem "jq could not read the $installation's configuration (exit $?): ${started:0:200}"
 done
 finish

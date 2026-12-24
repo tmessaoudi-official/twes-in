@@ -38,7 +38,7 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "an installation whose file is missi
 mkdir "$TMPDIR/noisy"; printf '#!/bin/sh\ncase "$*" in *compose.onprem.yaml*) echo "WARN an option is deprecated";; esac\nexec %s "$@"\n' "$(command -v docker)" > "$TMPDIR/noisy/docker"
 chmod +x "$TMPDIR/noisy/docker"
 d=$(project)
-out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "shop: jq could not read its configuration"
+out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "shop: jq could not read its configuration (exit "
 
 echo "compose-restart gate: $pass passed, $fail failed"
 ((fail == 0))

@@ -87,7 +87,7 @@ for installation in production drill server shop shop-offsite; do
     # Emptied, it carries nothing here (the api image is held to more below).
     | select($environment[.] != "")
     | "\($s) holds \(.) in its environment: hand it as a compose secret"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   # FrankenPHP's worker runner gives each request what was set at boot only beneath its own environment, so a variable
   # an api-image service's secret sets must not be in its environment at all, nor an address its template makes.
   while IFS= read -r line; do [[ -n "$line" ]] && problem "$installation: $line"; done < <(jq -r --argjson api "$(printf '%s\n' "${API_IMAGE[@]}" | jq -R . | jq -s .)" '
@@ -96,11 +96,11 @@ for installation in production drill server shop shop-offsite; do
        + ([$environment | keys[] | select(endswith("_TEMPLATE")) | .[:-9]])) as $set
     | $environment | keys[] | select(. as $k | $set | index($k))
     | "\($s) holds \(.) in its environment beside the secret or template that sets it: the workers would read the environment"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   while IFS= read -r line; do [[ -n "$line" ]] && problem "$installation: $line"; done < <(jq -r --argjson given "$(printf '%s\n' "${secrets[@]}" | jq -R . | jq -s .)" '
     (.secrets // {}) | to_entries[] | select((.value.environment // "") as $e | $given | index($e) | not)
     | "the secret \(.key) comes from \(.value.environment // .value.file // "nowhere"), not a variable of the values file"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   # The shim turns any file into the variable its name says, so a target misnamed is read by no tool: each target is a
   # name its reader takes (pgBackRest, restic through RESTIC_PASSWORD_FILE, Centrifugo, twes-backup's heartbeats,
   # PostgreSQL through POSTGRES_PASSWORD_FILE), or the api image's, which reads each by its secret's own name.
@@ -108,7 +108,7 @@ for installation in production drill server shop shop-offsite; do
     .services | to_entries[] | .key as $s | select(($api | index($s)) | not)
     | (.value.secrets // [])[] | select(.target as $t | $read | index($t) | not)
     | "\($s) mounts \(.source) at \(.target), a name no tool there reads"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   # A secret mounted but read by nothing is a value the container goes without.
   while IFS= read -r line; do [[ -n "$line" ]] && problem "$installation: $line"; done < <(jq -r --argjson api "$(printf '%s\n' "${API_IMAGE[@]}" | jq -R . | jq -s .)" '
     .services | to_entries[] | .key as $s | .value as $v
@@ -119,12 +119,12 @@ for installation in production drill server shop shop-offsite; do
     | select($shim | not)
     | select([$env | to_entries[] | select(.key | endswith("_FILE")) | .value] | index($t) | not)
     | "\($s) mounts \($t) and nothing reads it: run it through twes-secrets or point a <NAME>_FILE at it"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   while IFS= read -r line; do [[ -n "$line" ]] && problem "$installation: $line"; done < <(jq -r '
     .services | to_entries[] | select((.value.secrets // []) | length > 0)
     | select((.value.labels // {})["twes.secrets-digest"] != "GateSecretsDigest")
     | "\(.key) mounts a secret without the label twes.secrets-digest: ${TWES_SECRETS_DIGEST:-}: a rotated secret would never reach it"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
   for service in "${API_IMAGE[@]}"; do
     has=$(jq -r --arg s "$service" '.services | has($s)' <<<"$config") \
       || { problem "$installation: its configuration could not be read whole: jq stopped before its end"; continue; }
@@ -144,7 +144,7 @@ for installation in production drill server shop shop-offsite; do
     | select(.key != "postgres" and .key != "migrate")
     | select([(.value.secrets // [])[] | .source] | index("postgres_password"))
     | "\(.key) mounts the owner'"'"'s password: only postgres and migrate may"' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
 done
 
 # mounts: every file a service mounts from the checkout reaches its running container after an update. A checkout
@@ -179,7 +179,7 @@ for installation in server shop development images monitor; do
       || problem "$installation: $service mounts ${source#"$root"/} without the label twes.mounts-digest: $MOUNTS_LABEL: an update would leave it the old file"
   done < <(jq -r '.services | to_entries[] | .key as $service | ((.value.labels // {})["twes.mounts-digest"] // "") as $label
     | (.value.volumes // [])[] | select(.type == "bind") | [$service, .source, .target, $label] | @tsv' <<<"$config")
-  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end"
+  wait "$!" || problem "$installation: its configuration could not be read whole: jq stopped before its end (exit $?)"
 done
 ((mounted > 0)) || problem "found no file mounted from the checkout in any installation: the mounts check would pass over nothing"
 
@@ -204,7 +204,7 @@ for path in sys.argv[1:]:
 PY
 )
 # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
-wait "$!" || problem "the compose files' anchors could not be read: python3 stopped before its end"
+wait "$!" || problem "the compose files' anchors could not be read: python3 stopped before its end (exit $?)"
 
 if ((${#problems[@]})); then
   printf 'secrets-overlay: FAIL — %d problem(s) with how secrets reach the containers (docs/SPEC.md § 7, Docker secrets):\n' "${#problems[@]}"

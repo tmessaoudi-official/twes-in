@@ -181,5 +181,5 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "a layer gone from where it was is r
 mkdir "$TMPDIR/noisy"; printf '#!/bin/sh\ncase "$*" in *compose.onprem.yaml*) echo "WARN an option is deprecated";; esac\nexec %s "$@"\n' "$(command -v docker)" > "$TMPDIR/noisy/docker"
 chmod +x "$TMPDIR/noisy/docker"
 d=$(alone compose.live.yaml 'services: {}')
-out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "shop: jq could not read its configuration"
+out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "shop: jq could not read its configuration (exit "
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

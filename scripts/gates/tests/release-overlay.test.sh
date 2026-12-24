@@ -107,7 +107,7 @@ mkdir "$TMPDIR/noisy"; printf '#!/bin/sh\ncase "$*" in *compose.onprem.yaml*) ec
 chmod +x "$TMPDIR/noisy/docker"
 d=$(project); sed -i "s|$PIN|1.37|" "$d/compose.onprem.yaml"
 verdict "  (the shop's edge started by its tag alone is refused)" "$d" 1 "the shop starts edge on"
-out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "jq could not read the shop's configuration"
+out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "jq could not read the shop's configuration (exit "
 
 echo "release-overlay.test: $pass passed, $fail failed"
 ((fail == 0))

@@ -36,7 +36,7 @@ for installation in server shop development images monitor; do
       *) problems+=("$installation: $service restarts « $restart »: unless-stopped if it runs, \"no\" if it does a job and exits") ;;
     esac
   done < <(jq -r '.services | to_entries[] | [.key, (.value.restart // "")] | @tsv' <<<"$config")
-  wait "$!" || problems+=("$installation: jq could not read its configuration: ${config:0:200}")
+  wait "$!" || problems+=("$installation: jq could not read its configuration (exit $?): ${config:0:200}")
 done
 ((services > 0)) || problems+=("read no service in any installation: the check would pass over nothing")
 if ((${#problems[@]})); then
