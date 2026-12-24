@@ -116,6 +116,16 @@ describe('rowProblem', () => {
     expect(rowProblem(row({ line: lot, quantity: '2', lotCode: 'L-26' }), false)).toBeNull();
   });
 
+  it('refuses a use-by date the calendar does not hold, and lets a lot go without one', () => {
+    const lot = line('l', { productTracking: 'lot' });
+    const expiring = (lotExpiresOn: string) =>
+      rowProblem(row({ line: lot, quantity: '2', lotCode: 'L-26', lotExpiresOn }), false);
+    expect(expiring('')).toBeNull();
+    expect(expiring('2027-02-28')).toBeNull();
+    expect(expiring('2027-02-31')).toBe('expires');
+    expect(expiring('31/02/2027')).toBe('expires');
+  });
+
   it('refuses a serial number twice, and more numbers than pieces expected', () => {
     const serial = line('s', { productTracking: 'serial', outstanding: '2.000' });
     expect(rowProblem(row({ line: serial, serials: 'SN1\n\nSN2\n' }), false)).toBeNull();

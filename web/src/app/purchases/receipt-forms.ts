@@ -9,7 +9,7 @@ import type {
   Receiving,
 } from './purchases-types';
 import { typedText } from '../shared/form/typed-text';
-import { plainDecimal } from '../shared/i18n/format';
+import { isIsoDay, plainDecimal } from '../shared/i18n/format';
 
 /** A supplier reference as the API keeps it, and a lot code. */
 export const SUPPLIER_REFERENCE_MAX = 60;
@@ -38,6 +38,7 @@ export type RowProblem =
   | 'place'
   | 'lot'
   | 'lot_length'
+  | 'expires'
   | 'serials_over'
   | 'serials_over_tolerance'
   | 'serials_repeated'
@@ -105,6 +106,7 @@ export function rowProblem(row: ReceiveRow, seesCost: boolean): RowProblem | nul
     if (row.line.productTracking === 'lot') {
       if (typedText(row.lotCode) === '') return 'lot';
       if (typedText(row.lotCode).length > LOT_CODE_MAX) return 'lot_length';
+      if (row.lotExpiresOn !== '' && !isIsoDay(row.lotExpiresOn)) return 'expires';
     }
   }
   if (

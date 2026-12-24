@@ -141,6 +141,7 @@
         "place": "Choose where the goods go.",
         "lot": "This product is tracked by lot: write the lot.",
         "lot_length": "A lot is 40 characters at most.",
+        "expires": "A date the calendar holds, or nothing if the lot has none.",
         "serials_over": "More numbers than pieces expected ({{expected}}).",
         "serials_over_tolerance": "More numbers than pieces accepted, the company’s tolerance included ({{expected}}).",
         "serials_repeated": "The same serial number is written twice.",

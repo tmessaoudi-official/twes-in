@@ -191,6 +191,27 @@ describe('ReceiveDialog', () => {
     expect(confirm().disabled).toBe(true);
   });
 
+  it('says a use-by date that is not a day on its row, and records nothing until it is put right', async () => {
+    await open({ lines: [line('l', { productTracking: 'lot' })] });
+    type('receive-row-0-lot', 'L-26');
+    type('receive-row-0-expires', '31/02/2027');
+    await settle();
+
+    expect(q('receive-row-0-problem')?.textContent).toContain('purchases.receive.problems.expires');
+    expect(confirm().disabled).toBe(true);
+
+    type('receive-row-0-expires', '28/02/2027');
+    await settle();
+    expect(q('receive-row-0-problem')).toBeNull();
+    confirm().click();
+    await settle();
+    expect(receive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: [expect.objectContaining({ lotCode: 'L-26', lotExpiresOn: '2027-02-28' })],
+      }),
+    );
+  });
+
   it('refuses a day before the order was sent', async () => {
     await open({ issueDate: '2026-01-05' });
     type('receive-day', '04/01/2026');
