@@ -33,7 +33,7 @@ import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
 import { ReceiverField } from '../shared/receivers/receiver-field';
-import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
+import { QuantityPipe } from '../shared/i18n/format-pipes';
 import { isIsoDay, todayIn } from '../shared/i18n/format';
 import type {
   CostBasis,
@@ -113,7 +113,6 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
     RefusedField,
     RefusalPipe,
     TranslatePipe,
-    AmountPipe,
     QuantityPipe,
   ],
   templateUrl: './receive-dialog.html',
