@@ -65,3 +65,6 @@ the end of § Lessons here.
   gates skipped in silence what their pattern missed (a label built by `sprintf`, an order in a variable, a cookie function
   kept for later), and `order-ties.sh` read the PHP after a heredoc as its last key, hiding a real tie. Match the call first,
   whatever its arguments, then judge what they say; print what the gate read on the real tree once and look at the odd ones.
+- A constant, a method or a class named between backticks in a rules file or in CLAUDE.md is held to the tree by
+  `charter-names.sh`: four had gone while the rules still sent their reader there. A name that is a library's or a tool's
+  is added to that gate's own list of them, saying whose; one that went is said in words, or the rule rewritten.

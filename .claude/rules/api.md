@@ -305,8 +305,8 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   `ReadSetting`, as `QuoteSettings` does (2026-11-17, B56).
 - A resource constraint needs no payload: `Shared/Infrastructure/Validation/DefaultRefusalReasons` (handed to
   `validator.builder`) gives it its kind's reason; write one only where the form already says better (`lines_required`).
-  A `Regex` has no default: give it its own reason or list it in `RefusalReasonsTest::UNWORDED` with why. Never name the
-  `Email` constraint, even in that table: `EmailRuleTest` refuses it anywhere outside `ContactRules` (2026-11-30, row 156).
+  A `Regex` has no default: give it its own reason, as `RefusalReasonsTest` takes no exception. Never name the
+  `Email` constraint, even in a test: `EmailRuleTest` refuses it anywhere outside `ContactRules` (2026-11-30, row 156).
 - A calendar shift (`+N days`, `+N month`) on a stored moment counts on UTC's calendar: a subscription paid at 00:28 on 1
   December in Tunis (23:28 UTC on 30 November) counted its two months to 31 January, and in Paris a day's last second
   ended an hour into the next once summer time began. Shift in the company's zone and give the moment back in its own

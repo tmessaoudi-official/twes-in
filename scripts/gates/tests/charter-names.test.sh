@@ -13,7 +13,7 @@ tree() { # the charter's text
   git -C "$d" init -q && git -C "$d" add -A
   echo "$d"
 }
-run() { bash "$GATE" --root "$1" --floor "${2:-1}" 2>&1; }
+run() { bash "$GATE" --root "$1" --floor "${2:-1}" --rules-floor "${3:-0}" 2>&1; }
 echo "charter-names gate"
 
 d=$(tree 'Read `scripts/gates/one.sh`, `api/src/Module`, `docs/fiscal/<CC>.md` and `Module/Invoices/`; `api/tests/Architecture/CompanyColumnTest` holds `Shared\Domain\Service\CompanyOwned`.')
@@ -39,6 +39,24 @@ out=$(run "$d"); check "what is not the tree's is left alone: PHP's own, an igno
 d=$(tree 'no names')
 rm -r "$d/.claude/agents"; git -C "$d" add -A
 out=$(run "$d"); check "a tree with no charter is refused" $? 1 "$out" "under the floor"
+
+ruled() { # the rule's text, over a tree whose api names one constant
+  local d; d=$(tree 'no names'); mkdir -p "$d/.claude/rules" "$d/docs/plans"
+  printf '%s\n' "$1" > "$d/.claude/rules/api.md"
+  printf '<?php final class Invoice { private const array ONLY_CRAFTED = []; public function giveBack(): void {} }\n' > "$d/api/src/Module/Invoices/Invoice.php"
+  # Named by a dated document and by another rule only: neither is where the name lives.
+  echo 'OLD_LIST was retired' > "$d/docs/plans/one.plan.md"; echo '`OLD_LIST`' > "$d/CLAUDE.md"
+  git -C "$d" add -A; echo "$d"
+}
+d=$(ruled 'Give it a reason (`Invoice::ONLY_CRAFTED`), call `giveBack()`, in `CompanyColumnTest`; `GROUPS` is bash'"'"'s, `make gate` a command.'); rm "$d/CLAUDE.md"; git -C "$d" add -A
+out=$(run "$d" 0); check "a rule's constant, method and test of the tree pass, a name known as another's too" $? 0 "$out" "and 4 the rules give"
+d=$(ruled '- An odd ` backtick spoils its own item alone.
+- Give it a reason or list it in
+  `Invoice::OLD_LIST` with why.')
+out=$(run "$d" 0); check "a constant that went is refused, with the line naming it" $? 1 "$out" ".claude/rules/api.md:3: OLD_LIST"
+check "  in CLAUDE.md as well, which no more than a plan makes it exist" 0 0 "$out" "CLAUDE.md:1: OLD_LIST"
+check "  and nothing else" 0 0 "$out" "2 name(s)"
+out=$(run "$d" 0 9); check "rules read short of their floor are refused" $? 1 "$out" "names in the rules, under the floor of 9"
 
 d=$(mktemp -d)
 out=$(run "$d"); check "a folder git cannot list is refused" $? 1 "$out" "could not list"

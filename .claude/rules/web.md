@@ -241,7 +241,7 @@ the end of § Lessons here.
 - A setting declared in a section of the settings page takes one cell of its two-column grid and moves every field after
   it by one; only `web/e2e/settings.spec.ts`'s row test sees it, and it reddened master (2026-10-19). Run that spec after
   declaring a setting, and say in its comment what it pairs with. A label that wraps where its neighbour does not lowers
-  its input: a sentence goes in `SETTING_HINTS`, under a short label.
+  its input: a sentence goes in the setting's `<label>_hint` text, under a short label.
 - axe decides whether a font draws icons from the first three it measures and keeps that answer for the whole scan: begun
   before Material Symbols arrived, it failed label-content-name-mismatch on every icon button at once under load. Start
   every scan through `axeAtRest(page)` (`web/e2e/axe.ts`), never `new AxeBuilder` in a spec (2026-10-19).
@@ -301,7 +301,7 @@ the end of § Lessons here.
   `mat-tab-body-animating` class before calling a shifted panel a defect.
 - A reader's fallback for an answer it has no words for is `unknownRefusal(error)`, never `'network'`: the erasure, support, the bin, the settings and a mail's stop link said a code the API added later as « Le serveur est injoignable » (S5.41). Only `isUnreachable` decides the network; a screen says the refusal through `refusal` or `refusalKey`, since `'x.errors.' + code` compiles over an object. A facade relaying another reader's refusal names that part through `unreadPart` (`unknown-refusal.ts`, said from the `unread` texts its routes open) with the code, never its own `'network'`, and its template says it through the pipe; `refusal-keys-joined.sh` holds the keys still joined by hand under a ceiling that only comes down (S5.44, 2026-11-10).
 - `filters-sent-as.spec.ts` holds a list's filters only as its row builds the list: products' row read `PRODUCTS_LIST` and `productSearch(query)`, while the page builds `productsList(fields, offered)` and passes the reasons, so « À vérifier »'s two filters were held by nothing. A page that builds its descriptor through a function or hands its `…Search` more than the query is read the same way in its row (S5.48, 2026-11-10).
-- A reader's last word (`invalid`, `refused`) is for a value it sent refused, 400 or 422; any other status it names no case for goes through `unnamedRefusal(error, word)` (`shared/errors/unknown-refusal-api.ts`), so a 403, 409 or 500 says its code. Read a widened reader's consumers by TYPE, not by spelling: `tsc` passes `'x.' + object`, the preview joined `'documents.preview_states.' +`, which no `errors.` search finds, and `recurringFailure(field)` said every failure without a field, the network included, as `invalid`: a helper is handed the whole refusal. `refusal-keys-joined.sh` holds templates and TypeScript under ceilings of their own; `unknown-answers.spec.ts` holds each reader, `NOT_YET` naming the ones not yet taken (S5.47, 2026-11-10).
+- A reader's last word (`invalid`, `refused`) is for a value it sent refused, 400 or 422; any other status it names no case for goes through `unnamedRefusal(error, word)` (`shared/errors/unknown-refusal-api.ts`), so a 403, 409 or 500 says its code. Read a widened reader's consumers by TYPE, not by spelling: `tsc` passes `'x.' + object`, the preview joined `'documents.preview_states.' +`, which no `errors.` search finds, and `recurringFailure(field)` said every failure without a field, the network included, as `invalid`: a helper is handed the whole refusal. `refusal-keys-joined.sh` holds templates and TypeScript under ceilings of their own; `unknown-answers.spec.ts` holds each reader, a new one added to its lists (S5.47, 2026-11-10).
 - A first-page service that injects `MatDialog` keeps Material's and the CDK's dialog (35 kB) on every first page even when
   its dialog's component is `await import()`ed: step-up, company entry, unsaved changes and the install offer did, until
   Angular 22.2.5's 1.24 kB found the 986 kB ceiling. Open a dialog there through `LazyDialog`, which fetches both when
@@ -318,5 +318,5 @@ the end of § Lessons here.
   its customer reference, `aDraftInvoice`); `--list --shard=3/3` on a clean `git archive` names the shard's files (S5.61, 2026-11-13).
 - What a page fills from the record it opened (a customer beside the form, a document's taxes, a picker's row) is filled
   again by every quiet reread, since the answer is a new object: a setting moved elsewhere put back the saved customer over
-  the one just named, on three documents. Fill it once per saved version of what it is of (`customerReadFor`), or from the
-  form, and hold it with a case that chooses, announces a change and looks again.
+  the one just named, on three documents. Fill it once per saved version of what it is of, or from the
+  form (a document's customer goes through `shared/documents/document-customer.ts`), and hold it with a case that chooses, announces a change and looks again.
