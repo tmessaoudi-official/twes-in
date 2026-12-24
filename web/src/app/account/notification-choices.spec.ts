@@ -379,4 +379,16 @@ describe('NotificationChoices', () => {
     );
     expect(root.querySelector('[data-testid^="notification-group-"]')).toBeNull();
   });
+
+  it('reads the list again from the line saying it could not be read', async () => {
+    api.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(told);
+    const root = await render();
+
+    byTestId(root, 'notification-choices-retry')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(byTestId(root, 'notification-choices-unreachable')).toBeNull();
+    expect(byTestId(root, 'notification-group-c1')).not.toBeNull();
+  });
 });

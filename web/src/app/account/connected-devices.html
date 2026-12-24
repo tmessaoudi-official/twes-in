@@ -3,9 +3,9 @@
   <p class="m-0 text-sm text-on-surface-variant">{{ 'account.devices.intro' | translate }}</p>
 
   @if (unreachable()) {
-    <p role="alert" class="m-0 text-sm text-error" data-testid="devices-unreachable">
+    <app-read-failed testId="devices-unreachable" retryTestId="devices-retry" (retry)="load()">
       {{ 'account.devices.unreachable' | translate }}
-    </p>
+    </app-read-failed>
   }
 
   @if (devices(); as list) {

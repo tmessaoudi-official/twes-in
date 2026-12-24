@@ -26,6 +26,7 @@ import { withdrawn } from '../shared/theme/lifecycle-tones';
 import { onRecord } from '../shared/actions/record-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { DocumentActions } from '../shared/ui/document-actions';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { StatusBadge } from '../shared/ui/status-badge';
@@ -55,6 +56,7 @@ const CUSTOMERS_MODULE = 'customers';
     Label,
     StatusBadge,
     DocumentActions,
+    ReadFailed,
   ],
   templateUrl: './invoice-sheet.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,6 +155,14 @@ export class InvoiceSheet {
         if (opened) queueMicrotask(() => this.heading()?.nativeElement.focus());
       },
     );
+  }
+
+  /** « Réessayer », offered in place of a document that could not be read. */
+  protected async readAgain(): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId) return;
+    this.invoice.set(undefined);
+    await this.read(companyId, this.invoiceId());
   }
 
   /** The document read again after an action of its bar, and the list told. */

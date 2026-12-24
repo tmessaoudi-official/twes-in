@@ -5,7 +5,8 @@
 # under a refused save. Every `<app-read-failed>` binds `(retry)` on its tag. No page draws its own `feedback.retry`
 # button: only the shared line, DataList's failed state, the activity bar and a home panel (its button named by
 # `feedback.retry_panel`) do. A line that offers no retry says why beside it, `<!-- read-retry: <why> -->`, and the why
-# is never empty. Reads templates and components from the index, specs excluded, and reds below a floor of shared
+# is never empty. An alert of a page's own whose test id ends in -unread, -unreachable or -unreadable is such a line: it
+# needs that reason just above it, or a button of its own reading again just below (`(click)="rereadCustomer()"`). Reads templates and components from the index, specs excluded, and reds below a floor of shared
 # lines, so a pattern that stops matching cannot pass over nothing.
 # Usage: read-retry.sh [--root DIR] [--floor N]
 set -uo pipefail
@@ -44,6 +45,9 @@ for file in "${files[@]}"; do
       noreason)
         printf 'read-retry: FAIL — %s:%s a read-retry: marker that says no why\n' "$file" "$line"
         status=1 ;;
+      silent)
+        printf 'read-retry: FAIL — %s:%s says something could not be read and offers no way to read it again: say it through <app-read-failed>, or why not above it (read-retry:)\n' "$file" "$line"
+        status=1 ;;
       own)
         skip=0
         for allowed in "${canon[@]}"; do [[ "$file" == "$allowed" ]] && skip=1; done
@@ -56,6 +60,13 @@ for file in "${files[@]}"; do
     sub at { 1 + (() = substr($_, 0, $_[0]) =~ /\n/g) }
     while (/<app-read-failed\b((?:[^>"]|"[^"]*")*)>/g) { printf "%s\t%d\n", ($1 =~ /\(retry\)=/ ? "shared" : "unbound"), at($-[0]) }
     while (/read-retry:(.*?)-->/gs) { my $why = $1; printf "%s\t%d\n", ($why =~ /\S/ ? "reason" : "noreason"), at($-[0]) }
+    while (/<\w[\w-]*\b(?:[^>"]|"[^"]*")*>/g) {
+      my ($tag, $here, $end) = ($&, $-[0], $+[0]);
+      next if $tag =~ /^<app-read-failed\b/ or $tag !~ /\brole="alert"/ or $tag !~ /data-testid="[\w-]*-(?:unread|unreachable|unreadable)"/;
+      next if substr($_, $here > 300 ? $here - 300 : 0, $here > 300 ? 300 : $here) =~ /read-retry:\s*[^\s-]/;
+      next if substr($_, $end, 600) =~ /\(click\)="\w*(?:reread|again)\w*\(/i;
+      printf "silent\t%d\n", at($here)
+    }
     while (/\x27feedback\.retry\x27/g) {
       my $here = $-[0]; my $before = substr($_, $here > 400 ? $here - 400 : 0, $here > 400 ? 400 : $here);
       # A home panel names its button by the panel it reads again.

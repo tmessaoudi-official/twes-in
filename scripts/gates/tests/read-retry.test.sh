@@ -28,6 +28,13 @@ out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a marker whose reason run
 printf '<!-- read-retry:\n\n-->\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a marker over lines with no reason is named" $? 1 "$out" "x/g.html:1"
 rm "$d/web/src/app/x/g.html"; git -C "$d" add -A
+printf '<p role="alert" class="text-error" data-testid="devices-unreachable">\n  {{ x }}\n</p>\n' > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a line of its own saying what could not be read, with no way to read it again, is named" $? 1 "$out" "x/h.html:1"
+printf '<p\n  data-testid="vendor-unread"\n  role="alert"\n>\n  {{ x }}\n</p>\n<button (click)="reread()">y</button>\n' > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "one with its own words to read again beside it passes" $? 0 "$out" "OK"
+printf '<!-- read-retry: the form sends it again -->\n<p role="alert" data-testid="photo-unreadable">\n  {{ x }}\n</p>\n' > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "one saying why it offers no retry passes" $? 0 "$out" "OK"
+rm "$d/web/src/app/x/h.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "fewer shared lines than the floor reds" $? 1 "$out" "floor"
 printf '<app-read-failed testId="s-error" retryTestId="s-retry" (retry)="x()">y</app-read-failed>\n' > "$d/web/src/app/x/s.spec.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a spec's host is not counted" $? 0 "$out" "OK — 2 "

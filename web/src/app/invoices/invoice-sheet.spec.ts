@@ -328,4 +328,16 @@ describe('InvoiceSheet', () => {
     expect(q('invoice-sheet-unreadable')).not.toBeNull();
     expect(q('invoice-sheet-title')).toBeNull();
   });
+
+  it('reads the document again from the line saying it could not be read', async () => {
+    await open(null);
+    facade.peek.mockResolvedValue(invoice);
+
+    q('invoice-sheet-retry')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q('invoice-sheet-unreadable')).toBeNull();
+    expect(q('invoice-sheet-title')).not.toBeNull();
+  });
 });

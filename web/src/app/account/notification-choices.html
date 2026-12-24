@@ -5,9 +5,13 @@
   </p>
 
   @if (unreachable()) {
-    <p role="alert" class="m-0 text-sm text-error" data-testid="notification-choices-unreachable">
+    <app-read-failed
+      testId="notification-choices-unreachable"
+      retryTestId="notification-choices-retry"
+      (retry)="load()"
+    >
       {{ 'account.notifications.unreachable' | translate }}
-    </p>
+    </app-read-failed>
   }
 
   @for (group of groups(); track group.companyId) {

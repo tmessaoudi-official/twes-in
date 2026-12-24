@@ -267,10 +267,11 @@ describe('AddToDialog', () => {
     expect(q('add-to-unreadable')).not.toBeNull();
     expect(q('add-to-draft-i1')).not.toBeNull();
 
-    q('add-to-more')!.click();
+    q('add-to-retry')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(q('add-to-unreadable')).toBeNull();
+    expect(q('add-to-draft-i1'), 'the next page is asked again, not the first').not.toBeNull();
     expect(q('add-to-draft-i2')).not.toBeNull();
   });
 
@@ -296,6 +297,20 @@ describe('AddToDialog', () => {
     // A new draft needs nothing read.
     q('add-to-new')!.click();
     expect(close).toHaveBeenLastCalledWith({ kind: 'invoice', draftId: null });
+  });
+
+  it('reads the drafts again from the line saying they could not be read', async () => {
+    const recovering: AddToTarget = {
+      ...target('invoice', []),
+      drafts: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue([]),
+    };
+    await open({ ...asked, targets: [recovering], count: 1, scale: 3, customerId: null });
+
+    q('add-to-retry')!.click();
+    await settled();
+
+    expect(q('add-to-unreadable')).toBeNull();
+    expect(q('add-to-none')).not.toBeNull();
   });
 
   it('closes on nothing chosen', async () => {

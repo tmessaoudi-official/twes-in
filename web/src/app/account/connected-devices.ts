@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { saidAlready } from '../shared/errors/said-already';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { alreadyEnded, type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
 import { deviceLabel } from './device-label';
@@ -25,7 +26,7 @@ import { LatestRequest } from '../shared/feedback/request-state';
  */
 @Component({
   selector: 'app-connected-devices',
-  imports: [MatButtonModule, TranslatePipe],
+  imports: [MatButtonModule, ReadFailed, TranslatePipe],
   templateUrl: './connected-devices.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -90,7 +91,7 @@ export class ConnectedDevices implements OnInit {
   /** Read after a device is signed out and on every live change: the older answer never puts a device back. */
   private readonly lists = new LatestRequest();
 
-  private async load(): Promise<void> {
+  protected async load(): Promise<void> {
     try {
       await this.lists.take(
         () => this.api.list(),

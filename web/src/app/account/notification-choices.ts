@@ -14,6 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { NotificationsFacade } from '../notifications/notifications-facade';
 import { notificationKindKey } from '../notifications/notifications-types';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { SESSION_KINDS } from '../shared/session/session-kinds';
 import {
@@ -46,7 +47,7 @@ interface ChoiceGroup {
  */
 @Component({
   selector: 'app-notification-choices',
-  imports: [MatSlideToggleModule, TranslatePipe],
+  imports: [MatSlideToggleModule, ReadFailed, TranslatePipe],
   templateUrl: './notification-choices.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -158,7 +159,7 @@ export class NotificationChoices implements OnInit {
   private asked = 0;
   private reading = false;
 
-  private async load(): Promise<void> {
+  protected async load(): Promise<void> {
     this.asked++;
     this.reading = true;
     try {

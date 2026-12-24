@@ -52,9 +52,13 @@
   </div>
 
   @if (invoice() === null) {
-    <p role="alert" class="text-error" data-testid="invoice-sheet-unreadable">
+    <app-read-failed
+      testId="invoice-sheet-unreadable"
+      retryTestId="invoice-sheet-retry"
+      (retry)="readAgain()"
+    >
       {{ 'invoices.sheet.unreadable' | translate }}
-    </p>
+    </app-read-failed>
   }
 
   @if (invoice(); as invoice) {

@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ReadFailed } from '../feedback/read-failed';
 import { PickField, type PickOption } from '../form/pick-field';
 import { AmountPipe } from '../i18n/format-pipes';
 
@@ -81,6 +82,7 @@ export interface AddToChoice {
     MatDialogModule,
     MatRadioModule,
     PickField,
+    ReadFailed,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -127,9 +129,9 @@ export interface AddToChoice {
           />
         }
         @if (unreadable()) {
-          <p role="alert" class="m-0 text-error" data-testid="add-to-unreadable">
+          <app-read-failed testId="add-to-unreadable" retryTestId="add-to-retry" (retry)="again()">
             {{ 'documents.add_to.unreadable' | translate }}
-          </p>
+          </app-read-failed>
         }
         @if (drafts(); as drafts) {
           @if (drafts.length === 0) {
@@ -255,6 +257,11 @@ export class AddToDialog {
     if (this.readingMore()) return;
     this.readingMore.set(true);
     await this.readPage(this.page + 1, this.reading);
+  }
+
+  /** The page that could not be read: the first, or the next one, those already listed staying. */
+  protected again(): Promise<void> {
+    return this.drafts() === null ? this.read() : this.more();
   }
 
   private read(): Promise<void> {

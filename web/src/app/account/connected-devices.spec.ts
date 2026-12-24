@@ -155,4 +155,16 @@ describe('ConnectedDevices', () => {
     expect(query('devices-unreachable')).not.toBeNull();
     expect(query('device-0')).toBeNull();
   });
+
+  it('reads the list again from the line saying it could not be read', async () => {
+    api.list.mockRejectedValueOnce(new Error('down'));
+    const { fixture, query } = await render();
+
+    query<HTMLButtonElement>('devices-retry')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(query('devices-unreachable')).toBeNull();
+    expect(query('device-0')).not.toBeNull();
+  });
 });
