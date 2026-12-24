@@ -711,6 +711,19 @@ out=$(twes "$d" start); check "gone back by hand to before an update: said it is
 check "  written down so" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
 echo $((NOON + 900)) > "$d/etc/state/last-tick"
 out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$OLD" ]]; check "  the night's window leaves it where the restore put it" $? 0 "$(at_tag "$d") $out" "applied only by hand"
+# The release gone back to runs its own script, which may never write that down: the commands printed do, before it runs.
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); twes "$d" policy auto 13:00-15:00 >/dev/null
+sed -n 's/^  //p' <<<"$(twes "$d" restore-commands)" > "$d/block"
+[[ "$(tail -n 1 "$d/block")" == "bash scripts/onprem/twes start" ]] && sed -i '$d' "$d/block"
+out=$(cd "$d/twes-in" && TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_NOW=$NOON bash -euo pipefail "$d/block" 2>&1)
+check "the restore commands run as printed, up to the start" $? 0 "$out" "held: tick and update act on nothing"
+check "  the release gone back from written down before the older one starts" 0 0 "[$(cat "$d/etc/state/failed-releases" 2>&1)]" "[$NEW]"
+bash -euo pipefail -c "$(grep -F failed-releases "$d/block")"; check "  once, however often they run" $? 0 "[$(cat "$d/etc/state/failed-releases" 2>&1)]" "[$NEW]"
+sed -i -E 's/^( *)\(?return_checkout\)?( .*)?$/\1:/' "$d/twes-in/scripts/onprem/twes"
+! git -C "$d/twes-in" diff --quiet && ! grep -qE '^ *\(?return_checkout\)?( |$)' "$d/twes-in/scripts/onprem/twes"
+check "  (that release's script made one that never looks)" $? 0 "$(grep -n return_checkout "$d/twes-in/scripts/onprem/twes")" ""
+out=$(twes "$d" start); echo $((NOON + 900)) > "$d/etc/state/last-tick"
+out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$OLD" ]]; check "  the night's window leaves the restore in place" $? 0 "$(at_tag "$d") $out" "applied only by hand"
 d=$(installed)
 out=$(twes "$d" restore-commands); check "restore-commands with no update made here: refused" $? 1 "$out" "no update"
 

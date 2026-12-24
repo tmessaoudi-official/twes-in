@@ -244,8 +244,9 @@ while IFS= read -r line; do
   # Run with this loop's input, as a block pasted into a terminal shares it: a command reading it cuts the list short.
   (cd "$shop" && bash -euo pipefail -c "${line#  }") >> "$WORK/restore.log" 2>&1 || { cat "$WORK/restore.log" >&2; fail "a restore command failed: ${line#  }"; }
 done < "$WORK/restore.txt"
-# The hold, the stop, the checkout, the two restores, the hold ended and the start: fewer ran means the list was cut.
-((ran == 7)) || { cat "$WORK/restore.log" >&2; fail "$ran restore commands ran, not the 7 twes restore-commands prints"; }
+# The hold, the stop, the checkout, the two restores, the release gone back from written down, the hold ended and the
+# start: fewer ran means the list was cut.
+((ran == 8)) || { cat "$WORK/restore.log" >&2; fail "$ran restore commands ran, not the 8 twes restore-commands prints"; }
 gone=$(sql "SELECT to_regclass('onprem_check_b') IS NULL" 2>&1) || true
 if [[ "$gone" != t ]]; then
   cat "$WORK/restore.log" >&2

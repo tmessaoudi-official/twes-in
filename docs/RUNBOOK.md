@@ -387,11 +387,13 @@ checkout:
 5. `… run --rm --no-deps restore restic restore latest --tag <label> --host twes --include /files --target / --no-lock < /dev/null`: the
    stored files as they were then, whatever lock a power cut left on them. A backup made before the copies carried its label
    is under `--tag before-update`, whose latest an export replaces; `twes restore-commands` prints the one to use.
-6. `rm -f <the values' folder>/state/hold`: the hold ended by its file's name, since the release gone back to may predate
+6. `grep … state/failed-releases || echo <the release gone back from> >> <the values' folder>/state/failed-releases`: that
+   release written down as failed, so the update window never takes the shop to it again by itself, whichever release's
+   script runs next: `twes update`, by hand, once it is understood. No such line when the release stays the same. Then
+   `rm -f <the values' folder>/state/hold`: the hold ended by its file's name, since the release gone back to may predate
    `twes hold off`.
 7. `bash scripts/onprem/twes start`: the release started again. Its migrate service waits until the restored database
-   takes writes, as it does once promoted. The release gone back from is written down as failed, so the update window never
-   takes the shop to it again by itself: `twes update`, by hand, once it is understood.
+   takes writes, as it does once promoted.
 8. `twes status` must read health ok. Tell the shop the window between the backup and now: what was written in it is
    gone, and an invoice issued in it leaves a gap in its series to explain to their accountant. The files written in it
    stay in the files volume with no row naming them, and the worker's hourly task removes them once a day old

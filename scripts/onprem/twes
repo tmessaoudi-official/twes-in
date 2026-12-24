@@ -784,7 +784,9 @@ files_tag() { # label
 }
 # Stopped before the checkout moves: the release gone back to names none of the services it does not define, and their
 # containers would run on, then start with the computer, on the code just left.
-restore_commands() { # label, commit, address, the tag of the files copied with that backup
+# The release gone back from is written down before the older one starts: its own script may never look, as
+# return_checkout does, and its next window would undo the restore.
+restore_commands() { # label, commit, address, the tag of the files copied with that backup, the release gone back from
   local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values"
   cat <<EOF
 Nothing was deleted. To go back to the moment before the update, on the shop's computer, in $root:
@@ -793,6 +795,7 @@ Nothing was deleted. To go back to the moment before the update, on the shop's c
   git checkout --detach $2
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
   $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --include /files --target / --no-lock < /dev/null
+  grep -sqxF -e $5 $state/failed-releases || echo $5 >> $state/failed-releases
   rm -f $state/hold
   bash scripts/onprem/twes start
 docs/RUNBOOK.md, « Restore a shop », gives each step and what to check after it.
@@ -812,7 +815,7 @@ restore_last() {
     say "the backups could not be asked whether $label is still kept: before stopping anything, look for it in docker compose's restore service (pgbackrest info)" >&2
   fi
   echo "The last update here was to $newest, from $(tag_of "$previous"), backed up before as $label."
-  restore_commands "$label" "$previous" "$(recall lan-host 127.0.0.1)" "$files"
+  restore_commands "$label" "$previous" "$(recall lan-host 127.0.0.1)" "$files" "$newest"
 }
 
 update() {
@@ -1015,7 +1018,7 @@ Sauvegarde prise avant la mise à jour : $3$grants" \
   else
     alert installation.update_failed "URGENT : mise à jour vers $1 $6, et le retour à $current en échec" \
       "La mise à jour vers $1 $5, et $current redémarré ne répond pas.$grants
-$(restore_commands "$3" "$2" "$4" "${files:-before-update}")" \
+$(restore_commands "$3" "$2" "$4" "${files:-before-update}" "$1")" \
       "version=$1" "previous=$current" "label=$3"
   fi
   rm -f "$state/update-in-progress"
