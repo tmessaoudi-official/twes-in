@@ -144,6 +144,16 @@ interface InvoiceRepository
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array;
 
     /**
+     * The issued invoices drafted from any of these quotes as a whole, deposits and credit notes left out, with what
+     * their credit notes gave back, the oldest first. One a quote was added to is its other origin's, and not among them.
+     *
+     * @param list<Uuid> $quoteIds
+     *
+     * @return list<Invoice>
+     */
+    public function issuedOfQuotes(Uuid $companyId, array $quoteIds): array;
+
+    /**
      * The issued invoices whose goods one invoice shares: each it says its goods left with, or that says so of it, and
      * theirs in turn, in the order of their ids; itself left out.
      *

@@ -137,13 +137,25 @@ final readonly class GoodsGoneSince
         return [] === $out ? null : $out;
     }
 
-    /** @return list<array{string, Uuid|null}> the invoice a credit note corrects, and the delivery notes it was built from */
+    /**
+     * What sold the goods a credit note brought back, as bringing them back counts it (MoveStockOnInvoices): the invoice it
+     * corrects, the others of its goods, one of which took out what it found out already, and the delivery notes they
+     * were all built from.
+     *
+     * @return list<array{string, Uuid|null}>
+     */
     private function salesCorrectedBy(StockMovement $back): array
     {
         $companyId = $back->getCompany()->getId();
         $credit = null === $back->getSourceId() ? null : $this->invoices->issued($companyId, $back->getSourceId());
-        $sources = [[StockMovement::SOURCE_INVOICE, $back->getReversesSourceId()]];
-        foreach (null === $credit ? [] : $this->notes->ofLines($credit->correctedSourceLineIds, $companyId) as $noteId) {
+        $corrected = $back->getReversesSourceId();
+        $sources = [[StockMovement::SOURCE_INVOICE, $corrected]];
+        $delivered = $credit->correctedSourceLineIds ?? [];
+        foreach (null === $corrected ? [] : $this->invoices->sharingGoods($companyId, $corrected) as $other) {
+            $sources[] = [StockMovement::SOURCE_INVOICE, $other->invoiceId];
+            $delivered = [...$delivered, ...$other->sourceDeliveryNoteLineIds];
+        }
+        foreach ([] === $delivered ? [] : $this->notes->ofLines($delivered, $companyId) as $noteId) {
             $sources[] = [StockMovement::SOURCE_DELIVERY_NOTE, $noteId];
         }
 

@@ -252,6 +252,14 @@ final class InMemoryInvoices implements InvoiceRepository
             && $invoice->stillGivesBack($depositId)));
     }
 
+    public function issuedOfQuotes(Uuid $companyId, array $quoteIds): array
+    {
+        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);
+
+        return array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => InvoiceType::Invoice === $invoice->getType()
+            && !$invoice->isDeposit() && $invoice->getStatus()->isIssued() && \in_array($invoice->getQuoteId()?->toRfc4122(), $wanted, true)));
+    }
+
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array
     {
         $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);

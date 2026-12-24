@@ -190,6 +190,28 @@ final class InvoiceDeliveriesTest extends ApiTestCase
     }
 
     /**
+     * A returned line naming none of the invoice's lines came back from those of its product and unit, each up to what it
+     * sold: counted whole on the first of them, the others would still read as owed, their goods in stock.
+     */
+    public function testWhatCameBackNamingNoLineIsSharedByTheLinesOfItsProduct(): void
+    {
+        $this->signedIn(self::SELLER);
+        $this->received('10');
+        $line = ['productId' => $this->productId, 'quantity' => '4'];
+        $invoiceId = $this->draft(['lines' => [$line, $line]]);
+        $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $this->credited($invoiceId, '6');
+        self::assertSame('8', $this->onHand());
+        $this->getJson($this->path('invoices', $invoiceId));
+        self::assertSame([['4.000', '0.000'], ['2.000', '2.000']], array_map(static fn (array $line): array => [$line['returned'], $line['left']], $this->listOf($this->json(), 'deliveries')));
+        $this->postJson($this->deliver($invoiceId), ['quantities' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame(['2.000'], array_column($this->listOf($this->json(), 'lines'), 'quantity'), 'eight billed, six back');
+    }
+
+    /**
      * What a draft takes is checked when it is saved, and again when it is validated: a draft put back from « Récemment
      * supprimés » after another note took the rest, or one a credit note overtook, would deliver what the invoice no
      * longer bills.

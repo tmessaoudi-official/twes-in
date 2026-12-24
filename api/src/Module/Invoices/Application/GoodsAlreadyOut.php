@@ -14,6 +14,7 @@ use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\Service\GoodsStillOut;
+use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
@@ -30,9 +31,15 @@ final readonly class GoodsAlreadyOut
     {
     }
 
-    /** What a new invoice in place of this one finds already out: nothing unless it is credited whole. */
+    /**
+     * What a new invoice in place of this one finds already out: nothing unless it is credited whole, or is a draft given
+     * up, which took nothing out and leaves out what it was to bill again.
+     */
     public function since(?Invoice $earlier): GoodsStillOut
     {
+        if (null !== $earlier && InvoiceStatus::Cancelled === $earlier->getStatus()) {
+            return GoodsStillOut::before($earlier, self::stillOut($this->others($earlier)));
+        }
         if (null === $earlier || InvoiceType::Invoice !== $earlier->getType() || $earlier->isDeposit() || !$earlier->getStatus()->isIssued() || !$earlier->isCreditedWhole()) {
             return GoodsStillOut::none();
         }
@@ -42,14 +49,15 @@ final readonly class GoodsAlreadyOut
 
     /**
      * What went out with this invoice, or with one made in its place, and never came back, whoever bills it now: what
-     * nobody owes the customer any more, so no other document hands it over a second time.
+     * nobody owes the customer any more, so no other document hands it over a second time. One never issued took nothing
+     * out itself.
      *
      * @return array<string, Number> by GoodsStillOut::key()
      */
     public function gone(Invoice $invoice): array
     {
         $gone = [];
-        foreach ([$invoice, ...$this->others($invoice)] as $each) {
+        foreach ([...($invoice->getStatus()->isIssued() ? [$invoice] : []), ...$this->others($invoice)] as $each) {
             $back = $each->quantitiesCameBack();
             foreach (self::goodsOf($each) as $key => $lines) {
                 foreach ($lines as $line) {

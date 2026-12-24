@@ -457,6 +457,33 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         return $invoices;
     }
 
+    public function issuedOfQuotes(Uuid $companyId, array $quoteIds): array
+    {
+        if ([] === $quoteIds) {
+            return [];
+        }
+        $invoices = $this->entityManager->createQueryBuilder()
+            ->select('i')
+            ->from(Invoice::class, 'i')
+            ->where('i.company = :company')
+            ->andWhere('i.documentType = :type')
+            ->andWhere('i.deposit = false')
+            ->andWhere('i.status NOT IN (:unissued)')
+            ->andWhere('i.quoteId IN (:quotes)')
+            ->orderBy('i.createdAt')
+            ->addOrderBy('i.id')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('type', InvoiceType::Invoice->value)
+            ->setParameter('unissued', InvoiceRules::UNISSUED_STATUSES, ArrayParameterType::STRING)
+            ->setParameter('quotes', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
+            ->getQuery()
+            ->getResult();
+        $invoices = Rows::entities($invoices, Invoice::class);
+        $this->loadWhatIsCredited($invoices);
+
+        return $invoices;
+    }
+
     public function carryingDeliveryNoteLines(Uuid $companyId, array $deliveryNoteLineIds): array
     {
         if ([] === $deliveryNoteLineIds) {

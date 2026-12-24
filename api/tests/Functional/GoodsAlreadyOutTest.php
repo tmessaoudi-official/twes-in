@@ -24,6 +24,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -37,7 +38,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate',
         'quote.read', 'quote.write', 'stock.read', 'stock.write',
     ];
-    private const array SENT_BACK = ['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds', 'lotCode', 'leftWithLineId', 'alreadyOut'];
+    private const array SENT_BACK = ['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds', 'lotCode', 'discountAmount', 'leftWithLineId', 'alreadyOut'];
 
     private Company $company;
     private Customer $customer;
@@ -244,6 +245,82 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertSame('4', $this->onHand());
     }
 
+    /**
+     * The invoice drafted again of a quote, or of an invoice credited, and then given up took nothing out: what left with
+     * the invoice before it is out still, for the quote's next invoice, a note of it and a copy of the draft alike.
+     */
+    public function testADraftGivenUpLeavesTheGoodsBeforeItOut(): void
+    {
+        $this->received('40');
+        $ways = [
+            'invoiced again' => fn (string $quote): string => $this->invoiced($quote),
+            'invoiced again, its goods taken off the draft' => function (string $quote): string {
+                $this->revised($again = $this->invoiced($quote), [$this->lines($again)[1]]);
+                self::assertResponseIsSuccessful();
+
+                return $again;
+            },
+            'added to an open draft' => function (string $quote): string {
+                $this->postJson($this->path('invoices'), $this->invoice([['description' => 'Port', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '10', 'taxComponentIds' => []]]));
+                $open = $this->stringAt($this->json(), 'id');
+                $this->postJson($quote.'/invoices/'.$open, null);
+                self::assertResponseIsSuccessful();
+
+                return $open;
+            },
+        ];
+        foreach ($ways as $way => $drafted) {
+            $quote = $this->acceptedQuote();
+            $first = $this->issued($this->invoiced($quote));
+            $this->creditedUnreturned($first);
+            $out = $this->onHand();
+            $this->cancelled($drafted($quote));
+
+            $this->getJson($quote);
+            self::assertSame(['6.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'), $way);
+            $this->postJson($quote.'/delivery-notes', []);
+            self::assertResponseIsSuccessful($way);
+            self::assertSame(['Pose'], array_column($this->listOf($this->json(), 'lines'), 'description'), $way);
+            $this->postJson($this->path('delivery-notes', $this->stringAt($this->json(), 'id')).'/cancel', null);
+            self::assertResponseIsSuccessful($way);
+
+            $next = $this->invoiced($quote);
+            self::assertSame([true, false], array_column($this->lines($next), 'alreadyOut'), $way);
+            self::assertSame(['invoiceId' => $first, 'number' => $this->numberOf($first)], $this->line($next)['leftWithInvoice'], $way);
+            $this->issued($next);
+            self::assertSame($out, $this->onHand(), $way);
+        }
+    }
+
+    public function testACopyOfADraftGivenUpFindsTheGoodsBeforeItOut(): void
+    {
+        $this->received('10');
+        $first = $this->issued($this->draft('6'));
+        $this->creditedUnreturned($first);
+        $givenUp = $this->cancelled($this->duplicate($first));
+
+        $copy = $this->duplicate($givenUp);
+        self::assertTrue($this->line($copy)['alreadyOut']);
+        $this->issued($copy);
+        self::assertSame('4', $this->onHand());
+        self::assertFalse($this->line($this->duplicate($givenUp))['alreadyOut'], 'the copy issued bills them: another is another sale');
+    }
+
+    /** A draft invoice of a delivery note given up leaves the note to bill: its copy bills it, and takes nothing out. */
+    public function testACopyOfTheDraftOfANoteGivenUpBillsThatNote(): void
+    {
+        $this->received('10');
+        $note = $this->deliveredNote();
+        $givenUp = $this->cancelled($this->invoiceOfNote($note));
+
+        $copy = $this->duplicate($givenUp);
+        self::assertSame($this->line($givenUp)['sourceDeliveryNoteLineId'], $this->line($copy)['sourceDeliveryNoteLineId']);
+        $this->issued($copy);
+        self::assertSame('4', $this->onHand());
+        $this->getJson($this->path('delivery-notes', $note));
+        self::assertSame('invoiced', $this->json()['status']);
+    }
+
     /** Goods a delivery note handed over stay out as those an invoice took out itself do: the copy bills them from their note. */
     public function testGoodsADeliveryNoteHandedOverAreFoundOutToo(): void
     {
@@ -387,6 +464,57 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertSame('4', $this->onHand(), 'the two that came back leave again');
     }
 
+    /** A note of the pieces that leave with an invoice takes their share of its discount, not that of those out before. */
+    public function testANoteOfWhatIsNotOutYetTakesItsShareOfTheDiscountInAmount(): void
+    {
+        $this->received('40');
+        foreach (['on its line' => ['20', null], 'on the whole' => [null, '20']] as $where => [$onLine, $onWhole]) {
+            $first = $this->issued($this->draft('4'));
+            $this->credited($first, [['4', false]]);
+            $copy = $this->duplicate($first);
+            $line = [...self::kept($this->line($copy)), 'quantity' => '10', 'unitPriceNet' => '10', 'discountAmount' => $onLine];
+            $this->sendJson('PUT', $this->path('invoices', $copy), [...$this->invoice([$line]), 'version' => $this->storedVersion('invoice', $copy), 'discountAmount' => $onWhole]);
+            self::assertResponseIsSuccessful($where);
+            $this->issued($copy);
+
+            $this->postJson($this->path('invoices', $copy).'/deliveries', []);
+            self::assertResponseIsSuccessful($where);
+            $note = $this->json();
+            $read = $this->listOf($note, 'lines')[0];
+            self::assertSame(['6.000', '12.000', '48.000'], [$read['quantity'], $read['discountAmount'], $note['subtotalNet']], '6 of the 10 pieces, so 12 of the 20 taken off, '.$where);
+        }
+    }
+
+    /**
+     * Goods credited with an invoice that found them out were not sold: a cost entered late books none of it to sales,
+     * whether that invoice took some of them out itself or none.
+     */
+    #[TestWith(['10'])]
+    #[TestWith(['4'])]
+    public function testALateCostBooksNothingToSalesForGoodsAlreadyOutThatCameBack(string $before): void
+    {
+        $this->createUser('stock@twes.local', 'password-1234', $this->company(), [...self::SELLER, 'product.cost.read'], 'stock');
+        $this->login('stock@twes.local', 'password-1234');
+        $this->em()->getConnection()->executeStatement('UPDATE product SET cost_price = 5 WHERE id = ?', [$this->productId]);
+        $this->received('10');
+        $receipt = $this->stringAt($this->json(), 'id');
+        // Received by someone who could not read costs.
+        $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET cost_to_complete = true WHERE id = ?', [$receipt]);
+        $first = $this->issued($this->draft($before));
+        $this->credited($first, [[$before, false]]);
+        $again = $this->duplicate($first);
+        $this->revised($again, [[...$this->line($again), 'quantity' => '10']]);
+        self::assertResponseIsSuccessful();
+        $this->credited($this->issued($again), [['10', true]]);
+        self::assertSame('10', $this->onHand());
+
+        $this->postJson($this->path('stock-movements', $receipt).'/cost', ['unitCost' => '8']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn("SELECT revaluation FROM stock_movement WHERE source_type = 'cost_correction'"));
+        self::assertSame('80.0000', $this->em()->getConnection()->fetchOne('SELECT round(sum(quantity * unit_cost + COALESCE(revaluation, 0)), 4)::text FROM stock_movement WHERE product_id = ?', [$this->productId]));
+    }
+
     /** A piece already out is not asked its number again, and the one that left is the one that comes back. */
     public function testASerialAlreadyOutIsNotAskedAgainAndComesBackUnderItsNumber(): void
     {
@@ -457,6 +585,14 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     private function issued(string $id): string
     {
         $this->postJson($this->path('invoices', $id).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        return $id;
+    }
+
+    private function cancelled(string $id): string
+    {
+        $this->postJson($this->path('invoices', $id).'/cancel', null);
         self::assertResponseIsSuccessful();
 
         return $id;

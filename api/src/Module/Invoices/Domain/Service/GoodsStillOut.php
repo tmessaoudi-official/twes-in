@@ -45,6 +45,25 @@ final class GoodsStillOut
         return $out;
     }
 
+    /**
+     * The same, of a draft given up before it billed them: each names the line the draft said its goods left with.
+     *
+     * @param array<string, Number> $quantities by `key()`
+     */
+    public static function before(Invoice $givenUp, array $quantities): self
+    {
+        $out = new self($quantities);
+        foreach ($givenUp->getLines() as $line) {
+            $product = $line->getProduct();
+            $leftWith = $line->getLeftWithLineId();
+            if (null !== $product && null !== $leftWith) {
+                $out->lines[self::key($product, $line->getUnit())] ??= $leftWith;
+            }
+        }
+
+        return $out;
+    }
+
     public static function none(): self
     {
         return new self([]);

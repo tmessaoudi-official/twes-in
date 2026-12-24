@@ -242,14 +242,14 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     }
 
     /**
-     * What an invoice credited whole leaves its copy to bill of the delivery notes it billed, their notes held until the
-     * transaction ends: billed through the note again, the same goods are offered to no other invoice beside the copy.
+     * What an invoice credited whole, or a draft given up, leaves its copy to bill of the delivery notes it billed, their
+     * notes held until the transaction ends: billed through the note again, the same goods are offered to no other invoice beside the copy.
      *
      * @return array<string, string> by delivery note line id
      */
     private function leftOnItsNotes(Company $company, Invoice $original): array
     {
-        if (!$original->getStatus()->isIssued() || !$original->isCreditedWhole()) {
+        if (InvoiceStatus::Cancelled !== $original->getStatus() && !($original->getStatus()->isIssued() && $original->isCreditedWhole())) {
             return [];
         }
         $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $original->getLines())));
