@@ -4,7 +4,7 @@ import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback
 import { OpenSubject } from '../shared/feedback/open-subject';
 import type { ExportFormat } from '../shared/list/export-address';
 import { inject, Injectable } from '@angular/core';
-import { InvoicesApi, InvoicesRefused } from './invoices-api';
+import { InvoicesApi, InvoicesRefused, noLongerReadable } from './invoices-api';
 import type { PickAsked } from '../shared/form/pick-api';
 import type {
   BulkAction,
@@ -160,13 +160,13 @@ export class InvoicesFacade {
 
   /**
    * The sheet's document read again while it is shown: null once the API says it can no longer be read, and as it was
-   * read when the API cannot be asked, so a connection lost for a moment never empties the sheet.
+   * read on any other failure, which says nothing of the document: one lost for a moment never empties the sheet.
    */
   async peekAgain(companyId: string, shown: InvoiceRow): Promise<InvoiceRow | null> {
     try {
       return await this.api.invoice(companyId, shown.id);
     } catch (error) {
-      return codeOf(error) === 'network' ? shown : null;
+      return noLongerReadable(error) ? null : shown;
     }
   }
 

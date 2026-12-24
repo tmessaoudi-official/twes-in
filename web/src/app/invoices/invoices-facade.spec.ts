@@ -7,6 +7,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { InvoicesApi, InvoicesRefused } from './invoices-api';
 import { InvoicesFacade } from './invoices-facade';
 import type { InvoiceInput, InvoiceOptions, InvoiceRow } from './invoices-types';
+import { refusedFor } from '../shared/errors/said-already';
 import { refusedByTheDemo } from '../shared/testing/said-answers';
 
 const options: InvoiceOptions = {
@@ -315,6 +316,25 @@ describe('InvoicesFacade', () => {
     api.invoice.mockRejectedValueOnce(new InvoicesRefused('not_found'));
     expect(await facade.peekAgain('c1', issued)).toBeNull();
     expect(facade.error()).toBeNull();
+  });
+
+  it.each([500, 429])(
+    'keeps the sheet’s document as it was read when its re-read is answered %i, which says nothing of it',
+    async (status) => {
+      const answer = new HttpErrorResponse({ status });
+      api.invoice.mockRejectedValueOnce(
+        refusedFor(answer, new InvoicesRefused({ unknown: String(status) })),
+      );
+
+      expect(await facade.peekAgain('c1', issued)).toBe(issued);
+    },
+  );
+
+  it('empties the sheet once the right to read the document is refused', async () => {
+    const answer = new HttpErrorResponse({ status: 403 });
+    api.invoice.mockRejectedValueOnce(refusedFor(answer, new InvoicesRefused({ unknown: '403' })));
+
+    expect(await facade.peekAgain('c1', issued)).toBeNull();
   });
 
   it('marks a step busy until it answers, even during a quiet reload or when a read ends first', async () => {

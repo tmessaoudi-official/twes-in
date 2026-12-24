@@ -74,7 +74,7 @@ import {
   type TaxOption,
   type UnitOption,
 } from './invoices-types';
-import { refusedFor } from '../shared/errors/said-already';
+import { answersUnder, refusedFor } from '../shared/errors/said-already';
 import { SHORT_SALE_CONFIRMED } from '../inventory/short-sales';
 import { typedText } from '../shared/form/typed-text';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -600,6 +600,15 @@ export function codeOf(error: unknown): InvoicesError | UnknownRefusal {
       if (isPeriodClosed(error)) return 'period_closed';
       return fieldCodeOf(error);
   }
+}
+
+/** Whether the API answered that the document is not there for this person: gone, or the right to read it refused. */
+export function noLongerReadable(error: unknown): boolean {
+  if (error instanceof InvoicesRefused && error.code === 'not_found') return true;
+  return answersUnder(error).some(
+    (answer) =>
+      answer instanceof HttpErrorResponse && (answer.status === 404 || answer.status === 403),
+  );
 }
 
 /** « Livrer » refused: any 422 is a quantity more than is left of its line. */
