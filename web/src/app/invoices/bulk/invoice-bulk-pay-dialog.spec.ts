@@ -229,6 +229,17 @@ describe('InvoiceBulkPayDialog', () => {
     ).toBe('import.rejections.invalid_value');
   });
 
+  it('puts the cursor in the day when it is asked to pay without one', async () => {
+    checks = [preview(due('a', 'FAC-1', '1.000'))];
+    const fixture = await open();
+    dayOf(fixture).setValue('');
+    go(fixture).click();
+    await settle(fixture);
+
+    expect(payments).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field(fixture, 'date'));
+  });
+
   it('says a day the preview refuses under the day, with no toast, and offers nothing to pay', async () => {
     checks = [
       preview(due('a', 'FAC-1', '1.000')),

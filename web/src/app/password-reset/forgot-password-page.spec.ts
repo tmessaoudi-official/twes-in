@@ -127,11 +127,13 @@ describe('ForgotPasswordPage', () => {
     const { fixture, query } = await render();
 
     type(query<HTMLInputElement>('forgot-email')!, 'nope');
+    (document.activeElement as HTMLElement | null)?.blur();
     query<HTMLButtonElement>('forgot-submit')!.click();
     await fixture.whenStable();
 
     expect(facade.request).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Adresse invalide');
+    expect(document.activeElement).toBe(query('forgot-email'));
   });
 
   it('says why a request was refused and keeps the form', async () => {

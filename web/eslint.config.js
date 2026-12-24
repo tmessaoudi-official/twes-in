@@ -60,6 +60,14 @@ const RESTRICTED_SYNTAX = [
     message:
       'typedText() (shared/form/typed-text) takes the ends of what was typed as the API does: String.trim() keeps the zero-width and direction marks a paste brings.',
   },
+  // A press that only marks the fields leaves the person to look for the wrong one. A page whose form is not on screen
+  // has none to put the cursor in: it marks them for when it is shown, as the `else` of the form's own showErrors().
+  {
+    selector:
+      "CallExpression[callee.property.name='markAllAsTouched']:not(IfStatement > ExpressionStatement.alternate > CallExpression)",
+    message:
+      'revealInvalid() (shared/form/reveal-invalid) or DescriptorForm.showErrors() shows the errors and puts the cursor in the first wrong field.',
+  },
   // Built where signals are read, a form is built again by any of them moving, over what is being typed.
   {
     selector:

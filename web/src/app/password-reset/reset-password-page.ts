@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -9,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SignedOutLayout } from '../auth/signed-out-layout';
 import { PasswordResetFacade } from './password-reset-facade';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { PasswordToggle } from '../shared/form/password-toggle';
 import { heldToPasswordRule } from '../shared/password/password-rule';
 import { SpentBudget } from '../shared/errors/spent-budget';
@@ -41,6 +49,7 @@ export class ResetPasswordPage {
   readonly token = input('');
 
   /** When a spent budget may be tried again, for a refusal's `retry`. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly budget = inject(SpentBudget);
   private readonly reset = inject(PasswordResetFacade);
 
@@ -63,10 +72,7 @@ export class ResetPasswordPage {
   protected readonly passwordMin = heldToPasswordRule(this.form.controls.password);
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.busy() || revealInvalid(this.form, this.host)) return;
     const { password, again } = this.form.getRawValue();
     this.mismatch.set(password !== again);
     if (password !== again) return;

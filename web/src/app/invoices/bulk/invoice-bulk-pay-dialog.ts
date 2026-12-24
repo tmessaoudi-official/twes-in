@@ -246,7 +246,7 @@ export class InvoiceBulkPayDialog {
   protected async pay(): Promise<void> {
     const day = this.day();
     if (this.group.invalid || day === null) {
-      this.group.markAllAsTouched();
+      this.form()?.showErrors();
       return;
     }
     if (day !== this.checkedDay || this.included().length === 0 || this.paying()) return;

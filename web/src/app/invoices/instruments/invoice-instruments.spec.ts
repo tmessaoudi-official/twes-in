@@ -296,6 +296,12 @@ describe('InvoiceInstruments', () => {
     await settle();
     const amount = q('field-amount') as HTMLInputElement;
     expect(amount.value).toBe('678,100');
+    amount.value = '';
+    amount.dispatchEvent(new Event('input'));
+    q('instrument-save')!.click();
+    await settle();
+    expect(api.receive).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(amount);
     amount.value = '600';
     amount.dispatchEvent(new Event('input'));
     (q('field-number') as HTMLInputElement).value = 'CHQ-78';

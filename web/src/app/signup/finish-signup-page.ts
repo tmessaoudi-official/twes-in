@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { Select } from '../shared/form/select';
@@ -51,6 +60,7 @@ export class FinishSignupPage implements OnInit {
   readonly token = input('');
 
   /** When a spent budget may be tried again, for a refusal's `retry`. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly budget = inject(SpentBudget);
   private readonly signup = inject(SignupFacade);
   private readonly language = inject(LanguageFacade);
@@ -112,10 +122,7 @@ export class FinishSignupPage implements OnInit {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.busy() || revealInvalid(this.form, this.host)) return;
     const value = this.form.getRawValue();
     await this.step.run(
       () =>

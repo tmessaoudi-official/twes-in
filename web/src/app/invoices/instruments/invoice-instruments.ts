@@ -150,7 +150,7 @@ export class InvoiceInstruments {
     const group = this.group();
     if (group === null || this.busy()) return;
     if (group.invalid) {
-      group.markAllAsTouched();
+      this.form()?.showErrors();
       return;
     }
     const answer = await this.step.run(

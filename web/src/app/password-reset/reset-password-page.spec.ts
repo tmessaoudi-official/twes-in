@@ -130,6 +130,7 @@ describe('ResetPasswordPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Au moins 14 caractères.');
 
     // Thirteen characters: what the API's own twelve would take, and the rule read refuses.
+    (document.activeElement as HTMLElement | null)?.blur();
     await submit(fixture, query, 'treize lettre', 'treize lettre');
     fixture.detectChanges();
 
@@ -137,6 +138,7 @@ describe('ResetPasswordPage', () => {
     expect(query('reset-password-error')?.textContent).toContain(
       'Au moins 14 caractères, pas moins.',
     );
+    expect(document.activeElement).toBe(query('reset-password'));
   });
 
   it('says the length asked when the API itself refuses a shorter one', async () => {

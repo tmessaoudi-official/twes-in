@@ -73,7 +73,7 @@ export class CreditNoteDialog {
     const reason = typedText(String(group.getRawValue()['reason'] ?? ''));
     if (reason === '') group.controls['reason']?.setValue('');
     if (group.invalid) {
-      group.markAllAsTouched();
+      this.form()?.showErrors();
       return;
     }
     if (this.step.busy()) return;

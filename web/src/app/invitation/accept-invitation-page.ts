@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, input, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,6 +20,7 @@ import { InvitationFacade } from './invitation-facade';
 import type { InvitationOffer } from './invitation-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { SignedOutLayout } from '../auth/signed-out-layout';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { PasswordToggle } from '../shared/form/password-toggle';
 import { heldToPasswordRule } from '../shared/password/password-rule';
 import { SpentBudget } from '../shared/errors/spent-budget';
@@ -51,6 +59,7 @@ export class AcceptInvitationPage implements OnInit {
   readonly token = input('');
 
   /** When a spent budget may be tried again, for a refusal's `retry`. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly budget = inject(SpentBudget);
   private readonly invitation = inject(InvitationFacade);
   private readonly router = inject(Router);
@@ -86,10 +95,7 @@ export class AcceptInvitationPage implements OnInit {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.busy() || revealInvalid(this.form, this.host)) return;
     const { displayName, password } = this.form.getRawValue();
     const offer = this.offer();
     if (await this.invitation.accept(this.token(), typedText(displayName), password)) {

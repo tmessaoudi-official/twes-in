@@ -425,6 +425,7 @@ export class DescriptorForm {
   showErrors(): void {
     const form = this.form();
     applyVisibility(this.descriptor(), form);
+    // eslint-disable-next-line no-restricted-syntax -- the canon itself: the cursor goes to the first one below
     form.markAllAsTouched();
     this.revision.update((revision) => revision + 1);
     this.focusFirstInvalid();

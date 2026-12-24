@@ -6,7 +6,7 @@ import {
   Component,
   computed,
   DestroyRef,
-  type ElementRef,
+  ElementRef,
   inject,
   Injector,
   input,
@@ -28,6 +28,7 @@ import { countryName } from '../shared/i18n/country-names';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { PasskeyClient } from './passkey-client';
 import { SignedOutLayout } from './signed-out-layout';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { PasswordToggle } from '../shared/form/password-toggle';
 import { returnAddress } from '../shared/session/return-to';
 import { onTypedText, typedText } from '../shared/form/typed-text';
@@ -63,6 +64,7 @@ const BROWSER_REFUSALS: readonly LoginError[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginPage {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly auth = inject(AuthFacade);
   /** When a spent budget may be tried again, which its refusal says. */
   protected readonly budget = inject(SpentBudget);
@@ -240,10 +242,7 @@ export class LoginPage {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.submitting()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || revealInvalid(this.form, this.host)) return;
     this.submitting.set(true);
     this.error.set(null);
     const typed = this.form.getRawValue();
@@ -266,10 +265,7 @@ export class LoginPage {
   }
 
   protected async submitCode(): Promise<void> {
-    if (this.codeForm.invalid || this.submitting()) {
-      this.codeForm.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || revealInvalid(this.codeForm, this.host)) return;
     this.submitting.set(true);
     this.error.set(null);
     const outcome = await this.auth.verifySecondFactor(

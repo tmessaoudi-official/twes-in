@@ -323,10 +323,13 @@ describe('LoginPage', () => {
 
     type(query<HTMLInputElement>('email')!, 'owner@example.test');
     await next(fixture, query);
+    // Pressed with the mouse, which leaves the cursor on the button: it goes to the field asked for.
+    (document.activeElement as HTMLElement | null)?.blur();
     query<HTMLFormElement>('login-form')?.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
     expect(el.textContent).toContain('Mot de passe obligatoire');
+    expect(document.activeElement).toBe(query('password'));
     // afterEach verifies no /api/auth/login request was made.
   });
 
@@ -489,6 +492,10 @@ describe('LoginPage', () => {
     expect(rendered.query('mfa-form')).not.toBeNull();
     expect(navigate).not.toHaveBeenCalled();
     // The code is typed at once: the button pressed has gone with the password, and nothing else holds the cursor.
+    expect(document.activeElement).toBe(rendered.query('mfa-code'));
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    await submitCode(rendered, '');
     expect(document.activeElement).toBe(rendered.query('mfa-code'));
 
     await submitCode(rendered, '123456');

@@ -206,6 +206,31 @@ export class ExpenseBill {
     return unplaced;
   }
 
+  /** Every error of the bill shown under its field, and the person put on the first when asked, as a form's own are. */
+  showErrors(focus = true): void {
+    const bill = this.bill();
+    // eslint-disable-next-line no-restricted-syntax -- the bill's own showErrors(), which knows where each amount is typed
+    bill.markAllAsTouched();
+    this.revision.update((revision) => revision + 1);
+    if (!focus) return;
+    const wrong = [
+      ...bill.controls.lines.controls.flatMap((line, at) => [
+        { control: line.controls.amountNet, selector: this.amountSelector(at) },
+        { control: line.controls.taxComponentIds, selector: `#bill-line-${at}-taxes-input` },
+      ]),
+      ...Object.entries(bill.controls.printed.controls).map(([code, control]) => ({
+        control,
+        selector: `[data-testid="bill-printed-${CSS.escape(code)}"]`,
+      })),
+    ].find((field) => field.control.invalid);
+    if (wrong) this.host.nativeElement.querySelector<HTMLElement>(wrong.selector)?.focus();
+  }
+
+  /** Where a line's amount is typed: taxes included, or its net. */
+  private amountSelector(at: number): string {
+    return `[data-testid="bill-line-${at}-${this.mode() === 'gross' ? 'gross' : 'net'}"]`;
+  }
+
   /** A refusal's values as the screen writes them: the API sends an amount, such as a tolerance, with a point. */
   private written(params: FieldRefusal['params']): Readonly<Record<string, number | string>> {
     const tolerance = params['tolerance'];
@@ -225,7 +250,7 @@ export class ExpenseBill {
       return line[2] === 'amountNet'
         ? {
             control: group.controls.amountNet,
-            selector: `[data-testid="bill-line-${at}-${this.mode() === 'gross' ? 'gross' : 'net'}"]`,
+            selector: this.amountSelector(at),
           }
         : { control: group.controls.taxComponentIds, selector: `#bill-line-${at}-taxes-input` };
     }

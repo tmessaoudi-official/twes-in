@@ -127,7 +127,7 @@ export class ReceiptCostDialog {
   protected async enter(): Promise<void> {
     const group = this.data.group;
     if (group.invalid) {
-      group.markAllAsTouched();
+      this.form()?.showErrors();
       return;
     }
     if (this.step.busy()) return;

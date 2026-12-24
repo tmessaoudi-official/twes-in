@@ -179,10 +179,12 @@ describe('SignupPage', () => {
     const { fixture, query } = await render();
 
     type(query<HTMLInputElement>('signup-email')!, 'not an address');
+    (document.activeElement as HTMLElement | null)?.blur();
     query<HTMLFormElement>('signup-form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
     expect(facade.request).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(query('signup-email'));
   });
 
   it('says an address past what any address may be with its count, and asks nothing', async () => {

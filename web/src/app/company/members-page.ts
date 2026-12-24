@@ -7,6 +7,7 @@ import {
   DestroyRef,
   DOCUMENT,
   effect,
+  ElementRef,
   inject,
   linkedSignal,
   OnInit,
@@ -25,6 +26,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { type Words, wordsOf } from '../shared/i18n/words/words';
 import { RoleKeyPipe, roleWords } from '../shared/i18n/role-key';
 import { firstValueFrom } from 'rxjs';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { Select } from '../shared/form/select';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { EMAIL_MAX, emailRule, emailTypo } from '../shared/form/email-rule';
@@ -133,6 +135,7 @@ export const membersList = (roles: readonly RoleRow[]): ListDescriptor<MemberRow
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MembersPage implements OnInit {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
   private readonly members = inject(MembersFacade);
@@ -423,12 +426,7 @@ export class MembersPage implements OnInit {
 
   protected async add(): Promise<void> {
     const companyId = this.company()?.id;
-    if (!companyId || this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      if (this.form.controls.email.valid && this.form.controls.role.invalid)
-        this.document.getElementById('member-role-input')?.focus();
-      return;
-    }
+    if (!companyId || this.busy() || revealInvalid(this.form, this.host)) return;
     const { email, role } = this.form.getRawValue();
     const row = await this.members.add(companyId, typedText(email), role);
     if (row !== null) {

@@ -69,7 +69,7 @@ export class OverpaymentDialog {
   protected async record(): Promise<void> {
     const group = this.data.group;
     if (group.invalid) {
-      group.markAllAsTouched();
+      this.form()?.showErrors();
       return;
     }
     if (this.step.busy()) return;

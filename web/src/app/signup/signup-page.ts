@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnInit,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,6 +20,7 @@ import { DurationPipe } from '../shared/i18n/duration-pipe';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { SignupFacade } from './signup-facade';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { EMAIL_MAX, emailRule, emailTypo } from '../shared/form/email-rule';
 import { lengthSaid } from '../shared/form/length-said';
 import { SignedOutLayout } from '../auth/signed-out-layout';
@@ -46,6 +54,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 })
 export class SignupPage implements OnInit {
   /** When a spent budget may be tried again, for a refusal's `retry`. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly budget = inject(SpentBudget);
   /** The operator's durations this screen states, never a fixed hour. */
   protected readonly parameters = inject(WebParameters);
@@ -84,10 +93,7 @@ export class SignupPage implements OnInit {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.busy() || revealInvalid(this.form, this.host)) return;
     // The mail is written in the language the person is reading this page in.
     await this.signup.request(typedText(this.form.controls.email.value), this.language.current());
   }

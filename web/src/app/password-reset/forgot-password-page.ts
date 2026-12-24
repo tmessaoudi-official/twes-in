@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +12,7 @@ import { DurationPipe } from '../shared/i18n/duration-pipe';
 import { SignedOutLayout } from '../auth/signed-out-layout';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { PasswordResetFacade } from './password-reset-facade';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { onTypedText, typedText } from '../shared/form/typed-text';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import { TypedFirst } from '../shared/a11y/typed-first';
@@ -41,6 +42,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 })
 export class ForgotPasswordPage {
   /** When a spent budget may be tried again, for a refusal's `retry`. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly budget = inject(SpentBudget);
   /** The operator's durations this screen states, never a fixed hour. */
   protected readonly parameters = inject(WebParameters);
@@ -62,10 +64,7 @@ export class ForgotPasswordPage {
   });
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.busy()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.busy() || revealInvalid(this.form, this.host)) return;
     // The mail is written in the language the person is reading this page in.
     await this.reset.request(typedText(this.form.controls.email.value), this.language.current());
   }

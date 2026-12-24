@@ -444,9 +444,16 @@ describe('TwoFactorPage', () => {
       passkeysElsewhere: 0,
     });
 
+    (document.activeElement as HTMLElement | null)?.blur();
     await addPasskey(rendered, ' ');
 
     expect(facade.addPasskey).not.toHaveBeenCalled();
+    // The codes' own empty field stands above it: the cursor goes to the name, in the form that was sent.
+    expect(document.activeElement).toBe(rendered.query('two-factor-passkey-name'));
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    await regenerate(rendered, '');
+    expect(document.activeElement).toBe(rendered.query('two-factor-regenerate-code'));
   });
 
   it('says a cancelled passkey was not added and keeps the name typed', async () => {
@@ -675,6 +682,9 @@ describe('TwoFactorPage', () => {
       await settle(rendered.fixture);
       expect(facade.beginTotpReplacement).toHaveBeenCalledTimes(1);
       expect(rendered.query('two-factor-replace-qr')).not.toBeNull();
+      expect(document.activeElement).toBe(rendered.query('two-factor-replace-code'));
+      (document.activeElement as HTMLElement | null)?.blur();
+      await replaceWith(rendered, '');
       expect(document.activeElement).toBe(rendered.query('two-factor-replace-code'));
       expect(rendered.query('two-factor-replace-secret')?.textContent?.trim()).toBe(
         'KRSX G5CT MVRX EZLU',

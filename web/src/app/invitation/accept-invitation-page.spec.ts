@@ -142,10 +142,12 @@ describe('AcceptInvitationPage', () => {
 
     type('invitation-name', ' \u00a0');
     type('invitation-password', 'a-long-enough-password');
+    (document.activeElement as HTMLElement | null)?.blur();
     await submit();
 
     expect(invitation.accept).not.toHaveBeenCalled();
     expect(byTestId('invitation-name-error')).not.toBeNull();
+    expect(document.activeElement).toBe(byTestId('invitation-name'));
 
     type('invitation-name', '  Sonia\u00a0');
     await submit();

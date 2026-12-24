@@ -657,14 +657,18 @@ export class ExpensePage {
   protected saveFromBar(): void {
     const form = this.form();
     if (form === null) return;
-    if (form.invalid) {
-      const shown = this.mainForm();
-      if (shown) shown.showErrors();
-      else form.markAllAsTouched();
-      this.bill()?.markAllAsTouched();
-      return;
-    }
+    if (this.wrong(form)) return;
     void this.save(form.getRawValue());
+  }
+
+  /** Whether a field is wrong: each error said, the bill's too, and the cursor in the first one. */
+  private wrong(form: DescriptorFormGroup): boolean {
+    if (form.valid) return false;
+    const shown = this.mainForm();
+    if (shown) shown.showErrors();
+    else form.markAllAsTouched();
+    this.billView()?.showErrors(false);
+    return true;
   }
 
   protected revert(): void {
@@ -679,7 +683,7 @@ export class ExpensePage {
     const options = this.options();
     if (bill === null || options === null) return null;
     if (bill.invalid) {
-      bill.markAllAsTouched();
+      this.billView()?.showErrors();
       return null;
     }
     const current = this.current() ?? null;
@@ -764,8 +768,7 @@ export class ExpensePage {
     const id = this.id();
     const form = this.form();
     if (!companyId || id === null || form === null || this.busy()) return;
-    form.markAllAsTouched();
-    if (form.invalid) return;
+    if (this.wrong(form)) return;
     const showed = this.sync.sending();
     const input = this.inputOf(form.getRawValue());
     if (input === null) return;

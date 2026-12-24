@@ -244,12 +244,14 @@ describe('FinishSignupPage', () => {
     type(query<HTMLInputElement>('signup-name')!, 'Nadia');
     type(query<HTMLInputElement>('signup-password')!, 'short');
     type(query<HTMLInputElement>('signup-company')!, 'Nouvelle Société');
+    await fixture.whenStable();
     query<HTMLFormElement>('signup-finish-form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(facade.complete).not.toHaveBeenCalled();
     expect(query('signup-password-error')?.textContent).toContain('Trop court : 12 au moins');
+    expect(document.activeElement).toBe(query('signup-password'));
   });
 
   it('reads the link again when the server could not be reached, and offers no « Réessayer » for a link past use', async () => {

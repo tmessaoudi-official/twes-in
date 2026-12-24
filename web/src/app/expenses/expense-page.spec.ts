@@ -444,6 +444,34 @@ describe('ExpensePage', () => {
     q('record-save')!.click();
     await settle();
     expect(facade.createExpense).not.toHaveBeenCalled();
+    expect(q('bill-line-0-gross-error')).not.toBeNull();
+    expect(document.activeElement).toBe(q('bill-line-0-gross'));
+
+    // The bill is said with the form, whose field comes first on the screen and takes the cursor.
+    type('field-description', '');
+    q('record-save')!.click();
+    await settle();
+    expect(document.activeElement).toBe(q('field-description'));
+  });
+
+  it('says what the bill of a draft being recorded still lacks, the cursor in it, before it records anything', async () => {
+    expense.set(draft);
+    await open('e1');
+
+    type('bill-line-0-net', '');
+    q('record-record')!.click();
+    await settle();
+    expect(facade.reviseExpense).not.toHaveBeenCalled();
+    expect(q('bill-line-0-net-error')).not.toBeNull();
+    expect(document.activeElement).toBe(q('bill-line-0-net'));
+
+    type('bill-line-0-net', '100');
+    type('field-description', '');
+    (document.activeElement as HTMLElement | null)?.blur();
+    q('record-record')!.click();
+    await settle();
+    expect(facade.reviseExpense).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('field-description'));
   });
 
   it('saves what the form shows before recording a draft, and stops if that is refused', async () => {

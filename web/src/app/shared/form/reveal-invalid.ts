@@ -29,6 +29,7 @@ export function revealInvalid(
     (control: AbstractControl) => control.invalid,
   );
   if (wrong.length === 0 && missing === null) return false;
+  // eslint-disable-next-line no-restricted-syntax -- the canon itself: the cursor goes to the first one below
   for (const control of wrong) control.markAllAsTouched();
   const first =
     (missing === null ? null : host.querySelector<HTMLElement>(missing)) ??

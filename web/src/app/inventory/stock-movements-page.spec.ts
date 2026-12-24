@@ -371,6 +371,13 @@ describe('StockMovementsPage', () => {
     expect(said('received')).toContain('14/09/2026');
     expect(document.body.querySelector('[data-testid="field-applyCost"]')).toBeNull();
     const cost = document.body.querySelector<HTMLInputElement>('[data-testid="field-unitCost"]')!;
+    // Once the dialog has opened and taken the cursor itself.
+    await settle();
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.querySelector<HTMLElement>('[data-testid="receipt-cost-enter"]')!.click();
+    await settle();
+    expect(facade.enterReceiptCost).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(cost);
     cost.value = '1200,5';
     cost.dispatchEvent(new Event('input'));
     document.body.querySelector<HTMLElement>('[data-testid="receipt-cost-enter"]')!.click();

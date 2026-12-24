@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   OnInit,
   signal,
@@ -32,6 +33,7 @@ import { Label } from '../shared/a11y/label';
 import { Feedback } from '../shared/feedback/feedback';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { ColourField } from '../shared/form/colour-field';
 import { CountInput } from '../shared/form/count-input';
 import { RecordBar } from '../shared/form/record-bar';
@@ -89,6 +91,7 @@ export const PREVIEW_DELAY_MS = 300;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentDesignPage implements OnInit {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly settings = inject(CompanySettings);
   private readonly design = inject(DocumentDesignFacade);
   private readonly auth = inject(AuthFacade);
@@ -265,10 +268,7 @@ export class DocumentDesignPage implements OnInit {
 
   /** A choice the API would refuse shows why rather than going nowhere. */
   private saveFromBar(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (revealInvalid(this.form, this.host)) return;
     void this.save();
   }
 

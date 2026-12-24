@@ -2544,6 +2544,12 @@ describe('InvoicePage', () => {
     expect(over('payment-dialog-title')).not.toBeNull();
     expect(q('invoice-error')).toBeNull();
 
+    typeIn(over('field-amount') as HTMLInputElement, '');
+    (document.activeElement as HTMLElement | null)?.blur();
+    over('invoice-payment-record')!.click();
+    await settle();
+    expect(document.activeElement).toBe(over('field-amount'));
+
     typeIn(over('field-amount') as HTMLInputElement, '100');
     over('invoice-payment-record')!.click();
     await settle();
@@ -2620,6 +2626,12 @@ describe('InvoicePage', () => {
     over('document-menu-record-overpayment')!.click();
     await settle();
     expect(over('overpayment-title')).not.toBeNull();
+    typeIn(over('field-amount') as HTMLInputElement, '');
+    (document.activeElement as HTMLElement | null)?.blur();
+    over('overpayment-record')!.click();
+    await settle();
+    expect(facade.overpay).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(over('field-amount'));
     typeIn(over('field-amount') as HTMLInputElement, '50');
     typeIn(over('field-reference') as HTMLInputElement, 'VIR-9');
     over('overpayment-record')!.click();
@@ -3034,10 +3046,12 @@ describe('InvoicePage', () => {
     await settle();
     over('document-menu-credit-note')!.click();
     await settle();
-    // The reason is asked first (docs/SPEC.md § 7, 2026-09-24 22:51): nothing is drafted without one.
+    // The reason is asked first: nothing is drafted without one.
+    (document.activeElement as HTMLElement | null)?.blur();
     over('credit-note-create')!.click();
     await settle();
     expect(facade.creditNote).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(over('field-reason'));
     typeIn(over('field-reason') as HTMLInputElement, '  Retour de marchandise ');
     over('credit-note-create')!.click();
     await settle();

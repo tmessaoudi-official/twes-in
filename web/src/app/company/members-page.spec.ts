@@ -313,10 +313,12 @@ describe('MembersPage', () => {
       add: () => Promise<void>;
     };
     component.form.setValue({ email: 'not-an-address', role: 'member' });
+    fixture.detectChanges();
 
     await component.add();
 
     expect(members.add).not.toHaveBeenCalled();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('member-email');
   });
 
   // The one e-mail rule the API holds a new member's address to: Angular's own validator takes a domain with no dot.
@@ -464,11 +466,13 @@ describe('MembersPage', () => {
       await settle();
       expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
       page().form.controls.email.setValue('joiner@example.test');
+      await settle();
       await page().add();
       await settle();
 
       expect(members.add).not.toHaveBeenCalled();
       expect(text('member-role-error')).toBe('Ce champ est obligatoire.');
+      expect(document.activeElement?.id).toBe('member-role-input');
 
       page().form.controls.role.setValue('barista');
       await settle();

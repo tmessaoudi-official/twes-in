@@ -29,6 +29,7 @@ import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { StepUp } from '../shared/step-up/step-up';
 import { SignedOutLayout } from './signed-out-layout';
 import { MfaLockout, workingPasskeys } from './mfa-lockout';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { Feedback } from '../shared/feedback/feedback';
 import { ReadFailed } from '../shared/feedback/read-failed';
@@ -178,11 +179,14 @@ export class TwoFactorPage {
     );
   }
 
+  /** Several of these forms stand on the page at once: the cursor stays in the one that was sent. */
+  private wrong(form: FormGroup, testId: string): boolean {
+    const sent = this.host.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    return revealInvalid(form, sent ?? this.host);
+  }
+
   protected async confirm(): Promise<void> {
-    if (this.form.invalid || this.submitting()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || this.wrong(this.form, 'two-factor-form')) return;
     this.submitting.set(true);
     this.error.set(null);
     const outcome = await this.auth.confirmTotpEnrolment(typedCode(this.form.controls.code.value));
@@ -198,10 +202,7 @@ export class TwoFactorPage {
   }
 
   protected async regenerate(): Promise<void> {
-    if (this.regenerateForm.invalid || this.submitting()) {
-      this.regenerateForm.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || this.wrong(this.regenerateForm, 'two-factor-regenerate-form')) return;
     this.submitting.set(true);
     this.error.set(null);
     const outcome = await this.auth.regenerateRecoveryCodes(
@@ -239,10 +240,7 @@ export class TwoFactorPage {
   }
 
   protected async addPasskey(): Promise<void> {
-    if (this.passkeyForm.invalid || this.submitting()) {
-      this.passkeyForm.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || this.wrong(this.passkeyForm, 'two-factor-passkey-form')) return;
     this.submitting.set(true);
     this.passkeyError.set(null);
     const name = typedText(this.passkeyForm.controls.name.value);
@@ -341,10 +339,7 @@ export class TwoFactorPage {
   }
 
   protected async confirmReplacement(): Promise<void> {
-    if (this.replaceForm.invalid || this.submitting()) {
-      this.replaceForm.markAllAsTouched();
-      return;
-    }
+    if (this.submitting() || this.wrong(this.replaceForm, 'two-factor-replace-form')) return;
     this.submitting.set(true);
     this.replaceError.set(null);
     const outcome = await this.auth.confirmTotpReplacement(
