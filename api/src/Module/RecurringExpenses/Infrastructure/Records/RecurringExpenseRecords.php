@@ -17,7 +17,7 @@ use App\Records\Application\RecordReference;
 use App\Records\Application\RecordSubject;
 
 /**
- * A recurring expense is a schedule, deleted freely and put back within the day; the drafts it made stay. It holds no
+ * A recurring expense is a schedule, deleted freely and put back within the company's window; the drafts it made stay. It holds no
  * word of its own, so it reads as its model expense's description.
  */
 final readonly class RecurringExpenseRecords implements DeclaresRecordReferences

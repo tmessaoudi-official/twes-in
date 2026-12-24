@@ -43,7 +43,7 @@ use Symfony\Component\Uid\Uuid;
  * Merges records of one subject into the one kept, all of them or none: every row a reference moves comes to name the
  * record kept (its twin dropped where the one kept has one), and what is merged away goes, or stays as an alias, as
  * its subject says. It takes a proof given again in the last few minutes, as a change of many links at once, and is
- * kept a day on « Récemment supprimés » for « Annuler la fusion ».
+ * kept the company's window on « Récemment supprimés » for « Annuler la fusion ».
  */
 final readonly class MergeRecords implements DeclaresAuditActions
 {

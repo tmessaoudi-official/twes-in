@@ -36,7 +36,7 @@ final readonly class ReadRemovals
         $withheld = array_merge(...array_map(fn (RecordSubject $subject): array => $this->store->removalsWithheld($company->getId(), $subject), $subjects));
         $tables = array_map(static fn (RecordSubject $subject): string => $subject->table, $subjects);
 
-        // One whose day ended while the worker had not yet passed is no longer offered.
+        // One whose window ended while the worker had not yet passed is no longer offered.
         return array_values(array_filter($this->removals->pendingOf($company->getId(), $tables), static fn (RecordRemoval $removal): bool => $removal->getEffectiveAt() > $now && !\in_array($removal->getId()->toRfc4122(), $withheld, true)));
     }
 

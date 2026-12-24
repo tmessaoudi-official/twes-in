@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Records\Domain\Exception;
 
 /**
- * A delete or a merge that can no longer be undone, and why: its day is over, or it was undone already, which a second
+ * A delete or a merge that can no longer be undone, and why: its window is over, or it was undone already, which a second
  * « Rétablir » (a double click, a retry after a lost answer) finds and must not call final.
  */
 final class RemovalNoLongerPending extends \DomainException

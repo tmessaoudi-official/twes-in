@@ -48,7 +48,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * A company's expenses (docs/SPEC.md § 4 expense). Read with expense.read; drafted, revised, recorded and paid with
  * expense.write. A draft alone is revised and a recorded expense alone is paid (409 otherwise); a draft is deleted
- * through the bin, as every record is, which refuses one in use and puts it back within the day. The
+ * through the bin, as every record is, which refuses one in use and puts it back within the company's window. The
  * shape is checked here, the company's vendors, categories and taxes by the use case. Amounts are decimal strings at
  * the currency's scale; the tax rate keeps its three decimals.
  */

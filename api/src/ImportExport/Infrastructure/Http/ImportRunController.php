@@ -49,7 +49,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * The undo, and the bin's restore of what an undo took, are sent to the import worker as a job (`ImportJob`), since
  * taking back a whole file outlasts a request: the request refuses at once what it can know (409 `import_undone` once
- * taken back, `import_final` once its day is over; 403 `step_up_required` without a proof given again a few minutes
+ * taken back, `import_final` once its undo window is over; 403 `step_up_required` without a proof given again a few minutes
  * ago), then answers 202 with the job's id, the same job while it is queued or running; the job keeps what the undo or
  * the restore answers, or its refusal, once it ends.
  */

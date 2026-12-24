@@ -11,9 +11,9 @@ namespace App\Records\Domain\ValueObject;
 
 enum RemovalState: string
 {
-    /** Gone, and may come back until its day ends. */
+    /** Gone, and may come back until its window ends. */
     case Pending = 'pending';
     case Restored = 'restored';
-    /** Its day ended: the copy went, and nothing comes back. */
+    /** Its window ended: the copy went, and nothing comes back. */
     case Final = 'final';
 }

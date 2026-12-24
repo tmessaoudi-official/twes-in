@@ -31,7 +31,7 @@ interface RecordRemovalRepository
     public function pendingOf(Uuid $companyId, array $subjects): array;
 
     /**
-     * The ids of the removals whose day ended, of every company or of one.
+     * The ids of the removals whose window ended, of every company or of one.
      *
      * @return list<array{company: Uuid, id: Uuid}>
      */

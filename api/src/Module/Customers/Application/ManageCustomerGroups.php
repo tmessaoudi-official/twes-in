@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A company's customer groups: listed by name, each name used once. Deleting one is the records engine's, which keeps
- * it a day to put back. Audited with the names of the fields a revision changed, never their values.
+ * it the company's window to put back. Audited with the names of the fields a revision changed, never their values.
  */
 final readonly class ManageCustomerGroups implements DeclaresAuditActions
 {

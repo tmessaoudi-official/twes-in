@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\ImportExport\Application\Undo;
 
-/** An import « Annuler cet import » no longer takes back: already taken back, or its day is over. */
+/** An import « Annuler cet import » no longer takes back: already taken back, or its window is over. */
 final class ImportNotUndoable extends \RuntimeException
 {
     public const string UNDONE = 'import_undone';

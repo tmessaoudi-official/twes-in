@@ -37,7 +37,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Puts back every record a delete took, as they were, until its day ends; all of them or none, with what the context
+ * Puts back every record a delete took, as they were, until its window ends; all of them or none, with what the context
  * that made the removal puts back beside them (an import's undo, the stock it took back). A merge is undone the
  * same way, and every row it pointed at the record kept that still names it is pointed back, a value changed there since
  * staying with it, which the answer says; undoing one takes the

@@ -17,7 +17,7 @@ use App\Records\Application\RecordReference;
 use App\Records\Application\RecordSubject;
 
 /**
- * A customer group is deleted while no customer and no price list names it, kept a day and put back as it was, the
+ * A customer group is deleted while no customer and no price list names it, kept the company's window and put back as it was, the
  * settings set for it with it, by whoever may remove customers; whoever writes them restores it. Groups are not merged:
  * a group holds nothing a second one could take over that a person would not rather move customer by customer.
  */

@@ -182,7 +182,7 @@ class ImportRun implements CompanyOwned
         $this->undoRemovalId = $removalId;
     }
 
-    /** The bin put back what its undo took: it stands again, and may be taken back again within its day. */
+    /** The bin put back what its undo took: it stands again, and may be taken back again within its window. */
     public function restored(): void
     {
         $this->undoId = null;

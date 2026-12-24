@@ -14,7 +14,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
- * Makes final the deletes whose day is over and lets their copies go, on the worker's schedule. Nothing waits on it to
+ * Makes final the deletes whose window is over and lets their copies go, on the worker's schedule. Nothing waits on it to
  * refuse a restore, which looks at the delete's end itself: it only lets the copy, a vendor's bank details with it, go
  * soon after.
  */

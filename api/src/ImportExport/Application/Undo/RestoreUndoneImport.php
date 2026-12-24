@@ -30,7 +30,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * The bin restores an import's undo: the stock that undo took back comes back with the records, what it wrote back in
  * the records the file changed is written as the file had it, but a cell changed since the undo, which is said, and the
- * import stands again, to be taken back again within its day. Goods counted or gone out since stand in the stock's way, and refuse
+ * import stands again, to be taken back again within its window. Goods counted or gone out since stand in the stock's way, and refuse
  * the whole restore.
  */
 final readonly class RestoreUndoneImport implements RemovalRestored, DeclaresAuditActions

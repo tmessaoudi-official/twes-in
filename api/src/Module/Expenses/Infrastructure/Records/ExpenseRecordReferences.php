@@ -21,7 +21,7 @@ use App\Records\Application\RecordSubject;
 /**
  * An expense names its vendor. A recorded expense is in the books and keeps no copy of the vendor, so a merge leaves it
  * naming the vendor that went, which stays as the kept one's alias; a draft moves to the vendor kept. A draft is deleted
- * as every draft is, its lines, taxes and receipts with it, and put back within the day; a recorded one never is.
+ * as every draft is, its lines, taxes and receipts with it, and put back within the company's window; a recorded one never is.
  */
 final readonly class ExpenseRecordReferences implements DeclaresRecordReferences
 {

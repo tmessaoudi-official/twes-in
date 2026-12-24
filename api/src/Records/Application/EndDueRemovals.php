@@ -21,8 +21,8 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Ends every delete whose day is over: it becomes final, its copy goes, and the files only the copy named go with it. Running it again ends nothing twice. A
- * restore never waits on it: the removal refuses one past its day by itself.
+ * Ends every delete whose window is over: it becomes final, its copy goes, and the files only the copy named go with it.
+ * Running it again ends nothing twice. A restore never waits on it: the removal refuses one past its window by itself.
  */
 final readonly class EndDueRemovals implements DeclaresAuditActions
 {

@@ -19,7 +19,7 @@ use App\Records\Application\RecordSubject;
 /**
  * A price list prices products, for everyone, a group or one customer: an item is the list's, not the product's, so a
  * product a list prices is used, and so is the customer a list is made for. A list is deleted as every record is, its
- * prices with it, and put back within the day; whoever writes products writes the lists.
+ * prices with it, and put back within the company's window; whoever writes products writes the lists.
  */
 final readonly class PriceListRecordReferences implements DeclaresRecordReferences
 {

@@ -33,7 +33,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * « Annuler cet import », within the day a delete may be undone: what the file created and nothing used since goes to
+ * « Annuler cet import », within the company's undo window: what the file created and nothing used since goes to
  * « Récemment supprimés », as one delete the bin puts back whole; what something uses stays, and is said; the stock it
  * brought is taken back by movements of its own. What it changed is written back as it was (PutBackImportChanges), but
  * where someone changed it since; a run kept before its changes were (none of them noted) leaves what it changed as it
@@ -71,7 +71,7 @@ final readonly class UndoImport implements DeclaresAuditActions
     /**
      * @throws StepUpRequired    without a proof given again in the last few minutes
      * @throws UnknownImportRun  when the company has no such import
-     * @throws ImportNotUndoable when it was taken back already, or its day is over, or (where the company says so) stock
+     * @throws ImportNotUndoable when it was taken back already, or its window is over, or (where the company says so) stock
      *                           others stand on since keeps part of it
      */
     public function handle(Company $company, Uuid $runId, ?Uuid $actorUserId): ImportUndone
@@ -160,7 +160,7 @@ final readonly class UndoImport implements DeclaresAuditActions
      *
      * @throws StepUpRequired    without a proof given again in the last few minutes
      * @throws UnknownImportRun  when the company has no such import
-     * @throws ImportNotUndoable when it was taken back already, or its day is over
+     * @throws ImportNotUndoable when it was taken back already, or its window is over
      */
     public function refusing(Company $company, Uuid $runId, ?Uuid $actorUserId): ImportRun
     {
@@ -183,7 +183,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             throw new ImportNotUndoable(ImportNotUndoable::UNDONE, 'This import was taken back already.');
         }
         if (!$run->isUndoableAt($this->clock->now(), new \DateInterval($this->undoableFor))) {
-            throw new ImportNotUndoable(ImportNotUndoable::FINAL, 'This import can no longer be taken back: its day is over.');
+            throw new ImportNotUndoable(ImportNotUndoable::FINAL, 'This import can no longer be taken back: the time to do so is over.');
         }
 
         return $run;

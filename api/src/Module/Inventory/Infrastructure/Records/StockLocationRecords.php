@@ -17,7 +17,7 @@ use App\Records\Application\RecordReference;
 use App\Records\Application\RecordSubject;
 
 /**
- * A stock location is deleted while it holds no other place and no goods have moved through it, kept a day and put
+ * A stock location is deleted while it holds no other place and no goods have moved through it, kept the company's window and put
  * back as it was, the homes of the products kept there with it, by whoever writes stock. The establishment's default
  * location is where goods go when nothing else is named, so it is never one of the records a person deletes. Locations
  * are not merged: the goods each one saw stay where they were counted.

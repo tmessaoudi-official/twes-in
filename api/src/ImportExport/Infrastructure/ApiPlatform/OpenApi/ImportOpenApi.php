@@ -96,7 +96,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 ]],
                 'alreadyImportedAt' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When this very file (the same bytes) was last imported into this subject, committed; null when it never was.'],
                 'encoding' => $read,
-                'run' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The import kept, which `POST …/import-runs/{id}/undo-job` takes back within its day; null for a preview or a file stopped on rejected rows.'],
+                'run' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The import kept, which `POST …/import-runs/{id}/undo-job` takes back within its undo window; null for a preview or a file stopped on rejected rows.'],
             ],
         ];
         $refused = [
@@ -291,7 +291,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 '401' => new Response('Not signed in'),
                 '403' => new Response('`step_up_required`: the proof given again is not recent; nothing was queued', $json(['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'enum' => ['step_up_required']]]])),
                 '404' => new Response('No such import, its module switched off, or no permission to write its subject'),
-                '409' => new Response('`import_undone` once taken back, `import_final` once its day is over', $refusedUndo),
+                '409' => new Response('`import_undone` once taken back, `import_final` once its undo window is over', $refusedUndo),
             ],
             summary: '« Annuler cet import », on the import worker',
             parameters: [$company, new Parameter('runId', 'path', 'The import', true, schema: ['type' => 'string', 'format' => 'uuid'])],

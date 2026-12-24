@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
  * A row is copied by the very statement that deletes it (`DELETE … RETURNING` into the copy), after the rows to take are
  * picked and locked: a line added to a draft meanwhile waits for the erasure, and is then refused for a draft that is
  * gone, rather than vanishing by cascade with no copy. A row goes back through `jsonb_populate_record` with the columns
- * it was copied with that the table still has, so a column added within the 24 hours takes its default.
+ * it was copied with that the table still has, so a column added within its window takes its default.
  */
 final readonly class DbalErasureStore implements ErasureStore
 {

@@ -86,7 +86,7 @@ class RecordRemoval implements CompanyOwned
     }
 
     /**
-     * Records merged into the one kept, kept a day for « Annuler la fusion ».
+     * Records merged into the one kept, kept the company's window for « Annuler la fusion ».
      *
      * @param non-empty-list<array{id: string, label: string}> $items the records merged away
      * @param array{id: string, label: string}                 $kept
@@ -102,7 +102,7 @@ class RecordRemoval implements CompanyOwned
     }
 
     /**
-     * The records an import created that nothing used, taken back by « Annuler cet import », kept a day for the bin.
+     * The records an import created that nothing used, taken back by « Annuler cet import », kept the company's window in the bin.
      *
      * @param non-empty-list<array{id: string, label: string}> $items
      */
@@ -114,13 +114,13 @@ class RecordRemoval implements CompanyOwned
         return $import;
     }
 
-    /** Pending and within its day, even when the worker has not yet ended it. */
+    /** Pending and within its window, even when the worker has not yet ended it. */
     public function isRestorableAt(\DateTimeImmutable $now): bool
     {
         return RemovalState::Pending === $this->state && $now < $this->effectiveAt;
     }
 
-    /** @throws RemovalNoLongerPending once restored or past its day, even before the worker ended it */
+    /** @throws RemovalNoLongerPending once restored or past its window, even before the worker ended it */
     public function restore(\DateTimeImmutable $now): void
     {
         if (!$this->isRestorableAt($now)) {
@@ -130,7 +130,7 @@ class RecordRemoval implements CompanyOwned
         $this->endedAt = $now;
     }
 
-    /** Why it can no longer be undone: undone already, which a second « Rétablir » finds, or its day over. */
+    /** Why it can no longer be undone: undone already, which a second « Rétablir » finds, or its window over. */
     public function noLongerPending(): RemovalNoLongerPending
     {
         if (RemovalState::Restored === $this->state) {

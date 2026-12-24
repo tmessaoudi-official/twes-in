@@ -14,7 +14,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
- * Deletes the copies of erasures whose 24 hours are over, on the worker's schedule. Nothing waits on it to refuse an
+ * Deletes the copies of erasures whose window is over, on the worker's schedule. Nothing waits on it to refuse an
  * undo, which looks at the erasure's end itself: it only lets the copy and its files go soon after.
  */
 #[AsPeriodicTask(frequency: '15 minutes')]

@@ -34,7 +34,7 @@ use Symfony\Component\Uid\Uuid;
  * A company's stock locations (docs/SPEC.md § 4 stock_location): one tree per establishment, whose default location is
  * made the first time the establishment's stock is needed, so an establishment added at any time has one and nothing
  * outside this module has to know. A location given no parent sits under that default; its code is used once in the
- * establishment. Deleting one is the records engine's, which keeps it a day to put back and never deletes the default.
+ * establishment. Deleting one is the records engine's, which keeps it the company's window to put back and never deletes the default.
  * Audited with the names of the fields a revision changed, never their values; a default location is nobody's action.
  */
 final readonly class ManageStockLocations implements DeclaresAuditActions

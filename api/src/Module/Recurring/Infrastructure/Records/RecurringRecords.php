@@ -16,7 +16,7 @@ use App\Records\Application\RecordReference;
 use App\Records\Application\RecordSubject;
 
 /**
- * A recurring invoice is a schedule, deleted freely and put back within the day; the drafts it made stay, naming it in
+ * A recurring invoice is a schedule, deleted freely and put back within the company's window; the drafts it made stay, naming it in
  * their history alone. It holds no word of its own, so it reads as its model and the customer the model bills.
  */
 final readonly class RecurringRecords implements DeclaresRecordReferences

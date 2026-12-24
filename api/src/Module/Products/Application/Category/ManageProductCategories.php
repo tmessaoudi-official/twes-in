@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A company's product categories: listed by name, each name used once in the company, placed under another of its
- * categories or at the top. Deleting one is the records engine's, which keeps it a day to put back. Audited with the
+ * categories or at the top. Deleting one is the records engine's, which keeps it the company's window to put back. Audited with the
  * names of the fields a revision changed, never their values.
  */
 final readonly class ManageProductCategories implements DeclaresAuditActions

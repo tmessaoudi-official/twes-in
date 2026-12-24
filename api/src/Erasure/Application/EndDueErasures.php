@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Ends every erasure whose 24 hours are over: it becomes final, its copy is deleted, and so are the files only the copy
+ * Ends every erasure whose window is over: it becomes final, its copy is deleted, and so are the files only the copy
  * still named. Running it again ends nothing twice. The files' bytes go once their records are gone for good, after the
  * commit: bytes left behind by a crash in between are only unused, never served.
  */
