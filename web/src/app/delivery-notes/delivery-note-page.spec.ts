@@ -56,7 +56,7 @@ import {
 import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { LiveChanges } from '../shared/realtime/live-changes';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {

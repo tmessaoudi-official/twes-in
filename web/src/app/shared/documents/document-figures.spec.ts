@@ -2,7 +2,7 @@
 
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TYPING_PAUSE } from '../form/typing-pause';
+import { TYPING_PAUSE } from '../time/typing-pause';
 import {
   type DocumentFigures,
   figuresByLine,

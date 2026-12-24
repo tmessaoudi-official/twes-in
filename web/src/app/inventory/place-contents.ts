@@ -30,7 +30,7 @@ import { InventoryFacade } from './inventory-facade';
 import type { StockLevelRow } from './inventory-types';
 import type { MovementAsked } from './place-movement';
 import { typedText } from '../shared/form/typed-text';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 
 /** What a line was asked to do, for the map's panel to open its movement. */
 export type PlaceAct = MovementAsked;

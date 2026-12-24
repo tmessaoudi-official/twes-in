@@ -73,7 +73,7 @@ const RESTRICTED_SYNTAX = [
     selector:
       "CallExpression[callee.name='debounceTime']:matches([arguments.0.type='Literal'], [arguments.0.name=/^[A-Z0-9_]+$/])",
     message:
-      'inject(TYPING_PAUSE) (shared/form/typing-pause) is how long typing rests on every screen before it is acted on.',
+      'inject(TYPING_PAUSE) (shared/time/typing-pause) is how long typing rests on every screen before it is acted on.',
   },
   // Built where signals are read, a form is built again by any of them moving, over what is being typed.
   {

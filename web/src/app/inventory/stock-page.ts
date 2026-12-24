@@ -27,7 +27,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { typedText } from '../shared/form/typed-text';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import type { PickOption } from '../shared/form/pick-field';
 import { type DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';

@@ -23,7 +23,7 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import type { PickAsked } from '../shared/form/pick-api';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import { InventoryFacade } from './inventory-facade';
 import type {
   InventoryError,

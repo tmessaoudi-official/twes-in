@@ -58,7 +58,7 @@ import {
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 
 /**
  * How the company's documents print: a built-in layout, the accent, the room the logo may take and the watermark, tried on the

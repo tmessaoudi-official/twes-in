@@ -3,7 +3,7 @@
 import { computed, inject, linkedSignal, type Signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, from, map, of, switchMap } from 'rxjs';
-import { TYPING_PAUSE } from '../form/typing-pause';
+import { TYPING_PAUSE } from '../time/typing-pause';
 
 /** One line as the calculator works it out: what it is before any discount, after its own, and what it adds. */
 export interface LineFigures {

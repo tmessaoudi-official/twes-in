@@ -129,7 +129,7 @@ import { ConfirmDialog } from '../ui/confirm-dialog';
 import type { ActionConfirm } from '../actions/screen-action';
 import { TextFactor, WINDOW_CLASS } from '../ui/window-class';
 import { typedText } from '../form/typed-text';
-import { TYPING_PAUSE } from '../form/typing-pause';
+import { TYPING_PAUSE } from '../time/typing-pause';
 
 /** `<ng-template appDataListCell="columnId" let-row>`: how one column's cell renders instead of its plain value. */
 @Directive({ selector: 'ng-template[appDataListCell]' })

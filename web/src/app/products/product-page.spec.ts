@@ -35,7 +35,7 @@ import { ProductOnView } from './product-on-view';
 import type { SettingRow } from '../shared/settings/settings-types';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { ArticleSettings } from './articles/article-settings-facade';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import { ProductsFacade } from './products-facade';
 import type {
   ProductCategoryRow,

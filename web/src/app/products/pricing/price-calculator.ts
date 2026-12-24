@@ -38,7 +38,7 @@ import {
 import { ProductsFacade } from '../products-facade';
 import type { PricePreviewLine } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
-import { TYPING_PAUSE } from '../../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../../shared/time/typing-pause';
 import { decimalTyped } from '../../shared/i18n/format';
 
 /**

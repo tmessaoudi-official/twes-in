@@ -33,7 +33,7 @@ import {
   type PaymentMethod,
 } from '../invoices-types';
 import { typedText } from '../../shared/form/typed-text';
-import { TYPING_PAUSE } from '../../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../../shared/time/typing-pause';
 import { refusalKey } from '../../shared/errors/unknown-refusal';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
 

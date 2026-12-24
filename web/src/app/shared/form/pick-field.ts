@@ -27,7 +27,7 @@ import { debounceTime } from 'rxjs';
 import { ScanGap } from '../scan/scan-gap';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
 import { typedText } from './typed-text';
-import { TYPING_PAUSE } from './typing-pause';
+import { TYPING_PAUSE } from '../time/typing-pause';
 
 /** One thing a person may pick: what they type to find it, and what they read to recognise it. */
 export interface PickOption {

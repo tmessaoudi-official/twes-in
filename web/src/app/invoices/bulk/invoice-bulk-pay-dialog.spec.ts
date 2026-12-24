@@ -14,7 +14,7 @@ import {
 } from '../../shared/settings/settings-facade';
 import { Feedback } from '../../shared/feedback/feedback';
 import type { DescriptorFormGroup } from '../../shared/form/form-builder';
-import { TYPING_PAUSE } from '../../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../../shared/time/typing-pause';
 import { provideQuietFeedback, type RecordedFeedback } from '../../shared/testing/feedback';
 import { InvoiceBulkPayDialog } from './invoice-bulk-pay-dialog';
 import { InvoicesRefused } from '../invoices-api';

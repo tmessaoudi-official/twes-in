@@ -9,7 +9,7 @@ import type { DescriptorFormGroup } from '../../shared/form/form-builder';
 import { FORM_REFUSAL_TEXTS } from '../../shared/form/form-refusal-texts';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import { FormatFacade } from '../../shared/i18n/format-facade';
-import { TYPING_PAUSE } from '../../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../../shared/time/typing-pause';
 import { PriceCalculator } from './price-calculator';
 import { ProductsFacade } from '../products-facade';
 import type { PricePreviewLine } from '../products-types';

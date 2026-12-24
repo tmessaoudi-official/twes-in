@@ -22,7 +22,7 @@ import {
 } from '../shared/settings/settings-facade';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import { InventoryFacade } from './inventory-facade';
 import type { LocationContents, StockLevelRow } from './inventory-types';
 import { CONTENTS_SEARCH_FROM, type PlaceAct, PlaceContents } from './place-contents';

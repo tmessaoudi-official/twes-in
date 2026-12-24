@@ -24,7 +24,7 @@ import { Session } from '../shared/session/session';
 import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { DocumentDesignFacade } from './document-design-facade';
 import { DocumentDesignPage } from './document-design-page';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import type { PreviewState } from './document-design-types';
 
 class StaticLoader implements TranslateLoader {

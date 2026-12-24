@@ -48,7 +48,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { QuotesRefused } from './quotes-api';
 import { QuotesFacade } from './quotes-facade';
-import { TYPING_PAUSE } from '../shared/form/typing-pause';
+import { TYPING_PAUSE } from '../shared/time/typing-pause';
 import type { QuoteAttachment, QuoteRow, QuotesError } from './quotes-types';
 import { TextsParts } from '../shared/i18n/texts-part';
 
