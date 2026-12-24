@@ -46,6 +46,13 @@ export interface LiveRecordOptions<V = number | null> {
    * one: « cette fiche » would then read as the one around it (a customer's contact, on the customer's page).
    */
   readonly deletedSays?: { readonly by: string; readonly someone: string };
+  /**
+   * What is saved under the form when it opens, where it may open on something already changed and not saved (a shape
+   * dragged on the plan before its form was opened); by default, what the form opens with.
+   */
+  readonly opensOver?: () => FormValues | null;
+  /** Told when the form moves from one version to a later one, by a page keeping what is typed outside it too. */
+  readonly stoodOn?: (from: V | null, to: V | null) => void;
 }
 
 /**
@@ -122,6 +129,7 @@ export class LiveRecord<V = number | null> extends RecordSync {
     private readonly parts: readonly LivePart[] = [],
     private readonly saved: () => FormValues | null = () => null,
     private readonly savedVersion: () => V | null = () => null,
+    private readonly stoodOn: (from: V | null, to: V | null) => void = () => undefined,
   ) {
     super();
   }
@@ -175,7 +183,9 @@ export class LiveRecord<V = number | null> extends RecordSync {
       typing,
     });
     // The form now stands on what it merged, whatever it took of it.
+    const from = this.baseVersion;
     this.baseVersion = this.savedVersion();
+    this.stoodOn(from, this.baseVersion);
     return outcome;
   }
 
@@ -324,7 +334,7 @@ export class LiveRecord<V = number | null> extends RecordSync {
  * keeps what is typed and shows the banner. Call it in the page's injection context.
  */
 export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): LiveRecord<V> {
-  const sync = new LiveRecord<V>(options.parts, options.saved, options.version);
+  const sync = new LiveRecord<V>(options.parts, options.saved, options.version, options.stoodOn);
   const activity = inject(RequestActivity);
   const feedback = inject(Feedback);
 
@@ -385,7 +395,7 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     // A field typed to the saved value has nothing left to choose.
     const typing = form.valueChanges.subscribe(() => untracked(() => sync.settle(form)));
     onCleanup(() => typing.unsubscribe());
-    untracked(() => sync.track(form.getRawValue()));
+    untracked(() => sync.track(options.opensOver?.() ?? form.getRawValue()));
   });
 
   const receive = async (changes: readonly LiveChange[]): Promise<void> => {

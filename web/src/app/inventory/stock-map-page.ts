@@ -37,6 +37,7 @@ import { PickField, type PickOption } from '../shared/form/pick-field';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { editedId, listRecord } from '../shared/form/list-record';
+import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import { AmountPipe, MeasurePipe } from '../shared/i18n/format-pipes';
@@ -141,6 +142,7 @@ import {
   shownFloorSize,
   shownStructures,
   sizeFloor,
+  standOn,
   shapeRefusals,
   sourceOf,
   stepOf,
@@ -880,6 +882,24 @@ export class StockMapPage implements OnInit {
     },
   });
 
+  /** The saved rectangle under the open form, and what another person's save changed in it. */
+  protected readonly drawingSync = liveRecord({
+    kind: 'venue_spot',
+    id: () => savedId(this.editing()),
+    form: this.drawingFormGroup,
+    reload: () => this.facade.reloadDrawings(this.company()?.id ?? ''),
+    saved: () => this.underDrawing(),
+    opensOver: () => this.underDrawing(),
+    version: () => this.savedDrawing(this.editing() ?? '')?.version ?? null,
+    stoodOn: (from, to) =>
+      this.change((draft) => standOn(draft, 'drawings', this.editing() ?? '', from, to)),
+  });
+
+  private underDrawing(): FormValues | null {
+    const row = this.savedDrawing(this.editing() ?? '');
+    return row === null ? null : drawingValues(row);
+  }
+
   /** What a rectangle's form opens with: the rectangle as the draft has it, and what it is drawn for. */
   private drawingValuesOf(id: string): FormValues | null {
     const row = this.drawnRows().find((one) => one.id === id) ?? null;
@@ -1502,6 +1522,8 @@ export class StockMapPage implements OnInit {
         this.facade.reloadStructures(companyId),
         this.facade.planOf(companyId, floorId),
       ]);
+      // The shape whose form is open is merged field by field, as every editor does, and stays to be saved again.
+      if (plan !== null && this.floor()?.id === floorId) this.takeIn();
       const held = this.drafts().get(floorId);
       // Not read, which the line above the board says: nothing is let go on a guess, and the next save asks again.
       if (plan === null || held === undefined) return;
@@ -1513,7 +1535,9 @@ export class StockMapPage implements OnInit {
         this.floors().find((one) => one.id === floorId) ?? null,
       );
       this.setDraft(floorId, draft);
-      this.feedback.failure('inventory.plan.plan_changed', { floor, count: dropped });
+      if (this.floor()?.id === floorId) this.showLetGo(held, draft);
+      if (dropped === 0) this.feedback.failure('live.saved_since');
+      else this.feedback.failure('inventory.plan.plan_changed', { floor, count: dropped });
 
       return;
     }
@@ -1544,6 +1568,28 @@ export class StockMapPage implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  /** The open shape's form merged with the version just read, as if its save had been announced. */
+  private takeIn(): void {
+    const drawing = this.drawingFormGroup();
+    const under = this.underDrawing();
+    if (drawing !== null && under !== null) this.drawingSync.merge(drawing, under, null);
+    const piece = this.structureFormGroup();
+    const built = this.underStructure();
+    if (piece !== null && built !== null) this.structureSync.merge(piece, built, null);
+  }
+
+  /** The open form of a shape just let go shows what is saved, as the board does. */
+  private showLetGo(held: PlanDraft, kept: PlanDraft): void {
+    const gone = (on: 'drawings' | 'structures', id: string | null): boolean =>
+      id !== null && held[on][id] !== undefined && kept[on][id] === undefined;
+    const drawing = this.drawingFormGroup();
+    if (drawing !== null && gone('drawings', this.editing())) this.drawingSync.reloadSaved(drawing);
+    const piece = this.structureFormGroup();
+    if (piece !== null && gone('structures', this.editingStructure())) {
+      this.structureSync.reloadSaved(piece);
+    }
   }
 
   /** « Abandonner les changements »: the board back to what is saved, with « Annuler » on the toast to undo that. */
@@ -2934,6 +2980,24 @@ export class StockMapPage implements OnInit {
     },
   });
 
+  /** The saved piece under the open form, and what another person's save changed in it. */
+  protected readonly structureSync = liveRecord({
+    kind: 'venue_structure',
+    id: () => savedId(this.editingStructure()),
+    form: this.structureFormGroup,
+    reload: () => this.facade.reloadStructures(this.company()?.id ?? ''),
+    saved: () => this.underStructure(),
+    opensOver: () => this.underStructure(),
+    version: () => this.savedStructure(this.editingStructure() ?? '')?.version ?? null,
+    stoodOn: (from, to) =>
+      this.change((draft) => standOn(draft, 'structures', this.editingStructure() ?? '', from, to)),
+  });
+
+  private underStructure(): FormValues | null {
+    const row = this.savedStructure(this.editingStructure() ?? '');
+    return row === null ? null : structureValues(row, this.structureTools());
+  }
+
   /** The building as the plan draws it: the draft over what was saved, the same one mechanism the stock uses. */
   protected readonly builtShapes = computed<StructureShape[]>(() => {
     const pixels = this.pixelsPerMetre();
@@ -3308,6 +3372,11 @@ function sameBindings(one: readonly StockDrawingRow[], other: readonly StockDraw
     one.length === other.length &&
     one.every((row, at) => row.id === other[at].id && row.locationId === other[at].locationId)
   );
+}
+
+/** The shape a form is open on, as the API knows it: null for one it has not saved yet. */
+function savedId(editing: string | null): string | null {
+  return editing === null || isNewKey(editing) ? null : editing;
 }
 
 /** Whether two lists name the same products in the same order, so an equal question is not asked again. */

@@ -218,6 +218,22 @@ export function placeDrawing(
   };
 }
 
+/**
+ * A changed shape whose form took in a version saved since: what the draft holds of it is written over that version.
+ * One written over another version than the form's is left to be refused, its change never having met the saved one.
+ */
+export function standOn(
+  draft: PlanDraft,
+  on: 'drawings' | 'structures',
+  id: string,
+  from: number | null,
+  to: number | null,
+): PlanDraft {
+  const held = draft[on][id];
+  if (held === undefined || to === null || held.version !== from) return draft;
+  return { ...draft, [on]: { ...draft[on], [id]: { ...held, version: to } } };
+}
+
 /** A piece of the building now standing at `rect`, with what it is when given. */
 export function placeStructure(
   draft: PlanDraft,

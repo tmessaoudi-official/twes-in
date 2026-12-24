@@ -239,7 +239,7 @@ describe('StockMapPage', () => {
     loadStructures: vi.fn(),
     reloadStructures: vi.fn(),
     planOf: vi.fn(),
-    floorInHand: vi.fn(() => null),
+    floorInHand: vi.fn((): string | null => null),
     forgetFloor: vi.fn(),
     createFloor: vi.fn(),
     reviseFloor: vi.fn(),
@@ -744,6 +744,135 @@ describe('StockMapPage', () => {
     expect(step.moves).toEqual([
       expect.objectContaining({ drawingId: 'd2', x: '8.250', version: 1 }),
     ]);
+  });
+
+  describe('the shape whose form is open, saved by somebody else meanwhile', () => {
+    const openForm = async (): Promise<void> => {
+      (fixture.componentInstance as never as { draw: (t: StockDrawingRow) => void }).draw(drawn);
+      await settle();
+    };
+    // The floor shown is the one read, so another's save reads its shapes again rather than opening it anew.
+    beforeEach(() => facade.floorInHand.mockReturnValue('f1'));
+    afterEach(() => facade.floorInHand.mockReturnValue(null));
+
+    /** Their save, read by the page's own reading of the plan and by the form's. */
+    const theySave = (kind: 'venue_spot' | 'venue_structure', read: () => void): Promise<void> => {
+      facade.reloadDrawings.mockImplementation(async () => read());
+      facade.reloadStructures.mockImplementation(async () => read());
+      return announceSaved(kind, kind === 'venue_spot' ? 'd1' : 's1');
+    };
+
+    it('shows what they saved in every field nobody typed in here, and says who', async () => {
+      await openForm();
+      await theySave('venue_spot', () => drawings.set([{ ...drawn, x: '6.000', version: 2 }]));
+      await settle();
+
+      expect(drawingGroup().get('x')!.value).toBe('6.000');
+      expect(planUnsaved() ?? '0').toBe('0');
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+        expect.objectContaining({ key: 'live.notice', params: { name: 'Nadia' } }),
+      );
+
+      // What is typed next goes over their version, their move kept.
+      drawingGroup().get('height')!.setValue('3.000');
+      await settle();
+      expect((await savePlanned()).moves).toEqual([
+        expect.objectContaining({ drawingId: 'd1', x: '6.000', height: '3.000', version: 2 }),
+      ]);
+    });
+
+    it('keeps what is typed over it, says it above the form, and saves both changes on their version', async () => {
+      await openForm();
+      drawingGroup().get('height')!.setValue('3.000');
+      await settle();
+      await theySave('venue_spot', () =>
+        drawings.set([{ ...drawn, x: '6.000', height: '2.500', version: 2 }]),
+      );
+      await settle();
+
+      expect(q('record-changed')?.textContent).toContain('live.changed_by');
+      expect(q('stock-drawing-form')?.textContent).toContain('live.theirs');
+      expect((await savePlanned()).moves).toEqual([
+        expect.objectContaining({ drawingId: 'd1', x: '6.000', height: '3.000', version: 2 }),
+      ]);
+    });
+
+    it('merges a save its announcement never told, once this one is refused for it', async () => {
+      await openForm();
+      drawingGroup().get('height')!.setValue('3.000');
+      await settle();
+      facade.changePlan.mockImplementationOnce(async () => {
+        error.set('record_changed');
+        return null;
+      });
+      facade.reloadDrawings.mockImplementationOnce(async () =>
+        drawings.set([{ ...drawn, x: '6.000', version: 2 }]),
+      );
+      await savePlanned();
+      await vi.waitFor(() => expect(drawingGroup().get('x')!.value).toBe('6.000'));
+      await settle();
+
+      expect(drawingGroup().get('height')!.value).toBe('3.000');
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+        expect.objectContaining({ kind: 'failure', key: 'live.saved_since' }),
+      );
+      expect((await savePlanned()).moves).toEqual([
+        expect.objectContaining({ drawingId: 'd1', x: '6.000', height: '3.000', version: 2 }),
+      ]);
+    });
+
+    /** What the draft held before the form opened was written over an older version: it stays the server's to refuse. */
+    it('never takes a move made over an older version as made over theirs', async () => {
+      q('stock-drawing-R1')!.click();
+      await settle();
+      boardKey('ArrowRight');
+      await settle();
+      drawings.set([{ ...drawn, height: '3.000', version: 2 }]);
+      await settle();
+      await openForm();
+      await theySave('venue_spot', () =>
+        drawings.set([{ ...drawn, height: '3.000', y: '5.000', version: 3 }]),
+      );
+      await settle();
+
+      facade.changePlan.mockImplementationOnce(async () => {
+        error.set('record_changed');
+        return null;
+      });
+      expect((await savePlanned()).moves).toEqual([
+        expect.objectContaining({ drawingId: 'd1', version: 1 }),
+      ]);
+      // Let go then, on the board and in the form alike.
+      await vi.waitFor(() => expect(planUnsaved() ?? '0').toBe('0'));
+      expect(drawingGroup().get('x')!.value).toBe('2.500');
+    });
+
+    it('does the same for a piece of the building', async () => {
+      (
+        fixture.componentInstance as never as { openStructure: (t: StockStructureRow) => void }
+      ).openStructure(wall);
+      await settle();
+      const group = (
+        fixture.componentInstance as unknown as { structureFormGroup: () => FormGroup }
+      ).structureFormGroup();
+      group.get('height')!.setValue('2.800');
+      await settle();
+      await theySave('venue_structure', () =>
+        structures.set([{ ...wall, name: 'Mur du quai', version: 2 }]),
+      );
+      await settle();
+
+      expect(group.get('name')!.value).toBe('Mur du quai');
+      expect(q('record-changed')).not.toBeNull();
+      expect((await savePlanned()).structureMoves).toEqual([
+        expect.objectContaining({
+          structureId: 's1',
+          name: 'Mur du quai',
+          height: '2.800',
+          version: 2,
+        }),
+      ]);
+    });
   });
 
   /** Refused for one shape: that shape is chosen, its form open where the error is said. */
