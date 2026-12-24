@@ -614,6 +614,12 @@ html {
   --mat-button-outlined-outline-color: var(--mat-sys-on-secondary-container);
 }
 
+/* A chosen row's second line is written in the row's own ink: the quieter ink of a page falls short of a readable
+   contrast on this ground, whichever screen draws the row. */
+.bg-secondary-container .text-on-surface-variant {
+  color: var(--mat-sys-on-secondary-container);
+}
+
 .twes-list-tools {
   display: flex;
   flex: 1 1 100%;
