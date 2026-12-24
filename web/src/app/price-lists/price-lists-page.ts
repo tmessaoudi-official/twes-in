@@ -78,6 +78,7 @@ import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 import { DayPipe } from '../shared/i18n/format-pipes';
+import { type Words, WordsPipe } from '../shared/i18n/words/words';
 import { LatestRequest } from '../shared/feedback/request-state';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
@@ -148,6 +149,7 @@ function pricesKey(
     MatInputModule,
     MatSlideToggleModule,
     TranslatePipe,
+    WordsPipe,
     RefusalPipe,
     UnreadParts,
     DataList,
@@ -546,13 +548,13 @@ export class PriceListsPage implements OnInit {
   }
 
   /** What the saved version holds for a field both sides changed, as the field shows it. */
-  protected theirsShown(conflict: FieldConflict): string {
+  protected theirsShown(conflict: FieldConflict): Words {
     if (typeof conflict.theirs === 'boolean') {
-      return conflict.theirs ? 'price_lists.active' : 'price_lists.inactive';
+      return { label: conflict.theirs ? 'price_lists.active' : 'price_lists.inactive' };
     }
     const value = String(conflict.theirs ?? '');
-    if (value === '') return '—';
-    return conflict.field === 'name' ? value : this.format.day(value);
+    const said = value === '' || conflict.field === 'name' ? value : this.format.day(value);
+    return { label: said === '' ? '—' : said, ownWords: true };
   }
 
   protected cancel(): void {

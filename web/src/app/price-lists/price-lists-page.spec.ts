@@ -36,6 +36,7 @@ import type { CustomerGroupRow } from '../customers/customers-types';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      live: { theirs: 'Leur version : {{value}}.' },
       price_lists: {
         scopes: {
           everyone: 'Tous les clients',
@@ -700,6 +701,16 @@ describe('PriceListsPage', () => {
       await settle();
       expect(query<HTMLInputElement>('price-list-name')!.value).toBe('Gros 2027');
       expect(query('field-conflict-name')).toBeNull();
+    });
+
+    it('offers their name as they typed it, even one the texts hold words under', async () => {
+      const { query, settle } = await openWholesale();
+      type(query<HTMLInputElement>('price-list-name')!, 'Grossistes');
+      await settle();
+
+      await theySave({ ...opened, name: 'import', version: 5 }, settle);
+
+      expect(query('field-conflict-name')?.textContent).toContain('Leur version : import.');
     });
 
     it('takes their prices where none was typed', async () => {

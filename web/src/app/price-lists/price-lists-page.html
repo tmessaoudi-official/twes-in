@@ -270,9 +270,7 @@
     <ng-template #fieldConflict let-field>
       @if (conflictOf(field); as conflict) {
         <div class="twes-field-conflict" [attr.data-testid]="'field-conflict-' + field">
-          <span>{{
-            'live.theirs' | translate: { value: (theirsShown(conflict) | translate) }
-          }}</span>
+          <span>{{ 'live.theirs' | translate: { value: (theirsShown(conflict) | words) } }}</span>
           <span class="flex flex-wrap gap-1">
             <button
               mat-button
