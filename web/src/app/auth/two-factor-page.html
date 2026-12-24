@@ -260,29 +260,24 @@
               }}
             </button>
           </form>
-        } @else if (enrolled()) {
-          <p>{{ 'auth.two_factor.app_intro' | translate }}</p>
+        } @else if (enrolled() || notStarted()) {
+          @if (enrolled()) {
+            <p>{{ 'auth.two_factor.app_intro' | translate }}</p>
+          }
           <button
             mat-stroked-button
             type="button"
             (click)="startAuthenticator()"
+            [disabled]="starting()"
             data-testid="two-factor-app-start"
           >
             {{ 'auth.two_factor.app_start' | translate }}
           </button>
-        } @else if (error() === 'step_up_required') {
-          <button
-            mat-stroked-button
-            type="button"
-            (click)="startAuthenticator()"
-            data-testid="two-factor-app-start"
-          >
-            {{ 'auth.two_factor.app_start' | translate }}
-          </button>
-        } @else if (error(); as errorCode) {
-          <p role="alert" class="twes-auth-error" data-testid="two-factor-error">
-            {{ errorCode | refusal: 'auth.errors' : { retry: budget.retry() } }}
-          </p>
+          @if (error(); as errorCode) {
+            <p role="alert" class="twes-auth-error" data-testid="two-factor-error">
+              {{ errorCode | refusal: 'auth.errors' : { retry: budget.retry() } }}
+            </p>
+          }
         }
       </section>
 
@@ -295,6 +290,15 @@
           {{ 'auth.two_factor.passkeys_title' | translate }}
         </h2>
         <p>{{ 'auth.two_factor.passkeys_intro' | translate }}</p>
+        @if (passkeysUnread()) {
+          <app-read-failed
+            testId="two-factor-passkeys-unread"
+            retryTestId="two-factor-passkeys-retry"
+            (retry)="readPasskeysAgain()"
+          >
+            {{ 'auth.two_factor.passkeys_unread' | translate }}
+          </app-read-failed>
+        }
         @if (passkeys().length > 0) {
           <ul class="flex flex-col gap-1">
             @for (passkey of passkeys(); track passkey.id) {
@@ -342,7 +346,7 @@
               {{ 'auth.two_factor.passkey_recovery' | translate }}
             </button>
           }
-        } @else {
+        } @else if (passkeysKnown()) {
           <p class="text-sm opacity-80" data-testid="two-factor-passkeys-none">
             {{ 'auth.two_factor.passkeys_none' | translate }}
           </p>

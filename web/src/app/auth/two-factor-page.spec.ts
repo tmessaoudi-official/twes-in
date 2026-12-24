@@ -27,6 +27,7 @@ class StaticLoader implements TranslateLoader {
         two_factor: {
           title: 'Vérification en deux étapes',
           app_remove_required: 'Exigée : seulement remplacée',
+          passkeys_unread: 'Clés non lues',
         },
         errors: {
           invalid_code: 'Code incorrect',
@@ -1186,6 +1187,154 @@ describe('TwoFactorPage', () => {
     expect(facade.beginTotpEnrolment).toHaveBeenCalledTimes(1);
     expect(query('two-factor-error')).toBeNull();
     expect(query('two-factor-app-start')).not.toBeNull();
+  });
+
+  it('opens the set-up with nothing said wrong, once the proof declined first is given', async () => {
+    const { fixture, query } = await render(
+      {
+        enrolled: false,
+        required: true,
+        totp: false,
+        passkeys: 0,
+        recoveryCodes: 0,
+        passkeySignIn: false,
+        passkeySignInAllowed: false,
+        passkeysElsewhere: 0,
+      },
+      [],
+      (begin, proof) => {
+        begin
+          .mockResolvedValueOnce({ ok: false, error: 'step_up_required' })
+          .mockResolvedValue({ ok: true, enrolment: { secret: SECRET, provisioningUri: URI } });
+        proof.mockResolvedValueOnce(false);
+      },
+    );
+
+    query<HTMLButtonElement>('two-factor-app-start')!.click();
+    await settle(fixture);
+
+    expect(query('two-factor-qr')).not.toBeNull();
+    expect(query('two-factor-error')).toBeNull();
+  });
+
+  it('opens the set-up again without the refusal an earlier code was given', async () => {
+    const { fixture, query } = await render({
+      enrolled: true,
+      required: false,
+      totp: true,
+      passkeys: 0,
+      recoveryCodes: 10,
+      passkeySignIn: false,
+      passkeySignInAllowed: false,
+      passkeysElsewhere: 0,
+    });
+    facade.regenerateRecoveryCodes.mockResolvedValue({ ok: false, error: 'invalid_code' });
+    const code = query<HTMLInputElement>('two-factor-regenerate-code')!;
+    code.value = '000000';
+    code.dispatchEvent(new Event('input'));
+    query<HTMLFormElement>('two-factor-regenerate-form')?.dispatchEvent(new Event('submit'));
+    await settle(fixture);
+    expect(query('two-factor-error')?.textContent).toContain('Code incorrect');
+
+    facade.removeAuthenticator.mockImplementation(async () => {
+      facade.me.update(
+        (state) => state && { ...state, mfa: { ...state.mfa, enrolled: false, totp: false } },
+      );
+      return { ok: true };
+    });
+    query<HTMLButtonElement>('two-factor-app-remove')!.click();
+    await settle(fixture);
+
+    expect(query('two-factor-qr')).not.toBeNull();
+    expect(query('two-factor-error')).toBeNull();
+  });
+
+  // The set-up's own refusal had nowhere to be said beside a passkey, and nothing to try again with where there is none.
+  it.each([
+    ['beside a passkey', true],
+    ['with no factor yet', false],
+  ])(
+    'says why the set-up was not started, and starts it once at a time (%s)',
+    async (_case, enrolled) => {
+      const { fixture, query } = await render(
+        {
+          enrolled,
+          required: false,
+          totp: false,
+          passkeys: enrolled ? 1 : 0,
+          recoveryCodes: 10,
+          passkeySignIn: false,
+          passkeySignInAllowed: false,
+          passkeysElsewhere: 0,
+        },
+        enrolled ? [laptop] : [],
+        (begin) => begin.mockResolvedValue({ ok: false, error: 'mfa_authenticator_required' }),
+      );
+      if (enrolled) {
+        query<HTMLButtonElement>('two-factor-app-start')!.click();
+        await settle(fixture);
+      }
+      expect(query('two-factor-error')?.textContent).toContain('Exigée par une entreprise');
+
+      facade.beginTotpEnrolment.mockClear().mockReturnValue(new Promise(() => undefined));
+      query<HTMLButtonElement>('two-factor-app-start')!.click();
+      await settle(fixture);
+      expect(query('two-factor-error')).toBeNull();
+      expect(query<HTMLButtonElement>('two-factor-app-start')?.disabled).toBe(true);
+      expect(facade.beginTotpEnrolment).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  describe('passkeys that could not be read', () => {
+    const passkeyOnly: MfaStatus = {
+      enrolled: true,
+      required: false,
+      totp: false,
+      passkeys: 1,
+      recoveryCodes: 10,
+      passkeySignIn: false,
+      passkeySignInAllowed: false,
+      passkeysElsewhere: 0,
+    };
+    const unread = (error: string | null) => () =>
+      facade.listPasskeys.mockResolvedValueOnce({ ok: false, error });
+
+    it.each(['network', null])(
+      'says so rather than that there are none, and reads them again (%s)',
+      async (error) => {
+        const { fixture, query } = await render(passkeyOnly, [laptop], unread(error), 'codes');
+
+        expect(query('two-factor-passkeys-none')).toBeNull();
+        expect(query('two-factor-passkeys-unread')?.textContent).toContain('Clés non lues');
+
+        query<HTMLButtonElement>('two-factor-passkeys-retry')!.click();
+        await settle(fixture);
+        expect(query('two-factor-passkeys-unread')).toBeNull();
+        expect(query('two-factor-passkey-name-label')?.textContent?.trim()).toBe('Work laptop');
+        // What the page was opened for is on it now.
+        expect(document.activeElement).toBe(query('two-factor-passkey-recovery'));
+      },
+    );
+
+    it('lists every passkey once one is added, never the new one as if it were alone', async () => {
+      const phone = { ...laptop, id: 'p2', name: 'Phone' };
+      const rendered = await render(passkeyOnly, [laptop, phone], unread('network'));
+      facade.addPasskey.mockResolvedValue({ ok: true, passkey: phone, recoveryCodes: [] });
+
+      await addPasskey(rendered, 'Phone');
+
+      expect(listed(rendered)).toEqual(['Work laptop', 'Phone']);
+      expect(rendered.query('two-factor-passkeys-unread')).toBeNull();
+    });
+
+    it('says nothing of them before the answer', async () => {
+      const { query } = await render(passkeyOnly, [], () =>
+        facade.listPasskeys.mockReturnValue(new Promise(() => undefined)),
+      );
+
+      expect(query('two-factor-passkeys-none')).toBeNull();
+      expect(query('two-factor-passkeys-unread')).toBeNull();
+    });
   });
 
   // One lost phone away from a locked account: said in words where the factors are managed, with what to do there.

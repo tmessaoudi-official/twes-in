@@ -31,6 +31,7 @@ import { SignedOutLayout } from './signed-out-layout';
 import { MfaLockout, workingPasskeys } from './mfa-lockout';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { typedCode } from '../shared/form/typed-code';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import { onTypedText, typedText } from '../shared/form/typed-text';
@@ -48,6 +49,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-two-factor-page',
   imports: [
+    ReadFailed,
     RefusalPipe,
     TypedFirst,
     SignedOutLayout,
@@ -97,7 +99,13 @@ export class TwoFactorPage {
   protected readonly enrolment = signal<TotpEnrolment | null>(null);
   protected readonly recoveryCodes = signal<string[] | null>(null);
   protected readonly error = signal<LoginError | UnknownRefusal | null>(null);
+  /** The set-up is being asked for; and it was asked for in vain, so it is offered again. */
+  protected readonly starting = signal(false);
+  protected readonly notStarted = signal(false);
   protected readonly passkeys = signal<PasskeySummary[]>([]);
+  /** Whether the list was read: until then the page says nothing of having none, and a failed read says itself. */
+  protected readonly passkeysKnown = signal(false);
+  protected readonly passkeysUnread = signal(false);
   protected readonly passkeyError = signal<LoginError | UnknownRefusal | null>(null);
   /** Said under its own button, so a refused removal never reads as the recovery codes' form failing. */
   protected readonly removeError = signal<LoginError | UnknownRefusal | null>(null);
@@ -245,7 +253,8 @@ export class TwoFactorPage {
       this.passkeyError.set(outcome.error === 'step_up_required' ? null : outcome.error);
       return;
     }
-    this.passkeys.update((list) => [...list, outcome.passkey]);
+    if (this.passkeysKnown()) this.passkeys.update((list) => [...list, outcome.passkey]);
+    else void this.loadPasskeys();
     this.passkeyForm.reset();
     if (outcome.recoveryCodes.length > 0) {
       this.recoveryCodes.set(outcome.recoveryCodes);
@@ -446,12 +455,20 @@ export class TwoFactorPage {
   }
 
   private async begin(): Promise<void> {
+    if (this.starting()) {
+      return;
+    }
+    this.starting.set(true);
+    this.error.set(null);
     const outcome = await this.proven(() => this.auth.beginTotpEnrolment());
+    this.starting.set(false);
     if (outcome.ok) {
       this.enrolment.set(outcome.enrolment);
-    } else {
-      this.error.set(outcome.error);
+      return;
     }
+    this.notStarted.set(true);
+    // A declined proof changed nothing to say.
+    if (outcome.error !== 'step_up_required') this.error.set(outcome.error);
   }
 
   /**
@@ -481,9 +498,17 @@ export class TwoFactorPage {
 
   private async loadPasskeys(): Promise<void> {
     const outcome = await this.auth.listPasskeys();
+    this.passkeysUnread.set(!outcome.ok);
     if (outcome.ok) {
       this.passkeys.set(outcome.passkeys);
+      this.passkeysKnown.set(true);
     }
+  }
+
+  /** Read as on opening, what the page was opened for (`land`) included. */
+  protected async readPasskeysAgain(): Promise<void> {
+    await this.loadPasskeys();
+    if (!this.passkeysUnread()) this.land();
   }
 }
 
