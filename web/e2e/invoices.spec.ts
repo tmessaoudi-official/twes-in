@@ -6,7 +6,15 @@ import { answerStepUp } from './step-up';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
-import { aProduct, forget, stockKept } from './catalogue';
+import {
+  aCustomer,
+  aProduct,
+  BILLED_IN_TUNIS,
+  forget,
+  retireCustomer,
+  stockKept,
+} from './catalogue';
+import { download } from './download';
 import { runToken } from './run';
 
 // G7 invoices through the real stack (docs/SPEC.md § 8 row 10): in the seeded Tunisian company, the owner drafts an
@@ -16,106 +24,9 @@ import { runToken } from './run';
 // issued documents are never deleted, so the customer is unique to the run and deactivated afterwards.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
-/** A customer billed in Tunis under the standard regime, through the API: the customers screens have their own run. */
-async function createCustomer(page: Page, number: string): Promise<void> {
-  await page.evaluate(
-    async ([csrf, customerNumber]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const created = await fetch(`/api/companies/${me.company.id}/customers`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({
-          number: customerNumber,
-          kind: 'individual',
-          customerGroupId: null,
-          taxRegime: 'standard',
-          name: `Client ${customerNumber}`,
-          legalName: null,
-          identifiers: {},
-          email: null,
-          phone: null,
-          website: null,
-          billingAddressLine1: 'Rue de Rome',
-          billingAddressLine2: null,
-          billingPostalCode: '1000',
-          billingCity: 'Tunis',
-          billingCountryCode: 'TN',
-          shippingAddressLine1: null,
-          shippingAddressLine2: null,
-          shippingPostalCode: null,
-          shippingCity: null,
-          shippingCountryCode: null,
-          defaultTaxComponentIds: [],
-          defaultDiscountRate: null,
-          notes: null,
-          isActive: true,
-          customFields: {},
-        }),
-      });
-      if (!created.ok) throw new Error(`creating ${customerNumber} answered ${created.status}`);
-    },
-    [CSRF, number] as const,
-  );
-}
-
-/**
- * A PDF as the browser downloads it, with the session cookie the page holds: Playwright's own request context does not
- * send a cookie the browser keeps for a secure origin only.
- */
-async function download(
-  page: Page,
-  href: string,
-): Promise<{ status: number; type: string; disposition: string; magic: string }> {
-  return page.evaluate(async (url) => {
-    const response = await fetch(url);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return {
-      status: response.status,
-      type: response.headers.get('content-type') ?? '',
-      disposition: response.headers.get('content-disposition') ?? '',
-      magic: String.fromCharCode(...bytes.slice(0, 5)),
-    };
-  }, href);
-}
-
 /** Leaves every field, so a single key is a shortcut rather than a letter typed. */
 async function outOfFields(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-}
-
-/** Deactivates the run's customer; its issued documents stay, as every issued document does. */
-async function retire(page: Page, number: string): Promise<void> {
-  await page.evaluate(
-    async ([csrf, customerNumber]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      // The list is paged: the customer is found by its number, then read whole as the single record it is.
-      const customerNumbered = async (company: string, wanted: string) => {
-        const listed = (await (
-          await fetch(`${company}/customers?q=${encodeURIComponent(wanted)}`)
-        ).json()) as { member: { id: string; number: string }[] };
-        const hit = listed.member.find((row) => row.number === wanted);
-        return hit === undefined
-          ? undefined
-          : ((await (await fetch(`${company}/customers/${hit.id}`)).json()) as {
-              id: string;
-              number: string;
-            });
-      };
-      const base = `/api/companies/${me.company.id}`;
-      const customer = await customerNumbered(base, customerNumber);
-      if (customer) {
-        // The write shape has no id: a body naming one is refused.
-        const { id, ...fields } = customer;
-        const revised = await fetch(`${base}/customers/${id}`, {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({ ...fields, isActive: false }),
-        });
-        if (!revised.ok) throw new Error(`retiring ${customerNumber} answered ${revised.status}`);
-      }
-    },
-    [CSRF, number] as const,
-  );
 }
 
 test('a line is discounted by an amount, worked out as it is typed and kept as an amount', async ({
@@ -125,7 +36,7 @@ test('a line is discounted by an amount, worked out as it is typed and kept as a
   const customerNumber = `E2E-INVA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/invoices/new');
     await page.getByTestId('invoice-customer').fill(customerNumber);
@@ -154,7 +65,7 @@ test('a line is discounted by an amount, worked out as it is typed and kept as a
     await expect(page.getByTestId('invoice-totals')).toContainText('850,000');
     await expect(page.getByTestId('invoice-savings')).toHaveText('150,000');
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -165,7 +76,7 @@ test('a credit note gives back its share of a line discount, shown and not typed
   const customerNumber = `E2E-INVC-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     // Ten screws at 100 with 50 off the line, issued; then a credit note of it, drafted whole.
     const credit = await page.evaluate(
@@ -243,7 +154,7 @@ test('a credit note gives back its share of a line discount, shown and not typed
       [CSRF, credit] as const,
     );
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -313,7 +224,7 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
   const customerNumber = `E2E-INV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     // N opens a new invoice from its own list (docs/SPEC.md § 7, 2026-09-24 22:51).
     await page.goto('/invoices');
@@ -623,7 +534,7 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
     );
     expect(await wcagViolations(page)).toEqual([]);
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -993,7 +904,7 @@ test('an issued invoice is delivered by a note, which names it, moves no stock a
   const customerNumber = `E2E-INVDL-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   const productId = await aProduct(page, `E2E-INVDL-${run}`);
   try {
     const invoiceId = await page.evaluate(
@@ -1056,7 +967,7 @@ test('an issued invoice is delivered by a note, which names it, moves no stock a
     await expect(page.getByTestId('document-action-deliver')).toHaveCount(0);
     expect(await wcagViolations(page)).toEqual([]);
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
     await forget(page, [productId]);
   }
 });
@@ -1071,7 +982,7 @@ test('an invoice of goods names who received them, kept as it was issued', async
   const reference = `E2E-IRCV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   const productId = await aProduct(page, reference);
   try {
     await page.goto('/invoices/new');
@@ -1103,7 +1014,7 @@ test('an invoice of goods names who received them, kept as it was issued', async
     expect([pdf.status, pdf.magic]).toEqual([200, '%PDF-']);
   } finally {
     await forget(page, [productId]);
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -1121,7 +1032,7 @@ test('who received an issued invoice’s goods is put right, and « Annuler » p
   const right = `Correct ${run.slice(-6)}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   const productId = await aProduct(page, reference);
   try {
     await page.goto('/invoices/new');
@@ -1163,6 +1074,6 @@ test('who received an issued invoice’s goods is put right, and « Annuler » p
     await expect(page.getByTestId('invoice-received-by')).not.toContainText(right);
   } finally {
     await forget(page, [productId]);
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });

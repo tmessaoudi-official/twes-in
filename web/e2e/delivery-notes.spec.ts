@@ -3,7 +3,15 @@ import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
-import { aProduct, forget, stockKept } from './catalogue';
+import {
+  aCustomer,
+  aProduct,
+  BILLED_IN_TUNIS,
+  forget,
+  retireCustomer,
+  stockKept,
+} from './catalogue';
+import { download } from './download';
 import { runToken } from './run';
 
 // G6 delivery notes through the real stack: in the seeded Tunisian company, the owner drafts a note for a customer
@@ -12,103 +20,6 @@ import { runToken } from './run';
 // validated notes are never deleted, so the customer is unique to the run and deactivated afterwards.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
-/** A customer billed in Tunis under the standard regime, through the API: the customers screens have their own run. */
-async function createCustomer(page: Page, number: string): Promise<void> {
-  await page.evaluate(
-    async ([csrf, customerNumber]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const created = await fetch(`/api/companies/${me.company.id}/customers`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({
-          number: customerNumber,
-          kind: 'individual',
-          customerGroupId: null,
-          taxRegime: 'standard',
-          name: `Client ${customerNumber}`,
-          legalName: null,
-          identifiers: {},
-          email: null,
-          phone: null,
-          website: null,
-          billingAddressLine1: 'Rue de Rome',
-          billingAddressLine2: null,
-          billingPostalCode: '1000',
-          billingCity: 'Tunis',
-          billingCountryCode: 'TN',
-          shippingAddressLine1: null,
-          shippingAddressLine2: null,
-          shippingPostalCode: null,
-          shippingCity: null,
-          shippingCountryCode: null,
-          defaultTaxComponentIds: [],
-          defaultDiscountRate: null,
-          notes: null,
-          isActive: true,
-          customFields: {},
-        }),
-      });
-      if (!created.ok) throw new Error(`creating ${customerNumber} answered ${created.status}`);
-    },
-    [CSRF, number] as const,
-  );
-}
-
-/**
- * A PDF as the browser downloads it, with the session cookie the page holds: Playwright's own request context does not
- * send a cookie the browser keeps for a secure origin only.
- */
-async function download(
-  page: Page,
-  href: string,
-): Promise<{ status: number; type: string; disposition: string; magic: string }> {
-  return page.evaluate(async (url) => {
-    const response = await fetch(url);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return {
-      status: response.status,
-      type: response.headers.get('content-type') ?? '',
-      disposition: response.headers.get('content-disposition') ?? '',
-      magic: String.fromCharCode(...bytes.slice(0, 5)),
-    };
-  }, href);
-}
-
-/** Deactivates the run's customer; its numbered note stays, as every numbered note does. */
-async function retire(page: Page, number: string): Promise<void> {
-  await page.evaluate(
-    async ([csrf, customerNumber]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      // The list is paged: the customer is found by its number, then read whole as the single record it is.
-      const customerNumbered = async (company: string, wanted: string) => {
-        const listed = (await (
-          await fetch(`${company}/customers?q=${encodeURIComponent(wanted)}`)
-        ).json()) as { member: { id: string; number: string }[] };
-        const hit = listed.member.find((row) => row.number === wanted);
-        return hit === undefined
-          ? undefined
-          : ((await (await fetch(`${company}/customers/${hit.id}`)).json()) as {
-              id: string;
-              number: string;
-            });
-      };
-      const base = `/api/companies/${me.company.id}`;
-      const customer = await customerNumbered(base, customerNumber);
-      if (customer) {
-        // The write shape has no id: a body naming one is refused.
-        const { id, ...fields } = customer;
-        const revised = await fetch(`${base}/customers/${id}`, {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({ ...fields, isActive: false }),
-        });
-        if (!revised.ok) throw new Error(`retiring ${customerNumber} answered ${revised.status}`);
-      }
-    },
-    [CSRF, number] as const,
-  );
-}
-
 test('a delivery note is drafted, numbered at validation, printed and delivered', async ({
   page,
 }) => {
@@ -116,7 +27,7 @@ test('a delivery note is drafted, numbered at validation, printed and delivered'
   const customerNumber = `E2E-DN-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     // Typed, not scrolled to: the picker answers the few that match, and this company's book is long.
@@ -193,7 +104,7 @@ test('a delivery note is drafted, numbered at validation, printed and delivered'
     await page.getByTestId('list-chips-clear').click();
     await expect(page.getByTestId('delivery-notes-table')).toContainText(noteNumber);
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -223,7 +134,7 @@ test('a draft is validated and delivered in one step', async ({ page }) => {
   const customerNumber = `E2E-DNB-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     await page.getByTestId('delivery-note-customer').fill(customerNumber);
@@ -247,7 +158,7 @@ test('a draft is validated and delivered in one step', async ({ page }) => {
     await expect(page.getByTestId('document-action-validate-deliver')).toHaveCount(0);
     await expect(page.getByTestId('document-action-deliver')).toHaveCount(0);
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -263,7 +174,7 @@ test('who received is named on the draft, kept with the note issued, then put ri
   const customerNumber = `E2E-RCV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     await page.getByTestId('delivery-note-customer').fill(customerNumber);
@@ -306,7 +217,7 @@ test('who received is named on the draft, kept with the note issued, then put ri
     expect(delivered).toMatchObject({ status: 200, magic: '%PDF-' });
     expect(delivered.disposition).toContain('-delivered');
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -319,7 +230,7 @@ test('a note takes the customer’s address with one press, then one part of it 
   const customerNumber = `E2E-DNA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     await expect(page.getByTestId('delivery-note-copy-customer-address')).toHaveCount(0);
@@ -343,7 +254,7 @@ test('a note takes the customer’s address with one press, then one part of it 
     await expect(page.getByTestId('field-deliveryAddressLine2')).toHaveValue('Entrepôt arrière');
     await page.screenshot({ path: test.info().outputPath('customer-address-copied.png') });
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -352,7 +263,7 @@ test('the lines say what they carry in each unit as they are typed', async ({ pa
   const customerNumber = `E2E-DNQ-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     await page.getByTestId('delivery-note-customer').fill(customerNumber);
@@ -372,7 +283,7 @@ test('the lines say what they carry in each unit as they are typed', async ({ pa
       .getByTestId('delivery-note-lines')
       .screenshot({ path: test.info().outputPath('lines.png') });
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -384,7 +295,7 @@ test('a new note is worked out as it is typed, line by line and in its totals', 
   const customerNumber = `E2E-DNF-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await page.goto('/delivery-notes/new');
     await page.getByTestId('delivery-note-customer').fill(customerNumber);
@@ -400,7 +311,7 @@ test('a new note is worked out as it is typed, line by line and in its totals', 
     await page.getByTestId('line-0-toggle').click();
     await expect(page.getByTestId('line-0-details')).toBeVisible();
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -468,7 +379,7 @@ test('a second note is added to the draft invoice the first one started', async 
   const customerNumber = `E2E-DA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, customerNumber);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
   try {
     await validatedNote(page, customerNumber, `Premier ${run}`);
     // No draft yet: the note goes straight onto a new invoice, no question asked.
@@ -502,7 +413,7 @@ test('a second note is added to the draft invoice the first one started', async 
     await carrying.click();
     await expect(page).toHaveURL(invoiceUrl);
   } finally {
-    await retire(page, customerNumber);
+    await retireCustomer(page, customerId);
   }
 });
 
@@ -516,8 +427,8 @@ test('several notes are invoiced at once from the list, another customer’s nam
   const other = `E2E-DM-${run}-B`;
   await signIn(page);
   await inACompany(page, CSRF);
-  await createCustomer(page, first);
-  await createCustomer(page, other);
+  const firstId = await aCustomer(page, first, BILLED_IN_TUNIS);
+  const otherId = await aCustomer(page, other, BILLED_IN_TUNIS);
   const noteId = () => page.url().slice(page.url().lastIndexOf('/') + 1);
   try {
     await validatedNote(page, first, `Premier ${run}`);
@@ -549,7 +460,7 @@ test('several notes are invoiced at once from the list, another customer’s nam
     await expect(page.getByTestId('line-1-description')).toHaveValue(`Second ${run}`);
     await expect(page.getByTestId('line-2-description')).toHaveCount(0);
   } finally {
-    await retire(page, first);
-    await retire(page, other);
+    await retireCustomer(page, firstId);
+    await retireCustomer(page, otherId);
   }
 });

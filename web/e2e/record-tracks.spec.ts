@@ -4,6 +4,7 @@ import { inACompany, leaveWhenAsked, signIn } from './session';
 import { chooseLanguage } from './language';
 import { choose } from './select';
 import { sidewaysOverflow } from './overflow';
+import { aCustomer, BILLED_IN_TUNIS, retireCustomer } from './catalogue';
 import { runToken } from './run';
 
 // A record page's two tracks (design proposal § 5, § 7.3 step 8): the page box decides, in rem, whether the summary
@@ -31,69 +32,6 @@ const NOTE: Kind = {
   totals: 'delivery-note-totals',
   form: 'delivery-note-form',
 };
-
-/** A customer for the run, through the API: what the page counts needs one, and the customers screens test themselves. */
-async function aCustomer(page: Page, number: string, active: boolean): Promise<void> {
-  const answered = await page.evaluate(
-    async ([csrf, customerNumber, isActive]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const base = `/api/companies/${me.company.id}/customers`;
-      const headers = { 'content-type': 'application/json', 'csrf-token': csrf };
-      if (!isActive) {
-        const listed = (await (
-          await fetch(`${base}?q=${encodeURIComponent(customerNumber)}`)
-        ).json()) as { member: { id: string; number: string }[] };
-        const hit = listed.member.find((row) => row.number === customerNumber);
-        if (hit === undefined) return 404;
-        // The write shape has no id: a body naming one is refused.
-        const { id: _, ...fields } = (await (await fetch(`${base}/${hit.id}`)).json()) as Record<
-          string,
-          unknown
-        >;
-        const retired = await fetch(`${base}/${hit.id}`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify({ ...fields, isActive: false }),
-        });
-        return retired.status;
-      }
-      const created = await fetch(base, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          number: customerNumber,
-          kind: 'individual',
-          customerGroupId: null,
-          taxRegime: 'standard',
-          name: `Client ${customerNumber}`,
-          legalName: null,
-          identifiers: {},
-          email: null,
-          phone: null,
-          website: null,
-          billingAddressLine1: 'Rue de Rome',
-          billingAddressLine2: null,
-          billingPostalCode: '1000',
-          billingCity: 'Tunis',
-          billingCountryCode: 'TN',
-          shippingAddressLine1: null,
-          shippingAddressLine2: null,
-          shippingPostalCode: null,
-          shippingCity: null,
-          shippingCountryCode: null,
-          defaultTaxComponentIds: [],
-          defaultDiscountRate: null,
-          notes: null,
-          isActive: true,
-          customFields: {},
-        }),
-      });
-      return created.status;
-    },
-    [CSRF, number, active] as const,
-  );
-  expect(answered).toBe(active ? 201 : 200);
-}
 
 /** A document typed for the customer, one line, until its totals show. */
 async function typed(page: Page, kind: Kind, customer: string): Promise<void> {
@@ -128,17 +66,19 @@ async function tracks(page: Page) {
 
 test.describe('a record page decides its tracks on its own box', () => {
   let customer = '';
+  let customerId: string | null = null;
 
   test.beforeEach(async ({ page }) => {
     customer = `E2E-TRK-${runToken()}`;
     leaveWhenAsked(page);
     await signIn(page);
     await inACompany(page, CSRF);
-    await aCustomer(page, customer, true);
+    customerId = null;
+    customerId = await aCustomer(page, customer, BILLED_IN_TUNIS);
   });
 
   test.afterEach(async ({ page }) => {
-    await aCustomer(page, customer, false);
+    if (customerId !== null) await retireCustomer(page, customerId);
   });
 
   for (const kind of [INVOICE, NOTE]) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
+import { aCustomer, BILLED_IN_TUNIS } from './catalogue';
 import { runDigits } from './run';
 import { choose } from './select';
 import { inACompany, signIn } from './session';
@@ -15,8 +16,9 @@ type Made = { customer: string; invoice: string };
 
 /** A standard-regime customer and one draft invoice whose line carries the 19 % VAT, through the API. */
 async function aCustomerWithATaxedDraft(page: Page, number: string): Promise<Made> {
-  return page.evaluate(
-    async ([csrf, customerNumber]) => {
+  const customer = await aCustomer(page, number, BILLED_IN_TUNIS);
+  const invoice = await page.evaluate(
+    async ([csrf, customerId]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
       const base = `/api/companies/${me.company.id}`;
       const send = async (path: string, body: unknown): Promise<{ id: string }> => {
@@ -28,33 +30,6 @@ async function aCustomerWithATaxedDraft(page: Page, number: string): Promise<Mad
         if (!response.ok) throw new Error(`POST ${path} answered ${response.status}`);
         return (await response.json()) as { id: string };
       };
-      const customer = await send('/customers', {
-        number: customerNumber,
-        kind: 'individual',
-        customerGroupId: null,
-        taxRegime: 'standard',
-        name: `Client ${customerNumber}`,
-        legalName: null,
-        identifiers: {},
-        email: null,
-        phone: null,
-        website: null,
-        billingAddressLine1: 'Rue de Rome',
-        billingAddressLine2: null,
-        billingPostalCode: '1000',
-        billingCity: 'Tunis',
-        billingCountryCode: 'TN',
-        shippingAddressLine1: null,
-        shippingAddressLine2: null,
-        shippingPostalCode: null,
-        shippingCity: null,
-        shippingCountryCode: null,
-        defaultTaxComponentIds: [],
-        defaultDiscountRate: null,
-        notes: null,
-        isActive: true,
-        customFields: {},
-      });
       const taxes = (await (await fetch(`${base}/tax-components`)).json()) as {
         id: string;
         code: string;
@@ -65,8 +40,8 @@ async function aCustomerWithATaxedDraft(page: Page, number: string): Promise<Mad
         units: { id: string; code: string }[];
       };
       const unit = options.units.find((each) => each.code === 'C62') ?? options.units[0];
-      const invoice = await send('/invoices', {
-        customerId: customer.id,
+      const drafted = await send('/invoices', {
+        customerId,
         establishmentId: null,
         lines: [
           {
@@ -79,10 +54,11 @@ async function aCustomerWithATaxedDraft(page: Page, number: string): Promise<Mad
           },
         ],
       });
-      return { customer: customer.id, invoice: invoice.id };
+      return drafted.id;
     },
-    [CSRF, number] as const,
+    [CSRF, customer] as const,
   );
+  return { customer, invoice };
 }
 
 /** The customer's regime as the API holds it. */

@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { type Page, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode } from '../e2e/session';
+import { signInWithCode, workIn } from '../e2e/session';
 
 // Row 260 slice 1b's before and after: the invoice list at 1440 and 390, and once built, with two rows selected.
 // Not part of CI: make web-tools CMD="SHOTS=before npx playwright test -c playwright.gallery.config.ts selection-shots"
@@ -22,27 +22,6 @@ async function settle(page: Page): Promise<void> {
 
 async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${OUT}/${name}.png`, animations: 'disabled' });
-}
-
-async function workIn(page: Page, name: string): Promise<void> {
-  const outcome = await page.evaluate(async (wanted) => {
-    const headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'csrf-token': crypto.randomUUID(),
-    };
-    const listed = await fetch('/api/me/companies', { headers });
-    const companies = (await listed.json()) as { companyId: string; name: string | null }[];
-    const company = companies.find((each) => each.name === wanted);
-    if (company === undefined) return `no company named ${wanted}`;
-    const switched = await fetch('/api/me/company', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ companyId: company.companyId }),
-    });
-    return switched.ok ? 'ok' : `switching answered ${switched.status}`;
-  }, name);
-  if (outcome !== 'ok') throw new Error(outcome);
 }
 
 test('the invoice list, before and after selection', async ({ page }) => {

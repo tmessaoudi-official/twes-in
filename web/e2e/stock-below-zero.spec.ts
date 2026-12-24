@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
-import { aProduct, forget, stockKept } from './catalogue';
+import { aCustomer, aProduct, forget, retireCustomer, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -13,9 +13,13 @@ const CSRF = '0123456789abcdef0123456789abcdef';
 const SOLD = '999';
 
 /** A validated delivery note of `SOLD` pieces of the product, none of which was ever received; the place it left. */
-async function soldWithoutStock(page: Page, productId: string, number: string): Promise<string> {
+async function soldWithoutStock(
+  page: Page,
+  productId: string,
+  customerId: string,
+): Promise<string> {
   return page.evaluate(
-    async ([csrf, id, customerNumber, quantity]) => {
+    async ([csrf, id, customer, quantity]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
       const base = `/api/companies/${me.company.id}`;
       const send = async (method: string, url: string, body: unknown): Promise<unknown> => {
@@ -31,33 +35,6 @@ async function soldWithoutStock(page: Page, productId: string, number: string): 
         if (!answered.ok) throw new Error(`${method} ${url} answered ${answered.status}`);
         return answered.status === 204 ? null : answered.json();
       };
-      const customer = (await send('POST', `${base}/customers`, {
-        number: customerNumber,
-        kind: 'individual',
-        customerGroupId: null,
-        taxRegime: 'standard',
-        name: `Client ${customerNumber}`,
-        legalName: null,
-        identifiers: {},
-        email: null,
-        phone: null,
-        website: null,
-        billingAddressLine1: 'Rue de Rome',
-        billingAddressLine2: null,
-        billingPostalCode: '1000',
-        billingCity: 'Tunis',
-        billingCountryCode: 'TN',
-        shippingAddressLine1: null,
-        shippingAddressLine2: null,
-        shippingPostalCode: null,
-        shippingCity: null,
-        shippingCountryCode: null,
-        defaultTaxComponentIds: [],
-        defaultDiscountRate: null,
-        notes: null,
-        isActive: true,
-        customFields: {},
-      })) as { id: string };
       const noteOptions = (await (await fetch(`${base}/delivery-note-options`)).json()) as {
         establishments: { id: string; isDefault: boolean }[];
       };
@@ -67,7 +44,7 @@ async function soldWithoutStock(page: Page, productId: string, number: string): 
         units: { id: string; code: string }[];
       };
       const note = (await send('POST', `${base}/delivery-notes`, {
-        customerId: customer.id,
+        customerId: customer,
         establishmentId: establishment.id,
         lines: [
           {
@@ -92,7 +69,7 @@ async function soldWithoutStock(page: Page, productId: string, number: string): 
       }
       throw new Error('the note moved no stock');
     },
-    [CSRF, productId, number, SOLD] as const,
+    [CSRF, productId, customerId, SOLD] as const,
   );
 }
 
@@ -134,11 +111,13 @@ test('a sale without stock puts the product « Sous zéro », and counting it th
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];
+  let customer: string | null = null;
   let place: string | null = null;
   try {
     ids.push(await aProduct(page, reference));
     await stockKept(page, ids[0], true);
-    place = await soldWithoutStock(page, ids[0], `CLI-Z${run}`);
+    customer = await aCustomer(page, `CLI-Z${run}`);
+    place = await soldWithoutStock(page, ids[0], customer);
 
     await page.goto('/watch');
     const card = page.getByTestId('watch-subject-stock.below_zero');
@@ -184,5 +163,6 @@ test('a sale without stock puts the product « Sous zéro », and counting it th
   } finally {
     if (ids[0] !== undefined && place !== null) await countedAt(page, ids[0], place, '0');
     await forget(page, ids);
+    if (customer !== null) await retireCustomer(page, customer);
   }
 });

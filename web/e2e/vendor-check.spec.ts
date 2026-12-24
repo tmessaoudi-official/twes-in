@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page, type Response } from '@playwright/test';
+import { removed, vendorNumbered } from './catalogue';
 import { runDigits } from './run';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
@@ -16,6 +17,7 @@ test('a vendor read from a file with a doubtful name and a note is named to chec
   const number = `0CHK-${runDigits()}`;
   await signIn(page);
   await inACompany(page, CSRF);
+  let id: string | null = null;
   try {
     await page.goto('/imports/vendors');
     await page.getByTestId('import-file').setInputFiles({
@@ -31,7 +33,8 @@ test('a vendor read from a file with a doubtful name and a note is named to chec
     await page.getByTestId('import-store').click();
     await expect(toast(page)).toContainText('1');
 
-    const id = await vendorId(page, number);
+    id = await vendorNumbered(page, number);
+    if (id === null) throw new Error(`${number} was not imported`);
     await page.goto(`/vendors/${id}`);
     await expect(page.getByTestId('vendor-check-marked')).toContainText('Marqué à la main');
     await expect(page.getByTestId('vendor-check-note')).toHaveText('RIB à confirmer');
@@ -60,48 +63,10 @@ test('a vendor read from a file with a doubtful name and a note is named to chec
     await expect(page.getByTestId('vendor-check')).toHaveCount(0);
     await expect(page.getByTestId('field-nameDoubtful')).toHaveCount(0);
   } finally {
-    await retire(page, number);
+    id ??= await vendorNumbered(page, number);
+    if (id !== null) await removed(page, 'vendor', id);
   }
 });
-
-async function vendorId(page: Page, number: string): Promise<string> {
-  return page.evaluate(async (vendorNumber) => {
-    const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-    const listed = await fetch(
-      `/api/companies/${me.company.id}/vendors?q=${encodeURIComponent(vendorNumber)}`,
-    );
-    if (!listed.ok) throw new Error(`listing ${vendorNumber} answered ${listed.status}`);
-    const vendor = (
-      (await listed.json()) as { member: { id: string; number: string }[] }
-    ).member.find((row) => row.number === vendorNumber);
-    if (!vendor) throw new Error(`${vendorNumber} was not imported`);
-    return vendor.id;
-  }, number);
-}
-
-/** Deletes the run's vendor, if the import made it. */
-async function retire(page: Page, number: string): Promise<void> {
-  await page.evaluate(
-    async ([csrf, vendorNumber]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const base = `/api/companies/${me.company.id}`;
-      const listed = await fetch(`${base}/vendors?q=${encodeURIComponent(vendorNumber)}`);
-      if (!listed.ok) throw new Error(`listing ${vendorNumber} answered ${listed.status}`);
-      const vendor = (
-        (await listed.json()) as { member: { id: string; number: string }[] }
-      ).member.find((row) => row.number === vendorNumber);
-      if (vendor) {
-        const deleted = await fetch(`${base}/record-removals`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({ subject: 'vendor', ids: [vendor.id] }),
-        });
-        if (!deleted.ok) throw new Error(`deleting ${vendorNumber} answered ${deleted.status}`);
-      }
-    },
-    [CSRF, number] as const,
-  );
-}
 
 /** The PUT of the vendor's own form, so a step reads the record only once that save has answered. */
 function vendorSaved(page: Page, id: string): Promise<Response> {

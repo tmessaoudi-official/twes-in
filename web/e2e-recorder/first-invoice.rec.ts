@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode } from '../e2e/session';
+import { signInWithCode, workIn } from '../e2e/session';
 import { type Cue, chapters, holdFor, subtitles } from './captions';
 
 // « Votre première facture », filmed: the guide is opened from Ctrl K as a person opens it, each step's narration is
@@ -159,25 +159,4 @@ async function drafts(page: Page): Promise<number> {
     const counts = (await response.json()) as { statuses: Record<string, number> };
     return counts.statuses['draft'] ?? 0;
   });
-}
-
-async function workIn(page: Page, name: string): Promise<void> {
-  const outcome = await page.evaluate(async (wanted) => {
-    const headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'csrf-token': crypto.randomUUID(),
-    };
-    const listed = await fetch('/api/me/companies', { headers });
-    const companies = (await listed.json()) as { companyId: string; name: string | null }[];
-    const company = companies.find((each) => each.name === wanted);
-    if (company === undefined) return `no company named ${wanted}: run make fixtures`;
-    const switched = await fetch('/api/me/company', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ companyId: company.companyId }),
-    });
-    return switched.ok ? 'ok' : `switching answered ${switched.status}`;
-  }, name);
-  if (outcome !== 'ok') throw new Error(outcome);
 }

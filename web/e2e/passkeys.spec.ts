@@ -4,7 +4,7 @@ import { invitationTokenFor } from './mailpit';
 import { OPERATOR_PASSWORD, signIn as signInAsOperator } from './session';
 import { proveIfAsked } from './step-up';
 import { toast } from './toast';
-import { axeAtRest } from './axe';
+import { wcagViolations } from './axe';
 import { addVirtualAuthenticator } from './virtual-authenticator';
 
 // A passkey is bound to a domain, and Chromium refuses an IP address as one, so this file talks to the stack as
@@ -38,16 +38,7 @@ async function signOut(page: Page): Promise<void> {
 }
 
 async function expectAccessible(page: Page, screen: string): Promise<void> {
-  const results = await (
-    await axeAtRest(page)
-  )
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const violations = results.violations.map(
-    (violation) =>
-      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-  );
-  expect(violations, screen).toEqual([]);
+  expect(await wcagViolations(page), screen).toEqual([]);
 }
 
 test('an account adds a passkey, signs in with it, and removes it', async ({ page, request }) => {

@@ -257,12 +257,10 @@ test.describe('no list cuts a value', () => {
   // away that a short name keeps, the status, the column the list is read for beside it, first among them.
   test('a long customer name takes another line and sends no column away', async ({ page }) => {
     const digits = runDigits();
-    const longNamed = await aCustomerNamed(
-      page,
-      `L${digits}`,
-      'Société générale de quincaillerie, matériaux de construction et outillage du Sahel',
-    );
-    const shortNamed = await aCustomerNamed(page, `S${digits}`, 'Sahel');
+    const longNamed = await aCustomer(page, `L${digits}`, {
+      name: 'Société générale de quincaillerie, matériaux de construction et outillage du Sahel',
+    });
+    const shortNamed = await aCustomer(page, `S${digits}`, { name: 'Sahel' });
     const invoices = [await aDraft(page, longNamed), await aDraft(page, shortNamed)];
     try {
       await page.setViewportSize({ width: 1280, height: 900 });
@@ -509,28 +507,6 @@ async function cancelDraft(page: Page, id: string): Promise<void> {
     [CSRF, id] as const,
   );
   expect(status).toBe(200);
-}
-
-/** A customer of the run's own, with the name given. */
-async function aCustomerNamed(page: Page, number: string, name: string): Promise<string> {
-  return page.evaluate(
-    async ([csrf, customerNumber, customerName]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const created = await fetch(`/api/companies/${me.company.id}/customers`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({
-          number: customerNumber,
-          kind: 'individual',
-          taxRegime: 'standard',
-          name: customerName,
-        }),
-      });
-      if (!created.ok) throw new Error(`creating ${customerNumber} answered ${created.status}`);
-      return ((await created.json()) as { id: string }).id;
-    },
-    [CSRF, number, name] as const,
-  );
 }
 
 /** How many lines a box's text draws on, told by the tops of its line boxes. */

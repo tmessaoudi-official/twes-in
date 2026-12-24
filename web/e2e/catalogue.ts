@@ -40,10 +40,25 @@ export async function aProduct(page: Page, reference: string): Promise<string> {
   );
 }
 
-/** Creates an individual customer through the API, and says its id; one a document names stays after the run. */
-export async function aCustomer(page: Page, number: string): Promise<string> {
+/** Where a customer of the run is billed, for the scenarios whose documents print it or copy it. */
+export const BILLED_IN_TUNIS = {
+  billingAddressLine1: 'Rue de Rome',
+  billingPostalCode: '1000',
+  billingCity: 'Tunis',
+  billingCountryCode: 'TN',
+} as const;
+
+/**
+ * Creates an individual customer under the standard regime through the API, with the fields given over the bare ones,
+ * and says its id; one a document names stays after the run.
+ */
+export async function aCustomer(
+  page: Page,
+  number: string,
+  fields: Readonly<Record<string, string>> = {},
+): Promise<string> {
   return page.evaluate(
-    async ([csrf, customerNumber]) => {
+    async ([csrf, customerNumber, given]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
       const created = await fetch(`/api/companies/${me.company.id}/customers`, {
         method: 'POST',
@@ -53,12 +68,13 @@ export async function aCustomer(page: Page, number: string): Promise<string> {
           kind: 'individual',
           taxRegime: 'standard',
           name: `Client ${customerNumber}`,
+          ...given,
         }),
       });
       if (!created.ok) throw new Error(`creating ${customerNumber} answered ${created.status}`);
       return ((await created.json()) as { id: string }).id;
     },
-    [CSRF, number] as const,
+    [CSRF, number, fields] as const,
   );
 }
 
@@ -118,6 +134,19 @@ export async function aVendor(page: Page, number: string): Promise<string> {
     },
     [CSRF, number] as const,
   );
+}
+
+/** The vendor bearing that number, found as the list's search finds it; null when no vendor bears it. */
+export async function vendorNumbered(page: Page, number: string): Promise<string | null> {
+  return page.evaluate(async (wanted) => {
+    const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+    const listed = await fetch(
+      `/api/companies/${me.company.id}/vendors?q=${encodeURIComponent(wanted)}`,
+    );
+    if (!listed.ok) throw new Error(`listing ${wanted} answered ${listed.status}`);
+    const { member } = (await listed.json()) as { member: { id: string; number: string }[] };
+    return member.find((row) => row.number === wanted)?.id ?? null;
+  }, number);
 }
 
 /** Retires the run's vendor, which the run's purchase order still names, so it cannot be deleted. */

@@ -3,7 +3,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { mailTo, signupTokenFor } from './mailpit';
 import { OPERATOR_PASSWORD, signIn as signInAsOperator } from './session';
 import { proveIfHeldBack } from './step-up';
-import { axeAtRest } from './axe';
+import { wcagViolations } from './axe';
 
 // G1d through the real bundle, nginx, FrankenPHP, PostgreSQL and Mailpit: an operator opens signup, somebody signs up
 // from the login page, their company waits, the operator refuses it with a reason its owner reads, then approves it,
@@ -39,16 +39,7 @@ async function setSwitch(page: Page, testId: string, on: boolean): Promise<void>
 
 /** Each new screen meets the design system's bar: axe's WCAG 2.1 A and AA rules. */
 async function expectAccessible(page: Page, screen: string): Promise<void> {
-  const results = await (
-    await axeAtRest(page)
-  )
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const violations = results.violations.map(
-    (violation) =>
-      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-  );
-  expect(violations, screen).toEqual([]);
+  expect(await wcagViolations(page), screen).toEqual([]);
 }
 
 async function newPage(browser: Browser): Promise<Page> {

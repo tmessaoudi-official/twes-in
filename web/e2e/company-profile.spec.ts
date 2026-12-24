@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfAsked, sendProving } from './step-up';
 import { toast } from './toast';
-import { axeAtRest } from './axe';
+import { wcagViolations } from './axe';
 
 // G3b through the real stack: the seeded Tunisian company's owner fills its profile, which asks for the matricule
 // fiscal its preset requires, and the profile survives a reload. One database is shared by the whole suite, so a
@@ -71,12 +71,7 @@ test("the owner fills the company's profile with the identifier its preset requi
     const legalName = page.getByTestId('field-legalName');
     await expect(legalName).toBeVisible();
 
-    const axe = await (
-      await axeAtRest(page)
-    )
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(axe.violations.map((violation) => violation.id)).toEqual([]);
+    expect(await wcagViolations(page)).toEqual([]);
 
     // The débits option is France's (CGI ann. II art. 242 nonies A I 11° bis): a Tunisian profile does not offer it.
     await expect(page.getByTestId('field-vatOnDebits')).toHaveCount(0);
@@ -211,12 +206,7 @@ test('a phone is typed beside its country, found by name, and reads back into th
     await page.reload();
     await expect(page.getByTestId('field-phone-country')).toContainText('+33');
     await expect(page.getByTestId('field-phone')).toHaveValue('06 12 34 56 78');
-    const axe = await (
-      await axeAtRest(page)
-    )
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(axe.violations.map((violation) => violation.id)).toEqual([]);
+    expect(await wcagViolations(page)).toEqual([]);
   } finally {
     if (
       original['identifiers'] !== null &&

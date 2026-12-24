@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode } from '../e2e/session';
+import { signInWithCode, workIn } from '../e2e/session';
 
 // Row 260's « before »: every menu and action surface as it is today, open, for the before/after review. Not part of
 // CI. Run against `make up` then `make fixtures`:
@@ -155,27 +155,6 @@ async function list(page: Page, key: string, path: string): Promise<void> {
       await closeOverlays(page);
     }
   });
-}
-
-async function workIn(page: Page, name: string): Promise<void> {
-  const outcome = await page.evaluate(async (wanted) => {
-    const headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'csrf-token': crypto.randomUUID(),
-    };
-    const listed = await fetch('/api/me/companies', { headers });
-    const companies = (await listed.json()) as { companyId: string; name: string | null }[];
-    const company = companies.find((each) => each.name === wanted);
-    if (company === undefined) return `no company named ${wanted}: run make fixtures`;
-    const switched = await fetch('/api/me/company', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ companyId: company.companyId }),
-    });
-    return switched.ok ? 'ok' : `switching answered ${switched.status}`;
-  }, name);
-  if (outcome !== 'ok') throw new Error(outcome);
 }
 
 test('every menu and action surface, open, as it is today', async ({ page }) => {

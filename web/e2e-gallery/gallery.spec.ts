@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from '../e2e/axe';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { CODES_OPERATOR_EMAIL, OPERATOR_PASSWORD, signInWithCode } from '../e2e/session';
+import { CODES_OPERATOR_EMAIL, OPERATOR_PASSWORD, signInWithCode, workIn } from '../e2e/session';
 import { auditScreen, type Finding } from './audit';
 import { focusFacts, type FocusFacts } from './focus';
 
@@ -358,35 +358,6 @@ async function pictureWhole(
   await settle(page);
   await page.screenshot({ path, type: 'jpeg', quality: 78, animations: 'disabled' });
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
-}
-
-/**
- * Moves this page's session to the named company, as the company switcher does. The session is the gallery's own:
- * moving the one the e2e setup saved would leave every later scenario acting for the wrong company.
- */
-async function workIn(page: Page, name: string): Promise<void> {
-  const outcome = await page.evaluate(async (wanted) => {
-    const headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'csrf-token': crypto.randomUUID(),
-    };
-    const listed = await fetch('/api/me/companies', { headers });
-    // An operator is answered the companies they belong to under `member`, a member a plain list.
-    const answered = (await listed.json()) as
-      | { member: { companyId: string; name: string | null }[] }
-      | { companyId: string; name: string | null }[];
-    const companies = Array.isArray(answered) ? answered : answered.member;
-    const company = companies.find((each) => each.name === wanted);
-    if (company === undefined) return `no company named ${wanted}: run make fixtures`;
-    const switched = await fetch('/api/me/company', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ companyId: company.companyId }),
-    });
-    return switched.ok ? 'ok' : `switching answered ${switched.status}`;
-  }, name);
-  if (outcome !== 'ok') throw new Error(outcome);
 }
 
 /** The scan, or why it could not run: a screen the scan cannot read is a finding too, never a silent gap. */

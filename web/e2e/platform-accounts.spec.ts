@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { invitationTokenFor } from './mailpit';
 import { OPERATOR_PASSWORD, signIn as signInAsOperator } from './session';
 import { proveIfHeldBack, sendProving } from './step-up';
-import { axeAtRest } from './axe';
+import { wcagViolations } from './axe';
 
 // C3 through the whole stack (docs/SPEC.md § 7, 2026-09-15): an operator finds an account on /platform, ends its
 // sessions, deactivates it and reactivates it, while that account's own browser is signed in beside it. Each run
@@ -28,16 +28,7 @@ async function fromRowMenu(page: Page, line: Locator, action: string): Promise<v
 }
 
 async function expectAccessible(page: Page, screen: string): Promise<void> {
-  const results = await (
-    await axeAtRest(page)
-  )
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const violations = results.violations.map(
-    (violation) =>
-      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-  );
-  expect(violations, screen).toEqual([]);
+  expect(await wcagViolations(page), screen).toEqual([]);
 }
 
 test('an operator ends the sessions of an account, deactivates it and reactivates it', async ({

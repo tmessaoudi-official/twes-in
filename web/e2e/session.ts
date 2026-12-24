@@ -59,6 +59,32 @@ export async function signIn(page: Page): Promise<void> {
   await iconFontLoaded(page);
 }
 
+/** Moves the session to the company of that name, as the review tools do before drawing its screens. */
+export async function workIn(page: Page, name: string): Promise<void> {
+  const outcome = await page.evaluate(async (wanted) => {
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'csrf-token': crypto.randomUUID(),
+    };
+    const listed = await fetch('/api/me/companies', { headers });
+    // An operator is answered the companies they belong to under `member`, a member a plain list.
+    const answered = (await listed.json()) as
+      | { member: { companyId: string; name: string | null }[] }
+      | { companyId: string; name: string | null }[];
+    const companies = Array.isArray(answered) ? answered : answered.member;
+    const company = companies.find((each) => each.name === wanted);
+    if (company === undefined) return `no company named ${wanted}: run make fixtures`;
+    const switched = await fetch('/api/me/company', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ companyId: company.companyId }),
+    });
+    return switched.ok ? 'ok' : `switching answered ${switched.status}`;
+  }, name);
+  if (outcome !== 'ok') throw new Error(outcome);
+}
+
 /**
  * Makes sure the session is working in Demo. A sign-in opens the company pinned, else the one last used, else the
  * first by name (docs/SPEC.md § 7, 2026-09-25 09:03), so after `make fixtures` it may open another of the operator's
