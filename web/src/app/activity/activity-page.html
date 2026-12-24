@@ -25,6 +25,17 @@
     </p>
   }
 
+  @if (membersUnread(); as why) {
+    <app-read-failed
+      testId="activity-members-unread"
+      [failure]="why"
+      retryTestId="activity-members-retry"
+      (retry)="readMembers()"
+    >
+      {{ 'activity.members_unread' | translate }}
+    </app-read-failed>
+  }
+
   <app-data-list
     [descriptor]="list()"
     [rows]="rows()"

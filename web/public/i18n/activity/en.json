@@ -1,5 +1,6 @@
 {
   "activity": {
+    "members_unread": "The members could not be read: some may be missing from the “Who” filter.",
     "actions": {
       "auth": {
         "login": "signed in",

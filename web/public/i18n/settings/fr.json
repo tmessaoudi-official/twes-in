@@ -16,6 +16,8 @@
     "no_company": "Choisissez d’abord une entreprise.",
     "forbidden": "Modifier les paramètres de l’entreprise demande la permission des paramètres.",
     "saved": "Les paramètres ont été enregistrés.",
+    "choices_unread": "Les unités ou les taxes n’ont pas pu être lues : des choix peuvent manquer dans les champs qui les proposent.",
+    "units_unread": "Les unités n’ont pas pu être lues : des choix peuvent manquer pour l’unité par défaut.",
     "chains": {
       "parties": "Clients et documents",
       "articles": "Produits",

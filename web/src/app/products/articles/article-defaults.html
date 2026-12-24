@@ -33,6 +33,17 @@
     </app-read-failed>
   }
 
+  @if (unitsUnread(); as why) {
+    <app-read-failed
+      testId="article-defaults-units-unread"
+      [failure]="why"
+      retryTestId="article-defaults-units-retry"
+      (retry)="readUnits()"
+    >
+      {{ 'settings.units_unread' | translate }}
+    </app-read-failed>
+  }
+
   @if (ready() && descriptor().sections.length > 0) {
     @if (sync.changedBy(); as changedBy) {
       <app-record-changed

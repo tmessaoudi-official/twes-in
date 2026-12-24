@@ -42,6 +42,7 @@ import { ThemeFacade } from '../shared/theme/theme-facade';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { SettingRefusalLines } from '../shared/settings/setting-refusal-lines';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
+import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
 
@@ -100,6 +101,12 @@ export class SettingsPage implements OnInit {
   protected readonly mayManage = computed(() => this.auth.hasPermission('company.settings'));
   protected readonly busy = this.settings.busy;
   protected readonly error = this.settings.error;
+  /** Why the units or the taxes its fields choose among could not be read, once the fields are drawn. */
+  protected readonly choicesUnread = computed(() =>
+    this.fiscal.readFailed() && this.descriptor().sections.length > 0
+      ? readFailureOf(this.fiscal.error())
+      : null,
+  );
   protected readonly readFailed = this.settings.readFailed;
   protected readonly rows = this.settings.rows;
   /** The settings the last save refused that no field of the form carries, named in the page's line. */
@@ -203,7 +210,7 @@ export class SettingsPage implements OnInit {
    * The units name the default unit's choices, the taxes a late fee's; without them each stays the code it is held as,
    * and nothing else is offered.
    */
-  private async readFiscal(): Promise<void> {
+  protected async readFiscal(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || !this.mayManage() || !this.auth.hasPermission('fiscal.read')) return;
     await Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)]);

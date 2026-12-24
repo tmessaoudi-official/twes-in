@@ -121,7 +121,10 @@ describe('SettingsPage', () => {
   };
   const units = signal<readonly UnitRow[]>([]);
   const taxes = signal<readonly TaxComponentRow[]>([]);
+  const fiscalError = signal<string | null>(null);
   const fiscal = {
+    error: fiscalError.asReadonly(),
+    readFailed: () => fiscalError() !== null,
     units: units.asReadonly(),
     loadUnits: vi.fn(),
     taxes: taxes.asReadonly(),
@@ -174,6 +177,7 @@ describe('SettingsPage', () => {
     settings.reset.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
     units.set([]);
+    fiscalError.set(null);
     fiscal.loadUnits.mockReset().mockResolvedValue(undefined);
     taxes.set([]);
     fiscal.loadTaxes.mockReset().mockResolvedValue(undefined);
@@ -215,6 +219,22 @@ describe('SettingsPage', () => {
     expect(fiscal.loadTaxes).toHaveBeenCalledWith('c1');
     expect(q('field-article__default_unit')?.textContent).toContain('Pièce');
     expect(q('field-article__default_unit')?.textContent).not.toContain('C62');
+  });
+
+  it('says the units or the taxes could not be read, and reads them alone again on « Réessayer »', async () => {
+    await open();
+    expect(q('settings-choices-unread')).toBeNull();
+
+    fiscalError.set('network');
+    await settle();
+    expect(q('settings-choices-unread')?.textContent).toContain('settings.choices_unread');
+    const settingsReads = settings.load.mock.calls.length;
+    const reads = fiscal.loadUnits.mock.calls.length;
+    q('settings-choices-retry')!.click();
+
+    expect(fiscal.loadUnits).toHaveBeenCalledTimes(reads + 1);
+    expect(fiscal.loadTaxes).toHaveBeenCalledTimes(reads + 1);
+    expect(settings.load).toHaveBeenCalledTimes(settingsReads);
   });
 
   it.each(['unit', 'tax_component'])(

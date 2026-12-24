@@ -37,6 +37,18 @@
       </app-read-failed>
     }
 
+    <!-- What feeds a field's choices, read beside the settings: without a word, the field holds the one value it has. -->
+    @if (choicesUnread(); as why) {
+      <app-read-failed
+        testId="settings-choices-unread"
+        [failure]="why"
+        retryTestId="settings-choices-retry"
+        (retry)="readFiscal()"
+      >
+        {{ 'settings.choices_unread' | translate }}
+      </app-read-failed>
+    }
+
     @if (descriptor().sections.length > 0) {
       <mat-card>
         <mat-card-content>

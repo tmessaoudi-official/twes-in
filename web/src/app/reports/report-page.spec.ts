@@ -125,6 +125,7 @@ describe('ReportPage', () => {
   const catalogue = signal<readonly ReportEntry[] | null>(null);
   const report = signal<ReportState>({ status: 'loading' });
   const establishments = signal<readonly EstablishmentRow[]>([]);
+  const establishmentsError = signal<string | null>(null);
   const loadEstablishments = vi.fn(async () => undefined);
   const catalogueFailed = signal<ReadFailure | null>(null);
   const facade = {
@@ -159,7 +160,12 @@ describe('ReportPage', () => {
         { provide: ReportsFacade, useValue: facade },
         {
           provide: EstablishmentsFacade,
-          useValue: { establishments: establishments.asReadonly(), loadEstablishments },
+          useValue: {
+            establishments: establishments.asReadonly(),
+            loadEstablishments,
+            error: establishmentsError.asReadonly(),
+            readFailed: () => establishmentsError() !== null,
+          },
         },
         { provide: LiveChanges, useValue: live },
         { provide: MatDialog, useValue: dialog },
@@ -202,6 +208,7 @@ describe('ReportPage', () => {
     catalogueFailed.set(null);
     report.set({ status: 'ready', result: SEPTEMBER });
     establishments.set([]);
+    establishmentsError.set(null);
     for (const mock of [
       facade.loadCatalogue,
       facade.loadReport,
@@ -529,6 +536,16 @@ describe('ReportPage', () => {
 
     expect(el.querySelector('[data-testid="report-establishment"]')).not.toBeNull();
     expect(lastAsked().establishment).toBe('e2');
+  });
+
+  it('says the establishments could not be read on a report that can be narrowed to one, with a way to read them again', async () => {
+    establishmentsError.set('network');
+    const { el } = await open('/reports/dead-stock');
+
+    expect(el.querySelector('[data-testid="report-establishments-unread"]')).not.toBeNull();
+    const reads = loadEstablishments.mock.calls.length;
+    el.querySelector<HTMLElement>('[data-testid="report-establishments-retry"]')!.click();
+    expect(loadEstablishments.mock.calls.length).toBe(reads + 1);
   });
 
   it('says a question the API refused', async () => {

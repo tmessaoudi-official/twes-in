@@ -45,6 +45,7 @@
     "empty": "Rien sur cette période.",
     "empty_today": "Rien à montrer aujourd’hui.",
     "errors": {
+      "establishments": "Les établissements n’ont pas pu être lus : le choix d’un établissement peut manquer.",
       "catalogue": "Les rapports n’ont pas pu être lus. Réessayez.",
       "gone": "Ce rapport n’est pas ouvert à votre rôle, ou son module est désactivé.",
       "refused": "Ce rapport ne peut pas être lu ainsi : une période va d’un jour à un autre.",

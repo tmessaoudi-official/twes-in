@@ -32,6 +32,8 @@ import {
 } from './activity-list';
 import { unnamedActorKey, type ActivitySearch } from './activity-types';
 import { typedText } from '../shared/form/typed-text';
+import { readFailureOf } from '../shared/errors/unknown-refusal';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
 /**
@@ -41,6 +43,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-activity-page',
   imports: [
+    ReadFailed,
     RefusalPipe,
     ActivityFieldsPipe,
     MatButtonModule,
@@ -91,6 +94,11 @@ export class ActivityPage implements OnInit {
     },
   };
 
+  /** Why the members could not be read: the « who » filter would find nobody, as if nobody bore the name. */
+  protected readonly membersUnread = computed(() =>
+    this.members.readFailed() ? readFailureOf(this.members.error()) : null,
+  );
+
   /** One record's history, when its « Historique » sent the reader here: `?record=<id>`. */
   protected readonly record = signal(
     recordOf(inject(ActivatedRoute).snapshot.queryParamMap.get('record')),
@@ -109,7 +117,7 @@ export class ActivityPage implements OnInit {
   ngOnInit(): void {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    if (this.auth.hasPermission('user.read')) void this.members.load(companyId);
+    this.readMembers();
     // Every change is written in the journal under the kind of what it changed.
     this.live.reloadOn(
       ACTIVITY_KINDS,
@@ -118,6 +126,11 @@ export class ActivityPage implements OnInit {
       },
       this.destroyRef,
     );
+  }
+
+  protected readMembers(): void {
+    const companyId = this.company()?.id;
+    if (companyId && this.auth.hasPermission('user.read')) void this.members.load(companyId);
   }
 
   protected onQuery(query: ListQuery): void {

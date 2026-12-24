@@ -45,6 +45,7 @@
     "empty": "Nothing in this period.",
     "empty_today": "Nothing to show today.",
     "errors": {
+      "establishments": "The establishments could not be read: the choice of an establishment may be missing.",
       "catalogue": "The reports could not be read. Try again.",
       "gone": "This report is not open to your role, or its module is switched off.",
       "refused": "This report cannot be read like that: a period runs from one day to another.",

@@ -43,6 +43,7 @@ import type { FieldRefusal } from '../../shared/form/field-refusals';
 import { SettingRefusalLines } from '../../shared/settings/setting-refusal-lines';
 import { FiscalFacade } from '../../fiscal/fiscal-facade';
 import { withUnitChoice } from '../../settings/settings-forms';
+import { readFailureOf } from '../../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 
@@ -110,6 +111,12 @@ export class ArticleDefaults {
       this.fiscal.units(),
       settingsValues(this.settings.rows(), this.level()),
     ),
+  );
+  /** Why the units could not be read, where the form holds the default unit they are chosen for. */
+  protected readonly unitsUnread = computed(() =>
+    this.fiscal.readFailed() && this.ready() && this.holdsUnit()
+      ? readFailureOf(this.fiscal.error())
+      : null,
   );
   /** The subject by what it names: a record read again hands over a new object naming the same one. */
   private readonly subjectKey = computed(
@@ -194,8 +201,13 @@ export class ArticleDefaults {
     await Promise.all([this.settings.load(companyId, this.subject()), this.readUnits()]);
   }
 
+  private holdsUnit(): boolean {
+    const unit = fieldIdOf('article.default_unit');
+    return this.descriptor().sections.some((s) => s.fields.some((field) => field.id === unit));
+  }
+
   /** The units name the default unit's choices; without them the field stays the code it is held as. */
-  private async readUnits(): Promise<void> {
+  protected async readUnits(): Promise<void> {
     const companyId = this.companyId();
     if (companyId && this.auth.hasPermission('fiscal.read')) await this.fiscal.loadUnits(companyId);
   }

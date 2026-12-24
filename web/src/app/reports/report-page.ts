@@ -58,6 +58,7 @@ import {
   type ReportRow,
 } from './reports-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
 /**
@@ -164,6 +165,12 @@ export class ReportPage implements OnInit {
     const all = this.establishmentsFacade.establishments();
     return this.entry()?.byEstablishment && all.length > 1 ? all : [];
   });
+  /** Why they could not be read, on a report that can be narrowed to one: the choice would be missing unsaid. */
+  protected readonly establishmentsUnread = computed(() =>
+    this.entry()?.byEstablishment && this.establishmentsFacade.readFailed()
+      ? readFailureOf(this.establishmentsFacade.error())
+      : null,
+  );
   /** What is asked, and of which report: the component stays when the address moves to another report. */
   private readonly asked = signal<{ readonly key: string; readonly query: ReportQuery } | null>(
     null,
@@ -368,6 +375,11 @@ export class ReportPage implements OnInit {
   protected readAgain(): void {
     const companyId = this.company()?.id;
     if (companyId) void this.reload(companyId);
+  }
+
+  protected readEstablishments(): void {
+    const companyId = this.company()?.id;
+    if (companyId) void this.establishmentsFacade.loadEstablishments(companyId);
   }
 
   private async reload(companyId: string): Promise<void> {

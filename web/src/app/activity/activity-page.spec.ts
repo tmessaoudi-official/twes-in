@@ -93,7 +93,10 @@ describe('ActivityPage', () => {
         `/api/companies/${companyId}/exports/activity.${format}`,
     ),
   };
+  const membersError = signal<string | null>(null);
   const members = {
+    error: membersError.asReadonly(),
+    readFailed: () => membersError() !== null,
     members: signal([
       {
         userId: 'u2',
@@ -125,6 +128,7 @@ describe('ActivityPage', () => {
 
   beforeEach(async () => {
     facade.loadPage.mockReset().mockResolvedValue(undefined);
+    membersError.set(null);
     members.load.mockReset().mockResolvedValue(undefined);
     auth.hasPermission.mockReset().mockReturnValue(true);
     TestBed.configureTestingModule({
@@ -222,6 +226,18 @@ describe('ActivityPage', () => {
       expect.objectContaining({ entityId: null, entityTypes: ['customer'] }),
     );
     expect(q('activity-one-record')).toBeNull();
+  });
+
+  it('says the members could not be read, since the filter would find nobody, and reads them again on « Réessayer »', async () => {
+    expect(q('activity-members-unread')).toBeNull();
+
+    membersError.set('network');
+    await settle();
+    expect(q('activity-members-unread')?.textContent).toContain('activity.members_unread');
+    const reads = members.load.mock.calls.length;
+    q('activity-members-retry')!.click();
+
+    expect(members.load).toHaveBeenCalledTimes(reads + 1);
   });
 
   it('reads the members to pick who did it only for a reader allowed to see them', async () => {

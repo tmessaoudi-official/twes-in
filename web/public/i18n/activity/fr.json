@@ -1,5 +1,6 @@
 {
   "activity": {
+    "members_unread": "Les membres n’ont pas pu être lus : il peut en manquer dans le filtre « Qui ».",
     "actions": {
       "auth": {
         "login": "s’est connecté",

@@ -16,6 +16,8 @@
     "no_company": "Choose a company first.",
     "forbidden": "Changing the company's settings needs the settings permission.",
     "saved": "The settings were saved.",
+    "choices_unread": "The units or the taxes could not be read: choices may be missing from the fields offering them.",
+    "units_unread": "The units could not be read: choices may be missing for the default unit.",
     "chains": {
       "parties": "Customers and documents",
       "articles": "Products",

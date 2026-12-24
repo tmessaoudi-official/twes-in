@@ -130,6 +130,16 @@
             </mat-select>
           </mat-form-field>
         }
+        @if (establishmentsUnread(); as why) {
+          <app-read-failed
+            testId="report-establishments-unread"
+            [failure]="why"
+            retryTestId="report-establishments-retry"
+            (retry)="readEstablishments()"
+          >
+            {{ 'reports.errors.establishments' | translate }}
+          </app-read-failed>
+        }
         @if (establishments().length > 0) {
           <mat-form-field subscriptSizing="dynamic">
             <mat-label>{{ 'reports.establishment.label' | translate }}</mat-label>

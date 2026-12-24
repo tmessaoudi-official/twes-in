@@ -77,7 +77,13 @@ describe('ArticleDefaults', () => {
     hasPermission: () => true,
   };
   const units = signal<readonly UnitRow[]>([]);
-  const fiscal = { units: units.asReadonly(), loadUnits: vi.fn() };
+  const fiscalError = signal<string | null>(null);
+  const fiscal = {
+    units: units.asReadonly(),
+    loadUnits: vi.fn(),
+    error: fiscalError.asReadonly(),
+    readFailed: () => fiscalError() !== null,
+  };
   let fixture: ComponentFixture<ArticleDefaults>;
 
   const q = (testId: string): HTMLElement | null =>
@@ -104,6 +110,7 @@ describe('ArticleDefaults', () => {
     rows.set([unit]);
     error.set(null);
     units.set([]);
+    fiscalError.set(null);
     fiscal.loadUnits.mockReset().mockResolvedValue(undefined);
     facade.load.mockReset().mockResolvedValue(undefined);
     facade.save.mockReset().mockResolvedValue(true);
@@ -371,6 +378,23 @@ describe('ArticleDefaults', () => {
     q('article-defaults-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('says the units could not be read where the default unit is chosen, and reads them again on « Réessayer »', async () => {
+    await open({ productId: 'p1' });
+    expect(q('article-defaults-units-unread')).toBeNull();
+
+    fiscalError.set('network');
+    await settle();
+    expect(q('article-defaults-units-unread')?.textContent).toContain('settings.units_unread');
+    const reads = fiscal.loadUnits.mock.calls.length;
+    q('article-defaults-units-retry')!.click();
+    expect(fiscal.loadUnits).toHaveBeenCalledTimes(reads + 1);
+
+    // A form without that field loses nothing by it.
+    rows.set(rows().filter((row) => row.key !== 'article.default_unit'));
+    await settle();
+    expect(q('article-defaults-units-unread')).toBeNull();
   });
 
   it('reads the units it offers again once one changes elsewhere', async () => {
