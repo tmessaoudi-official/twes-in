@@ -7,6 +7,7 @@ import {
   countLine,
   locationScanned,
   readyToRecord,
+  repeatedLines,
   type CountLine,
 } from './count-sheet';
 import type { StockLocationRow, StockProductOption } from './inventory-types';
@@ -232,6 +233,35 @@ describe('what a count would change', () => {
       newLot: 'L-9',
       stray: false,
     });
+  });
+
+  it('finds the lines naming one lot twice at a place, and no other', () => {
+    const [untracked] = countLine([], screws, '', 1, 'l1').lines;
+    const [open] = countLine([], glue, '', 1, 'l1').lines;
+    const lot = (lotCode: string, locationId = 'l1'): CountLine => ({
+      ...open,
+      lotCode,
+      locationId,
+    });
+    const lines = [
+      untracked,
+      open,
+      lot(''),
+      lot('L-1'),
+      lot(' L-1 '),
+      lot('L-2'),
+      lot('L-1', 'l2'),
+    ];
+
+    // Two lines still waiting for their lot are not one lot yet.
+    expect([...repeatedLines(lines)]).toEqual([lines[3], lines[4]]);
+  });
+
+  it('counts a label on the line whose lot was typed with a space at its end', () => {
+    const [typed] = countLine([], glue, 'L-1 ', 2, 'l1').lines;
+    expect(countLine([typed], glue, 'L-1', 1, 'l1').lines.map((line) => line.counted)).toEqual([
+      '3',
+    ]);
   });
 
   it('says nothing before the place is known', () => {

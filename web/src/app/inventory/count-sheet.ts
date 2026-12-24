@@ -51,7 +51,9 @@ export function countLine(
 ): Counted {
   const index = lines.findIndex(
     (line) =>
-      line.productId === product.id && line.lotCode === lotCode && line.locationId === locationId,
+      line.productId === product.id &&
+      typedText(line.lotCode) === lotCode &&
+      line.locationId === locationId,
   );
   if (index !== -1) {
     const line = lines[index];
@@ -141,6 +143,21 @@ export function readyToRecord(line: CountLine): boolean {
     QUANTITY.test(typedText(line.counted)) &&
     (line.tracking === 'none' || typedText(line.lotCode) !== '')
   );
+}
+
+/**
+ * The lines naming one lot or serial number twice at a place, which a lot typed by hand can bring about: each count
+ * says all that is there, so of two of them the last would stand for both and the rest of the goods would vanish.
+ */
+export function repeatedLines(lines: readonly CountLine[]): ReadonlySet<CountLine> {
+  const byLot = new Map<string, CountLine[]>();
+  for (const line of lines) {
+    const lot = typedText(line.lotCode);
+    if (line.tracking === 'none' || lot === '') continue;
+    const key = JSON.stringify([line.productId, line.locationId, lot]);
+    byLot.set(key, [...(byLot.get(key) ?? []), line]);
+  }
+  return new Set([...byLot.values()].filter((same) => same.length > 1).flat());
 }
 
 /** The lines as the count movements the API records, one per line, each at the location it was found. */

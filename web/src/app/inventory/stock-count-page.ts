@@ -36,7 +36,7 @@ import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { CountEffectNote } from './count-effect-note';
-import type { CountContext } from './inventory-types';
+import type { CountContext, StockLocationRow } from './inventory-types';
 import {
   askedLine,
   type CountLine,
@@ -46,6 +46,7 @@ import {
   countLine,
   locationScanned,
   readyToRecord,
+  repeatedLines,
 } from './count-sheet';
 import { InventoryFacade } from './inventory-facade';
 import { locationLabels, QUANTITY_PATTERN } from './inventory-forms';
@@ -59,7 +60,8 @@ import { typedText } from '../shared/form/typed-text';
  * tallied at it, the same product and lot counting on as a till does, and each line can be corrected by hand. A line
  * keeps the location it was scanned at, and the sheet is shown by location. Recording writes one count per line at its
  * own location, which sets what is on hand there to what was found; a line the API refused stays on the sheet with the
- * reason shown, and the others are gone. Nothing is recorded of what was not scanned.
+ * reason shown, and the others are gone, but for what was scanned or corrected meanwhile. Nothing is recorded of what
+ * was not scanned.
  */
 @Component({
   selector: 'app-stock-count-page',
@@ -122,17 +124,37 @@ export class StockCountPage implements OnInit {
   protected readonly locationOptions = computed(() =>
     this.locations().map(([value, label]) => ({ value, label })),
   );
-  /** The location being counted; empty until the locations are read, then the first default one. */
+  /**
+   * The location being counted; empty until the locations are read, then the one the address names or the first default
+   * one. Empty again once it is gone: each count sets what is on hand, so a place is asked for, never put in its stead.
+   */
   protected readonly locationId = signal('');
+  /** Whether the locations were read since the page opened: a list held from before may miss a place, or keep one gone. */
+  private readonly placesRead = signal(false);
+  private readonly placeLost = signal(false);
+  /** The location the address named, or the one being counted, is no longer there and none was chosen since. */
+  protected readonly placeGone = computed(() => this.placeLost() && this.locationId() === '');
   protected readonly lines = signal<readonly CountLine[]>([]);
   protected readonly refusedLines = computed(() =>
     this.lines().map((line) => this.refusedOf().get(line) ?? null),
   );
+  /** Whether each line names a lot another line of its place names too: one of them has to go. */
+  protected readonly repeated = computed(() => {
+    const repeated = repeatedLines(this.lines());
+    return this.lines().map((line) => repeated.has(line));
+  });
+  /**
+   * What a line stays through its corrections, each of which makes a new object: once the lines above it are recorded,
+   * the field being typed in keeps its line, and a scan taken back finds its own.
+   */
+  private readonly keys = new WeakMap<CountLine, number>();
+  private nextKey = 0;
   /** The sheet by location, each named as the location picker names it. */
   protected readonly groups = computed(() => {
     const names = new Map(this.locations());
     return countGroups(this.lines()).map((group) => ({
       ...group,
+      entries: group.entries.map((entry) => ({ ...entry, key: this.keyOf(entry.line) })),
       name: names.get(group.locationId) ?? '',
     }));
   });
@@ -167,27 +189,47 @@ export class StockCountPage implements OnInit {
     this.bus.handle((scan) => this.scanned(scan));
     effect(() => {
       const locations = this.facade.locations();
-      untracked(() => {
-        if (this.locationId() !== '') return;
-        const named = locations.find((location) => location.id === this.location());
-        const first = named ?? locations.find((location) => location.isDefault) ?? locations[0];
-        if (first) this.locationId.set(first.id);
-      });
+      const read = this.placesRead();
+      const asked = this.location();
+      untracked(() => this.standAt(locations, read, asked));
     });
     // A product scanned for the first time is read once; what is already known is read again only on a change.
     effect(() => {
-      const known = this.contexts();
-      const missing = [...new Set(this.lines().map((line) => line.productId))].filter(
-        (id) => !known.has(id),
-      );
-      if (missing.length > 0) untracked(() => void this.readContexts(missing));
+      const products = this.products();
+      untracked(() => void this.readContexts(products.filter((id) => !this.contexts().has(id))));
     });
+  }
+
+  /** Counts at the place the address names, else at the default one; a place gone is said, never replaced. */
+  private standAt(
+    locations: readonly StockLocationRow[],
+    read: boolean,
+    asked: string | undefined,
+  ): void {
+    const at = this.locationId();
+    if (at !== '') {
+      if (!read || locations.some((location) => location.id === at)) return;
+      this.locationId.set('');
+      this.placeLost.set(true);
+      return;
+    }
+    if (this.placeLost()) return;
+    const first = asked
+      ? locations.find((location) => location.id === asked)
+      : (locations.find((location) => location.isDefault) ?? locations[0]);
+    if (first) this.locationId.set(first.id);
+    else if (asked && read) this.placeLost.set(true);
+  }
+
+  private async readPlaces(companyId: string): Promise<void> {
+    await this.facade.loadStockContext(companyId);
+    if (!this.readFailed()) this.placesRead.set(true);
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening, the sheet kept. */
   protected readAgain(): void {
     const companyId = this.company()?.id;
-    if (companyId) void this.facade.loadStockContext(companyId);
+    if (companyId) void this.readPlaces(companyId);
   }
 
   async ngOnInit(): Promise<void> {
@@ -196,12 +238,16 @@ export class StockCountPage implements OnInit {
     // A count recorded here, in another tab or by someone else changes what each line expects.
     this.live.reloadOn(
       ['stock', 'product', 'stock_location'],
-      () => this.readContexts([...this.contexts().keys()]),
+      () => this.readContexts([...new Set([...this.contexts().keys(), ...this.products()])]),
       this.destroyRef,
     );
-    // What a shared location code names is the company's choice, read again when it changes.
-    this.live.reloadOn(['setting'], () => this.facade.loadStockContext(companyId), this.destroyRef);
-    await this.facade.loadStockContext(companyId);
+    // What a shared location code names is the company's choice, read again when it changes, as the places are.
+    this.live.reloadOn(
+      ['setting', 'stock_location'],
+      () => this.readPlaces(companyId),
+      this.destroyRef,
+    );
+    await this.readPlaces(companyId);
     await this.openAsked(companyId);
   }
 
@@ -213,6 +259,9 @@ export class StockCountPage implements OnInit {
     const productId = this.product();
     const locationId = this.location();
     if (!productId || !locationId || !this.mayWrite()) return;
+    // A place that is gone is said by the page: a line there would have nowhere to be recorded.
+    const places = this.facade.locations();
+    if (this.placesRead() && !places.some((place) => place.id === locationId)) return;
     const [product] = await this.facade.pickProducts(companyId, { ids: [productId] });
     if (product === undefined || product.id !== productId) {
       this.askedGone.set(true);
@@ -230,15 +279,23 @@ export class StockCountPage implements OnInit {
     this.lines.update((lines) => [line, ...lines]);
   }
 
-  private readonly read = new Set<string>();
+  /** The products on the sheet, each once: the same list while only counts and lots are typed. */
+  private readonly products = computed(
+    () => [...new Set(this.lines().map((line) => line.productId))],
+    { equal: (a, b) => a.length === b.length && a.every((id, at) => id === b[at]) },
+  );
+  /** The products asked and not answered yet. */
+  private readonly asking = new Set<string>();
 
   private async readContexts(productIds: readonly string[]): Promise<void> {
     const companyId = this.company()?.id;
-    // Each product is asked once until its answer is in, so a second scan of it asks nothing more.
-    const asking = productIds.filter((id) => !this.read.has(id) || this.contexts().has(id));
+    // Each product is asked once until its answer is in, so a second scan of it asks nothing more; one whose read
+    // failed is asked again by its next scan or by the next change of the stock.
+    const asking = productIds.filter((id) => !this.asking.has(id) || this.contexts().has(id));
     if (!companyId || asking.length === 0) return;
-    for (const id of asking) this.read.add(id);
+    for (const id of asking) this.asking.add(id);
     const read = await this.facade.countContexts(companyId, asking);
+    for (const id of asking) this.asking.delete(id);
     this.contexts.update((contexts) => {
       const next = new Map(contexts);
       for (const context of read) next.set(context.productId, context);
@@ -256,18 +313,49 @@ export class StockCountPage implements OnInit {
 
   protected setCounted(index: number, counted: string): void {
     this.lines.update((lines) =>
-      lines.map((line, at) => (at === index ? { ...line, counted: counted ?? '' } : line)),
+      lines.map((line, at) =>
+        at === index ? this.corrected(line, { ...line, counted: counted ?? '' }) : line,
+      ),
     );
   }
 
   protected setLot(index: number, lotCode: string): void {
     this.lines.update((lines) =>
-      lines.map((line, at) => (at === index ? { ...line, lotCode } : line)),
+      lines.map((line, at) => (at === index ? this.corrected(line, { ...line, lotCode }) : line)),
     );
   }
 
   protected remove(index: number): void {
     this.lines.update((lines) => lines.filter((_, at) => at !== index));
+  }
+
+  private keyOf(line: CountLine): number {
+    const key = this.keys.get(line) ?? this.nextKey++;
+    this.keys.set(line, key);
+    return key;
+  }
+
+  /** The same line as it now reads. */
+  private corrected(line: CountLine, now: CountLine): CountLine {
+    this.keys.set(now, this.keyOf(line));
+    return now;
+  }
+
+  /**
+   * Takes back what one scan did, and nothing else: a count typed since is the person's, and a line recorded since is
+   * no longer on the sheet to give back.
+   */
+  private takeBack(landed: CountLine, before: CountLine | undefined): void {
+    const key = this.keyOf(landed);
+    this.lines.update((lines) =>
+      lines.flatMap((line) => {
+        if (this.keyOf(line) !== key || line.counted !== landed.counted) return [line];
+        if (before === undefined) return [];
+        return [
+          line === landed ? before : this.corrected(line, { ...line, counted: before.counted }),
+        ];
+      }),
+    );
   }
 
   /** Records each line as a count at the location it was found; what the API refused stays, the rest is done. */
@@ -282,25 +370,40 @@ export class StockCountPage implements OnInit {
       this.feedback.failure('inventory.count.incomplete');
       return;
     }
-    const inputs = countInputs(lines);
-    const kept: CountLine[] = [];
+    const twice = this.repeated().indexOf(true);
+    if (twice !== -1) {
+      this.host.querySelector<HTMLElement>(`[data-testid="stock-count-${twice}-lot"]`)?.focus();
+      this.feedback.failure('count_sheet.repeated');
+      return;
+    }
+    const recorded = new Set<CountLine>();
     const refused = new Map<CountLine, FieldError>();
-    for (const [index, input] of inputs.entries()) {
-      if (await this.facade.record(companyId, input)) continue;
-      kept.push(lines[index]);
-      const [first] = this.facade.refusals();
-      if (first !== undefined) {
-        refused.set(lines[index], refusedError(this.translate, first, first.params, this.figures));
-      }
+    for (const [index, input] of countInputs(lines).entries()) {
+      if (await this.facade.record(companyId, input)) recorded.add(lines[index]);
+      else refused.set(lines[index], this.whyRefused());
     }
-    this.lines.set(kept);
+    // Only what was sent leaves the sheet: a line scanned or corrected while the others were recorded is not that one.
+    this.lines.update((now) => now.filter((line) => !recorded.has(line)));
     this.refusedOf.set(refused);
-    // Each line kept says why on itself; the line above says nothing more once every one of them does.
-    if (kept.length > 0 && refused.size === kept.length) {
-      this.refusalLine.placed(this.facade.refusals(), []);
+    // Each line kept says why on itself, so the line above does not say it again; a read that failed since is its own.
+    if (refused.size > 0 && !this.readFailed()) this.facade.clearError();
+    if (recorded.size > 0) {
+      this.feedback.success('inventory.count.recorded', { count: recorded.size });
     }
-    const recorded = lines.length - kept.length;
-    if (recorded > 0) this.feedback.success('inventory.count.recorded', { count: recorded });
+  }
+
+  /**
+   * Why the line just sent was not recorded, read before the next one is sent, which clears it: the field's reason, or
+   * the failure's own words. No code is a failure said elsewhere already, which does not say of which line it was.
+   */
+  private whyRefused(): FieldError {
+    const [first] = this.facade.refusals();
+    if (first !== undefined) {
+      return refusedError(this.translate, first, first.params, this.figures);
+    }
+    const code = this.error();
+    const said = code === null ? null : this.refusalLine.for(code);
+    return said ?? { key: 'count_sheet.not_confirmed', params: {} };
   }
 
   private async scanned(scan: Scan): Promise<ScanOutcome> {
@@ -340,21 +443,35 @@ export class StockCountPage implements OnInit {
     }
     const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
     if (product === undefined) return { kind: 'unclaimed' };
+    if (this.locationId() === '') return { kind: 'refused', key: 'count_sheet.place_first' };
 
+    const lot = named.lot ?? named.serial ?? '';
     const counted = countLine(
       this.lines(),
       product,
-      named.lot ?? named.serial ?? '',
+      lot,
       Math.max(named.quantity, 1) * scan.times,
       this.locationId(),
     );
+    const landed = counted.lines[counted.index];
+    const before: CountLine | undefined = counted.before[counted.index];
+    // One serial number is one piece: the same one scanned again is not one more. A line still waiting for its count,
+    // as the address opens one, takes the first.
+    const there = before !== undefined && Number(typedText(before.counted)) > 0;
+    if (product.tracking === 'serial' && lot !== '' && there) {
+      return { kind: 'refused', key: 'scan.serial_present', params: { name: product.name } };
+    }
+    if (before !== undefined) this.corrected(before, landed);
     this.lines.set(counted.lines);
+    // A product new to the sheet is read by the effect above; one whose read failed is asked again here.
+    const known = counted.before.some((line) => line.productId === product.id);
+    if (known && !this.contexts().has(product.id)) void this.readContexts([product.id]);
     return {
       kind: 'done',
       key: 'inventory.count.tallied',
-      params: { name: product.name, quantity: counted.lines[counted.index].counted },
+      params: { name: product.name, quantity: landed.counted },
       product: { name: named.name, unitPrice: named.unitPriceGross },
-      undo: () => this.lines.set(counted.before),
+      undo: () => this.takeBack(landed, before),
     };
   }
 }

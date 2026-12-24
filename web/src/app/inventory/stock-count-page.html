@@ -24,6 +24,12 @@
       </p>
     }
 
+    @if (placeGone()) {
+      <p role="alert" class="m-0 max-w-prose text-error" data-testid="stock-count-place-gone">
+        {{ 'count_sheet.place_gone' | translate }}
+      </p>
+    }
+
     <div class="flex flex-wrap items-start gap-3">
       <div class="flex min-w-64 flex-col gap-1.5">
         <app-select
@@ -73,7 +79,7 @@
               <bdi>{{ group.name }}</bdi>
             </h2>
             <ol class="m-0 flex list-none flex-col gap-2 p-0">
-              @for (entry of group.entries; track entry.index) {
+              @for (entry of group.entries; track entry.key) {
                 @let line = entry.line;
                 @let i = entry.index;
                 <li
@@ -147,6 +153,14 @@
                   >
                     <mat-icon>delete</mat-icon>
                   </button>
+                  @if (repeated()[i]) {
+                    <p
+                      class="m-0 basis-full text-sm text-error"
+                      [attr.data-testid]="'stock-count-' + i + '-repeated'"
+                    >
+                      {{ 'count_sheet.repeated' | translate }}
+                    </p>
+                  }
                   @if (refusedLines()[i]; as said) {
                     <p
                       role="alert"

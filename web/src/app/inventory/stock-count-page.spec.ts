@@ -25,6 +25,7 @@ import {
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { PickAsked } from '../shared/form/pick-api';
 import { InventoryFacade } from './inventory-facade';
@@ -83,6 +84,15 @@ const products: StockProductOption[] = [
     unitDecimals: 0,
     homeLocationId: null,
     tracking: 'lot',
+  },
+  {
+    id: 'p4',
+    reference: 'CAS-1',
+    name: 'Casque',
+    unitCode: 'C62',
+    unitDecimals: 0,
+    homeLocationId: null,
+    tracking: 'serial',
   },
 ];
 const scanOf = (productId: string, extra: Record<string, unknown> = {}) => ({
@@ -150,6 +160,8 @@ describe('StockCountPage', () => {
 
   beforeEach(async () => {
     error.set(null);
+    facade.clearError.mockReset().mockImplementation(() => error.set(null));
+    locations.set([site, rack]);
     readFailed.set(false);
     refusals.set([]);
     granted.clear();
@@ -499,6 +511,280 @@ describe('StockCountPage', () => {
     // Why, on the line itself; the line above the sheet says nothing more.
     expect(q('stock-count-0-refused')?.textContent).toContain('Pièce se compte avec 0 décimales.');
     expect(q('stock-count-error')).toBeNull();
+  });
+
+  /** A sheet recorded line by line, each answer given when the case says so. */
+  function recordingByHand(): ((kept: boolean, code?: InventoryError) => Promise<void>)[] {
+    const answers: ((kept: boolean, code?: InventoryError) => Promise<void>)[] = [];
+    facade.record.mockImplementation(() => {
+      error.set(null);
+      refusals.set([]);
+      return new Promise<boolean>((resolve) => {
+        answers.push(async (kept, code) => {
+          if (code !== undefined) error.set(code);
+          resolve(kept);
+          await new Promise((next) => setTimeout(next));
+          await settle();
+        });
+      });
+    });
+    return answers;
+  }
+
+  it('keeps what is scanned or corrected while the sheet is being recorded', async () => {
+    const answers = recordingByHand();
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    scans.named.mockResolvedValue(scanOf('p3', { lot: 'L-1' }));
+    await scanned('5449000000996');
+    await settle();
+    q('stock-count-record')!.click();
+    await settle();
+
+    // The first line is counted on, and a third one starts, before the API answered for either of the two sent.
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    scans.named.mockResolvedValue(scanOf('p3', { lot: 'L-2' }));
+    await scanned('5449000000996');
+    await answers[0](true);
+    await answers[1](true);
+
+    expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('2');
+    expect((q('stock-count-1-lot') as HTMLInputElement).value).toBe('L-2');
+    expect(q('stock-count-2')).toBeNull();
+    expect(said().at(-1)).toMatchObject({
+      key: 'inventory.count.recorded',
+      params: { count: 2 },
+    });
+  });
+
+  it('leaves the field being typed in where it is when the lines above it are recorded', async () => {
+    const answers = recordingByHand();
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    scans.named.mockResolvedValue(scanOf('p3', { lot: 'L-1' }));
+    await scanned('5449000000996');
+    await settle();
+    const typedIn = q('stock-count-1-counted');
+    q('stock-count-record')!.click();
+    await settle();
+    type('stock-count-1-counted', '7');
+    await settle();
+    await answers[0](true);
+    await answers[1](true);
+
+    expect(q('stock-count-0-counted')).toBe(typedIn);
+    expect((typedIn as HTMLInputElement).value).toBe('7');
+  });
+
+  it('takes back one scan alone: no line recorded since comes back, and no count typed since is lost', async () => {
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    await scanned('3017620422003');
+    await settle();
+    type('stock-count-0-counted', '9');
+    await settle();
+    TestBed.inject(ScanBus).undoLast();
+    await settle();
+    expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('9');
+
+    scans.named.mockResolvedValue(scanOf('p3', { lot: 'L-1' }));
+    await scanned('5449000000996');
+    await settle();
+    q('stock-count-record')!.click();
+    await settle();
+    await settle();
+    expect(q('stock-count-empty')).not.toBeNull();
+    TestBed.inject(ScanBus).undoLast();
+    await settle();
+    expect(q('stock-count-empty')).not.toBeNull();
+  });
+
+  it('says on its line why a count failed, whatever the next lines did', async () => {
+    const answers = recordingByHand();
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    for (const lot of ['L-1', 'L-2', 'L-3']) {
+      scans.named.mockResolvedValue(scanOf('p3', { lot }));
+      await scanned('5449000000996');
+    }
+    await settle();
+    q('stock-count-record')!.click();
+    await settle();
+    await answers[0](true);
+    await answers[1](false, 'network');
+    // No code is a failure said elsewhere already, such as an answer lost on its way: the line still says it stays.
+    await answers[2](false);
+    await answers[3](true);
+
+    expect((q('stock-count-0-lot') as HTMLInputElement).value).toBe('L-1');
+    expect(q('stock-count-0-refused')?.textContent).toContain('inventory.errors.network');
+    expect((q('stock-count-1-lot') as HTMLInputElement).value).toBe('L-2');
+    expect(q('stock-count-1-refused')?.textContent).toContain('count_sheet.not_confirmed');
+    expect(q('stock-count-2')).toBeNull();
+    expect(q('stock-count-error')).toBeNull();
+  });
+
+  it('asks for a place when the address names one that is gone, and counts nothing until it has one', async () => {
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', '0192a0b1-0000-7000-8000-0000000000ff');
+    fixture.componentRef.setInput('product', 'p1');
+    await settle();
+    await settle();
+
+    expect(q('stock-count-place-gone')?.textContent).toContain('count_sheet.place_gone');
+    expect(q('stock-count-location')?.textContent).not.toContain('000');
+    expect(q('stock-count-empty')).not.toBeNull();
+    scans.named.mockResolvedValue(scanOf('p1'));
+    expect(await scanned('3017620422003')).toEqual({
+      kind: 'refused',
+      key: 'count_sheet.place_first',
+    });
+
+    await scanned(`https://twes.example/stock/locations/${rack.id}`);
+    expect(await scanned('3017620422003')).toMatchObject({ kind: 'done' });
+    await settle();
+    expect(q('stock-count-place-gone')).toBeNull();
+    expect(q('stock-count-group-0')?.textContent).toContain('R1');
+  });
+
+  it('waits for the places as they are now before it says the one its address names is gone', async () => {
+    // A label printed for a place created since this tab last read them.
+    locations.set([site]);
+    let answer: () => void = () => undefined;
+    facade.loadStockContext.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', rack.id);
+    await settle();
+    expect(q('stock-count-place-gone')).toBeNull();
+    expect(q('stock-count-location')?.textContent).not.toContain('000');
+    locations.set([site, rack]);
+    answer();
+    await settle();
+    expect(q('stock-count-location')?.textContent).toContain('R1');
+  });
+
+  it('counts no longer at a place this tab still held, once it reads that it was deleted since', async () => {
+    let answer: () => void = () => undefined;
+    facade.loadStockContext.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', rack.id);
+    await settle();
+    locations.set([site]);
+    answer();
+    await settle();
+    expect(q('stock-count-place-gone')).not.toBeNull();
+  });
+
+  it('calls no place gone while the places could not be read', async () => {
+    locations.set([]);
+    readFailed.set(true);
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', rack.id);
+    await settle();
+    expect(q('stock-count-place-gone')).toBeNull();
+
+    readFailed.set(false);
+    error.set('network');
+    readFailed.set(true);
+    await settle();
+    facade.loadStockContext.mockImplementation(async () => {
+      readFailed.set(false);
+      locations.set([site, rack]);
+    });
+    q('stock-count-retry')!.click();
+    await settle();
+    expect(q('stock-count-location')?.textContent).toContain('R1');
+  });
+
+  it('reads the places again when one changes elsewhere', async () => {
+    facade.loadStockContext.mockClear();
+    await announceSaved('stock_location', rack.id);
+    expect(facade.loadStockContext).toHaveBeenCalledExactlyOnceWith('c1');
+  });
+
+  it('records nothing while one lot sits on two lines of a place, and says so on both', async () => {
+    scans.named.mockResolvedValue(scanOf('p3'));
+    await scanned('5449000000996');
+    await settle();
+    type('stock-count-0-lot', 'L-1');
+    await settle();
+    await scanned('5449000000996');
+    await settle();
+    type('stock-count-1-lot', ' L-1');
+    await settle();
+    q('stock-count-record')!.click();
+    await settle();
+
+    expect(facade.record).not.toHaveBeenCalled();
+    expect(q('stock-count-0-repeated')?.textContent).toContain('count_sheet.repeated');
+    expect(q('stock-count-1-repeated')?.textContent).toContain('count_sheet.repeated');
+    expect(said().at(-1)).toMatchObject({ kind: 'failure', key: 'count_sheet.repeated' });
+    expect(document.activeElement).toBe(q('stock-count-0-lot'));
+
+    type('stock-count-1-lot', 'L-2');
+    await settle();
+    expect(q('stock-count-0-repeated')).toBeNull();
+    q('stock-count-record')!.click();
+    await settle();
+    await vi.waitFor(() => expect(facade.record).toHaveBeenCalledTimes(2));
+  });
+
+  it('counts a serial number once: the same one scanned again is refused, as on the stock form', async () => {
+    scans.named.mockResolvedValue(scanOf('p4', { serial: 'SN-1' }));
+    await scanned('0100000000000000');
+    expect(await scanned('0100000000000000')).toEqual({
+      kind: 'refused',
+      key: 'scan.serial_present',
+      params: { name: 'Casque' },
+    });
+    await settle();
+    expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('1');
+  });
+
+  it('counts the serial number the address asked for once it is found', async () => {
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', rack.id);
+    fixture.componentRef.setInput('product', 'p4');
+    fixture.componentRef.setInput('lot', 'SN-1');
+    await settle();
+    await settle();
+    scans.named.mockResolvedValue(scanOf('p4', { serial: 'SN-1' }));
+    expect(await scanned('0100000000000000')).toMatchObject({ kind: 'done' });
+    await settle();
+    expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('1');
+    expect(q('stock-count-1')).toBeNull();
+  });
+
+  it('asks again what a line would change once its product is scanned again, when it could not be read', async () => {
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    await settle();
+    type('stock-count-0-counted', '4');
+    await settle();
+    // Asked again by a scan, never by each key typed on the line.
+    expect(facade.countContexts).toHaveBeenCalledTimes(1);
+    expect(q('stock-count-0-effect-expected')).toBeNull();
+
+    const context = {
+      productId: 'p1',
+      places: [{ locationId: 'l1', lotCode: null, quantity: '10.000' }],
+      homeLocationIds: ['l1'],
+    };
+    facade.countContexts.mockResolvedValue([context]);
+    await scanned('3017620422003');
+    await settle();
+    expect(facade.countContexts).toHaveBeenCalledTimes(2);
+    expect(q('stock-count-0-effect-expected')).not.toBeNull();
+  });
+
+  it('asks again what a line would change when the stock changes, though it could not be read before', async () => {
+    scans.named.mockResolvedValue(scanOf('p1'));
+    await scanned('3017620422003');
+    await settle();
+    facade.countContexts.mockClear();
+    await announceSaved('stock', 'm1');
+    expect(facade.countContexts).toHaveBeenCalledWith('c1', ['p1']);
   });
 
   it('leaves a scan to the card for somebody who may not count, or a code no product answers to', async () => {
