@@ -60,7 +60,11 @@ import {
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
-/** What a change may move in a report: the documents, the stock, the expenses and who may read what. */
+/**
+ * What a change may move in a report: the documents, the stock, the expenses, the families, units, taxes and places its
+ * rows are named by, the establishments it is narrowed to, and who may read what. `ReportKindsTest` holds the list to the
+ * records the reports read.
+ */
 export const REPORT_KINDS = [
   'invoice',
   'payment',
@@ -70,6 +74,12 @@ export const REPORT_KINDS = [
   'customer',
   'expense',
   'vendor',
+  'product_category',
+  'expense_category',
+  'unit',
+  'tax_component',
+  'stock_location',
+  'establishment',
   'module',
   'role',
 ] as const;
@@ -364,6 +374,7 @@ export class ReportPage implements OnInit {
     const query = this.query();
     await Promise.all([
       this.facade.loadCatalogue(companyId),
+      this.establishmentsFacade.loadEstablishments(companyId),
       query === null ? Promise.resolve() : this.facade.loadReport(companyId, this.key(), query),
     ]);
   }

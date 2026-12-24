@@ -125,6 +125,7 @@ describe('ReportPage', () => {
   const catalogue = signal<readonly ReportEntry[] | null>(null);
   const report = signal<ReportState>({ status: 'loading' });
   const establishments = signal<readonly EstablishmentRow[]>([]);
+  const loadEstablishments = vi.fn(async () => undefined);
   const catalogueFailed = signal<ReadFailure | null>(null);
   const facade = {
     catalogue: catalogue.asReadonly(),
@@ -158,7 +159,7 @@ describe('ReportPage', () => {
         { provide: ReportsFacade, useValue: facade },
         {
           provide: EstablishmentsFacade,
-          useValue: { establishments: establishments.asReadonly(), loadEstablishments: vi.fn() },
+          useValue: { establishments: establishments.asReadonly(), loadEstablishments },
         },
         { provide: LiveChanges, useValue: live },
         { provide: MatDialog, useValue: dialog },
@@ -559,9 +560,13 @@ describe('ReportPage', () => {
     );
     // The catalogue beside it is filtered by the reader's role: their membership changed moves it too.
     expect(kinds).toEqual(expect.arrayContaining([...SESSION_KINDS]));
+    // The establishments it can be narrowed to are offered beside it.
+    expect(kinds).toContain('establishment');
     const before = facade.loadReport.mock.calls.length;
+    const offered = loadEstablishments.mock.calls.length;
     await reload();
     expect(facade.loadReport.mock.calls.length).toBe(before + 1);
+    expect(loadEstablishments.mock.calls.length).toBe(offered + 1);
   });
 
   it('hands the file over under the period on screen', async () => {
