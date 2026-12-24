@@ -40,6 +40,7 @@ final readonly class StockLocationRemovals implements RemovalEffects, RemovalRes
     public function removing(Uuid $companyId, Uuid $removalId, array $ids): void
     {
         foreach ($this->order->without($companyId, $ids) as [$homeId, $rank]) {
+            $this->changes->rewriting($companyId, self::HOME, self::RANK, $homeId, (string) $rank);
             $this->changes->set($companyId, $removalId, self::HOME, self::RANK, [$homeId], (string) $rank);
         }
     }

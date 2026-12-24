@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Infrastructure\Records;
 
+use App\Records\Application\Merge\MergeChanges;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
@@ -20,7 +21,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ProductHomeOrder
 {
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private MergeChanges $changes)
     {
     }
 
@@ -118,6 +119,8 @@ final readonly class ProductHomeOrder
     private function number(Uuid $companyId, array $homes): void
     {
         foreach (self::ranks($homes) as [$id, $position]) {
+            // A rank given again is nobody's change: a merge that brought the place still takes it back as it moved it.
+            $this->changes->rewriting($companyId, 'product_home_location', 'position', $id, (string) $position);
             $this->connection->executeStatement(
                 'UPDATE product_home_location SET position = :position WHERE id = :id AND company_id = :company',
                 ['position' => $position, 'id' => $id->toRfc4122(), 'company' => $companyId->toRfc4122()],

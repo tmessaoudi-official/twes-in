@@ -390,6 +390,27 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame($before, $this->state());
     }
 
+    /** Two vendors of one product merged into a third, one after the other: the first undone, the product is still bought from the one kept. */
+    public function testUndoingTheFirstOfTwoMergesLeavesTheProductBoughtFromTheVendorKept(): void
+    {
+        $this->signedIn();
+        [$kept, $first, $second] = [$this->vendorId('F-001'), $this->vendorId('F-002'), $this->vendorId('F-003')];
+        $this->supplies('BOU-8', $first);
+        $this->supplies('BOU-8', $second);
+        $before = $this->state();
+        $merges = [$this->stringAt($this->merged($kept, [$first]), 'id'), $this->stringAt($this->merged($kept, [$second]), 'id')];
+
+        $this->postJson($this->path("record-removals/{$merges[0]}/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertEqualsCanonicalizing([[$this->products['BOU-8'], $kept], [$this->products['BOU-8'], $first]], $this->supplied());
+
+        $this->postJson($this->path("record-removals/{$merges[1]}/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame($before, $this->state());
+    }
+
     /** @return iterable<string, array{bool, bool}> */
     public static function crossingMerges(): iterable
     {

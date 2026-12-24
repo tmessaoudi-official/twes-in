@@ -43,7 +43,8 @@ interface CopiedRows
 
     /**
      * The rows other merges, still to be undone, dropped through the reference as twins of rows this one's undo is about
-     * to take back: a product's vendor dropped beside the one the product kept had, once that one is another vendor again.
+     * to take back: a product's vendor dropped beside the one the product kept had, once that one is another vendor
+     * again, or once it goes back to another product merged into the same one.
      *
      * @return list<PartedTwin>
      */

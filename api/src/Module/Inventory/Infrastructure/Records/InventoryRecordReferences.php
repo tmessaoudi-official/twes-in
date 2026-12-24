@@ -43,7 +43,7 @@ final readonly class InventoryRecordReferences implements DeclaresRecordReferenc
                 ->importedBy('import_run_id')
                 ->transactingAt('at', 'source_type', [StockMovement::SOURCE_MERGE]),
             RecordReference::uses('stock_lot', 'product_id', 'product', RecordMerge::Stays, 'A lot is a batch of one product.'),
-            RecordReference::owned('product_home_location', 'product_id', 'product', RecordMerge::MovesOrDrops, 'Where a product is kept is its own; merged, the product kept is kept there too, once.')->droppingTwinsBy('location_id'),
+            RecordReference::owned('product_home_location', 'product_id', 'product', RecordMerge::MovesOrDrops, 'Where a product is kept is its own; merged, the product kept is kept there too, once.')->droppingTwinsBy('location_id')->rankedBy('position'),
             RecordReference::owned('product_reorder_point', 'product_id', 'product', RecordMerge::MovesOrDrops, 'A product\'s reorder points are its own; merged, the product kept keeps its own where it has one.')->droppingTwinsBy('establishment_id'),
         ];
     }

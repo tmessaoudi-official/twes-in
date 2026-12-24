@@ -62,6 +62,8 @@ final readonly class RecordReference
         public array $movesAlsoWhereValues = [],
         /** Of a table whose records are merged as aliases, whether only the aliases' rows are read, or all but theirs; null for every row. */
         public ?bool $aliases = null,
+        /** The column saying where the row stands among those of its record, which belongs to that record's order; null for none. */
+        public ?string $rankColumn = null,
     ) {
         foreach ([$table, $column, $subject ?? 'any', $movesWhereColumn ?? 'none', $whereColumn ?? 'none', $transactingAt ?? 'none', $parentTable ?? 'none', $parentKey ?? 'none', $notTradingColumn ?? 'none', $belowTable ?? 'none', $belowColumn ?? 'none', $importRunColumn ?? 'none', $movesAlsoWhereColumn ?? 'none', ...$twinColumns] as $name) {
             if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
@@ -227,6 +229,19 @@ final readonly class RecordReference
     public function leavingAliasesOut(): self
     {
         return clone($this, ['aliases' => false]);
+    }
+
+    /**
+     * The rows stand in an order of their own under the record, by this column: one put back beside others takes the
+     * rank of the one it stands in for. Said last, once what makes a twin is.
+     */
+    public function rankedBy(string $column): self
+    {
+        if ([] === $this->twinColumns || 1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $column)) {
+            throw new \InvalidArgumentException(\sprintf('%s.%s: only rows a merge drops as twins say, by a column, how they are ranked.', $this->table, $this->column));
+        }
+
+        return clone($this, ['rankColumn' => $column]);
     }
 
     /** The same reference on the records merged away alone, whose link a delete empties without a word, put back with it. */

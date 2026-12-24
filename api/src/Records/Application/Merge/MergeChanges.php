@@ -27,6 +27,12 @@ interface MergeChanges
     public function set(Uuid $companyId, Uuid $mergeId, string $table, string $column, array $rowIds, string $value): void;
 
     /**
+     * Before the application itself gives a row's column another value, as a rank closed up once the row before it has
+     * gone: the merges that noted the value it holds read the new one, since nobody changed it.
+     */
+    public function rewriting(Uuid $companyId, string $table, string $column, Uuid $rowId, string $value): void;
+
+    /**
      * What was noted under the removal for that table and column: each row's value before, as text, and the value set.
      *
      * @return array<string, array{from: ?string, to: string}> by row id

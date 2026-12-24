@@ -168,6 +168,54 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame([['table' => 'price_list_item', 'count' => 1], ['table' => 'product_reorder_point', 'count' => 1]], array_column($said, 'params'));
     }
 
+    /**
+     * Two products merged into the same one, one after the other, each bringing a value of the same kind: whichever merge
+     * is undone first, the product kept has what the other brought, and undoing both leaves the three as they were.
+     */
+    #[DataProvider('eachOfTwoMerges')]
+    public function testUndoingOneOfTwoMergesLeavesTheProductKeptWhatTheOtherBrought(int $undoneFirst): void
+    {
+        $this->signedIn();
+        $kept = $this->products['VIS-6'];
+        $merged = [$this->products['VIS-6B'], $this->products['VIS-6C']];
+        $this->keptAt($merged[0], ['R2']);
+        // Its own first place, which comes after the kept product's there, written last though that one is.
+        $this->keptAt($merged[1], ['R2', 'R3']);
+        $this->keptAt($kept, ['R1']);
+        $connection = $this->em()->getConnection();
+        $at = ['company_id' => $this->companyId(), 'created_at' => '2026-10-20 08:00:00', 'updated_at' => '2026-10-20 08:00:00'];
+        $list = Uuid::v7()->toRfc4122();
+        $connection->insert('price_list', ['id' => $list, 'name' => 'Pros', 'is_active' => 'true', ...$at]);
+        $establishment = $connection->fetchOne('SELECT id::text FROM establishment WHERE company_id = ?', [$this->companyId()]);
+        foreach ($merged as $index => $product) {
+            $this->supplies($product);
+            $connection->insert('product_reorder_point', ['id' => Uuid::v7()->toRfc4122(), 'product_id' => $product, 'establishment_id' => $establishment, 'quantity' => 4 + $index, ...$at]);
+            $connection->insert('price_list_item', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'price_list_id' => $list, 'product_id' => $product, 'min_quantity' => 1, 'unit_price_net' => 10 + $index]);
+            $connection->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'product', 'level_id' => $this->companyId().'/'.$product, 'key' => 'article.stock_tracking', 'value' => 0 === $index ? 'true' : 'false', 'updated_at' => '2026-10-20 08:00:00']);
+        }
+        $before = array_map($this->ownOf(...), [$kept, ...$merged]);
+        $merges = array_map(fn (string $product): array => $this->merged($kept, [$product]), $merged);
+
+        $this->undone($merges[$undoneFirst]);
+
+        $brought = $before[2 - $undoneFirst];
+        self::assertSame([...$brought, 'places' => []], [...$this->ownOf($kept), 'places' => []], 'what the merge still standing brought');
+        self::assertSame(['R1' => true, ...array_fill_keys(0 === $undoneFirst ? ['R2', 'R3'] : ['R2'], false)], $this->placesOf($kept));
+        self::assertSame($before[1 + $undoneFirst], $this->ownOf($merged[$undoneFirst]));
+
+        $this->undone($merges[1 - $undoneFirst]);
+
+        self::assertSame($before, array_map($this->ownOf(...), [$kept, ...$merged]));
+        self::assertSame([], $this->effects('records.merge_values_kept'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function eachOfTwoMerges(): iterable
+    {
+        yield 'the first undone first' => [0];
+        yield 'the second undone first' => [1];
+    }
+
     /** A draft deleted after the merge comes back selling the product its line named before, once the merge is undone. */
     #[DataProvider('draftsOfAProduct')]
     public function testADraftDeletedAfterTheMergeComesBackNamingItsOwnProductOnceTheMergeIsUndone(string $subject): void
@@ -309,6 +357,51 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(['R1' => true], $this->placesOf($kept));
         self::assertSame(['R2' => true, 'R3' => false], $this->placesOf($merged));
         self::assertSame(['R4' => true, 'R1' => false, 'R2' => false], $this->placesOf($other));
+    }
+
+    /**
+     * A rank the application gives again, once another merge's places went back or a place was deleted or put back, is
+     * nobody's change: the merge's undo gives each place back to its own product and says nothing was kept.
+     */
+    #[DataProvider('ranksGivenAgain')]
+    public function testAPlaceWhoseRankTheApplicationGaveAgainGoesBackWithTheMerge(string $since): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        $this->keptAt($kept, ['R1']);
+        $this->keptAt($merged, ['R2']);
+        $this->keptAt($other, ['R3', 'R4']);
+        $first = $this->merged($kept, [$merged]);
+        $second = $this->merged($kept, [$other]);
+        self::assertSame(['R1', 'R2', 'R3', 'R4'], array_keys($this->placesOf($kept)));
+
+        if ('a merge undone' === $since) {
+            $this->undone($first);
+        } else {
+            $place = $this->em()->getConnection()->fetchOne("SELECT id::text FROM stock_location WHERE company_id = ? AND code = 'R1'", [$this->companyId()]);
+            $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$place]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            if ('a place put back' === $since) {
+                $this->undone($this->json());
+            }
+        }
+        $this->undone($second);
+
+        self::assertSame([], $this->effects('records.merge_values_kept'));
+        self::assertSame(['R3' => true, 'R4' => false], $this->placesOf($other));
+        self::assertSame(match ($since) {
+            'a merge undone' => ['R1' => true],
+            'a place deleted' => ['R2' => true],
+            default => ['R1' => true, 'R2' => false],
+        }, $this->placesOf($kept));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function ranksGivenAgain(): iterable
+    {
+        foreach (['a merge undone', 'a place deleted', 'a place put back'] as $since) {
+            yield $since => [$since];
+        }
     }
 
     /** Where the product kept has no usual place, the first merged away product's main one is its main one. */
@@ -1448,6 +1541,24 @@ final class ProductMergeTest extends ApiTestCase
         }
 
         return $places;
+    }
+
+    /**
+     * What belongs to a product alone, as stored.
+     *
+     * @return array{points: list<array<string, mixed>>, vendors: list<array<string, mixed>>, prices: list<array<string, mixed>>, settings: list<array<string, mixed>>, places: list<array<string, mixed>>}
+     */
+    private function ownOf(string $product): array
+    {
+        $connection = $this->em()->getConnection();
+
+        return [
+            'points' => $connection->fetchAllAssociative('SELECT id::text, quantity::text FROM product_reorder_point WHERE product_id = ? ORDER BY id', [$product]),
+            'vendors' => $connection->fetchAllAssociative('SELECT id::text, vendor_id::text FROM product_vendor WHERE product_id = ? ORDER BY id', [$product]),
+            'prices' => $connection->fetchAllAssociative('SELECT id::text, unit_price_net::text FROM price_list_item WHERE product_id = ? ORDER BY id', [$product]),
+            'settings' => $connection->fetchAllAssociative("SELECT id::text, key, value::text FROM setting WHERE level = 'product' AND level_id = ? ORDER BY id", [$this->companyId().'/'.$product]),
+            'places' => $connection->fetchAllAssociative('SELECT id::text, location_id::text, position FROM product_home_location WHERE product_id = ? ORDER BY position', [$product]),
+        ];
     }
 
     private function aPhoto(string $product): string

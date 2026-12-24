@@ -407,6 +407,15 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         );
     }
 
+    public function rewriting(Uuid $companyId, string $table, string $column, Uuid $rowId, string $value): void
+    {
+        // What a delete noted says what that delete did, not what stands now.
+        $this->connection->executeStatement(
+            \sprintf('UPDATE record_merge_move m SET to_value = CASE WHEN m.column_name = :column THEN :value ELSE m.to_value END, snapshot = CASE WHEN m.snapshot->>:column = t.%1$s::text THEN jsonb_set(m.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(:value AS %2$s))) ELSE m.snapshot END FROM %3$s t, record_removal o WHERE t.id = :row AND t.company_id = :company AND m.company_id = :company AND m.table_name = :table AND m.row_id = t.id AND o.id = m.removal_id AND o.company_id = m.company_id AND o.kind = :merge AND ((m.column_name = :column AND m.to_value = t.%1$s::text) OR m.snapshot->>:column = t.%1$s::text)', $this->name($column), $this->columnType($table, $column), $this->name($table)),
+            ['company' => $companyId->toRfc4122(), 'table' => $table, 'column' => $column, 'row' => $rowId->toRfc4122(), 'value' => $value, 'merge' => RemovalKind::Merge->value],
+        );
+    }
+
     public function noted(Uuid $companyId, Uuid $removalId, string $table, string $column): array
     {
         $noted = [];
@@ -655,26 +664,27 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
 
     public function parting(Uuid $companyId, Uuid $undoneId, RecordReference $reference): array
     {
-        if (RecordLink::CompanyPath === $reference->link) {
-            // Its rows are one record's settings, whose twin columns name no record a merge moves.
-            return [];
-        }
-        // The other merge is held, so that its own undo running meanwhile is waited for.
+        // The undo takes a row back to its own record, or gives its other one back to it: either parts it from its twins.
+        $parted = [$reference->column, ...$reference->twinColumns];
+        $kept = RecordLink::CompanyPath === $reference->link ? "r.company_id::text || '/' || o.kept_id::text" : 'o.kept_id::text';
+        $rank = null === $reference->rankColumn ? 'CAST(NULL AS text)' : \sprintf('k.%s::text', $this->name($reference->rankColumn));
+        // The other merge is held, so that its own undo running meanwhile is waited for; the first made, first put back.
         $rows = $this->connection->fetchAllAssociative(
-            \sprintf('SELECT r.id::text AS copy, o.id::text AS merge, o.kept_id::text AS kept FROM record_removal_row r JOIN record_removal o ON o.id = r.removal_id AND o.company_id = r.company_id WHERE r.company_id = :company AND r.removal_id <> :undone AND r.table_name = :table AND r.step = %1$d AND r.cleared_column IS NULL AND o.subject = :subject AND o.kind = :merge AND o.state = :pending AND EXISTS (SELECT 1 FROM record_merge_move m JOIN %2$s k ON k.id = m.row_id AND k.company_id = m.company_id WHERE m.removal_id = :undone AND m.company_id = :company AND m.table_name = :table AND m.column_name = ANY(CAST(:twins AS text[])) AND to_jsonb(k)->>m.column_name = m.to_value AND k.%3$s = o.kept_id AND %4$s) ORDER BY r.id FOR SHARE OF o', self::OWNED_STEP, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)')),
-            ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'table' => $reference->table, 'subject' => (string) $reference->subject, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value, 'twins' => self::texts($reference->twinColumns)],
+            \sprintf('SELECT r.id::text AS copy, o.id::text AS merge, o.kept_id::text AS kept, twin.rank FROM record_removal_row r JOIN record_removal o ON o.id = r.removal_id AND o.company_id = r.company_id CROSS JOIN LATERAL (SELECT %5$s AS rank FROM record_merge_move m JOIN %2$s k ON k.id = m.row_id AND k.company_id = m.company_id WHERE m.removal_id = :undone AND m.company_id = :company AND m.table_name = :table AND m.column_name = ANY(CAST(:parted AS text[])) AND to_jsonb(k)->>m.column_name = m.to_value AND k.%3$s::text = %6$s AND %4$s LIMIT 1) AS twin WHERE r.company_id = :company AND r.removal_id <> :undone AND r.table_name = :table AND r.step = %1$d AND r.cleared_column IS NULL AND o.subject = :subject AND o.kind = :merge AND o.state = :pending ORDER BY o.removed_at, o.id, r.id FOR SHARE OF o', self::OWNED_STEP, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)'), $rank, $kept),
+            ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'table' => $reference->table, 'subject' => (string) $reference->subject, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value, 'parted' => self::texts($parted)],
         );
 
-        return array_map(static fn (array $row): PartedTwin => new PartedTwin($reference, Uuid::fromString(self::text($row['copy'])), Uuid::fromString(self::text($row['merge'])), Uuid::fromString(self::text($row['kept']))), $rows);
+        return array_map(static fn (array $row): PartedTwin => new PartedTwin($reference, Uuid::fromString(self::text($row['copy'])), Uuid::fromString(self::text($row['merge'])), Uuid::fromString(self::text($row['kept'])), null === $row['rank'] ? null : self::text($row['rank'])), $rows);
     }
 
     public function standApart(Uuid $companyId, PartedTwin $parted): void
     {
         $reference = $parted->reference;
-        $parameters = ['company' => $companyId->toRfc4122(), 'copy' => $parted->copyId->toRfc4122(), 'column' => $reference->column, 'kept' => $parted->keptId->toRfc4122()];
+        $kept = $this->value($reference, $companyId, $parted->keptId);
+        $parameters = ['company' => $companyId->toRfc4122(), 'copy' => $parted->copyId->toRfc4122(), 'column' => $reference->column, 'kept' => $kept];
         $snapshot = 'jsonb_set(r.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(:kept AS text)))';
         $row = $this->connection->fetchAssociative(
-            \sprintf('SELECT r.snapshot->>:column AS from_value, (%1$s)::text AS stands FROM record_removal_row r WHERE r.id = :copy AND r.company_id = :company AND NOT EXISTS (SELECT 1 FROM %2$s k WHERE k.company_id = :company AND k.%3$s = CAST(:kept AS uuid) AND %4$s)', $this->isVersioned($reference->table) ? self::copyAsAnotherVersion($snapshot) : $snapshot, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)')),
+            \sprintf('SELECT r.snapshot->>\'id\' AS id, r.snapshot->>:column AS from_value, (%1$s)::text AS stands FROM record_removal_row r WHERE r.id = :copy AND r.company_id = :company AND NOT EXISTS (SELECT 1 FROM %2$s k WHERE k.company_id = :company AND k.%3$s::text = :kept AND %4$s)', $this->isVersioned($reference->table) ? self::copyAsAnotherVersion($snapshot) : $snapshot, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)')),
             $parameters,
         );
         if (false === $row) {
@@ -684,9 +694,15 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         $this->write($reference->table, $stands);
         $this->connection->executeStatement(
             "INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, :column, CAST(CAST(:stands AS jsonb)->>'id' AS uuid), :from, :kept, CAST(:stands AS jsonb)",
-            ['merge' => $parted->mergeId->toRfc4122(), 'company' => $companyId->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column, 'stands' => $stands, 'from' => $row['from_value'], 'kept' => $parted->keptId->toRfc4122()],
+            ['merge' => $parted->mergeId->toRfc4122(), 'company' => $companyId->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column, 'stands' => $stands, 'from' => $row['from_value'], 'kept' => $kept],
         );
         $this->connection->executeStatement('DELETE FROM record_removal_row WHERE id = :copy AND company_id = :company', ['copy' => $parted->copyId->toRfc4122(), 'company' => $companyId->toRfc4122()]);
+        if (null !== $parted->rank && null !== $reference->rankColumn) {
+            // It stands where its twin did; its own rank, noted, goes back with it.
+            $id = Uuid::fromString(self::text($row['id']));
+            $this->rewriting($companyId, $reference->table, $reference->rankColumn, $id, $parted->rank);
+            $this->set($companyId, $parted->mergeId, $reference->table, $reference->rankColumn, [$id], $parted->rank);
+        }
     }
 
     /** Whether a row, given as jsonb, says of its other record what the copy `r` does. */

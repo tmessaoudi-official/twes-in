@@ -324,6 +324,28 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame([], $this->effects('records.merge_values_kept'), 'nothing of the first merge was changed');
     }
 
+    /** Two customers merged into the same one, each with a limit: the first undone, the customer kept has the second's. */
+    public function testUndoingTheFirstOfTwoMergesLeavesTheCustomerKeptTheValueOfTheSecond(): void
+    {
+        $this->signedIn();
+        [$kept, $first, $second] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $this->aSetting($first, 'credit.limit', '900');
+        $this->aSetting($second, 'credit.limit', '700');
+        $merges = [$this->stringAt($this->merged($kept, [$first]), 'id'), $this->stringAt($this->merged($kept, [$second]), 'id')];
+
+        $settings = [];
+        foreach ($merges as $merge) {
+            $this->postJson($this->path("record-removals/$merge/restore"), null);
+            self::assertResponseIsSuccessful();
+            $settings[] = array_map($this->settingsOf(...), [$kept, $first, $second]);
+        }
+
+        self::assertSame([
+            [[['credit.limit', '700']], [['credit.limit', '900']], []],
+            [[], [['credit.limit', '900']], [['credit.limit', '700']]],
+        ], $settings);
+    }
+
     /** Once the customer kept was invoiced since, the merge is part of what happened: it is no longer undone. */
     #[DataProvider('proofOrNone')]
     public function testTheMergeIsNotUndoneOnceTheCustomerKeptWasInvoicedSince(bool $proved): void
