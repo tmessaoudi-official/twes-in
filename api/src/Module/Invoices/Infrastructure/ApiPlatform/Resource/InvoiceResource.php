@@ -516,6 +516,7 @@ final class InvoiceResource
                 'takesGoodsBack' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Whether the line\'s goods can come back to stock: on a credit note that takes goods back, a line of goods, never a service\'s nor a deposit\'s.'],
                 'section' => ['type' => ['string', 'null'], 'maxLength' => InvoiceLineDetails::SECTION_MAX, 'description' => 'The title of the section this line opens, which runs to the next titled line; null for a line opening none. Trimmed; blank is none. Printed, never sent in Factur-X. On a deposit given back, the titles sent are matched to its lines one for one only when every one of its lines is sent back; otherwise the titles the document already holds stay, and a deposit given back for the first time opens the first title sent.'],
                 'creditedLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'On a credit note\'s line: the line of the invoice it gives back, which a new credit note names on each line it copies. A line naming one discounted by an amount gives back its share of that discount by quantity, all that is left once the line is credited in full, whatever discount it is sent with. Null on any other line.'],
+                'givesDiscountBack' => ['type' => 'boolean', 'readOnly' => true, 'description' => 'Whether the line\'s discount is its share of the one of `creditedLineId`, worked out whatever is sent: on a credit note, a line naming one discounted by an amount. False where the discount is what the line says.'],
                 'leftWithLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'On an invoice\'s line: the line of an earlier invoice, credited without its goods coming back, that this one bills again. A draft in place of that invoice names it; a revision may keep or drop it, never add it, nor keep it for another product or unit. Null on any other line.'],
                 'alreadyOut' => ['type' => 'boolean', 'description' => 'Whether the goods of a line naming where they left are taken as already out: issuing the invoice then takes nothing of them out of stock, up to what is still out. Refused on a line naming none.'],
                 'alreadyOutQuantity' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'On a draft read by itself, how much of the goods of a line naming where they left is still out, which it may count as such; once issued, how much of the line was. Null on any other line, and in the list.'],
@@ -749,6 +750,7 @@ final class InvoiceResource
         $resource->purchaseAttestationDate = $header->purchaseAttestation?->date->format('Y-m-d');
         $resource->vatOnDebits = $invoice->getVatOnDebits();
         $resource->documentTaxComponentIds = array_map(static fn (InvoiceTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $invoice->getDocumentTaxes());
+        $discountsGivenBack = $invoice->discountsGivenBack();
         $resource->lines = array_map(static fn (InvoiceLine $line, array $fixed): array => [
             'id' => $line->getId()->toRfc4122(),
             'productId' => $line->getProduct()?->getId()->toRfc4122(),
@@ -770,6 +772,7 @@ final class InvoiceResource
             'deductsInvoiceId' => $line->getDeduction()?->deposit->getId()->toRfc4122(),
             'section' => $line->getSection(),
             'creditedLineId' => $line->getCreditedLineId()?->toRfc4122(),
+            'givesDiscountBack' => isset($discountsGivenBack[$line->getCreditedLineId()?->toRfc4122() ?? '']),
             'leftWithLineId' => $line->getLeftWithLineId()?->toRfc4122(),
             'alreadyOut' => $line->isAlreadyOut(),
             'alreadyOutQuantity' => $alreadyOut[$line->getId()->toRfc4122()]['quantity'] ?? null,

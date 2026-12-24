@@ -164,6 +164,8 @@ export interface InvoiceLine {
    * back in shares by quantity, worked out by the API whatever is sent. Null on any other line.
    */
   creditedLineId: string | null;
+  /** Whether its discount is such a share, so nobody types it; false on a line sold at a rate. Read only. */
+  givesDiscountBack: boolean;
   /**
    * The line of an earlier invoice, credited without its goods coming back, that this one bills again; null for any
    * other line. A revision may keep or drop it, never add it, nor keep it for another product or unit.
@@ -189,6 +191,7 @@ export type InvoiceLineInput = Omit<
   | 'productName'
   | 'productTracking'
   | 'takesGoodsBack'
+  | 'givesDiscountBack'
   | 'sourceLeft'
   | 'alreadyOutQuantity'
   | 'leftWithInvoice'

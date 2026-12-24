@@ -612,6 +612,7 @@ function toQuote(raw: QuoteQuoteRead | QuoteJsonldQuoteRead): QuoteRow {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      givesDiscountBack: false,
       leftWithLineId: null,
       alreadyOut: false,
       alreadyOutQuantity: null,

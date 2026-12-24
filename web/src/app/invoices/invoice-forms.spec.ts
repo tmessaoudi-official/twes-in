@@ -661,6 +661,7 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            givesDiscountBack: false,
             leftWithLineId: null,
             alreadyOut: false,
             alreadyOutQuantity: null,
@@ -702,6 +703,7 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: null,
         creditedLineId,
+        givesDiscountBack: creditedLineId !== null,
         leftWithLineId: null,
         alreadyOut: false,
         alreadyOutQuantity: null,
@@ -821,6 +823,13 @@ describe('invoice forms', () => {
         ).toBe(0);
       });
 
+      it('reads a credited line’s own discount per unit, as it is typed, where the invoice line was sold at a rate', () => {
+        const typed = { ...stored('4.000', '6.000', 'l1'), givesDiscountBack: false };
+        const line = linesArray([typed], perUnit, null).at(0);
+        expect(line.controls.discountKind.value).toBe('unit_amount');
+        expect(line.controls.discountUnitAmount.value).toBe('1.500');
+      });
+
       it('reads it for the whole line where the company types for the whole line', () => {
         const lines = linesArray([stored('4.000', '6.000')], options, null);
         expect(lines.at(0).controls.discountKind.value).toBe('amount');
@@ -848,6 +857,7 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: 'Démontage',
         creditedLineId: null,
+        givesDiscountBack: false,
         leftWithLineId: null,
         alreadyOut: false,
         alreadyOutQuantity: null,
@@ -885,6 +895,7 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: null,
         creditedLineId: 'l1',
+        givesDiscountBack: true,
         leftWithLineId: null,
         alreadyOut: false,
         alreadyOutQuantity: null,
@@ -922,6 +933,7 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: null,
         creditedLineId: null,
+        givesDiscountBack: false,
         leftWithLineId: 'l1',
         alreadyOut: true,
         alreadyOutQuantity: '3.000',
@@ -1096,6 +1108,7 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            givesDiscountBack: false,
             leftWithLineId: null,
             alreadyOut: false,
             alreadyOutQuantity: null,
@@ -1139,6 +1152,7 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            givesDiscountBack: false,
             leftWithLineId: null,
             alreadyOut: false,
             alreadyOutQuantity: null,

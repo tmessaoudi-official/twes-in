@@ -506,6 +506,7 @@ describe('InvoiceActions', () => {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      givesDiscountBack: false,
       leftWithLineId: null,
       alreadyOut: false,
       alreadyOutQuantity: null,

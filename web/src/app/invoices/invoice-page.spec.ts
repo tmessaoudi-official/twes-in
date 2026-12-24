@@ -249,6 +249,7 @@ const draft: InvoiceRow = {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      givesDiscountBack: false,
       leftWithLineId: null,
       alreadyOut: false,
       alreadyOutQuantity: null,
@@ -1208,7 +1209,12 @@ describe('InvoicePage', () => {
     expect(text('invoice-lines-issued')).toContain('invoices.lines.already_out_whole');
   });
 
-  const creditedLine = { ...draft.lines[0], discountAmount: '50.000', creditedLineId: 'l0' };
+  const creditedLine = {
+    ...draft.lines[0]!,
+    discountAmount: '50.000',
+    creditedLineId: 'l0',
+    givesDiscountBack: true,
+  };
 
   it('shows the share a credit line gives back of its invoice line’s discount, which nobody types', async () => {
     invoice.set({ ...draft, type: 'credit_note', correctsInvoiceId: 'i0', lines: [creditedLine] });
@@ -1226,12 +1232,33 @@ describe('InvoicePage', () => {
       ...draft,
       type: 'credit_note',
       correctsInvoiceId: 'i0',
-      lines: [{ ...creditedLine, creditedLineId: null }],
+      lines: [{ ...creditedLine, creditedLineId: null, givesDiscountBack: false }],
     });
     await open('i1');
     await settle();
     expect((q('line-0-discount') as HTMLInputElement).readOnly).toBe(false);
     expect(q('line-0-discount-share')).toBeNull();
+  });
+
+  // Only a discount given as an amount comes back in shares: one sold at a rate was emptied and locked by the switch,
+  // and credited at its full price.
+  it('lets the discount of a credited line sold at a rate be typed as an amount, and back', async () => {
+    const atRate = { ...creditedLine, discountRate: '10.000', discountAmount: null };
+    invoice.set({
+      ...draft,
+      type: 'credit_note',
+      correctsInvoiceId: 'i0',
+      lines: [{ ...atRate, givesDiscountBack: false }],
+    });
+    await open('i1');
+    await settle();
+
+    q('line-0-discount-kind')!.click();
+    await settle();
+
+    expect((q('line-0-discount') as HTMLInputElement).readOnly).toBe(false);
+    expect(q('line-0-discount-share')).toBeNull();
+    expect((q('line-0-discount-kind') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('says nothing of stock to somebody who may not read it', async () => {

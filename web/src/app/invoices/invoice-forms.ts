@@ -670,6 +670,17 @@ export function leftBefore(line: LineGroup): LeftBefore | null {
     : null;
 }
 
+/** The credit lines whose discount is their share of their invoice line's, as the API answered: it follows that line. */
+const GIVES_DISCOUNT_BACK = new WeakSet<LineGroup>();
+
+/**
+ * Whether a line's discount is worked out by the API, a share of the invoice line it gives back: shown, never typed. The
+ * way it is written does not tell: a line sold at a rate may have its own typed as an amount.
+ */
+export function givesDiscountBack(line: LineGroup): boolean {
+  return GIVES_DISCOUNT_BACK.has(line);
+}
+
 /** The product of each line read as giving no goods back, a service; picked anew, a product is not known either way. */
 const GIVES_NO_GOODS_BACK = new WeakMap<LineGroup, string>();
 
@@ -768,7 +779,7 @@ function storedUnitAmount(line: InvoiceLine | null, options: InvoiceOptions): st
   if (
     options.lineDiscountAmountEntry !== 'per_unit' ||
     line?.discountAmount == null ||
-    line.creditedLineId != null
+    line.givesDiscountBack
   )
     return null;
   const unit = unitAmountOfLine(
@@ -948,6 +959,7 @@ export function lineGroup(
     if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
   if (line !== null) SAVED_NET.set(group, line.net);
+  if (line?.givesDiscountBack === true) GIVES_DISCOUNT_BACK.add(group);
   if (line?.productId != null && !line.takesGoodsBack) {
     GIVES_NO_GOODS_BACK.set(group, line.productId);
   }

@@ -3004,6 +3004,7 @@ final class InvoicesTest extends ApiTestCase
             self::assertResponseIsSuccessful();
             $lines = $this->arrayAt($this->json(), 'lines');
             self::assertSame([[$discount], [$invoiceLine]], [array_column($lines, 'discountAmount'), array_column($lines, 'creditedLineId')], 'the share of the discount, the link kept');
+            self::assertSame([true], array_column($lines, 'givesDiscountBack'), 'a screen is told that nobody types it');
             $this->postJson($this->path($creditId).'/issue', null);
             self::assertResponseStatusCodeSame(Response::HTTP_OK);
             self::assertSame($due, $this->json()['amountDue']);
@@ -3037,6 +3038,31 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => [], 'lines' => [[...$line, 'creditedLineId' => $invoiceLine]]]));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringContainsString('lines[0].creditedLineId', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * Only a discount given as an amount is given back in shares. A line sold at a rate keeps what its credit says, so a
+     * screen is told that its discount is typed, whichever way it is written.
+     */
+    public function testACreditOfALineSoldAtARateSaysItsDiscountIsTyped(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $line = ['description' => 'Vis', 'quantity' => '10', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '100', 'taxComponentIds' => [], 'discountRate' => '10'];
+        $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => [], 'lines' => [$line]]));
+        $id = $this->stringAt($this->json(), 'id');
+        self::assertSame([false], array_column($this->arrayAt($this->json(), 'lines'), 'givesDiscountBack'), 'an invoice gives nothing back');
+        $this->postJson($this->path($id).'/issue', null);
+
+        $this->postJson($this->path($id).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        $creditId = $this->stringAt($this->json(), 'id');
+        $credited = array_column($this->arrayAt($this->json(), 'lines'), 'creditedLineId');
+        self::assertSame([false], array_column($this->arrayAt($this->json(), 'lines'), 'givesDiscountBack'));
+
+        $byAmount = [...$line, 'quantity' => '5', 'discountRate' => null, 'discountAmount' => '40', 'creditedLineId' => $credited[0] ?? null];
+        $this->sendJson('PUT', $this->path($creditId), $this->invoice(['version' => $this->storedVersion('invoice', $creditId), 'documentTaxComponentIds' => [], 'lines' => [$byAmount]]));
+        self::assertResponseIsSuccessful();
+        $lines = $this->arrayAt($this->json(), 'lines');
+        self::assertSame([['40.000'], [false]], [array_column($lines, 'discountAmount'), array_column($lines, 'givesDiscountBack')], 'the amount typed is kept, and stays typed');
     }
 
     /**

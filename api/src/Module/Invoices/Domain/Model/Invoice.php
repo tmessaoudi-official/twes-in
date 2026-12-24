@@ -1130,6 +1130,24 @@ class Invoice implements CompanyOwned
     }
 
     /**
+     * The lines of the invoice it corrects that were discounted by an amount, by id: a line naming one gives its discount
+     * back in shares, worked out and never typed; one naming a line discounted by a rate keeps what it says.
+     *
+     * @return array<string, true>
+     */
+    public function discountsGivenBack(): array
+    {
+        $byAmount = [];
+        foreach (InvoiceType::CreditNote === $this->documentType ? $this->correctsInvoice?->getLines() ?? [] : [] as $line) {
+            if (null !== $line->getDiscountAmount()) {
+                $byAmount[$line->getId()->toRfc4122()] = true;
+            }
+        }
+
+        return $byAmount;
+    }
+
+    /**
      * Its lines of goods it bills and hands over itself, in order: lines naming a product, neither taken from a delivery
      * note, which handed those goods over, nor giving a deposit back; none for a credit note or a deposit.
      *

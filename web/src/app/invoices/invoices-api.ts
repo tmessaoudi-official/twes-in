@@ -796,6 +796,7 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
       deductsInvoiceId: line.deductsInvoiceId ?? null,
       section: line.section ?? null,
       creditedLineId: line.creditedLineId ?? null,
+      givesDiscountBack: line.givesDiscountBack ?? false,
       leftWithLineId: line.leftWithLineId ?? null,
       alreadyOut: line.alreadyOut ?? false,
       alreadyOutQuantity: line.alreadyOutQuantity ?? null,

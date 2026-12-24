@@ -30,6 +30,7 @@ import {
   applyProduct,
   countsAlreadyOut,
   dropRefusedLineTaxes,
+  givesDiscountBack,
   leftBefore,
   mayComeBack,
   type LineControls,
@@ -496,16 +497,7 @@ export class InvoiceLines {
       : 'invoices.lines.discount_in_amount';
   }
 
-  /**
-   * A credit note's line naming the invoice line it gives back, discounted by an amount: its discount is that line's
-   * share, which the API works out from the quantity credited, so it is shown and not typed.
-   */
-  protected givesBackDiscount(line: LineGroup): boolean {
-    this.revision();
-    return (
-      line.controls.creditedLineId.value !== '' && line.controls.discountKind.value === 'amount'
-    );
-  }
+  protected readonly givesDiscountBack = givesDiscountBack;
 
   /**
    * Discounts the line the other way, by a rate or by an amount, typed as the company types it; what was typed the first
