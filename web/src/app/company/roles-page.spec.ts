@@ -12,6 +12,7 @@ import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
@@ -454,6 +455,72 @@ describe('RolesPage', () => {
 
     expect(tickOf('user.read').checked).toBe(true);
     expect(tickOf('stock.read').checked).toBe(false);
+  });
+
+  describe('when the open role is deleted elsewhere', () => {
+    const editBarista = async (): Promise<void> => {
+      await open();
+      q('role-open-barista')!.click();
+      await settle();
+      tickOf('user.read').click();
+      await settle();
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+      facade.load.mockImplementation(async () => roles.set([owner, member]));
+    };
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+
+    it('closes its editor, holds nothing back and says once who deleted it', async () => {
+      await editBarista();
+
+      await announceSaved('role', 'r-barista', { id: 'u2', name: 'Nadia' }, 'role.deleted');
+      await settle();
+
+      expect(q('role-editor')).toBeNull();
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+      expect(said()).toEqual([
+        expect.objectContaining({
+          kind: 'notice',
+          key: 'company.roles.deleted_by',
+          params: { name: 'Nadia' },
+        }),
+      ]);
+    });
+
+    it('says it was deleted when only the list read again tells it', async () => {
+      await editBarista();
+
+      TestBed.inject(LiveChanges).reconnected();
+      await settle();
+
+      expect(q('role-editor')).toBeNull();
+      expect(said()).toEqual([
+        expect.objectContaining({ kind: 'notice', key: 'company.roles.deleted_someone' }),
+      ]);
+    });
+  });
+
+  it('says a role deleted from this page once, though the list read after it no longer holds it', async () => {
+    await open();
+    q('role-open-barista')!.click();
+    await settle();
+    facade.remove.mockImplementation(async () => {
+      roles.set([owner, member]);
+      await settle();
+      return true;
+    });
+
+    q('role-delete-barista')!.click();
+    await settle();
+    await answer('run');
+    await vi.waitFor(() =>
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).not.toHaveLength(0),
+    );
+    await settle();
+
+    expect(q('role-editor')).toBeNull();
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      expect.objectContaining({ key: 'company.roles.deleted' }),
+    ]);
   });
 
   it('after a save refused as made over a version saved since, keeps a permission taken away there taken away', async () => {

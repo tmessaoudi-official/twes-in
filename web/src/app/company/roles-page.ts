@@ -5,10 +5,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, NgModel } from '@angular/forms';
@@ -182,6 +184,7 @@ export class RolesPage implements OnInit {
       const companyId = this.company()?.id;
       if (companyId) await this.facade.load(companyId);
     },
+    deletedSays: { by: 'company.roles.deleted_by', someone: 'company.roles.deleted_someone' },
     saved: () => (this.open() === null ? null : {}),
     version: () => this.open()?.version ?? null,
     parts: [
@@ -237,6 +240,20 @@ export class RolesPage implements OnInit {
 
   constructor() {
     this.unsaved.declare(this.changes);
+    // The open role left the list: deleted elsewhere, or from this page, which says so itself. Nothing typed for it can
+    // be saved any more, so its editor goes rather than stand empty and hold the page back.
+    effect(() => {
+      const id = this.openId();
+      const roles = this.roles();
+      if (id === null || id === RolesPage.NEW || roles.length === 0) return;
+      if (roles.some((row) => row.id === id)) return;
+      untracked(() => {
+        this.shut();
+        // The list read again tells it alone when the deletion was announced while the connection was away.
+        if (this.removing !== id && this.sync.deletionSaid !== id)
+          this.feedback.notice('company.roles.deleted_someone');
+      });
+    });
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
@@ -396,10 +413,15 @@ export class RolesPage implements OnInit {
     );
   }
 
+  /** The role this page is deleting, whose leaving the list is its own doing. */
+  private removing: string | null = null;
+
   private async removeAsked(row: RoleRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    if (await this.facade.remove(companyId, row.id, row.version)) {
+    this.removing = row.id;
+    const removed = await this.facade.remove(companyId, row.id, row.version);
+    if (removed) {
       this.feedback.effect('company.roles.deleted', {}, 'definitif');
       // Another role's editor stays, with what is ticked in it.
       if (this.openId() === row.id) this.shut();
@@ -408,6 +430,7 @@ export class RolesPage implements OnInit {
       await this.facade.load(companyId);
       this.feedback.notice('company.roles.changed_since', { name: row.name });
     }
+    this.removing = null;
   }
 }
 

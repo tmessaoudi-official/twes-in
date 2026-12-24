@@ -109,6 +109,9 @@ export class LiveRecord<V = number | null> extends RecordSync {
    */
   movedOn: (said: FieldError) => Promise<void> = async () => undefined;
 
+  /** The record whose deletion elsewhere was last said here, so a page closing its editor for it says it once. */
+  deletionSaid: string | null = null;
+
   constructor(
     private readonly parts: readonly LivePart[] = [],
     private readonly saved: () => FormValues | null = () => null,
@@ -385,7 +388,10 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     const fromHere = change.own === true;
     if (change.action.endsWith('.deleted')) {
       const says = options.deletedSays ?? { by: 'live.deleted', someone: 'live.deleted_someone' };
-      if (!fromHere) feedback.notice(name ? says.by : says.someone, said);
+      if (!fromHere) {
+        feedback.notice(name ? says.by : says.someone, said);
+        sync.deletionSaid = change.id;
+      }
       return;
     }
     await activity.quietly(options.reload);
