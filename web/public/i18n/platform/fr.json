@@ -30,8 +30,6 @@
       "title": "En attente d’approbation",
       "none": "Aucune entreprise n’attend d’approbation.",
       "owners": "Propriétaires : {{owners}}",
-      "approve": "Approuver",
-      "reject": "Refuser",
       "all": "Voir les {{count}} en attente"
     },
     "companies": {
@@ -92,8 +90,6 @@
     },
     "accounts": {
       "title": "Comptes",
-      "search": "Adresse ou nom",
-      "find": "Rechercher",
       "none": "Aucun compte trouvé.",
       "active": "Actif",
       "inactive": "Désactivé",

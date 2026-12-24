@@ -30,8 +30,6 @@
       "title": "Waiting for approval",
       "none": "No company is waiting for approval.",
       "owners": "Owners: {{owners}}",
-      "approve": "Approve",
-      "reject": "Reject",
       "all": "See all {{count}} waiting"
     },
     "companies": {
@@ -92,8 +90,6 @@
     },
     "accounts": {
       "title": "Accounts",
-      "search": "Address or name",
-      "find": "Search",
       "none": "No account found.",
       "active": "Active",
       "inactive": "Deactivated",
