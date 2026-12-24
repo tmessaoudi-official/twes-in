@@ -369,13 +369,6 @@ export function planFrame(rects: readonly PlanRectangle[], padding: number): Pla
   };
 }
 
-/** The same box as an SVG `viewBox`. */
-export function planViewBox(rects: readonly PlanRectangle[], padding: number): string {
-  const frame = planFrame(rects, padding);
-
-  return [frame.x, frame.y, frame.width, frame.height].join(' ');
-}
-
 /**
  * What part of the floor is being looked at: `scale` 1 is the whole of it, above that the window closes in on the
  * point `cx`,`cy` names. Until 2026-09-22 the plan had none of this — a 24-metre depot sat in a fixed window, so

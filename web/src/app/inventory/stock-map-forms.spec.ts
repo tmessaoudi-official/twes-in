@@ -3,6 +3,8 @@
 import {
   drawingForm,
   drawingValues,
+  newDrawingValues,
+  newRect,
   floorForm,
   floorInput,
   floorValues,
@@ -219,7 +221,7 @@ describe('drawingForm', () => {
 
   /** A new rectangle starts as something a person can see and then drag, not as a rectangle of no size. */
   it('starts a new rectangle with a workable size at the origin', () => {
-    const started = drawingValues(null);
+    const started = newDrawingValues(newRect(), { kind: 'rack', code: 'R2', name: '' });
     expect(started['x']).toBe('0.000');
     expect(Number(started['width'])).toBeGreaterThan(0);
     expect(Number(started['depth'])).toBeGreaterThan(0);
@@ -246,7 +248,7 @@ describe('drawingForm', () => {
       'bin',
     );
 
-    expect(drawingValues(null, { kind: 'zone', code: 'Z4' })).toEqual(
+    expect(newDrawingValues(newRect(), { kind: 'zone', code: 'Z4', name: '' })).toEqual(
       expect.objectContaining({
         origin: 'new',
         newLocationKind: 'zone',

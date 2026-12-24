@@ -581,12 +581,6 @@ export interface StockDrawingRow {
   version: number;
 }
 
-/** Where a rectangle stands, without what it is drawn for. */
-export type StockDrawingRect = Pick<
-  StockDrawingRow,
-  'x' | 'y' | 'width' | 'depth' | 'rotation' | 'height'
->;
-
 /**
  * The structure layer's four tools, which are the four things the building is drawn out of. The order is the
  * approved canvas's own: mur, porte, poteau, quai.

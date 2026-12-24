@@ -823,26 +823,24 @@
                 {{ 'inventory.plan.building' | translate }}
               </h2>
               @for (built of builtShapes(); track built.piece.id) {
-                @if (built.piece.id !== 'pending') {
-                  <button
-                    type="button"
-                    class="flex items-baseline gap-2 rounded-lg border border-outline-variant p-2 text-start"
-                    [class.bg-secondary-container]="built.piece.id === selectedStructureId()"
-                    (click)="pressListed(built.piece)"
-                    [attr.aria-pressed]="built.piece.id === selectedStructureId()"
-                    [attr.data-testid]="'stock-structure-row-' + built.piece.id"
+                <button
+                  type="button"
+                  class="flex items-baseline gap-2 rounded-lg border border-outline-variant p-2 text-start"
+                  [class.bg-secondary-container]="built.piece.id === selectedStructureId()"
+                  (click)="pressListed(built.piece)"
+                  [attr.aria-pressed]="built.piece.id === selectedStructureId()"
+                  [attr.data-testid]="'stock-structure-row-' + built.piece.id"
+                >
+                  <span class="font-medium">
+                    {{ 'inventory.plan.structure_kinds.' + built.piece.kind | translate }}
+                  </span>
+                  <span class="min-w-0 grow text-on-surface-variant"
+                    ><span class="twes-value" dir="auto">{{ built.piece.name }}</span></span
                   >
-                    <span class="font-medium">
-                      {{ 'inventory.plan.structure_kinds.' + built.piece.kind | translate }}
-                    </span>
-                    <span class="min-w-0 grow text-on-surface-variant"
-                      ><span class="twes-value" dir="auto">{{ built.piece.name }}</span></span
-                    >
-                    <span class="tabular-nums text-on-surface-variant">
-                      {{ built.rect.width | measure }} × {{ built.rect.depth | measure }} m
-                    </span>
-                  </button>
-                }
+                  <span class="tabular-nums text-on-surface-variant">
+                    {{ built.rect.width | measure }} × {{ built.rect.depth | measure }} m
+                  </span>
+                </button>
               }
             </div>
           }
@@ -1042,9 +1040,9 @@
                 [style.--plan-aspect]="planAspect()"
               >
                 <!--
-                The gestures live on the rectangles, never on the sheet: pointer events on the whole plan would fight
-                the page's own scrolling on a touch screen. Once someone has come nearer, the board is what they are
-                moving, and it holds the finger for that.
+                A rectangle takes its own press; one on bare floor is the sheet's, which traces, draws the box that
+                chooses, or moves the view. While the whole floor is shown a finger keeps the page's own scrolling, and
+                the sheet holds it only to trace or once someone has come nearer, the board being what they then move.
               -->
                 <svg
                   #surface

@@ -251,29 +251,16 @@ export interface NewPlaceProposal {
   code: string;
 }
 
-export function drawingValues(
-  row: StockDrawingRow | null,
-  proposal: NewPlaceProposal | null = null,
-): FormValues {
-  const place: FormValues =
-    row === null
-      ? {
-          origin: NEW_PLACE,
-          newLocationKind: proposal?.kind ?? 'rack',
-          newLocationCode: proposal?.code ?? '',
-          newLocationName: '',
-        }
-      : {};
-
+/** A saved rectangle's form, as the API answered it; a new one's is `newDrawingValues`. */
+export function drawingValues(row: StockDrawingRow): FormValues {
   return {
-    ...place,
-    locationId: row?.locationId ?? '',
-    x: row?.x ?? metres(0),
-    y: row?.y ?? metres(0),
-    width: row?.width ?? metres(NEW_WIDTH),
-    depth: row?.depth ?? metres(NEW_DEPTH),
-    rotation: row?.rotation ?? 0,
-    height: row?.height ?? metres(NEW_HEIGHT),
+    locationId: row.locationId,
+    x: row.x,
+    y: row.y,
+    width: row.width,
+    depth: row.depth,
+    rotation: row.rotation,
+    height: row.height,
   };
 }
 

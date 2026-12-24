@@ -279,7 +279,7 @@ interface StructureShape {
 /** The board's two modes: Consulter reads and never moves anything, Aménager draws (the brief's § 5.1). */
 type PlanMode = 'read' | 'arrange';
 
-/** The three ways of looking at a floor; only the plan exists yet, the other two say « Bientôt ». */
+/** The three ways of looking at a floor; the plan and the volume are built, the façade says « Bientôt ». */
 const PLAN_VIEWS = ['plan', 'facade', 'volume'] as const;
 
 /** How far one press of a pan arrow or an arrow key moves what is shown: a fifth of it, so the eye keeps its place. */
@@ -302,12 +302,11 @@ interface PlanLayer {
 }
 
 /**
- * The drawn stock map (docs/SPEC.md row 83; § 7, 2026-09-21, the eight decisions): a floor is the canvas, and each
- * zone and rack is a rectangle on it, in metres, snapped to the quarter.
+ * The drawn stock map: a floor is the canvas, and each zone and rack is a rectangle on it, in metres, snapped to the
+ * quarter.
  *
- * Editing is a FORM beside the plan rather than only a drag: a form is reachable by keyboard and on a phone, where
- * decision 8 says the map is read and not drawn, and it is what the approved canvas draws. Dragging a rectangle is
- * an accelerator on top of it, not the way in.
+ * Editing is a FORM beside the plan rather than only a drag, since a form is reachable by keyboard. Dragging a
+ * rectangle is an accelerator on top of it, not the way in. A phone only reads the map: neither is there.
  */
 @Component({
   selector: 'app-stock-map-page',
@@ -858,9 +857,10 @@ export class StockMapPage implements OnInit {
   });
 
   /** What a rectangle's form opens with: the rectangle as the draft has it, and what it is drawn for. */
-  private drawingValuesOf(id: string): FormValues {
+  private drawingValuesOf(id: string): FormValues | null {
     const row = this.drawnRows().find((one) => one.id === id) ?? null;
-    if (!isNewKey(id) || row === null) return drawingValues(row);
+    if (row === null) return null;
+    if (!isNewKey(id)) return drawingValues(row);
     const place: DraftPlace =
       this.draft().newDrawings.find((one) => one.key === id)?.place ?? this.newPlace('rack');
 
@@ -1834,9 +1834,9 @@ export class StockMapPage implements OnInit {
   // ——— the plan as a drawing surface ———
 
   /**
-   * Who may draw. The phone READS the map and does not draw it (docs/SPEC.md § 7, decision 8, widened 2026-09-21):
-   * a five-inch screen cannot carry a handle a fingertip can hit, so the handles are not there at all rather than
-   * there and unusable. Everything they do stays reachable through the form, on every window.
+   * Who may draw. The phone READS the map and does not draw it: a five-inch screen cannot carry a handle a fingertip
+   * can hit, so neither the handles nor the forms are there at all rather than there and unusable. On a wider window
+   * everything the handles do stays reachable through the form.
    */
   protected readonly windowClass = inject(WINDOW_CLASS);
   protected readonly mayDraw = computed(() => this.mayWrite() && this.windowClass() !== 'compact');

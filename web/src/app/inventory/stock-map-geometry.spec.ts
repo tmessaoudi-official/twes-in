@@ -13,7 +13,6 @@ import {
   handlesThatFit,
   planBounds,
   planFrame,
-  planViewBox,
   pointerMetres,
   fitView,
   pannedBy,
@@ -248,22 +247,16 @@ describe('planBounds', () => {
   });
 });
 
-describe('planViewBox', () => {
-  it('frames what is drawn with a margin around it', () => {
-    expect(planViewBox([rect({ x: 2, y: 2, width: 4, depth: 2 })], 1)).toBe('1 1 6 4');
-  });
-
+describe('planFrame', () => {
   /**
    * A floor with nothing on it yet is still a floor to draw on: it answers a workable square rather than a box of no
    * width, which renders as nothing at all and reads as a broken screen.
    */
   it('answers a workable square for a floor with nothing on it', () => {
-    expect(planViewBox([], 1)).toBe('-1 -1 12 12');
+    expect(planFrame([], 1)).toEqual({ x: -1, y: -1, width: 12, height: 12 });
   });
-});
 
-describe('planFrame', () => {
-  it('is the same box planViewBox writes out, as numbers the pointer maths can use', () => {
+  it('frames what is drawn with a margin around it', () => {
     expect(planFrame([rect({ x: 2, y: 2, width: 4, depth: 2 })], 1)).toEqual({
       x: 1,
       y: 1,

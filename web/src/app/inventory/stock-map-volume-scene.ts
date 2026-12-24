@@ -7,7 +7,7 @@ import type {
   StructureKind,
 } from './inventory-types';
 import { planRectangles, structureRectangles } from './stock-map-forms';
-import type { PlanRectangle } from './stock-map-geometry';
+import { planBounds, type PlanRectangle } from './stock-map-geometry';
 import type { AccentTokens, ColourTokens, StatusTokens } from '../shared/theme/accent-theme';
 
 /**
@@ -160,16 +160,11 @@ export function volumeExtent(
   structures: readonly StockStructureRow[],
 ): VolumeExtent {
   if (size !== null) return { x: 0, y: 0, width: size.width, depth: size.depth };
-  const corners = [...planRectangles(drawings), ...structureRectangles(structures)].flatMap(
-    cornersOf,
-  );
-  if (corners.length === 0) return { x: 0, y: 0, width: 10, depth: 10 };
-  const xs = corners.map(([x]) => x);
-  const ys = corners.map(([, y]) => y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
+  const rects = [...planRectangles(drawings), ...structureRectangles(structures)];
+  if (rects.length === 0) return { x: 0, y: 0, width: 10, depth: 10 };
+  const { minX, minY, maxX, maxY } = planBounds(rects);
 
-  return { x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y };
+  return { x: minX, y: minY, width: maxX - minX, depth: maxY - minY };
 }
 
 /** The camera's vertical field of view, in degrees, which the presets fit the floor into. */
@@ -360,19 +355,4 @@ function footprint(rect: PlanRectangle): Pick<VolumeBox, 'x' | 'y' | 'width' | '
     // Clockwise on the plan, which is seen from above with y down the page, is the negative way about the up axis.
     turn: (-rect.rotation * Math.PI) / 180,
   };
-}
-
-function cornersOf(rect: PlanRectangle): [number, number][] {
-  const cx = rect.x + rect.width / 2;
-  const cy = rect.y + rect.depth / 2;
-  const angle = (rect.rotation * Math.PI) / 180;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-
-  return [
-    [-rect.width / 2, -rect.depth / 2],
-    [rect.width / 2, -rect.depth / 2],
-    [rect.width / 2, rect.depth / 2],
-    [-rect.width / 2, rect.depth / 2],
-  ].map(([dx = 0, dy = 0]) => [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos]);
 }
