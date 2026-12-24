@@ -85,6 +85,34 @@ final class SecondFactorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 
+    /**
+     * The password step of a two-step sign-in stops before the event Symfony strengthens a stored hash on: without its own
+     * turn there, the accounts asking the most care would keep the weakest hashes for ever.
+     */
+    public function testAPasswordStoredWithOlderParametersIsStrengthenedThoughASecondFactorIsStillOwed(): void
+    {
+        $this->enrolledUser('someone@twes.local');
+        $weaker = password_hash(self::PASSWORD, \PASSWORD_BCRYPT, ['cost' => 4]);
+        $stamp = $this->storePassword($weaker);
+
+        $this->login('someone@twes.local', 'not-the-password');
+        self::assertSame($weaker, $this->stored('password_hash'), 'a wrong password changes nothing');
+
+        $this->login('someone@twes.local', self::PASSWORD);
+        self::assertTrue($this->boolAt($this->json(), 'mfaRequired'));
+        $strengthened = $this->stored('password_hash');
+        self::assertStringStartsWith('$argon2id$', $strengthened);
+        self::assertTrue(password_verify(self::PASSWORD, $strengthened));
+        self::assertSame($stamp, $this->stored('security_stamp'), 'the same password: no session ends for it');
+
+        $this->postJson('/api/auth/mfa/verify', ['code' => $this->currentCode()]);
+        self::assertResponseIsSuccessful();
+        $this->signOut();
+        $this->login('someone@twes.local', self::PASSWORD);
+        self::assertTrue($this->boolAt($this->json(), 'mfaRequired'));
+        self::assertSame($strengthened, $this->stored('password_hash'), 'one already as strong is left as it is');
+    }
+
     public function testACodeIsNotAcceptedTwice(): void
     {
         $this->enrolledUser('someone@twes.local');
@@ -407,6 +435,23 @@ final class SecondFactorTest extends ApiTestCase
         $this->em()->flush();
 
         return $raw;
+    }
+
+    /** @return string the account's security stamp */
+    private function storePassword(string $hash): string
+    {
+        $this->em()->getConnection()->executeStatement('UPDATE "user" SET password_hash = ? WHERE email = ?', [$hash, 'someone@twes.local']);
+        $this->em()->clear();
+
+        return $this->stored('security_stamp');
+    }
+
+    private function stored(string $column): string
+    {
+        $value = $this->em()->getConnection()->fetchOne(\sprintf('SELECT %s FROM "user" WHERE email = ?', $column), ['someone@twes.local']);
+        self::assertIsString($value);
+
+        return $value;
     }
 
     private function currentCode(): string
