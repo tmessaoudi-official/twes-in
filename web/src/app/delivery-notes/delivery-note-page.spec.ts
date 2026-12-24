@@ -1612,6 +1612,37 @@ describe('DeliveryNotePage', () => {
     },
   );
 
+  // What a document offers is read beside it: a tax added on the fiscal page was offered only after a reload, and never
+  // on a document not saved yet.
+  it.each([
+    ['unit', 'n1'],
+    ['tax_component', 'n1'],
+    ['establishment', 'n1'],
+    ['tax_component', null],
+  ])(
+    'offers what the company offers today once a %s changes elsewhere, keeping what is typed (%s)',
+    async (kind, id) => {
+      note.set(id === null ? null : draft);
+      await open(id ?? undefined);
+      type('line-0-quantity', '7');
+      await settle();
+      facade.loadNote.mockImplementation(async () =>
+        shownOptions.set({
+          ...options,
+          taxes: [...options.taxes, { ...options.taxes[0]!, id: 't7', code: 'TVA7' }],
+        }),
+      );
+      const reads = facade.loadNote.mock.calls.length;
+
+      await announceSaved(kind, 'x1');
+      await settle();
+
+      expect(facade.loadNote.mock.calls.slice(reads)).toEqual([['c1', id]]);
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+      expect(await offered('line-0-taxes')).toContain('line-0-tax-TVA7');
+    },
+  );
+
   it('reads the note again when a setting moves, so « Reçu par » follows the rule now in force', async () => {
     note.set({
       ...validated,

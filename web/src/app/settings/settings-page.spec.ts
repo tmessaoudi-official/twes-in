@@ -217,6 +217,19 @@ describe('SettingsPage', () => {
     expect(q('field-article__default_unit')?.textContent).not.toContain('C62');
   });
 
+  it.each(['unit', 'tax_component'])(
+    'reads the units and the taxes it offers again once a %s changes elsewhere',
+    async (kind) => {
+      await open();
+      const reads = fiscal.loadTaxes.mock.calls.length;
+
+      await announceSaved(kind, 'x1');
+
+      expect(fiscal.loadUnits).toHaveBeenCalledTimes(reads + 1);
+      expect(fiscal.loadTaxes).toHaveBeenCalledTimes(reads + 1);
+    },
+  );
+
   it("loads the company's settings and shows each at the company's value", async () => {
     await open();
 

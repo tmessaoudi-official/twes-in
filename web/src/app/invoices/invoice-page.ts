@@ -401,14 +401,15 @@ export class InvoicePage {
   protected readonly sync = liveRecord({
     kind: 'invoice',
     // Whether « Reçu par » is asked is a setting the answer carries: a change of it reads the record again,
-    // as does the customer's name, which the answer gives as it is today.
-    readsAgainOn: ['setting', 'customer'],
+    // as does the customer's name, which the answer gives as it is today. The units, the taxes and the
+    // establishments it offers are read beside it, on a new one too.
+    readsAgainOn: ['setting', 'customer', 'unit', 'tax_component', 'establishment'],
     id: this.id,
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
       const id = this.id();
-      if (companyId && id !== null) await this.facade.loadInvoice(companyId, id);
+      if (companyId) await this.facade.loadInvoice(companyId, id);
     },
     saved: () => {
       const current = this.current();

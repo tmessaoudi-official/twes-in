@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
@@ -20,6 +21,7 @@ import { RecordBar } from '../shared/form/record-bar';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { liveRecord } from '../shared/form/live-record';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordChanged } from '../shared/form/record-changed';
 import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
@@ -174,16 +176,18 @@ export class SettingsPage implements OnInit {
 
   constructor() {
     inject(ScreenActions).declare(this.recordActions);
+    inject(LiveChanges).reloadOn(
+      ['unit', 'tax_component'],
+      () => this.readFiscal(),
+      inject(DestroyRef),
+    );
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
     const companyId = this.company()?.id;
     if (!companyId || !this.mayManage()) return;
-    const fiscal = this.auth.hasPermission('fiscal.read')
-      ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
-      : Promise.resolve();
-    void Promise.all([this.settings.load(companyId), fiscal]).then(() =>
+    void Promise.all([this.settings.load(companyId), this.readFiscal()]).then(() =>
       this.sync.takeOwn(this.form(), this.values()),
     );
   }
@@ -191,13 +195,18 @@ export class SettingsPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId && this.mayManage()) {
-      // The units name the default unit's choices, the taxes a late fee's; without them each stays the code it is held
-      // as, and nothing else is offered.
-      const fiscal = this.auth.hasPermission('fiscal.read')
-        ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
-        : Promise.resolve();
-      await Promise.all([this.settings.load(companyId), fiscal]);
+      await Promise.all([this.settings.load(companyId), this.readFiscal()]);
     }
+  }
+
+  /**
+   * The units name the default unit's choices, the taxes a late fee's; without them each stays the code it is held as,
+   * and nothing else is offered.
+   */
+  private async readFiscal(): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId || !this.mayManage() || !this.auth.hasPermission('fiscal.read')) return;
+    await Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)]);
   }
 
   /** The chain's values at this form's level, for the fields it shows. */

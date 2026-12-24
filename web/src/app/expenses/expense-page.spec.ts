@@ -1158,16 +1158,21 @@ describe('ExpensePage', () => {
     expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
   });
 
-  it.each([['e1'], [null]])(
-    'reads the categories it offers again once one changes elsewhere, keeping what is typed (%s)',
-    async (id) => {
+  it.each([
+    ['expense_category', 'e1'],
+    ['expense_category', null],
+    ['tax_component', 'e1'],
+    ['tax_component', null],
+  ])(
+    'reads what it offers again once a %s changes elsewhere, keeping what is typed (%s)',
+    async (kind, id) => {
       expense.set(id === null ? null : draft);
       await open(id ?? undefined);
       type('field-description', 'Gasoil et péage');
       await settle();
       const reads = facade.loadExpense.mock.calls.length;
 
-      await announceSaved('expense_category', 'cat9');
+      await announceSaved(kind, 'x9');
       await settle();
 
       expect(facade.loadExpense.mock.calls.slice(reads)).toEqual([['c1', id]]);

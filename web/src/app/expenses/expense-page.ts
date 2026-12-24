@@ -241,8 +241,8 @@ export class ExpensePage {
     kind: 'expense',
     id: this.id,
     // The company's days of grace say whether it reads « En retard », and it names its vendor. It offers
-    // the categories, on a new expense too.
-    readsAgainOn: ['setting', 'vendor', 'expense_category'],
+    // the categories and the taxes, on a new expense too.
+    readsAgainOn: ['setting', 'vendor', 'expense_category', 'tax_component'],
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;

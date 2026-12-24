@@ -685,6 +685,36 @@ describe('QuotePage', () => {
     },
   );
 
+  // What a document offers is read beside it: a tax added on the fiscal page was offered only after a reload, and never
+  // on a document not saved yet.
+  it.each([
+    ['unit', 'q1'],
+    ['tax_component', 'q1'],
+    ['establishment', 'q1'],
+    ['tax_component', null],
+  ])(
+    'offers what the company offers today once a %s changes elsewhere, keeping what is typed (%s)',
+    async (kind, id) => {
+      quote.set(id === null ? null : draft);
+      await open(id ?? undefined);
+      typeIn(q('line-0-quantity') as HTMLInputElement, '7');
+      await settle();
+      facade.loadQuote.mockImplementation(async () =>
+        optionsShown.set({
+          ...options,
+          taxes: [...options.taxes, { ...options.taxes[0]!, id: 't7', code: 'TVA7' }],
+        }),
+      );
+      const reads = facade.loadQuote.mock.calls.length;
+
+      await announceSaved(kind, 'x1');
+      await settle();
+
+      expect(facade.loadQuote.mock.calls.slice(reads)).toEqual([['c1', id]]);
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    },
+  );
+
   it('says what sending does in general while something typed is unsaved, its total not yet known', async () => {
     facade.nextNumber.mockResolvedValue('DEV-2026-10-00007');
     quote.set(draft);

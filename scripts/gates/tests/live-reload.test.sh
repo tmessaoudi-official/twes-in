@@ -135,6 +135,16 @@ printf "export function aForm(options: AOptions) {\n  return options.expenseCate
 out=$(run "$d"); check "choices its form function draws from the options are read too" $? 1 "$out" "x/a-page.ts offers options.expenseCategories through aForm() and never names expense_category"
 sed -i "s/kind: 'vendor',/kind: 'vendor', readsAgainOn: ['expense_category'],/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(run "$d"); check "  and hearing them passes, a function it never calls left alone" $? 0 "$out" "live-reload: OK"
+# A document's units and taxes come among its options: its page reads them, and hands them to its lines.
+d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind: 'quote', readsAgainOn: ['unit'], reload: () => this.facade.loadOne(id) }); units = everyUnit(options); names = everyTax(options); }\n" > "$d/web/src/app/x/a-page.ts"
+printf "@Component({}) export class ALines { readonly options = input.required<Options>(); units = everyUnit(this.options()); init() { this.live.reloadOn(['stock'], () => this.facade.loadStock(id), d); } }\n" > "$d/web/src/app/x/a-lines.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a document offering taxes it never hears change is named" $? 1 "$out" "x/a-page.ts offers everyTax and never names tax_component"
+if [[ "$out" == *a-lines.ts* ]]; then said=1; else said=0; fi
+check "  while the lines it hands them to are not" "$said" 0 "$out" ""
+sed -i "s/\['unit'\]/['unit', 'tax_component']/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and one hearing both passes" $? 0 "$out" "live-reload: OK"
+d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind: 'setting', reload: () => this.settings.load(id) }); form = f(this.fiscal.units()); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a settings form offering the units it never hears change is named" $? 1 "$out" "x/a-page.ts offers fiscal.units() and never names unit"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A

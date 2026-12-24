@@ -373,6 +373,15 @@ describe('ArticleDefaults', () => {
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
   });
 
+  it('reads the units it offers again once one changes elsewhere', async () => {
+    await open({ productId: 'p1' });
+    const reads = fiscal.loadUnits.mock.calls.length;
+
+    await announceSaved('unit', 'u9');
+
+    expect(fiscal.loadUnits).toHaveBeenCalledTimes(reads + 1);
+  });
+
   /** The read of the subject left answers last: what is typed on the one open since is not built over. */
   it('keeps what is typed on this subject when the one left answers late', async () => {
     let late: () => void = () => undefined;

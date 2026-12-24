@@ -146,8 +146,21 @@ SHOWN = {
 }
 FIELD = '|'.join(SHOWN)
 # What a form or a filter offers to choose, held apart from the record: a choice added, renamed or taken away elsewhere
-# is offered as it now is. A company's categories are the products' or the expenses'.
+# is offered as it now is. A company's categories are the products' or the expenses'. The units and the taxes come among a
+# document's options, which its page hands to its lines or its bill: the page naming them among those options is the one
+# that reads them again.
 OFFERED = {
+    r'facade\.customFields\(\)': ('custom_field',),
+    r'facade\.groups\(\)': ('customer_group',),
+    r'facade\.categories\(\)': ('product_category', 'expense_category'),
+    r'fiscal\.units\(\)': ('unit',),
+    r'fiscal\.taxes\(\)': ('tax_component',),
+    r'everyUnit\(': ('unit',),
+    r'everyTax\(': ('tax_component',),
+    r'billGroup\(': ('tax_component',),
+}
+# The same choices as a feature's form function draws them from the options it is given, by the option's name.
+OPTIONS = {
     'customFields': ('custom_field',),
     'groups': ('customer_group',),
     'categories': ('product_category', 'expense_category'),
@@ -193,11 +206,14 @@ for file in sys.argv[2:]:
         for _, _, _, name in lists(template):
             for declared_in, body in declarations(file, name) if name else []:
                 cells(declared_in, body)
-    for m in re.finditer(r'\bfacade\.(' + '|'.join(OFFERED) + r')\(\)', text):
-        if kinds.isdisjoint(OFFERED[m.group(1)]):
-            print(f'live-reload: FAIL — {file} offers {m.group(0)} and never names {" or ".join(OFFERED[m.group(1)])} '
-                  f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
-            break
+    # What a component is handed, its parent reads.
+    handed = re.search(r'\boptions = input\b', text) is not None
+    for offer, of in OFFERED.items():
+        m = re.search(r'\b' + offer, text)
+        if m is None or (handed and not offer.startswith(('facade', 'fiscal'))) or not kinds.isdisjoint(of):
+            continue
+        print(f'live-reload: FAIL — {file} offers {m.group(0).removesuffix("(")} and never names {" or ".join(of)} '
+              f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
     # The same choices read with the options the form is built from, which only the feature's form function names.
     for beside in re.findall(r"from\s+'(\./[\w/-]+-forms)'", text):
         path = os.path.normpath(os.path.join(os.path.dirname(file), beside + '.ts'))
@@ -209,10 +225,10 @@ for file in sys.argv[2:]:
         for name, body in re.findall(r'(?ms)^export function (\w+)\((.*?)^\}', forms):
             if not re.search(r'\b' + name + r'\(', text):
                 continue
-            for offered in sorted(set(re.findall(r'\boptions\.(' + '|'.join(OFFERED) + r')\b', body))):
-                if kinds.isdisjoint(OFFERED[offered]):
+            for offered in sorted(set(re.findall(r'\boptions\.(' + '|'.join(OPTIONS) + r')\b', body))):
+                if kinds.isdisjoint(OPTIONS[offered]):
                     print(f'live-reload: FAIL — {file} offers options.{offered} through {name}() and never names '
-                          f'{" or ".join(OFFERED[offered])} in a reloadOn (or a liveRecord\'s readsAgainOn): changed '
+                          f'{" or ".join(OPTIONS[offered])} in a reloadOn (or a liveRecord\'s readsAgainOn): changed '
                           f'elsewhere, it is offered as first read')
     for (path, expression), kind in sorted(shown.items()):
         columns += 1

@@ -23,6 +23,7 @@ import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { revertToSaved, unsavedChanges } from '../../shared/form/dirty-count';
 import { RecordBar } from '../../shared/form/record-bar';
 import { liveRecord } from '../../shared/form/live-record';
+import { LiveChanges } from '../../shared/realtime/live-changes';
 import { RecordChanged } from '../../shared/form/record-changed';
 import { keptForm } from '../../shared/form/kept/kept-form';
 import type { FormValues } from '../../shared/form/form-types';
@@ -175,6 +176,7 @@ export class ArticleDefaults {
   );
 
   constructor() {
+    inject(LiveChanges).reloadOn(['unit'], () => this.readUnits(), inject(DestroyRef));
     effect(() => {
       const key = this.subjectKey();
       untracked(() => {
@@ -189,11 +191,13 @@ export class ArticleDefaults {
   private async read(): Promise<void> {
     const companyId = this.companyId();
     if (!companyId) return;
-    // The units name the default unit's choices; without them the field stays the code it is held as.
-    const units = this.auth.hasPermission('fiscal.read')
-      ? this.fiscal.loadUnits(companyId)
-      : Promise.resolve();
-    await Promise.all([this.settings.load(companyId, this.subject()), units]);
+    await Promise.all([this.settings.load(companyId, this.subject()), this.readUnits()]);
+  }
+
+  /** The units name the default unit's choices; without them the field stays the code it is held as. */
+  private async readUnits(): Promise<void> {
+    const companyId = this.companyId();
+    if (companyId && this.auth.hasPermission('fiscal.read')) await this.fiscal.loadUnits(companyId);
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
