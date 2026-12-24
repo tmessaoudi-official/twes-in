@@ -14,9 +14,11 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDeliveryNotes;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource\DeliveryNoteLeftResource;
+use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProviderInterface<DeliveryNoteLeftResource> */
@@ -29,6 +31,9 @@ final readonly class DeliveryNoteLeftProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): DeliveryNoteLeftResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::WRITE);
+        if (!$this->guard->may($company, DeliveryNotePermission::READ)) {
+            throw new AccessDeniedHttpException('What is left of a delivery note is read from it: delivery_note.read is needed as well.');
+        }
         $noteId = CompanyPath::identifier($uriVariables, 'deliveryNoteId');
 
         try {

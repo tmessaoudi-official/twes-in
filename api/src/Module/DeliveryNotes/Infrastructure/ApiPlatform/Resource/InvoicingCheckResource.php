@@ -21,7 +21,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * What invoicing the delivery notes a person selected would do, before it runs,
- * with invoice.write: each id once, in the order sent, `included` or `skipped` with a `reason` the screen translates,
+ * with invoice.write and delivery_note.read: each id once, in the order sent, `included` or `skipped` with a `reason` the screen translates,
  * and the `customerId` and `establishmentId` of the invoice the included ones make, and how many `invoices` they make:
  * one, or one for each customer and establishment where the company invoices each (delivery_note.mixed_customers_invoicing).
  * The invoice is the draft `invoiceId` names, or else a new one for the first note that can go on it. Nothing is

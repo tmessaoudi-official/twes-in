@@ -15,6 +15,7 @@ use App\Module\DeliveryNotes\Application\Invoicing\DeliveryNoteInvoicingSettings
 use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDeliveryNotes;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource\InvoicingCheckResource;
+use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
@@ -24,6 +25,7 @@ use App\Settings\Application\ReadSetting;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -40,6 +42,9 @@ final readonly class InvoicingCheckProcessor implements ProcessorInterface
         // The module guard answered for delivery notes, whose resource this is; the invoice it checks for needs invoices on too.
         if (!$this->modules->isEnabled($company->getId(), InvoicesModule::KEY)) {
             throw new NotFoundHttpException('No such company.');
+        }
+        if (!$this->guard->may($company, DeliveryNotePermission::READ)) {
+            throw new AccessDeniedHttpException('Invoicing a delivery note reads it: delivery_note.read is needed as well.');
         }
 
         try {

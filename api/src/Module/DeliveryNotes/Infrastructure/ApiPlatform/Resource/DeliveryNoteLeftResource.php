@@ -18,8 +18,8 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 /**
  * What of a delivery note is still to invoice (docs/SPEC.md § 7): per line, its quantity, what the company's invoices
- * that are not cancelled already take (a draft holds what it took) and what is left. Read with `invoice.write`, as
- * invoicing a note is.
+ * that are not cancelled already take (a draft holds what it took) and what is left. Read with `invoice.write`
+ * and `delivery_note.read`, as invoicing a note is.
  */
 #[ApiResource(
     shortName: 'DeliveryNoteLeft',

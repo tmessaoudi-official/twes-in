@@ -16,6 +16,7 @@ use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteTransitionRefused;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Output\InvoiceAnswer;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource\InvoiceFromDeliveryNotesResource;
+use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
@@ -25,6 +26,7 @@ use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -46,6 +48,9 @@ final readonly class AddDeliveryNotesToDraftProcessor implements ProcessorInterf
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::WRITE);
         if (!$this->modules->isEnabled($company->getId(), InvoicesModule::KEY)) {
             throw new NotFoundHttpException('No such company.');
+        }
+        if (!$this->guard->may($company, DeliveryNotePermission::READ)) {
+            throw new AccessDeniedHttpException('Invoicing a delivery note reads it: delivery_note.read is needed as well.');
         }
 
         try {

@@ -21,8 +21,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The draft invoices made from delivery notes in bulk, with invoice.write: one for each customer and establishment the
- * notes name where the company invoices each (delivery_note.mixed_customers_invoicing), else one, notes of two customers
+ * The draft invoices made from delivery notes in bulk, with invoice.write and delivery_note.read: one for each customer and
+ * establishment the notes name where the company invoices each (delivery_note.mixed_customers_invoicing), else one, notes of two customers
  * or establishments refused as POST .../invoices/from-delivery-notes refuses them. Every line of every note is invoiced
  * for what is left of it, all in one transaction. Like drafting one invoice, it answers 404 while either module is off.
  */

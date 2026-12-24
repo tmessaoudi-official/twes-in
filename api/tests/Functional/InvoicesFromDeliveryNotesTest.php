@@ -257,6 +257,28 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 
+    /** Invoicing a note reads it, as delivering a quote or an invoice reads that: whoever may not read notes learns nothing of one by invoicing it. */
+    public function testWhoeverMayNotReadDeliveryNotesNeitherChecksNorInvoicesOne(): void
+    {
+        $mine = $this->persistedValidatedNote($this->company);
+        $this->signedIn();
+        $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$this->validatedNote()]]);
+        $draft = $this->stringAt($this->json(), 'id');
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->createUser('writer@twes.local', 'password-1234', $company, ['company.read', 'invoice.read', 'invoice.write'], 'writer');
+        $this->sendJson('POST', '/api/auth/logout');
+        $this->login('writer@twes.local', 'password-1234');
+
+        $this->getJson($this->notePath($mine).'/left');
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'what is left of a note');
+        foreach ([$this->checkPath(), $this->fromNotesPath(), $this->eachPath(), $this->invoicePath($draft).'/delivery-notes'] as $path) {
+            $this->postJson($path, ['deliveryNoteIds' => [$mine]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, $path);
+        }
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM invoice'), 'nothing was drafted');
+    }
+
     /** docs/SPEC.md § 7: an invoice takes all or part of a note's lines, and the note is invoiced once nothing is left. */
     public function testANoteIsAddedToAnExistingDraftAndBothAreInvoicedOnceItIsIssuedButNeverToAnIssuedInvoice(): void
     {

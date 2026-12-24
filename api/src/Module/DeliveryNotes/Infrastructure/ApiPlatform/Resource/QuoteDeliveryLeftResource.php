@@ -19,7 +19,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 /**
  * What of an accepted quote is still to deliver: per line, its quantity, what the company's notes that are not cancelled
  * take (a draft holds what it took), what of it the notes past their draft delivered, and what is left. Read with
- * `delivery_note.write`, as delivering it is.
+ * `delivery_note.write` and `quote.read`, as delivering it is.
  */
 #[ApiResource(
     shortName: 'QuoteDeliveryLeft',

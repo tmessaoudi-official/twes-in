@@ -4058,7 +4058,7 @@ functional tests run in the `tools` container, on the host's network, against th
   `POST .../invoices/from-delivery-notes` takes an optional `quantities` map by delivery note line id: with none, every line is
   invoiced for what is left of it; with some, only the lines named, each above zero and no more than is left (422 on `quantities`
   otherwise); with nothing left at all it is 409. `GET .../delivery-notes/{id}/left` tells per line the quantity, what is taken
-  and what is left (`invoice.write`). A note turns invoiced only once the invoices ISSUED take all of every line, by the invoice that took
+  and what is left (`invoice.write` and `delivery_note.read`). A note turns invoiced only once the invoices ISSUED take all of every line, by the invoice that took
   the last of it; until then it stays validated or delivered, and cannot be cancelled while an invoice carries part of it. The note
   screen gains « Facturer une partie… », a dialog starting each line at what is left. Credit notes do not give quantities back.
   Alternatives: marking a note invoiced at its first issued invoice (refused: the rest would never be invoiced).

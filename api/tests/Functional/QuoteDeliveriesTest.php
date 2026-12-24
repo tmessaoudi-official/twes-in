@@ -211,6 +211,8 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->login('carrier@twes.local', 'password-1234');
         $this->postJson($this->deliver($quoteId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'a role that may not read quotes');
+        $this->getJson($this->path('quotes', $quoteId).'/left');
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'nor what is left of one');
         self::assertEquals(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM delivery_note'));
     }
 
