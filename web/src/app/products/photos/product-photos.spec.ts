@@ -77,11 +77,16 @@ describe('ProductPhotosSection', () => {
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
 
-  async function open(inputs: { readOnly?: boolean; maxPhotos?: number } = {}): Promise<void> {
+  async function open(
+    inputs: { readOnly?: boolean; maxPhotos?: number | null } = {},
+  ): Promise<void> {
     fixture = TestBed.createComponent(ProductPhotosSection);
     fixture.componentRef.setInput('productId', 'p1');
     fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
-    fixture.componentRef.setInput('maxPhotos', inputs.maxPhotos ?? 6);
+    fixture.componentRef.setInput(
+      'maxPhotos',
+      inputs.maxPhotos === undefined ? 6 : inputs.maxPhotos,
+    );
     fixture.componentRef.setInput('maxBytes', 5242880);
     fixture.componentRef.setInput('productName', 'Perceuse');
     fixture.detectChanges();
@@ -119,6 +124,21 @@ describe('ProductPhotosSection', () => {
         { provide: Session, useExisting: AuthFacade },
       ],
     });
+  });
+
+  it('names no limit, and closes no door, until the one the API holds is read', async () => {
+    photos.set(Array.from({ length: 6 }, (_, at) => photo(`${at}`)));
+    await open({ maxPhotos: null });
+
+    expect(q('product-photos-intro')).toBeNull();
+    expect(q('product-photos-full')).toBeNull();
+    expect(q('product-photo-add')).not.toBeNull();
+
+    fixture.componentRef.setInput('maxPhotos', 6);
+    fixture.detectChanges();
+
+    expect(q('product-photos-intro')).not.toBeNull();
+    expect(q('product-photos-full')).not.toBeNull();
   });
 
   it('reads the gallery and reads it again when the product changes elsewhere', async () => {

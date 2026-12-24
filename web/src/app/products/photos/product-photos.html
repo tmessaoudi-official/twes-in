@@ -1,7 +1,9 @@
 <section class="flex flex-col gap-4" data-testid="product-photos">
-  <p class="text-sm text-on-surface-variant">
-    {{ 'products.photos.intro' | translate: { max: maxPhotos() } }}
-  </p>
+  @if (maxPhotos() !== null) {
+    <p class="text-sm text-on-surface-variant" data-testid="product-photos-intro">
+      {{ 'products.photos.intro' | translate: { max: maxPhotos() } }}
+    </p>
+  }
 
   @if (refusal(); as refused) {
     <app-read-failed

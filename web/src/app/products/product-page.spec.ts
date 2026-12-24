@@ -369,6 +369,29 @@ describe('ProductPage', () => {
     expect(facade.clearError).toHaveBeenCalled();
   });
 
+  it('shows a moved margin once the currency it is written in is read, never at a guessed number of decimals', async () => {
+    optionsSignal.set(null);
+    product.set({
+      ...laptop,
+      priceReview: {
+        previousCost: '1000.0000',
+        cost: '1100.0000',
+        price: '1250.0000',
+        suggestedPrice: '1375.125',
+        previousMargin: '20.0',
+        margin: '12.0',
+        previousMarkup: '25.0',
+        markup: '13.6',
+      },
+    });
+    await open(laptop.id);
+    expect(q('product-price-review')).toBeNull();
+
+    optionsSignal.set(options);
+    await settle();
+    expect(q('product-price-review')).not.toBeNull();
+  });
+
   it('names who a product is bought from, finds another in the vendor book, and saves exactly those', async () => {
     product.set({
       ...laptop,

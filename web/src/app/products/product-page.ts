@@ -180,14 +180,19 @@ export class ProductPage {
   });
   /** The cost is read by whoever holds product.cost.read. */
   protected readonly showsCost = computed(() => this.auth.hasPermission('product.cost.read'));
-  /** The margin a receipt moved under the price, until someone settles it; the API sends it to cost readers only. */
-  protected readonly priceReview = computed(() => this.current()?.priceReview ?? null);
+  /**
+   * The margin a receipt moved under the price, until someone settles it; the API sends it to cost readers only. Shown
+   * once the options say the currency its amounts are written in and how many decimals it counts.
+   */
+  protected readonly priceReview = computed(() =>
+    this.facade.options() === null ? null : (this.current()?.priceReview ?? null),
+  );
   protected readonly currencyScale = computed(() => this.facade.options()?.currencyScale ?? 2);
   protected readonly currency = computed(() => this.facade.options()?.currency ?? '');
   private readonly gallery = inject(ProductPhotos);
   /**
-   * The main photo beside the title: the gallery's once it is read here, since a change made on this tab never comes
-   * back to it as a live change, else the one the product was read with.
+   * The main photo beside the title: the gallery's once it is read here, which says a photo added or put first before
+   * the product itself is read again, else the one the product was read with.
    */
   protected readonly mainPhotoId = computed(() => {
     const current = this.current();
@@ -197,7 +202,7 @@ export class ProductPage {
       : current.mainPhotoId;
   });
   protected readonly photosPerProduct = computed(
-    () => this.facade.options()?.photosPerProduct ?? 6,
+    () => this.facade.options()?.photosPerProduct ?? null,
   );
   protected readonly photoMaxBytes = computed(() => this.facade.options()?.photoMaxBytes ?? null);
   /** Who it is bought from is named while the company keeps a vendor book; without it, the product keeps its own. */

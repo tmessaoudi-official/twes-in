@@ -66,8 +66,11 @@ export class ProductPhotosSection implements OnInit {
   readonly readOnly = input(false);
   /** What the phone is told a photo it took was added to. */
   readonly productName = input('');
-  /** How many photos a product may have and how large one may be: the API's parameters, read with its options. */
-  readonly maxPhotos = input(6);
+  /**
+   * How many photos a product may have and how large one may be: the API's parameters, read with its options and null
+   * until then, when the page names no limit and leaves a photo too many to the API.
+   */
+  readonly maxPhotos = input<number | null>(null);
   readonly maxBytes = input<number | null>(null);
 
   protected readonly accept = PHOTO_TYPES;
@@ -75,12 +78,16 @@ export class ProductPhotosSection implements OnInit {
   protected readonly busy = this.gallery.busy;
   protected readonly refusal = this.gallery.refusal;
   protected readonly readFailed = this.gallery.readFailed;
-  protected readonly full = computed(() => this.photos().length >= this.maxPhotos());
+  protected readonly full = computed(() => {
+    const max = this.maxPhotos();
+    return max !== null && this.photos().length >= max;
+  });
   /** What a refusal says in numbers, from the limits this screen was given where the API's answer named none. */
   protected readonly refusalParams = computed(() => {
     const maxBytes = this.maxBytes();
+    const max = this.maxPhotos();
     return {
-      max: this.maxPhotos(),
+      ...(max === null ? {} : { max }),
       ...(maxBytes === null ? {} : { megabytes: Math.round(maxBytes / 1048576) }),
       ...this.refusal()?.params,
     };
