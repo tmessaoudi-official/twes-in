@@ -577,6 +577,34 @@ describe('StockCountPage', () => {
     expect((typedIn as HTMLInputElement).value).toBe('7');
   });
 
+  it('gives each piece scanned without its serial number a line asking for it, taken back one scan at a time', async () => {
+    scans.named.mockResolvedValue(scanOf('p4'));
+    await scanned('3017620422003');
+    await scanned('3017620422003');
+    await settle();
+
+    expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('1');
+    expect((q('stock-count-1-counted') as HTMLInputElement).value).toBe('1');
+    expect(said().at(-1)).toMatchObject({
+      key: 'inventory.count.tallied',
+      params: { name: 'Casque', quantity: '2' },
+    });
+    type('stock-count-0-lot', 'SN-1');
+    await settle();
+    TestBed.inject(ScanBus).undoLast();
+    await settle();
+    expect((q('stock-count-0-lot') as HTMLInputElement).value).toBe('SN-1');
+    expect(q('stock-count-1')).toBeNull();
+  });
+
+  it('says a place label is of none of the company’s places, and looks no product up for it', async () => {
+    scans.named.mockClear();
+    await scanned('https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f');
+
+    expect(said().at(-1)).toMatchObject({ kind: 'failure', key: 'count_sheet.place_unknown' });
+    expect(scans.named).not.toHaveBeenCalled();
+  });
+
   it('takes back one scan alone: no line recorded since comes back, and no count typed since is lost', async () => {
     scans.named.mockResolvedValue(scanOf('p1'));
     await scanned('3017620422003');

@@ -611,6 +611,9 @@ export class StockPage implements OnInit {
         params: { code: typedText(scan.code) },
       };
     }
+    if (located?.kind === 'unknown') {
+      return { kind: 'refused', key: 'count_sheet.place_unknown' };
+    }
     if (located !== null) return this.located(form, located.id, scan.code);
     if (!this.auth.hasPermission('product.read')) return { kind: 'unclaimed' };
     const named = await this.productScans.named(scan.code);

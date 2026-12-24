@@ -15,6 +15,7 @@
     "asked_gone": "Le produit à compter n’existe plus : il a été supprimé ou fusionné depuis. Scannez ou saisissez le code de ce qui se trouve ici.",
     "place_gone": "Cet emplacement n’existe plus : il a été supprimé. Choisissez l’emplacement à compter, ou scannez son étiquette.",
     "place_first": "Choisissez d’abord l’emplacement à compter, ou scannez son étiquette : rien n’a été ajouté.",
+    "place_unknown": "Cette étiquette n’est celle d’aucun emplacement de l’entreprise : supprimé depuis, ou d’une autre entreprise. Rien n’a changé.",
     "repeated": "Le même lot ou numéro de série est compté sur deux lignes au même emplacement : gardez-en une seule, avec le total.",
     "not_confirmed": "L’enregistrement de cette ligne n’a pas été confirmé : enregistrez de nouveau le comptage."
   },

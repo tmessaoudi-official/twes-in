@@ -1145,6 +1145,12 @@ describe('StockPage', () => {
         await settle();
         await scanned(`https://twes.example/stock/locations/${third.id}`);
         expect(values()['locationId']).toBe(third.id);
+        expect(
+          await scanned(
+            'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f',
+          ),
+        ).toEqual({ kind: 'refused', key: 'count_sheet.place_unknown' });
+        expect(values()['locationId']).toBe(third.id);
         expect(await scanned('R1')).toEqual({
           kind: 'refused',
           key: 'inventory.scan.location_ambiguous',

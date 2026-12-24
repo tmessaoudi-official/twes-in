@@ -442,6 +442,9 @@ export class StockCountPage implements OnInit {
         params: { code: typedText(scan.code) },
       };
     }
+    if (located?.kind === 'unknown') {
+      return { kind: 'refused', key: 'count_sheet.place_unknown' };
+    }
     if (located !== null) {
       const before = this.locationId();
       this.locationId.set(located.id);
@@ -477,25 +480,43 @@ export class StockCountPage implements OnInit {
       Math.max(named.quantity, 1) * scan.times,
       this.locationId(),
     );
-    const landed = counted.lines[counted.index];
-    const before: CountLine | undefined = counted.before[counted.index];
+    const [first] = counted.landed;
+    const serial = product.tracking === 'serial';
     // One serial number is one piece: the same one scanned again is not one more. A line still waiting for its count,
     // as the address opens one, takes the first.
-    const there = before !== undefined && Number(typedText(before.counted)) > 0;
-    if (product.tracking === 'serial' && lot !== '' && there) {
+    const there = first.before !== undefined && Number(typedText(first.before.counted)) > 0;
+    if (serial && lot !== '' && there) {
       return { kind: 'refused', key: 'scan.serial_present', params: { name: product.name } };
     }
-    if (before !== undefined) this.corrected(before, landed);
-    this.lines.set(counted.lines);
     // A product new to the sheet is read by the effect above; one whose read failed is asked again here.
-    const known = counted.before.some((line) => line.productId === product.id);
+    const known = this.lines().some((line) => line.productId === product.id);
+    for (const { now, before } of counted.landed) {
+      if (before !== undefined) this.corrected(before, now);
+    }
+    this.lines.set(counted.lines);
     if (known && !this.contexts().has(product.id)) void this.readContexts([product.id]);
     return {
       kind: 'done',
       key: 'inventory.count.tallied',
-      params: { name: product.name, quantity: landed.counted },
+      params: {
+        name: product.name,
+        quantity: serial ? this.piecesHere(product.id) : first.now.counted,
+      },
       product: { name: named.name, unitPrice: named.unitPriceGross },
-      undo: () => this.takeBack(landed, before),
+      // Every line of the scan is taken back that still is as the scan left it.
+      undo: () =>
+        counted.landed.map(({ now, before }) => this.takeBack(now, before)).some((taken) => taken),
     };
+  }
+
+  /** The pieces of a product followed by serial number counted at this place, a line each. */
+  private piecesHere(productId: string): string {
+    const pieces = this.lines().filter(
+      (line) =>
+        line.productId === productId &&
+        line.locationId === this.locationId() &&
+        typedText(line.counted) !== '',
+    );
+    return String(pieces.length);
   }
 }

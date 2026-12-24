@@ -31,16 +31,20 @@ export interface CountLine {
   readonly locationId: string;
 }
 
-/** Where a scan landed on the sheet, and the sheet as it was before, to take the scan back whole. */
+/** The sheet after a scan, and each line the scan changed with what it was, none for a new one, to take it back whole. */
 export interface Counted {
   readonly lines: readonly CountLine[];
-  readonly index: number;
-  readonly before: readonly CountLine[];
+  readonly landed: readonly {
+    readonly now: CountLine;
+    readonly before: CountLine | undefined;
+  }[];
 }
 
 /**
  * A scan onto the sheet at the location being counted: the same product and lot there counts on, as a till does;
- * anything else, the same product found at another location included, is a line of its own.
+ * anything else, the same product found at another location included, is a line of its own. A product followed piece by
+ * piece counts one a line, since each piece has its number: scanned by a code that names none, every piece takes a line
+ * asking for it, the first on a line still waiting for its count.
  */
 export function countLine(
   lines: readonly CountLine[],
@@ -49,32 +53,30 @@ export function countLine(
   pieces: number,
   locationId: string,
 ): Counted {
-  const index = lines.findIndex(
+  const serial = product.tracking === 'serial';
+  const nameless = serial && lotCode === '';
+  const each = serial ? 1 : pieces;
+  const held = lines.find(
     (line) =>
       line.productId === product.id &&
       typedText(line.lotCode) === lotCode &&
-      line.locationId === locationId,
+      line.locationId === locationId &&
+      (!nameless || typedText(line.counted) === ''),
   );
-  if (index !== -1) {
-    const line = lines[index];
-    const counted = { ...line, counted: addCount(line.counted, pieces) };
-    return {
-      lines: lines.map((each, at) => (at === index ? counted : each)),
-      index,
-      before: lines,
-    };
-  }
-  const line: CountLine = {
-    productId: product.id,
-    reference: product.reference,
-    name: product.name,
-    unitDecimals: product.unitDecimals,
-    tracking: product.tracking,
-    lotCode,
-    counted: String(pieces),
-    locationId,
+  const added = { ...askedLine(product, lotCode, locationId), counted: String(each) };
+  const more = Array.from(
+    { length: (nameless ? pieces : 1) - (held === undefined ? 0 : 1) },
+    () => ({
+      ...added,
+    }),
+  );
+  const news = more.map((now) => ({ now, before: undefined }));
+  if (held === undefined) return { lines: [...lines, ...more], landed: news };
+  const counted = { ...held, counted: addCount(held.counted, each) };
+  return {
+    lines: [...lines.map((line) => (line === held ? counted : line)), ...more],
+    landed: [{ now: counted, before: held }, ...news],
   };
-  return { lines: [...lines, line], index: lines.length, before: lines };
 }
 
 /**
@@ -102,16 +104,21 @@ export function askedLine(
 const LOCATION_ADDRESS =
   /\/stock\/locations\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
-/** The location a scan names, or that its code names one in several establishments and none of them is in hand. */
+/**
+ * The location a scan names, or that its code names one in several establishments and none of them is in hand, or that
+ * its label is of a place the company does not have: deleted since, or another company's.
+ */
 export type ScannedLocation =
-  { readonly kind: 'found'; readonly id: string } | { readonly kind: 'ambiguous' };
+  | { readonly kind: 'found'; readonly id: string }
+  | { readonly kind: 'ambiguous' }
+  | { readonly kind: 'unknown' };
 
 /**
  * The location a scan names: the address its label carries, or its code as the store numbers it, exactly as written.
  * A code is used once per establishment, so one used in several is the one in the establishment of the place `near`,
  * the place already in hand; none there, or where the company asks for the label whenever a code is shared
- * (`shared` « label »), it is ambiguous, and only the label says which. Null for anything else — a product's code, or a
- * location this company does not have.
+ * (`shared` « label »), it is ambiguous, and only the label says which. A label of a place the company does not have is
+ * unknown, once its places are read. Null for anything else, such as a product's code.
  */
 export function locationScanned(
   code: string,
@@ -124,7 +131,8 @@ export function locationScanned(
     const found = locations.find(
       (location) => location.id.toLowerCase() === address[1].toLowerCase(),
     );
-    return found ? { kind: 'found', id: found.id } : null;
+    if (found) return { kind: 'found', id: found.id };
+    return locations.length === 0 ? null : { kind: 'unknown' };
   }
   const named = locations.filter((location) => location.code === typedText(code));
   if (named.length <= 1) return named[0] ? { kind: 'found', id: named[0].id } : null;

@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  askedLine,
   countEffect,
   countInputs,
   countLine,
@@ -27,6 +28,14 @@ const glue: StockProductOption = {
   reference: 'COL-1',
   name: 'Colle',
   tracking: 'lot',
+};
+
+const headset: StockProductOption = {
+  ...screws,
+  id: 'p4',
+  reference: 'CAS-1',
+  name: 'Casque',
+  tracking: 'serial',
 };
 
 const location = (id: string, code: string): StockLocationRow => ({
@@ -56,9 +65,10 @@ describe('the count sheet', () => {
       ['COL-1', 'L-07', '1'],
       ['COL-1', 'L-08', '1'],
     ]);
-    expect(placed.index).toBe(2);
-    // What it was before the scan, to take the scan back whole.
-    expect(placed.before).toBe(lines);
+    // What the scan did, to take it back whole: a line of its own, then a count added to one.
+    expect(placed.landed).toEqual([{ now: placed.lines[2], before: undefined }]);
+    const again = countLine(placed.lines, glue, 'L-07', 1, 'l1');
+    expect(again.landed).toEqual([{ now: again.lines[1], before: placed.lines[1] }]);
   });
 
   it('keeps the decimals a counted quantity was typed with', () => {
@@ -86,15 +96,35 @@ describe('the count sheet', () => {
     });
     expect(locationScanned('a-r1', locations, null, 'in_hand')).toBeNull();
     expect(locationScanned('3017620422003', locations, null, 'in_hand')).toBeNull();
-    // An address of a location this company does not have is not one of its locations.
-    expect(
-      locationScanned(
-        'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f',
-        locations,
-        null,
-        'in_hand',
-      ),
-    ).toBeNull();
+    // A label of a place this company does not have is still a place's, never a product's code to look up.
+    const gone = 'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f';
+    expect(locationScanned(gone, locations, null, 'in_hand')).toEqual({ kind: 'unknown' });
+    // The places not read yet say nothing of it.
+    expect(locationScanned(gone, [], null, 'in_hand')).toBeNull();
+  });
+
+  // Two pieces on one line had one number for both, so recording said a serial number is one piece, or lost one.
+  it('gives each piece scanned by a code without its serial number a line of its own', () => {
+    const first = countLine([], headset, '', 1, 'l1');
+    const second = countLine(first.lines, headset, '', 2, 'l1');
+
+    expect(second.lines.map((line) => [line.lotCode, line.counted])).toEqual([
+      ['', '1'],
+      ['', '1'],
+      ['', '1'],
+    ]);
+    expect(second.landed.map((landed) => second.lines.indexOf(landed.now))).toEqual([1, 2]);
+
+    // A line the address opened, still waiting for its count, takes the first.
+    const asked = countLine([askedLine(headset, '', 'l1')], headset, '', 2, 'l1');
+    expect(asked.lines.map((line) => line.counted)).toEqual(['1', '1']);
+    expect(asked.landed[0].before).toEqual(askedLine(headset, '', 'l1'));
+    expect(asked.landed[1].before).toBeUndefined();
+
+    // A number read on the label is one piece, whatever count was typed before its scan.
+    expect(countLine([], headset, 'SN-1', 3, 'l1').lines.map((line) => line.counted)).toEqual([
+      '1',
+    ]);
   });
 
   it('takes a code another establishment also uses where the place in hand is, and none when that names neither', () => {
