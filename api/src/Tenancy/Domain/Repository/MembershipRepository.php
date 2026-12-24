@@ -37,6 +37,9 @@ interface MembershipRepository
      */
     public function ofUsers(array $userIds): array;
 
+    /** @return list<Uuid> the companies this user belongs to, by id alone, so an account about to go is asked for too */
+    public function companyIdsOf(Uuid $userId): array;
+
     /**
      * The owners of these companies, oldest first, each with its user: one query for a whole page of a list, where
      * asking per company would be one per row.

@@ -16,6 +16,8 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
+use App\Shared\Application\LiveChange;
+use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\CompanyChanges;
@@ -39,6 +41,7 @@ final readonly class RemoveClosedCompanies implements DeclaresAuditActions
         private DeleteLeftBytes $bytes,
         private PassFailures $failures,
         private AuditTrail $audit,
+        private LiveChanges $changes,
         private Transactions $transactions,
         private ClockInterface $clock,
         private CompanyChanges $companyChanges,
@@ -59,6 +62,8 @@ final readonly class RemoveClosedCompanies implements DeclaresAuditActions
                     $this->companyChanges->said($company, self::REMOVED);
                     $this->companies->removeWhole($company, $today);
                     $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $companyId, self::REMOVED, null));
+                    // The journal names no company any more, so it says this to nobody: the platform's list is told here.
+                    $this->changes->stage(new LiveChange(CreateCompany::ENTITY_TYPE, $companyId, self::REMOVED, null, $companyId));
 
                     return $keys;
                 });

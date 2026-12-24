@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Doctrine;
 
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\MembershipRepository;
@@ -89,6 +90,15 @@ final readonly class DoctrineMembershipRepository implements MembershipRepositor
             ->getQuery()->getResult();
 
         return $memberships;
+    }
+
+    public function companyIdsOf(Uuid $userId): array
+    {
+        // Ids and no membership read into memory: one there keeps naming the account, and refuses it being removed.
+        $ids = $this->entityManager->createQuery('SELECT IDENTITY(m.company) FROM '.Membership::class.' m WHERE m.user = :user ORDER BY m.id ASC')
+            ->setParameter('user', $userId, 'uuid')->getSingleColumnResult();
+
+        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     public function ownersOfCompanies(array $companyIds): array

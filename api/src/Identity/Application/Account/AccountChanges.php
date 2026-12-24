@@ -32,11 +32,11 @@ final readonly class AccountChanges
 
     public function said(Uuid $userId, string $action): void
     {
-        $memberships = $this->memberships->ofUsers([$userId]);
-        foreach ($memberships as $membership) {
-            $this->changes->stage(new LiveChange(self::KIND, $userId, $action, null, $membership->getCompany()->getId()));
+        $companyIds = $this->memberships->companyIdsOf($userId);
+        foreach ($companyIds as $companyId) {
+            $this->changes->stage(new LiveChange(self::KIND, $userId, $action, null, $companyId));
         }
-        if ([] === $memberships) {
+        if ([] === $companyIds) {
             $this->changes->stage(new LiveChange(self::KIND, $userId, $action, null, null, forUserId: $userId));
         }
     }

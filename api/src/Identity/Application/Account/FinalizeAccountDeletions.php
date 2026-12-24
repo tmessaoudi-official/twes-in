@@ -53,6 +53,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         private Transactions $transactions,
         private ClockInterface $clock,
         private AccountDeletionMails $mails,
+        private AccountChanges $changes,
         private PassFailures $failures,
         #[AutowireIterator(KeepsAccountNames::TAG)] private iterable $names,
     ) {
@@ -113,6 +114,8 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
             foreach ($this->names as $keeper) {
                 $keeper->forgetNameOf($userId);
             }
+            // Before its memberships go with it: they say which companies list it.
+            $this->changes->said($userId, self::DELETED);
             $this->users->remove($user);
             $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::DELETED, null));
             $this->journal->erase($address);

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Application\Account\FinalizeAccountDeletions;
 use App\Identity\Application\Account\ManageAccounts;
 use App\Identity\Application\Login\FailedLoginAttempt;
 use App\Identity\Application\Login\LiftPasswordLock;
@@ -20,6 +21,7 @@ use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
 use App\Shared\Application\RealtimePublisher;
+use App\Tenancy\Application\Closing\RemoveClosedCompanies;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\InMemoryPasswordResetMailer;
 use App\Tests\Support\RecordingRealtimePublisher;
@@ -115,6 +117,34 @@ final class AccountChangesSaidTest extends ApiTestCase
         $this->locked($loner);
 
         self::assertSame(['platform', 'user:'.$loner->getId()->toRfc4122()], $this->said($loner));
+    }
+
+    public function testAnAccountTheNightlyRunDeletesIsSaidWhereItWasListed(): void
+    {
+        $clerk = $this->clerkOfBoth();
+        $clerk->requestDeletion(self::heldNow()->modify('-8 days'), self::heldNow()->modify('-1 day'));
+        $this->em()->flush();
+        $this->listening();
+
+        self::assertSame(1, static::getContainer()->get(FinalizeAccountDeletions::class)->handle()['deleted']);
+
+        self::assertSame($this->everywhere(), $this->said($clerk, FinalizeAccountDeletions::DELETED));
+    }
+
+    public function testAClosedCompanyRemovedForGoodIsSaidToThePlatform(): void
+    {
+        $id = $this->globex->getId()->toRfc4122();
+        $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ? WHERE id = ?", [
+            self::heldNow()->modify('-11 years')->format('Y-m-d H:i:s'),
+            self::heldNow()->modify('-1 day')->format('Y-m-d'),
+            $id,
+        ]);
+        $this->listening();
+
+        self::assertSame(1, static::getContainer()->get(RemoveClosedCompanies::class)->handle());
+
+        $platform = array_values(array_filter($this->publisher->pushed, static fn (array $said): bool => 'platform' === $said['channel']));
+        self::assertSame([['type' => 'changed', 'kind' => 'company', 'id' => $id, 'action' => RemoveClosedCompanies::REMOVED, 'actor' => null, 'origin' => null]], array_column($platform, 'data'));
     }
 
     private function clerkOfBoth(): User
