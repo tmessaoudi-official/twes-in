@@ -28,10 +28,10 @@
 # Usage: value-direction.sh [--root DIR] [--min N] [--min-isolated N] [--min-read N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-min=18
-min_isolated=376
+min=19
+min_isolated=397
 # Interpolations read for the fourth rule. The three floors sit three under what the tree holds.
-min_read=3131
+min_read=3204
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
