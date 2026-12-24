@@ -179,6 +179,7 @@ const AS = process.env['GALLERY_AS'] ?? 'operator';
 const TESTERS = ['owner', 'admin', 'member', 'clerk', 'accountant'];
 // DemoCompanies::TESTER_PASSWORD in the API's fixtures: e2e imports nothing from the app.
 const TESTER_PASSWORD = 'twes-role-test-2026';
+const AS_PASSWORD = AS === 'operator' ? OPERATOR_PASSWORD : TESTER_PASSWORD;
 // `fr`, `en` or `ar`; `rtl` draws the French texts right to left, to tell a layout fault from a wording one.
 const LANGUAGE = process.env['GALLERY_LANG'] ?? 'fr';
 const RIGHT_TO_LEFT = LANGUAGE === 'rtl' || LANGUAGE === 'ar';
@@ -450,7 +451,7 @@ test('every screen, desktop and phone, light and dark', async ({ browser, page }
 
   if (LANGUAGE === 'rtl') await rightToLeft(page);
   await signInAs(page, AS);
-  await workIn(page, COMPANY);
+  await workIn(page, COMPANY, AS_PASSWORD);
   await forgetPresentationChoices(page);
   if (LANGUAGE === 'en' || LANGUAGE === 'ar') {
     // Chosen as a person does, on « Mon compte »; the next run's forgetting puts it back.
@@ -597,7 +598,7 @@ test('where the focus is on every screen and step', async ({ browser, page }) =>
   save();
 
   await signInAs(page, AS);
-  await workIn(page, COMPANY);
+  await workIn(page, COMPANY, AS_PASSWORD);
   await forgetPresentationChoices(page);
   for (const screen of SIGNED_IN.filter((each) => ONLY.length === 0 || ONLY.includes(each.key))) {
     try {

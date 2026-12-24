@@ -14,7 +14,13 @@ export async function forgetPresentationChoices(page: Page): Promise<void> {
     const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } | null };
     if (me.company === null) return [];
     const base = `/api/companies/${me.company.id}/settings`;
-    const rows = (await (await fetch(`${base}?chain=presentation`)).json()) as {
+    const answered = await fetch(`${base}?chain=presentation`);
+    if (!answered.ok) {
+      throw new Error(
+        `reading the presentation choices answered ${answered.status}: ${await answered.text()}`,
+      );
+    }
+    const rows = (await answered.json()) as {
       key: string;
       levels: { level: string }[];
     }[];
@@ -31,7 +37,10 @@ export async function forgetPresentationChoices(page: Page): Promise<void> {
       ),
     );
   }, CSRF);
-  expect(statuses.every((status) => status === 204)).toBe(true);
+  expect(
+    statuses.filter((status) => status !== 204),
+    'what forgetting a choice answered instead of 204',
+  ).toEqual([]);
   // What the page already shows was read before the choices were forgotten.
   await page.reload();
 }

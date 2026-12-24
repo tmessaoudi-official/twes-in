@@ -59,8 +59,18 @@ export async function signIn(page: Page): Promise<void> {
   await iconFontLoaded(page);
 }
 
-/** Moves the session to the company of that name, as the review tools do before drawing its screens. */
-export async function workIn(page: Page, name: string): Promise<void> {
+/** What the SPA sends as its token: any value of the right shape is accepted. */
+const CSRF = '0123456789abcdef0123456789abcdef';
+
+/**
+ * Moves the session to the company of that name, as the review tools do before drawing its screens, and gives the
+ * proof an account in several companies owes it: on a stack nobody entered it on, every read of it is held until then.
+ */
+export async function workIn(
+  page: Page,
+  name: string,
+  password: string = OPERATOR_PASSWORD,
+): Promise<void> {
   const outcome = await page.evaluate(async (wanted) => {
     const headers = {
       Accept: 'application/json',
@@ -83,6 +93,7 @@ export async function workIn(page: Page, name: string): Promise<void> {
     return switched.ok ? 'ok' : `switching answered ${switched.status}`;
   }, name);
   if (outcome !== 'ok') throw new Error(outcome);
+  await proveEntry(page, CSRF, password);
 }
 
 /**
@@ -92,13 +103,8 @@ export async function workIn(page: Page, name: string): Promise<void> {
  * keeps a run about invoices about Demo's invoices, and it gives the proof an account in several companies owes Demo.
  */
 export async function inACompany(page: Page, csrf: string): Promise<void> {
-  const proof = await page.evaluate(async (token) => {
-    interface Me {
-      company: { id: string; name: string } | null;
-      companyProof: { passkey: boolean; code: boolean; password: boolean } | null;
-    }
-    const read = async () => (await (await fetch('/api/auth/me')).json()) as Me;
-    let me = await read();
+  await page.evaluate(async (token) => {
+    const me = (await (await fetch('/api/auth/me')).json()) as { company: { name: string } | null };
     if (me.company?.name !== 'Demo') {
       const answered = (await (await fetch('/api/me/companies')).json()) as
         { member: { companyId: string; name: string }[] } | { companyId: string; name: string }[];
@@ -112,12 +118,22 @@ export async function inACompany(page: Page, csrf: string): Promise<void> {
       });
       if (!moved.ok)
         throw new Error(`choosing ${demo.name} answered ${moved.status}: ${await moved.text()}`);
-      me = await read();
     }
+  }, csrf);
+  await proveEntry(page, csrf, OPERATOR_PASSWORD);
+}
+
+/** Proves who is at the screen to the company the session works in, where it asks; elsewhere this does nothing. */
+async function proveEntry(page: Page, csrf: string, password: string): Promise<void> {
+  const proof = await page.evaluate(async () => {
+    const me = (await (await fetch('/api/auth/me')).json()) as {
+      company: { id: string } | null;
+      companyProof: { passkey: boolean; code: boolean; password: boolean } | null;
+    };
     return me.company === null || me.companyProof === null
       ? null
       : { companyId: me.company.id, code: me.companyProof.code };
-  }, csrf);
+  });
   if (proof === null) return;
   // An account in two companies or more proves itself for each it enters, once per sign-in; a code the sign-in spent
   // is refused as a replay, so the proof is tried again with the next step's code, thirty seconds on: every attempt
@@ -133,7 +149,7 @@ export async function inACompany(page: Page, csrf: string): Promise<void> {
             body: JSON.stringify(code === null ? { password } : { password, code }),
           })
         ).status,
-      [proof.companyId, csrf, OPERATOR_PASSWORD, code] as const,
+      [proof.companyId, csrf, password, code] as const,
     );
     expect(status).toBe(204);
   }).toPass({ intervals: [31_000], timeout: 70_000 });
