@@ -401,7 +401,8 @@ export class RolesPage implements OnInit {
     if (!companyId) return;
     if (await this.facade.remove(companyId, row.id, row.version)) {
       this.feedback.effect('company.roles.deleted', {}, 'definitif');
-      this.shut();
+      // Another role's editor stays, with what is ticked in it.
+      if (this.openId() === row.id) this.shut();
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
       await this.facade.load(companyId);

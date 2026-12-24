@@ -286,6 +286,33 @@ describe('RolesPage', () => {
     );
   });
 
+  it.each([
+    { said: 'keeps another role’s editor and ticks', open: 'gérant' },
+    { said: 'closes the deleted role’s editor', open: 'barista' },
+  ])('$said', async ({ open: opened }) => {
+    roles.set([owner, member, barista, { ...barista, id: 'r-gerant', name: 'gérant' }]);
+    await open();
+    q(`role-open-${opened}`)!.click();
+    await settle();
+    tickOf('user.write').click();
+    await settle();
+
+    q('role-delete-barista')!.click();
+    await settle();
+    await answer('run');
+    await vi.waitFor(() =>
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toHaveLength(1),
+    );
+    await settle();
+
+    if (opened === 'barista') {
+      expect(q('role-matrix')).toBeNull();
+    } else {
+      expect(q('role-matrix')).not.toBeNull();
+      expect(tickOf('user.write').checked).toBe(true);
+    }
+  });
+
   it('keeps a role revised since the list was read, says so and reads the list again', async () => {
     facade.remove.mockImplementation(async () => {
       error.set('record_changed');
