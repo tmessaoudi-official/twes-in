@@ -158,8 +158,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
     {
         $mine = $this->note('BL-2026-00001');
         $otherCustomers = $this->note('BL-2026-00002', customer: $this->customer($this->company, 'CLI-0002'));
-        $branch = new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones))
-            ->create($this->company, new EstablishmentDetails('001', 'Sfax', null, null, null, null, null, null, false), null);
+        $branch = $this->branch();
         $fromTheBranch = $this->note('BL-2026-00003', establishment: $branch);
         $theirs = $this->note('BL-2026-00001', company: $this->globex);
 
@@ -215,8 +214,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $delivered = $this->note('BL-2026-00002');
         $delivered->deliver($this->clock->now(), $this->clock->now(), ReceiverRule::Optional);
         $otherCustomers = $this->note('BL-2026-00003', customer: $this->customer($this->company, 'CLI-0002'));
-        $branch = new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones))
-            ->create($this->company, new EstablishmentDetails('001', 'Sfax', null, null, null, null, null, null, false), null);
+        $branch = $this->branch();
         $fromTheBranch = $this->note('BL-2026-00004', establishment: $branch);
         $theirs = $this->note('BL-2026-00001', company: $this->globex);
         $draft = DeliveryNote::create($this->company, $this->establishment($this->company), $this->customer, new DeliveryNoteHeader(), [new DeliveryNoteLineDetails(null, 'Pièce', '1', $this->unit('C62'), '10', [])], $this->clock->now());
@@ -342,23 +340,29 @@ final class InvoiceDeliveryNotesTest extends TestCase
     {
         $draft = $this->drafted($this->invoicing->draftInvoice($this->company, [$this->note('BL-2026-00001')->getId()], null));
         $otherCustomer = $this->note('BL-2026-00002', customer: $this->customer($this->company, 'CLI-0002'));
+        $fromTheBranch = $this->note('BL-2026-00004', establishment: $this->branch());
         $theirs = $this->note('BL-2026-00001', company: $this->globex);
         $fine = $this->note('BL-2026-00003');
         $before = array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines());
         $audited = \count($this->audit->entries);
 
         foreach ([
-            'a note of another customer' => [InvalidDeliveryNote::class, fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [$otherCustomer->getId()], null)],
-            'a note of another company' => [InvalidDeliveryNote::class, fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [$theirs->getId()], null)],
-            'no note at all' => [InvalidDeliveryNote::class, fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [], null)],
-            'another company\'s invoice' => [InvoiceNotFound::class, fn () => $this->invoicing->addToDraft($this->globex, $draft->getId(), [$fine->getId()], null)],
-        ] as $case => [$expected, $attempt]) {
+            'a note of another customer' => ['notes_other_party', fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [$otherCustomer->getId()], null)],
+            'a note of another establishment' => ['notes_other_party', fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [$fromTheBranch->getId()], null)],
+            'a note of another company' => ['unknown_choice', fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [$theirs->getId()], null)],
+            'no note at all' => ['value_required', fn () => $this->invoicing->addToDraft($this->company, $draft->getId(), [], null)],
+        ] as $case => [$reason, $attempt]) {
             try {
                 $attempt();
                 self::fail("$case was accepted");
-            } catch (\RuntimeException|\DomainException $refused) {
-                self::assertInstanceOf($expected, $refused, $case);
+            } catch (InvalidDeliveryNote $refused) {
+                self::assertSame($reason, $refused->reason, $case);
             }
+        }
+        try {
+            $this->invoicing->addToDraft($this->globex, $draft->getId(), [$fine->getId()], null);
+            self::fail('another company\'s invoice was added to');
+        } catch (InvoiceNotFound) {
         }
         self::assertSame([$before, $audited], [array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines()), \count($this->audit->entries)]);
 
@@ -425,8 +429,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
     public function testACompanyInvoicingEachPartyDraftsOneInvoicePerCustomerAndEstablishmentInTheOrderTheNotesWereNumbered(): void
     {
         $other = $this->customer($this->company, 'CLI-0002');
-        $branch = new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones))
-            ->create($this->company, new EstablishmentDetails('001', 'Sfax', null, null, null, null, null, null, false), null);
+        $branch = $this->branch();
         $first = $this->note('BL-2026-00001');
         $theirs = $this->note('BL-2026-00002', customer: $other);
         $fromTheBranch = $this->note('BL-2026-00003', establishment: $branch);
@@ -461,6 +464,13 @@ final class InvoiceDeliveryNotesTest extends TestCase
             self::assertSame('notes_one_customer', $refused->reason);
         }
         self::assertCount(1, $this->invoicing->draftInvoices($this->company, [$mine->getId()], null, eachParty: false), 'the notes of one party make one draft either way');
+    }
+
+    /** A second establishment of the company, whose own series numbers what leaves it. */
+    private function branch(): Establishment
+    {
+        return new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones))
+            ->create($this->company, new EstablishmentDetails('001', 'Sfax', null, null, null, null, null, null, false), null);
     }
 
     private function drafted(Uuid $id): Invoice

@@ -24,6 +24,7 @@ use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakePdfRenderer;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -264,6 +265,9 @@ final class InvoiceDeliveriesTest extends ApiTestCase
 
     public function testARevisedNoteKeepsWhatTheInvoiceBilledAndCarriesNothingElse(): void
     {
+        $sfax = Establishment::create($this->company, 'SFAX', 'Sfax', false, self::heldNow());
+        $this->em()->persist($sfax);
+        $this->em()->flush();
         $this->signedIn(self::SELLER);
         $invoiceId = $this->issued();
         $lathe = $this->stringAt($this->invoiceLines($invoiceId)[0], 'id');
@@ -300,6 +304,9 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $this->postJson($this->path('delivery-notes'), [...$this->writable($note), 'customerId' => $this->customer($this->company, 'CLI-0002')->getId()->toRfc4122(), 'lines' => [[...$this->writableLine($line), 'quantity' => '1']]]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('customer_of_source', $this->refusalOf('customerId')[0], 'an invoice is delivered to its customer');
+        $this->postJson($this->path('delivery-notes'), [...$this->writable($note), 'establishmentId' => $sfax->getId()->toRfc4122(), 'lines' => [[...$this->writableLine($line), 'quantity' => '1']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('establishment_of_source', $this->refusalOf('establishmentId')[0], 'the goods of an invoice leave its establishment');
     }
 
     public function testThePrintedNoteNamesTheInvoiceItDelivers(): void

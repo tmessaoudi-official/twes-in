@@ -26,6 +26,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakePdfRenderer;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
@@ -125,6 +126,9 @@ final class QuoteDeliveriesTest extends ApiTestCase
 
     public function testARevisedNoteKeepsTheQuoteLineItDeliversAndWhatTheCustomerAccepted(): void
     {
+        $sfax = Establishment::create($this->company, 'SFAX', 'Sfax', false, self::heldNow());
+        $this->em()->persist($sfax);
+        $this->em()->flush();
         $this->signedIn(self::SELLER);
         $quoteId = $this->accepted();
         [$lathe] = $this->quoteLineIds($quoteId);
@@ -167,6 +171,9 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->postJson($this->path('delivery-notes'), [...$this->writable($note), 'customerId' => $this->customer($this->company, 'CLI-0002')->getId()->toRfc4122(), 'lines' => [[...$this->writableLine($line), 'quantity' => '1']]]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('customer_of_source', $this->refusalOf('customerId')[0], 'a quote is delivered to its customer');
+        $this->postJson($this->path('delivery-notes'), [...$this->writable($note), 'establishmentId' => $sfax->getId()->toRfc4122(), 'lines' => [[...$this->writableLine($line), 'quantity' => '1']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('establishment_of_source', $this->refusalOf('establishmentId')[0], 'the goods of a quote leave its establishment');
     }
 
     public function testWhatIsNotAnAcceptedQuoteOfTheCompanyOrNotTheCallersToDeliverIsRefused(): void

@@ -26,6 +26,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Application\ListLimits;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\KeptNames;
 use Symfony\Component\HttpFoundation\Response;
@@ -650,10 +651,14 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertStringContainsString('lines[0].sourceDeliveryNoteLineId', (string) $this->client->getResponse()->getContent());
     }
 
-    public function testADraftInvoicingNotesStaysWithTheirCustomerUntilItInvoicesNoneOfThem(): void
+    public function testADraftInvoicingNotesStaysWithTheirCustomerAndEstablishmentUntilItInvoicesNoneOfThem(): void
     {
-        // Moved to another customer, one customer's delivered goods were invoiced to another, and the note marked invoiced.
+        // Moved to another customer, one customer's delivered goods were invoiced to another, and the note marked invoiced;
+        // moved to another establishment, what one place delivered is numbered in another's series.
         $other = $this->customer('CLI-0002')->getId()->toRfc4122();
+        $sfax = Establishment::create($this->company, 'SFAX', 'Sfax', false, self::heldNow());
+        $this->em()->persist($sfax);
+        $this->em()->flush();
         $this->signedIn();
         $note = $this->validatedNote();
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note]]);
@@ -663,7 +668,10 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
 
         $this->sendJson('PUT', $path, ['customerId' => $other] + $this->invoiceBody($draft));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringContainsString('customerId', (string) $this->client->getResponse()->getContent());
+        self::assertSame(['notes_keep_customer', []], $this->refusalOf('customerId'));
+        $this->sendJson('PUT', $path, ['establishmentId' => $sfax->getId()->toRfc4122()] + $this->invoiceBody($draft));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['notes_keep_establishment', []], $this->refusalOf('establishmentId'));
 
         $line = $this->arrayAt($draft, 'lines')[0];
         self::assertIsArray($line);
@@ -672,7 +680,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
             self::assertNotSame('', $this->refusalOf('lines[0].quantity')[0], $typed);
         }
-        $this->sendJson('PUT', $path, ['customerId' => $other, 'lines' => [[...array_diff_key($line, ['net' => true, 'sourceDeliveryNoteLineId' => true]), 'description' => 'Écrite à la main']]] + $this->invoiceBody($draft));
+        $this->sendJson('PUT', $path, ['customerId' => $other, 'establishmentId' => $sfax->getId()->toRfc4122(), 'lines' => [[...array_diff_key($line, ['net' => true, 'sourceDeliveryNoteLineId' => true]), 'description' => 'Écrite à la main']]] + $this->invoiceBody($draft));
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'once no line invoices a note, the draft is anybody\'s');
     }
 
