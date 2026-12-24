@@ -44,11 +44,13 @@ class StaticLoader implements TranslateLoader {
 
 describe('SignupPage', () => {
   const availability = signal<SignupAvailability | null>(null);
+  const availabilityUnread = signal<SignupError | null>(null);
   const requested = signal(false);
   const busy = signal(false);
   const error = signal<SignupError | null>(null);
   const facade = {
     availability,
+    availabilityUnread,
     requested,
     busy,
     error,
@@ -59,6 +61,7 @@ describe('SignupPage', () => {
 
   beforeEach(async () => {
     availability.set({ enabled: true, countries: ['TN'] });
+    availabilityUnread.set(null);
     requested.set(false);
     busy.set(false);
     error.set(null);
@@ -117,6 +120,24 @@ describe('SignupPage', () => {
     expect(query('signup-closed')).not.toBeNull();
     expect(query('signup-email')).toBeNull();
     expect(query<HTMLAnchorElement>('signup-back')?.getAttribute('href')).toBe('/login');
+  });
+
+  it('says it could not read whether signup is open, never that it is closed, and reads it again', async () => {
+    availability.set(null);
+    availabilityUnread.set('network');
+    const { fixture, query } = await render();
+
+    expect(query('signup-closed')).toBeNull();
+    expect(query('signup-unread')).not.toBeNull();
+
+    facade.loadAvailability.mockReset().mockImplementation(async () => {
+      availabilityUnread.set(null);
+      availability.set({ enabled: true, countries: ['TN'] });
+    });
+    query<HTMLButtonElement>('signup-retry')!.click();
+    await fixture.whenStable();
+    expect(query('signup-unread')).toBeNull();
+    expect(query('signup-email')).not.toBeNull();
   });
 
   it('asks for a link in the language the page speaks, then answers the same whoever the address is', async () => {

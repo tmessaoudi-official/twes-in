@@ -11,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { WebParameters } from '../shared/build/web-parameters';
 import { DurationPipe } from '../shared/i18n/duration-pipe';
 import { LanguageFacade } from '../shared/i18n/language-facade';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { SignupFacade } from './signup-facade';
 import { EMAIL_MAX, emailRule, emailTypo } from '../shared/form/email-rule';
 import { lengthSaid } from '../shared/form/length-said';
@@ -28,6 +29,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-signup-page',
   imports: [
+    ReadFailed,
     RefusalPipe,
     TypedFirst,
     SignedOutLayout,
@@ -51,6 +53,7 @@ export class SignupPage implements OnInit {
   private readonly language = inject(LanguageFacade);
 
   protected readonly availability = this.signup.availability;
+  protected readonly unread = this.signup.availabilityUnread;
   protected readonly requested = this.signup.requested;
   protected readonly busy = this.signup.busy;
   protected readonly error = this.signup.error;
@@ -73,6 +76,11 @@ export class SignupPage implements OnInit {
   async ngOnInit(): Promise<void> {
     this.signup.forget();
     await this.signup.loadAvailability();
+  }
+
+  /** « Réessayer »: whether signup is open, read again. */
+  protected readAgain(): void {
+    void this.signup.loadAvailability();
   }
 
   protected async submit(): Promise<void> {

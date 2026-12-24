@@ -14,23 +14,24 @@ import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
-const CLOSED: SignupAvailability = { enabled: false, countries: [] };
-
 /** Signup as signals: whether it is open, the link being looked at, and how asking and finishing went. */
 @Injectable({ providedIn: 'root' })
 export class SignupFacade {
   private readonly api = inject(SignupApi);
   private readonly availabilitySignal = sessionSignal<SignupAvailability | null>(null);
+  private readonly availabilityUnreadSignal = sessionSignal<SignupError | UnknownRefusal | null>(
+    null,
+  );
   private readonly linkEmailSignal = sessionSignal<string | null>(null);
   private readonly requestedSignal = sessionSignal(false);
   private readonly completedSignal = sessionSignal<SignupCompleted | null>(null);
-  private readonly state = requestState<SignupError | UnknownRefusal>((error) =>
-    error instanceof SignupRefused ? error.code : failureOf(error),
-  );
+  private readonly state = requestState<SignupError | UnknownRefusal>(codeOf);
   private readonly visits = new LatestRequest();
 
-  /** Null until read; closed when the API cannot say, since offering a signup that may not exist helps nobody. */
+  /** Null until read, and when the API cannot say: neither offered, as it may not exist, nor said to be closed. */
   readonly availability = this.availabilitySignal.asReadonly();
+  /** Why it could not be read, null once it was. */
+  readonly availabilityUnread = this.availabilityUnreadSignal.asReadonly();
   readonly linkEmail = this.linkEmailSignal.asReadonly();
   readonly requested = this.requestedSignal.asReadonly();
   readonly completed = this.completedSignal.asReadonly();
@@ -49,16 +50,18 @@ export class SignupFacade {
     this.state.clearError();
   }
 
-  async loadAvailability(): Promise<SignupAvailability> {
-    let availability = CLOSED;
+  async loadAvailability(): Promise<void> {
+    let availability: SignupAvailability | null = null;
+    let unread: SignupError | UnknownRefusal | null = null;
     try {
       availability = await this.api.availability();
-    } catch {
-      // failure-kept: closed, as above.
+    } catch (error) {
+      unread = codeOf(error);
     }
     // answer-order: the installation's one answer, the same whoever asked it first.
     this.availabilitySignal.set(availability);
-    return availability;
+    // answer-order: as above.
+    this.availabilityUnreadSignal.set(unread);
   }
 
   async request(email: string, locale: string): Promise<boolean> {
@@ -102,4 +105,8 @@ export class SignupFacade {
     const answer = await this.state.writeAnswer(call);
     return answer === null ? refused : answer;
   }
+}
+
+function codeOf(error: unknown): SignupError | UnknownRefusal {
+  return error instanceof SignupRefused ? error.code : failureOf(error);
 }

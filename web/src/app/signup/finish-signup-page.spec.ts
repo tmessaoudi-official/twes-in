@@ -56,12 +56,14 @@ describe('FinishSignupPage', () => {
     enabled: true,
     countries: ['FR', 'TN'],
   });
+  const availabilityUnread = signal<SignupError | null>(null);
   const linkEmail = signal<string | null>('new@example.test');
   const completed = signal<SignupCompleted | null>(null);
   const busy = signal(false);
   const error = signal<SignupError | null>(null);
   const facade = {
     availability,
+    availabilityUnread,
     linkEmail,
     completed,
     busy,
@@ -74,6 +76,7 @@ describe('FinishSignupPage', () => {
 
   beforeEach(async () => {
     availability.set({ enabled: true, countries: ['FR', 'TN'] });
+    availabilityUnread.set(null);
     linkEmail.set('new@example.test');
     completed.set(null);
     busy.set(false);
@@ -138,6 +141,25 @@ describe('FinishSignupPage', () => {
     expect(options.find((option) => option.value === 'TN')?.label).toBe(
       '\u{1F1F9}\u{1F1F3} Tunisie',
     );
+  });
+
+  it('says the countries could not be read, and reads them again without losing what is typed', async () => {
+    availability.set(null);
+    availabilityUnread.set('network');
+    const { fixture, query } = await render();
+    type(query<HTMLInputElement>('signup-name')!, 'Nadia');
+    expect(query('signup-countries-unread')).not.toBeNull();
+
+    facade.loadAvailability.mockReset().mockImplementation(async () => {
+      availabilityUnread.set(null);
+      availability.set({ enabled: true, countries: ['TN'] });
+    });
+    query<HTMLButtonElement>('signup-countries-retry')!.click();
+    await fixture.whenStable();
+
+    expect(facade.loadAvailability).toHaveBeenCalledOnce();
+    expect(query('signup-countries-unread')).toBeNull();
+    expect(query<HTMLInputElement>('signup-name')?.value).toBe('Nadia');
   });
 
   it('finishes with what was typed, in the browser time zone unless another is chosen', async () => {

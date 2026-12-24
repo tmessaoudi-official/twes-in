@@ -62,6 +62,8 @@ export class FinishSignupPage implements OnInit {
   /** What the API refused, said under each field it names, a refusal no field takes on the form's own line. */
   protected readonly step = new FormStep(inject(TranslateService), inject(RefusalFigures));
   protected readonly countries = computed(() => this.signup.availability()?.countries ?? []);
+  /** A form with no country to choose could not be sent, and nothing said why. */
+  protected readonly countriesUnread = this.signup.availabilityUnread;
   /** Each country as every screen names it, in the order of those names. */
   protected readonly countryOptions = computed(() =>
     countriesNamed(this.countries(), this.language.current()).map(({ code, label }) => ({
@@ -99,6 +101,11 @@ export class FinishSignupPage implements OnInit {
     this.signup.forget();
     await Promise.all([this.signup.loadAvailability(), this.signup.loadLink(this.token())]);
   }
+  /** The countries alone, beside a link already read, so what is typed stays. */
+  protected readCountriesAgain(): void {
+    void this.signup.loadAvailability();
+  }
+
   /** « Réessayer », offered only when the server could not be reached: the link read again. */
   protected readAgain(): void {
     void this.signup.loadLink(this.token());

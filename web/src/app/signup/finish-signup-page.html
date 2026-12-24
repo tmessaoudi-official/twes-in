@@ -137,6 +137,15 @@
           [required]="true"
           [options]="countryOptions()"
         />
+        @if (countriesUnread(); as code) {
+          <app-read-failed
+            testId="signup-countries-unread"
+            retryTestId="signup-countries-retry"
+            (retry)="readCountriesAgain()"
+          >
+            {{ code | refusal: 'signup.request.errors' : { retry: budget.retry() } }}
+          </app-read-failed>
+        }
         @if (form.controls.countryCode.getError('refused'); as refused) {
           <span role="alert" class="px-2 text-xs text-error" data-testid="signup-country-error">{{
             refused.key | translate: refused.params

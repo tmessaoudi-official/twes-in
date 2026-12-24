@@ -3,7 +3,11 @@
     {{ 'signup.request.title' | translate }}
   </h1>
 
-  @if (availability(); as open) {
+  @if (unread(); as code) {
+    <app-read-failed testId="signup-unread" retryTestId="signup-retry" (retry)="readAgain()">
+      {{ code | refusal: 'signup.request.errors' : { retry: budget.retry() } }}
+    </app-read-failed>
+  } @else if (availability(); as open) {
     @if (!open.enabled) {
       <p data-testid="signup-closed">{{ 'signup.request.closed' | translate }}</p>
     } @else if (requested()) {

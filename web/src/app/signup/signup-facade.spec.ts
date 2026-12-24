@@ -25,14 +25,21 @@ describe('SignupFacade', () => {
     facade = TestBed.inject(SignupFacade);
   });
 
-  it('knows whether signup is open, and takes an unreachable API for closed', async () => {
+  it('knows whether signup is open, and says an API that did not answer as neither open nor closed', async () => {
     api.availability.mockResolvedValue({ enabled: true, countries: ['TN'] });
     await facade.loadAvailability();
     expect(facade.availability()).toEqual({ enabled: true, countries: ['TN'] });
+    expect(facade.availabilityUnread()).toBeNull();
 
     api.availability.mockRejectedValue(new SignupRefused('network'));
     await facade.loadAvailability();
+    expect(facade.availability()).toBeNull();
+    expect(facade.availabilityUnread()).toBe('network');
+
+    api.availability.mockResolvedValue({ enabled: false, countries: [] });
+    await facade.loadAvailability();
     expect(facade.availability()).toEqual({ enabled: false, countries: [] });
+    expect(facade.availabilityUnread()).toBeNull();
   });
 
   it('says a link was asked for without saying whether the address has an account', async () => {
