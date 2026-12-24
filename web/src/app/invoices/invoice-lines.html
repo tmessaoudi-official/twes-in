@@ -32,7 +32,7 @@
             <p class="text-sm text-on-surface-variant">
               <bdi>{{ taxNamesOf(line) }}</bdi>
             </p>
-            @if (figuresOf(i); as figures) {
+            @if (figuresOf(line); as figures) {
               <app-line-figures
                 [figures]="figures"
                 [scale]="options().currencyScale"
@@ -40,7 +40,7 @@
                 [testId]="'line-' + i"
                 [taxName]="taxNamesFor(line)"
               />
-            } @else if (nets()[i]; as net) {
+            } @else if (netOf(line); as net) {
               <p class="ms-auto tabular-nums" [attr.data-testid]="'line-' + i + '-net'">
                 {{ 'invoices.lines.net' | translate }}
                 <span class="font-semibold">{{ net | amount: options().currencyScale }}</span>
@@ -408,7 +408,7 @@
                 </div>
               }
             }
-            @if (figuresOf(i); as figures) {
+            @if (figuresOf(line); as figures) {
               <app-line-figures
                 [figures]="figures"
                 [scale]="options().currencyScale"
@@ -416,7 +416,7 @@
                 [testId]="'line-' + i"
                 [taxName]="taxNamesFor(line)"
               />
-            } @else if (netOf(i, line); as net) {
+            } @else if (netOf(line); as net) {
               <p class="ms-auto tabular-nums" [attr.data-testid]="'line-' + i + '-net'">
                 {{ 'invoices.lines.net' | translate }}
                 <span class="font-semibold">{{ net | amount: options().currencyScale }}</span>

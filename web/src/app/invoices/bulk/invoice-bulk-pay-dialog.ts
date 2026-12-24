@@ -23,6 +23,7 @@ import { buildFormGroup } from '../../shared/form/form-builder';
 import type { FormDescriptor } from '../../shared/form/form-types';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
 import { AmountPipe } from '../../shared/i18n/format-pipes';
+import { PAYMENT_REFERENCE_MAX } from '../invoice-forms';
 import { InvoicesRefused } from '../invoices-api';
 import { InvoicesFacade } from '../invoices-facade';
 import {
@@ -44,9 +45,6 @@ export interface BulkPayData {
   /** The currency's decimals, which the amounts are shown with. */
   scale: number | null;
 }
-
-/** The longest reference a payment keeps, as the API counts it. */
-const REFERENCE_MAX = 64;
 
 /** How a payment of a whole selection is made: one day, one method, one reference for all. */
 function bulkPayForm(): FormDescriptor {
@@ -72,7 +70,7 @@ function bulkPayForm(): FormDescriptor {
             id: 'reference',
             label: 'invoices.payments.reference',
             kind: 'text',
-            maxLength: REFERENCE_MAX,
+            maxLength: PAYMENT_REFERENCE_MAX,
             hint: 'invoices.bulk.pay_reference_hint',
           },
         ],

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
+use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Module\PriceLists\Domain\Model\PriceList;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
@@ -22,6 +23,11 @@ final class WebLengthsTest extends TestCase
     public function testAPriceListsNameIsSaidAtTheApisLimit(): void
     {
         self::assertSame(PriceList::NAME_MAX, self::constantIn('price-lists/price-list-rules.ts', 'PRICE_LIST_NAME_MAX'));
+    }
+
+    public function testAPaymentsReferenceIsSaidAtTheApisLimit(): void
+    {
+        self::assertSame(PaymentDetails::REFERENCE_MAX, self::constantIn('invoices/invoice-forms.ts', 'PAYMENT_REFERENCE_MAX'));
     }
 
     public function testATextsWordingIsSaidAtTheApisLimit(): void

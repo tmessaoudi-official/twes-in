@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { FieldValue, FormDescriptor, FormValues } from '../../shared/form/form-types';
+import { PAYMENT_REFERENCE_MAX } from '../invoice-forms';
 import type { OverpaymentInput } from '../invoices-types';
 import { typedText } from '../../shared/form/typed-text';
 
@@ -31,7 +32,7 @@ export function overpaymentForm(): FormDescriptor {
             id: 'reference',
             label: 'invoices.overpayment.reference',
             kind: 'text',
-            maxLength: 120,
+            maxLength: PAYMENT_REFERENCE_MAX,
             hint: 'invoices.overpayment.reference_hint',
           },
           {

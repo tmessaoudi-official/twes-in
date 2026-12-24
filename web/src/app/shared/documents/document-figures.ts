@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { computed, InjectionToken, inject, type Signal } from '@angular/core';
+import { computed, InjectionToken, inject, linkedSignal, type Signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, from, map, of, switchMap } from 'rxjs';
 
@@ -164,4 +164,30 @@ export function liveFigures<T>(
     ),
     { initialValue: null },
   );
+}
+
+/**
+ * Each line's figures, found by its controls rather than by its place. The figures come by position, and stay until
+ * the next answer: a line removed meanwhile moved the ones below it onto their neighbour's. They are placed once, when
+ * they arrive; an answer about more lines than there are was asked before one was removed, and is left out, as is one
+ * about another number of lines than those just drawn again from the saved document.
+ */
+export function figuresByLine<Line extends object>(
+  figures: () => readonly (LineFigures | null)[] | null,
+  lines: () => { readonly controls: readonly Line[] },
+): (line: Line) => LineFigures | null {
+  interface Source {
+    readonly read: readonly (LineFigures | null)[] | null;
+    readonly rows: { readonly controls: readonly Line[] };
+  }
+  const placed = linkedSignal<Source, ReadonlyMap<Line, LineFigures | null>>({
+    source: () => ({ read: figures(), rows: lines() }),
+    computation: ({ read, rows }, previous) => {
+      const { controls } = rows;
+      const missing = controls.length - (read?.length ?? 0);
+      const fits = previous?.source.rows === rows ? missing >= 0 : missing === 0;
+      return new Map(controls.map((line, index) => [line, fits ? (read?.[index] ?? null) : null]));
+    },
+  });
+  return (line) => placed().get(line) ?? null;
 }

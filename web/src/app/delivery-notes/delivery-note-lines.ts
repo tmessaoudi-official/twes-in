@@ -49,7 +49,7 @@ import { DeliveryNotesFacade } from './delivery-notes-facade';
 import { productPhotoUrl } from '../products/photos/product-photo-url';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import type { OnHand } from '../shared/documents/line-stock';
-import type { LineFigures } from '../shared/documents/document-figures';
+import { figuresByLine, type LineFigures } from '../shared/documents/document-figures';
 import { LineFiguresView } from '../shared/documents/line-figures';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { FieldError } from '../shared/form/form-builder';
@@ -452,9 +452,7 @@ export class DeliveryNoteLines {
     );
   }
 
-  protected figuresOf(index: number): LineFigures | null {
-    return this.figures()?.[index] ?? null;
-  }
+  protected readonly figuresOf = figuresByLine(this.figures, this.lines);
 
   /** How a line's figures name its taxes: by the names of the taxes the line charges. */
   protected taxNamesFor(line: LineGroup): (code: string) => string | null {

@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   type DocumentFigures,
+  figuresByLine,
   type LineFigures,
   liveFigures,
   negated,
@@ -173,5 +174,62 @@ describe('liveFigures', () => {
     await settle();
     expect(shown()).toBeNull();
     expect(ask).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('figuresByLine', () => {
+  interface Row {
+    readonly name: string;
+  }
+  const [vis, pose, port]: Row[] = [{ name: 'Vis' }, { name: 'Pose' }, { name: 'Port' }];
+
+  function placed(controls: Row[], answered: (LineFigures | null)[] | null) {
+    const read = signal(answered);
+    const lines = signal({ controls });
+    const figuresOf = figuresByLine(read, lines);
+    const nets = () => lines().controls.map((row) => figuresOf(row)?.net ?? null);
+    return { read, lines, nets };
+  }
+
+  it('leaves each line the figures it was answered when the lines move, a line added having none', () => {
+    const rows = [vis!, pose!];
+    const { nets } = placed(rows, [line('1.000'), line('2.000')]);
+    expect(nets()).toEqual(['1.000', '2.000']);
+
+    rows.shift();
+    rows.push(port!);
+    expect(nets()).toEqual(['2.000', null]);
+  });
+
+  it('drops an answer about a line removed since it was asked', () => {
+    const rows = [vis!, pose!];
+    const { read, nets } = placed(rows, null);
+    expect(nets()).toEqual([null, null]);
+
+    rows.shift();
+    read.set([line('1.000'), line('2.000')]);
+    expect(nets()).toEqual([null]);
+  });
+
+  it('takes an answer that a line added since is not in', () => {
+    const rows = [vis!];
+    const { read, nets } = placed(rows, null);
+    expect(nets()).toEqual([null]);
+
+    rows.push(pose!);
+    read.set([line('1.000')]);
+    expect(nets()).toEqual(['1.000', null]);
+  });
+
+  it('gives lines drawn again from the saved document no figures of fewer lines, and the same number theirs', () => {
+    const { read, lines, nets } = placed([pose!], [line('2.000')]);
+    expect(nets()).toEqual(['2.000']);
+
+    lines.set({ controls: [vis!, pose!] });
+    expect(nets()).toEqual([null, null]);
+    read.set([line('1.000'), line('2.000')]);
+    expect(nets()).toEqual(['1.000', '2.000']);
+    lines.set({ controls: [{ name: 'Vis' }, { name: 'Pose' }] });
+    expect(nets()).toEqual(['1.000', '2.000']);
   });
 });

@@ -25,6 +25,7 @@ import {
   lineStock,
   handsGoods,
 } from './invoice-forms';
+import { overpaymentForm } from './payments/overpayment-form';
 import { FormArray } from '@angular/forms';
 import { dirtyCount } from '../shared/form/dirty-count';
 import type { LineGroup } from './invoice-forms';
@@ -209,12 +210,20 @@ describe('invoice forms', () => {
   });
 
   describe('paidShare', () => {
-    it('is the part of the total paid, in whole percent, held between 0 and 100', () => {
-      expect(paidShare(invoice({ amountPaid: '714.000' }))).toBe(50);
-      expect(paidShare(invoice({ amountPaid: '0.000' }))).toBe(0);
-      expect(paidShare(invoice({ amountPaid: '1428.000' }))).toBe(100);
-      expect(paidShare(invoice({ amountPaid: '2000.000' }))).toBe(100);
-      expect(paidShare(invoice({ total: '0.000', amountPaid: '0.000' }))).toBe(0);
+    const share = (amountPaid: string, netToPay = '1428.000') =>
+      paidShare(invoice({ total: '1428.000', netToPay, amountPaid }));
+
+    it('is the part of the net to pay that is paid, in whole percent, held between 0 and 100', () => {
+      expect(share('714.000')).toBe(50);
+      expect(share('0.000')).toBe(0);
+      expect(share('1428.000')).toBe(100);
+      expect(share('2000.000')).toBe(100);
+      expect(share('0.000', '0.000')).toBe(0);
+    });
+
+    it('reaches the whole once all but what is withheld at source is paid', () => {
+      expect(share('1000.000', '1000.000')).toBe(100);
+      expect(share('500.000', '1000.000')).toBe(50);
     });
   });
 
@@ -1085,6 +1094,16 @@ describe('invoice forms', () => {
         .map((field) => field.id);
     expect(decimals(invoiceForm(options, null))).toEqual(['discountAmount']);
     expect(decimals(paymentForm())).toEqual(['amount']);
+  });
+
+  // One longer is refused by the API, and only once sent (WebLengthsTest holds the figure to its own).
+  it('takes a payment’s reference as long as the API keeps it, whatever records it', () => {
+    const limits = [paymentForm(), overpaymentForm()].map(
+      (form) =>
+        form.sections.flatMap((section) => section.fields).find(({ id }) => id === 'reference')
+          ?.maxLength,
+    );
+    expect(limits).toEqual([64, 64]);
   });
 
   it('records a payment on today with the amount still due, and sends it trimmed', () => {

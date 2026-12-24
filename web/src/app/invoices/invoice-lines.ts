@@ -37,6 +37,7 @@ import {
   namesALot,
   offeredLineTaxes,
   pickedProduct,
+  savedNetOf,
   sourceLeftOf,
 } from './invoice-forms';
 import type {
@@ -54,7 +55,7 @@ import { Select, type SelectOption } from '../shared/form/select';
 import { ProductScans } from '../products/scan/product-scans';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import { LineCatalogue } from './line-catalogue';
-import type { LineFigures } from '../shared/documents/document-figures';
+import { figuresByLine, type LineFigures } from '../shared/documents/document-figures';
 import { LineFiguresView } from '../shared/documents/line-figures';
 import { productPhotoUrl } from '../products/photos/product-photo-url';
 import type { FieldRefusal } from '../shared/form/field-refusals';
@@ -143,7 +144,7 @@ export class InvoiceLines {
   readonly stock = input(false);
   /** The establishment the document is made at, whose shelves the stock is read from; null for the main one. */
   readonly establishmentId = input<string | null>(null);
-  /** Each line's net as last saved, by position; shown while the line is unchanged. */
+  /** Each line's net as last saved, by position, for a document read rather than edited. */
   readonly nets = input<readonly string[]>([]);
   /**
    * Each line's figures as the document stands typed, by position, or null where none are known yet; they take the
@@ -332,9 +333,7 @@ export class InvoiceLines {
     return this.readOnly() || this.errorOf(line, 'quantity') !== null ? null : sourceLeftOf(line);
   }
 
-  protected figuresOf(index: number): LineFigures | null {
-    return this.figures()?.[index] ?? null;
-  }
+  protected readonly figuresOf = figuresByLine(this.figures, this.lines);
 
   /** How a line's figures name its taxes: by the names of the taxes the line charges, found by their code. */
   protected taxNamesFor(line: LineGroup): (code: string) => string | null {
@@ -353,9 +352,9 @@ export class InvoiceLines {
     return named;
   }
 
-  protected netOf(index: number, line: LineGroup): string | null {
+  protected netOf(line: LineGroup): string | null {
     this.revision();
-    return line.pristine ? (this.nets()[index] ?? null) : null;
+    return line.pristine ? savedNetOf(line) : null;
   }
 
   /**

@@ -90,11 +90,14 @@ export function daysLate(dueDate: string, today: string): number {
   );
 }
 
-/** How much of a document's total is paid, in whole percent from 0 to 100: a drawing proportion, never a figure read. */
+/**
+ * How much of a document's net to pay is paid, in whole percent from 0 to 100: a drawing proportion, never a figure
+ * read. What is withheld at source is never paid to the company, so it is left out, as the amount due leaves it out.
+ */
 export function paidShare(invoice: InvoiceRow): number {
-  const total = Number(invoice.total);
-  if (!(total > 0)) return 0;
-  return Math.min(100, Math.max(0, Math.round((Number(invoice.amountPaid) / total) * 100)));
+  const toPay = Number(invoice.netToPay);
+  if (!(toPay > 0)) return 0;
+  return Math.min(100, Math.max(0, Math.round((Number(invoice.amountPaid) / toPay) * 100)));
 }
 
 const INVOICE_KINDS: readonly InvoiceKind[] = ['invoice', 'deposit', 'credit_note'];
@@ -605,6 +608,32 @@ function fitsUnit(options: InvoiceOptions): ValidatorFn {
 /** What each line taken from a delivery note may invoice at most, as the API answered it; kept off the form's values. */
 const SOURCE_LEFT = new WeakMap<LineGroup, string>();
 
+/** The net each line was saved at, kept with the line: one removed or added above it moves its place, not its net. */
+const SAVED_NET = new WeakMap<LineGroup, string>();
+
+/** The net a line was saved at; null for one the saved document does not hold. */
+export function savedNetOf(line: LineGroup): string | null {
+  return SAVED_NET.get(line) ?? null;
+}
+
+/**
+ * Discounts the lines as the customer now named would be, in place of the one named before. A discount somebody gave
+ * stays: one typed here, and one saved that is not the rate the former customer gave (or whose customer was never read).
+ */
+export function takeCustomerDiscount(
+  lines: LinesArray,
+  former: CustomerOption | null,
+  customer: CustomerOption,
+): void {
+  const given = former === null ? null : plainDecimal(former.defaultDiscountRate ?? '');
+  for (const line of lines.controls) {
+    const rate = line.controls.discountRate;
+    if (!rate.pristine) continue;
+    if (SAVED_NET.has(line) && plainDecimal(rate.value) !== given) continue;
+    rate.setValue(customer.defaultDiscountRate ?? '');
+  }
+}
+
 /** The most a line taken from a delivery note may invoice, without its padding zeros; null where nothing caps it. */
 export function sourceLeftOf(line: LineGroup): string | null {
   return SOURCE_LEFT.get(line) ?? null;
@@ -851,6 +880,7 @@ export function lineGroup(
     const whole = lineAmountOfUnit(discountUnitAmount.value, quantity.value, options.currencyScale);
     if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
+  if (line !== null) SAVED_NET.set(group, line.net);
   if (line?.sourceLeft != null) {
     SOURCE_LEFT.set(group, plainDecimal(line.sourceLeft));
     group.updateValueAndValidity();
@@ -1035,6 +1065,9 @@ export function handsGoods(
   );
 }
 
+/** The longest reference a payment keeps, as the API's `PaymentDetails::REFERENCE_MAX` counts it. */
+export const PAYMENT_REFERENCE_MAX = 64;
+
 /** A payment: its day, amount, method, and the reference and notes kept with it. */
 export function paymentForm(): FormDescriptor {
   return {
@@ -1067,7 +1100,7 @@ export function paymentForm(): FormDescriptor {
             id: 'reference',
             label: 'invoices.payments.reference',
             kind: 'text',
-            maxLength: 120,
+            maxLength: PAYMENT_REFERENCE_MAX,
             hint: 'invoices.payments.reference_hint',
           },
           {
