@@ -80,6 +80,7 @@
               <app-pick-field
                 [label]="'invoices.lines.product' | translate"
                 [testId]="'line-' + i + '-product'"
+                [attr.data-wrong]="line.controls.productId.invalid || null"
                 [search]="searchProducts"
                 [explainNone]="explainProducts"
                 [value]="productOf(line)"
@@ -137,6 +138,7 @@
                   required
                   (blur)="reprice(line)"
                   [attr.data-testid]="'line-' + i + '-quantity'"
+                  [attr.data-wrong]="wrongBeside(line, 'quantity') || null"
                 />
                 @if (leftOf(line); as left) {
                   <mat-hint [attr.data-testid]="'line-' + i + '-source-left'">{{
@@ -302,6 +304,7 @@
                     formControlName="discountUnitAmount"
                     appDecimal
                     [attr.data-testid]="'line-' + i + '-discount'"
+                    [attr.data-wrong]="wrongBeside(line, 'discountUnitAmount') || null"
                   />
                   <button
                     matSuffix
@@ -337,6 +340,7 @@
                     appDecimal
                     [readonly]="givesDiscountBack(line)"
                     [attr.data-testid]="'line-' + i + '-discount'"
+                    [attr.data-wrong]="wrongBeside(line, 'discountAmount') || null"
                   />
                   <button
                     matSuffix

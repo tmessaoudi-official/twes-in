@@ -24,6 +24,7 @@
             <app-pick-field
               [label]="'delivery_notes.lines.product' | translate"
               [testId]="'line-' + i + '-product'"
+              [attr.data-wrong]="line.controls.productId.invalid || null"
               [search]="searchProducts"
               [explainNone]="explainProducts"
               [value]="productOf(line)"
@@ -98,6 +99,7 @@
                 appDecimal
                 required
                 [attr.data-testid]="'line-' + i + '-quantity'"
+                [attr.data-wrong]="line.hasError('quantityDecimals') || null"
                 (blur)="reprice(line)"
               />
             </mat-form-field>

@@ -855,6 +855,41 @@ describe('PriceListsPage', () => {
     expect(query('price-rows-empty')).not.toBeNull();
   });
 
+  it('puts the cursor in the product a price was refused for, when the save is pressed again', async () => {
+    facade.open.mockResolvedValue({
+      ...wholesale,
+      items: [
+        {
+          productId: 'p1',
+          productReference: 'REF-1',
+          productName: 'Stylo',
+          minQuantity: '1.000',
+          unitPriceNet: '1.0000',
+        },
+      ],
+    });
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'items[0].productId', reason: 'invalid_price', params: {} }]);
+      return 'refused';
+    });
+    const { query, settle } = await render();
+    query<HTMLButtonElement>('row-action-edit-l2')!.click();
+    await settle();
+    switchActive(query);
+    await settle();
+    query<HTMLButtonElement>('price-list-save')!.click();
+    await settle();
+    expect(query('price-row-0-product-error')).not.toBeNull();
+
+    query<HTMLButtonElement>('price-list-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(query('price-row-0-product'));
+    error.set(null);
+    refusals.set([]);
+  });
+
   it('says each refusal of a save under its field, a price on its row, until the next change', async () => {
     const pen = { productId: 'p1', productReference: 'REF-1', productName: 'Stylo' };
     facade.open.mockResolvedValue({

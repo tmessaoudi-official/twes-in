@@ -418,6 +418,20 @@ export class InvoiceLines {
     return invalid ? refusalKey('invoices.lines.errors', field) : null;
   }
 
+  /** Whether a field is wrong for what its line holds beside it, its own value being right: the save's cursor goes there. */
+  protected wrongBeside(
+    line: LineGroup,
+    field: 'quantity' | 'discountAmount' | 'discountUnitAmount',
+  ): boolean {
+    this.revision();
+    if (field === 'quantity')
+      return line.hasError('aboveSource') || line.hasError('quantityDecimals');
+    return (
+      line.hasError('discountAboveLine') ||
+      (field === 'discountUnitAmount' && line.controls.discountAmount.invalid)
+    );
+  }
+
   /** What the API refused a line's product or taxes for, which the form never checks itself. */
   protected refusedAt(line: LineGroup, field: 'productId' | 'taxComponentIds'): FieldError | null {
     this.revision();

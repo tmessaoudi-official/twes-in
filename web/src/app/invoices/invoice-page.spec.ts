@@ -1071,6 +1071,11 @@ describe('InvoicePage', () => {
     expect(q('line-0-discount-error')?.textContent).toContain(
       'invoices.lines.errors.discount_above_line',
     );
+    q('line-0-description')!.focus();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('line-0-discount'));
 
     type('line-0-discount', '250,5');
     await settle();
@@ -2185,6 +2190,11 @@ describe('InvoicePage', () => {
     await settle();
     expect(text('line-0-quantity-error')).toContain('invoices.lines.errors.quantity_above_source');
     expect(q('line-0-source-left')).toBeNull();
+    // Wrong by what the line comes from rather than by itself: the save still puts the cursor in it.
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('line-0-quantity'));
 
     type('line-0-quantity', '6');
     await settle();

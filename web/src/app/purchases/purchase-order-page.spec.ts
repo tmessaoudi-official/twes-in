@@ -432,6 +432,19 @@ describe('PurchaseOrderPage', () => {
     expect(q('purchase-line-0-product-error')?.textContent).toContain(
       'purchases.lines.errors.productId',
     );
+    expect(document.activeElement).toBe(q('purchase-line-0-product'));
+  });
+
+  it('puts the cursor in the vendor first when none is picked, since it leads the order', async () => {
+    await open(undefined);
+    await pick('purchase-line-0-product', 'VIS-6 · Vis 6 mm');
+    type('purchase-line-0-quantity', '');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    expect(facade.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('field-vendorId'));
   });
 
   it('offers a draft its delete alone where the company offers its cancel once a delete is refused, and a sent order its cancel', async () => {

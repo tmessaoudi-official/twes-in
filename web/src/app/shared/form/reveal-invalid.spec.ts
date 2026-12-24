@@ -61,4 +61,16 @@ describe('revealInvalid', () => {
     expect(revealInvalid(new FormControl('', Validators.required), host)).toBe(true);
     expect(document.activeElement?.id).toBe('returned');
   });
+
+  it.each([
+    ['a colour', '<app-colour-field class="ng-invalid"><input id="in" /></app-colour-field>'],
+    ['a phone', '<app-phone-field class="ng-invalid"><input id="in" /></app-phone-field>'],
+    ['a record picked', '<app-pick-field data-wrong="true"><input id="in" /></app-pick-field>'],
+    ['a value refused beside others of its line', '<input id="in" data-wrong="true" />'],
+  ])('puts the cursor in %s, which carries no class of a wrong field itself', (_, drawn) => {
+    draw();
+    document.getElementById('quantity')!.outerHTML = drawn;
+    expect(revealInvalid(new FormControl('', Validators.required), host)).toBe(true);
+    expect(document.activeElement?.id).toBe('in');
+  });
 });

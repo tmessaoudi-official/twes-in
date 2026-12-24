@@ -2,8 +2,12 @@
 
 import type { AbstractControl } from '@angular/forms';
 
-/** What a person types in: the first of them a wrong value is in takes the cursor. */
-const INVALID_FIELD = [
+/**
+ * What a person types in, by how it is drawn: the first of them a wrong value is in takes the cursor. A field Angular
+ * draws no class on says it is wrong through `data-wrong`: a picker, which carries no control, and one refused for what
+ * its line holds beside it (more than its delivery note leaves, a discount above the line).
+ */
+export const INVALID_FIELDS: readonly string[] = [
   'input.ng-invalid',
   'textarea.ng-invalid',
   'select.ng-invalid',
@@ -12,7 +16,14 @@ const INVALID_FIELD = [
   'app-select.ng-invalid [role="combobox"]',
   // As Material's checkbox does, whose box is the input inside.
   'mat-checkbox.ng-invalid input',
-].join(', ');
+  'mat-radio-group.ng-invalid input',
+  'mat-slide-toggle.ng-invalid button',
+  // The colour typed, and the number beside its country.
+  'app-colour-field.ng-invalid input',
+  'app-phone-field.ng-invalid input',
+  'app-pick-field[data-wrong] input',
+  'input[data-wrong]',
+];
 
 /**
  * A form written by hand refuses the way a descriptor form does (`DescriptorForm`): its button stays active, and
@@ -35,7 +46,7 @@ export function revealInvalid(
   for (const control of wrong) control.markAllAsTouched();
   const first =
     (missing === null ? null : host.querySelector<HTMLElement>(missing)) ??
-    host.querySelector<HTMLElement>(INVALID_FIELD);
+    host.querySelector<HTMLElement>(INVALID_FIELDS.join(', '));
   first?.focus();
   return true;
 }

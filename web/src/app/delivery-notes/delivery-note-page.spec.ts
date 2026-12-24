@@ -1312,6 +1312,32 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-error')).toBeNull();
   });
 
+  it('puts the cursor in the product a line was refused for, when the save is pressed again', async () => {
+    note.set(draft);
+    await open('n1');
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([
+        {
+          field: 'lines[0].productId',
+          reason: 'product_deactivated',
+          params: { reference: 'VIS-M6' },
+        },
+      ]);
+      return null;
+    });
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('line-0-product-error')).not.toBeNull());
+
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(q('line-0-product'));
+  });
+
   it('says above the form what a line is refused for on a value it does not show', async () => {
     note.set({ ...draft, lines: [{ ...draft.lines[0]!, sourceInvoiceLineId: 'il1' }] });
     await open('n1');
