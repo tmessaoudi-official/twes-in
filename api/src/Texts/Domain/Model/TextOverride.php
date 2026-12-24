@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Texts\Domain\Model;
 
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Domain\Service\MovedTexts;
 use App\Texts\Domain\ValueObject\TextAddress;
-use App\Texts\Domain\ValueObject\TextSyntax;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -52,6 +52,13 @@ class TextOverride
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
+
+    /**
+     * The file whose wording this one was copied from when its text moved; null for one written here. It says whose copy a
+     * row is once the row it came from has gone, which the release before takes back alone.
+     */
+    #[ORM\Column(length: TextAddress::NAME_MAX, nullable: true)]
+    private ?string $copiedFrom = null;
 
     /** Moved by every change: a page sends back the one it read, and a later one refuses the save. */
     #[ORM\Version]
@@ -122,17 +129,32 @@ class TextOverride
         return $this->updatedAt;
     }
 
-    /**
-     * The same wording for the screen file a release moved its text into, as written and when: this one stays where the
-     * release before reads it. Only a screen text moves between files; an API text's domain is the code's.
-     */
-    public function inFile(string $domain): self
+    /** Where the wording it was copied from is, null for one written here. */
+    public function source(): ?TextAddress
     {
-        $address = new TextAddress($this->language, $domain, $this->key);
-        if (TextSyntax::Screen !== $this->address()->syntax() || TextSyntax::Screen !== $address->syntax()) {
-            throw new \LogicException(\sprintf('Only a screen text moves between files, not %s to %s.', $this->domain, $domain));
-        }
+        return null === $this->copiedFrom ? null : MovedTexts::before($this->address(), $this->copiedFrom);
+    }
 
-        return new self($this->company, $address, $this->value, $this->original, $this->updatedAt);
+    /**
+     * The same wording where a release moved its text, as written and when: this one stays where the release before
+     * reads it.
+     */
+    public function copyTo(TextAddress $address): self
+    {
+        $copy = new self($this->company, $address, $this->value, $this->original, $this->updatedAt);
+        $copy->copiedFrom = $this->domain;
+
+        return $copy;
+    }
+
+    /** @return bool whether it says something else now that it says what this other wording of its text does */
+    public function copyFrom(self $wording): bool
+    {
+        if (!$this->change($wording->value, $wording->original, $wording->updatedAt)) {
+            return false;
+        }
+        $this->copiedFrom = $wording->domain;
+
+        return true;
     }
 }

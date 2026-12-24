@@ -252,9 +252,10 @@ for the whole installation at `/platform/texts` (« Gérer les textes » on the 
 role given `company.texts`, words them for that company at `/company/texts` (« Textes » under the gear), over the
 installation's. Screens, mails and printed labels take them at once; the tax mentions are the law's and never offered.
 A release that changes an original a level worded keeps that level's wording and flags it « L’original a changé », with
-« Garder le mien » and « Prendre l’original ». A screen text a release moves into a page's own file keeps its wording:
-each start of the api copies the wording to that file (`app:texts:follow-moved`), never over one written there since; the row it was
-written in stays, which the release before reads if the update is taken back, and goes when the wording is taken back. The rows are
+« Garder le mien » and « Prendre l’original ». A text a release moves into another file, a page's own or, for the
+roles' names, the mails', keeps its wording: each start of the api copies the wording to that file (`app:texts:follow-moved`), never
+over one written there since; the row it was written in stays, which the release before reads if the update is taken back, and goes
+when the wording is taken back. What was reworded or taken back on the release before follows at the next update. The rows are
 `text_override`; `make reset` drops them with the rest.
 
 The seed loads no business rows. **`make fixtures`** adds two demo companies, which the operator owns:

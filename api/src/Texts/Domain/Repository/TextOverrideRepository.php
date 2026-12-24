@@ -24,13 +24,14 @@ interface TextOverrideRepository
     public function of(?Company $company, string $language): array;
 
     /**
-     * @return list<TextOverride> every screen text worded otherwise, at every level and in every language, the latest
-     *                            written first; their rows held until the transaction this runs in ends
+     * @return list<TextOverride> every text worded otherwise that a release may have moved, a screen's and those of
+     *                            `MovedTexts`, where they were and where they are, at every level and in every language,
+     *                            the latest written first; their rows held until the transaction this runs in ends
      */
-    public function lockedScreenTexts(): array;
+    public function lockedThatMove(): array;
 
     /**
-     * @return list<TextOverride> that level's other wordings of a screen text, left under the files that shipped it before;
+     * @return list<TextOverride> that level's other wordings of a text, left under the files that shipped it before;
      *                            their rows held until the transaction this runs in ends
      */
     public function lockedLeftBehind(TextOverride $override): array;

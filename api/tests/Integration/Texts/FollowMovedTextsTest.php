@@ -19,6 +19,7 @@ use App\Texts\Application\ReadTextOverrides;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -26,7 +27,7 @@ use Symfony\Component\Uid\Uuid;
  * A screen text a release moves into a page's own file keeps its wording: the wording is stored under the file that
  * shipped the text when it was written, and every reader matches that file, so without this the company's words were
  * neither shown nor listed in « Textes », the shipped word back on screen, unsaid. A screen key lives in one file only,
- * so the key names where its wording now goes. Nothing is ever deleted: a wording that cannot follow stays where it is.
+ * so the key names where its wording now goes. A wording that cannot follow stays where it is.
  */
 final class FollowMovedTextsTest extends KernelTestCase
 {
@@ -93,6 +94,64 @@ final class FollowMovedTextsTest extends KernelTestCase
         self::assertSame(0, $this->follow()->follow());
     }
 
+    /**
+     * The release before knows one row of the wording and takes that one back: the copy goes at the next start, whatever was
+     * written over it before the update was taken back.
+     */
+    #[TestWith(['screen', self::MOVED, 'screen:labels', self::MOVED])]
+    #[TestWith(['screen', self::MOVED, 'screen:labels', self::MOVED, true])]
+    #[TestWith(['roles', 'admin', 'emails', 'roles.admin'])]
+    public function testAWordingTheReleaseBeforeTookBackDoesNotComeBackWithTheUpdate(string $left, string $key, string $now, string $keyNow, bool $wordedAgain = false): void
+    {
+        $company = $this->company('Reprise annulée');
+        $this->stored($company, $left, $key, 'Les mots de la boutique', '2026-10-25 09:00:00');
+        // The installation's own, still where it was, is another level's.
+        $this->stored(null, $left, $key, 'Pour toute l’installation', '2026-10-25 09:00:00');
+        self::assertSame(2, $this->follow()->follow());
+        if ($wordedAgain) {
+            $this->em()->clear();
+            $read = Rows::int($this->db()->fetchOne('SELECT version FROM text_override WHERE company_id = ? AND domain = ?', [$company->getId()->toRfc4122(), $now]));
+            static::getContainer()->get(OverrideText::class)->override($this->em()->find(Company::class, $company->getId()), new TextAddress('fr', $now, $keyNow), 'D’autres mots', $read, null);
+        }
+        $this->db()->delete('text_override', ['company_id' => $company->getId()->toRfc4122(), 'domain' => $left]);
+        $this->em()->clear();
+
+        self::assertSame(0, $this->follow()->follow());
+
+        self::assertSame([], $this->wordings($company));
+        self::assertEquals(["$left $key" => 'Pour toute l’installation', "$now $keyNow" => 'Pour toute l’installation'], $this->wordings(null));
+    }
+
+    /** The invitation's names of the roles moved among the mails' texts, where the code says and no key can. */
+    public function testARoleWordedWhileTheUpdateWasTakenBackFollowsOverTheCopyAndIsTakenBackWhole(): void
+    {
+        $company = $this->company('Rôles');
+        $this->stored($company, 'roles', 'admin', 'gérant', '2026-10-25 09:00:00');
+        self::assertSame(1, $this->follow()->follow());
+        $this->db()->update('text_override', ['value' => 'patron', 'updated_at' => '2026-10-26 09:00:00'], ['company_id' => $company->getId()->toRfc4122(), 'domain' => 'roles']);
+        $this->em()->clear();
+
+        self::assertSame(1, $this->follow()->follow());
+        self::assertSame(['emails roles.admin' => 'patron', 'roles admin' => 'patron'], $this->wordings($company));
+        self::assertSame(0, $this->follow()->follow());
+
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company = $this->em()->find(Company::class, $company->getId()) ?? self::fail('the company vanished'), new TextAddress('fr', 'emails', 'roles.admin'), null));
+        self::assertSame(0, $this->follow()->follow());
+        self::assertSame([], $this->wordings($company));
+    }
+
+    /** The mails already said a role's name in words of the company's own: two texts then, so neither replaces the other. */
+    public function testARoleTheMailsAlreadyNamedInWordsOfTheirOwnKeepsThem(): void
+    {
+        $company = $this->company('Deux mots');
+        $this->stored($company, 'emails', 'roles.member', 'équipier', '2026-10-25 09:00:00');
+        $this->stored($company, 'roles', 'member', 'ancien mot', '2026-10-26 09:00:00');
+
+        self::assertSame(0, $this->follow()->follow());
+
+        self::assertSame(['emails roles.member' => 'équipier', 'roles member' => 'ancien mot'], $this->wordings($company));
+    }
+
     public function testAWordingNeverReplacesOneAlreadyAtItsPlaceNorMovesWhereNoScreenFileShipsItsText(): void
     {
         $company = $this->company('Restes');
@@ -135,6 +194,14 @@ final class FollowMovedTextsTest extends KernelTestCase
         return static::getContainer()->get(TextCatalogue::class)->page($company, 'fr', new TextCatalogueQuery($search, null, false, false, 1, 25));
     }
 
+    /** @return array<string, string> each wording of that level, by its file and key */
+    private function wordings(?Company $company): array
+    {
+        $rows = $this->db()->fetchAllKeyValue("SELECT domain || ' ' || text_key, value FROM text_override WHERE company_id IS NOT DISTINCT FROM ? ORDER BY domain, text_key", [$company?->getId()->toRfc4122()]);
+
+        return array_combine(array_map(strval(...), array_keys($rows)), array_map(Rows::text(...), array_values($rows)));
+    }
+
     private function stored(?Company $company, string $domain, string $key, string $value, string $at): void
     {
         $this->db()->insert('text_override', [
@@ -161,9 +228,14 @@ final class FollowMovedTextsTest extends KernelTestCase
         return $company;
     }
 
+    private function em(): EntityManagerInterface
+    {
+        return static::getContainer()->get(EntityManagerInterface::class);
+    }
+
     private function db(): Connection
     {
-        return static::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        return $this->em()->getConnection();
     }
 
     private function follow(): FollowMovedTexts

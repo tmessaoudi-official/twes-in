@@ -14,6 +14,7 @@ use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Domain\Model\TextOverride;
 use App\Texts\Domain\Repository\TextOverrideRepository;
+use App\Texts\Domain\Service\MovedTexts;
 use App\Texts\Domain\ValueObject\TextAddress;
 use App\Texts\Domain\ValueObject\TextSyntax;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -63,17 +64,23 @@ final readonly class DoctrineTextOverrideRepository implements TextOverrideRepos
         return $override instanceof TextOverride ? $override : null;
     }
 
-    public function lockedScreenTexts(): array
+    public function lockedThatMove(): array
     {
-        $query = $this->entityManager->createQueryBuilder()
+        $builder = $this->entityManager->createQueryBuilder()
             ->select('t')
             ->from(TextOverride::class, 't')
             ->where('t.domain = :screen OR t.domain LIKE :part')
             ->setParameter('screen', TextAddress::SCREEN)
             ->setParameter('part', TextAddress::SCREEN.':%')
             ->orderBy('t.updatedAt', \SortDirection::Descending)
-            ->addOrderBy('t.id', \SortDirection::Descending)
-            ->getQuery()
+            ->addOrderBy('t.id', \SortDirection::Descending);
+        foreach (MovedTexts::API as $from => [$to, $prefix]) {
+            $builder->orWhere("t.domain = :from_$from OR (t.domain = :to_$from AND t.key LIKE :prefix_$from)")
+                ->setParameter("from_$from", $from)
+                ->setParameter("to_$from", $to)
+                ->setParameter("prefix_$from", addcslashes($prefix, '%_').'%');
+        }
+        $query = $builder->getQuery()
             ->setLockMode(LockMode::PESSIMISTIC_WRITE)
             ->setHint(Query::HINT_REFRESH, true);
 
@@ -84,7 +91,7 @@ final readonly class DoctrineTextOverrideRepository implements TextOverrideRepos
     {
         $address = $override->address();
         if (TextSyntax::Screen !== $address->syntax()) {
-            return [];
+            return array_values(array_filter(array_map(fn (TextAddress $left): ?TextOverride => $this->lockedFind($override->getCompany(), $left), MovedTexts::left($address))));
         }
         $query = $this->entityManager->createQueryBuilder()
             ->select('t')

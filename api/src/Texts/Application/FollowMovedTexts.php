@@ -13,19 +13,23 @@ use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Domain\Model\TextOverride;
 use App\Texts\Domain\Repository\TextOverrideRepository;
+use App\Texts\Domain\Service\MovedTexts;
 use App\Texts\Domain\ValueObject\TextAddress;
 use App\Texts\Domain\ValueObject\TextSyntax;
 
 /**
- * Brings a screen text's wording to the file that ships the text now, at each start of a release. A wording is stored
+ * Brings a text's wording to the file that ships the text now, at each start of a release. A wording is stored
  * under the file that shipped its text when it was written, and every reader matches that file: a text a release moved
  * into a page's own file would otherwise lose the company's or the installation's words without a word said. A screen
- * key is in one file only (the web's parity spec refuses a key in two), so the key names where its wording goes.
+ * key is in one file only (the web's parity spec refuses a key in two), so the key names where its wording goes; where a text of
+ * the API went is `MovedTexts`'s.
  *
  * The wording is copied, and the row it was written in stays: an update found unhealthy starts the release before it on
  * the same rows, and that one reads a wording only under the file it knew. Of several left for one text, the one written
  * last is in force, whether it is already at the new place or was written on a release taken back since; one whose text no
- * screen file ships any more stays alone where it is. Taking a wording back removes every row of it (OverrideText).
+ * file ships any more stays alone where it is. A wording of its own that a text of the API already had where another moved
+ * to is never replaced: the two were two texts. Taking a wording back removes every row of it (OverrideText); the release
+ * before removes the one row it knows, so a copy whose row has gone was taken back there, and goes too.
  */
 final readonly class FollowMovedTexts
 {
@@ -40,28 +44,34 @@ final readonly class FollowMovedTexts
     public function follow(): int
     {
         return $this->transactions->run(function (): int {
-            $wordings = $this->overrides->lockedScreenTexts();
             $held = [];
-            foreach ($wordings as $wording) {
+            foreach ($this->overrides->lockedThatMove() as $wording) {
                 $held[self::place($wording->getCompany(), $wording->address())] = $wording;
             }
+            $held = $this->withoutThoseTakenBack($held);
             $files = [];
             $settled = [];
             $moved = 0;
             // The latest written first, so of two wordings of one text, that one is in force.
-            foreach ($wordings as $wording) {
+            foreach ($held as $wording) {
                 $address = $wording->address();
-                $files[$address->language] ??= $this->screenFileOfEachKey($address->language);
-                $file = $files[$address->language][$address->key] ?? null;
-                if (null === $file) {
+                if (TextSyntax::Screen === $address->syntax()) {
+                    $files[$address->language] ??= $this->screenFileOfEachKey($address->language);
+                    $file = $files[$address->language][$address->key] ?? null;
+                    $now = null === $file ? null : new TextAddress($address->language, $file, $address->key);
+                } else {
+                    $now = MovedTexts::now($address);
+                    $now = null === $now || null === $this->shipped->original($now) ? null : $now;
+                }
+                if (null === $now) {
                     continue;
                 }
-                $there = self::place($wording->getCompany(), new TextAddress($address->language, $file, $address->key));
+                $there = self::place($wording->getCompany(), $now);
                 if (isset($settled[$there])) {
                     continue;
                 }
                 $settled[$there] = true;
-                $moved += $this->bring($wording, $file, $held[$there] ?? null);
+                $moved += $this->bring($wording, $now, $held[$there] ?? null);
             }
 
             return $moved;
@@ -69,19 +79,45 @@ final readonly class FollowMovedTexts
     }
 
     /** @return int 1 where the wording was brought to its file, 0 where the one held there is the one in force */
-    private function bring(TextOverride $wording, string $file, ?TextOverride $held): int
+    private function bring(TextOverride $wording, TextAddress $now, ?TextOverride $held): int
     {
         if (null === $held) {
-            $this->overrides->save($wording->inFile($file));
+            $this->overrides->save($wording->copyTo($now));
 
             return 1;
         }
-        if ($held->getUpdatedAt() >= $wording->getUpdatedAt() || !$held->change($wording->getValue(), $wording->getOriginal(), $wording->getUpdatedAt())) {
+        $itsOwn = TextSyntax::Api === $now->syntax() && null === $held->source();
+        if ($itsOwn || $held->getUpdatedAt() >= $wording->getUpdatedAt() || !$held->copyFrom($wording)) {
             return 0;
         }
         $this->overrides->save($held);
 
         return 1;
+    }
+
+    /**
+     * Whatever was written over a copy since, taking the wording back came after: this release takes every row back at
+     * once, so only the release before, started again after it, leaves a copy alone.
+     *
+     * @param array<string, TextOverride> $held
+     *
+     * @return array<string, TextOverride>
+     */
+    private function withoutThoseTakenBack(array $held): array
+    {
+        do {
+            $gone = array_filter($held, static function (TextOverride $wording) use ($held): bool {
+                $source = $wording->source();
+
+                return null !== $source && !isset($held[self::place($wording->getCompany(), $source)]);
+            });
+            foreach ($gone as $copy) {
+                $this->overrides->remove($copy);
+            }
+            $held = array_diff_key($held, $gone);
+        } while ([] !== $gone);
+
+        return $held;
     }
 
     /** @return array<string, string> the screen file shipping each key in that language */

@@ -18,10 +18,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * `app:texts:follow-moved`, a start step of the api (infra/api/docker-entrypoint.sh): a screen text this release ships
+ * `app:texts:follow-moved`, a start step of the api (infra/api/docker-entrypoint.sh): a text this release ships
  * in another file than before takes its company's and the installation's wording with it. Run again, it moves nothing.
  */
-#[AsCommand(name: 'app:texts:follow-moved', description: 'Bring the wording of each screen text a release moved into another file to that file.')]
+#[AsCommand(name: 'app:texts:follow-moved', description: 'Bring the wording of each text a release moved into another file to that file.')]
 final class FollowMovedTextsCommand extends Command
 {
     public function __construct(private readonly FollowMovedTexts $follow, private readonly LoggerInterface $logger)
@@ -33,7 +33,7 @@ final class FollowMovedTextsCommand extends Command
     {
         $moved = $this->follow->follow();
         if ($moved > 0) {
-            $this->logger->info('Screen texts moved into another file took their wording with them.', ['wordings' => $moved]);
+            $this->logger->info('Texts moved into another file took their wording with them.', ['wordings' => $moved]);
         }
         new SymfonyStyle($input, $output)->success(\sprintf('%d wording(s) followed their text into its file.', $moved));
 

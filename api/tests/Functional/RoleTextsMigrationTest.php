@@ -13,6 +13,7 @@ use App\Texts\Domain\Model\TextOverride;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\DBAL\Schema\Schema;
 use DoctrineMigrations\Version20261222013600;
+use DoctrineMigrations\Version20261223220000;
 use Psr\Log\NullLogger;
 
 /**
@@ -42,6 +43,17 @@ final class RoleTextsMigrationTest extends ApiTestCase
             'roles member ancien mot',
             'roles owner patron',
         ], $this->wordings(), 'each follows its text but where one is already in force, a second run changing nothing, and stays where the release before reads it');
+
+        // Its column is there already, as the next migration leaves it.
+        require_once \dirname(__DIR__, 2).'/migrations/Version20261223220000.php';
+        $marking = new Version20261223220000($this->em()->getConnection(), new NullLogger());
+        $marking->up(new Schema());
+        $this->em()->getConnection()->executeStatement($marking->getSql()[1]->getStatement());
+        self::assertSame(
+            ['emails roles.admin', 'emails roles.owner'],
+            $this->em()->getConnection()->fetchFirstColumn("SELECT domain || ' ' || text_key FROM text_override WHERE copied_from = 'roles' ORDER BY text_key"),
+            'the copies say so, and the name worded among the mails stays its own',
+        );
 
         $this->migrate(up: false);
 
