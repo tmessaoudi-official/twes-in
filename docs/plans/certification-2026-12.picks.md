@@ -414,3 +414,9 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-24] ASSUMED (review): A credit note's service line already marked as returned keeps its box, so the mark can be taken off (every input has a way back)
 - [2026-12-24] ASSUMED (review): A place whose layer was hidden during a movement is let go when the movement closes, as hiding a layer already does
 - [2026-12-24] ASSUMED (review): With no tree recorded green and no branch on the remote, a documents change gets the whole gate (the stricter side)
+
+## Second pass: rA-web
+
+- [2026-12-24] ASSUMED (review): web-goods-1: other goods, or another lot of the same goods, scanned into a shared count or receipt keep the places and empty the quantities; a hand pick keeps them. Rule: one canon per family, as the single-place form has a scan replace the quantity and a pick keep it.
+- [2026-12-24] ASSUMED (review): web-goods-2: a location label scanned into a shared movement adds its place and never changes an existing row. Rule: SPEC § 7, 2026-10-06 12:49, a scanned label fills the place on an open movement.
+- [2026-12-24] ASSUMED (review): rights-2: the person is still sent to sign in, with words saying another change came first. Rule: a new password ends every session, and every outcome is said.
