@@ -9,7 +9,8 @@ import { focusFacts, type FocusFacts } from './focus';
 
 // Every screen as it is, for a design review (see playwright.gallery.config.ts): each route at desktop and phone
 // width, in the light and the dark scheme. The scheme follows the device, as it does for anyone who never chose
-// one, so the operator's own presentation choices are forgotten first. A record page opens the first row of its
+// one, so the operator's own presentation choices are forgotten first. Left out are the pages only a mailed link, a
+// second factor being set, a demo or the customer screen's lock opens. A record page opens the first row of its
 // list; a screen that redirects is captured where it lands, and the manifest says so.
 const OUT = process.env['GALLERY_DIR'] ?? '../var/claude/gallery';
 // The company whose screens are captured: one of `make fixtures`, so every list and record has rows to show.
@@ -104,6 +105,14 @@ const SIGNED_IN: Screen[] = [
     firstRowOf: '/vendors',
   },
   { key: 'vendor-new', group: 'Fournisseurs', path: '/vendors/new' },
+  { key: 'purchases', group: 'Achats', path: '/purchases' },
+  {
+    key: 'purchase',
+    group: 'Achats',
+    path: '',
+    firstRowOf: '/purchases',
+  },
+  { key: 'purchase-new', group: 'Achats', path: '/purchases/new' },
   { key: 'expenses', group: 'Dépenses', path: '/expenses' },
   {
     key: 'expense',
@@ -119,6 +128,7 @@ const SIGNED_IN: Screen[] = [
   { key: 'accounting-export', group: 'Dépenses', path: '/accounting-export' },
   { key: 'platform', group: 'Plateforme', path: '/platform' },
   { key: 'platform-legal', group: 'Plateforme', path: '/platform/legal' },
+  { key: 'platform-texts', group: 'Plateforme', path: '/platform/texts' },
   { key: 'settings', group: 'Paramètres', path: '/settings' },
   { key: 'company', group: 'Paramètres', path: '/company' },
   { key: 'company-profile', group: 'Paramètres', path: '/company/profile' },
@@ -133,6 +143,8 @@ const SIGNED_IN: Screen[] = [
   { key: 'company-activity', group: 'Paramètres', path: '/company/activity' },
   { key: 'company-closing', group: 'Paramètres', path: '/company/closing' },
   { key: 'company-documents', group: 'Paramètres', path: '/company/documents' },
+  { key: 'company-texts', group: 'Paramètres', path: '/company/texts' },
+  { key: 'company-recently-deleted', group: 'Paramètres', path: '/company/recently-deleted' },
   { key: 'company-data-erasure', group: 'Paramètres', path: '/company/data-erasure' },
   { key: 'company-support-access', group: 'Paramètres', path: '/company/support-access' },
   { key: 'company-coming', group: 'Paramètres', path: '/company/coming/texts' },
@@ -141,6 +153,8 @@ const SIGNED_IN: Screen[] = [
   { key: 'opening-stock-import', group: 'Stock', path: '/imports/opening-stock' },
   { key: 'subscription-locked', group: 'Abonnement', path: '/subscription' },
   { key: 'awaiting-approval', group: 'Abonnement', path: '/awaiting-approval' },
+  // Where a page closed to the reader sends them; opened with no page asked for, it says so of none.
+  { key: 'not-allowed', group: 'Accueil', path: '/not-allowed' },
   { key: 'fiscal-taxes', group: 'Paramètres', path: '/fiscal/taxes' },
   { key: 'fiscal-units', group: 'Paramètres', path: '/fiscal/units' },
 ];

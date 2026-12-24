@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';

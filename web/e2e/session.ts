@@ -155,6 +155,9 @@ const PROFILE_FIELDS = [
   'iban',
   'bic',
   'vatRegime',
+  'vatOnDebits',
+  'stampOnDeclaration',
+  'stampAuthorization',
   'invoiceFooterText',
   'latePenaltyText',
 ];

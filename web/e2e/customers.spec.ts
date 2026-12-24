@@ -130,8 +130,7 @@ test("a customer in a group inherits the group's payment terms and gets a contac
   }
 });
 
-// docs/SPEC.md § 7, 2026-09-26, row 139: a customer just created offers its next step, a new invoice naming them.
-test('an e-mail the browser takes and the API refuses is said under the field, in the words a file is refused with', async ({
+test('an e-mail the one rule refuses is said under the field, in the words a file is refused with', async ({
   page,
 }) => {
   const run = runToken();
@@ -160,6 +159,7 @@ test('an e-mail the browser takes and the API refuses is said under the field, i
   }
 });
 
+// A customer just created offers its next step, a new invoice naming them.
 test('« Facturer ce client » from a customer just created opens a new invoice for them', async ({
   page,
 }) => {

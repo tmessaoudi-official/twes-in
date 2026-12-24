@@ -8,7 +8,8 @@ import { wcagViolations } from './axe';
 // G3b through the real stack: the seeded Tunisian company's owner fills its profile, which asks for the matricule
 // fiscal its preset requires, and the profile survives a reload. One database is shared by the whole suite, so a
 // profile found filled at the start is put back at the end; the seed's empty profile cannot be, because the preset
-// requires the matricule fiscal, and nothing else in the suite reads the profile.
+// requires the matricule fiscal. The scenarios that issue read the same profile, and complete it when it lacks what an
+// invoice prints (`namedAsTheLawAsks`, session.ts), so it is never left without one of those.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
 const WRITABLE = [
