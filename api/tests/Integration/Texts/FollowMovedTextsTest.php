@@ -16,6 +16,7 @@ use App\Texts\Application\Catalogue\TextCatalogueQuery;
 use App\Texts\Application\FollowMovedTexts;
 use App\Texts\Application\OverrideText;
 use App\Texts\Application\ReadTextOverrides;
+use App\Texts\Application\ShippedTexts;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -61,6 +62,55 @@ final class FollowMovedTextsTest extends KernelTestCase
         $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');
         self::assertSame('Étiquettes de la boutique', $read['screen'][self::MOVED] ?? null, 'what the release before lays over its own file');
         self::assertSame('Étiquettes de la boutique', $read['screen:labels'][self::MOVED] ?? null);
+    }
+
+    /** A wording changed after the update is changed where the release before reads it too, or a release taken back would say the older words. */
+    #[TestWith(['screen', self::MOVED, 'screen:labels', self::MOVED])]
+    #[TestWith(['roles', 'admin', 'emails', 'roles.admin'])]
+    public function testAWordingChangedAfterTheUpdateIsWhatTheReleaseBeforeReads(string $left, string $key, string $now, string $keyNow): void
+    {
+        $company = $this->company('Reprise tardive');
+        $address = new TextAddress('fr', $now, $keyNow);
+        $original = static::getContainer()->get(ShippedTexts::class)->original($address);
+        self::assertNotNull($original);
+        $this->stored($company, $left, $key, 'Les mots d’avant', '2026-10-25 09:00:00', $original);
+        // The installation's own is another level's: a company's change leaves it alone.
+        $this->stored(null, $left, $key, 'Pour toute l’installation', '2026-10-25 09:00:00', $original);
+        $this->follow()->follow();
+
+        $this->reword($company, $address, 'Les mots d’après');
+
+        self::assertEquals(["$left $key" => 'Les mots d’après', "$now $keyNow" => 'Les mots d’après'], $this->wordings($company));
+        self::assertEquals(["$left $key" => 'Pour toute l’installation', "$now $keyNow" => 'Pour toute l’installation'], $this->wordings(null));
+        self::assertSame(0, $this->follow()->follow(), 'the next start finds both the same');
+    }
+
+    /** What a text must keep is read off its original: one the release changed as it moved it may name what the release before never fills in. */
+    public function testAWordingOfATextTheReleaseChangedStaysAsTheReleaseBeforeKnewIt(): void
+    {
+        $company = $this->company('Texte changé');
+        $this->stored($company, 'screen', self::MOVED, 'Les mots d’avant', '2026-10-25 09:00:00', 'Un original d’avant');
+        $this->follow()->follow();
+
+        $this->reword($company, new TextAddress('fr', 'screen:labels', self::MOVED), 'Les mots d’après');
+
+        self::assertSame(['screen '.self::MOVED => 'Les mots d’avant', 'screen:labels '.self::MOVED => 'Les mots d’après'], $this->wordings($company));
+        self::assertSame(0, $this->follow()->follow());
+        self::assertSame('Les mots d’après', $this->wordings($company)['screen:labels '.self::MOVED]);
+    }
+
+    /** The mails' own word for a role and the roles' were two texts: changing one leaves the other. */
+    public function testAWordingOfItsOwnChangedLeavesTheOtherTextAlone(): void
+    {
+        $company = $this->company('Deux textes');
+        $original = static::getContainer()->get(ShippedTexts::class)->original(new TextAddress('fr', 'emails', 'roles.member'));
+        self::assertNotNull($original);
+        $this->stored($company, 'emails', 'roles.member', 'équipier', '2026-10-25 09:00:00', $original);
+        $this->stored($company, 'roles', 'member', 'ancien mot', '2026-10-26 09:00:00', $original);
+
+        $this->reword($company, new TextAddress('fr', 'emails', 'roles.member'), 'coéquipier');
+
+        self::assertSame(['emails roles.member' => 'coéquipier', 'roles member' => 'ancien mot'], $this->wordings($company));
     }
 
     public function testAWordingTakenBackIsNotBroughtBackByTheOneLeftBehind(): void
@@ -109,9 +159,7 @@ final class FollowMovedTextsTest extends KernelTestCase
         $this->stored(null, $left, $key, 'Pour toute l’installation', '2026-10-25 09:00:00');
         self::assertSame(2, $this->follow()->follow());
         if ($wordedAgain) {
-            $this->em()->clear();
-            $read = Rows::int($this->db()->fetchOne('SELECT version FROM text_override WHERE company_id = ? AND domain = ?', [$company->getId()->toRfc4122(), $now]));
-            static::getContainer()->get(OverrideText::class)->override($this->em()->find(Company::class, $company->getId()), new TextAddress('fr', $now, $keyNow), 'D’autres mots', $read, null);
+            $this->reword($company, new TextAddress('fr', $now, $keyNow), 'D’autres mots');
         }
         $this->db()->delete('text_override', ['company_id' => $company->getId()->toRfc4122(), 'domain' => $left]);
         $this->em()->clear();
@@ -207,7 +255,7 @@ final class FollowMovedTextsTest extends KernelTestCase
         return array_combine(array_map(strval(...), array_keys($rows)), array_map(Rows::text(...), array_values($rows)));
     }
 
-    private function stored(?Company $company, string $domain, string $key, string $value, string $at): void
+    private function stored(?Company $company, string $domain, string $key, string $value, string $at, string $original = 'Original'): void
     {
         $this->db()->insert('text_override', [
             'id' => Uuid::v7()->toRfc4122(),
@@ -216,10 +264,19 @@ final class FollowMovedTextsTest extends KernelTestCase
             'domain' => $domain,
             'text_key' => $key,
             'value' => $value,
-            'original' => 'Original',
+            'original' => $original,
             'updated_at' => $at,
             'version' => 1,
         ]);
+    }
+
+    /** The wording of that level saved over the one its page read. */
+    private function reword(Company $company, TextAddress $address, string $value): void
+    {
+        $this->em()->clear();
+        $read = Rows::int($this->db()->fetchOne('SELECT version FROM text_override WHERE company_id = ? AND domain = ? AND text_key = ?', [$company->getId()->toRfc4122(), $address->domain, $address->key]));
+        static::getContainer()->get(OverrideText::class)->override($this->em()->find(Company::class, $company->getId()), $address, $value, $read, null);
+        $this->em()->clear();
     }
 
     private function company(string $name): Company

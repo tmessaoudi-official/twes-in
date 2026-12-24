@@ -27,6 +27,7 @@ use App\Texts\Domain\Service\OverrideRules;
 use App\Texts\Domain\Service\TextLocks;
 use App\Texts\Domain\ValueObject\TextAddress;
 use App\Texts\Domain\ValueObject\TextRefusal;
+use App\Texts\Domain\ValueObject\TextSyntax;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -88,10 +89,28 @@ final readonly class OverrideText implements DeclaresAuditActions
                 return $override;
             }
             $this->overrides->save($override);
+            $this->changeLeftBehind($override, $value, $original, $now);
             $this->record(self::OVERRIDDEN, $override, $actorUserId);
 
             return $override;
         });
+    }
+
+    /**
+     * The rows the text's move between files left are what the release before reads, so an update taken back says the
+     * words of today. Not where the release changed the original as it moved it: words judged on the new one may name
+     * what the release before never fills in. Nor a text of the API worded here before another moved in: two texts.
+     */
+    private function changeLeftBehind(TextOverride $override, string $value, string $original, \DateTimeImmutable $now): void
+    {
+        if (TextSyntax::Api === $override->address()->syntax() && null === $override->source()) {
+            return;
+        }
+        foreach ($this->overrides->lockedLeftBehind($override) as $left) {
+            if ($left->getOriginal() === $original && $left->change($value, $original, $now)) {
+                $this->overrides->save($left);
+            }
+        }
     }
 
     /**
