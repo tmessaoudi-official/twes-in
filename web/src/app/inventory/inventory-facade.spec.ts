@@ -401,6 +401,10 @@ describe('InventoryFacade', () => {
     expect(await facade.attachToLoss('c1', 'm3', new File([''], 'vide.pdf'))).toBe(false);
     expect([facade.fileRefusal(), facade.error()]).toEqual([refusal, null]);
 
+    // The files read again, as after another one is taken off: the file is still not kept, and still said so.
+    await facade.lossFiles('c1', 'm3');
+    expect(facade.fileRefusal()).toEqual(refusal);
+
     api.attachToLoss.mockResolvedValue({ id: 'f1' });
     expect(await facade.attachToLoss('c1', 'm3', new File(['%PDF'], 'plainte.pdf'))).toBe(true);
     expect(facade.fileRefusal()).toBeNull();

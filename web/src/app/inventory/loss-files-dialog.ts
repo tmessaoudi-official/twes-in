@@ -154,6 +154,7 @@ export class LossFilesDialog {
   });
 
   constructor() {
+    this.facade.forgetFileRefusal();
     void this.read();
   }
 

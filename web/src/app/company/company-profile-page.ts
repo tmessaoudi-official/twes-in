@@ -149,6 +149,7 @@ export class CompanyProfilePage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId && this.mayManage()) {
+      this.facade.forgetLogoRefusal();
       await this.facade.load(companyId);
     }
   }

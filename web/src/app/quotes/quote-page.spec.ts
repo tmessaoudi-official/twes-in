@@ -232,6 +232,7 @@ describe('QuotePage', () => {
     readFailed: readFailed.asReadonly(),
     refusals: refusals.asReadonly(),
     loadQuote: vi.fn(),
+    forgetFileRefusal: vi.fn(),
     pickCustomers: vi.fn(async (_companyId: string, asked: PickAsked) =>
       'ids' in asked ? customers.filter((each) => asked.ids.includes(each.id)) : customers,
     ),
@@ -347,6 +348,7 @@ describe('QuotePage', () => {
     Object.values(display).forEach((each) => each.mockReset());
     inventory.onHand.mockReset().mockResolvedValue([]);
     facade.loadQuote.mockReset().mockResolvedValue(undefined);
+    facade.forgetFileRefusal.mockClear();
     optionsShown.set(options);
     facade.create.mockReset().mockResolvedValue({ ...draft, id: 'q9' });
     facade.revise.mockReset().mockResolvedValue(draft);
@@ -1917,6 +1919,8 @@ describe('QuotePage', () => {
       expect(facade.loadQuote).toHaveBeenCalledWith('c1', 'q1');
       expect(q('quote-delivery')?.textContent).toContain('deliveries.statuses.whole');
       expect(noticeToasts()).toEqual([]);
+      // What was refused of a file is forgotten as the quote opens, never as it is read again.
+      expect(facade.forgetFileRefusal).toHaveBeenCalledOnce();
     });
 
     it('never reads a draft again for a note, which cannot deliver it, and keeps what was typed', async () => {

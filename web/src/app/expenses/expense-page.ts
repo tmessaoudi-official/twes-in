@@ -382,6 +382,7 @@ export class ExpensePage {
       const companyId = this.company()?.id;
       const id = this.id();
       untracked(() => {
+        this.facade.forgetFileRefusal();
         if (companyId) {
           void this.facade.loadExpense(companyId, id);
         }

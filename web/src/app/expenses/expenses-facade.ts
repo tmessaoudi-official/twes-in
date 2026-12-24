@@ -114,9 +114,13 @@ export class ExpensesFacade {
     }
   }
 
+  /** An expense is opened: what was refused of a file on the one before, or on an earlier visit, is no longer said. */
+  forgetFileRefusal(): void {
+    this.fileRefusalSignal.set(null);
+  }
+
   /** What the expense screen needs: its options, and the expense with its files unless it is new. */
   async loadExpense(companyId: string, id: string | null): Promise<void> {
-    this.fileRefusalSignal.set(null);
     await this.read(() =>
       this.record.open(
         id,

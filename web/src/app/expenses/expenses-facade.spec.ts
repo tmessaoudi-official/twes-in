@@ -195,9 +195,15 @@ describe('ExpensesFacade', () => {
     expect(await facade.attach('c1', 'e1', new File([''], 'vide.pdf'))).toBe(false);
     expect([facade.fileRefusal(), facade.error()]).toEqual([refusal, null]);
 
+    // Read again quietly, as on another person's save: the file is still not kept, and still said so.
+    api.options.mockResolvedValue(options);
+    api.attachments.mockResolvedValue([]);
+    api.expense.mockResolvedValue(draft);
+    await facade.loadExpense('c1', 'e1');
+    expect(facade.fileRefusal()).toEqual(refusal);
+
     api.attach.mockResolvedValue(receipt);
     api.attachments.mockResolvedValue([receipt]);
-    api.expense.mockResolvedValue(draft);
     await facade.attach('c1', 'e1', new File(['%PDF'], 'recu.pdf'));
     expect(facade.fileRefusal()).toBeNull();
   });

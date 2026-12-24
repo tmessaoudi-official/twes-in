@@ -221,6 +221,11 @@ describe('QuotesFacade', () => {
     expect(await facade.accept('c1', 'q1', { answeredOn: '' }, signed)).toEqual({ kept: accepted });
     expect([facade.fileRefusal(), facade.error()]).toEqual([refusal, null]);
 
+    // The quote read again quietly, as after its own acceptance: the copy is still not kept, and still said so.
+    api.quote.mockResolvedValue(accepted);
+    await facade.loadQuote('c1', 'q1');
+    expect(facade.fileRefusal()).toEqual(refusal);
+
     api.attach.mockResolvedValue({ id: 'a1' });
     api.attachments.mockResolvedValue([{ id: 'a1', name: 'signé.pdf' }]);
     api.quote.mockResolvedValue({ ...accepted, attachmentCount: 1 });

@@ -99,6 +99,7 @@ describe('CompanyProfilePage', () => {
     refusals: refusals.asReadonly(),
     logoRefusal: logoRefusal.asReadonly(),
     load: vi.fn(),
+    forgetLogoRefusal: vi.fn(),
     refresh: vi.fn(async () => undefined),
     save: vi.fn(),
     clearError: vi.fn(),
@@ -160,6 +161,7 @@ describe('CompanyProfilePage', () => {
     error.set(null);
     refusals.set([]);
     facade.load.mockReset().mockResolvedValue(undefined);
+    facade.forgetLogoRefusal.mockClear();
     facade.save.mockReset().mockResolvedValue(true);
     reach.confirmed.mockReset().mockResolvedValue(true);
     reachApi.ofVatRegime.mockReset().mockResolvedValue({ uses: [], lacking: [] });
@@ -569,10 +571,13 @@ describe('CompanyProfilePage', () => {
 
     readFailed.set(true);
     await settle();
+    // What was refused of a picture is forgotten as the page opens, never as it is read again.
+    expect(facade.forgetLogoRefusal).toHaveBeenCalledOnce();
     const before = facade.load.mock.calls.length;
     q('profile-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+    expect(facade.forgetLogoRefusal).toHaveBeenCalledOnce();
   });
 
   it('takes what « Réessayer » read of the open profile into its form, and counts nothing nobody typed', async () => {

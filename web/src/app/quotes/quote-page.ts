@@ -799,6 +799,7 @@ export class QuotePage {
       const companyId = this.company()?.id;
       const id = this.id();
       untracked(() => {
+        this.facade.forgetFileRefusal();
         if (companyId) void this.facade.loadQuote(companyId, id);
       });
     });

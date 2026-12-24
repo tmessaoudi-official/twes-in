@@ -418,10 +418,14 @@ export class InventoryFacade {
     return kept ? true : refused;
   }
 
+  /** A loss's files are opened: what was refused of a file on another loss is no longer said. */
+  forgetFileRefusal(): void {
+    this.fileRefusalSignal.set(null);
+  }
+
   /** The files a loss keeps, or null when they could not be read (the reason is in `error`). */
   async lossFiles(companyId: string, movementId: string): Promise<StockLossFile[] | null> {
     this.state.clearError();
-    this.fileRefusalSignal.set(null);
     try {
       return await this.api.lossFiles(companyId, movementId);
     } catch (error) {

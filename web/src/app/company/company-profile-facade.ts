@@ -35,8 +35,12 @@ export class CompanyProfileFacade {
   /** What the API refused of the picture last sent, for the zone that took it to say; null once one is kept. */
   readonly logoRefusal = this.logoRefusalSignal.asReadonly();
 
-  async load(companyId: string): Promise<void> {
+  /** The profile is opened: what was refused of a picture on an earlier visit is no longer said. */
+  forgetLogoRefusal(): void {
     this.logoRefusalSignal.set(null);
+  }
+
+  async load(companyId: string): Promise<void> {
     await this.state.read(() =>
       this.reads.take(
         () => this.api.profile(companyId),

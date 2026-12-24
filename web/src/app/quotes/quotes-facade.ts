@@ -120,9 +120,13 @@ export class QuotesFacade implements LineCatalogue {
     }
   }
 
+  /** A quote is opened: what was refused of a file on the one before, or on an earlier visit, is no longer said. */
+  forgetFileRefusal(): void {
+    this.fileRefusalSignal.set(null);
+  }
+
   /** What the quote screen needs: the form's options, and the quote and its files unless it is new. */
   async loadQuote(companyId: string, id: string | null): Promise<void> {
-    this.fileRefusalSignal.set(null);
     await this.read(() =>
       this.document.open(
         id,

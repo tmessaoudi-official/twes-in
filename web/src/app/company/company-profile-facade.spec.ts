@@ -154,6 +154,10 @@ describe('CompanyProfileFacade', () => {
     expect(await facade.uploadLogo('c1', new File([''], 'logo.png'))).toBe(false);
     expect([facade.logoRefusal(), facade.error()]).toEqual([refusal, null]);
 
+    // Read again quietly, as on another person's save: the picture is still not kept, and still said so.
+    await facade.load('c1');
+    expect(facade.logoRefusal()).toEqual(refusal);
+
     api.uploadLogo.mockResolvedValue('v2');
     expect(await facade.uploadLogo('c1', new File(['x'], 'logo.png'))).toBe(true);
     expect(facade.logoRefusal()).toBeNull();

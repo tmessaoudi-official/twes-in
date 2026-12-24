@@ -197,6 +197,7 @@ describe('StockMovementsPage', () => {
     enterReceiptCost: vi.fn(),
     takeBackMovement: vi.fn(),
     lossFiles: vi.fn(),
+    forgetFileRefusal: vi.fn(),
     fileRefusal: lossFileRefusal.asReadonly(),
     attachToLoss: vi.fn(),
     detachFromLoss: vi.fn(),
@@ -701,10 +702,14 @@ describe('StockMovementsPage', () => {
     readFailed.set(true);
     await settle();
     const before = facade.lossFiles.mock.calls.length;
+    const forgotten = facade.forgetFileRefusal.mock.calls.length;
+    expect(forgotten).toBeGreaterThan(0);
     inDialog('loss-files-retry')!.click();
     await settle();
 
     expect(facade.lossFiles).toHaveBeenCalledTimes(before + 1);
+    // What was refused of a file is forgotten as the dialog opens, never as it reads again.
+    expect(facade.forgetFileRefusal).toHaveBeenCalledTimes(forgotten);
     inDialog('loss-files-close')!.click();
     await settle();
   });

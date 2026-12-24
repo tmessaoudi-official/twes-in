@@ -189,6 +189,7 @@ describe('ExpensePage', () => {
       'ids' in asked ? vendors.filter((each) => asked.ids.includes(each.id)) : vendors,
     ),
     loadExpense: vi.fn(),
+    forgetFileRefusal: vi.fn(),
     createExpense: vi.fn(),
     reviseExpense: vi.fn(),
     recordExpense: vi.fn(),
@@ -294,6 +295,7 @@ describe('ExpensePage', () => {
     attachments.set([]);
     optionsState.set(options);
     facade.loadExpense.mockReset().mockResolvedValue(undefined);
+    facade.forgetFileRefusal.mockClear();
     facade.createExpense.mockReset().mockResolvedValue({ ...draft, id: 'e9' });
     facade.duplicateExpense.mockReset().mockResolvedValue({ ...draft, id: 'e8' });
     facade.reviseExpense.mockReset().mockResolvedValue(draft);
@@ -1159,6 +1161,8 @@ describe('ExpensePage', () => {
 
     expect(facade.loadExpense).toHaveBeenLastCalledWith('c1', 'e1');
     expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil et péage');
+    // What was refused of a file is forgotten as the expense opens, never as it is read again.
+    expect(facade.forgetFileRefusal).toHaveBeenCalledOnce();
   });
 
   it.each([
