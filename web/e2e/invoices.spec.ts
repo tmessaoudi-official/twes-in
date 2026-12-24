@@ -1076,7 +1076,12 @@ test('money paid beyond an invoice, then what its credit note gives back, are ke
       const send = async (path: string, body: unknown): Promise<unknown> => {
         const response = await fetch(`${base}${path}`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+          headers: {
+            'content-type': 'application/json',
+            'csrf-token': csrf,
+            // A payment is refused without a key naming its attempt; the other two routes ignore it.
+            'idempotency-key': crypto.randomUUID(),
+          },
           body: JSON.stringify(body),
         });
         if (!response.ok) throw new Error(`POST ${path} answered ${response.status}`);
