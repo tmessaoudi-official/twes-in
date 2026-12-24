@@ -28,6 +28,7 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-23 18:04] ASSUMED (review): the staging installation reports to a monitor project of its own — because its errors would hide the shops'. Alternatives: one project, an environment label
 - [2026-12-23 20:15] ASSUMED (review): the picks of the second pass's builders are listed batch by batch in certification-2026-12.picks.md — because they are too many to read here. Alternatives: all of them here
 - [2026-12-23 20:15] ASSUMED (review): a TEJ certificate adds up to the withholding the payment kept, its largest part taking a millime worked out otherwise since — because what was withheld and kept from the supplier is what is declared. Alternatives: each part worked out again, a millime off what was kept; the accountant confirms
+- [2026-12-23 22:37] AGREED: the six open questions, as recommended (« Apply all six »): docs/SPEC.md § 7, 2026-12-23 22:37
 
 ## Formal Plan
 
@@ -69,13 +70,9 @@ Where each stands:
 
 ### Blocked
 ### Needs input
-- Whether the vendor given to a paid expense may be changed once saved, by whom and until when: a wrong one stays today, as the vendor of any paid expense does.
-- Whether an expense withheld from is refused at payment while it names no vendor: today it is paid, then given its vendor with its TEJ operation.
-- Whether a Tunisian invoice prints a tax's exemption mention, and whether a French one with a 0 % VAT line and no mention is refused at issue (docs/fiscal/FR.md § 4).
-- Whether « Caissier / Vendeur » may delete a contact they mistyped: they no longer can.
+- For the accountant: whether a Tunisian invoice prints a tax's exemption mention, and whether a French one with a 0 % VAT line and no mention is refused at issue (docs/fiscal/FR.md § 4); meanwhile it is said before the issue (docs/SPEC.md § 7, 2026-12-23 22:37).
 - Which right decides who is told of the drafts a change of tax regime reaches: the count and the list ask different ones.
 - The upgrade path to PostgreSQL 19, whose major rewrites a shop's stored data.
-- Whether a quote invoiced again, or a credited invoice duplicated, moves the goods a second time when the credit note did not mark them returned: today it does, without a word. Recommended: its lines say « déjà sorties », changeable, and move nothing; smaller: only say that the goods already left.
 - Whether docs/SPEC.md § 7, 2026-10-06 02:42 is amended: an export is now one snapshot read whole, not batches.
 ### Needs research
 ### Fragile
