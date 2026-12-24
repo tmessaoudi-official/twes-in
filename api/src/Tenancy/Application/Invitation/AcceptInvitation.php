@@ -24,6 +24,7 @@ use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
+use App\Tenancy\Application\Member\MembershipChanges;
 use App\Tenancy\Application\Member\UnknownRole;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -63,6 +64,7 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private Languages $languages,
+        private MembershipChanges $changes,
     ) {
     }
 
@@ -114,7 +116,9 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
             }
 
             if (null === $this->memberships->ofUserInCompany($user->getId(), $company->getId())) {
-                $this->memberships->save(new Membership($user, $company, $role, $now));
+                $membership = new Membership($user, $company, $role, $now);
+                $this->memberships->save($membership);
+                $this->changes->said($membership, self::ACCEPTED);
             }
 
             // Opens a company still waiting for its owner, never one an operator refused or suspended since the

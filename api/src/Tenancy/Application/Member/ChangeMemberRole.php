@@ -40,6 +40,7 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private Notifications $notifications,
+        private MembershipChanges $changes,
     ) {
     }
 
@@ -80,6 +81,8 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
                 ['user_id' => $userId->toRfc4122(), 'from' => $from->getName(), 'to' => $role->getName()],
                 $companyId,
             ));
+
+            $this->changes->said($membership, self::ROLE_CHANGED);
 
             // Their rights changed under them: told in the company, so the notice leaves with their membership. A
             // built-in role is named in the reader's language, the company's own by the name it gave it.

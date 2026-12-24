@@ -20,6 +20,7 @@ use App\Tenancy\Application\Invitation\AccountDetailsRequired;
 use App\Tenancy\Application\Invitation\InvitationNotUsable;
 use App\Tenancy\Application\Invitation\OwnerInvitations;
 use App\Tenancy\Application\Invitation\PasswordBreached;
+use App\Tenancy\Application\Member\MembershipChanges;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
@@ -34,6 +35,7 @@ use App\Tests\Support\InMemoryMemberships;
 use App\Tests\Support\InMemoryNotifications;
 use App\Tests\Support\InMemoryRoles;
 use App\Tests\Support\InMemoryUsers;
+use App\Tests\Support\RecordingLiveChanges;
 use App\Tests\Support\ShippedLanguages;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -331,6 +333,7 @@ final class AcceptInvitationTest extends TestCase
             new MockClock($now),
             $this->transactions,
             ShippedLanguages::catalogue(),
+            new MembershipChanges(new RecordingLiveChanges($this->transactions)),
         );
     }
 }

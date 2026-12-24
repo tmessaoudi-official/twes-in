@@ -39,6 +39,7 @@ final readonly class RemoveMember implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private Notifications $notifications,
+        private MembershipChanges $changes,
     ) {
     }
 
@@ -75,6 +76,8 @@ final readonly class RemoveMember implements DeclaresAuditActions
                 ['user_id' => $userId->toRfc4122(), 'role' => $membership->getRole()->getName(), 'at' => $this->clock->now()->format(\DATE_ATOM)],
                 $companyId,
             ));
+
+            $this->changes->said($membership, self::REMOVED);
 
             // About the account rather than the company: a company's notice is shown to its members only, which they
             // no longer are, and they would otherwise find the company gone from their list with no word why.
