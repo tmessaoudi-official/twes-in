@@ -22,4 +22,13 @@ enum InvoiceStatus: string
     case Paid = 'paid';
     /** A draft withdrawn; an issued document is corrected by a credit note instead. */
     case Cancelled = 'cancelled';
+
+    /** Whether a document standing here was issued: numbered, fixed and in the books, whatever was paid of it since. */
+    public function isIssued(): bool
+    {
+        return match ($this) {
+            self::Issued, self::PartiallyPaid, self::Paid => true,
+            self::Draft, self::Cancelled => false,
+        };
+    }
 }

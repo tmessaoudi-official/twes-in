@@ -30,6 +30,12 @@ final class InvoiceRules
     /** What `:open` binds, as `ArrayParameterType::STRING`. */
     public const array OPEN_STATUSES = [InvoiceStatus::Issued->value, InvoiceStatus::PartiallyPaid->value];
 
+    /** The statuses `ISSUED` leaves, for a statement or a list's filter that names them: `InvoiceStatus::isIssued`. */
+    public const array ISSUED_STATUSES = [...self::OPEN_STATUSES, InvoiceStatus::Paid->value];
+
+    /** The others: a draft, and a draft withdrawn. */
+    public const array UNISSUED_STATUSES = [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value];
+
     /** What `:cancelled` binds. */
     public const string CANCELLED = InvoiceStatus::Cancelled->value;
 }

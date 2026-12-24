@@ -23,7 +23,6 @@ use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\SellerSnapshot;
@@ -63,7 +62,7 @@ final readonly class DescribeFacturX
         $number = $invoice->getNumber();
         $issueDate = $invoice->getIssueDate();
         $snapshot = $invoice->getCustomerSnapshot();
-        $issued = \in_array($invoice->getStatus(), [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid, InvoiceStatus::Paid], true);
+        $issued = $invoice->getStatus()->isIssued();
         if (!$issued || null === $number || null === $issueDate || null === $snapshot || null === $invoice->getIssuedFigures()) {
             throw new FacturXRefused(\sprintf('The document is %s: only an issued invoice or credit note is written as Factur-X.', $invoice->getStatus()->value), FacturXRefused::NOT_ISSUED, ['status' => $invoice->getStatus()->value]);
         }

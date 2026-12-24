@@ -1453,7 +1453,7 @@ class Invoice implements CompanyOwned
 
     private function isIssued(): bool
     {
-        return \in_array($this->status, [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid, InvoiceStatus::Paid], true);
+        return $this->status->isIssued();
     }
 
     /**

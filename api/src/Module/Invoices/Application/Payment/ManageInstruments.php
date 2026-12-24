@@ -28,7 +28,6 @@ use App\Module\Invoices\Domain\Repository\PaymentInstrumentRepository;
 use App\Module\Invoices\Domain\ValueObject\InstrumentDetails;
 use App\Module\Invoices\Domain\ValueObject\InstrumentKind;
 use App\Module\Invoices\Domain\ValueObject\InstrumentPortfolioSearch;
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Shared\Application\Transactions;
@@ -98,7 +97,7 @@ final readonly class ManageInstruments implements DeclaresAuditActions
             $invoice = $this->invoices->lockedOfIdInCompany($invoiceId, $company->getId()) ?? throw new InvoiceNotFound();
             $figures = $invoice->getIssuedFigures();
             $issued = $invoice->getIssueDate();
-            if (InvoiceType::Invoice !== $invoice->getType() || !\in_array($invoice->getStatus(), [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid, InvoiceStatus::Paid], true) || null === $figures || null === $issued) {
+            if (InvoiceType::Invoice !== $invoice->getType() || !$invoice->getStatus()->isIssued() || null === $figures || null === $issued) {
                 throw new InvoiceTransitionRefused(\sprintf('The %s %s is %s: only an issued invoice is paid.', $invoice->getType()->value, $invoice->getNumber() ?? $invoice->getId()->toRfc4122(), $invoice->getStatus()->value), InvoiceType::CreditNote === $invoice->getType() ? 'credit_note_not_paid' : 'invoice_not_issued_paid');
             }
             $scale = $this->scales->of($company->getCurrency());

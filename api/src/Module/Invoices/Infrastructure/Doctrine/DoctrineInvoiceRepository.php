@@ -502,7 +502,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->addOrderBy('i.id')
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('type', InvoiceType::Invoice->value)
-            ->setParameter('none', [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value], ArrayParameterType::STRING)
+            ->setParameter('none', InvoiceRules::UNISSUED_STATUSES, ArrayParameterType::STRING)
             ->setParameter('lines', $deliveryNoteLineIds, ArrayParameterType::STRING)
             ->getQuery()
             ->getResult(), Invoice::class);
@@ -518,7 +518,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         }
         $lineIds = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
         $creditedWhole = $this->creditedWholeCarrying($companyId, $lineIds);
-        $excluded = $issuedOnly ? [InvoiceStatus::Cancelled->value, InvoiceStatus::Draft->value] : [InvoiceStatus::Cancelled->value];
+        $excluded = $issuedOnly ? InvoiceRules::UNISSUED_STATUSES : [InvoiceRules::CANCELLED];
         $query = $this->entityManager->createQueryBuilder()
             ->select('l.sourceDeliveryNoteLineId AS line', 'SUM(l.quantity) AS quantity')
             ->from(InvoiceLine::class, 'l')

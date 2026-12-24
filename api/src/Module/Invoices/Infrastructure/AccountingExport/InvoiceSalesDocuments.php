@@ -17,7 +17,7 @@ use App\Module\AccountingExport\Application\SalesDocument;
 use App\Module\AccountingExport\Application\SalesDocuments;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Domain\Model\Invoice;
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
+use App\Module\Invoices\Infrastructure\Doctrine\InvoiceRules;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,7 +46,7 @@ final readonly class InvoiceSalesDocuments implements SalesDocuments
                 // Only what was issued is in the books: a draft, or a draft withdrawn, never is.
                 ->andWhere('i.status NOT IN (:unissued)')
                 ->setParameter('company', $company->getId(), 'uuid')
-                ->setParameter('unissued', [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value])
+                ->setParameter('unissued', InvoiceRules::UNISSUED_STATUSES)
                 ->setParameter('from', $period->from->format('Y-m-d'))->setParameter('to', $period->to->format('Y-m-d'))
                 ->orderBy('i.issueDate')->addOrderBy('numberLength')->addOrderBy('i.number')->addOrderBy('i.id')
                 ->setFirstResult($offset)->setMaxResults(self::BATCH)

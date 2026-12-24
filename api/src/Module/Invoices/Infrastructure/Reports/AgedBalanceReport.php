@@ -128,7 +128,7 @@ final readonly class AgedBalanceReport implements DeclaresReport
             // status. The list has no establishment to narrow by, so a report narrowed to one lists its own documents instead.
             return new ReportRow($customer, $cells, $narrowed ? new ReportDrill() : new ReportDrill('invoices', [
                 'customer' => $customer,
-                'status' => 'issued,partially_paid',
+                'status' => implode(',', InvoiceRules::OPEN_STATUSES),
                 'type' => 'invoice,deposit',
                 'amountDue.min' => '0.001',
             ]));

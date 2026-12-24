@@ -96,7 +96,7 @@ final readonly class PrintInvoice
     public function copy(Company $company, Uuid $id, InvoiceCopy $kind): PrintedInvoice
     {
         $invoice = $this->invoices->ofIdInCompany($id, $company->getId()) ?? throw new InvoiceNotFound();
-        if (!\in_array($invoice->getStatus(), [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid, InvoiceStatus::Paid], true)) {
+        if (!$invoice->getStatus()->isIssued()) {
             throw new NoCopyOfADraft();
         }
         $stamp = InvoiceCopy::UpToDate === $kind && true === $this->settings->value(new SettingContext($company), 'document.paid_stamp') ? self::stamp($invoice) : null;

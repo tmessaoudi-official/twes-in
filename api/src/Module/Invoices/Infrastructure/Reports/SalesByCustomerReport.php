@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Reports;
 
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Module\Invoices\Infrastructure\Doctrine\InvoiceRules;
 use App\Module\Invoices\Infrastructure\Module\InvoicesModule;
@@ -115,7 +114,7 @@ final readonly class SalesByCustomerReport implements DeclaresReport
                 'documents' => (int) self::text($row['documents']),
             ], $narrowed ? new ReportDrill() : new ReportDrill('invoices', [
                 'customer' => $customer,
-                'status' => implode(',', [InvoiceStatus::Issued->value, InvoiceStatus::PartiallyPaid->value, InvoiceStatus::Paid->value]),
+                'status' => implode(',', InvoiceRules::ISSUED_STATUSES),
                 'type' => 'invoice,deposit,credit_note',
                 'issueDate.from' => $from,
                 'issueDate.to' => $to,

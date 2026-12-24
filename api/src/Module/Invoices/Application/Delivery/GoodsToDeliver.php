@@ -12,7 +12,6 @@ namespace App\Module\Invoices\Application\Delivery;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 
 /**
@@ -68,6 +67,6 @@ final class GoodsToDeliver
 
     private static function issued(Invoice $invoice): bool
     {
-        return \in_array($invoice->getStatus(), [InvoiceStatus::Issued, InvoiceStatus::PartiallyPaid, InvoiceStatus::Paid], true);
+        return $invoice->getStatus()->isIssued();
     }
 }

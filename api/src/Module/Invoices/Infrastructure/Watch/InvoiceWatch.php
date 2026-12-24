@@ -320,7 +320,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
                 'company' => $company->getId()->toRfc4122(),
                 'since' => $today->modify("-$days days")->format('Y-m-d'),
                 'type' => InvoiceType::Invoice->value,
-                'sold' => [InvoiceStatus::Issued->value, InvoiceStatus::PartiallyPaid->value, InvoiceStatus::Paid->value],
+                'sold' => InvoiceRules::ISSUED_STATUSES,
             ],
             ['sold' => ArrayParameterType::STRING],
         ];

@@ -13,7 +13,6 @@ use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
-use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use Symfony\Component\Uid\Uuid;
 
 /** Answers the inventory's `IssuedInvoices` port out of this module, within the company asked about only. */
@@ -26,7 +25,7 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
     public function issued(Uuid $companyId, Uuid $invoiceId): ?InvoiceIssued
     {
         $invoice = $this->invoices->ofIdInCompany($invoiceId, $companyId);
-        if (null === $invoice || \in_array($invoice->getStatus(), [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true)) {
+        if (null === $invoice || !$invoice->getStatus()->isIssued()) {
             return null;
         }
 
@@ -48,7 +47,7 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
     /** @return list<InvoiceIssued> */
     private static function issuedCorrections(Invoice $invoice): array
     {
-        $issued = array_filter($invoice->getCorrections(), static fn (Invoice $credit): bool => !\in_array($credit->getStatus(), [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true));
+        $issued = array_filter($invoice->getCorrections(), static fn (Invoice $credit): bool => $credit->getStatus()->isIssued());
 
         return array_values(array_map(static fn (Invoice $credit): InvoiceIssued => $credit->issuedEvent(), $issued));
     }
