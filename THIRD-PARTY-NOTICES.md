@@ -539,10 +539,10 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | defu | 6.1.7 | MIT | dev |
 | destr | 2.0.5 | MIT | dev |
 | detect-libc | 2.1.2 | Apache-2.0 | dev |
-| dom-serializer | 3.1.1 | MIT | dev |
+| dom-serializer | 3.2.0 | MIT | dev |
 | domelementtype | 3.0.0 | BSD-2-Clause | dev |
 | domhandler | 6.0.1 | BSD-2-Clause | dev |
-| domutils | 4.0.2 | BSD-2-Clause | dev |
+| domutils | 4.1.2 | BSD-2-Clause | dev |
 | dotenv | 17.4.2 | BSD-2-Clause | dev |
 | dts-resolver | 3.0.0 | MIT | dev |
 | electron-to-chromium | 1.5.481 | ISC | dev |
