@@ -363,9 +363,7 @@ export class AccountPage implements OnInit {
     const outcome = await this.auth.changePassword(this.passwordCurrent(), this.passwordNew());
     this.passwordBusy.set(false);
     if (outcome === 'changed') {
-      this.passwordCurrent.set('');
-      this.passwordNew.set('');
-      this.passwordAgain.set('');
+      this.forgetPassword();
       this.feedback.success('account.password.changed');
       await this.router.navigateByUrl('/login');
       return;
@@ -380,6 +378,13 @@ export class AccountPage implements OnInit {
       };
       fields[at]()?.nativeElement.focus();
     }
+  }
+
+  /** Nothing is typed any more, so leaving asks nothing: the password was changed, or its account deleted. */
+  protected forgetPassword(): void {
+    this.passwordCurrent.set('');
+    this.passwordNew.set('');
+    this.passwordAgain.set('');
   }
 
   /** What is typed in a password field; a refusal of the API it concerns no longer holds once it changes. */

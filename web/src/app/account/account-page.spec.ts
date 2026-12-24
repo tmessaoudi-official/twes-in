@@ -34,6 +34,8 @@ import { NotificationsFacade } from '../notifications/notifications-facade';
 import { AccountPage } from './account-page';
 import { NotificationChoicesApi } from './notification-choices-api';
 import { PasskeyClient } from '../auth/passkey-client';
+import { MatDialog } from '@angular/material/dialog';
+import { AccountDeletionApi } from './account-deletion-api';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -182,6 +184,7 @@ describe('AccountPage', () => {
     me,
     companyClosed: () => closed(),
     changePassword: vi.fn(),
+    sessionEnded: vi.fn(),
     isPlatformOperator: () => false,
     hasModule: (module: string) => modules().includes(module),
   };
@@ -872,5 +875,31 @@ describe('AccountPage', () => {
       expect(byTestId(root, 'account-key-next-error')).toBeNull();
       expect(byTestId(root, 'account-keys-restore')).toBeNull();
     });
+  });
+
+  it('forgets a password half typed once the account is deleted, since nothing is left to save it to', async () => {
+    const deletion = { delete: vi.fn().mockResolvedValue('2026-10-20T15:00:00+00:00') };
+    TestBed.overrideProvider(AccountDeletionApi, { useValue: deletion });
+    TestBed.overrideProvider(MatDialog, {
+      useValue: { open: () => ({ afterClosed: () => of(true) }) },
+    });
+    const root = await render('security');
+    const unsaved = TestBed.inject(UnsavedChanges);
+    const typed = byTestId(root, 'account-password-new') as HTMLInputElement;
+    typed.value = 'half-a-pass';
+    typed.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(unsaved.count()).toBeGreaterThan(0);
+    // What the leave question reads as the sign-in page is opened.
+    let asked: number | null = null;
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockImplementation(async () => {
+      asked = unsaved.count();
+      return true;
+    });
+
+    byTestId(root, 'account-delete')!.click();
+    await vi.waitFor(() => expect(asked).not.toBeNull());
+
+    expect(asked).toBe(0);
   });
 });

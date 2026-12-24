@@ -173,7 +173,7 @@
 
               <app-connected-devices />
               @if (!demo()) {
-                <app-account-deletion />
+                <app-account-deletion (deleted)="forgetPassword()" />
               }
             }
             @case ('preferences') {

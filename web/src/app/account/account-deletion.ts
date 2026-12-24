@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -45,6 +45,9 @@ export class AccountDeletion {
   private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
 
+  /** The account is closed, before the sign-in page opens: what is typed around this has nothing left to be saved to. */
+  readonly deleted = output<void>();
+
   protected readonly busy = signal(false);
   /** The companies the account owns alone, once the API has named them. */
   protected readonly ownedAlone = signal<readonly OwnedAlone[]>([]);
@@ -72,6 +75,7 @@ export class AccountDeletion {
     try {
       const finalAt = await this.api.delete();
       this.auth.sessionEnded();
+      this.deleted.emit();
       await this.router.navigateByUrl('/login');
       this.feedback.effect(
         'account.deletion.done',
