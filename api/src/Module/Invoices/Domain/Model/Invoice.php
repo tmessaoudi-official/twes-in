@@ -1958,24 +1958,35 @@ class Invoice implements CompanyOwned
 
             return $taken;
         }
+        // What came back of each of its lines, those naming one first: what names none shares what they left of the others.
+        $cameBack = $namingNone = [];
         foreach ($this->issuedCorrections() as $credit) {
             foreach ($credit->getLines() as $back) {
-                if (!$back->isReturned()) {
-                    continue;
-                }
-                $credited = $credit->creditedLine($back);
+                $credited = $back->isReturned() ? $credit->creditedLine($back) : null;
                 if (null !== $credited) {
                     $take($credited, $back->getQuantity(), $back->getDiscountAmount());
+                    $id = $credited->getId()->toRfc4122();
+                    $cameBack[$id] = ($cameBack[$id] ?? Decimal::of('0'))->add(Decimal::of($back->getQuantity()));
+                } elseif ($back->isReturned()) {
+                    $namingNone[] = $back;
+                }
+            }
+        }
+        // A returned line naming none came back from the lines of its product and unit, each up to what it sold.
+        foreach ($namingNone as $back) {
+            $left = Decimal::of($back->getQuantity());
+            foreach ($this->getLines() as $sold) {
+                if (null === $back->getProduct() || true !== $sold->getProduct()?->getId()->equals($back->getProduct()->getId()) || !$sold->getUnit()->getId()->equals($back->getUnit()->getId())) {
                     continue;
                 }
-                // A returned line naming none came back from the lines of its product and unit, each up to what it sold.
-                $left = Decimal::of($back->getQuantity());
-                foreach ($this->getLines() as $sold) {
-                    if ($left->compare(0) > 0 && null !== $back->getProduct() && true === $sold->getProduct()?->getId()->equals($back->getProduct()->getId()) && $sold->getUnit()->getId()->equals($back->getUnit()->getId())) {
-                        $of = $left->compare(Decimal::of($sold->getQuantity())) < 0 ? $left : Decimal::of($sold->getQuantity());
-                        $take($sold, Decimal::format($of, self::STORED_SCALE), null);
-                        $left = $left->sub($of);
-                    }
+                $id = $sold->getId()->toRfc4122();
+                $before = $cameBack[$id] ?? Decimal::of('0');
+                $with = Decimal::of($sold->getQuantity())->sub($before);
+                $of = $left->compare($with) < 0 ? $left : $with;
+                if ($of->compare(0) > 0) {
+                    $take($sold, Decimal::format($of, self::STORED_SCALE), null);
+                    $cameBack[$id] = $before->add($of);
+                    $left = $left->sub($of);
                 }
             }
         }

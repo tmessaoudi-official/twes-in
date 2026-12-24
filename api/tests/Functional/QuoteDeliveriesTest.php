@@ -32,6 +32,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
 use DoctrineMigrations\Version20261221225500;
 use DoctrineMigrations\Version20261223001500;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -850,6 +851,45 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertSame(['delivery_note.invoiced', 'delivery_note.invoice_credited', 'delivery_note.invoiced', 'delivery_note.invoice_credited', 'delivery_note.invoiced'], $actions);
     }
 
+    /**
+     * Returned lines that name none of the invoice's lines come back from whatever the others left of them, in whichever
+     * order the credit note says them: goods back in stock are never left to invoice a second time.
+     *
+     * @param list<?int> $named the line of the invoice each returned line names, in order; null for none
+     */
+    #[DataProvider('returnedLines')]
+    public function testReturnedLinesThatNameNoneShareWhatTheOthersLeft(array $named): void
+    {
+        $this->signedIn(self::SELLER);
+        $this->getJson($this->path('stock-locations'));
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => '10']);
+        self::assertResponseIsSuccessful();
+        $notes = array_map(fn (): string => $this->delivered($this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '4']]]), null, true), [1, 2]);
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => $notes]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $this->detail());
+        $invoiceId = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path('invoices', $invoiceId));
+        $sold = array_map(fn (array $line): string => $this->stringAt($line, 'id'), $this->listOf($this->json(), 'lines'));
+        self::assertCount(2, $sold);
+
+        $this->credited($invoiceId, array_map(static fn (?int $line): array => ['quantity' => '4', 'returned' => true, 'creditedLineId' => null === $line ? null : $sold[$line]], $named));
+
+        self::assertSame('10', $this->onHand(), 'all of it came back');
+        foreach ($notes as $noteId) {
+            $this->getJson($this->path('delivery-notes', $noteId));
+            self::assertSame(['invoiced', $invoiceId], [$this->json()['status'], $this->json()['invoicedByInvoiceId']], 'nothing of it is left to invoice');
+        }
+    }
+
+    /** @return iterable<string, array{list<?int>}> */
+    public static function returnedLines(): iterable
+    {
+        yield 'two naming none' => [[null, null]];
+        yield 'one naming none, said before the one naming the first' => [[null, 0]];
+    }
+
     /** Those credited whole before their credit note put their notes back: the update does, and touches no other. */
     public function testTheNotesOfInvoicesCreditedWholeBeforeAreLeftToInvoiceAgain(): void
     {
@@ -1003,7 +1043,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
     /**
      * Issues a credit note of the invoice's one line, in the parts given.
      *
-     * @param list<array{quantity: string, returned: bool, creditedLineId?: null}> $parts
+     * @param list<array{quantity: string, returned: bool, creditedLineId?: ?string}> $parts
      */
     private function credited(string $invoiceId, array $parts): void
     {
