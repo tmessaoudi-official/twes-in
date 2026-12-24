@@ -264,6 +264,32 @@ describe('the plan draft', () => {
     expect(kept.newDrawings.map((one) => one.place)).toEqual([{ locationId: 'loc-free' }]);
   });
 
+  it('counts nothing of its own as saved elsewhere: a place not picked yet, one it erases, one it gives another place', () => {
+    let draft = erase(emptyDraft('f1'), ['a'], [A, B], []);
+    draft = placeDrawing(draft, 'b', at(10), B, 'loc-free');
+    draft = addDrawing(draft, at(1, 1), { locationId: '' }).draft;
+    draft = addDrawing(draft, at(2, 2), { locationId: 'loc-a' }).draft;
+    draft = addDrawing(draft, at(3, 3), { locationId: 'loc-b' }).draft;
+    const places = [place('loc-a', 'R1'), place('loc-b', 'R2'), place('loc-free', 'R7')];
+
+    const again = rebased(draft, [A, B], [], places);
+    expect(again.dropped).toBe(0);
+    expect(again.draft).toEqual(draft);
+
+    // Saved by somebody else since, the two rectangles are theirs again, and their places are taken.
+    const since = rebased(
+      draft,
+      [
+        { ...A, version: 9 },
+        { ...B, version: 9 },
+      ],
+      [],
+      places,
+    );
+    expect(since.dropped).toBe(4);
+    expect(since.draft.newDrawings.map((one) => one.place)).toEqual([{ locationId: '' }]);
+  });
+
   it('widens and lengthens the floor in the same step, on the version read, and forgets a size put back', () => {
     const floor = { widthMetres: '20.000', depthMetres: '12.000', version: 6 };
     let draft = sizeFloor(emptyDraft('f1'), { width: 24, depth: 15.5 }, floor);

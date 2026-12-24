@@ -707,7 +707,8 @@ export function inverseOf(
 /**
  * The draft against the floor as it is now: what someone else saved or removed since is no longer the draft's to
  * change, so those shapes are let go and named; the rest is kept. A new rectangle drawn for a place that someone has
- * since drawn elsewhere, or deleted, is let go too.
+ * since drawn elsewhere, or deleted, is let go too: never one whose place is not picked yet, nor one standing for a
+ * place this same draft frees by erasing its rectangle or giving it another place.
  */
 export function rebased(
   draft: PlanDraft,
@@ -727,7 +728,6 @@ export function rebased(
 
     return ok;
   };
-  const drawnPlaces = new Set(savedDrawings.map((one) => one.locationId));
   const known = new Set(
     locations
       .filter((one) => one.drawnOnFloorId === null || one.drawnOnFloorId === draft.floorId)
@@ -739,18 +739,27 @@ export function rebased(
   ): Record<string, V> =>
     Object.fromEntries(Object.entries(entries).filter(([id, value]) => test(id, value)));
 
+  const drawings = keep(draft.drawings, (id, held) => current(savedDrawings, id, held.version));
+  const erasedDrawings = keep(draft.erasedDrawings, (id, version) =>
+    current(savedDrawings, id, version),
+  );
+  const drawnPlaces = new Set(
+    savedDrawings
+      .filter((one) => !(one.id in erasedDrawings))
+      .filter((one) => (drawings[one.id]?.locationId ?? one.locationId) === one.locationId)
+      .map((one) => one.locationId),
+  );
+
   const next: PlanDraft = {
     ...draft,
-    drawings: keep(draft.drawings, (id, held) => current(savedDrawings, id, held.version)),
-    erasedDrawings: keep(draft.erasedDrawings, (id, version) =>
-      current(savedDrawings, id, version),
-    ),
+    drawings,
+    erasedDrawings,
     structures: keep(draft.structures, (id, held) => current(savedStructures, id, held.version)),
     erasedStructures: keep(draft.erasedStructures, (id, version) =>
       current(savedStructures, id, version),
     ),
     newDrawings: draft.newDrawings.filter((one) => {
-      if (!('locationId' in one.place)) return true;
+      if (!('locationId' in one.place) || one.place.locationId === '') return true;
       const ok = known.has(one.place.locationId) && !drawnPlaces.has(one.place.locationId);
       if (!ok) dropped += 1;
 
