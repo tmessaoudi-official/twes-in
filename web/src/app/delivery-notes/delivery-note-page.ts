@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { everyTax, everyUnit } from '../shared/documents/retired-choices';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import {
   ChangeDetectionStrategy,
@@ -192,7 +193,15 @@ export class DeliveryNotePage {
   protected readonly tones = DELIVERY_NOTE_STATUS_TONES;
   protected readonly stages = DELIVERY_NOTE_STATUS_STAGES;
   protected readonly options = this.facade.options;
-  protected readonly taxName = computed(() => taxNames(this.options()?.taxes ?? []));
+  protected readonly taxName = computed(() => {
+    const options = this.options();
+    return taxNames(options === null ? [] : everyTax(options));
+  });
+  /** The units the lines count in, one switched off since among them. */
+  protected readonly units = computed(() => {
+    const options = this.options();
+    return options === null ? [] : everyUnit(options);
+  });
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   private readonly refusalFigures = inject(RefusalFigures);

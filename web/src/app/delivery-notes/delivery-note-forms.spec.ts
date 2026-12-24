@@ -30,6 +30,8 @@ const options: DeliveryNoteOptions = {
     { id: 'e0', code: 'DEPOT', name: 'Dépôt', isDefault: false },
     { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true },
   ],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [
     { id: 'u1', code: 'C62', name: 'Unité', decimals: 0 },
     { id: 'u2', code: 'KGM', name: 'Kilogramme', decimals: 3 },
@@ -353,6 +355,24 @@ describe('delivery note forms', () => {
     expect(line.controls.taxComponentIds.value).toEqual(['t2']);
     dropRefusedTaxes(line, options, []);
     expect(line.controls.taxComponentIds.value).toEqual(['t2']);
+  });
+
+  it('reads a tax or a unit switched off since as it reads one still offered', () => {
+    const since = {
+      ...options,
+      units: [],
+      retiredUnits: options.units,
+      taxes: [],
+      retiredTaxes: options.taxes,
+    };
+    const line = lineGroup(null, options);
+    line.controls.taxComponentIds.setValue(['t1', 't2']);
+    dropRefusedTaxes(line, since, ['vat']);
+    expect(line.controls.taxComponentIds.value).toEqual(['t2']);
+
+    const counted = lineGroup(null, since);
+    counted.patchValue({ unitId: 'u1', quantity: '1.5' });
+    expect(counted.errors).toEqual({ quantityDecimals: true });
   });
 
   it('sends the form as the API takes it: trimmed, an empty field as no value', () => {

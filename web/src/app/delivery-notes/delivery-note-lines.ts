@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { everyTax, everyUnit } from '../shared/documents/retired-choices';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -101,6 +102,16 @@ export class DeliveryNoteLines {
   protected readonly unitOptions = computed(() =>
     this.options().units.map((unit) => ({ value: unit.id, label: unit.name })),
   );
+  /** Today's units with one switched off since, for the line that counts in it: the array is kept, as the taxes' are. */
+  private readonly heldUnitOptions = computed(
+    () =>
+      new Map(
+        this.options().retiredUnits.map((unit) => [
+          unit.id,
+          [...this.unitOptions(), { value: unit.id, label: unit.name }],
+        ]),
+      ),
+  );
   readonly options = input.required<DeliveryNoteOptions>();
   readonly excludedFamilies = input<readonly TaxFamily[]>([]);
   readonly readOnly = input(false);
@@ -160,8 +171,8 @@ export class DeliveryNoteLines {
   /** The lines as a validated note reads them: values, never fields drawn disabled. */
   protected readonly issued = computed<IssuedLine[]>(() => {
     this.revision();
-    const units = new Map(this.options().units.map((unit) => [unit.id, unit]));
-    const taxes = new Map(this.options().taxes.map((tax) => [tax.id, tax.name]));
+    const units = new Map(everyUnit(this.options()).map((unit) => [unit.id, unit]));
+    const taxes = new Map(everyTax(this.options()).map((tax) => [tax.id, tax.name]));
     return this.lines().controls.map((line) => {
       const value = line.getRawValue();
       const unit = units.get(value.unitId);
@@ -236,11 +247,18 @@ export class DeliveryNoteLines {
     return this.lines().controls;
   }
 
+  protected unitOptionsOf(line: LineGroup): SelectOption[] {
+    this.revision();
+    return this.heldUnitOptions().get(line.controls.unitId.value) ?? this.unitOptions();
+  }
+
   protected taxesOf(line: LineGroup): LineTaxOption[] {
     this.revision();
     const offered = this.offered();
     const charged = line.controls.taxComponentIds.value;
-    return this.options().taxes.filter((tax) => offered.has(tax.id) || charged.includes(tax.id));
+    return everyTax(this.options()).filter(
+      (tax) => offered.has(tax.id) || charged.includes(tax.id),
+    );
   }
 
   /**
@@ -429,7 +447,7 @@ export class DeliveryNoteLines {
 
   /** How a quantity of stock counted in `unitId` is shown: at its unit's decimals, with its name. */
   protected stockUnit(unitId: string): { scale: number | null; name: string } {
-    const unit = this.options().units.find((each) => each.id === unitId);
+    const unit = everyUnit(this.options()).find((each) => each.id === unitId);
     return { scale: unit?.decimals ?? null, name: unit?.name ?? '' };
   }
 
@@ -458,8 +476,8 @@ export class DeliveryNoteLines {
   protected taxNamesFor(line: LineGroup): (code: string) => string | null {
     this.revision();
     const charged = new Set(line.controls.taxComponentIds.value);
-    const pairs = this.options()
-      .taxes.filter((tax) => charged.has(tax.id))
+    const pairs = everyTax(this.options())
+      .filter((tax) => charged.has(tax.id))
       .map((tax): [string, string] => [tax.code, tax.name]);
     const key = JSON.stringify(pairs);
     let named = this.taxNamers.get(key);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { everyTax, everyUnit } from '../shared/documents/retired-choices';
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
 import type {
   FieldOption,
@@ -505,6 +506,7 @@ export function documentTaxOptions(
   return [
     ...documentTaxes.filter((tax) => !excluded.includes(tax.family)),
     ...documentTaxes.filter((tax) => excluded.includes(tax.family) && chosen.includes(tax.id)),
+    ...options.retiredTaxes.filter((tax) => isDocumentTax(tax) && chosen.includes(tax.id)),
   ];
 }
 
@@ -598,7 +600,7 @@ const positive: ValidatorFn = (control) => {
 function fitsUnit(options: InvoiceOptions): ValidatorFn {
   return (control) => {
     const line = control as LineGroup;
-    const unit = options.units.find((each) => each.id === line.controls.unitId.value);
+    const unit = everyUnit(options).find((each) => each.id === line.controls.unitId.value);
     return unit !== undefined && decimalsOf(typedText(line.controls.quantity.value)) > unit.decimals
       ? { quantityDecimals: true }
       : null;
@@ -920,7 +922,9 @@ export function dropRefusedLineTaxes(
 ): void {
   if (excludedFamilies.length === 0) return;
   const refused = new Set(
-    options.taxes.filter((tax) => excludedFamilies.includes(tax.family)).map((tax) => tax.id),
+    everyTax(options)
+      .filter((tax) => excludedFamilies.includes(tax.family))
+      .map((tax) => tax.id),
   );
   const kept = line.controls.taxComponentIds.value.filter((id) => !refused.has(id));
   if (kept.length !== line.controls.taxComponentIds.value.length) {

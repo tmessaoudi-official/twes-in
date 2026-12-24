@@ -35,6 +35,8 @@ import type {
   InvoiceOptions,
   ProductOption,
   ResolvedPrice,
+  TaxOption,
+  UnitOption,
 } from '../invoices/invoices-types';
 import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
@@ -626,6 +628,29 @@ function toBody(input: QuoteInput): QuoteWriteBody {
   };
 }
 
+function toUnit({
+  id,
+  code,
+  name,
+  decimals,
+}: NonNullable<QuoteOptionsQuoteOptionsRead['units']>[number]): UnitOption {
+  return { id, code, name, decimals };
+}
+
+function toTax(tax: NonNullable<QuoteOptionsQuoteOptionsRead['taxes']>[number]): TaxOption {
+  return {
+    id: tax.id,
+    code: tax.code,
+    name: tax.name,
+    kind: tax.kind,
+    family: tax.family,
+    rate: tax.rate,
+    amount: tax.amount,
+    threshold: tax.threshold,
+    isDefault: tax.isDefault,
+  };
+}
+
 function toOptions(raw: QuoteOptionsQuoteOptionsRead): InvoiceOptions {
   return {
     currency: raw.currency ?? '',
@@ -636,18 +661,10 @@ function toOptions(raw: QuoteOptionsQuoteOptionsRead): InvoiceOptions {
       name,
       isDefault,
     })),
-    units: (raw.units ?? []).map(({ id, code, name, decimals }) => ({ id, code, name, decimals })),
-    taxes: (raw.taxes ?? []).map((tax) => ({
-      id: tax.id,
-      code: tax.code,
-      name: tax.name,
-      kind: tax.kind,
-      family: tax.family,
-      rate: tax.rate,
-      amount: tax.amount,
-      threshold: tax.threshold,
-      isDefault: tax.isDefault,
-    })),
+    units: (raw.units ?? []).map(toUnit),
+    retiredUnits: (raw.retiredUnits ?? []).map(toUnit),
+    taxes: (raw.taxes ?? []).map(toTax),
+    retiredTaxes: (raw.retiredTaxes ?? []).map(toTax),
     // A quote states no category of operations: the invoice it becomes does, when it is issued.
     operationCategory: false,
     lineDiscountAmountEntry: raw.lineDiscountAmountEntry === 'per_unit' ? 'per_unit' : 'per_line',

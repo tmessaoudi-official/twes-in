@@ -15,6 +15,8 @@ const options: InvoiceOptions = {
     { id: 'e0', code: '001', name: 'Agence', isDefault: false },
     { id: 'e1', code: '000', name: 'Siège', isDefault: true },
   ],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [],
 };

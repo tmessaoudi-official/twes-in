@@ -192,11 +192,25 @@ describe('InvoicesApi', () => {
   });
 
   it('reads the form options, taxes of every kind included', async () => {
+    const retiredUnit = { id: 'u9', code: 'KGM', name: 'Kilogramme', decimals: 3 };
+    const retiredTax = {
+      id: 't9',
+      code: 'TVA13',
+      name: 'TVA 13 %',
+      kind: 'percentage_line',
+      family: 'vat',
+      rate: '13',
+      amount: null,
+      threshold: null,
+      isDefault: false,
+    };
     const pending = api.options('c 1');
     http.expectOne('/api/companies/c%201/invoice-options').flush({
       currency: 'TND',
       currencyScale: 3,
       establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
+      retiredUnits: [retiredUnit],
+      retiredTaxes: [retiredTax],
       units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
       taxes: [
         {
@@ -216,6 +230,8 @@ describe('InvoicesApi', () => {
 
     const options = await pending;
     expect(options.currencyScale).toBe(3);
+    expect(options.retiredUnits).toEqual([retiredUnit]);
+    expect(options.retiredTaxes).toEqual([retiredTax]);
     expect(options.establishments[0]?.code).toBe('SIEGE');
     expect(options.taxes[0]).toMatchObject({ kind: 'fixed_document', amount: '1.000' });
   });

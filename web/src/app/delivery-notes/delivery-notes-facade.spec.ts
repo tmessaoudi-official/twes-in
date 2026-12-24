@@ -15,6 +15,8 @@ const options: DeliveryNoteOptions = {
   currency: 'TND',
   currencyScale: 3,
   establishments: [],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [],
   taxes: [],
 };

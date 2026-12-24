@@ -286,11 +286,7 @@
               [stock]="showsStock()"
               [establishmentId]="typedEstablishment()"
             />
-            <app-quantity-totals
-              [lines]="lines"
-              [units]="options.units"
-              testId="quote-quantities"
-            />
+            <app-quantity-totals [lines]="lines" [units]="units()" testId="quote-quantities" />
           </mat-card-content>
         </mat-card>
       }

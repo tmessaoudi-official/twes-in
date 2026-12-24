@@ -52,6 +52,7 @@ import {
   type ProductOption,
   type InvoiceDraftOption,
   type InvoicingCheck,
+  type UnitOption,
 } from './delivery-notes-types';
 import { InvoicesApi, refusedField } from '../invoices/invoices-api';
 import { trackingOf } from '../products/products-types';
@@ -633,6 +634,24 @@ function toBody(input: DeliveryNoteInput): DeliveryNoteDeliveryNoteWrite {
   };
 }
 
+function toUnit({
+  id,
+  code,
+  name,
+  decimals,
+}: NonNullable<DeliveryNoteOptionsDeliveryNoteOptionsRead['units']>[number]): UnitOption {
+  return { id, code, name, decimals };
+}
+
+/** A line's tax, or nothing for one of a family no line carries. */
+function toTaxes(
+  tax: NonNullable<DeliveryNoteOptionsDeliveryNoteOptionsRead['taxes']>[number],
+): LineTaxOption[] {
+  const { id, code, name, rate, entersVatBase, isDefault } = tax;
+  const family = LINE_TAX_FAMILIES.find((known) => known === tax.family);
+  return family === undefined ? [] : [{ id, code, name, family, rate, entersVatBase, isDefault }];
+}
+
 function toOptions(raw: DeliveryNoteOptionsDeliveryNoteOptionsRead): DeliveryNoteOptions {
   return {
     currency: raw.currency ?? '',
@@ -643,27 +662,9 @@ function toOptions(raw: DeliveryNoteOptionsDeliveryNoteOptionsRead): DeliveryNot
       name: establishment.name,
       isDefault: establishment.isDefault,
     })),
-    units: (raw.units ?? []).map((unit) => ({
-      id: unit.id,
-      code: unit.code,
-      name: unit.name,
-      decimals: unit.decimals,
-    })),
-    taxes: (raw.taxes ?? []).flatMap((tax) => {
-      const family = LINE_TAX_FAMILIES.find((known) => known === tax.family);
-      return family === undefined
-        ? []
-        : [
-            {
-              id: tax.id,
-              code: tax.code,
-              name: tax.name,
-              family,
-              rate: tax.rate,
-              entersVatBase: tax.entersVatBase,
-              isDefault: tax.isDefault,
-            },
-          ];
-    }),
+    units: (raw.units ?? []).map(toUnit),
+    retiredUnits: (raw.retiredUnits ?? []).map(toUnit),
+    taxes: (raw.taxes ?? []).flatMap(toTaxes),
+    retiredTaxes: (raw.retiredTaxes ?? []).flatMap(toTaxes),
   };
 }

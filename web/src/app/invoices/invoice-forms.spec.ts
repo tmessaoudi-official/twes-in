@@ -38,6 +38,8 @@ const options: InvoiceOptions = {
     { id: 'e0', code: 'SFAX', name: 'Sfax', isDefault: false },
     { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true },
   ],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [
     { id: 'u1', code: 'C62', name: 'Unité', decimals: 0 },
     { id: 'u2', code: 'HUR', name: 'Heure', decimals: 2 },
@@ -517,6 +519,24 @@ describe('invoice forms', () => {
 
       dropRefusedLineTaxes(line, options, []);
       expect(line.controls.taxComponentIds.value).toEqual(['f1']);
+    });
+
+    it('reads a tax or a unit switched off since as it reads one still offered', () => {
+      const since = {
+        ...options,
+        units: [],
+        retiredUnits: options.units,
+        taxes: [],
+        retiredTaxes: options.taxes,
+      };
+      const line = lineGroup(null, options, null);
+      line.controls.taxComponentIds.setValue(['t1', 'f1']);
+      dropRefusedLineTaxes(line, since, ['vat']);
+      expect(line.controls.taxComponentIds.value).toEqual(['f1']);
+
+      const counted = lineGroup(null, since, null);
+      counted.patchValue({ unitId: 'u1', quantity: '1.5' });
+      expect(counted.errors).toEqual({ quantityDecimals: true });
     });
 
     it('fills a line from its product, less the taxes the customer’s regime refuses', () => {

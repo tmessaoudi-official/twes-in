@@ -142,7 +142,7 @@
               [labelInside]="true"
               [inputId]="'line-' + i + '-unit-input'"
               [testId]="'line-' + i + '-unit'"
-              [options]="unitOptions()"
+              [options]="unitOptionsOf(line)"
             />
             @if (errorOf(line, 'unitId'); as error) {
               <span

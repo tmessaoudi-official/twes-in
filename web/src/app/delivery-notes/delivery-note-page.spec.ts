@@ -97,6 +97,8 @@ const options: DeliveryNoteOptions = {
   currency: 'TND',
   currencyScale: 3,
   establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [
     {
@@ -1437,6 +1439,44 @@ describe('DeliveryNotePage', () => {
 
     expect(q('delivery-note-lines-issued')?.textContent).toContain('TVA 19 %');
     expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
+  describe('with a unit and a tax switched off since its lines were written', () => {
+    beforeEach(() => {
+      shownOptions.set({
+        ...options,
+        units: [{ id: 'u2', code: 'HUR', name: 'Heure', decimals: 2 }],
+        retiredUnits: options.units,
+        taxes: [{ ...options.taxes[0]!, id: 't2', code: 'TVA7', name: 'TVA 7 %', rate: '7' }],
+        retiredTaxes: options.taxes,
+      });
+    });
+
+    it('names them on the validated lines', async () => {
+      note.set(validated);
+      await open('n1');
+
+      expect(q('delivery-note-lines-issued')?.textContent).toContain('Unité');
+      expect(q('delivery-note-lines-issued')?.textContent).toContain('TVA 19 %');
+    });
+
+    it('keeps them on the draft line that holds them, and offers them to no other', async () => {
+      note.set(draft);
+      await open('n1');
+      expect(q('line-0-unit')?.textContent).toContain('Unité');
+
+      q('line-0-taxes')!.click();
+      await settle();
+      document.body.querySelector<HTMLElement>('[data-testid="line-0-tax-TVA7"]')!.click();
+      await settle();
+      expect(q('line-0-taxes')?.textContent).toContain('TVA 19 %');
+      expect(q('line-0-taxes')?.textContent).toContain('TVA 7 %');
+
+      q('line-add')!.click();
+      await settle();
+      expect(q('line-1-unit')?.textContent).toContain('Heure');
+      expect(await offered('line-1-taxes')).toEqual(['line-1-tax-TVA7']);
+    });
   });
 
   it('counts a new note once a customer is picked', async () => {

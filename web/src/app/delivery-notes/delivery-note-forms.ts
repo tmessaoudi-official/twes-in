@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { everyTax, everyUnit } from '../shared/documents/retired-choices';
 import { atScale, decimalsOf, plainDecimal } from '../shared/i18n/format';
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
 import type {
@@ -384,7 +385,7 @@ const positive: ValidatorFn = (control) => {
 function fitsUnit(options: DeliveryNoteOptions): ValidatorFn {
   return (control) => {
     const line = control as LineGroup;
-    const unit = options.units.find((each) => each.id === line.controls.unitId.value);
+    const unit = everyUnit(options).find((each) => each.id === line.controls.unitId.value);
     return unit !== undefined && decimalsOf(typedText(line.controls.quantity.value)) > unit.decimals
       ? { quantityDecimals: true }
       : null;
@@ -503,11 +504,13 @@ export function dropRefusedTaxes(
   options: DeliveryNoteOptions,
   excludedFamilies: readonly TaxFamily[],
 ): void {
-  const offered = new Set(offeredTaxes(options, excludedFamilies).map((tax) => tax.id));
-  const charged = line.controls.taxComponentIds.value;
-  const kept = charged.filter(
-    (id) => offered.has(id) || !options.taxes.some((tax) => tax.id === id),
+  const refused = new Set(
+    everyTax(options)
+      .filter((tax) => excludedFamilies.includes(tax.family))
+      .map((tax) => tax.id),
   );
+  const charged = line.controls.taxComponentIds.value;
+  const kept = charged.filter((id) => !refused.has(id));
   if (kept.length !== charged.length) line.controls.taxComponentIds.setValue(kept);
 }
 

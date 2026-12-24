@@ -41,6 +41,33 @@ final class InvoiceOptionsResource
 {
     public const string READ = 'invoice_options:read';
     private const array TEXT_OR_NULL = ['type' => ['string', 'null']];
+    private const array UNITS = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'decimals'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'decimals' => ['type' => 'integer']],
+        ],
+    ];
+    private const array TAXES = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'kind', 'family', 'rate', 'amount', 'threshold', 'entersVatBase', 'isDefault'],
+            'properties' => [
+                'id' => ['type' => 'string'],
+                'code' => ['type' => 'string'],
+                'name' => ['type' => 'string'],
+                'kind' => ['type' => 'string', 'enum' => ['percentage_line', 'fixed_document', 'withholding_total']],
+                'family' => ['type' => 'string', 'enum' => ['vat', 'levy', 'stamp', 'withholding']],
+                'rate' => self::TEXT_OR_NULL,
+                'amount' => self::TEXT_OR_NULL,
+                'threshold' => self::TEXT_OR_NULL,
+                'entersVatBase' => ['type' => 'boolean'],
+                'isDefault' => ['type' => 'boolean'],
+            ],
+        ],
+    ];
 
     /** The company's currency, ISO 4217: prices and totals are in it. */
     #[ApiProperty(identifier: false)]
@@ -64,16 +91,19 @@ final class InvoiceOptionsResource
     public array $establishments = [];
 
     /** @var list<array{id: string, code: string, name: string, decimals: int}> */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'decimals'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'decimals' => ['type' => 'integer']],
-        ],
-    ])]
+    #[ApiProperty(schema: self::UNITS)]
     #[Groups([self::READ])]
     public array $units = [];
+
+    /**
+     * The units switched off since, which a document's lines may still count in: named and read, never offered to a
+     * line counted in another.
+     *
+     * @var list<array{id: string, code: string, name: string, decimals: int}>
+     */
+    #[ApiProperty(schema: self::UNITS)]
+    #[Groups([self::READ])]
+    public array $retiredUnits = [];
 
     /**
      * Line taxes (`percentage_line`, with a rate) and document taxes: fixed charges (`fixed_document`, with an amount)
@@ -81,27 +111,19 @@ final class InvoiceOptionsResource
      *
      * @var list<array{id: string, code: string, name: string, kind: string, family: string, rate: string|null, amount: string|null, threshold: string|null, entersVatBase: bool, isDefault: bool}>
      */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'kind', 'family', 'rate', 'amount', 'threshold', 'entersVatBase', 'isDefault'],
-            'properties' => [
-                'id' => ['type' => 'string'],
-                'code' => ['type' => 'string'],
-                'name' => ['type' => 'string'],
-                'kind' => ['type' => 'string', 'enum' => ['percentage_line', 'fixed_document', 'withholding_total']],
-                'family' => ['type' => 'string', 'enum' => ['vat', 'levy', 'stamp', 'withholding']],
-                'rate' => self::TEXT_OR_NULL,
-                'amount' => self::TEXT_OR_NULL,
-                'threshold' => self::TEXT_OR_NULL,
-                'entersVatBase' => ['type' => 'boolean'],
-                'isDefault' => ['type' => 'boolean'],
-            ],
-        ],
-    ])]
+    #[ApiProperty(schema: self::TAXES)]
     #[Groups([self::READ])]
     public array $taxes = [];
+
+    /**
+     * The taxes switched off since, which a document may still be charged: named and read, never offered to one that is
+     * not charged them.
+     *
+     * @var list<array{id: string, code: string, name: string, kind: string, family: string, rate: string|null, amount: string|null, threshold: string|null, entersVatBase: bool, isDefault: bool}>
+     */
+    #[ApiProperty(schema: self::TAXES)]
+    #[Groups([self::READ])]
+    public array $retiredTaxes = [];
 
     /** Whether the company's law asks an invoice what its operations are (goods, services or both), so a form asks it too. */
     #[Groups([self::READ])]

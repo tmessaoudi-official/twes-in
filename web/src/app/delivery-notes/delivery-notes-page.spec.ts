@@ -93,6 +93,8 @@ describe('DeliveryNotesPage', () => {
       currency: 'TND',
       currencyScale: 3,
       establishments: [],
+      retiredUnits: [],
+      retiredTaxes: [],
       units: [],
       taxes: [],
     }).asReadonly(),

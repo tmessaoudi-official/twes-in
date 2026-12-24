@@ -131,6 +131,8 @@ describe('InvoicesPage', () => {
       operationCategory: false,
       lineDiscountAmountEntry: 'per_line' as const,
       establishments: [],
+      retiredUnits: [],
+      retiredTaxes: [],
       units: [],
       taxes: [],
     }).asReadonly(),

@@ -117,6 +117,8 @@ const options: InvoiceOptions = {
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
   establishments: [{ id: 'e1', code: 'S', name: 'Siège — Tunis', isDefault: true }],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [],
   taxes: [],
 };

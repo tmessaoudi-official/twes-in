@@ -51,13 +51,16 @@ final readonly class DeliveryNoteOptionsProvider implements ProviderInterface
             'name' => $establishment->getName(),
             'isDefault' => $establishment->isDefault(),
         ], $this->establishments->ofCompany($companyId));
-        $options->units = array_values(array_map(static fn (Unit $unit): array => [
+        $asUnit = static fn (Unit $unit): array => [
             'id' => $unit->getId()->toRfc4122(),
             'code' => $unit->getCode(),
             'name' => $unit->getName(),
             'decimals' => $unit->getDecimals(),
-        ], array_filter($this->units->ofCompany($companyId), static fn (Unit $unit): bool => $unit->isActive())));
-        $options->taxes = array_values(array_map(static fn (TaxComponent $tax): array => [
+        ];
+        $units = $this->units->ofCompany($companyId);
+        $options->units = array_values(array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => $unit->isActive())));
+        $options->retiredUnits = array_values(array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => !$unit->isActive())));
+        $asTax = static fn (TaxComponent $tax): array => [
             'id' => $tax->getId()->toRfc4122(),
             'code' => $tax->getCode(),
             'name' => $tax->getName(),
@@ -65,7 +68,10 @@ final readonly class DeliveryNoteOptionsProvider implements ProviderInterface
             'rate' => Decimal::format(Decimal::of($tax->getRate() ?? '0'), 3),
             'entersVatBase' => $tax->entersVatBase(),
             'isDefault' => $tax->isLineDefault(),
-        ], array_filter($this->taxes->ofCompany($companyId), static fn (TaxComponent $tax): bool => $tax->isActive() && TaxKind::PercentageLine === $tax->getKind())));
+        ];
+        $taxes = array_filter($this->taxes->ofCompany($companyId), static fn (TaxComponent $tax): bool => TaxKind::PercentageLine === $tax->getKind());
+        $options->taxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => $tax->isActive())));
+        $options->retiredTaxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => !$tax->isActive())));
 
         return $options;
     }

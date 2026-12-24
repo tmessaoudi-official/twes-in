@@ -70,6 +70,8 @@ import {
   type OverpaymentInput,
   type PaymentInput,
   type ResolvedPrice,
+  type TaxOption,
+  type UnitOption,
 } from './invoices-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { SHORT_SALE_CONFIRMED } from '../inventory/short-sales';
@@ -865,6 +867,29 @@ function toBody(input: InvoiceInput): InvoiceInvoiceWrite {
   };
 }
 
+function toUnit({
+  id,
+  code,
+  name,
+  decimals,
+}: NonNullable<InvoiceOptionsInvoiceOptionsRead['units']>[number]): UnitOption {
+  return { id, code, name, decimals };
+}
+
+function toTax(tax: NonNullable<InvoiceOptionsInvoiceOptionsRead['taxes']>[number]): TaxOption {
+  return {
+    id: tax.id,
+    code: tax.code,
+    name: tax.name,
+    kind: tax.kind,
+    family: tax.family,
+    rate: tax.rate,
+    amount: tax.amount,
+    threshold: tax.threshold,
+    isDefault: tax.isDefault,
+  };
+}
+
 function toOptions(raw: InvoiceOptionsInvoiceOptionsRead): InvoiceOptions {
   return {
     currency: raw.currency ?? '',
@@ -875,18 +900,10 @@ function toOptions(raw: InvoiceOptionsInvoiceOptionsRead): InvoiceOptions {
       name,
       isDefault,
     })),
-    units: (raw.units ?? []).map(({ id, code, name, decimals }) => ({ id, code, name, decimals })),
-    taxes: (raw.taxes ?? []).map((tax) => ({
-      id: tax.id,
-      code: tax.code,
-      name: tax.name,
-      kind: tax.kind,
-      family: tax.family,
-      rate: tax.rate,
-      amount: tax.amount,
-      threshold: tax.threshold,
-      isDefault: tax.isDefault,
-    })),
+    units: (raw.units ?? []).map(toUnit),
+    retiredUnits: (raw.retiredUnits ?? []).map(toUnit),
+    taxes: (raw.taxes ?? []).map(toTax),
+    retiredTaxes: (raw.retiredTaxes ?? []).map(toTax),
     operationCategory: raw.operationCategory ?? false,
     lineDiscountAmountEntry: raw.lineDiscountAmountEntry === 'per_unit' ? 'per_unit' : 'per_line',
   };

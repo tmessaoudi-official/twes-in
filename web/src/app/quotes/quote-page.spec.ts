@@ -91,6 +91,8 @@ const options: InvoiceOptions = {
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
   establishments: [{ id: 'e1', code: '000', name: 'Siège', isDefault: true }],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [
     {

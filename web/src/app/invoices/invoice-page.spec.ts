@@ -114,6 +114,8 @@ const options: InvoiceOptions = {
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
   establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [
     {
@@ -1273,6 +1275,48 @@ describe('InvoicePage', () => {
 
     expect(await offered('line-0-taxes')).not.toContain('line-0-tax-TVA19');
     expect(await offered('document-taxes')).not.toContain('document-tax-TIMBRE');
+  });
+
+  describe('with a unit and taxes switched off since its lines were written', () => {
+    beforeEach(() => {
+      const [vat, stamp, withholding] = options.taxes;
+      optionsShown.set({
+        ...options,
+        units: [{ id: 'u2', code: 'HUR', name: 'Heure', decimals: 2 }],
+        retiredUnits: options.units,
+        taxes: [{ ...vat!, id: 't2', code: 'TVA7', name: 'TVA 7 %', rate: '7' }, withholding!],
+        retiredTaxes: [vat!, stamp!],
+      });
+    });
+
+    it('names them on the issued lines and in the totals', async () => {
+      invoice.set(issued);
+      await open('i1');
+
+      expect(text('invoice-lines-issued')).toContain('Unité');
+      expect(text('invoice-lines-issued')).toContain('TVA 19 %');
+      expect(text('invoice-totals')).toContain('TVA 19 % · base 1 800,000');
+    });
+
+    it('keeps them on the draft that holds them, there to be taken off, and offers them to no other line', async () => {
+      invoice.set(draft);
+      await open('i1');
+      await settle();
+      expect(text('line-0-unit')).toContain('Unité');
+      expect(chosen('line-0-taxes')).toEqual(['TVA 19 %']);
+      expect(chosen('document-taxes')).toEqual(['Timbre fiscal']);
+
+      q('line-0-taxes')!.click();
+      await settle();
+      document.body.querySelector<HTMLElement>('[data-testid="line-0-tax-TVA7"]')!.click();
+      await settle();
+      expect(chosen('line-0-taxes')).toEqual(['TVA 7 %', 'TVA 19 %']);
+
+      q('line-add')!.click();
+      await settle();
+      expect(text('line-1-unit')).toContain('Heure');
+      expect(await offered('line-1-taxes')).toEqual(['line-1-tax-TVA7']);
+    });
   });
 
   it('shows a draft’s totals as the API works them out, withholding and net payable included', async () => {

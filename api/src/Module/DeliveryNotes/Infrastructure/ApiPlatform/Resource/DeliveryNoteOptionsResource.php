@@ -38,6 +38,30 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class DeliveryNoteOptionsResource
 {
     public const string READ = 'delivery_note_options:read';
+    private const array UNITS = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'decimals'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'decimals' => ['type' => 'integer']],
+        ],
+    ];
+    private const array TAXES = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'family', 'rate', 'entersVatBase', 'isDefault'],
+            'properties' => [
+                'id' => ['type' => 'string'],
+                'code' => ['type' => 'string'],
+                'name' => ['type' => 'string'],
+                'family' => ['type' => 'string', 'enum' => ['vat', 'levy']],
+                'rate' => ['type' => 'string'],
+                'entersVatBase' => ['type' => 'boolean'],
+                'isDefault' => ['type' => 'boolean'],
+            ],
+        ],
+    ];
 
     /** The company's currency, ISO 4217: prices and totals are in it. */
     #[ApiProperty(identifier: false)]
@@ -61,34 +85,32 @@ final class DeliveryNoteOptionsResource
     public array $establishments = [];
 
     /** @var list<array{id: string, code: string, name: string, decimals: int}> */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'decimals'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'decimals' => ['type' => 'integer']],
-        ],
-    ])]
+    #[ApiProperty(schema: self::UNITS)]
     #[Groups([self::READ])]
     public array $units = [];
 
+    /**
+     * The units switched off since, which a document's lines may still count in: named and read, never offered to a
+     * line counted in another.
+     *
+     * @var list<array{id: string, code: string, name: string, decimals: int}>
+     */
+    #[ApiProperty(schema: self::UNITS)]
+    #[Groups([self::READ])]
+    public array $retiredUnits = [];
+
     /** @var list<array{id: string, code: string, name: string, family: string, rate: string, entersVatBase: bool, isDefault: bool}> the company's line defaults marked, which a new free line starts from */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'family', 'rate', 'entersVatBase', 'isDefault'],
-            'properties' => [
-                'id' => ['type' => 'string'],
-                'code' => ['type' => 'string'],
-                'name' => ['type' => 'string'],
-                'family' => ['type' => 'string', 'enum' => ['vat', 'levy']],
-                'rate' => ['type' => 'string'],
-                'entersVatBase' => ['type' => 'boolean'],
-                'isDefault' => ['type' => 'boolean'],
-            ],
-        ],
-    ])]
+    #[ApiProperty(schema: self::TAXES)]
     #[Groups([self::READ])]
     public array $taxes = [];
+
+    /**
+     * The taxes switched off since, which a document may still be charged: named and read, never offered to one that is
+     * not charged them.
+     *
+     * @var list<array{id: string, code: string, name: string, family: string, rate: string, entersVatBase: bool, isDefault: bool}>
+     */
+    #[ApiProperty(schema: self::TAXES)]
+    #[Groups([self::READ])]
+    public array $retiredTaxes = [];
 }

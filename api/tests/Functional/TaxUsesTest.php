@@ -17,6 +17,7 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
 use App\ModuleRegistry\Domain\Model\ModuleState;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -285,6 +286,40 @@ final class TaxUsesTest extends ApiTestCase
     }
 
     /**
+     * A document keeps the tax and the unit its lines were written with, so what its form reads names one switched off
+     * since, apart from what a line may still be given.
+     *
+     * @param list<string> $retiredTaxes
+     */
+    #[DataProvider('documentOptions')]
+    public function testWhatADocumentsFormReadsNamesTheTaxesAndUnitsSwitchedOffSince(string $options, string $permission, array $retiredTaxes): void
+    {
+        $this->signedIn([$permission]);
+        $before = $this->optionsRead($options);
+        self::assertSame([[], []], [$before['retiredTaxes'], $before['retiredUnits']]);
+
+        $this->em()->getConnection()->executeStatement("UPDATE tax_component SET is_active = false WHERE company_id = :company AND code IN ('TVA19', 'TIMBRE')", ['company' => $this->company->getId()->toRfc4122()]);
+        $this->em()->getConnection()->executeStatement("UPDATE unit SET is_active = false WHERE company_id = :company AND code = 'KGM'", ['company' => $this->company->getId()->toRfc4122()]);
+
+        $after = $this->optionsRead($options);
+        self::assertSame($retiredTaxes, array_column($this->arrayAt($after, 'retiredTaxes'), 'code'));
+        self::assertSame(['KGM'], array_column($this->arrayAt($after, 'retiredUnits'), 'code'));
+        foreach (['taxes' => 'retiredTaxes', 'units' => 'retiredUnits'] as $offered => $retired) {
+            $since = array_column($this->arrayAt($after, $retired), 'name', 'code');
+            self::assertSame([], array_intersect_key(array_column($this->arrayAt($after, $offered), 'name', 'code'), $since), 'never offered to a new line');
+            self::assertSame(array_intersect_key(array_column($this->arrayAt($before, $offered), 'name', 'code'), $since), $since, 'named as it was while offered');
+        }
+    }
+
+    /** @return iterable<string, array{string, string, list<string>}> */
+    public static function documentOptions(): iterable
+    {
+        yield 'an invoice' => ['invoice-options', 'invoice.read', ['TVA19', 'TIMBRE']];
+        yield 'a quote' => ['quote-options', 'quote.read', ['TVA19', 'TIMBRE']];
+        yield 'a delivery note, charged on its lines alone' => ['delivery-note-options', 'delivery_note.read', ['TVA19']];
+    }
+
+    /**
      * Once a regime changed, « À surveiller » keeps the drafts it leaves a tax on until they are corrected: exactly those
      * the issue, the send or the validation refuses as `regime_excludes_tax`, read from the drafts as they stand, not from
      * the change. A credit note gives back what its invoice charged and is never refused so.
@@ -531,6 +566,15 @@ final class TaxUsesTest extends ApiTestCase
         self::assertNotNull($tax, $code);
 
         return $tax->getId()->toRfc4122();
+    }
+
+    /** @return array<string, mixed> */
+    private function optionsRead(string $options): array
+    {
+        $this->getJson($this->companyPath().'/'.$options);
+        self::assertResponseIsSuccessful();
+
+        return $this->json();
     }
 
     /** @param list<string> $permissions */

@@ -13,6 +13,8 @@ const options: InvoiceOptions = {
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
   establishments: [],
+  retiredUnits: [],
+  retiredTaxes: [],
   units: [],
   taxes: [],
 };

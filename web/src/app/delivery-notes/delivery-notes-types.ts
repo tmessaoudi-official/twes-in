@@ -328,5 +328,9 @@ export interface DeliveryNoteOptions {
   currencyScale: number;
   establishments: EstablishmentOption[];
   units: UnitOption[];
+  /** The units switched off since, which a line written before still names; never offered to another. */
+  retiredUnits: UnitOption[];
   taxes: LineTaxOption[];
+  /** The taxes switched off since, which a document written before is still charged; never offered to another. */
+  retiredTaxes: LineTaxOption[];
 }
