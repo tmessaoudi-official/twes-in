@@ -1,6 +1,12 @@
 # Developer entry points. Everything here is also what CI runs (.github/workflows/ci.yml).
 SHELL := /bin/sh
 
+# This machine's own settings, .env.local (docs/START.md § 0), which git ignores: each NAME=value there stands unless the
+# shell or the command line gives that name, and reaches everything a recipe starts, compose's variables included.
+env_local = $(shell sed -n 's/^$(1)=//p' .env.local | tail -n 1 | sed 's/^"\(.*\)"$$/\1/')
+$(foreach name,$(if $(wildcard .env.local),$(shell sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' .env.local)),\
+	$(if $(filter undefined,$(origin $(name))),$(eval export $(name) := $$(call env_local,$(name)))))
+
 # A phone reaches the stack at this machine's address on the local network, over HTTPS (docs/SPEC.md § 7,
 # 2026-09-23 14:08): the source address of the default route. With no route (offline, or no `ip`, as on macOS) it is
 # empty, and the lan service stays off. Override with LAN_HOST=… make up.
@@ -9,6 +15,9 @@ LAN_HOST := $(shell ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-
 endif
 LAN_ORIGIN := $(if $(LAN_HOST),https://$(LAN_HOST):$(or $(LAN_PORT),8443))
 COMPOSE_PROFILES ?= $(if $(LAN_HOST),lan)
+# The developer's own devices reach it from anywhere over Tailscale, at this machine's name and a port of its own
+# (scripts/dev/tailnet.sh): links, the phone's pairing and the live connection then carry that address. Empty by default.
+TAILNET_ORIGIN := $(if $(DEV_TAILNET_HOST),https://$(DEV_TAILNET_HOST))
 # Live development by default (compose.live.yaml, docs/START.md § 1): every docker compose command below, and any a
 # recipe starts, sees the same services. Never set in .env, which a plain `docker compose` (CI's) reads too.
 COMPOSE_FILE ?= compose.yaml:compose.live.yaml
@@ -43,7 +52,7 @@ TOOLS_TMP := /tmp/twes-in-tools-$(HOST_UID)
 # Where CI's publish job pushes the images (scripts/release/publish.sh), which release-tag and point-master read.
 REGISTRY ?= ghcr.io/tmessaoudi-official
 export HOST_REPO HOST_GIT HOST_UID HOST_GID DOCKER_GID TOOLS_TMP
-export LAN_HOST LAN_ORIGIN COMPOSE_PROFILES COMPOSE_FILE
+export LAN_HOST LAN_ORIGIN TAILNET_ORIGIN COMPOSE_PROFILES COMPOSE_FILE
 # WEB_ and API_BUILD_VERSION and _COMMIT for the images' build arguments, worked out only where an image is built.
 BUILD_ENV = $(shell bash scripts/build-version.sh --env)
 # A directory of the host's own for the toolchain's temporary files, made here as this user or Docker makes it as root.
@@ -59,7 +68,7 @@ WITH_FISCAL_XSD := bash scripts/fiscal/fetch-xsd.sh $(TOOLS_TMP)/fiscal-xsd --
 # `npm ci` only when package-lock.json is newer than the last one that finished here; an install script that
 # package.json's allowScripts does not name stops it (docs/SPEC.md § 7, scripts/gates/npm-install-scripts.sh).
 NPM_INSTALL := [ node_modules/.twes-installed -nt package-lock.json ] || { npm ci --strict-allow-scripts --no-audit --no-fund && touch node_modules/.twes-installed; }
-.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
+.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images tailnet tailnet-off live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
 
 php-lint:      ## php -l FILE=<path> in the tools container: what .claude/hooks/lint-on-write.sh runs after every edit
 	@$(TOOLS) php -l $(FILE)
@@ -104,6 +113,7 @@ gate-powershell: ps-tools-image   ## the Windows installer, scripts/onprem/insta
 	docker run --rm --network none -v "$(CURDIR)/scripts:/scripts:ro" $(PS_TOOLS_IMAGE) pwsh -NoLogo -NoProfile -File /scripts/tests/install-ps1.test.ps1
 
 up:            ## start the whole stack LIVE: an edit under api/ or web/ shows without a rebuild (web :8090, api :8091, mailpit :8092, postgres :5433, gotenberg :8094, a phone's HTTPS door :8443), then seed (SEED=0: not, for a platform kept empty)
+	@$(if $(DEV_TAILNET_HOST),bash scripts/dev/tailnet.sh valid,:)
 	@# The live volumes mount inside the host's api/ and web/; made here, as this user, or Docker makes them as root.
 	mkdir -p api/vendor api/var web/node_modules web/.angular var/tmp var/cache
 	@# Each image is built as the version git says it is (scripts/build-version.sh); the footer shows it. A service mounting
@@ -113,6 +123,13 @@ up:            ## start the whole stack LIVE: an edit under api/ or web/ shows w
 	$(if $(filter 0,$(SEED)),,$(MAKE) seed)
 	@echo "On this computer: http://localhost:$${WEB_PORT:-8090}"
 	@$(if $(LAN_ORIGIN),echo "From a phone on this network: $(LAN_ORIGIN) (trust once: http://$(LAN_HOST):8095/root.crt)",echo "No network address found: the phone door is off.")
+	@$(if $(DEV_TAILNET_HOST),bash scripts/dev/tailnet.sh status,:)
+
+tailnet:       ## open DEV_TAILNET_HOST (.env.local: this machine's Tailscale name and a port of its own) to your own Tailscale devices, over HTTPS; once, then make up (docs/START.md § 0)
+	@bash scripts/dev/tailnet.sh on
+
+tailnet-off:   ## close it again: that port alone, never another application's
+	@bash scripts/dev/tailnet.sh off
 
 up-images:     ## the same stack from the built images, exactly as CI runs it: nginx, the static bundle, no watcher. Every later make target follows it only with COMPOSE_FILE=compose.yaml
 	$(MAKE) up COMPOSE_FILE=compose.yaml

@@ -24,7 +24,7 @@ export COMPOSE_FILE="$root/compose.yaml:$root/scripts/stress/chaos.compose.yaml"
 # The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
 if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then COMPOSE_FILE+=":$root/compose.extra-ca.yaml"; fi
 export COMPOSE_PROFILES=
-unset LAN_ORIGIN LAN_HOST
+unset LAN_ORIGIN LAN_HOST TAILNET_ORIGIN
 
 sabotage=0 keep=0
 for arg in "$@"; do

@@ -138,6 +138,8 @@ services:
     environment:
       WEB_BUILD_VERSION: "${WEB_BUILD_VERSION:-}"
       WEB_BUILD_COMMIT: "${WEB_BUILD_COMMIT:-}"
+      # The dev server answers localhost and plain addresses, and no name it was not told (infra/web/live.sh).
+      TAILNET_ORIGIN: "${TAILNET_ORIGIN:-}"
     volumes:
       - ./web:/app
       - web-node-modules:/app/node_modules

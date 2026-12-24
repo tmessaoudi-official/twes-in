@@ -194,7 +194,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   `.claude/rules/infra.md`, which loads when you read a file there or `docs/{START,RUNBOOK,UPDATE}.md`, `TODO.md`, `.github/`.
 - `Makefile` — `make up` (live: compose.yaml + `compose.live.yaml`, the source mounted, API workers restarted by
   FrankenPHP's watcher, the web tier on `ng serve`; `make up-images` runs the built images as CI does; `make live-refresh`
-  after a resource property change; docs/START.md § 2), web :8090, api :8091, mailpit :8092, postgres :5433, gotenberg :8094, `lan` :8443 a phone's HTTPS door on this machine's network address, `infra/lan/Caddyfile`; the one-shot `migrate` service
+  after a resource property change; docs/START.md § 2), web :8090, api :8091, mailpit :8092, postgres :5433, gotenberg :8094, `lan` :8443 a phone's HTTPS door on this machine's network address, `infra/lan/Caddyfile`; `DEV_TAILNET_HOST` in `.env.local`, which every `make` target reads, and `make tailnet` add the developer's Tailscale address, a port per application (`scripts/dev/tailnet.sh`, docs/START.md § 0); the one-shot `migrate` service
   (`infra/api/migrate.sh`) migrates as the owner and grants `twes_app`, the role api and worker connect as, then `seed`: operator `operator@twes.local` / `twes-operator-dev`, authenticator secret
   `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`, `make operator-code` prints its current code; Playwright signs the operator in once, `web/e2e/session.ts`; `web/e2e/axe.ts` is the one WCAG scan, waiting for a fresh toast, and `web/e2e/toast.ts` the announced toast), `make gate` (both halves' static checks first, `composer gate:static` and `npm run gate:static`, so a style or type error
   reds in about two minutes; then `composer test`, `npm run gate:tests` and the licences, each in its toolchain container, below; CI runs
@@ -241,7 +241,7 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 Still on the host, by design: `make`, `bash`, `git`, `docker`, and what the Makefile and the hook call on their own
 (`id`, `stat`, `mkdir`, `rm`, `ip`, `sed`, `jq`, and `curl` for `make cloud-doctor`'s pulls left at Docker Hub), and the checks that drive
 the host's Docker, sign or read GitHub (`onprem-check`, `move-check`, `update-rehearsal`, `monitor-check`, `staging-check`, `chaos`, `advisories`, `runtime-advisories`,
-`release-tag`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `jq`, `python3`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
+`release-tag`, and `tailnet`, `tailnet-off`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `jq`, `python3`, `tailscale`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
 
 ## Lessons
 

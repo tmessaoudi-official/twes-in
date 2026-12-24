@@ -54,15 +54,16 @@ services:
       DATABASE_URL: "postgresql://twes_app:${POSTGRES_APP_PASSWORD:-twes-app}@postgres:5432/twes?serverVersion=18&charset=utf8"
       MAILER_DSN: smtp://mailpit:1025
       MAILER_SENDER: no-reply@twes.local
-      # The address mailed links and security.txt name: the LAN door when `make up` found one, so a link opens on a phone
-      # as on this computer; else this computer's own.
-      DEFAULT_URI: "${LAN_ORIGIN:-http://localhost:${WEB_PORT:-8090}}"
+      # The address mailed links and security.txt name: the Tailscale one when DEV_TAILNET_HOST gives it, else the LAN door
+      # when `make up` found one, so a link opens on a phone as on this computer; else this computer's own.
+      DEFAULT_URI: "${TAILNET_ORIGIN:-${LAN_ORIGIN:-http://localhost:${WEB_PORT:-8090}}}"
       # Development key. A deployment overrides it; see api/.env.
       APP_MFA_KEY: "${APP_MFA_KEY:-ojCIqjd0KzQ4JrX9wyEpy58LdtCAQ56MTwM8CWA0XOc=}"
       APP_WEBAUTHN_RP_ID: "${APP_WEBAUTHN_RP_ID:-localhost}"
       APP_WEBAUTHN_ORIGINS: "http://localhost:${WEB_PORT:-8090}"
-      # The address a phone opens a pairing link at: the lan service's, which `make up` sets; empty, the tab's own.
-      PAIRING_ORIGIN: "${LAN_ORIGIN:-}"
+      # The address a phone opens a pairing link at: the Tailscale one or the lan service's, which `make up` sets; empty,
+      # the tab's own.
+      PAIRING_ORIGIN: "${TAILNET_ORIGIN:-${LAN_ORIGIN:-}}"
       # Development realtime secrets, shared with the centrifugo service below; see api/.env.
       REALTIME_TOKEN_KEY: "${REALTIME_TOKEN_KEY:-twes-in-development-realtime-token-key-0001}"
       REALTIME_API_URL: http://centrifugo:8000/api
@@ -170,7 +171,7 @@ services:
     environment:
       CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: "${REALTIME_TOKEN_KEY:-twes-in-development-realtime-token-key-0001}"
       CENTRIFUGO_HTTP_API_KEY: "${REALTIME_API_KEY:-twes-in-development-realtime-api-key}"
-      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "http://localhost:${WEB_PORT:-8090} http://127.0.0.1:${WEB_PORT:-8090} ${LAN_ORIGIN:-}"
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: "http://localhost:${WEB_PORT:-8090} http://127.0.0.1:${WEB_PORT:-8090} ${LAN_ORIGIN:-}${TAILNET_ORIGIN:+ ${TAILNET_ORIGIN}}"
       CENTRIFUGO_CHANNEL_NAMESPACES: '[{"name":"user"},{"name":"company"},{"name":"scan"}]'
       CENTRIFUGO_HEALTH_ENABLED: "true"
     healthcheck:

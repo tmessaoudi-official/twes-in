@@ -19,7 +19,8 @@ Every command runs from the repository root unless it says `cd`. For version bum
 | `lan`        | https://<this machine's address>:8443 (certificate root on http://…:8095/root.crt) | a phone's HTTPS door to `web`; started by `make up` only; `LAN_PORT` and `LAN_CA_PORT` move its two ports |
 
 Ports come from `.env`. To change one, set it in your shell (`WEB_PORT=9090 make up`) or in a `.env.local` next to
-`.env`. Only `web`, `api` and `lan` listen on every interface. The rest listen on `127.0.0.1` only.
+`.env`, one `NAME=value` a line, which git ignores and every `make` target reads (a plain `docker compose` does not);
+the shell wins over it. Only `web`, `api` and `lan` listen on every interface. The rest listen on `127.0.0.1` only.
 
 **A phone as a scanner** (the phone button in the top bar) works with the computer on `localhost`. `make up` finds
 this machine's address on the network (the source of its default route; `LAN_HOST=192.168.1.20 make up` to choose
@@ -38,6 +39,24 @@ under a plain `docker compose up`, `lan` stays off and the QR code names the com
 with the authenticator code. While `lan` is on, that address is also the application's own (`DEFAULT_URI`), so a
 mailed invitation or signup link opens on the phone as on the computer. Passkeys work on the computer only: a passkey
 belongs to a host name, and the phone reaches this machine by its address.
+
+**From your own devices, anywhere: Tailscale.** Your Tailscale network can reach the stack at this machine's name, over
+HTTPS with a real certificate. It is one setting, empty by default, and then everything is as above:
+
+1. Write this machine's name (`tailscale status --json | jq -r .Self.DNSName`, without its last dot) and a port no other
+   application of this machine uses there (`tailscale serve status` lists them) in `.env.local`:
+   `DEV_TAILNET_HOST=my-pc.tail1234.ts.net:8444`.
+2. `make tailnet`, once: Tailscale keeps it after a restart. It needs MagicDNS and HTTPS Certificates turned on in
+   Tailscale's admin console (DNS), and says so when they are not.
+3. `make up`, which prints `From your Tailscale devices: https://…`.
+
+One machine has one name, whatever runs on it, so each application takes a port of its own there and none takes the name
+without a port. `make tailnet-off` closes this port alone; empty the setting and run `make up` for the links to leave it.
+While the name is set, mailed links and the QR code carry it, so only a device signed in to that Tailscale network opens
+them; `http://localhost:8090` and the network's address keep working beside it. Passkeys still work on `localhost`
+only: sign in there with the password and the authenticator code. Nobody is held to a second factor for it, unlike a shop's
+`TAILNET_HOST` (§ 16), which is another setting. Never open it with `tailscale funnel`: the whole internet would reach a
+stack whose passwords are in this repository, and `make tailnet` refuses a port opened so (`scripts/dev/tailnet.sh`).
 
 **The API documentation is at <http://localhost:8090/api/docs>** (or `:8091/api/docs` on the API directly). `/api`
 on its own is the entrypoint, not the documentation, and answers 401 without a session. Development only: production
@@ -79,6 +98,7 @@ GitHub as you. Each says what is missing before it starts anything (`scripts/lib
 |---|---|
 | `make onprem-check`, `make move-check`, `make update-rehearsal` | `curl`, `flock`, `gpg`, `jq`, `python3` |
 | `make monitor-check`, `make staging-check`, `make chaos` | `jq` |
+| `make tailnet`, `make tailnet-off` (§ 0) | `jq`, `tailscale` (connected, and its operator: `sudo tailscale set --operator=$USER`) |
 | `make advisories` | `gh` (signed in), `jq` |
 | `make runtime-advisories` | `curl`, `gh` (signed in), `jq` |
 | `make release-tag` | `gpg` (holding the release key), `jq` |
