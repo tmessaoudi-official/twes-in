@@ -1394,9 +1394,8 @@ export class DeliveryNotePage {
       undefined,
       target.draftId ?? undefined,
     );
-    if (invoiceId !== null) {
-      await this.router.navigate(['/invoices', invoiceId]);
-    }
+    if (invoiceId !== null) await this.router.navigate(['/invoices', invoiceId]);
+    else await this.movedOn();
   }
 
   /**
@@ -1434,11 +1433,19 @@ export class DeliveryNotePage {
       ...line,
       description: current.lines[index]?.description ?? '',
     }));
+    let stale = false;
     // Where it goes is asked over the dialog, which stays as it was when the person leaves that question.
     const invoice = async (quantities: Record<string, string>): Promise<FormAnswer<string>> => {
       const target = await this.chooseTarget(companyId);
       if (target === null) return { refused: [] };
-      return this.facade.invoicePart(companyId, id, quantities, target.draftId ?? undefined);
+      const answer = await this.facade.invoicePart(
+        companyId,
+        id,
+        quantities,
+        target.draftId ?? undefined,
+      );
+      stale = refusedAsWhole(answer);
+      return answer;
     };
     const invoiceId = await firstValueFrom(
       this.dialog
@@ -1449,6 +1456,7 @@ export class DeliveryNotePage {
         .afterClosed(),
     );
     if (invoiceId) await this.router.navigate(['/invoices', invoiceId]);
+    else if (stale) await this.sync.savedBeside();
   }
 
   protected async cancel(): Promise<void> {

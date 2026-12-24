@@ -1088,6 +1088,7 @@ export class QuotePage {
       );
       await this.router.navigate(['/invoices', invoiced.invoiceId]);
     }
+    if (invoiced === null) await this.movedOn();
   }
 
   /**
@@ -1120,13 +1121,18 @@ export class QuotePage {
     const quote = this.current();
     const scale = this.scale();
     if (!companyId || !quote || scale === null || this.busy()) return;
+    let stale = false;
     const drawn = await firstValueFrom(
       this.dialog
         .open<QuoteDepositDialog, QuoteDepositDialogData, QuoteRow | null>(QuoteDepositDialog, {
           data: {
             total: quote.total,
             scale,
-            draw: (share) => this.facade.deposit(companyId, quote.id, share),
+            draw: (share) => {
+              const answer = this.facade.deposit(companyId, quote.id, share);
+              void answer.then((said) => (stale = refusedAsWhole(said)));
+              return answer;
+            },
           },
           autoFocus: 'first-tabbable',
         })
@@ -1136,7 +1142,7 @@ export class QuotePage {
     if (latest) {
       this.feedback.success('quotes.deposit_drafted');
       await this.router.navigate(['/invoices', latest.invoiceId]);
-    }
+    } else if (stale) await this.sync.savedBeside();
   }
 
   /**
@@ -1180,20 +1186,29 @@ export class QuotePage {
     const companyId = this.company()?.id;
     const quote = this.current();
     if (!companyId || !quote || this.busy()) return;
+    let stale = false;
     const noteId = part
       ? await firstValueFrom(
           this.dialog
             .open<DeliverPartDialog, DeliverPartData, string | null>(DeliverPartDialog, {
               data: {
                 lines: quote.deliveries,
-                deliver: (quantities) => this.facade.deliverPart(companyId, quote.id, quantities),
+                deliver: (quantities) => {
+                  const answer = this.facade.deliverPart(companyId, quote.id, quantities);
+                  void answer.then((said) => (stale = refusedAsWhole(said)));
+                  return answer;
+                },
               },
               autoFocus: 'first-tabbable',
             })
             .afterClosed(),
         )
       : await this.facade.deliver(companyId, quote.id, null);
-    if (!noteId) return;
+    if (!noteId) {
+      if (stale) await this.sync.savedBeside();
+      else if (!part) await this.movedOn();
+      return;
+    }
     this.feedback.success('deliveries.drafted');
     await this.router.navigate(['/delivery-notes', noteId]);
   }

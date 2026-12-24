@@ -70,6 +70,7 @@ class StaticLoader implements TranslateLoader {
           stock_short: '{{name}} : il en faut {{wanted}}, le stock en compte {{on_hand}}.',
           note_not_cancellable: 'Le bon « {{reference}} » ne s’annule plus.',
           note_cancelled_already: 'Le bon « {{reference}} » est déjà annulé.',
+          note_on_draft_invoice: 'Le bon « {{reference}} » est déjà sur un brouillon.',
           note_delivered_already: 'Le bon « {{reference}} » est déjà livré.',
         },
       },
@@ -2286,6 +2287,52 @@ describe('DeliveryNotePage', () => {
     await vi.waitFor(() =>
       expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
     );
+  });
+
+  it('reads a note someone else invoiced again, and says so, rather than keep offering to invoice it', async () => {
+    note.set(validated);
+    await open('n1');
+    facade.invoice.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refusals.set([{ field: '', reason: 'note_on_draft_invoice', params: { reference: 'BL-7' } }]);
+      return null;
+    });
+    facade.loadNote.mockImplementationOnce(async () =>
+      note.set({ ...validated, status: 'cancelled' }),
+    );
+
+    q('document-action-invoice')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(failureToasts()).toEqual(['import.rejections.note_on_draft_invoice']),
+    );
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(q('document-action-invoice')).toBeNull();
+  });
+
+  it('reads the note again once the dialog that said its part is refused for its state is left', async () => {
+    facade.left.mockResolvedValue({
+      lines: [{ lineId: 'l1', quantity: '10.000', invoiced: '0.000', left: '10.000' }],
+    });
+    note.set(validated);
+    await open('n1');
+    facade.invoicePart.mockResolvedValueOnce({
+      refused: [{ field: '', reason: 'note_on_draft_invoice', params: { reference: 'BL-7' } }],
+    });
+    facade.loadNote.mockImplementationOnce(async () =>
+      note.set({ ...validated, status: 'cancelled' }),
+    );
+
+    q('document-action-invoice-part')!.click();
+    await settle();
+    over('invoice-part-confirm')!.click();
+    await settle();
+    over('invoice-part-cancel')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(q('document-action-invoice-part')).toBeNull());
+    expect(failureToasts(), 'the dialog said it').toEqual([]);
   });
 
   // The first press's answer was lost, or a colleague did it since: the page stood on a state that is gone.

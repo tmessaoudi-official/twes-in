@@ -908,19 +908,23 @@ export class InvoicePage {
     if (saved !== null) this.receiver()?.reset(saved);
   }
 
+  /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
+  private movedOn(): Promise<void> | null {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return null;
+    this.facade.clearError();
+    return this.sync.movedOn(
+      refusedError(this.translate, moved, moved.params, this.refusalFigures),
+    );
+  }
+
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
   private async refused(showed: Shown): Promise<void> {
-    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
-    if (moved !== null) {
-      this.facade.clearError();
-      await this.sync.movedOn(
-        refusedError(this.translate, moved, moved.params, this.refusalFigures),
-      );
-      return;
-    }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       if ((await this.sync.savedElsewhere(showed)) === 'mine') {
@@ -1511,7 +1515,7 @@ export class InvoicePage {
     if (await this.facade.deletePayment(companyId, id, payment.id)) {
       // The row goes and the amount due rises, out of sight on a phone: both are said.
       this.feedback.effect('invoices.payments.deleted', { amount }, 'corrigeable');
-    }
+    } else await this.movedOn();
   }
 
   /** The document taxes the saved document is charged, as a new form would choose them. */

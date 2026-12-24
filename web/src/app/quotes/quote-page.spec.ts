@@ -64,6 +64,8 @@ class StaticLoader implements TranslateLoader {
           customer_deactivated: 'Le client « {{number}} » est désactivé.',
           quote_sent_already: 'Le devis « {{reference}} » est déjà envoyé.',
           quote_cancelled: 'Le devis « {{reference}} » est classé sans suite.',
+          quote_on_invoice: 'Le devis « {{reference}} » est déjà sur un brouillon.',
+          quote_invoiced_whole: 'Le devis « {{reference}} » est déjà facturé.',
           quote_answered_already: 'Le devis « {{reference}} » a déjà sa réponse.',
         },
       },
@@ -1424,6 +1426,50 @@ describe('QuotePage', () => {
     });
   });
 
+  // Someone else invoiced it meanwhile: the page stood on a state that is gone.
+  it('reads the quote again once « Facturer » is refused for what became of it, and says why', async () => {
+    quote.set(accepted);
+    await open('q1');
+    facade.invoice.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refusals.set([{ field: '', reason: 'quote_on_invoice', params: { reference: 'DEV-1' } }]);
+      return null;
+    });
+    facade.loadQuote.mockImplementationOnce(async () =>
+      quote.set({ ...accepted, status: 'cancelled' }),
+    );
+
+    q('document-action-invoice')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['import.rejections.quote_on_invoice']));
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(q('document-action-invoice')).toBeNull();
+  });
+
+  it('reads the quote again once the dialog that said its deposit is refused for its state is left', async () => {
+    facade.deposit.mockResolvedValueOnce({
+      refused: [{ field: '', reason: 'quote_on_invoice_deposit', params: { reference: 'DEV-1' } }],
+    });
+    quote.set(accepted);
+    await open('q1');
+    facade.loadQuote.mockImplementationOnce(async () =>
+      quote.set({ ...accepted, status: 'cancelled' }),
+    );
+
+    q('document-action-deposit')!.click();
+    await settle();
+    typeIn(over('quote-deposit-value') as HTMLInputElement, '30');
+    await settle();
+    (over('quote-deposit-confirm') as HTMLButtonElement).click();
+    await settle();
+    over('quote-deposit-keep')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(q('document-action-deposit')).toBeNull());
+    expect(failureToasts(), 'the dialog said it').toEqual([]);
+  });
+
   it('draws a deposit for the share asked, and opens the new draft', async () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -1617,6 +1663,51 @@ describe('QuotePage', () => {
         expect(facade.deliverPart).toHaveBeenCalledWith('c1', 'q1', { ql1: '1.5' }),
       );
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/delivery-notes', 'n9']));
+    });
+
+    it('reads the quote again once « Livrer » is refused for what became of it, and says why', async () => {
+      quote.set(toDeliver);
+      await open('q1');
+      facade.deliver.mockImplementationOnce(async () => {
+        error.set('conflict');
+        refusals.set([
+          { field: '', reason: 'quote_invoiced_whole', params: { reference: 'DEV-1' } },
+        ]);
+        return null;
+      });
+      facade.loadQuote.mockImplementationOnce(async () =>
+        quote.set({ ...toDeliver, status: 'cancelled' }),
+      );
+
+      q('document-action-deliver')!.click();
+      await settle();
+
+      await vi.waitFor(() =>
+        expect(failureToasts()).toEqual(['import.rejections.quote_invoiced_whole']),
+      );
+      expect(facade.clearError).toHaveBeenCalled();
+      expect(q('document-action-deliver')).toBeNull();
+    });
+
+    it('reads the quote again once the dialog that said its part is refused for its state is left', async () => {
+      facade.deliverPart.mockResolvedValueOnce({
+        refused: [{ field: '', reason: 'quote_invoiced_whole', params: { reference: 'DEV-1' } }],
+      });
+      quote.set(toDeliver);
+      await open('q1');
+      facade.loadQuote.mockImplementationOnce(async () =>
+        quote.set({ ...toDeliver, status: 'cancelled' }),
+      );
+
+      q('document-action-deliver-part')!.click();
+      await settle();
+      over('deliver-part-confirm')!.click();
+      await settle();
+      over('deliver-part-cancel')!.click();
+      await settle();
+
+      await vi.waitFor(() => expect(q('document-action-deliver-part')).toBeNull());
+      expect(failureToasts(), 'the dialog said it').toEqual([]);
     });
 
     it('keeps the part asked when a quantity is refused, saying it on its line until it changes', async () => {

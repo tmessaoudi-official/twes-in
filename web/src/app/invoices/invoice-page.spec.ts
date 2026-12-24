@@ -67,6 +67,7 @@ class StaticLoader implements TranslateLoader {
         rejections: {
           lines_required: 'Ajoutez au moins une ligne.',
           invalid_value: 'Valeur refusée.',
+          payment_kept_credited: 'La facture « {{reference}} » garde ses paiements.',
           stock_short: '{{name}} : il en faut {{wanted}}, le stock en compte {{on_hand}}.',
           quantity_decimals: '« {{unit}} » se compte en nombres entiers.',
           customer_deactivated: 'Le client « {{number}} » est désactivé.',
@@ -2771,6 +2772,27 @@ describe('InvoicePage', () => {
     expect(facade.deletePayment).toHaveBeenCalled();
     expect(effectToasts()).toEqual([]);
     expect(successToasts()).not.toContain('invoices.payments.deleted');
+  });
+
+  it('reads the invoice again when a payment is kept for what became of it, and says why', async () => {
+    invoice.set(issued);
+    await open('i1');
+    facade.deletePayment.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refusals.set([{ field: '', reason: 'payment_kept_credited', params: { reference: 'F-1' } }]);
+      return false;
+    });
+    facade.loadInvoice.mockClear();
+    q('payment-y1-delete')!.click();
+    await settle();
+    over('confirm-run')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(failureToasts()).toEqual(['import.rejections.payment_kept_credited']),
+    );
+    expect(facade.loadInvoice).toHaveBeenCalledWith('c1', 'i1');
+    expect(facade.clearError).toHaveBeenCalled();
   });
 
   it('offers no payment on an invoice with nothing left due, nor to someone who may not record one', async () => {
