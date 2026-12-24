@@ -118,7 +118,7 @@ export class ProductHomesSection implements OnInit {
     if (companyId === null || locationId === '') return;
     const outcome = await this.homes.add(companyId, this.productId(), locationId, this.version());
     if (outcome === 'saved') {
-      this.chosen.set('');
+      if (this.chosen() === locationId) this.chosen.set('');
       this.feedback.success('products.homes.saved');
     }
     this.told(outcome);

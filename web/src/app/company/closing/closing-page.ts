@@ -140,7 +140,7 @@ export class ClosingPage implements OnInit {
       this.reads.next();
       // answer-order: the closing's own answer, newer than every read, which the line above drops.
       this.closing.set(closing);
-      this.form.reset();
+      if (this.form.controls.day.value === day) this.form.reset();
       this.feedback.effect('company.closing.closed', {}, 'definitif');
     } catch (error) {
       // A day not before today or before the one closed is said under the day, with the day it may be at the latest

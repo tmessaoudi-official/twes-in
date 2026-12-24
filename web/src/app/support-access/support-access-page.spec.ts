@@ -183,6 +183,27 @@ describe('SupportAccessPage', () => {
     expect(unsaved.count()).toBe(0);
   });
 
+  it('keeps a reason typed again while the window is being opened, as unsaved', async () => {
+    await open();
+    const field = q('support-access-reason') as HTMLTextAreaElement;
+    const type = (said: string): void => {
+      field.value = said;
+      field.dispatchEvent(new Event('input'));
+    };
+    type('Les étiquettes');
+    api.grant.mockImplementationOnce(async () => {
+      type('Les étiquettes sortent vides');
+      return OPEN;
+    });
+    await settle();
+
+    q('support-access-grant')!.click();
+    await settle();
+
+    expect(field.value).toBe('Les étiquettes sortent vides');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
   it('sends no reason for one left blank', async () => {
     await open();
     const field = q('support-access-reason') as HTMLTextAreaElement;

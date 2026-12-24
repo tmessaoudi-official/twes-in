@@ -225,6 +225,22 @@ describe('ProductHomesSection', () => {
     expect(moved).toEqual(['saved']);
   });
 
+  it('keeps the place chosen next while the one before it is being added', async () => {
+    locations.set([location('l1', 'A-12'), location('l2', 'B-03')]);
+    await open();
+    fixture.componentInstance['chosen'].set('l1');
+    fixture.detectChanges();
+    facade.add.mockImplementationOnce(async () => {
+      fixture.componentInstance['chosen'].set('l2');
+      return 'saved';
+    });
+
+    q('product-home-add')!.click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance['chosen']()).toBe('l2');
+  });
+
   it('says nothing saved and tells the product page when the product was saved since', async () => {
     facade.add.mockResolvedValue('changed');
     await open();

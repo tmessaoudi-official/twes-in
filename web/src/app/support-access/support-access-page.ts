@@ -128,7 +128,8 @@ export class SupportAccessPage {
       // Opening the company to support waits for the owner to prove who is at the screen (docs/SPEC.md § 7).
       const hours = this.hours();
       if (hours === null) return;
-      const typed = typedText(this.reason());
+      const sent = this.reason();
+      const typed = typedText(sent);
       const reason = typed === '' ? null : typed;
       const granted = await this.stepUp.retrying(
         () => this.api.grant(companyId, hours, reason, this.operator()),
@@ -139,7 +140,8 @@ export class SupportAccessPage {
       // answer-order: the window this owner just opened, newer than any read on its way, which was dropped above.
       this.state.set(granted);
       this.unread.set(null);
-      this.reason.set('');
+      // Typed again while it was on its way, it is not the one just sent.
+      if (this.reason() === sent) this.reason.set('');
       this.feedback.effect('support_access.granted', { until: this.until() }, 'corrigeable');
       await this.auth.refresh();
     } catch (error) {

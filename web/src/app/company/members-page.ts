@@ -430,7 +430,11 @@ export class MembersPage implements OnInit {
     const { email, role } = this.form.getRawValue();
     const row = await this.members.add(companyId, typedText(email), role);
     if (row !== null) {
-      this.form.reset({ email: '', role: this.firstRole() });
+      // The next address, or its role, given while this one was on its way stays.
+      const now = this.form.getRawValue();
+      if (now.email === email && now.role === role) {
+        this.form.reset({ email: '', role: this.firstRole() });
+      }
       // Every address is invited, one with an account included: nobody is a member until they accept.
       this.feedback.success('members.invited');
       return;

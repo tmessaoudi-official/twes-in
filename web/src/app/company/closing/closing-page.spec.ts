@@ -128,6 +128,21 @@ describe('ClosingPage', () => {
     expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 
+  it('keeps another day typed while the closing is on its way', async () => {
+    await open({ closedThrough: '2026-08-31', writable: true });
+    api.closeThrough.mockImplementationOnce(async () => {
+      const input = q('closing-day') as HTMLInputElement;
+      input.value = '2026-10-31';
+      input.dispatchEvent(new Event('input'));
+      return { closedThrough: '2026-09-30', writable: true };
+    });
+
+    await closeThrough('2026-09-30');
+
+    expect(effectToasts()).toEqual(['company.closing.closed:definitif']);
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
   it('closes nothing when the question is answered no', async () => {
     await open({ closedThrough: null, writable: true });
     answer = false;

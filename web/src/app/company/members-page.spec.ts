@@ -375,6 +375,30 @@ describe('MembersPage', () => {
     expect(members.add).toHaveBeenCalledWith('c1', 'joiner@example.test', 'admin');
   });
 
+  it('keeps the next address typed while the invitation before it is on its way, with its role', async () => {
+    const component = fixture.componentInstance as unknown as {
+      form: {
+        setValue: (v: { email: string; role: string }) => void;
+        patchValue: (v: { email: string }) => void;
+        getRawValue: () => { email: string; role: string };
+      };
+      add: () => Promise<void>;
+    };
+    component.form.setValue({ email: 'joiner@example.test', role: 'admin' });
+    members.add.mockImplementationOnce(async () => {
+      component.form.patchValue({ email: 'next@example.test' });
+      return owner;
+    });
+
+    await component.add();
+
+    expect(component.form.getRawValue()).toEqual({ email: 'next@example.test', role: 'admin' });
+
+    // Left as it was sent, it is emptied for the next.
+    await component.add();
+    expect(component.form.getRawValue()).toEqual({ email: '', role: 'member' });
+  });
+
   it('says an address already a member under the address, once, until it is changed', async () => {
     const component = fixture.componentInstance as unknown as {
       form: {
