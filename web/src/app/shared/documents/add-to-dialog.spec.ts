@@ -8,7 +8,13 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PickField } from '../form/pick-field';
 import { FormatFacade } from '../i18n/format-facade';
-import { AddToDialog, type AddToData, type AddToDraft, type AddToTarget } from './add-to-dialog';
+import {
+  AddToDialog,
+  type AddToData,
+  type AddToDraft,
+  type AddToDrafts,
+  type AddToTarget,
+} from './add-to-dialog';
 
 /** What every case shares: the products' question, no help. */
 const asked = { title: 'documents.add_to.title', help: null } as const;
@@ -32,7 +38,7 @@ describe('AddToDialog', () => {
     return {
       kind,
       party: kind === 'purchase_order' ? 'vendor' : 'customer',
-      drafts: vi.fn(async () => drafts),
+      drafts: vi.fn(async () => ({ rows: drafts, total: drafts.length })),
       customers: vi.fn(async () => [{ id: 'k2', code: 'C-9', name: 'Sousse' }]),
     };
   }
@@ -50,6 +56,7 @@ describe('AddToDialog', () => {
     });
     const texts = TestBed.inject(TranslateService);
     texts.setTranslation('fr', {
+      list: { paginator: { range: '{{start}} – {{end}} sur {{total}}' } },
       documents: {
         add_to: {
           draft: '{{total}}',
@@ -81,7 +88,7 @@ describe('AddToDialog', () => {
     const invoices = target('invoice', [carthage]);
     await open({ ...asked, targets: [invoices], count: 2, scale: 3, customerId: null });
 
-    expect(invoices.drafts).toHaveBeenCalledExactlyOnceWith(null);
+    expect(invoices.drafts).toHaveBeenCalledExactlyOnceWith(null, 1);
     // One kind: nothing to choose between.
     expect(q('add-to-kind-invoice')).toBeNull();
     expect(q('add-to-draft-i1')?.textContent).toContain('Carthage');
@@ -102,7 +109,7 @@ describe('AddToDialog', () => {
 
     q('add-to-kind-quote')!.querySelector('input')!.click();
     await settled();
-    expect(quotes.drafts).toHaveBeenCalledWith(null);
+    expect(quotes.drafts).toHaveBeenCalledWith(null, 1);
     expect(q('add-to-draft-q1')?.textContent).toContain('Sousse');
     expect(q('add-to-draft-i1')).toBeNull();
 
@@ -112,26 +119,29 @@ describe('AddToDialog', () => {
     expect(quotes.customers).toHaveBeenLastCalledWith('sous');
     pick.picked.emit({ id: 'k2', code: 'C-9', name: 'Sousse' });
     await settled();
-    expect(quotes.drafts).toHaveBeenLastCalledWith('k2');
+    expect(quotes.drafts).toHaveBeenLastCalledWith('k2', 1);
     expect(invoices.customers).not.toHaveBeenCalledWith('sous');
 
     // Clearing the customer offers every customer's drafts again.
     pick.picked.emit(null);
     await settled();
-    expect(quotes.drafts).toHaveBeenLastCalledWith(null);
+    expect(quotes.drafts).toHaveBeenLastCalledWith(null, 1);
 
     q('add-to-new')!.click();
     expect(close).toHaveBeenCalledExactlyOnceWith({ kind: 'quote', draftId: null });
   });
 
   it('shows the drafts of the last customer chosen, whichever answer comes back first', async () => {
-    let slow: (drafts: readonly AddToDraft[]) => void = () => undefined;
+    let slow: (drafts: AddToDrafts) => void = () => undefined;
     const invoices: AddToTarget = {
       ...target('invoice', []),
       drafts: vi.fn((customerId: string | null) =>
         customerId === null
-          ? new Promise<readonly AddToDraft[]>((resolve) => (slow = resolve))
-          : Promise.resolve([{ ...carthage, id: 'i2', customerName: 'Sousse' }]),
+          ? new Promise<AddToDrafts>((resolve) => (slow = resolve))
+          : Promise.resolve({
+              rows: [{ ...carthage, id: 'i2', customerName: 'Sousse' }],
+              total: 1,
+            }),
       ),
     };
     TestBed.configureTestingModule({
@@ -156,7 +166,7 @@ describe('AddToDialog', () => {
 
     // Every customer's drafts were asked first and answer last: what they say is no longer what was asked.
     expect(invoices.drafts).toHaveBeenCalledTimes(2);
-    slow([carthage]);
+    slow({ rows: [carthage], total: 1 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
     expect(q('add-to-draft-i1')).toBeNull();
@@ -173,7 +183,7 @@ describe('AddToDialog', () => {
       title: 'delivery_notes.invoice_target.title',
       help: 'delivery_notes.invoice_target.help',
     });
-    expect(notes.drafts).toHaveBeenCalledExactlyOnceWith('k1');
+    expect(notes.drafts).toHaveBeenCalledExactlyOnceWith('k1', 1);
     expect(q('add-to-customer')).toBeNull();
     // Every row is that customer's: it is not named again on each.
     expect(q('add-to-draft-i1')?.textContent).not.toContain('Carthage');
@@ -188,12 +198,12 @@ describe('AddToDialog', () => {
       { id: 'o1', customerName: 'Sotumag', customerReference: null, total: null, lineCount: 3 },
     ]);
     await open({ ...asked, targets: [invoices, orders], count: 1, scale: 3, customerId: 'k1' });
-    expect(invoices.drafts).toHaveBeenCalledExactlyOnceWith('k1');
+    expect(invoices.drafts).toHaveBeenCalledExactlyOnceWith('k1', 1);
     expect(q('add-to-customer')).toBeNull();
 
     q('add-to-kind-purchase_order')!.querySelector('input')!.click();
     await settled();
-    expect(orders.drafts).toHaveBeenCalledExactlyOnceWith(null);
+    expect(orders.drafts).toHaveBeenCalledExactlyOnceWith(null, 1);
     expect(q('add-to-customer')).toBeNull();
     expect(
       q('add-to-vendor')
@@ -207,13 +217,61 @@ describe('AddToDialog', () => {
     const pick = fixture.debugElement.query(By.directive(PickField)).componentInstance as PickField;
     pick.picked.emit({ id: 'v2', code: 'FRN-2', name: 'Sotumag' });
     await settled();
-    expect(orders.drafts).toHaveBeenLastCalledWith('v2');
+    expect(orders.drafts).toHaveBeenLastCalledWith('v2', 1);
 
     // Back on the invoices, the vendor picked names no customer: the screen's customer binds them again.
     q('add-to-kind-invoice')!.querySelector('input')!.click();
     await settled();
-    expect(invoices.drafts).toHaveBeenLastCalledWith('k1');
+    expect(invoices.drafts).toHaveBeenLastCalledWith('k1', 1);
     expect(q('add-to-customer')).toBeNull();
+  });
+
+  it('says how many open drafts there are when it shows only some, and shows the others on asking', async () => {
+    const all = Array.from({ length: 25 }, (_, at) => ({ ...carthage, id: `d${at}` }));
+    const invoices: AddToTarget = {
+      ...target('invoice', []),
+      // A draft made meanwhile moves one row onto the next page: it is not listed twice.
+      drafts: vi.fn(async (_: string | null, page: number) => ({
+        rows: page === 1 ? all.slice(0, 20) : all.slice(19),
+        total: 25,
+      })),
+    };
+    await open({ ...asked, targets: [invoices], count: 1, scale: 3, customerId: 'k1' });
+    const listed = () => q('add-to-list')!.querySelectorAll('li').length;
+    expect(listed()).toBe(20);
+    expect(q('add-to-shown')?.textContent).toContain('1 – 20 sur 25');
+
+    q('add-to-more')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(invoices.drafts).toHaveBeenLastCalledWith('k1', 2);
+    expect(listed()).toBe(25);
+    expect(q('add-to-shown')).toBeNull();
+    expect(q('add-to-more')).toBeNull();
+  });
+
+  it('keeps the drafts shown when the others could not be read, says so, and asks again', async () => {
+    const invoices: AddToTarget = {
+      ...target('invoice', []),
+      drafts: vi
+        .fn(async () => ({ rows: [{ ...carthage, id: 'i2' }], total: 2 }))
+        .mockResolvedValueOnce({ rows: [carthage], total: 2 })
+        .mockRejectedValueOnce(new Error('down')),
+    };
+    await open({ ...asked, targets: [invoices], count: 1, scale: 3, customerId: 'k1' });
+
+    q('add-to-more')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q('add-to-unreadable')).not.toBeNull();
+    expect(q('add-to-draft-i1')).not.toBeNull();
+
+    q('add-to-more')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q('add-to-unreadable')).toBeNull();
+    expect(q('add-to-draft-i2')).not.toBeNull();
   });
 
   it('says when there is no open draft, and when the drafts could not be read', async () => {

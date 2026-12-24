@@ -49,7 +49,11 @@ export async function askInvoiceTarget(
             {
               kind: 'invoice',
               party: 'customer',
-              drafts: async () => drafts.map((draft) => ({ ...draft, customerName: null })),
+              // Every one was read beforehand: one page holds them all.
+              drafts: async () => ({
+                rows: drafts.map((draft) => ({ ...draft, customerName: null })),
+                total: drafts.length,
+              }),
               customers: async () => [],
             },
           ],

@@ -37,7 +37,7 @@ export class AddToDocuments {
         return {
           kind: source.kind,
           party: source.party,
-          drafts: (customer) => reader.drafts(companyId, customer),
+          drafts: (customer, page) => reader.drafts(companyId, customer, page),
           customers: (words) => reader.customers(companyId, words),
         };
       }),

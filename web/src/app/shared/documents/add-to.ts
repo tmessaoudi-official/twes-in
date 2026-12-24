@@ -68,16 +68,24 @@ export function takeInAdded(into: AddedInto): void {
         feedback.notice('documents.add_to.not_draft');
         return;
       }
-      void into.take(asked).then((done) => {
-        if (done === null) return;
-        if (done.added > 0) feedback.notice('documents.add_to.taken_in', { count: done.added });
-        if (done.leftOut > 0) feedback.notice('documents.add_to.left_out', { count: done.leftOut });
-        if (done.refused !== undefined && done.refused.count > 0) {
-          feedback.notice(done.refused.key, { count: done.refused.count });
-        }
-      });
+      void into
+        .take(asked)
+        .then((done) => (done === null ? undefined : sayTakenIn(feedback, done)));
     });
   });
+}
+
+/** Says each part of what came of it in turn: a toast takes the place of the one on screen, unread. */
+async function sayTakenIn(feedback: Feedback, done: TakenIn): Promise<void> {
+  const parts = [
+    { key: 'documents.add_to.taken_in', count: done.added },
+    { key: 'documents.add_to.left_out', count: done.leftOut },
+    ...(done.refused === undefined ? [] : [done.refused]),
+  ].filter((part) => part.count > 0);
+  for (const [at, { key, count }] of parts.entries()) {
+    if (at > 0) await feedback.idle();
+    feedback.notice(key, { count });
+  }
 }
 
 /**

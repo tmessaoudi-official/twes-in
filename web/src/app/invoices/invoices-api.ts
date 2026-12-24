@@ -35,6 +35,7 @@ import type {
   PaymentPaymentWriteValidationPaymentWrite as PaymentPaymentWrite,
   ProductPriceProductPriceRead,
 } from '../api/types.gen';
+import { everyRow } from '../shared/list/every-row';
 import type { ListPage } from '../shared/list/list-types';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import { trackingOf } from '../products/products-types';
@@ -240,24 +241,26 @@ export class InvoicesApi {
   /**
    * The drafts of this customer and establishment another document's lines could be added to, newest work first as the
    * API lists them: invoices only, never a deposit or a credit note, and a draft of another establishment left out,
-   * because its series numbers it. At most the first page.
+   * because its series numbers it, told from the rows read: every page of them.
    */
   async openDraftsOf(
     companyId: string,
     customerId: string,
     establishmentId: string | null,
   ): Promise<InvoiceDraftOption[]> {
-    const page = await this.invoices(companyId, {
-      page: 1,
-      itemsPerPage: 20,
-      q: '',
-      status: ['draft'],
-      documentType: ['invoice'],
-      customerIds: [customerId],
-      intervals: {},
-      order: null,
-    });
-    return page.rows
+    const drafts = await everyRow((page, itemsPerPage) =>
+      this.invoices(companyId, {
+        page,
+        itemsPerPage,
+        q: '',
+        status: ['draft'],
+        documentType: ['invoice'],
+        customerIds: [customerId],
+        intervals: {},
+        order: null,
+      }),
+    );
+    return drafts
       .filter((row) => row.establishmentId === establishmentId)
       .map((row) => ({
         id: row.id,

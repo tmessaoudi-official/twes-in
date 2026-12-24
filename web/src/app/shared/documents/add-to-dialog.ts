@@ -26,6 +26,12 @@ export interface AddToDraft {
   readonly lineCount: number;
 }
 
+/** A page of open drafts, and how many there are in all. */
+export interface AddToDrafts {
+  readonly rows: readonly AddToDraft[];
+  readonly total: number;
+}
+
 /**
  * A kind of document the person may add to: whom it is written for, how its open drafts are read, one party's or every
  * party's, and how the parties it may be written for are found.
@@ -33,7 +39,7 @@ export interface AddToDraft {
 export interface AddToTarget {
   readonly kind: AddToKind;
   readonly party: AddToParty;
-  readonly drafts: (partyId: string | null) => Promise<readonly AddToDraft[]>;
+  readonly drafts: (partyId: string | null, page: number) => Promise<AddToDrafts>;
   readonly customers: (words: string) => Promise<readonly PickOption[]>;
 }
 
@@ -124,7 +130,8 @@ export interface AddToChoice {
           <p role="alert" class="m-0 text-error" data-testid="add-to-unreadable">
             {{ 'documents.add_to.unreadable' | translate }}
           </p>
-        } @else if (drafts(); as drafts) {
+        }
+        @if (drafts(); as drafts) {
           @if (drafts.length === 0) {
             <p class="m-0 text-on-surface-variant" data-testid="add-to-none">
               {{ 'documents.add_to.none' | translate }}
@@ -160,6 +167,25 @@ export interface AddToChoice {
                 </li>
               }
             </ul>
+            @if (drafts.length < total()) {
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span class="text-sm text-on-surface-variant" data-testid="add-to-shown">
+                  {{
+                    'list.paginator.range'
+                      | translate: { start: 1, end: drafts.length, total: total() }
+                  }}
+                </span>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="readingMore()"
+                  (click)="more()"
+                  data-testid="add-to-more"
+                >
+                  {{ 'documents.add_to.more' | translate }}
+                </button>
+              </div>
+            }
           }
         }
       </div>
@@ -187,6 +213,10 @@ export class AddToDialog {
   protected readonly chosen = signal<PickOption | null>(null);
   /** The open drafts read for the kind and customer shown; null while they are read. */
   protected readonly drafts = signal<readonly AddToDraft[] | null>(null);
+  /** How many open drafts there are, of which `drafts` holds the pages read. */
+  protected readonly total = signal(0);
+  private page = 1;
+  protected readonly readingMore = signal(false);
   protected readonly unreadable = signal(false);
   /** Only the last reading is shown: a choice changed quickly must not show an older answer over a newer one. */
   private reading = 0;
@@ -220,16 +250,37 @@ export class AddToDialog {
     this.ref.close({ kind: this.kind(), draftId });
   }
 
-  private async read(): Promise<void> {
-    const reading = ++this.reading;
-    const target = this.target();
+  /** The next page of drafts under the ones shown. */
+  protected async more(): Promise<void> {
+    if (this.readingMore()) return;
+    this.readingMore.set(true);
+    await this.readPage(this.page + 1, this.reading);
+  }
+
+  private read(): Promise<void> {
     this.drafts.set(null);
+    return this.readPage(1, ++this.reading);
+  }
+
+  private async readPage(page: number, reading: number): Promise<void> {
     this.unreadable.set(false);
     try {
-      const drafts = (await target?.drafts(this.customerId())) ?? [];
-      if (reading === this.reading) this.drafts.set(drafts);
+      const found = (await this.target()?.drafts(this.customerId(), page)) ?? {
+        rows: [],
+        total: 0,
+      };
+      if (reading !== this.reading) return;
+      const shown = this.drafts() ?? [];
+      // A draft made or issued meanwhile moves the pages: one already shown is not listed twice.
+      const added = found.rows.filter((row) => !shown.some((each) => each.id === row.id));
+      this.drafts.set([...shown, ...added]);
+      // An empty page is the last one, whatever the count says.
+      this.total.set(found.rows.length === 0 ? shown.length : found.total);
+      this.page = page;
     } catch {
       if (reading === this.reading) this.unreadable.set(true);
+    } finally {
+      if (reading === this.reading) this.readingMore.set(false);
     }
   }
 

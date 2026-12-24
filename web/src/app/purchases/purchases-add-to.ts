@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import type { AddToDraft } from '../shared/documents/add-to-dialog';
+import type { AddToDrafts } from '../shared/documents/add-to-dialog';
 import { DRAFTS_SHOWN } from '../shared/documents/add-to-reading';
 import type { AddToReader } from '../shared/documents/add-to-sources';
 import type { PickOption } from '../shared/form/pick-field';
@@ -12,9 +12,9 @@ import { PurchasesApi } from './purchases-api';
 export class PurchasesAddTo implements AddToReader {
   private readonly api = inject(PurchasesApi);
 
-  async drafts(companyId: string, vendorId: string | null): Promise<readonly AddToDraft[]> {
-    const page = await this.api.orders(companyId, {
-      page: 1,
+  async drafts(companyId: string, vendorId: string | null, page: number): Promise<AddToDrafts> {
+    const found = await this.api.orders(companyId, {
+      page,
       itemsPerPage: DRAFTS_SHOWN,
       q: '',
       status: ['draft'],
@@ -22,13 +22,14 @@ export class PurchasesAddTo implements AddToReader {
       intervals: {},
       order: null,
     });
-    return page.rows.map((row) => ({
+    const rows = found.rows.map((row) => ({
       id: row.id,
       customerName: row.vendorName,
       customerReference: null,
       total: row.totalNet,
       lineCount: row.lines.length,
     }));
+    return { rows, total: found.total };
   }
 
   async customers(companyId: string, words: string): Promise<readonly PickOption[]> {

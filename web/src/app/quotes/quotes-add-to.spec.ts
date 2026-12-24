@@ -12,7 +12,7 @@ describe('QuotesAddTo', () => {
   beforeEach(() => {
     api.quotes.mockReset().mockResolvedValue({
       rows: [{ id: 'q1', customerName: null, customerReference: null, total: '10.000', lines: [] }],
-      total: 1,
+      total: 21,
     });
     api.pickCustomers
       .mockReset()
@@ -32,12 +32,15 @@ describe('QuotesAddTo', () => {
 
   it('reads the open quote drafts of the customer given', async () => {
     const reader = TestBed.inject(QuotesAddTo);
-    expect(await reader.drafts('c1', 'k1')).toEqual([
-      { id: 'q1', customerName: null, customerReference: null, total: '10.000', lineCount: 0 },
-    ]);
+    expect(await reader.drafts('c1', 'k1', 2)).toEqual({
+      rows: [
+        { id: 'q1', customerName: null, customerReference: null, total: '10.000', lineCount: 0 },
+      ],
+      total: 21,
+    });
     expect(api.quotes).toHaveBeenCalledWith(
       'c1',
-      expect.objectContaining({ status: ['draft'], customerIds: ['k1'] }),
+      expect.objectContaining({ status: ['draft'], customerIds: ['k1'], page: 2 }),
     );
   });
 

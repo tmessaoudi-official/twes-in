@@ -20,7 +20,7 @@ describe('InvoicesAddTo', () => {
           lines: [{}, {}],
         },
       ],
-      total: 1,
+      total: 21,
     });
     api.pickCustomers
       .mockReset()
@@ -40,24 +40,28 @@ describe('InvoicesAddTo', () => {
 
   it('reads the open invoice drafts of one customer or of every customer, never a credit note', async () => {
     const reader = TestBed.inject(InvoicesAddTo);
-    expect(await reader.drafts('c1', 'k1')).toEqual([
-      {
-        id: 'd1',
-        customerName: 'Carthage',
-        customerReference: 'BC-12',
-        total: '119.000',
-        lineCount: 2,
-      },
-    ]);
+    expect(await reader.drafts('c1', 'k1', 2)).toEqual({
+      rows: [
+        {
+          id: 'd1',
+          customerName: 'Carthage',
+          customerReference: 'BC-12',
+          total: '119.000',
+          lineCount: 2,
+        },
+      ],
+      total: 21,
+    });
     expect(api.invoices).toHaveBeenCalledWith(
       'c1',
       expect.objectContaining({
         status: ['draft'],
         documentType: ['invoice'],
+        page: 2,
         customerIds: ['k1'],
       }),
     );
-    await reader.drafts('c1', null);
+    await reader.drafts('c1', null, 1);
     expect(api.invoices).toHaveBeenLastCalledWith(
       'c1',
       expect.objectContaining({ customerIds: [] }),

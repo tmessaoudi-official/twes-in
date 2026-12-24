@@ -15,7 +15,7 @@ describe('PurchasesAddTo', () => {
         { id: 'o1', vendorName: 'Sotumag', totalNet: null, lines: [{}, {}] },
         { id: 'o2', vendorName: 'Sotumag', totalNet: '12.000', lines: [{}] },
       ],
-      total: 2,
+      total: 22,
     });
     api.pickVendors
       .mockReset()
@@ -36,16 +36,25 @@ describe('PurchasesAddTo', () => {
 
   it('reads the open drafts of the vendor given, a draft priced by nobody coming to no total', async () => {
     const reader = TestBed.inject(PurchasesAddTo);
-    expect(await reader.drafts('c1', 'v1')).toEqual([
-      { id: 'o1', customerName: 'Sotumag', customerReference: null, total: null, lineCount: 2 },
-      { id: 'o2', customerName: 'Sotumag', customerReference: null, total: '12.000', lineCount: 1 },
-    ]);
+    expect(await reader.drafts('c1', 'v1', 2)).toEqual({
+      rows: [
+        { id: 'o1', customerName: 'Sotumag', customerReference: null, total: null, lineCount: 2 },
+        {
+          id: 'o2',
+          customerName: 'Sotumag',
+          customerReference: null,
+          total: '12.000',
+          lineCount: 1,
+        },
+      ],
+      total: 22,
+    });
     expect(api.orders).toHaveBeenCalledWith(
       'c1',
-      expect.objectContaining({ status: ['draft'], vendorIds: ['v1'], page: 1 }),
+      expect.objectContaining({ status: ['draft'], vendorIds: ['v1'], page: 2 }),
     );
 
-    await reader.drafts('c1', null);
+    await reader.drafts('c1', null, 1);
     expect(api.orders).toHaveBeenLastCalledWith('c1', expect.objectContaining({ vendorIds: [] }));
   });
 

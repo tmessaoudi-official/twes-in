@@ -432,7 +432,7 @@ describe('InvoicesApi', () => {
     // `invoice` alone: the list's kinds keep deposits and credit notes apart, neither of which takes other lines.
     expect(listed).toHaveBeenCalledWith('c1', {
       page: 1,
-      itemsPerPage: 20,
+      itemsPerPage: 100,
       q: '',
       status: ['draft'],
       documentType: ['invoice'],
@@ -440,6 +440,26 @@ describe('InvoicesApi', () => {
       intervals: {},
       order: null,
     });
+  });
+
+  it('reads every page of those drafts, the establishment being kept from the rows read', async () => {
+    const row = (id: string, establishmentId: string) =>
+      ({
+        id,
+        establishmentId,
+        total: '1.000',
+        customerReference: null,
+        lines: [],
+      }) as unknown as InvoiceRow;
+    const elsewhere = Array.from({ length: 100 }, (_, at) => row(`x${at}`, 'e2'));
+    vi.spyOn(api, 'invoices').mockImplementation(async (_, search) => ({
+      rows: search.page === 1 ? elsewhere : [row('d1', 'e1')],
+      total: 101,
+    }));
+
+    const drafts = await api.openDraftsOf('c1', 'k1', 'e1');
+
+    expect(drafts.map((draft) => draft.id)).toEqual(['d1']);
   });
 
   it('refuses a page that came without its total, rather than showing one page as the whole list', async () => {

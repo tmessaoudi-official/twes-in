@@ -14,7 +14,7 @@ describe('DeliveryNotesAddTo', () => {
       rows: [
         { id: 'n1', customerName: 'Sousse', customerReference: 'BL', total: '0.000', lines: [{}] },
       ],
-      total: 1,
+      total: 21,
     });
     api.pickCustomers
       .mockReset()
@@ -34,12 +34,15 @@ describe('DeliveryNotesAddTo', () => {
 
   it('reads the open delivery note drafts of the customer given', async () => {
     const reader = TestBed.inject(DeliveryNotesAddTo);
-    expect(await reader.drafts('c1', 'k1')).toEqual([
-      { id: 'n1', customerName: 'Sousse', customerReference: 'BL', total: '0.000', lineCount: 1 },
-    ]);
+    expect(await reader.drafts('c1', 'k1', 2)).toEqual({
+      rows: [
+        { id: 'n1', customerName: 'Sousse', customerReference: 'BL', total: '0.000', lineCount: 1 },
+      ],
+      total: 21,
+    });
     expect(api.notes).toHaveBeenCalledWith(
       'c1',
-      expect.objectContaining({ status: ['draft'], customerIds: ['k1'] }),
+      expect.objectContaining({ status: ['draft'], customerIds: ['k1'], page: 2 }),
     );
   });
 

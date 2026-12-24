@@ -2,11 +2,11 @@
 
 import { InjectionToken, type Type } from '@angular/core';
 import type { PickOption } from '../form/pick-field';
-import type { AddToDraft, AddToKind, AddToParty } from './add-to-dialog';
+import type { AddToDrafts, AddToKind, AddToParty } from './add-to-dialog';
 
 /** How one kind of document reads its open drafts and the customers it may be written for. */
 export interface AddToReader {
-  drafts(companyId: string, customerId: string | null): Promise<readonly AddToDraft[]>;
+  drafts(companyId: string, customerId: string | null, page: number): Promise<AddToDrafts>;
   customers(companyId: string, words: string): Promise<readonly PickOption[]>;
 }
 

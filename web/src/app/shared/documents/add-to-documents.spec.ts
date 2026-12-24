@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../session/session';
-import type { AddToChoice, AddToData, AddToDraft } from './add-to-dialog';
+import type { AddToChoice, AddToData, AddToDraft, AddToDrafts } from './add-to-dialog';
 import { AddToDocuments } from './add-to-documents';
 import { ADD_TO_SOURCES, type AddToReader, type AddToSource } from './add-to-sources';
 
@@ -23,8 +23,8 @@ const read = { drafts: vi.fn(), customers: vi.fn() };
 
 @Injectable({ providedIn: 'root' })
 class StubReader implements AddToReader {
-  drafts(companyId: string, customerId: string | null): Promise<readonly AddToDraft[]> {
-    return read.drafts(companyId, customerId);
+  drafts(companyId: string, customerId: string | null, page: number): Promise<AddToDrafts> {
+    return read.drafts(companyId, customerId, page);
   }
 
   customers(companyId: string, words: string) {
@@ -89,7 +89,7 @@ describe('AddToDocuments', () => {
     for (const each of ['invoices', 'quotes', 'delivery_notes']) modules.add(each);
     granted.add('purchase_order.write');
     modules.add('purchases');
-    read.drafts.mockReset().mockResolvedValue([draft]);
+    read.drafts.mockReset().mockResolvedValue({ rows: [draft], total: 1 });
     read.customers.mockReset().mockResolvedValue([{ id: 'k1', code: 'C-7', name: 'Carthage' }]);
     dialog.open.mockReset();
     navigate.mockReset().mockResolvedValue(true);
@@ -162,8 +162,8 @@ describe('AddToDocuments', () => {
     expect(data().customerId).toBe('k1');
     const [invoice] = data().targets;
 
-    expect(await invoice!.drafts('k1')).toEqual([draft]);
-    expect(read.drafts).toHaveBeenCalledExactlyOnceWith('c1', 'k1');
+    expect(await invoice!.drafts('k1', 2)).toEqual({ rows: [draft], total: 1 });
+    expect(read.drafts).toHaveBeenCalledExactlyOnceWith('c1', 'k1', 2);
     await invoice!.customers('carth');
     expect(read.customers).toHaveBeenCalledExactlyOnceWith('c1', 'carth');
   });
