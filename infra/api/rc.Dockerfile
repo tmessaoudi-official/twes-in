@@ -18,7 +18,8 @@ COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 ENV APP_ENV=dev
 RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
  && printf 'memory_limit=-1\n' > "$PHP_INI_DIR/conf.d/40-tools.ini"
-# curl and unzip: the fiscal schemas the XML tests validate against are fetched for each run (scripts/fiscal/fetch-xsd.sh).
+# curl: the fiscal schemas the XML tests validate against are fetched for each run (scripts/fiscal/fetch-xsd.sh). unzip:
+# Composer unpacks with it, as in the tools stage.
 # hadolint ignore=DL3008
 RUN --mount=type=secret,id=extra_ca --mount=type=tmpfs,target=/run/extra-ca \
     if [ -s /run/secrets/extra_ca ]; then { if [ -f /etc/ssl/certs/ca-certificates.crt ]; then cat /etc/ssl/certs/ca-certificates.crt; fi; \

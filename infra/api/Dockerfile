@@ -85,9 +85,10 @@ RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 # analysis of the whole tree, may take more, and grows with the tree. A test runner is not a web worker.
 RUN printf 'memory_limit=-1\n' > "$PHP_INI_DIR/conf.d/40-tools.ini"
 # gnupg: the release tags are signed, and the tests of what signs and verifies them run here.
+# unzip: Composer unpacks with it, and warns on every install that PHP's own zip, its fallback, may lose permissions.
 # hadolint ignore=DL3008
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash ca-certificates git gnupg jq logrotate make perl python3 \
+ && apt-get install -y --no-install-recommends bash ca-certificates git gnupg jq logrotate make perl python3 unzip \
  && rm -rf /var/lib/apt/lists/*
 # The Docker CLI and Compose, for the gates that drive containers through the host's socket.
 COPY --from=docker:29.10.2-cli /usr/local/bin/docker /usr/local/bin/docker
