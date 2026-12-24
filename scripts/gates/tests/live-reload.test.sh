@@ -128,6 +128,13 @@ d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind:
 out=$(run "$d"); check "a form offering choices it never hears change is named" $? 1 "$out" "x/a-page.ts offers facade.categories() and never names product_category or expense_category"
 sed -i "s/\['unit'\]/['unit', 'product_category']/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(run "$d"); check "  and one hearing them passes" $? 0 "$out" "live-reload: OK"
+# The choices often come with what the form is read with, and are drawn by the feature's own form function: the vendor's
+# usual expense category was offered as first read, the component itself naming no category.
+d=$(repo); printf "import { aForm } from './a-forms';\n@Component({}) export class APage { sync = liveRecord({ kind: 'vendor', reload: () => this.facade.loadOne(id) }); form = aForm(this.facade.options()); }\n" > "$d/web/src/app/x/a-page.ts"
+printf "export function aForm(options: AOptions) {\n  return options.expenseCategories.map((each) => each.name);\n}\n\nexport function other(options: AOptions) {\n  return options.groups;\n}\n" > "$d/web/src/app/x/a-forms.ts"; git -C "$d" add -A
+out=$(run "$d"); check "choices its form function draws from the options are read too" $? 1 "$out" "x/a-page.ts offers options.expenseCategories through aForm() and never names expense_category"
+sed -i "s/kind: 'vendor',/kind: 'vendor', readsAgainOn: ['expense_category'],/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and hearing them passes, a function it never calls left alone" $? 0 "$out" "live-reload: OK"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A

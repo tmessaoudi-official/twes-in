@@ -511,6 +511,23 @@ describe('VendorPage', () => {
     );
   });
 
+  it.each([['v1'], [null]])(
+    'reads the expense categories it offers again once one changes elsewhere, keeping what is typed (%s)',
+    async (id) => {
+      vendor.set(id === null ? null : sotumag);
+      await open(id ?? undefined);
+      type('field-email', 'compta@sotumag.tn');
+      await settle();
+      const reads = facade.loadVendor.mock.calls.length;
+
+      await announceSaved('expense_category', 'cat9');
+      await settle();
+
+      expect(facade.loadVendor.mock.calls.slice(reads)).toEqual([['c1', id]]);
+      expect((q('field-email') as HTMLInputElement).value).toBe('compta@sotumag.tn');
+    },
+  );
+
   it('drops the box of a doubt another person settled, and the panel with it', async () => {
     vendor.set({ ...sotumag, nameDoubtful: true, checkReasons: ['name_doubtful'] });
     await open('v1');

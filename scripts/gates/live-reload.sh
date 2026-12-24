@@ -151,6 +151,7 @@ OFFERED = {
     'customFields': ('custom_field',),
     'groups': ('customer_group',),
     'categories': ('product_category', 'expense_category'),
+    'expenseCategories': ('expense_category',),
 }
 columns = 0
 for file in sys.argv[2:]:
@@ -197,6 +198,22 @@ for file in sys.argv[2:]:
             print(f'live-reload: FAIL — {file} offers {m.group(0)} and never names {" or ".join(OFFERED[m.group(1)])} '
                   f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
             break
+    # The same choices read with the options the form is built from, which only the feature's form function names.
+    for beside in re.findall(r"from\s+'(\./[\w/-]+-forms)'", text):
+        path = os.path.normpath(os.path.join(os.path.dirname(file), beside + '.ts'))
+        try:
+            with open(path, encoding='utf-8') as handle:
+                forms = handle.read()
+        except OSError:
+            continue
+        for name, body in re.findall(r'(?ms)^export function (\w+)\((.*?)^\}', forms):
+            if not re.search(r'\b' + name + r'\(', text):
+                continue
+            for offered in sorted(set(re.findall(r'\boptions\.(' + '|'.join(OFFERED) + r')\b', body))):
+                if kinds.isdisjoint(OFFERED[offered]):
+                    print(f'live-reload: FAIL — {file} offers options.{offered} through {name}() and never names '
+                          f'{" or ".join(OFFERED[offered])} in a reloadOn (or a liveRecord\'s readsAgainOn): changed '
+                          f'elsewhere, it is offered as first read')
     for (path, expression), kind in sorted(shown.items()):
         columns += 1
         if kind not in kinds:

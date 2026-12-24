@@ -136,11 +136,13 @@ export class VendorPage {
   protected readonly sync = liveRecord({
     kind: 'vendor',
     id: this.id,
+    // It offers the expense categories, on a new vendor too.
+    readsAgainOn: ['expense_category'],
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
       const id = this.id();
-      if (companyId && id !== null) await this.facade.loadVendor(companyId, id);
+      if (companyId) await this.facade.loadVendor(companyId, id);
     },
     saved: () => {
       const current = this.current();
