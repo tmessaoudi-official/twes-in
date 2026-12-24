@@ -61,7 +61,7 @@ export class DeliveryNotesFacade {
   /** Each field the last step was refused on, with why; empty after a step the API took. */
   readonly refusals = this.state.refusals;
 
-  /** What the list screen needs besides its page: the options that name its drafts' customers. */
+  /** What the list screen needs besides its page: the options, for the amounts' currency and the establishments' names. */
   async loadListContext(companyId: string): Promise<void> {
     await this.read(() =>
       this.contexts.take(

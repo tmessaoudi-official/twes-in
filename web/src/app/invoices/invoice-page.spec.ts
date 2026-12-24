@@ -427,6 +427,11 @@ describe('InvoicePage', () => {
     await settle();
   }
 
+  const revertAction = () =>
+    TestBed.inject(ScreenActions)
+      .actions()
+      .find((each) => each.id === 'revert');
+
   async function open(invoiceId: string | undefined): Promise<void> {
     fixture = TestBed.createComponent(InvoicePage);
     if (invoiceId !== undefined) {
@@ -746,7 +751,6 @@ describe('InvoicePage', () => {
     expect(successToasts()).toContain('invoices.saved');
   });
 
-  // docs/SPEC.md § 7, 2026-09-23: a carton scanned into a line enters the pieces it holds.
   // docs/SPEC.md § 7, 2026-09-26, row 139: « Facturer ce client » from a customer just created.
   it('drafts an invoice for the customer its address names, then forgets the address', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -988,6 +992,29 @@ describe('InvoicePage', () => {
     await pick('invoice-customer', 'CLI-2 · Méditerranée');
     expect((q('line-0-discount') as HTMLInputElement).value).toBe('5');
     expect((q('line-1-discount') as HTMLInputElement).value).toBe('12');
+  });
+
+  it('keeps a discount saved on a line when the draft goes to another customer, and replaces the one its customer gave', async () => {
+    const line = draft.lines[0]!;
+    invoice.set({
+      ...draft,
+      customerId: 'k2',
+      lines: [
+        { ...line, discountRate: '15.000' },
+        { ...line, discountRate: '5.000' },
+        { ...line, discountRate: null },
+      ],
+    });
+    await open('i1');
+    q('line-add')!.click();
+    await settle();
+    const discounts = () =>
+      [0, 1, 2, 3].map((index) => (q(`line-${index}-discount`) as HTMLInputElement).value);
+    expect(discounts()).toEqual(['15', '5', '', '5']);
+
+    await pick('invoice-customer', 'CLI-1 · Carthage');
+
+    expect(discounts()).toEqual(['15', '', '', '']);
   });
 
   it('discounts a line by an amount, which the customer’s rate never replaces, and no more than the line', async () => {
@@ -2686,6 +2713,31 @@ describe('InvoicePage', () => {
       );
     });
 
+    it('offers « Rétablir » for a receiver typed alone, and puts the saved one back with it', async () => {
+      invoice.set({ ...draft, receivedBy: { name: 'Sami Trabelsi', contactId: 'ct1' } });
+      await open('i1');
+      expect(revertAction()).toBeUndefined();
+
+      type('invoice-receiver-name', 'Mme Ben Salah');
+      await settle();
+      expect(revertAction()).toBeDefined();
+      revertAction()!.run!();
+      await settle();
+
+      expect((q('invoice-receiver-name') as HTMLInputElement).value).toBe('Sami Trabelsi');
+      expect(revertAction()).toBeUndefined();
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledWith(
+        'c1',
+        'i1',
+        expect.objectContaining({
+          receivedBy: { contactId: 'ct1', name: null, addToContacts: false },
+        }),
+        1,
+      );
+    });
+
     // One page per case: a second page opened beside the first would read the shared invoice through the first's form.
     it.each([
       ['the customer’s invoices name nobody', { ...draft, receiverRule: 'off' as const }],
@@ -3664,6 +3716,40 @@ describe('InvoicePage', () => {
       expect(text('invoice-total')).toContain('4 285,000');
       expect(text('invoice-net-due')).toContain('4 242,150');
       expect(text('invoice-totals-note')).toContain('document_figures.as_typed');
+    });
+
+    it('leaves each line its own net when one above it is removed, before the figures answer', async () => {
+      const [line] = draft.lines;
+      const other = { ...line!, description: 'Pose', unitPriceNet: '40.0000', net: '40.000' };
+      invoice.set({ ...draft, lines: [line!, other] });
+      await open('i1');
+      await rested();
+      expect(text('line-1-net')).toContain('40,000');
+
+      // The API refuses the draft being typed, so no figure comes: what is shown is the saved net.
+      q('line-0-remove')!.click();
+      await rested();
+
+      expect(text('line-0-net')).toContain('40,000');
+      expect(text('line-0-net')).not.toContain('1 800,000');
+    });
+
+    it('keeps each line’s figures with it when one above it is removed, until the API answers', async () => {
+      const [line] = draft.lines;
+      const other = { ...line!, description: 'Pose', unitPriceNet: '40.0000', net: '40.000' };
+      const pose = { ...twice.lines![0]!, net: '40.000', total: '47.600', sentFrom: 1 };
+      facade.preview.mockResolvedValue({ ...twice, lines: [twice.lines![0]!, pose] });
+      invoice.set({ ...draft, lines: [line!, other] });
+      await open('i1');
+      await rested();
+      expect(text('line-1-total')).toContain('47,600');
+
+      facade.preview.mockReturnValue(new Promise(() => undefined));
+      q('line-0-remove')!.click();
+      await rested();
+
+      expect(text('line-0-net')).toContain('40,000');
+      expect(text('line-0-total')).toContain('47,600');
     });
 
     it('puts the figures on the lines kept when a credit note of part of an invoice gives no deposit back', async () => {

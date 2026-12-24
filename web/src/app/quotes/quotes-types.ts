@@ -129,7 +129,7 @@ export interface QuoteRow {
    * answer; null on a list's rows, which read no setting: a screen reads it `?? 'optional'`.
    */
   receiverRule: ReceiverRule | null;
-  /** The draft invoice an accepted quote became. */
+  /** The invoice an accepted quote became, a draft or issued since. */
   invoiceId: string | null;
   /** The deposit invoices drawn from it, cancelled drafts included, the oldest first. */
   deposits: QuoteDeposit[];

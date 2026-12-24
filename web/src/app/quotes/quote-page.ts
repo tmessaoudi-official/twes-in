@@ -29,6 +29,7 @@ import {
   linesArray,
   type LineGroup,
   pickedCustomer,
+  takeCustomerDiscount,
 } from '../invoices/invoice-forms';
 import {
   liveFigures,
@@ -835,14 +836,20 @@ export class QuotePage {
 
   /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */
   protected chooseCustomer(option: PickOption | null): void {
+    const before = this.customer();
     const customer = this.named.choose(option?.id ?? null);
     this.customerMissing.set(customer === null);
     this.customerRefused.set(null);
     if (this.error() === 'customer_unavailable') this.facade.clearError();
-    const rate = customer?.defaultDiscountRate ?? '';
-    for (const line of this.lines()?.controls ?? []) {
-      if (line.controls.discountRate.pristine) line.controls.discountRate.setValue(rate);
-    }
+    const lines = this.lines();
+    if (lines !== null && customer !== null) takeCustomerDiscount(lines, before, customer);
+  }
+
+  /** What a quote that no longer changes says is left to do: none of it once invoiced, its notes' once they deliver it. */
+  protected fixedSaid(quote: QuoteRow): string {
+    if (quote.status !== 'accepted') return `quotes.fixed.${quote.status}`;
+    if (quote.invoiced) return 'quotes.fixed.invoiced';
+    return quote.deliveryNotes.length > 0 ? 'quotes.fixed.delivering' : 'quotes.fixed.accepted';
   }
 
   protected isZero(amount: string): boolean {

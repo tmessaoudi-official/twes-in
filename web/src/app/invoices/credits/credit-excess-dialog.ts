@@ -2,15 +2,10 @@
 
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { CreditExcessTo } from '../invoices-types';
-
-export interface CreditExcessDialogData {
-  /** The credit note's number or a short name for it, said in the message. */
-  invoiceNumber: string | null;
-}
 
 /**
  * A credit note of an invoice that was paid beyond what the credit note leaves due gives that money back: kept to the
@@ -26,7 +21,7 @@ export interface CreditExcessDialogData {
       {{ 'invoices.excess.title' | translate }}
     </h2>
     <mat-dialog-content>
-      <p>{{ 'invoices.excess.message' | translate: { number: data.invoiceNumber ?? '' } }}</p>
+      <p>{{ 'invoices.excess.message' | translate }}</p>
       <mat-radio-group
         [value]="choice()"
         [attr.aria-label]="'invoices.excess.title' | translate"
@@ -67,7 +62,6 @@ export interface CreditExcessDialogData {
 export class CreditExcessDialog {
   protected readonly ref =
     inject<MatDialogRef<CreditExcessDialog, CreditExcessTo | null>>(MatDialogRef);
-  protected readonly data = inject<CreditExcessDialogData>(MAT_DIALOG_DATA);
   /** The credit balance first: nothing leaves the company until someone says it does. */
   protected readonly choice = signal<CreditExcessTo>('balance');
 }

@@ -1269,8 +1269,10 @@ export class DeliveryNotePage {
     const companyId = this.company()?.id;
     const id = this.id();
     const current = this.current();
-    if (!companyId || id === null || !current || this.busy()) return;
-    await firstValueFrom(
+    // The page is drawn only once the options are read, so a note on screen has them.
+    const options = this.options();
+    if (!companyId || id === null || !current || options === null || this.busy()) return;
+    const delivered = await firstValueFrom(
       this.dialog
         .open<DeliverDialog, DeliverDialogData, boolean>(DeliverDialog, {
           data: {
@@ -1286,7 +1288,22 @@ export class DeliveryNotePage {
         })
         .afterClosed(),
     );
+    const note = this.current();
+    if (delivered !== true || !note) return;
+    this.feedback.effect(
+      'delivery_notes.delivered',
+      documentOutcome(this.format, note, note.recordedCustomerName ?? note.customerName, {
+        amount: note.total,
+        scale: options.currencyScale,
+        currency: options.currency,
+      }),
+      'corrigeable',
+      this.invoiceable(note)
+        ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice() }
+        : undefined,
+    );
   }
+
   /** What the deliver dialog asks of who received: nothing where the customer's notes name nobody. */
   private deliverReceiver(note: DeliveryNoteRow): DeliverDialogData['receiver'] {
     const companyId = this.company()?.id;

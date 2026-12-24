@@ -218,18 +218,25 @@ describe('InvoiceActions', () => {
       'make-recurring:rare',
       'credit-note:rare',
     ]);
-    expect(onPage(abandoned)).toEqual([
-      'pdf:frequent',
-      'duplicate:frequent',
-      'make-recurring:rare',
-    ]);
+    expect(onPage(abandoned)).toEqual(['pdf:frequent', 'duplicate:frequent']);
     // A credit note is paid back, never collected.
     expect(onPage(creditNote)).toEqual([
       'pdf:frequent',
-      'duplicate:frequent',
       'print-duplicate:rare',
       'print-current:rare',
     ]);
+  });
+
+  it.each([
+    [
+      'the duplicate of a credit note, which would correct its invoice twice',
+      creditNote,
+      'duplicate',
+    ],
+    ['a schedule made from a cancelled invoice', abandoned, 'make-recurring'],
+  ])('offers no action the API always refuses: %s', (_what, invoice, action) => {
+    expect(onPage(invoice).map((offered) => offered.split(':')[0])).not.toContain(action);
+    expect(onPage(due).map((offered) => offered.split(':')[0])).toContain(action);
   });
 
   it('offers a credit note while the invoice has something left to credit, paid or not, as the API takes one', () => {

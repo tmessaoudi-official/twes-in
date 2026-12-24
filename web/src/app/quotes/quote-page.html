@@ -77,7 +77,7 @@
     <p data-testid="quote-read-only">{{ 'quotes.read_only' | translate }}</p>
   } @else if (current(); as quote) {
     @if (quote.status !== 'draft') {
-      <p data-testid="quote-fixed">{{ 'quotes.fixed.' + quote.status | translate }}</p>
+      <p data-testid="quote-fixed">{{ fixedSaid(quote) | translate }}</p>
     }
   }
   @if (error(); as code) {

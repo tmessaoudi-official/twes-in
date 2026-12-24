@@ -280,7 +280,7 @@ export class QuotesApi {
     return this.step(companyId, id, 'duplicate', null);
   }
 
-  /** Only a draft is cancelled. */
+  /** A draft, or a quote sent and not answered yet, is dropped (« classé sans suite »). */
   async cancel(companyId: string, id: string): Promise<QuoteRow> {
     return this.step(companyId, id, 'cancel', null);
   }

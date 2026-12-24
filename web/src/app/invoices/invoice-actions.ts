@@ -121,10 +121,18 @@ export const invoiceMay = {
     isOpen(invoice) &&
     rights.credit &&
     versus(invoice.netToPay, invoice.amountCredited).kind === 'up',
-  /** An invoice of the company is made recurring, never a credit note nor a deposit, while the module is on. */
+  /**
+   * An invoice of the company is made recurring while the module is on, never a credit note, a deposit nor a cancelled
+   * one, none of which the API copies from.
+   */
   makeRecurring: (invoice: InvoiceRow, rights: InvoiceRights) =>
-    rights.write && rights.recurring && invoice.type === 'invoice' && !invoice.deposit,
-  duplicate: (_invoice: InvoiceRow, rights: InvoiceRights) => rights.write,
+    rights.write &&
+    rights.recurring &&
+    invoice.type === 'invoice' &&
+    !invoice.deposit &&
+    invoice.status !== 'cancelled',
+  /** A credit note is never duplicated: a copy would correct its invoice a second time. */
+  duplicate: (invoice: InvoiceRow, rights: InvoiceRights) => rights.write && !isCreditNote(invoice),
   /** Factur-X is written for a company whose preset the API serves, of a document issued and not cancelled. */
   facturX: (invoice: InvoiceRow, rights: InvoiceRights) =>
     rights.facturX && invoice.status !== 'draft' && invoice.status !== 'cancelled',

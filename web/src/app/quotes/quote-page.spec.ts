@@ -73,7 +73,12 @@ class StaticLoader implements TranslateLoader {
           accepted: 'Accepté',
           invoiced: 'Facturé',
         },
-        fixed: { sent: 'Il attend la réponse du client.' },
+        fixed: {
+          sent: 'Il attend la réponse du client.',
+          accepted: 'Il peut devenir une facture.',
+          invoiced: 'Il est facturé.',
+          delivering: 'Il se facture par ses bons.',
+        },
         actions: { send_message_numbered: 'N° {{number}} · {{total}} · {{customer}}' },
       },
     });
@@ -189,6 +194,11 @@ const sent: QuoteRow = {
   issueDate: '2026-10-01',
   validUntil: '2026-10-31',
   recordedCustomerName: 'Carthage Conseil',
+};
+const noteDrawn = {
+  deliveryNoteId: 'n1',
+  number: 'BL-2026-00004',
+  status: 'validated' as const,
 };
 const accepted: QuoteRow = { ...sent, status: 'accepted', answeredOn: '2026-10-05' };
 
@@ -916,6 +926,22 @@ describe('QuotePage', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/quotes', 'q9'], { replaceUrl: true });
     expect(successToasts()).toContain('quotes.saved');
+  });
+
+  it.each([
+    ['answered yes and nothing drawn from it yet', {}, 'Il peut devenir une facture.'],
+    ['invoiced', { invoiced: true, invoiceId: 'i9' }, 'Il est facturé.'],
+    ['delivered by notes', { deliveryNotes: [noteDrawn] }, 'Il se facture par ses bons.'],
+    [
+      'invoiced, its notes standing',
+      { invoiced: true, invoiceId: 'i9', deliveryNotes: [noteDrawn] },
+      'Il est facturé.',
+    ],
+  ])('says what is left to do of a quote accepted and %s', async (_state, since, said) => {
+    quote.set({ ...accepted, ...since });
+    await open('q1');
+
+    expect(q('quote-fixed')?.textContent?.trim()).toBe(said);
   });
 
   it('shows a sent quote past its day as expired, read rather than filled in', async () => {
@@ -2075,7 +2101,7 @@ describe('QuotePage', () => {
         const book = [
           ...customers,
           { ...customers[0]!, id: 'k2', number: 'CLI-2', name: 'Export SA' },
-          { ...customers[0]!, id: 'k3', number: 'CLI-3', name: 'Médina' },
+          { ...customers[0]!, id: 'k3', number: 'CLI-3', name: 'Médina', defaultDiscountRate: '5' },
         ];
         return 'ids' in asked ? book.filter((each) => asked.ids.includes(each.id)) : book;
       });
@@ -2161,6 +2187,25 @@ describe('QuotePage', () => {
         expect.objectContaining({ customerId: 'k2' }),
         2,
       );
+    });
+
+    it('keeps a discount saved on a line when the quote goes to another customer, and replaces the one its customer gave', async () => {
+      const line = draft.lines[0]!;
+      quote.set({
+        ...draft,
+        lines: [
+          { ...line, discountRate: '15.000' },
+          { ...line, discountRate: null },
+        ],
+      });
+      await open('q1');
+      await pick('quote-customer', 'CLI-3 · Médina');
+      const discounts = () =>
+        [0, 1].map((index) => (q(`line-${index}-discount`) as HTMLInputElement).value);
+      expect(discounts()).toEqual(['15', '5']);
+
+      await pick('quote-customer', 'CLI-2 · Export SA');
+      expect(discounts()).toEqual(['15', '']);
     });
 
     it('offers the customer another person saved beside the one picked here', async () => {

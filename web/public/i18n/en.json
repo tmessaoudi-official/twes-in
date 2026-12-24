@@ -1689,6 +1689,7 @@
     },
     "validated": "Note {{number}} was validated for {{party}}: {{total}} {{currency}}.",
     "validated_delivered": "Note {{number}} was validated and delivered to {{party}}: {{total}} {{currency}}.",
+    "delivered": "Note {{number}} was delivered to {{party}}: {{total}} {{currency}}.",
     "receiver_corrected": "Who received the note is corrected.",
     "cancelled": "The note was cancelled.",
     "suggest": {
@@ -3335,6 +3336,8 @@
     "fixed": {
       "sent": "This quote is sent and no longer changes; it waits for the customer's answer.",
       "accepted": "This quote is accepted and no longer changes; it can become an invoice.",
+      "delivering": "This quote is accepted and no longer changes; it is invoiced through its delivery notes.",
+      "invoiced": "This quote is invoiced and no longer changes; it can still be printed.",
       "refused": "This quote is refused and no longer changes; it can still be printed.",
       "cancelled": "This quote is not pursued and no longer changes; it can still be printed."
     },

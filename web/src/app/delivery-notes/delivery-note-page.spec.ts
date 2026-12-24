@@ -577,6 +577,25 @@ describe('DeliveryNotePage', () => {
     expect(over('confirm-message')?.textContent ?? '').not.toContain('BL-2026-00012');
   });
 
+  it('keeps each line’s figures with it when one above it is removed, until the API answers', async () => {
+    const [line] = draft.lines;
+    note.set({
+      ...draft,
+      lines: [line!, { ...line!, description: 'Pose', unitPriceNet: '40.0000' }],
+    });
+    const pose = { ...typedFigures.lines[0]!, net: '40.000', total: '47.600', sentFrom: 1 };
+    facade.preview.mockResolvedValue({ ...typedFigures, lines: [typedFigures.lines[0]!, pose] });
+    await open('n1');
+    await figuresAnswered();
+    expect(text('line-1-total')).toContain('47,600');
+
+    facade.preview.mockReturnValue(new Promise(() => undefined));
+    q('line-0-remove')!.click();
+    await figuresAnswered();
+
+    expect(text('line-0-total')).toContain('47,600');
+  });
+
   it('asks nothing of a validated note', async () => {
     note.set(validated);
     await open('n1');
@@ -1711,7 +1730,13 @@ describe('DeliveryNotePage', () => {
     over('confirm-run')!.click();
     await settle();
     expect(facade.cancel).toHaveBeenCalledWith('c1', 'n1');
-    await vi.waitFor(() => expect(effectToasts()).toEqual(['delivery_notes.cancelled:definitif']));
+    await vi.waitFor(() =>
+      expect(effectToasts()).toEqual([
+        'delivery_notes.delivered:corrigeable',
+        'delivery_notes.delivered:corrigeable',
+        'delivery_notes.cancelled:definitif',
+      ]),
+    );
   });
 
   /** A draft's PDF is a preview, not the document: it says so, as an invoice's and a quote's do. */
@@ -2140,6 +2165,40 @@ describe('DeliveryNotePage', () => {
       expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
     );
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/invoices', 'i7']));
+  });
+
+  it('says a delivery once it is recorded, and offers to invoice the note', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    note.set(validated);
+    await open('n1');
+    q('document-action-deliver')!.click();
+    await settle();
+    over('delivery-note-deliver')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(effectToasts()).toEqual(['delivery_notes.delivered:corrigeable']),
+    );
+    expect(effectsSaid()[0]!.params).toEqual(
+      expect.objectContaining({ number: 'BL-2026-00001', currency: 'TND' }),
+    );
+    expect(offeredNext()?.key).toBe('delivery_notes.suggest.invoice');
+    offeredNext()!.run();
+    await vi.waitFor(() =>
+      expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
+    );
+  });
+
+  it('says no delivery when the dialog is left without recording one', async () => {
+    note.set(validated);
+    await open('n1');
+    q('document-action-deliver')!.click();
+    await settle();
+    over('deliver-cancel')!.click();
+    await settle();
+
+    expect(facade.deliver).not.toHaveBeenCalled();
+    expect(effectToasts()).toEqual([]);
   });
 
   it('offers no invoice after validating without the invoices module', async () => {

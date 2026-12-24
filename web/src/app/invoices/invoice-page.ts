@@ -50,6 +50,7 @@ import {
   pickedCustomer,
   shownStatus,
   stillOwed,
+  takeCustomerDiscount,
 } from './invoice-forms';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { InvoiceLines } from './invoice-lines';
@@ -71,6 +72,7 @@ import {
   INVOICE_STATUS_STAGES,
   type InvoiceDeliveryNote,
   type InvoiceLineDelivery,
+  type CreditExcessTo,
   type CustomerOption,
   type InvoiceInput,
   type InvoiceRow,
@@ -93,7 +95,7 @@ import { runAction } from '../shared/actions/run-action';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { InvoiceActions, invoiceMay, isOpen, isZero } from './invoice-actions';
 import { ScreenActions } from '../shared/actions/screen-actions';
-import { CreditExcessDialog, type CreditExcessDialogData } from './credits/credit-excess-dialog';
+import { CreditExcessDialog } from './credits/credit-excess-dialog';
 import { InvoiceInstruments } from './instruments/invoice-instruments';
 import { InvoiceReminders } from './reminders/invoice-reminders';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
@@ -725,10 +727,14 @@ export class InvoicePage {
       },
     ];
   }
-  /** Everything typed and not saved: the header, the lines, who the document is for. */
+  /** Everything typed and not saved: the header, the lines, who the document is for and who received its goods. */
   protected readonly changes = computed(
     () =>
-      this.headerChanges() + this.lineChanges() + this.named.changes() + this.documentTaxChanges(),
+      this.headerChanges() +
+      this.lineChanges() +
+      this.named.changes() +
+      this.receiverChanges() +
+      this.documentTaxChanges(),
   );
 
   /**
@@ -1208,16 +1214,17 @@ export class InvoicePage {
 
   /** Naming another customer charges the document what that customer would be charged, and discounts its lines so. */
   protected chooseCustomer(option: PickOption | null): void {
-    const before = this.customer()?.id;
+    const before = this.customer();
     const customer = this.named.choose(option?.id ?? null);
     // A contact is the customer's: named for another, it stays as a name typed.
-    if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
+    if (customer?.id !== before?.id) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);
     this.customerRefused.set(null);
     if (this.error() === 'customer_unavailable') this.facade.clearError();
     const options = this.options();
     this.documentTaxes.set(options === null ? [] : defaultDocumentTaxes(options, customer));
-    this.applyCustomerDiscount();
+    const lines = this.lines();
+    if (lines !== null && customer !== null) takeCustomerDiscount(lines, before, customer);
   }
 
   /**
@@ -1235,24 +1242,14 @@ export class InvoicePage {
   /** The document and state whose taxes were last shown as saved. */
   private chargedAs: string | null = null;
 
-  /** Lines whose discount nobody typed take the customer's default, as a new line of theirs would. */
-  private applyCustomerDiscount(): void {
-    const rate = this.customer()?.defaultDiscountRate ?? '';
-    for (const line of this.lines()?.controls ?? []) {
-      if (line.controls.discountRate.pristine) {
-        line.controls.discountRate.setValue(rate);
-      }
-    }
-  }
-
   /** Whether a payment can be recorded against this document, by this member: an open invoice with money owed. */
   private owes(document: InvoiceRow | null | undefined): boolean {
     return stillOwed(document) && this.mayPay();
   }
 
-  /** An amount the API wrote as zero at any scale, "0" or "0.000". */
   protected readonly saves = savesSomething;
 
+  /** An amount the API wrote as zero at any scale, "0" or "0.000". */
   protected readonly isZero = isZero;
 
   protected async save(): Promise<void> {
@@ -1305,8 +1302,7 @@ export class InvoicePage {
       this.facade.clearError();
       const excessTo = await firstValueFrom(
         this.dialog
-          .open<CreditExcessDialog, CreditExcessDialogData>(CreditExcessDialog, {
-            data: { invoiceNumber: this.current()?.number ?? null },
+          .open<CreditExcessDialog, void, CreditExcessTo | null>(CreditExcessDialog, {
             autoFocus: 'first-tabbable',
           })
           .afterClosed(),
@@ -1366,25 +1362,25 @@ export class InvoicePage {
     }
   }
 
-  /** Back to the saved document, or to what a new one opened on: its header, lines, customer and the taxes it is charged. */
+  /**
+   * Back to the saved document, or to what a new one opened on: its header, lines, customer, who received its goods and
+   * the taxes it is charged.
+   */
   protected revert(): void {
     const form = this.form();
     if (form !== null) revertToSaved(form, this.savedHeader());
     this.named.takeSaved();
+    this.showSavedReceiver();
     this.customerMissing.set(false);
     this.linesVersion.update((version) => version + 1);
     this.documentTaxes.set(this.savedDocumentTaxes());
   }
 
-  /** Read again after an action of the declaration changed it, which never comes back to this tab as a live change. */
-  private async reread(): Promise<void> {
-    const companyId = this.company()?.id;
-    const id = this.id();
-    if (companyId && id !== null) await this.facade.loadInvoice(companyId, id);
-  }
-
-  /** A cheque or traite was cashed: the payment it became and what is still due are read again. */
-  protected async instrumentCashed(): Promise<void> {
+  /**
+   * Read again after an action of the declaration changed it, or a cheque or traite was cashed, whose payment and what
+   * is still due it shows.
+   */
+  protected async reread(): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
     if (companyId && id !== null) await this.facade.loadInvoice(companyId, id);

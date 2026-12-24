@@ -1689,6 +1689,7 @@
     },
     "validated": "Le bon {{number}} a été validé pour {{party}} : {{total}} {{currency}}.",
     "validated_delivered": "Le bon {{number}} a été validé et livré à {{party}} : {{total}} {{currency}}.",
+    "delivered": "Le bon {{number}} a été livré à {{party}} : {{total}} {{currency}}.",
     "receiver_corrected": "Qui a reçu le bon est corrigé.",
     "cancelled": "Le bon a été annulé.",
     "suggest": {
@@ -3335,6 +3336,8 @@
     "fixed": {
       "sent": "Ce devis est envoyé et ne change plus ; il attend la réponse du client.",
       "accepted": "Ce devis est accepté et ne change plus ; il peut devenir une facture.",
+      "delivering": "Ce devis est accepté et ne change plus ; il se facture par ses bons de livraison.",
+      "invoiced": "Ce devis est facturé et ne change plus ; il peut encore être imprimé.",
       "refused": "Ce devis est refusé et ne change plus ; il peut encore être imprimé.",
       "cancelled": "Ce devis est classé sans suite et ne change plus ; il peut encore être imprimé."
     },
