@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -123,7 +130,7 @@ export interface LossFilesDialogData {
       </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="close()" data-testid="loss-files-close">
+      <button mat-button type="button" (click)="ref.close()" data-testid="loss-files-close">
         {{ 'inventory.loss.files.close' | translate }}
       </button>
     </mat-dialog-actions>
@@ -131,7 +138,7 @@ export interface LossFilesDialogData {
 })
 export class LossFilesDialog {
   protected readonly data = inject<LossFilesDialogData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<LossFilesDialog>>(MatDialogRef);
+  protected readonly ref = inject<MatDialogRef<LossFilesDialog>>(MatDialogRef);
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
   private readonly fileRemovals = inject(FileRemovals);
@@ -154,6 +161,8 @@ export class LossFilesDialog {
   });
 
   constructor() {
+    // What the page under it shows stays its own: a refusal said here leaves with the dialog, however it is closed.
+    inject(DestroyRef).onDestroy(() => this.facade.clearError());
     this.facade.forgetFileRefusal();
     void this.read();
   }
@@ -197,12 +206,6 @@ export class LossFilesDialog {
       const said = refusalKey('inventory.errors', refused.code);
       this.feedback.failure(said.key, said.params);
     }
-  }
-
-  /** What the page under it shows stays its own: a refusal said here leaves with the dialog. */
-  protected close(): void {
-    this.facade.clearError();
-    this.ref.close();
   }
 
   private async read(): Promise<void> {

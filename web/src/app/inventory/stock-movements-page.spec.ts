@@ -716,6 +716,37 @@ describe('StockMovementsPage', () => {
     await settle();
   });
 
+  it.each([
+    [
+      'its button',
+      () => document.querySelector<HTMLElement>('[data-testid="loss-files-close"]')!.click(),
+    ],
+    [
+      'Escape',
+      () =>
+        document
+          .querySelector('[data-testid="loss-files-close"]')!
+          .dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+          ),
+    ],
+  ])(
+    'leaves nothing of what its files were refused on the page, closed by %s',
+    async (_, close) => {
+      shown.set([lost]);
+      await settle();
+      q('row-action-loss-files-m3')!.click();
+      await settle();
+      facade.clearError.mockClear();
+
+      close();
+      await settle();
+
+      expect(document.querySelector('[data-testid="loss-files-close"]')).toBeNull();
+      expect(facade.clearError).toHaveBeenCalledOnce();
+    },
+  );
+
   it("says what the API refused of a loss's file where its files are chosen", async () => {
     shown.set([lost]);
     lossFileRefusal.set({ field: 'file', reason: 'file_empty', params: {} });

@@ -151,6 +151,8 @@ export class TejFileDialog {
     // Nor does an answer about a month left meanwhile, which would be read as the one chosen since.
     const still = this.month() === month;
     const failure = this.facade.error();
+    // Said here: the list behind, which shows the same facade's error, was refused nothing.
+    this.facade.clearError();
     this.failed.set(
       still && answer === null && failure !== null
         ? typeof failure === 'string'

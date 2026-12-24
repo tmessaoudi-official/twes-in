@@ -48,6 +48,7 @@ describe('TejFileDialog', () => {
     tejFile: vi.fn(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    clearError: vi.fn(() => error.set(null)),
   };
   const saver = { save: vi.fn() };
   const ref = { close: vi.fn() };
@@ -252,6 +253,20 @@ describe('TejFileDialog', () => {
 
     expect(q(fixture.nativeElement, 'tej-failed') !== null).toBe(said);
     expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps the failure to itself, so the list behind it says nothing of a file it never asked for', async () => {
+    facade.tejFile.mockImplementation(async () => {
+      error.set('network');
+      return null;
+    });
+    const fixture = open();
+    q(fixture.nativeElement, 'tej-download')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture.nativeElement, 'tej-failed')).not.toBeNull();
+    expect(error()).toBeNull();
   });
 
   it('names the answer it has no words for after its own sentence', async () => {
