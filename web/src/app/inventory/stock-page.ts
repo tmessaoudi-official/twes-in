@@ -61,7 +61,7 @@ import {
   stockSearch,
 } from './inventory-forms';
 import { INVENTORY_TABS } from './inventory-nav';
-import { countEffect, locationScanned } from './count-sheet';
+import { countEffect, locationScanned, PLACES_UNREAD } from './count-sheet';
 import { CountEffectNote } from './count-effect-note';
 import { ReceiptPlacement } from './receipt-placement';
 import { addPlace, type Part, placement, toCountParts } from './split-receipt';
@@ -611,7 +611,7 @@ export class StockPage implements OnInit {
       scan.code,
       this.facade.locations(),
       String(form.get('locationId')?.value ?? ''),
-      this.facade.options()?.sharedLocationCode ?? 'in_hand',
+      this.facade.options()?.sharedLocationCode ?? null,
     );
     if (located?.kind === 'ambiguous') {
       return {
@@ -623,6 +623,7 @@ export class StockPage implements OnInit {
     if (located?.kind === 'unknown') {
       return { kind: 'refused', key: 'count_sheet.place_unknown' };
     }
+    if (located?.kind === 'unread') return PLACES_UNREAD;
     if (located !== null) return this.located(form, located.id, scan.code);
     if (!this.auth.hasPermission('product.read')) return { kind: 'unclaimed' };
     const named = await this.productScans.named(scan.code);
@@ -787,12 +788,25 @@ export class StockPage implements OnInit {
   }
 
   protected open(operation: StockOperation): void {
+    // A movement's form offers the places: one asked before they are read opens once they are.
+    if (this.facade.locations().length === 0) {
+      void this.openOnceRead(operation);
+      return;
+    }
     this.facade.clearError();
     this.product.set(null);
     this.split.set(false);
     this.parts.set([]);
     this.unplaced.set(false);
     this.operation.set(operation);
+  }
+
+  /** Reads the places and opens the movement; left closed where they could not be read, which the line above says. */
+  private async openOnceRead(operation: StockOperation): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId) return;
+    await this.facade.loadStockContext(companyId);
+    if (this.operation() === null && this.facade.locations().length > 0) this.open(operation);
   }
 
   /** Shares the delivery over rows, the first on the place the form named; or goes back to the one place. */

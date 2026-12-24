@@ -1418,7 +1418,7 @@ export class DeliveryNotePage {
       NOTE_INVOICE_TARGET,
       drafts,
       current.customerId,
-      this.scale() ?? 3,
+      this.scale(),
     );
   }
 

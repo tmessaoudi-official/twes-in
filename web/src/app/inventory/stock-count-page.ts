@@ -48,6 +48,7 @@ import {
   countInputs,
   countLine,
   locationScanned,
+  PLACES_UNREAD,
   readyToRecord,
   repeatedLines,
 } from './count-sheet';
@@ -433,7 +434,7 @@ export class StockCountPage implements OnInit {
       scan.code,
       this.facade.locations(),
       this.locationId(),
-      this.facade.options()?.sharedLocationCode ?? 'in_hand',
+      this.facade.options()?.sharedLocationCode ?? null,
     );
     if (located?.kind === 'ambiguous') {
       return {
@@ -445,6 +446,7 @@ export class StockCountPage implements OnInit {
     if (located?.kind === 'unknown') {
       return { kind: 'refused', key: 'count_sheet.place_unknown' };
     }
+    if (located?.kind === 'unread') return PLACES_UNREAD;
     if (located !== null) {
       const before = this.locationId();
       this.locationId.set(located.id);
@@ -462,9 +464,12 @@ export class StockCountPage implements OnInit {
       };
     }
 
-    if (!this.auth.hasPermission('product.read')) return { kind: 'unclaimed' };
+    // Named by nothing read yet, a code may still be a place's.
+    const unclaimed: ScanOutcome =
+      this.facade.locations().length === 0 ? PLACES_UNREAD : { kind: 'unclaimed' };
+    if (!this.auth.hasPermission('product.read')) return unclaimed;
     const named = await this.productScans.named(scan.code);
-    if (named === null) return { kind: 'unclaimed' };
+    if (named === null) return unclaimed;
     if (!named.isActive) {
       return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
     }

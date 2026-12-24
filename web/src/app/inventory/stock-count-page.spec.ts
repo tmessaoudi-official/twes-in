@@ -118,9 +118,10 @@ describe('StockCountPage', () => {
   const readFailed = signal(false);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const locations = signal<readonly StockLocationRow[]>([site, rack]);
+  const options = signal<StockOptions | null>(null);
   const facade = {
     locations: locations.asReadonly(),
-    options: signal<StockOptions | null>(null).asReadonly(),
+    options: options.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
     readFailed: readFailed.asReadonly(),
@@ -162,6 +163,7 @@ describe('StockCountPage', () => {
     error.set(null);
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
     locations.set([site, rack]);
+    options.set({ sharedLocationCode: 'in_hand' } as StockOptions);
     readFailed.set(false);
     refusals.set([]);
     granted.clear();
@@ -263,6 +265,26 @@ describe('StockCountPage', () => {
     } finally {
       locations.set([site, rack]);
     }
+  });
+
+  it('counts at no guessed place while the places or the company’s choice are not read, and says so', async () => {
+    locations.set([
+      site,
+      rack,
+      { ...rack, id: 'l9', establishmentId: 'e2', parentId: null, name: 'Rayonnage de Sousse' },
+    ]);
+    options.set(null);
+    await settle();
+
+    const unread = { kind: 'refused', key: 'count_sheet.places_unread' };
+    expect(await scanned('R1')).toEqual(unread);
+    expect(q('stock-count-location')?.textContent).not.toContain('R1');
+
+    locations.set([]);
+    expect(await scanned(`https://twes.example/stock/locations/${rack.id}`)).toEqual(unread);
+    expect(scans.named).not.toHaveBeenCalled();
+    // No product has this code: it may be a place's.
+    expect(await scanned('R1')).toEqual(unread);
   });
 
   it('says on each line what recording it would change, and warns of a place the article is not kept at', async () => {

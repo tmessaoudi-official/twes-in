@@ -106,25 +106,31 @@ const LOCATION_ADDRESS =
 
 /**
  * The location a scan names, or that its code names one in several establishments and none of them is in hand, or that
- * its label is of a place the company does not have: deleted since, or another company's.
+ * its label is of a place the company does not have: deleted since, or another company's; or that what decides it, the
+ * places or the company's choice for a shared code, is not read.
  */
 export type ScannedLocation =
   | { readonly kind: 'found'; readonly id: string }
   | { readonly kind: 'ambiguous' }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'unread' };
+
+/** What a scan answers while the places, or the company's choice for a code several share, are not read. */
+export const PLACES_UNREAD = { kind: 'refused', key: 'count_sheet.places_unread' } as const;
 
 /**
  * The location a scan names: the address its label carries, or its code as the store numbers it, exactly as written.
  * A code is used once per establishment, so one used in several is the one in the establishment of the place `near`,
  * the place already in hand; none there, or where the company asks for the label whenever a code is shared
- * (`shared` « label »), it is ambiguous, and only the label says which. A label of a place the company does not have is
- * unknown, once its places are read. Null for anything else, such as a product's code.
+ * (`shared` « label »), it is ambiguous, and only the label says which; while that choice is not read (null), no place
+ * is guessed. A label of a place the company does not have is unknown, once its places are read: every company has one,
+ * so none held is none read. Null for anything else, such as a product's code.
  */
 export function locationScanned(
   code: string,
   locations: readonly StockLocationRow[],
   near: string | null,
-  shared: SharedLocationCode,
+  shared: SharedLocationCode | null,
 ): ScannedLocation | null {
   const address = LOCATION_ADDRESS.exec(typedText(code));
   if (address) {
@@ -132,10 +138,11 @@ export function locationScanned(
       (location) => location.id.toLowerCase() === address[1].toLowerCase(),
     );
     if (found) return { kind: 'found', id: found.id };
-    return locations.length === 0 ? null : { kind: 'unknown' };
+    return { kind: locations.length === 0 ? 'unread' : 'unknown' };
   }
   const named = locations.filter((location) => location.code === typedText(code));
   if (named.length <= 1) return named[0] ? { kind: 'found', id: named[0].id } : null;
+  if (shared === null) return { kind: 'unread' };
   if (shared === 'label') return { kind: 'ambiguous' };
   const establishment = locations.find((location) => location.id === near)?.establishmentId;
   const here = named.find((location) => location.establishmentId === establishment);

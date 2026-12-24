@@ -99,8 +99,8 @@ describe('the count sheet', () => {
     // A label of a place this company does not have is still a place's, never a product's code to look up.
     const gone = 'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f';
     expect(locationScanned(gone, locations, null, 'in_hand')).toEqual({ kind: 'unknown' });
-    // The places not read yet say nothing of it.
-    expect(locationScanned(gone, [], null, 'in_hand')).toBeNull();
+    // The places not read yet say so: the label is a place's all the same, never a product's code.
+    expect(locationScanned(gone, [], null, 'in_hand')).toEqual({ kind: 'unread' });
   });
 
   // Two pieces on one line had one number for both, so recording said a serial number is one piece, or lost one.
@@ -159,6 +159,18 @@ describe('the count sheet', () => {
     // A code used once is still that place, and the label always names one.
     expect(locationScanned('C', locations, 'l5', 'label')).toEqual({ kind: 'found', id: 'l7' });
     expect(locationScanned('B', locations, null, 'label')).toEqual({ kind: 'found', id: 'l5' });
+  });
+
+  it('guesses no place for a shared code while the company’s choice is not read', () => {
+    const locations = [
+      { ...location('l9', 'R1'), establishmentId: 'e2' },
+      location('l1', 'R1'),
+      location('l5', 'B'),
+    ];
+
+    expect(locationScanned('R1', locations, 'l5', null)).toEqual({ kind: 'unread' });
+    // A code used once needs no choice.
+    expect(locationScanned('B', locations, null, null)).toEqual({ kind: 'found', id: 'l5' });
   });
 
   it('records a line once it has a whole count, and a tracked product only with its lot', () => {

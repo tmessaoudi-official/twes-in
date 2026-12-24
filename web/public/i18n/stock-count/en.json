@@ -16,6 +16,7 @@
     "place_gone": "This location no longer exists: it was deleted. Choose the location to count, or scan its label.",
     "place_first": "Choose the location to count first, or scan its label: nothing was added.",
     "place_unknown": "This label is of no location of the company: deleted since, or another company’s. Nothing changed.",
+    "places_unread": "The locations or their setting are not read yet. Nothing changed: scan again in a moment.",
     "repeated": "The same lot or serial number is counted on two lines at the same location: keep one of them, with the total.",
     "not_confirmed": "Recording this line was not confirmed: record the count again."
   },

@@ -235,6 +235,23 @@ describe('DeliveryNoteBulk', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/invoices', 'i1']);
   });
 
+  it('writes a draft’s total as the API gave it while the currency’s decimals are not read', async () => {
+    check = checkOf(row('a'));
+    drafts = [{ id: 'd1', total: '12.50', lineCount: 2, customerReference: null }];
+    const fixture = create(['a']);
+    fixture.componentRef.setInput('scale', null);
+    const text = '{{lines}} · {{total}}';
+    TestBed.inject(TranslateService).setTranslation(
+      'fr',
+      { documents: { add_to: { draft: text, draft_of: text } } },
+      true,
+    );
+
+    await invoice(fixture);
+
+    expect(body('add-to-draft-d1')?.textContent).toMatch(/12,50(?!0)/);
+  });
+
   it('invoices nothing when the person leaves the question of where the notes go', async () => {
     check = checkOf(row('a'));
     drafts = [{ id: 'd1', total: '12.000', lineCount: 2, customerReference: null }];

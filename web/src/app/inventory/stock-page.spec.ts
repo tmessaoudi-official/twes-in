@@ -161,12 +161,13 @@ const products: StockProductOption[] = [
 const levelsSignal = signal<readonly StockLevelRow[]>([shortage]);
 const levelsTotal = signal(1);
 const locationsSignal = signal<readonly StockLocationRow[]>([site, rack]);
+const optionsSignal = signal<StockOptions | null>(options);
 
 describe('StockPage', () => {
   const error = signal<InventoryError | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const facade = {
-    options: signal<StockOptions | null>(options).asReadonly(),
+    options: optionsSignal.asReadonly(),
     levels: levelsSignal.asReadonly(),
     locations: locationsSignal.asReadonly(),
     busy: signal(false).asReadonly(),
@@ -917,6 +918,26 @@ describe('StockPage', () => {
     });
   });
 
+  it('opens a movement asked before the places are read once they are, and stays closed where they cannot be', async () => {
+    locationsSignal.set([]);
+    try {
+      q('stock-receive')!.click();
+      await settle();
+      expect(q('stock-movement-form')).toBeNull();
+      expect(q('stock-receive')).not.toBeNull();
+
+      facade.loadStockContext.mockImplementation(() => {
+        locationsSignal.set([site, rack]);
+        return Promise.resolve(undefined);
+      });
+      q('stock-receive')!.click();
+      await settle();
+      expect(q('stock-movement-form')).not.toBeNull();
+    } finally {
+      locationsSignal.set([site, rack]);
+    }
+  });
+
   describe('a scan on the screen', () => {
     /** A GS1 label of the glue: a pack of twelve, its lot and the day it is used by (docs/SPEC.md § 7, slice 7). */
     const glue = {
@@ -1161,6 +1182,22 @@ describe('StockPage', () => {
         });
         expect(values()['locationId']).toBe(third.id);
       } finally {
+        locationsSignal.set([site, rack]);
+      }
+    });
+
+    it('fills no place from a shared code while the company’s choice is not read, and says so', async () => {
+      const elsewhere = { ...rack, id: 'l9', establishmentId: 'e2', parentId: null };
+      locationsSignal.set([elsewhere, site, rack]);
+      try {
+        q('stock-move')!.click();
+        await settle();
+        optionsSignal.set(null);
+
+        expect(await scanned('R1')).toEqual({ kind: 'refused', key: 'count_sheet.places_unread' });
+        expect(values()['toLocationId']).not.toBe('l2');
+      } finally {
+        optionsSignal.set(options);
         locationsSignal.set([site, rack]);
       }
     });
