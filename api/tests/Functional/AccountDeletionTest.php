@@ -336,6 +336,24 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertSame(1, $this->finalize());
     }
 
+    /**
+     * The release before, started again on this schema by an update taken back, writes the request alone: the moment promised
+     * for one it took back is not the next one's.
+     */
+    public function testARequestTheReleaseBeforeWroteDoesNotKeepTheMomentOfTheOneItTookBack(): void
+    {
+        $this->askToGo();
+        foreach ([null, self::apiNow('+5 days')] as $asked) {
+            $this->em()->getConnection()->executeStatement('UPDATE "user" SET deletion_requested_at = ? WHERE id = ?', [$asked, $this->leaving->getId()->toRfc4122()]);
+        }
+
+        $this->moveClock('+8 days');
+        self::assertSame(0, $this->finalize(), 'asked again five days later, it has its own days');
+
+        $this->moveClock('+12 days +5 minutes');
+        self::assertSame(1, $this->finalize());
+    }
+
     public function testAnAccountThatHasBecomeACompanysOnlyOwnerMeanwhileIsKept(): void
     {
         $this->askToGo();

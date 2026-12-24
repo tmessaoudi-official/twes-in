@@ -303,6 +303,24 @@ final class RecurringInvoicesTest extends ApiTestCase
         self::assertNull($resumed['stoppedBy'] ?? null, 'taken up again, it is stopped by nothing');
     }
 
+    /** The release before, started again on this schema, takes it up and pauses it without the cause: a person's pause names none. */
+    public function testAPauseTheReleaseBeforeWroteNamesNoCauseItTookUpAgain(): void
+    {
+        $recurring = $this->recurring($this->drafted('100'), self::WEEK, $this->day(0));
+        $database = $this->em()->getConnection();
+        $database->executeStatement("UPDATE recurring_invoice SET paused = true, stopped_by = 'gone' WHERE id = ?", [$recurring]);
+        $database->executeStatement('UPDATE recurring_invoice SET next_index = next_index WHERE id = ?', [$recurring]);
+        $this->getJson($this->path().'/recurring-invoices/'.$recurring);
+        self::assertSame([true, 'gone'], [$this->json()['paused'], $this->json()['stoppedBy']], 'still stopped, it still says why');
+
+        $database = $this->em()->getConnection();
+        $database->executeStatement('UPDATE recurring_invoice SET paused = false WHERE id = ?', [$recurring]);
+        $database->executeStatement('UPDATE recurring_invoice SET paused = true WHERE id = ?', [$recurring]);
+
+        $this->getJson($this->path().'/recurring-invoices/'.$recurring);
+        self::assertSame([true, null], [$this->json()['paused'], $this->json()['stoppedBy'] ?? null]);
+    }
+
     /** Put back from « Récemment supprimés » after the draft it copied was deleted in turn, it has nothing to copy. */
     public function testOneWhoseModelIsGonePausesAndSaysSoOnce(): void
     {

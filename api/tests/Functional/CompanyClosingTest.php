@@ -407,6 +407,23 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /** The release before, started again on this schema, moves the closing alone: the next one has its own days. */
+    public function testAClosingTheReleaseBeforeWroteDoesNotKeepTheDaysOfTheOneItTookBack(): void
+    {
+        $this->closeDown();
+        $promised = new \DateTimeImmutable($this->stringAt($this->json(), 'reopenUntil'));
+        foreach ([null, self::apiNow('+5 days')] as $closedAt) {
+            $this->em()->getConnection()->executeStatement('UPDATE company SET closed_down_at = ? WHERE id = ?', [$closedAt, $this->company->getId()->toRfc4122()]);
+        }
+
+        $this->client->request('GET', '/api/auth/me');
+
+        $closing = $this->sessionCompany()['closing'];
+        self::assertIsArray($closing);
+        self::assertIsString($closing['reopenUntil']);
+        self::assertEquals($promised->modify('+5 days'), new \DateTimeImmutable($closing['reopenUntil']));
+    }
+
     /**
      * The platform may keep a closed company longer than its country's law, never shorter; a company closed before keeps
      * the day it was given.

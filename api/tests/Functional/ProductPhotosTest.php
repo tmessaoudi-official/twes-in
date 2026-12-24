@@ -261,6 +261,23 @@ final class ProductPhotosTest extends ApiTestCase
         self::assertSame([$first => true, $second => false], $this->mainByPhoto(), 'back where it was, main again');
     }
 
+    /** The release before, started again on this schema, writes the removal alone: the next one has its own window. */
+    public function testAPhotoTheReleaseBeforeTookOffAgainDoesNotKeepTheTimeOfItsFirstRemoval(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'product.write']);
+        $product = $this->aProduct();
+        $photo = $this->added($product, self::jpeg(40, 40));
+        $this->sendJson('DELETE', $this->photos($product)."/$photo");
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        foreach ([null, self::apiNow('+20 hours')] as $removedAt) {
+            $this->em()->getConnection()->executeStatement('UPDATE product_photo SET removed_at = ? WHERE id = ?', [$removedAt, $photo]);
+        }
+
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
+
+        self::assertSame([self::heldNow()->modify('+44 hours')->getTimestamp()], array_map(fn (array $row): int => new \DateTimeImmutable($this->stringAt($row, 'effectiveAt'))->getTimestamp(), $this->jsonList()));
+    }
+
     public function testAProductHoldsAtMostSixPhotosAndARemovedOneLeavesItsPlace(): void
     {
         $this->signedIn(['product.read', 'product.write']);

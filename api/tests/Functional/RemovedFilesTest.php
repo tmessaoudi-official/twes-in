@@ -115,6 +115,21 @@ final class RemovedFilesTest extends ApiTestCase
         self::assertCount(0, $this->pendingAfter('+25 hours'));
     }
 
+    /** The release before, started again on this schema, writes the removal alone: the next one has its own window. */
+    public function testAFileTheReleaseBeforeTookOffAgainDoesNotKeepTheTimeOfItsFirstRemoval(): void
+    {
+        $this->signedIn('buyer@twes.local', ['expense.read', 'expense.write']);
+        [$expenseId, $receiptId] = $this->expenseWithReceipt();
+        $this->sendJson('DELETE', $this->expensePath($expenseId).'/attachments/'.$receiptId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        foreach ([null, self::apiNow('+20 hours')] as $removedAt) {
+            $this->em()->getConnection()->executeStatement('UPDATE attachment SET removed_at = ? WHERE id = ?', [$removedAt, $receiptId]);
+        }
+
+        self::assertCount(1, $this->pendingAfter('+40 hours'));
+        self::assertCount(0, $this->pendingAfter('+45 hours'));
+    }
+
     public function testTheBinShowsAFileOnlyToWhoeverMayPutItBack(): void
     {
         $this->signedIn('buyer@twes.local', ['expense.read', 'expense.write']);

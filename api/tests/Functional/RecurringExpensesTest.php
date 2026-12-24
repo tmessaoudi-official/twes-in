@@ -316,6 +316,24 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertSame(['gone'], $this->causesTold());
     }
 
+    /** The release before, started again on this schema, takes it up and pauses it without the cause: a person's pause names none. */
+    public function testAPauseTheReleaseBeforeWroteNamesNoCauseItTookUpAgain(): void
+    {
+        $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
+        $database = $this->em()->getConnection();
+        $database->executeStatement("UPDATE recurring_expense SET paused = true, stopped_by = 'gone' WHERE id = ?", [$recurring]);
+        $database->executeStatement('UPDATE recurring_expense SET next_index = next_index WHERE id = ?', [$recurring]);
+        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+        self::assertSame([true, 'gone'], [$this->json()['paused'], $this->json()['stoppedBy']], 'still stopped, it still says why');
+
+        $database = $this->em()->getConnection();
+        $database->executeStatement('UPDATE recurring_expense SET paused = false WHERE id = ?', [$recurring]);
+        $database->executeStatement('UPDATE recurring_expense SET paused = true WHERE id = ?', [$recurring]);
+
+        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+        self::assertSame([true, null], [$this->json()['paused'], $this->json()['stoppedBy'] ?? null]);
+    }
+
     /** What to put right is named: the part of the model a new expense may no longer say. */
     public function testOneStoppedNamesThePartOfItsModelThatIsRefusedUntilItIsTakenUpAgain(): void
     {
