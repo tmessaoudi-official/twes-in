@@ -5129,6 +5129,12 @@ describe('StockMapPage', () => {
 
     expect(q('place-movement')).not.toBeNull();
     expect(chosenCodes()).toEqual(['R1']);
+
+    // Recorded or given up, it holds the place no more: nothing drawn is chosen, so nothing is.
+    fixture.debugElement.query(By.directive(PlaceMovement)).componentInstance.closed.emit();
+    await settle();
+    expect(q('place-movement')).toBeNull();
+    expect(chosenCodes()).toEqual([]);
   });
 
   // ——— a nearer view follows what it is asked to show ———

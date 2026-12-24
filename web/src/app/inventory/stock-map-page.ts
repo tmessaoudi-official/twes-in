@@ -1682,6 +1682,12 @@ export class StockMapPage implements OnInit {
     if (this.arranging()) untracked(() => this.endMovement());
   });
 
+  /** A movement closed no longer holds its place: one whose layer was hidden meanwhile is let go, as hiding it does. */
+  private readonly hiddenPlaceLeft = effect(() => {
+    if (this.movement() === null)
+      untracked(() => this.hidden().forEach((layer) => this.letGoOfLayer(layer)));
+  });
+
   protected startMovement(asked: MovementAsked): void {
     this.destination.set(null);
     this.movement.set(asked);
