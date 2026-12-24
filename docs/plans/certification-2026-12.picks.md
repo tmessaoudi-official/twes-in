@@ -420,3 +420,18 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-24] ASSUMED (review): web-goods-1: other goods, or another lot of the same goods, scanned into a shared count or receipt keep the places and empty the quantities; a hand pick keeps them. Rule: one canon per family, as the single-place form has a scan replace the quantity and a pick keep it.
 - [2026-12-24] ASSUMED (review): web-goods-2: a location label scanned into a shared movement adds its place and never changes an existing row. Rule: SPEC § 7, 2026-10-06 12:49, a scanned label fills the place on an open movement.
 - [2026-12-24] ASSUMED (review): rights-2: the person is still sent to sign in, with words saying another change came first. Rule: a new password ends every session, and every outcome is said.
+
+## Second pass: rA-api
+
+- [2026-12-24] ASSUMED (review): money-1: Invoice completes() stays on its money basis, since changing it would change when the stamp is given back, a fiscal matter (never invent a fiscal rule).
+- [2026-12-24] ASSUMED (review): money-2: a quote's earlier invoice is the one it names, or, when that is a draft given up whose lines say nothing or that was erased, the last invoice issued from the quote (§ 7 2026-12-23 22:37 (1): goods already out move no stock).
+- [2026-12-24] ASSUMED (review): goods-1: an undo moves no price and opens no review; a restore offers the margin for review and moves no price (an undo puts back what was, never a value typed since).
+- [2026-12-24] ASSUMED (review): goods-2: a receipt line in another unit than its product's moves nothing and is said, rather than refusing the receipt (§ 7 2026-09-15, no unit converts into another; StockIntake already lets an order record goods whose stock is not kept).
+- [2026-12-24] ASSUMED (review): goods-2: whoever receives is told in the answer; the other stock keepers get no notice, which would need a new notification kind and its texts (no new feature).
+- [2026-12-24] ASSUMED (review): rights-1: reading counts as using a company, but the bell, the live connection's renewal and /api/auth/me do not, since an open page asks them by itself (§ 7 2026-10-28 23:40, 30 minutes idle).
+
+## Second pass: rA-ops
+
+- [2026-12-24] ASSUMED (review): The mark is written by the printed restore block, not by `hold on`: hold serves other restores too, and the block is the only place that knows which release is left (rule: fix the origin).
+- [2026-12-24] ASSUMED (review): charter-names.sh extended to the rules files and CLAUDE.md (rule: CLAUDE.md § Process, a gate is added where the class can be found mechanically).
+- [2026-12-24] ASSUMED (review): SPEC § 4 now says the entities' mapping wins over the table and lists the remaining tables by family, not column by column (rule: SPEC line 5, amend in place).
