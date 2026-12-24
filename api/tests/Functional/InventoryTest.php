@@ -1419,9 +1419,10 @@ final class InventoryTest extends ApiTestCase
 
         $unmoved = $this->replay([$companyId, $noteId]);
 
-        self::assertSame(0, $unmoved->getStatusCode());
+        self::assertSame(1, $unmoved->getStatusCode(), 'a script reads it as not done');
         self::assertStringNotContainsString('already moved', $unmoved->getDisplay());
         self::assertStringContainsString('moved no stock', $unmoved->getDisplay());
+        self::assertStringContainsString('stock module is off', self::unwrapped($unmoved), 'and the person what holds it');
         self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_move_failure'), 'its failure stands');
 
         $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
@@ -1664,6 +1665,54 @@ final class InventoryTest extends ApiTestCase
             self::assertSame(1, $this->replayInvoice($company, $document)->getStatusCode(), $company.' '.$document);
         }
         self::assertSame(['8.000'], array_column($this->levels(), 'quantity'));
+    }
+
+    /** An invoice whose move cannot run, and a credit note whose return breaks again, are not done: the command says so to a script too. */
+    public function testTheInvoiceCommandFailsWhenNothingMoved(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $companyId = $this->company->getId()->toRfc4122();
+        $customerId = $this->customer();
+        $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3']]);
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        $credit = $this->stringAt($this->json(), 'id');
+        $lines = fn (bool $returned): array => ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '1', 'returned' => $returned]]];
+        $this->sendJson('PUT', $this->path('invoices', $credit), $lines(true));
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        // The return ran before the sale it takes back: it brings nothing until the sale has moved.
+        $this->em()->getConnection()->executeStatement("DELETE FROM stock_movement WHERE source_type IN ('invoice', 'credit_note')");
+        $this->failedMove($credit, 'credit_note');
+        $unmoved = $this->replayInvoice($companyId, $credit);
+        self::assertSame(1, $unmoved->getStatusCode(), $unmoved->getDisplay());
+        self::assertStringNotContainsString('nothing to do', self::unwrapped($unmoved));
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_move_failure'), 'its failure stands');
+
+        $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
+        $this->em()->flush();
+        $off = $this->replayInvoice($companyId, $invoice);
+        self::assertSame(1, $off->getStatusCode(), $off->getDisplay());
+        self::assertStringContainsString('stock module is off', self::unwrapped($off));
+    }
+
+    /** A credit note whose lines stay out of stock, as a price put right, has no move to make again. */
+    public function testACreditNoteReturningNothingHasNothingToMoveAgain(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $invoice = $this->issuedInvoice($this->customer(), [['productId' => $this->laptopId, 'quantity' => '3']]);
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Geste commercial']);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $replayed = $this->replayInvoice($this->company->getId()->toRfc4122(), $credit);
+
+        self::assertSame(0, $replayed->getStatusCode());
+        self::assertStringNotContainsString('already moved', self::unwrapped($replayed));
+        self::assertStringContainsString('brings nothing back to stock: nothing to do', self::unwrapped($replayed));
     }
 
     public function testAProductWhoseStockWasMovedKeepsItsUnitEvenWithInventoryOff(): void
@@ -1961,6 +2010,12 @@ final class InventoryTest extends ApiTestCase
         $tester->execute(['company' => $arguments[0], 'delivery-note' => $arguments[1]]);
 
         return $tester;
+    }
+
+    /** What a command said, the console's own line breaks taken out. */
+    private static function unwrapped(CommandTester $tester): string
+    {
+        return (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
     }
 
     private function replayInvoice(string $companyId, string $invoiceId): CommandTester

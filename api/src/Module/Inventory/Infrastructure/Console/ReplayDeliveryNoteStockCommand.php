@@ -16,6 +16,7 @@ use App\Module\Inventory\Application\Replay\SettleStockMoveFailures;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
+use App\ModuleRegistry\Application\ModuleStates;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -27,7 +28,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Moves the stock of one delivery note again, after the notification that its move failed (docs/SPEC.md § 7,
  * 2026-09-16). A person names the note: replaying every note without movements would also move stock for notes
- * validated while the company kept none. Safe to run twice: a note whose stock already moved moves nothing more.
+ * validated while the company kept none. Safe to run twice: a note whose stock already moved moves nothing more. A
+ * note that still moved nothing is a failure, to the person reading and to a script alike.
  */
 #[AsCommand(name: 'app:stock:replay-delivery-note', description: 'Move the stock of one validated or cancelled delivery note again, when its move failed.')]
 final class ReplayDeliveryNoteStockCommand extends Command
@@ -38,6 +40,7 @@ final class ReplayDeliveryNoteStockCommand extends Command
         private readonly SettleStockMoveFailures $failures,
         private readonly MoveStockForDeliveryNotes $move,
         private readonly MoveStockOnInvoices $invoices,
+        private readonly ModuleStates $modules,
     ) {
         parent::__construct();
     }
@@ -94,9 +97,11 @@ final class ReplayDeliveryNoteStockCommand extends Command
         $number = $note->getNumber() ?? $note->getId()->toRfc4122();
         // « Already moved » is read as the goods being out: said only of a note that has a movement.
         if (0 === $moved && DeliveryNoteStatus::Cancelled !== $note->getStatus()) {
-            $io->warning(\sprintf('%s moved no stock: its lines keep none, or the move failed again (see above, the log and the stock keepers\' notifications).', $number));
+            $io->error($this->modules->isEnabled($company, MoveStockForDeliveryNotes::MODULE)
+                ? \sprintf('%s moved no stock: its lines keep none, or the move failed again (see above, the log and the stock keepers\' notifications).', $number)
+                : \sprintf('%s moved no stock: the company\'s stock module is off, and no stock is kept while it is.', $number));
 
-            return Command::SUCCESS;
+            return Command::FAILURE;
         }
         $io->success(match (true) {
             0 !== $moved => \sprintf('%s: %d movement%s written.', $number, $moved, 1 === $moved ? '' : 's'),
