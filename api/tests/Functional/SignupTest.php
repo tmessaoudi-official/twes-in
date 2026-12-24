@@ -323,11 +323,11 @@ final class SignupTest extends ApiTestCase
 
         $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['countryCode' => 'ZZ']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'countryCode', 'reason' => 'invalid_value', 'params' => []]], $this->refusals(), 'a country no fiscal preset serves');
+        self::assertSame([['propertyPath' => 'countryCode', 'reason' => 'unknown_choice', 'params' => []]], $this->refusals(), 'a country no fiscal preset serves');
 
         $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['timezone' => 'Mars/Olympus']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'timezone', 'reason' => 'invalid_value', 'params' => []]], $this->refusals(), 'a zone that does not exist');
+        self::assertSame([['propertyPath' => 'timezone', 'reason' => 'unknown_choice', 'params' => []]], $this->refusals(), 'a zone that does not exist');
     }
 
     public function testClosingSignupClosesTheLinksAlreadySent(): void

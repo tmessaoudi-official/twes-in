@@ -106,7 +106,7 @@ final class StockReceiptResource
     public ?string $receivedOn = null;
 
     #[ApiProperty(readable: false, schema: ['type' => ['string', 'null'], 'enum' => ['average', 'last', null]])]
-    #[Assert\Choice(choices: ['average', 'last'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: ['average', 'last'], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public ?string $applyCost = null;
 

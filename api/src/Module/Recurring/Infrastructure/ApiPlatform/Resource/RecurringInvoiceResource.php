@@ -96,7 +96,7 @@ final class RecurringInvoiceResource implements ScheduleRequest
 
     /** One of day, week, month, year. */
     #[Assert\NotBlank(groups: [self::CREATE, self::REVISE], payload: ['reason' => 'value_required'])]
-    #[Assert\Choice(callback: [RequestedSchedule::class, 'units'], groups: [self::CREATE, self::REVISE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(callback: [RequestedSchedule::class, 'units'], groups: [self::CREATE, self::REVISE])]
     #[Groups([self::READ, self::CREATE, self::REVISE])]
     public string $unit = '';
 
@@ -105,7 +105,7 @@ final class RecurringInvoiceResource implements ScheduleRequest
     public int $every = 1;
 
     /** A month's or a year's day: date, last_day, weekday or last_weekday; null for a day or a week. */
-    #[Assert\Choice(callback: [RequestedSchedule::class, 'anchors'], groups: [self::CREATE, self::REVISE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(callback: [RequestedSchedule::class, 'anchors'], groups: [self::CREATE, self::REVISE])]
     #[Groups([self::READ, self::CREATE, self::REVISE])]
     public ?string $anchor = null;
 

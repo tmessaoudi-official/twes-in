@@ -76,7 +76,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
             throw new SubscriptionNotManaged('This company has no subscription to pay for.');
         }
         if (!$this->scales->knows($payment->currency)) {
-            throw new InvalidPayment('currency', 'An ISO 4217 code.', 'invalid_value');
+            throw new InvalidPayment('currency', 'An ISO 4217 code.', 'unknown_currency');
         }
         if (null !== $this->declarations->openOfCompany($company->getId())) {
             throw new PaymentAlreadyDeclared('A payment is already waiting for a decision.');

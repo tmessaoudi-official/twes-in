@@ -389,6 +389,9 @@ final class ExpensesTest extends ApiTestCase
         self::assertIsString($vatName);
         $stampName = $this->em()->getConnection()->fetchOne('SELECT name FROM tax_component WHERE id = ?', [$stamp]);
         self::assertIsString($stampName);
+        $withheld = $this->taxId('RS1');
+        $withheldName = $this->em()->getConnection()->fetchOne('SELECT name FROM tax_component WHERE id = ?', [$withheld]);
+        self::assertIsString($withheldName);
         $absent = '01920000-0000-7000-8000-000000000000';
 
         foreach ([
@@ -408,6 +411,9 @@ final class ExpensesTest extends ApiTestCase
             'documentTaxComponentIds' => [['documentTaxComponentIds' => [$absent]], 'unknown_tax', []],
             'documentTaxComponentIds ' => [['documentTaxComponentIds' => [$vat]], 'tax_on_line', ['tax' => $vatName]],
             'documentTaxComponentIds  ' => [['documentTaxComponentIds' => [$stamp, $stamp]], 'tax_twice', ['tax' => $stampName]],
+            // A withholding is neither a line's nor the bill's: told to move it to the other, a person would be refused there too.
+            'documentTaxComponentIds   ' => [['documentTaxComponentIds' => [$withheld]], 'withheld_when_paid', ['tax' => $withheldName]],
+            'lines[0].taxComponentIds   ' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$withheld]]]], 'withheld_when_paid', ['tax' => $withheldName]],
             'printedTaxes' => [['printedTaxes' => [['code' => 'TVA19', 'amount' => '19.100']]], 'printed_tax_off', ['code' => 'TVA19', 'tolerance' => '0.001']],
             // A rate on two lines may print one unit of the last decimal off per line: the text says the bound checked.
             'printedTaxes ' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$vat]], ['amountNet' => '50', 'taxComponentIds' => [$vat]]], 'printedTaxes' => [['code' => 'TVA19', 'amount' => '29.000']]], 'printed_tax_off', ['code' => 'TVA19', 'tolerance' => '0.002']],

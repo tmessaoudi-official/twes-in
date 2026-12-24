@@ -35,7 +35,7 @@ final readonly class DeclaredPayment
             throw new InvalidPayment('amount', 'A decimal amount above zero, with at most three decimals.', 'invalid_amount', ['decimals' => 3]);
         }
         if (1 !== preg_match(self::CURRENCY, $currency)) {
-            throw new InvalidPayment('currency', 'An ISO 4217 code.', 'invalid_value');
+            throw new InvalidPayment('currency', 'An ISO 4217 code.', 'unknown_currency');
         }
         if (null !== $reference && mb_strlen($reference) > self::REFERENCE_MAX) {
             throw new InvalidPayment('reference', \sprintf('At most %d characters.', self::REFERENCE_MAX), 'invalid_text', ['max' => self::REFERENCE_MAX]);

@@ -32,7 +32,7 @@ final readonly class ClosePeriodProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
         $day = WrittenDay::parsed((string) $data->closedThrough, zone: new \DateTimeZone('UTC'));
         if (null === $day) {
-            throw DomainRule::refused('closedThrough', 'A day written YYYY-MM-DD.', 'invalid_value');
+            throw DomainRule::refused('closedThrough', 'A day written YYYY-MM-DD.', 'not_a_date');
         }
 
         try {

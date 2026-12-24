@@ -46,7 +46,7 @@ final class ProductPriceReviewResource
 
     #[ApiProperty(schema: ['type' => 'string', 'enum' => ['adjust', 'keep', 'restore']])]
     #[Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required'])]
-    #[Assert\Choice(choices: ['adjust', 'keep', 'restore'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: ['adjust', 'keep', 'restore'], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public string $decision = '';
 

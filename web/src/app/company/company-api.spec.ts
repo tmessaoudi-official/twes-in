@@ -178,7 +178,7 @@ describe('CompanyApi, the members', () => {
   afterEach(() => http.verify());
 
   it.each([
-    ['role', 'invalid_value', 'unknown_role'],
+    ['role', 'unknown_choice', 'unknown_role'],
     ['email', 'invalid_email', 'invalid_email'],
     ['email', 'too_long', 'invalid_email'],
     ['somewhere', 'invalid_value', 'invalid'],

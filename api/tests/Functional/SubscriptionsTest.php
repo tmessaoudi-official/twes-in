@@ -288,7 +288,7 @@ final class SubscriptionsTest extends ApiTestCase
         // Shaped as a code and known to nobody: every payment declared in it would fail.
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'price' => '600.000', 'currency' => 'ZZZ']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame(['invalid_value', []], $this->refusalOf('currency'));
+        self::assertSame(['unknown_currency', []], $this->refusalOf('currency'));
 
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'periodUnit' => 'week']));
         self::assertSame(['unknown_choice', []], $this->refusalOf('periodUnit'));

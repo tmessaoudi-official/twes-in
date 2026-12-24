@@ -107,7 +107,7 @@ final class StockMovementResource
 
     /** What a person records: goods received, a count of what is there, a move to another location, or a loss. */
     #[ApiProperty(schema: ['type' => 'string', 'enum' => [self::RECEIVE, self::COUNT, self::MOVE, self::LOSS]])]
-    #[Assert\Choice(choices: [self::RECEIVE, self::COUNT, self::MOVE, self::LOSS], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: [self::RECEIVE, self::COUNT, self::MOVE, self::LOSS], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public string $operation = '';
 
@@ -147,7 +147,7 @@ final class StockMovementResource
 
     /** Why the goods were written off, for a loss alone; read back on that movement and null on every other. */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'enum' => [...self::REASONS, null]])]
-    #[Assert\Choice(choices: self::REASONS, groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: self::REASONS, groups: [self::WRITE])]
     #[Assert\When(expression: 'this.operation === "'.self::LOSS.'"', constraints: [new Assert\NotBlank(payload: ['reason' => 'value_required'])], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $reason = null;
@@ -192,7 +192,7 @@ final class StockMovementResource
      * who cannot read costs. Written only.
      */
     #[ApiProperty(readable: false, schema: ['type' => ['string', 'null'], 'enum' => ['average', 'last', null]])]
-    #[Assert\Choice(choices: ['average', 'last'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: ['average', 'last'], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public ?string $applyCost = null;
 

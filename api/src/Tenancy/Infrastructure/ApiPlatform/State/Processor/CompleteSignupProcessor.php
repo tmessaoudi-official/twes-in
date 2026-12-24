@@ -58,7 +58,7 @@ final readonly class CompleteSignupProcessor implements ProcessorInterface
         } catch (SignupNotUsable $unusable) {
             throw new NotFoundHttpException('That signup link cannot be used.', $unusable);
         } catch (InvalidSignup $refused) {
-            throw DomainRule::refused($refused->field, $refused->getMessage(), 'invalid_value', [], $refused);
+            throw DomainRule::refused($refused->field, $refused->getMessage(), 'unknown_choice', [], $refused);
         } catch (PasswordBreached $breached) {
             throw DomainRule::refused('password', $breached->getMessage(), 'breached', [], $breached);
         } catch (NewPasswordRefused $length) {

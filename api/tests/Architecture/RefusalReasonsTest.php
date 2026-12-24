@@ -19,13 +19,19 @@ use App\Settings\Domain\ValueObject\SettingChain;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Validation\ContactRule;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Composite;
 use Symfony\Component\Validator\Constraints\Count;
+use Symfony\Component\Validator\Constraints\DateTime;
+use Symfony\Component\Validator\Constraints\IsNull;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\Range;
+use Symfony\Component\Validator\Constraints\Timezone;
+use Symfony\Component\Validator\Constraints\Type;
+use Symfony\Component\Validator\Constraints\Uuid;
 use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -132,6 +138,43 @@ final class RefusalReasonsTest extends KernelTestCase
 
         self::assertGreaterThan(600, $read, 'every resource\'s constraints were read');
         self::assertSame([], array_values(array_unique($unworded)));
+    }
+
+    /** The kinds of constraint only a request no screen sends can fail: a shape, an identifier a picker writes, a field that is not this operation's. */
+    private const array ONLY_CRAFTED = [Type::class, Uuid::class, Identifier::class, IsNull::class, Timezone::class, DateTime::class];
+
+    /**
+     * « Valeur refusée. » helps nobody mend a value, so a constraint says it only where no screen lets a person send what
+     * it refuses; a choice, a currency or a country, whose offer may have moved since it was read, says so.
+     */
+    public function testAReasonThatSaysNothingIsLeftToWhatNoScreenSends(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $validator = $container->get(ValidatorInterface::class);
+
+        $saysNothing = [];
+        $read = 0;
+        foreach ($container->get(ResourceNameCollectionFactoryInterface::class)->create() as $class) {
+            $metadata = $validator->getMetadataFor($class);
+            self::assertInstanceOf(ClassMetadata::class, $metadata);
+            foreach ($metadata->getConstrainedProperties() as $property) {
+                foreach ($metadata->getPropertyMetadata($property) as $member) {
+                    foreach (self::flattened($member->getConstraints()) as $constraint) {
+                        if ('invalid_value' !== (\is_array($constraint->payload) ? $constraint->payload['reason'] ?? null : null)) {
+                            continue;
+                        }
+                        ++$read;
+                        if (!\in_array($constraint::class, self::ONLY_CRAFTED, true)) {
+                            $saysNothing[] = \sprintf('%s::$%s %s', $class, $property, new \ReflectionClass($constraint)->getShortName());
+                        }
+                    }
+                }
+            }
+        }
+
+        self::assertGreaterThan(50, $read, 'the constraints saying nothing were read');
+        self::assertSame([], $saysNothing);
     }
 
     /**

@@ -44,7 +44,7 @@ final readonly class CreateCompanyProcessor implements ProcessorInterface
         } catch (CompanyNameTaken $taken) {
             throw DomainRule::conflict('name', $taken->getMessage(), 'company_name_taken', [], $taken);
         } catch (NoFiscalPreset $unsupported) {
-            throw DomainRule::refused('countryCode', $unsupported->getMessage(), 'invalid_value', [], $unsupported);
+            throw DomainRule::refused('countryCode', $unsupported->getMessage(), 'unknown_choice', [], $unsupported);
         }
 
         return CompanyResource::of($company);

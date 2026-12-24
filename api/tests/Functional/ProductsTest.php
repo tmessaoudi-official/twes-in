@@ -211,7 +211,7 @@ final class ProductsTest extends ApiTestCase
             'name' => [['name' => ''], 'value_required', []],
             'description' => [['description' => str_repeat('a', ProductDetails::DESCRIPTION_MAX + 1)], 'invalid_text', ['max' => ProductDetails::DESCRIPTION_MAX]],
             'substitutionGroup' => [['substitutionGroup' => str_repeat('a', ProductDetails::GROUP_MAX + 1)], 'invalid_text', ['max' => ProductDetails::GROUP_MAX]],
-            'kind' => [['kind' => 'robot'], 'invalid_value', []],
+            'kind' => [['kind' => 'robot'], 'unknown_choice', []],
             'tracking' => [['kind' => 'service', 'tracking' => 'lot'], 'service_untracked', []],
             'unitPriceNet' => [['unitPriceNet' => '12,5'], 'invalid_price', []],
             'costPrice' => [['costPrice' => '-3'], 'invalid_price', []],

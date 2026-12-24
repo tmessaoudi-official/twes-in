@@ -274,7 +274,9 @@
       "no_purchase_attestation": "Le régime de ce client ne demande pas d’attestation d’achat : videz ces champs.",
       "renderer_unavailable": "Le document n’a pas pu être produit : le moteur PDF n’a pas répondu. Réessayez dans un instant.",
       "file_unprepared": "Le fichier n’a pas pu être préparé sur le serveur. Réessayez dans un instant.",
-      "invalid_previewed_quantity": "Quantité refusée : un nombre au-dessus de zéro, huit chiffres au plus avant la virgule et trois décimales au plus (exemple : 12)."
+      "invalid_previewed_quantity": "Quantité refusée : un nombre au-dessus de zéro, huit chiffres au plus avant la virgule et trois décimales au plus (exemple : 12).",
+      "unknown_currency": "Devise refusée : le code à trois lettres d’une monnaie, comme TND ou EUR.",
+      "withheld_when_paid": "{{tax}} est une retenue à la source : elle s’indique au paiement de la dépense, pas parmi ses taxes."
     }
   }
 }

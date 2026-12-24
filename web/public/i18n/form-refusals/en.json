@@ -274,7 +274,9 @@
       "no_purchase_attestation": "This customer’s regime asks for no purchase attestation: empty these fields.",
       "renderer_unavailable": "The document could not be produced: the PDF engine did not answer. Try again in a moment.",
       "file_unprepared": "The file could not be prepared on the server. Try again in a moment.",
-      "invalid_previewed_quantity": "Quantity refused: a number above zero, at most eight digits before the point and three decimals after it (example: 12)."
+      "invalid_previewed_quantity": "Quantity refused: a number above zero, at most eight digits before the point and three decimals after it (example: 12).",
+      "unknown_currency": "Currency refused: the three-letter code of a currency, such as TND or EUR.",
+      "withheld_when_paid": "{{tax}} is a withholding tax: enter it when the expense is paid, not among its taxes."
     }
   }
 }

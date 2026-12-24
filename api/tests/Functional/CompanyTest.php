@@ -80,7 +80,7 @@ final class CompanyTest extends ApiTestCase
         $this->postJson('/api/companies', ['name' => 'Acme DE', 'countryCode' => 'DE']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame(['invalid_value', []], $this->refusalOf('countryCode'));
+        self::assertSame(['unknown_choice', []], $this->refusalOf('countryCode'));
     }
 
     /**

@@ -70,7 +70,7 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
     {
         $this->companyOf($companyId);
         if (null !== $terms->currency && !$this->scales->knows($terms->currency)) {
-            throw new InvalidSubscription('currency', 'A currency is an ISO 4217 code.', 'invalid_value');
+            throw new InvalidSubscription('currency', 'A currency is an ISO 4217 code.', 'unknown_currency');
         }
 
         return $this->transactions->run(function () use ($companyId, $terms, $operatorId, $version): Subscription {

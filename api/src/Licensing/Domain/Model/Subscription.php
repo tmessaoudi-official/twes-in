@@ -144,7 +144,7 @@ class Subscription implements CompanyOwned
     public function coverPeriods(int $periods, \DateTimeImmutable $now): void
     {
         if ($periods < 1) {
-            throw new InvalidSubscription('periods', 'A payment covers at least one period.', 'invalid_value');
+            throw new InvalidSubscription('periods', 'A payment covers at least one period.', 'at_least', ['min' => 1]);
         }
         $terms = $this->getTerms();
         $from = max($terms->coveredUntil(), $now);

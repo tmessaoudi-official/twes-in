@@ -92,7 +92,8 @@ final class DefaultRefusalReasons implements LoaderInterface
             $constraint instanceof Choice, $constraint instanceof DocumentLanguage => ['reason' => 'unknown_choice'],
             $constraint instanceof Date => ['reason' => 'not_a_date'],
             $constraint instanceof Country => ['reason' => 'invalid_country'],
-            $constraint instanceof Type, $constraint instanceof Uuid, $constraint instanceof Currency,
+            $constraint instanceof Currency => ['reason' => 'unknown_currency'],
+            $constraint instanceof Type, $constraint instanceof Uuid,
             $constraint instanceof Timezone, $constraint instanceof DateTime => ['reason' => 'invalid_value'],
             default => null,
         };

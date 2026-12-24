@@ -49,7 +49,7 @@ final readonly class InviteMemberProcessor implements ProcessorInterface
         } catch (AlreadyAMember $already) {
             throw DomainRule::conflict('email', $already->getMessage(), 'already_member', [], $already);
         } catch (UnknownRole $refused) {
-            throw DomainRule::refused('role', $refused->getMessage(), 'invalid_value', [], $refused);
+            throw DomainRule::refused('role', $refused->getMessage(), 'unknown_choice', [], $refused);
         } catch (RoleNotManageable $refused) {
             throw new AccessDeniedHttpException($refused->getMessage(), $refused);
         }

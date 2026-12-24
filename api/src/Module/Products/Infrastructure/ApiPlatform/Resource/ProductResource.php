@@ -145,7 +145,7 @@ final class ProductResource
     public ?string $description = null;
 
     #[ApiProperty(schema: ['type' => 'string', 'enum' => ['goods', 'service']])]
-    #[Assert\Choice(choices: ['goods', 'service'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: ['goods', 'service'], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public string $kind = 'goods';
 
@@ -154,7 +154,7 @@ final class ProductResource
      * for a service. Left out of a write, it is kept.
      */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'enum' => ['none', 'lot', 'serial', null]])]
-    #[Assert\Choice(choices: ['none', 'lot', 'serial'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Assert\Choice(choices: ['none', 'lot', 'serial'], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $tracking = null;
 

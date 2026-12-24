@@ -120,9 +120,9 @@ final class SubscriptionStandingTest extends TestCase
         yield 'a price that is no amount' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12,5', 'TND'), 'price', 'invalid_amount', ['decimals' => 3]];
         yield 'a price without its currency' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500'), 'currency', 'value_required', []];
         yield 'a currency without its price' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), null, 'TND'), 'price', 'value_required', []];
-        yield 'a currency that is no code' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', 'dinar'), 'currency', 'invalid_value', []];
+        yield 'a currency that is no code' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', 'dinar'), 'currency', 'unknown_currency', []];
         yield 'a price ending in a new line' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), "12.500\n", 'TND'), 'price', 'invalid_amount', ['decimals' => 3]];
-        yield 'a currency ending in a new line' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', "TND\n"), 'currency', 'invalid_value', []];
+        yield 'a currency ending in a new line' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', "TND\n"), 'currency', 'unknown_currency', []];
     }
 
     /**
@@ -148,7 +148,7 @@ final class SubscriptionStandingTest extends TestCase
             $this->subscription(paidUntil: '2026-09-01T00:00:00+00:00')->coverPeriods(0, $this->now());
             self::fail('No period was covered.');
         } catch (InvalidSubscription $refused) {
-            self::assertSame(['periods', 'invalid_value'], [$refused->field, $refused->reason]);
+            self::assertSame(['periods', 'at_least', ['min' => 1]], [$refused->field, $refused->reason, $refused->params]);
         }
     }
 

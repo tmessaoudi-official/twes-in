@@ -181,7 +181,7 @@ final class PaymentDeclarationResource
     /** @throws InvalidPayment for a method or a day the domain does not know; the amount is the domain's own guard */
     public function payment(): DeclaredPayment
     {
-        $method = PaymentMethod::tryFrom($this->method) ?? throw new InvalidPayment('method', 'Cash, transfer, cheque or other.', 'invalid_value');
+        $method = PaymentMethod::tryFrom($this->method) ?? throw new InvalidPayment('method', 'Cash, transfer, cheque or other.', 'unknown_choice');
         $paidOn = 1 === preg_match(self::DAY, $this->paidOn) ? WrittenDay::parsed($this->paidOn) : null;
         if (null === $paidOn) {
             throw new InvalidPayment('paidOn', 'A day written YYYY-MM-DD.', 'not_a_date');

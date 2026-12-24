@@ -499,7 +499,7 @@ class Expense implements CompanyOwned
                     throw (new InvalidExpense('taxComponentIds', 'A fixed charge is carried by the bill, not by a line.', 'tax_on_document', ['tax' => $tax->getName()]))->within("lines[$at]");
                 }
                 if (TaxKind::PercentageLine !== $tax->getKind()) {
-                    throw (new InvalidExpense('taxComponentIds', 'A line is taxed by rates on the net.', 'tax_on_document', ['tax' => $tax->getName()]))->within("lines[$at]");
+                    throw (new InvalidExpense('taxComponentIds', 'A line is taxed by rates on the net.', 'withheld_when_paid', ['tax' => $tax->getName()]))->within("lines[$at]");
                 }
                 if (isset($taxes[$tax->getCode()])) {
                     throw (new InvalidExpense('taxComponentIds', 'A line carries each rate once.', 'tax_twice', ['tax' => $tax->getName()]))->within("lines[$at]");
@@ -517,6 +517,9 @@ class Expense implements CompanyOwned
         foreach ($amounts->charges as $charge) {
             if (!$this->ownedAndActive($charge, $kept)) {
                 throw new InvalidExpense('documentTaxComponentIds', 'A bill carries active fixed charges of its company.', 'unknown_tax');
+            }
+            if (TaxKind::WithholdingTotal === $charge->getKind()) {
+                throw new InvalidExpense('documentTaxComponentIds', 'A withholding is held back when the bill is paid, never a charge of it.', 'withheld_when_paid', ['tax' => $charge->getName()]);
             }
             if (TaxKind::FixedDocument !== $charge->getKind()) {
                 throw new InvalidExpense('documentTaxComponentIds', 'A rate on the net is carried by the lines, not by the bill.', 'tax_on_line', ['tax' => $charge->getName()]);

@@ -45,7 +45,7 @@ final readonly class SubscriptionTerms
             throw new InvalidSubscription('price', 'A price is a decimal amount with at most three decimals.', 'invalid_amount', ['decimals' => 3]);
         }
         if (null !== $currency && 1 !== preg_match(self::CURRENCY, $currency)) {
-            throw new InvalidSubscription('currency', 'A currency is an ISO 4217 code.', 'invalid_value');
+            throw new InvalidSubscription('currency', 'A currency is an ISO 4217 code.', 'unknown_currency');
         }
         if ((null === $price) !== (null === $currency)) {
             // Said under the one left empty, which is the one to fill in.

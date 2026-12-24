@@ -56,7 +56,7 @@ final readonly class ChangeMemberRoleProcessor implements ProcessorInterface
         } catch (NotAMember $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (UnknownRole $unknown) {
-            throw DomainRule::refused('role', $unknown->getMessage(), 'invalid_value', [], $unknown);
+            throw DomainRule::refused('role', $unknown->getMessage(), 'unknown_choice', [], $unknown);
         } catch (LastOwner $last) {
             throw DomainRule::conflict('role', $last->getMessage(), 'last_owner', [], $last);
         } catch (RoleNotManageable $refused) {
