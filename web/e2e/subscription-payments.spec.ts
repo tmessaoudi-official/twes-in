@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { wcagViolations } from './axe';
 import { invitationTokenFor } from './mailpit';
 import { OPERATOR_PASSWORD, signIn as signInAsOperator } from './session';
 import { proveIfHeldBack, sendProving } from './step-up';
@@ -73,7 +74,7 @@ test('a locked company declares what it paid and the operator confirms it back o
   await expect(theirPage).toHaveURL(/\/$/);
 
   // The operator locks it: its paid time ended a month ago, no grace, and unpaid means closed.
-  const yesterday = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const aMonthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
   expect(
     (
       await sendProving(
@@ -85,7 +86,7 @@ test('a locked company declares what it paid and the operator confirms it back o
           periodCount: 1,
           periodUnit: 'month',
           trialEndsOn: null,
-          paidThrough: yesterday,
+          paidThrough: aMonthAgo,
           price: '600.000',
           currency: 'TND',
           graceDays: 0,
@@ -102,6 +103,7 @@ test('a locked company declares what it paid and the operator confirms it back o
   await theirPage.reload();
   await expect(theirPage).toHaveURL(/\/awaiting-approval/);
   await expect(theirPage.getByTestId('awaiting-locked')).toBeVisible();
+  expect(await wcagViolations(theirPage), 'the locked company').toEqual([]);
   await theirPage.screenshot({
     path: test.info().outputPath('subscription-locked.png'),
     fullPage: true,
@@ -109,6 +111,7 @@ test('a locked company declares what it paid and the operator confirms it back o
   await theirPage.getByTestId('awaiting-declare').click();
   await expect(theirPage).toHaveURL(/\/subscription/);
   await expect(theirPage.getByTestId('subscription-stage')).toContainText('Impayé');
+  expect(await wcagViolations(theirPage), 'the subscription of a locked company').toEqual([]);
 
   // They say what they paid.
   await theirPage.getByTestId('subscription-declare').click();

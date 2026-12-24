@@ -3,6 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { OPERATOR_PASSWORD, leaveWhenAsked, signIn as signInAsOperator } from './session';
 import { proveIfHeldBack } from './step-up';
 import { toast } from './toast';
+import { wcagViolations } from './axe';
 
 // « Essayer la démo » through the real bundle, nginx, FrankenPHP, PostgreSQL and the demo worker: a visitor with no
 // account takes a sandbox of their own, works in it, reads the mails it kept, is refused the accountant's files in one
@@ -67,6 +68,8 @@ test('a visitor tries the demo, works in a sandbox of their own, reads its mails
   await expect(
     page.getByTestId('demo-mails-none').or(page.getByTestId('demo-mails-list')),
   ).toBeVisible();
+  // The banner every page of a demo carries is scanned with it.
+  expect(await wcagViolations(page)).toEqual([]);
 
   // The accountant's files stand for real books, which a demo never hands out: asked for, the refusal is said once, in
   // the toast, and the page adds no failure of its own.

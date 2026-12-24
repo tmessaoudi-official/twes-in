@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 import { forgetPresentationChoices } from './presentation';
-import { signIn as signInAsOperator } from './session';
+import { inACompany, signIn as signInAsOperator } from './session';
 import { axeAtRest, wcagViolations } from './axe';
 import { sidewaysOverflow } from './overflow';
 import { chooseLanguage } from './language';
 
-// The design system's quality bar (docs/SPEC.md § 7, 2026-09-13): every screen passes axe's WCAG 2.1 A and AA
-// rules in both colour schemes, the shell works at phone width, and the Content Security Policy is never
-// violated while it is used. Screens are added here as they are built.
+// The design system's quality bar: axe's WCAG 2.1 A and AA rules hold on the screens listed below, in both colour
+// schemes, the shell works at phone width, and the Content Security Policy is never violated while it is used. A screen
+// is held here by a row of `WALK`, or by a scan in its own feature's scenario: one in neither is held by nothing.
+
+const CSRF = '0123456789abcdef0123456789abcdef';
 
 async function signIn(page: Page): Promise<void> {
   await signInAsOperator(page);
@@ -125,10 +127,9 @@ test('the language switch translates the shell and the page', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-// docs/SPEC.md § 8 row 23 (review C8): the screens several goals added were never checked against WCAG. Each is
-// reached by its own feature's scenario, but AFTER that scenario's last accessibility assertion — or, for the
-// fiscal and settings screens, by a scenario that makes none at all. One walk covers them here, in both colour
-// schemes, so that a screen a goal adds is a row in this table rather than an assertion nobody remembers to write.
+// Screens whose own scenario makes no accessibility assertion, or makes its last one before reaching them. One walk
+// covers them here, in both colour schemes, so that a screen added is a row in this table rather than an assertion
+// nobody remembers to write.
 const WALK: readonly (readonly [string, RegExp])[] = [
   ['/invoices', /\/invoices$/],
   ['/invoices/new', /\/invoices\/new$/],
@@ -143,12 +144,18 @@ const WALK: readonly (readonly [string, RegExp])[] = [
   ['/fiscal/units', /\/fiscal\/units$/],
   ['/settings', /\/settings$/],
   ['/imports/customers', /\/imports\/customers$/],
+  ['/stock/valuation', /\/stock\/valuation$/],
+  ['/accounting-export', /\/accounting-export$/],
+  ['/company/roles', /\/company\/roles$/],
+  ['/company/closing', /\/company\/closing$/],
+  ['/company/support-access', /\/company\/support-access$/],
+  ['/company/subscription', /\/company\/subscription$/],
 ];
 
 async function walk(page: Page, scheme: string): Promise<void> {
   for (const [route, url] of WALK) {
     await page.goto(route);
-    // Without this, a guard that redirected would have axe read the home page nine times over and pass.
+    // Without this, a guard that redirected would have axe read the home page once per route and pass.
     await expect(page, `${route} (${scheme})`).toHaveURL(url);
     // ThemeFacade's effect writes the colour tokens and THEN toggles the class, in that order and in one
     // pass, so the class being on is proof the tokens are too. What can still undo it is ApiSettings.load(),
@@ -165,11 +172,7 @@ async function walk(page: Page, scheme: string): Promise<void> {
     await expect(page, `${route} (${scheme}), still there once drawn`).toHaveURL(url);
     // Nothing is excluded in dark any more: a tab label read 1.08:1, 3.2:1 or 14.42:1 because it was still fading from
     // the light scheme's colour when axe read it, which ThemeFacade now prevents (§ 8 row 28).
-    const results = await (
-      await axeAtRest(page)
-    )
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const violations = await wcagViolations(page);
     // A control that shows no words must say what it does when pointed at (§ 7, 2026-09-16 review): its tooltip,
     // which the appLabel directive draws from its accessible name. The static gate covers Material icon buttons;
     // this reads every control actually on screen.
@@ -196,34 +199,31 @@ async function walk(page: Page, scheme: string): Promise<void> {
       .soft(unexplained, `${route}, ${scheme}: controls with no words and no tooltip`)
       .toEqual([]);
     // Soft, deliberately: a hard assertion stops the walk at the first bad screen and hides every screen
-    // after it, so one violation would read as one screen's problem when it may be eight. The run reports
+    // after it, so one violation would read as one screen's problem when it may be several. The run reports
     // them all and still fails.
-    expect
-      .soft(
-        results.violations.map(
-          (violation) =>
-            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-        ),
-        `${route}, ${scheme}`,
-      )
-      .toEqual([]);
+    expect.soft(violations, `${route}, ${scheme}`).toEqual([]);
   }
 }
 
-test('every screen the goals added is accessible, in both colour schemes', async ({ page }) => {
-  // Eighteen axe analyses (nine screens in two schemes) do not fit the 30s default, and the failure is
-  // deceptive rather than loud: the test is torn down mid-analysis, axe reports "Test ended", and whatever
-  // it had collected so far surfaces as a violation on whichever screen the clock happened to reach. That
-  // wandered across four different screens before it was diagnosed — each time looking like a real contrast
-  // defect on a real page. Measured: the run needs a little over half a minute.
-  test.setTimeout(180_000);
+// One analysis per screen does not fit the 30s default, and the failure is deceptive rather than loud: the test is torn
+// down mid-analysis, axe reports "Test ended", and whatever it had collected so far surfaces as a violation on whichever
+// screen the clock happened to reach. That wandered across four different screens before it was diagnosed, each time
+// looking like a real contrast defect on a real page. Measured: about 2 s a screen alone, twice that beside other workers.
+const WALK_TIMEOUT = WALK.length * 8_000;
 
+test('every screen of the walk is accessible in the light scheme', async ({ page }) => {
+  test.setTimeout(WALK_TIMEOUT);
   // A table that silently lost its rows would pass while checking nothing.
-  expect(WALK.length).toBeGreaterThanOrEqual(9);
-
+  expect(WALK.length).toBeGreaterThanOrEqual(19);
   await signIn(page);
+  await inACompany(page, CSRF);
   await walk(page, 'light');
+});
 
+test('every screen of the walk is accessible in the dark scheme', async ({ page }) => {
+  test.setTimeout(WALK_TIMEOUT);
+  await signIn(page);
+  await inACompany(page, CSRF);
   await page.goto('/');
   // The scheme is a stored setting written optimistically: ApiSettings.set() keeps the choice in state and
   // fires the PUT without awaiting it. Its load() — which runs whenever the scope is re-evaluated — starts
@@ -251,8 +251,7 @@ test('every screen the goals added is accessible, in both colour schemes', async
   // Put the scheme back. This walk is the test that MUST end where it started, because it is the only one
   // asserting the scheme on every route — but it is not the only one that changes it: the members walk and
   // the CSP test below both toggle to dark and leave it there, so after a full run of this file the stored
-  // scheme is dark. signIn forgets no choice: each scenario that changes one forgets it, after its save is
-  // answered (`choiceSaved`), or a save landing after the forget outlives the scenario.
+  // scheme is dark, which the next scenario of this file forgets as it signs in and another file's does not.
   // Inline, after every assertion, rather than in a file-wide `afterEach` — an afterEach would also run after
   // the signed-out tests, where `/api/auth/me` answers `authentication_required` with no `company` key at
   // all, and `forgetPresentationChoices` guards `me.company === null`, which `undefined` passes straight
@@ -262,8 +261,8 @@ test('every screen the goals added is accessible, in both colour schemes', async
 
 // The company switcher is deliberately NOT here: `company-switcher.html` renders it only when
 // `companies().length > 1`, and the seeded operator belongs to one company, so the control does not exist on
-// this fixture. Asserting it would be asserting a screen the suite cannot reach. It is reached in
-// company.spec.ts, which opens a second company; its accessibility belongs there if anywhere.
+// this fixture. Asserting it would be asserting a screen the suite cannot reach. company.spec.ts, which opens a
+// second company, scans it open.
 test('the notification centre is accessible', async ({ page }) => {
   await signIn(page);
   // The shell must have painted before the bell is there to click: signIn lands on the home page, whose

@@ -122,6 +122,8 @@ test('an operator opens a company from the platform, and the switcher moves the 
     await expect(page.getByTestId('company-name')).toHaveText('Demo');
 
     await page.getByTestId('company-switcher').click();
+    await expect(page.getByTestId(`company-option-${name}`)).toBeVisible();
+    expect(await wcagViolations(page), 'the company switcher, open').toEqual([]);
     await page.getByTestId(`company-option-${name}`).click();
     await expect(page.getByTestId('company-name')).toHaveText(name);
     // Two companies now: entering the second asks once in this sign-in who is at the screen, before any of its pages.
