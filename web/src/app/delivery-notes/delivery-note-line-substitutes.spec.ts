@@ -47,13 +47,14 @@ describe('LineSubstitutes', () => {
     quantity: string,
     totals: Record<string, string> | null,
     rows = [sub('B'), sub('C')],
+    units?: Record<string, string>,
   ) {
     api.substitutes.mockResolvedValue(rows);
     // The facade answers nothing where the stock cannot be read, and leaves out a product whose stock is not kept.
     inventory.onHand.mockResolvedValue(
       Object.entries(totals ?? {}).map(([productId, onHand]) => ({
         productId,
-        unitId: 'u1',
+        unitId: units?.[productId] ?? 'u1',
         onHand,
       })),
     );
@@ -62,6 +63,7 @@ describe('LineSubstitutes', () => {
     fixture.componentRef.setInput('establishmentId', 'e1');
     fixture.componentRef.setInput('productId', 'p1');
     fixture.componentRef.setInput('quantity', quantity);
+    fixture.componentRef.setInput('unitId', 'u1');
     fixture.detectChanges();
     // The effect starts the load; its promises are the component's own, which whenStable does not wait for.
     for (let turn = 0; turn < 10; turn++) await Promise.resolve();
@@ -113,6 +115,24 @@ describe('LineSubstitutes', () => {
     await open('5', { 'id-B': '9.000' });
     expect(q('line-substitutes')).toBeNull();
   });
+
+  // No unit converts into another: 12 pieces are neither more nor less than 5 cartons.
+  it.each([
+    ['the product', 'p1', []],
+    ['one substitute', 'id-B', ['line-substitute-C']],
+  ])(
+    'compares no quantity in two units, where the stock of %s counts in another',
+    async (_, id, offered) => {
+      await open('12', { p1: '5.000', 'id-B': '40.000', 'id-C': '40.000' }, undefined, {
+        [id]: 'carton',
+      });
+
+      const shown = [
+        ...fixture.nativeElement.querySelectorAll('[data-testid^="line-substitute-"]'),
+      ];
+      expect(shown.map((one: HTMLElement) => one.dataset['testid'])).toEqual(offered);
+    },
+  );
 
   it('offers nothing for an inactive substitute or one nothing is known of', async () => {
     await open('5', { p1: '0.000', 'id-B': '9.000' }, [sub('B', false), sub('D')]);

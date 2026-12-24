@@ -48,13 +48,19 @@
             }
           </div>
 
-          @if (!readOnly() && line.controls.productId.value !== '') {
+          <!-- A line handing over an issued invoice's goods takes none from stock: the invoice took them. -->
+          @if (
+            !readOnly() &&
+            line.controls.productId.value !== '' &&
+            line.controls.sourceInvoiceLineId.value === ''
+          ) {
             <div class="sm:col-span-4">
               <app-line-substitutes
                 [companyId]="companyId()"
                 [establishmentId]="establishmentId()"
                 [productId]="line.controls.productId.value"
                 [quantity]="line.controls.quantity.value"
+                [unitId]="line.controls.unitId.value"
                 (swap)="swapTo(line, $event)"
               />
             </div>
