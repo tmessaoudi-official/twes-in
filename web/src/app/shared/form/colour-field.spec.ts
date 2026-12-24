@@ -75,6 +75,19 @@ describe('ColourField', () => {
     expect(fixture.componentInstance.control.value).toBe('#455a64');
   });
 
+  it('leaves Alt and an arrow to the browser, which goes back with them', async () => {
+    const back = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    q('accent-swatch-blue').dispatchEvent(back);
+    await settle();
+    expect(back.defaultPrevented).toBe(false);
+    expect(fixture.componentInstance.control.value).not.toBe(RED);
+  });
+
   it('moves to the next swatch with the arrow towards the end of the line, the left one in right to left', async () => {
     document.documentElement.dir = 'rtl';
     try {

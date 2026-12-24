@@ -727,6 +727,20 @@ describe('DataList', () => {
     expect(q('list-header-balance')!.style.width).toBe('136px');
   });
 
+  it('leaves Alt and an arrow on a column’s handle to the browser', async () => {
+    const back = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    q('list-resize-balance')!.dispatchEvent(back);
+    await settle();
+
+    expect(back.defaultPrevented).toBe(false);
+    expect(q('list-header-balance')!.style.width).not.toBe('136px');
+  });
+
   // A held arrow key repeats faster than the header redraws: each press widens what the last one chose, never the
   // width the header was last drawn at, or a step is lost.
   it('counts every press of the arrow, however fast they come', async () => {

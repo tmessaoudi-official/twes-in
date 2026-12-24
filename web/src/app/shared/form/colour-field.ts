@@ -20,6 +20,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { Label } from '../a11y/label';
 import { arrowAlongLine } from '../i18n/inline-direction';
+import { isControlKeystroke } from '../actions/shortcuts';
 import { ACCENT_PRESETS } from '../theme/accent-presets';
 import { typedText } from './typed-text';
 
@@ -116,6 +117,7 @@ export class ColourField implements ControlValueAccessor, Validator {
   }
 
   protected arrow(event: KeyboardEvent): void {
+    if (!isControlKeystroke(event)) return;
     // Along the row of swatches the arrow towards the end of the line moves on, the left one in Arabic.
     const step =
       event.key === 'ArrowDown'

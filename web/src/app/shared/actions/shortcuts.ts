@@ -123,6 +123,14 @@ export function isBareKeystroke(event: KeyboardEvent): boolean {
   return !(event.ctrlKey && !event.altKey);
 }
 
+/**
+ * Whether a control may take this keystroke for itself, the arrows and the other named keys included. AltGr types
+ * characters, never a named key: Alt with an arrow is the browser's own « back » and « forward ».
+ */
+export function isControlKeystroke(event: KeyboardEvent): boolean {
+  return isBareKeystroke(event) && !(event.altKey && event.key.length > 1);
+}
+
 export function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
   return isBareKeystroke(event) && event.key.toLowerCase() === shortcut.toLowerCase();
 }

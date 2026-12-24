@@ -114,6 +114,7 @@ import {
 } from './list-filters';
 import type { RefusedFilter } from '../errors/filter-refused';
 import { menuOrder } from '../actions/record-action';
+import { isControlKeystroke } from '../actions/shortcuts';
 import { runAction } from '../actions/run-action';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import type { ActionConfirm } from '../actions/screen-action';
@@ -1621,6 +1622,7 @@ export class DataList<Row> implements OnInit {
   }
 
   protected onResizeKey(event: KeyboardEvent, column: ListColumn<Row>): void {
+    if (!isControlKeystroke(event)) return;
     // The handle sits at the column's end: the arrow towards the end of the line widens it, the left one in Arabic.
     const delta = arrowAlongLine(event.key, this.direction.value) * RESIZE_STEP;
     if (delta === 0) return;

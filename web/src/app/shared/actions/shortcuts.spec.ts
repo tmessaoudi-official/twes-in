@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_SHORTCUTS,
+  isControlKeystroke,
   isTypingTarget,
   matchesShortcut,
   parseShellShortcuts,
@@ -42,6 +43,19 @@ describe('matchesShortcut', () => {
     const event = press('n');
     event.preventDefault();
     expect(matchesShortcut(event, 'n')).toBe(false);
+  });
+});
+
+describe('isControlKeystroke', () => {
+  it('takes a plain key and a character AltGr types, never a combination of the browser', () => {
+    expect(isControlKeystroke(press('ArrowLeft'))).toBe(true);
+    expect(isControlKeystroke(press('ArrowLeft', { shiftKey: true }))).toBe(true);
+    expect(isControlKeystroke(press('+', { ctrlKey: true, altKey: true }))).toBe(true);
+
+    expect(isControlKeystroke(press('ArrowLeft', { altKey: true }))).toBe(false);
+    expect(isControlKeystroke(press('ArrowLeft', { ctrlKey: true }))).toBe(false);
+    expect(isControlKeystroke(press('+', { ctrlKey: true }))).toBe(false);
+    expect(isControlKeystroke(press('-', { metaKey: true }))).toBe(false);
   });
 });
 
