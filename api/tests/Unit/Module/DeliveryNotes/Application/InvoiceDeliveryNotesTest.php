@@ -144,6 +144,16 @@ final class InvoiceDeliveryNotesTest extends TestCase
         self::assertNull($mixed->getHeader()->customerReference, 'notes naming different references name none');
     }
 
+    /** Where the counter is not padded, or grows a digit, 9 still comes before 10. */
+    public function testNotesOfOneDayComeInTheOrderTheirSeriesNumberedThem(): void
+    {
+        [$tenth, $ninth] = [$this->note('BL-10'), $this->note('BL-9')];
+
+        $invoice = $this->drafted($this->invoicing->draftInvoice($this->company, [$tenth->getId(), $ninth->getId()], null));
+
+        self::assertEquals([$ninth->getLines()[0]->getId(), $tenth->getLines()[0]->getId()], array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()));
+    }
+
     public function testWhatCannotBeInvoicedIsRefusedAndDraftsNothing(): void
     {
         $mine = $this->note('BL-2026-00001');

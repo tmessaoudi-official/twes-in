@@ -132,7 +132,7 @@ final readonly class VatByRateReport implements DeclaresReport
                FROM ('.$sql.') v
               WHERE v.code = :code AND v.rate = :rate
               GROUP BY v.document, v.number, v.party, v.issue_date
-              ORDER BY v.issue_date, v.number, v.document
+              ORDER BY v.issue_date, LENGTH(v.number), v.number, v.document
               LIMIT :limit',
             $params + ['code' => $key[1], 'rate' => $key[2], 'limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],

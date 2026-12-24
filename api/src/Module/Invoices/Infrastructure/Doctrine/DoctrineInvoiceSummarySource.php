@@ -53,7 +53,7 @@ final readonly class DoctrineInvoiceSummarySource implements InvoiceSummarySourc
         $rows = $this->connection->fetchAllAssociative(
             'SELECT i.id, i.number, i.customer_snapshot ->> \'name\' AS customer_name, i.due_date, i.amount_due FROM invoice i
              WHERE '.self::OPEN.' AND i.due_date <= :day
-             ORDER BY i.due_date, i.number COLLATE "C" LIMIT '.max(0, $limit),
+             ORDER BY i.due_date, LENGTH(i.number), i.number COLLATE "C" LIMIT '.max(0, $limit),
             $parameters + ['day' => $day->format('Y-m-d')],
             $types,
         );

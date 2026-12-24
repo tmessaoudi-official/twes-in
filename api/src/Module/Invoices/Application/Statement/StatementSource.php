@@ -24,7 +24,7 @@ interface StatementSource
 
     /**
      * What happened from a day to a day, both included, in the order it happened: by day, then invoices, credit notes
-     * and payments, then by number byte by byte.
+     * and payments, then by number, the shorter first (9 before 10) and byte by byte.
      *
      * @return list<array{day: \DateTimeImmutable, kind: string, number: string, documentId: string, reference: ?string, amount: string}>
      */

@@ -18,10 +18,14 @@ use App\Fiscal\Domain\Model\Unit;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Fiscal\Infrastructure\Inventory\DbalFiscalInventory;
+use App\Module\AccountingExport\Application\JournalPeriod;
+use App\Module\AccountingExport\Application\SalesDocument;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
 use App\Module\Invoices\Application\InvoiceSummarySource;
+use App\Module\Invoices\Application\Statement\StatementSource;
 use App\Module\Invoices\Application\SummarizeInvoices;
 use App\Module\Invoices\Domain\Model\CustomerCreditEntry;
 use App\Module\Invoices\Domain\Model\Invoice;
@@ -33,6 +37,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Invoices\Domain\ValueObject\InvoiceIssue;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Module\Invoices\Infrastructure\AccountingExport\InvoiceSalesDocuments;
 use App\Module\Invoices\Infrastructure\Reports\AgedBalanceReport;
 use App\Module\Invoices\Infrastructure\Reports\CreditNotesAndDiscountsReport;
 use App\Module\Invoices\Infrastructure\Reports\SalesByCustomerReport;
@@ -520,6 +525,43 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertSame([$this->summary()->withheldMonth, '8.000'], [$result->totals['withheld'], '8.000']);
         $sahel = $this->customers['Transports Sahel']->getId()->toRfc4122();
         self::assertSame([['AV-W', '-2.000']], $this->documents(WithholdingSufferedReport::class, '2026-09-01', '2026-09-21', $sahel));
+    }
+
+    /** Where a series' counter is not padded, or grows a digit, 9 still comes before 10 among the documents of one day. */
+    public function testTheDocumentsOfOneDayAreReadInTheOrderTheirSeriesNumberedThem(): void
+    {
+        foreach (['FAC-10', 'FAC-9'] as $number) {
+            $invoice = $this->issued($number, 'Nabeul Bois', '2026-09-10', 0, '100.000', taxes: ['TVA19' => ['100.000', '19.000']], withholding: '1.000');
+            $this->saved($invoice, '5.000');
+            $this->pay($invoice, '2026-09-12', '10', PaymentMethod::Cash);
+        }
+        $customer = $this->customers['Nabeul Bois']->getId();
+        $this->em()->clear();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $inOrder = ['FAC-9', 'FAC-10'];
+
+        foreach ([
+            SalesByCustomerReport::class => $customer->toRfc4122(),
+            WithholdingSufferedReport::class => $customer->toRfc4122(),
+            CreditNotesAndDiscountsReport::class => $customer->toRfc4122(),
+            VatByRateReport::class => 'TVA19@19.000',
+            SalesByProductReport::class => 'none',
+            SalesByFamilyReport::class => 'none',
+            TakingsReport::class => 'd11',
+        ] as $report => $row) {
+            self::assertSame($inOrder, array_column($this->documents($report, '2026-09-01', '2026-09-21', $row), 0), $report);
+        }
+        self::assertSame($inOrder, array_column($this->documents(AgedBalanceReport::class, null, null, $customer->toRfc4122()), 0));
+        $journal = static::getContainer()->get(InvoiceSalesDocuments::class)->issuedIn($company, new JournalPeriod(new \DateTimeImmutable('2026-09-01'), new \DateTimeImmutable('2026-09-21')));
+        self::assertSame($inOrder, array_map(static fn (SalesDocument $document): string => $document->number, [...$journal]), 'the sales journal');
+        $today = new \DateTimeImmutable('2026-09-21');
+        self::assertSame($inOrder, array_column(static::getContainer()->get(InvoiceSummarySource::class)->firstDueBy($company->getId(), $today, 4), 'number'), 'the home');
+        self::assertSame($inOrder, array_column(static::getContainer()->get(InvoiceRepository::class)->overdueRows($company->getId(), $today), 'number'), 'the overdue invoices');
+        $statement = static::getContainer()->get(StatementSource::class)->entries($company->getId(), $customer, new \DateTimeImmutable('2026-09-01'), $today);
+        self::assertSame([...$inOrder, ...$inOrder], array_column($statement, 'number'), 'the statement, its invoices then its payments');
+        $issued = array_column(static::getContainer()->get(DbalFiscalInventory::class)->companies($company->getId()->toRfc4122())[0]['records'], null, 'code')['invoices.issued'];
+        self::assertSame($inOrder, [$issued['firstNumber'], $issued['lastNumber']], 'the fiscal inventory');
     }
 
     /**

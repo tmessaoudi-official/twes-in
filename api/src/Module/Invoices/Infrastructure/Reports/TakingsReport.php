@@ -141,7 +141,7 @@ final readonly class TakingsReport implements DeclaresReport
         ), $this->connection->fetchAllAssociative(
             // Every entry names the invoice it arose on, an overpayment and a refund included; the guard keeps a row
             // naming none out of the documents before the limit counts, as it has nothing to open.
-            'SELECT * FROM ('.$sql.') money WHERE document IS NOT NULL ORDER BY means, number, document LIMIT :limit',
+            'SELECT * FROM ('.$sql.') money WHERE document IS NOT NULL ORDER BY means, LENGTH(number), number, document LIMIT :limit',
             $params + ['limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],
         ));

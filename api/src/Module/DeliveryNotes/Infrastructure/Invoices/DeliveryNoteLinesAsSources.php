@@ -69,13 +69,15 @@ final readonly class DeliveryNoteLinesAsSources implements SourceDeliveryNoteLin
         }
         $rows = $this->entityManager->createQueryBuilder()
             ->select('n.id AS note', 'n.number AS number', 'l.id AS line')
+            ->addSelect('LENGTH(n.number) AS HIDDEN numberLength')
             ->from(DeliveryNoteLine::class, 'l')
             ->join('l.deliveryNote', 'n')
             ->where('l.id IN (:lines)')
             ->andWhere('n.company = :company')
             ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
-            ->orderBy('n.number')
+            ->orderBy('numberLength')
+            ->addOrderBy('n.number')
             ->addOrderBy('n.id')
             ->getQuery()
             ->getArrayResult();

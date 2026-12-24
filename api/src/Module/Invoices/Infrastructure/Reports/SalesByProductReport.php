@@ -166,7 +166,7 @@ final readonly class SalesByProductReport implements DeclaresReport
                FROM ('.$sql.') s
               WHERE '.$which.'
               GROUP BY s.document, s.number, s.party, s.issue_date
-              ORDER BY s.issue_date, s.number, s.document
+              ORDER BY s.issue_date, LENGTH(s.number), s.number, s.document
               LIMIT :limit',
             $params + ['scale' => $this->scales->of($context->company->getCurrency()), 'limit' => $shown + 1],
             $types,

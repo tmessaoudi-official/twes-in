@@ -126,7 +126,7 @@ final readonly class CreditNotesAndDiscountsReport implements DeclaresReport
                     CASE WHEN i.document_type = :credit THEN -i.total_net ELSE i.savings END AS given
                FROM invoice i
               WHERE '.$where.' AND '.KeptRecords::among('i.customer_id', 'customer', ':customer').'
-              ORDER BY i.issue_date, i.number, i.id
+              ORDER BY i.issue_date, LENGTH(i.number), i.number, i.id
               LIMIT :limit',
             $params + ['customer' => $rowKey, 'limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],

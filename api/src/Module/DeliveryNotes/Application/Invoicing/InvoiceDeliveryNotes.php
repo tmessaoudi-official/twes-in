@@ -447,7 +447,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
      */
     private static function inNumberOrder(array $notes): array
     {
-        usort($notes, static fn (DeliveryNote $a, DeliveryNote $b): int => [$a->getIssueDate(), $a->getNumber()] <=> [$b->getIssueDate(), $b->getNumber()]);
+        usort($notes, static fn (DeliveryNote $a, DeliveryNote $b): int => [$a->getIssueDate(), \strlen($a->getNumber() ?? ''), $a->getNumber()] <=> [$b->getIssueDate(), \strlen($b->getNumber() ?? ''), $b->getNumber()]);
 
         return $notes;
     }

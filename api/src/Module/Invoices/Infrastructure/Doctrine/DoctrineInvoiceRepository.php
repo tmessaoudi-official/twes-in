@@ -121,7 +121,8 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
     {
         $rows = $this->filtered($companyId, new InvoiceSearch()->onlyOverdue($today))
             ->select('i.id AS invoiceId', 'i.number AS number', 'c.id AS customerId', 'c.name AS customerName', 'ck.id AS keptId', 'ck.name AS keptName', 'i.dueDate AS dueDate', 'i.amountDue AS amountDue')
-            ->orderBy('i.dueDate')->addOrderBy('i.number')
+            ->addSelect('LENGTH(i.number) AS HIDDEN numberLength')
+            ->orderBy('i.dueDate')->addOrderBy('numberLength')->addOrderBy('i.number')
             ->getQuery()->getArrayResult();
 
         return array_values(array_map(static function (mixed $row): array {

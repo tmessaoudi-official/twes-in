@@ -131,14 +131,15 @@ final readonly class DbalFiscalInventory
      * @param 'ASC'|'DESC' $direction
      * @param list<string> $parameters
      *
-     * @return array<string, string> each company's first number in that direction, by day then number
+     * @return array<string, string> each company's first number in that direction, by day then number, the
+     *                               shorter first where the counter is not padded (9 before 10)
      */
     private function firstNumbers(FiscalRecords $records, string $number, string $company, string $direction, string $scope, array $parameters): array
     {
         $byDay = null === $records->dateColumn ? '' : "$records->dateColumn $direction, ";
         $numbers = [];
         foreach ($this->connection->fetchAllAssociative(\sprintf(
-            'SELECT DISTINCT ON (%1$s) %1$s::text AS company, %2$s AS number FROM %3$s WHERE (%4$s) AND %2$s IS NOT NULL%5$s ORDER BY %1$s, %6$s%2$s %7$s, id %7$s',
+            'SELECT DISTINCT ON (%1$s) %1$s::text AS company, %2$s AS number FROM %3$s WHERE (%4$s) AND %2$s IS NOT NULL%5$s ORDER BY %1$s, %6$sLENGTH(%2$s) %7$s, %2$s %7$s, id %7$s',
             $company,
             $number,
             $records->table,

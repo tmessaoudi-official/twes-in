@@ -40,13 +40,15 @@ final readonly class InvoiceSalesDocuments implements SalesDocuments
         for ($offset = 0;; $offset += self::BATCH) {
             $found = $this->entityManager->createQueryBuilder()
                 ->select('i')->from(Invoice::class, 'i')
+                // A day's documents in number order, the shorter first where the counter is not padded (9 before 10).
+                ->addSelect('LENGTH(i.number) AS HIDDEN numberLength')
                 ->where('i.company = :company')->andWhere('i.issueDate BETWEEN :from AND :to')
                 // Only what was issued is in the books: a draft, or a draft withdrawn, never is.
                 ->andWhere('i.status NOT IN (:unissued)')
                 ->setParameter('company', $company->getId(), 'uuid')
                 ->setParameter('unissued', [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value])
                 ->setParameter('from', $period->from->format('Y-m-d'))->setParameter('to', $period->to->format('Y-m-d'))
-                ->orderBy('i.issueDate')->addOrderBy('i.number')->addOrderBy('i.id')
+                ->orderBy('i.issueDate')->addOrderBy('numberLength')->addOrderBy('i.number')->addOrderBy('i.id')
                 ->setFirstResult($offset)->setMaxResults(self::BATCH)
                 ->getQuery()->getResult();
             $invoices = Rows::entities($found, Invoice::class);

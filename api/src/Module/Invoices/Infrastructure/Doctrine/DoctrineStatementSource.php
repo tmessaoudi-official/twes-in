@@ -68,7 +68,7 @@ final readonly class DoctrineStatementSource implements StatementSource
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT e.* FROM ('.self::account().') e WHERE e.day >= :from AND e.day <= :to
-             ORDER BY e.day, e.rank, e.number COLLATE "C", e.document_id, e.reference COLLATE "C" NULLS FIRST',
+             ORDER BY e.day, e.rank, LENGTH(e.number), e.number COLLATE "C", e.document_id, e.reference COLLATE "C" NULLS FIRST',
             $this->parameters($companyId, $customerId) + ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')],
             self::TYPES,
         );

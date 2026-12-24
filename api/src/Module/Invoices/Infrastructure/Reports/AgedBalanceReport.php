@@ -145,7 +145,7 @@ final readonly class AgedBalanceReport implements DeclaresReport
             'SELECT i.id, i.number, i.customer_snapshot ->> \'name\' AS party, i.due_date, i.amount_due
                FROM invoice i
               WHERE '.$where.' AND '.KeptRecords::among('i.customer_id', 'customer', ':customer').'
-              ORDER BY i.due_date, i.number, i.id
+              ORDER BY i.due_date, LENGTH(i.number), i.number, i.id
               LIMIT :limit',
             $params + ['customer' => $rowKey, 'limit' => $shown + 1],
             ['open' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
