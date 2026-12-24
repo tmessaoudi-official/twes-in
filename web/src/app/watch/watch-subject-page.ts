@@ -80,6 +80,11 @@ export class WatchSubjectPage implements OnInit {
   );
   protected readonly summary = this.facade.summary;
   protected readonly state = this.facade.rows;
+  /** Why the rows could not be read; null otherwise. */
+  protected readonly rowsFailure = computed(() => {
+    const state = this.state();
+    return state.status === 'unavailable' ? state.failure : null;
+  });
   /** This subject's count as the summary says it, or null while the summary is unread or the subject has left it. */
   protected readonly count = computed(
     () => this.summary()?.subjects.find((subject) => subject.kind === this.kind())?.count ?? null,

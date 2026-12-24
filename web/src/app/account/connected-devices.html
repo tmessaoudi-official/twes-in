@@ -3,7 +3,12 @@
   <p class="m-0 text-sm text-on-surface-variant">{{ 'account.devices.intro' | translate }}</p>
 
   @if (unreachable()) {
-    <app-read-failed testId="devices-unreachable" retryTestId="devices-retry" (retry)="load()">
+    <app-read-failed
+      testId="devices-unreachable"
+      [failure]="unreachable()"
+      retryTestId="devices-retry"
+      (retry)="load()"
+    >
       {{ 'account.devices.unreachable' | translate }}
     </app-read-failed>
   }

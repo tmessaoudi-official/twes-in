@@ -52,11 +52,13 @@ describe('ReportsFacade', () => {
       { key: 'takings', byEstablishment: true, periodic: true, columns: [], options: [] },
     ]);
     await facade.loadCatalogue('k1');
-    catalogue.mockRejectedValueOnce(new Error('offline'));
+    catalogue.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+    );
     await facade.loadCatalogue('k1');
 
     expect(facade.catalogue()?.map((entry) => entry.key)).toEqual(['takings']);
-    expect(facade.catalogueFailed()).toBe(true);
+    expect(facade.catalogueFailed()).toEqual({ unknown: 'quota_spent' });
   });
 
   it('tells a report that is not there from a question refused and from a failure', async () => {
@@ -108,7 +110,7 @@ describe('ReportsFacade', () => {
   it('keeps what it shows when an answer is dropped because the session moved', async () => {
     catalogue.mockRejectedValueOnce(new SessionLeft('/api/companies/k1/reports'));
     await facade.loadCatalogue('k1');
-    expect(facade.catalogueFailed()).toBe(false);
+    expect(facade.catalogueFailed()).toBeNull();
 
     const before = facade.report();
     report.mockRejectedValueOnce(new SessionLeft('/api/companies/k1/reports/takings'));

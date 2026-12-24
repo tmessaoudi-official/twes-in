@@ -79,6 +79,7 @@ import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { addCount } from '../shared/scan/scan-lines';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
+import type { NotRead } from '../shared/errors/unknown-refusal';
 
 /** What is on hand of each product whose stock is kept, per location, with goods received and counts recorded here. */
 @Component({
@@ -289,7 +290,7 @@ export class StockPage implements OnInit {
    */
   private readonly costView = signal<{
     of: string;
-    cost: ReceiptCostView | null;
+    cost: ReceiptCostView | NotRead;
     /** As last read for that product: a read that fails says nothing of who decides, and the choice made stays. */
     mode: ReceiptCostView['mode'] | null;
   } | null>(null);
@@ -299,16 +300,21 @@ export class StockPage implements OnInit {
       : null,
   );
   /** What was asked for an earlier form, or of another product, is never shown on this one. */
-  protected readonly receiptCost = computed(() =>
-    this.costAsked()?.of === this.product()?.id ? (this.costAsked()?.cost ?? null) : null,
-  );
+  private readonly costOfThis = computed(() => {
+    const asked = this.costAsked();
+    return asked !== null && asked.of === this.product()?.id ? asked.cost : null;
+  });
+  protected readonly receiptCost = computed(() => {
+    const cost = this.costOfThis();
+    return cost === null || 'failure' in cost ? null : cost;
+  });
   /**
    * It could not be read: the figures are missing, and with a mode never read the choice the company may leave to the
    * receipt too, which the form says.
    */
-  protected readonly costUnread = computed(() => {
-    const asked = this.costAsked();
-    return asked !== null && asked.cost === null && asked.of === this.product()?.id;
+  protected readonly costFailure = computed(() => {
+    const cost = this.costOfThis();
+    return cost !== null && 'failure' in cost ? cost.failure : null;
   });
   /** Only the mode shapes the form, so only a change of it rebuilds the form over what was typed. */
   protected readonly costMode = computed(() => this.costAsked()?.mode ?? null);
@@ -558,7 +564,8 @@ export class StockPage implements OnInit {
     );
     if (request !== this.costRequest) return;
     const before = this.costView();
-    const mode = cost?.mode ?? (before?.of === productId ? before.mode : null);
+    const kept = before?.of === productId ? before.mode : null;
+    const mode = 'failure' in cost ? kept : cost.mode;
     this.costView.set({ of: productId, cost, mode });
   }
 

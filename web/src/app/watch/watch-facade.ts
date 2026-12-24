@@ -11,6 +11,8 @@ import {
   type WatchSummary,
 } from './watch-types';
 import { SessionData, sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 /** The longest a summary waits to be read again: a moment past it is read again then, and its answer says the next. */
 const AT_MOST = 24 * 60 * 60 * 1000;
@@ -22,7 +24,7 @@ export type WatchRowsState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly page: WatchRowPage }
   | { readonly status: 'gone' }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable'; readonly failure: ReadFailure };
 
 /** « À surveiller » as signals: the home's count, the overview and a subject's page read the same summary. */
 @Injectable({ providedIn: 'root' })
@@ -88,8 +90,9 @@ export class WatchFacade {
         },
       );
       // session-left: the reading SessionData's forget moves on drops a late answer, a refusal included.
-    } catch {
-      this.errorSignal.set('unavailable');
+    } catch (error) {
+      // answer-order: `take` lets only the latest question's failure through.
+      this.errorSignal.set(failureOf(error));
       this.arm(companyId, RETRY_AFTER);
     }
   }
@@ -132,9 +135,11 @@ export class WatchFacade {
       // 404 is the API's one answer for a subject unknown, switched off or not for this role; one with nothing left to
       // act on answers an empty page.
       // answer-order: `take` lets only the latest question's failure through.
-      this.rowsSignal.set({
-        status: error instanceof WatchSubjectGone ? 'gone' : 'unavailable',
-      });
+      this.rowsSignal.set(
+        error instanceof WatchSubjectGone
+          ? { status: 'gone' }
+          : { status: 'unavailable', failure: failureOf(error) },
+      );
     }
   }
 

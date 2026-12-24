@@ -447,6 +447,11 @@ export class PlatformPage implements OnInit {
     () => this.platform.signup() !== null && !this.platform.readFailed(),
   );
   protected readonly grantsUnread = this.workingCompanies.readFailed;
+  /** Why, when the API answered; its own codes say no more than the line does. */
+  protected readonly grantsFailure = computed(() => {
+    const failure = this.workingCompanies.error();
+    return failure === null || typeof failure === 'string' ? null : failure;
+  });
   /** « Me prévenir » (row 150): the planned modules at least one company waits for, the most asked for first. */
   protected readonly awaited = computed(() =>
     this.platform.demand().filter((row) => row.companies > 0),

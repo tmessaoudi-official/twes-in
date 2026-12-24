@@ -38,4 +38,18 @@ rm "$d/web/src/app/x/h.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "fewer shared lines than the floor reds" $? 1 "$out" "floor"
 printf '<app-read-failed testId="s-error" retryTestId="s-retry" (retry)="x()">y</app-read-failed>\n' > "$d/web/src/app/x/s.spec.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --floor 2 2>&1); check "a spec's host is not counted" $? 0 "$out" "OK — 2 "
+rm "$d/web/src/app/x/s.spec.ts"
+fixed="{{ 'x.unread' | translate }}"
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  %s\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a fixed sentence that hands no failure is named" $? 1 "$out" "x/h.html:1 says a fixed sentence"
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" [failure]="failure()" (retry)="again()">\n  %s\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a fixed sentence handing its failure passes" $? 0 "$out" "OK — 3 "
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  {{ error() | refusal: '"'x.errors'"' }}\n</app-read-failed>\n' > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "words read from the refusal need no failure beside them" $? 0 "$out" "OK — 3 "
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  %s {{ code | refusal: '"'x.errors'"' }}\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a sentence with the refusal after it needs no failure" $? 0 "$out" "OK — 3 "
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  <!-- read-failure: the browser refused, no answer to name -->\n  %s\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a fixed sentence saying why it names no answer passes" $? 0 "$out" "OK — 3 "
+printf '<app-read-failed testId="h-error" retryTestId="h-retry" (retry)="again()">\n  <!-- read-failure: -->\n  %s\n</app-read-failed>\n' "$fixed" > "$d/web/src/app/x/h.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --floor 3 2>&1); check "a read-failure marker with no reason is named" $? 1 "$out" "x/h.html:1 says a fixed sentence"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

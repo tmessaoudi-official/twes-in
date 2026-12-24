@@ -2,6 +2,7 @@
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { refusedFor } from '../shared/errors/said-already';
 import { StepUp } from '../shared/step-up/step-up';
 import { LegalIdentityRefused, LegalTextRefused, PlatformLegalApi } from './platform-legal-api';
 import { PlatformLegalFacade } from './platform-legal-facade';
@@ -13,6 +14,9 @@ import { demoAnswer } from '../shared/testing/said-answers';
 const stepUp = Object.assign(Object.create(StepUp.prototype) as StepUp, {
   request: vi.fn<(intro?: string) => Promise<boolean>>(),
 });
+
+/** What the API answers a text it refuses. */
+const unprocessable = new HttpErrorResponse({ status: 422 });
 
 /** The platform's wall, holding a write back until the operator proves who is at the screen again. */
 const proofWanted = new HttpErrorResponse({ status: 403, error: { error: 'step_up_required' } });
@@ -98,7 +102,7 @@ describe('PlatformLegalFacade', () => {
     expect(await facade.validate('v1')).toBe('published_since');
     expect(facade.versions()).toEqual([version]);
 
-    api.validate.mockRejectedValueOnce(new Error('offline'));
+    api.validate.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     expect(await facade.validate('v2')).toBe('failed');
   });
 
@@ -147,24 +151,27 @@ describe('PlatformLegalFacade', () => {
 
   it('says a save that did not reach the API apart from pages that could not be read', async () => {
     await facade.open('mentions', 'fr');
-    api.write.mockRejectedValueOnce(new Error('offline'));
+    api.write.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
 
     expect(await facade.write('## Éditeur')).toBe(false);
 
     expect(facade.saveFailed()).toBe(true);
     expect(facade.failed()).toBe(false);
 
-    api.overview.mockRejectedValueOnce(new Error('offline'));
+    api.overview.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+    );
     await facade.load();
 
     expect(facade.failed()).toBe(true);
+    expect(facade.failure()).toEqual({ unknown: 'quota_spent' });
     expect(facade.saveFailed()).toBe(false);
   });
 
   it('keeps why a version was refused in place of « not confirmed », until the text is typed again', async () => {
     await facade.open('mentions', 'fr');
     const empty = { field: 'body', reason: 'value_required', params: {} };
-    api.write.mockRejectedValueOnce(new LegalTextRefused([empty]));
+    api.write.mockRejectedValueOnce(refusedFor(unprocessable, new LegalTextRefused([empty])));
 
     expect(await facade.write('  ')).toBe(false);
 
@@ -177,7 +184,7 @@ describe('PlatformLegalFacade', () => {
   it('says nothing of the text left once another one is open, nor when an older one is taken back', async () => {
     const empty = { field: 'body', reason: 'value_required', params: {} };
     await facade.open('mentions', 'fr');
-    api.write.mockRejectedValue(new LegalTextRefused([empty]));
+    api.write.mockRejectedValue(refusedFor(unprocessable, new LegalTextRefused([empty])));
 
     await facade.write('  ');
     await facade.open('privacy', 'fr');

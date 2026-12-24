@@ -2,7 +2,8 @@
 
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { PAGE_FAULT, type ReadFailure } from '../errors/unknown-refusal';
 import { ReadFailed } from './read-failed';
 
 @Component({
@@ -12,6 +13,7 @@ import { ReadFailed } from './read-failed';
       testId="x-error"
       retryTestId="x-retry"
       [retryable]="retryable()"
+      [failure]="failure()"
       (retry)="asked = asked + 1"
       >Could not be read</app-read-failed
     >
@@ -19,6 +21,7 @@ import { ReadFailed } from './read-failed';
 })
 class Host {
   readonly retryable = signal(true);
+  readonly failure = signal<ReadFailure | null>(null);
   asked = 0;
 }
 
@@ -27,6 +30,13 @@ describe('ReadFailed', () => {
     TestBed.configureTestingModule({
       imports: [Host],
       providers: [provideTranslateService({ lang: 'fr', fallbackLang: 'fr' })],
+    });
+    TestBed.inject(TranslateService).setTranslation('fr', {
+      feedback: {
+        retry: 'Réessayer',
+        unknown_refusal: 'Code {{code}}.',
+        page_fault: 'Une faute de la page.',
+      },
     });
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
@@ -40,9 +50,27 @@ describe('ReadFailed', () => {
 
     expect(q('x-error')?.getAttribute('role')).toBe('alert');
     expect(q('x-error')?.textContent?.trim()).toBe('Could not be read');
-    expect(q('x-retry')?.textContent?.trim()).toBe('feedback.retry');
+    expect(q('x-retry')?.textContent?.trim()).toBe('Réessayer');
     q('x-retry')!.click();
     expect(fixture.componentInstance.asked).toBe(1);
+  });
+
+  it('names the answer the API gave after the words of the page, and a fault of the page itself', () => {
+    const { fixture, q } = render();
+    fixture.componentInstance.failure.set({ unknown: 'quota_spent' });
+    fixture.detectChanges();
+    expect(q('x-error')?.textContent).toMatch(/^\s*Could not be read\s+Code quota_spent\.\s*$/);
+
+    fixture.componentInstance.failure.set({ unknown: PAGE_FAULT });
+    fixture.detectChanges();
+    expect(q('x-error')?.textContent).toContain('Une faute de la page.');
+  });
+
+  it('adds nothing to the words of the page for a lost connection', () => {
+    const { fixture, q } = render();
+    fixture.componentInstance.failure.set('network');
+    fixture.detectChanges();
+    expect(q('x-error')?.textContent?.trim()).toBe('Could not be read');
   });
 
   it('offers no « Réessayer » under a refused save, which reading again would not undo', () => {

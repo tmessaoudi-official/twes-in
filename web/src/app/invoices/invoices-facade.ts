@@ -32,7 +32,7 @@ import type { PreviewBody } from '../shared/documents/document-figures';
 import { sessionSignal } from '../shared/session/session-data';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import type { ProductSelector } from '../shared/unoffered/unoffered-products-api';
-import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import type { NotRead, UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The invoices and credit notes of the company being worked in, the document open on screen and what its form offers. */
@@ -149,26 +149,26 @@ export class InvoicesFacade {
 
   /**
    * One document for the list's sheet (docs/SPEC.md § 7, 2026-09-26): it leaves the document open on screen, the
-   * screen's busy state and its error alone, since the list stays usable beside it; null when it cannot be read.
+   * screen's busy state and its error alone, since the list stays usable beside it; why, when it
+   * cannot be read.
    */
-  async peek(companyId: string, id: string): Promise<InvoiceRow | null> {
+  async peek(companyId: string, id: string): Promise<InvoiceRow | NotRead> {
     try {
       return await this.api.invoice(companyId, id);
-    } catch {
-      // failure-kept: the sheet says it could not read the document.
-      return null;
+    } catch (error) {
+      return { failure: failureOf(error) };
     }
   }
 
   /**
-   * The sheet's document read again while it is shown: null once the API says it can no longer be read, and as it was
+   * The sheet's document read again while it is shown: why, once the API says it can no longer be read, and as it was
    * read on any other failure, which says nothing of the document: one lost for a moment never empties the sheet.
    */
-  async peekAgain(companyId: string, shown: InvoiceRow): Promise<InvoiceRow | null> {
+  async peekAgain(companyId: string, shown: InvoiceRow): Promise<InvoiceRow | NotRead> {
     try {
       return await this.api.invoice(companyId, shown.id);
     } catch (error) {
-      return noLongerReadable(error) ? null : shown;
+      return noLongerReadable(error) ? { failure: failureOf(error) } : shown;
     }
   }
 

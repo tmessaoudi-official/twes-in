@@ -26,6 +26,7 @@ import { ReportDocumentsDialog } from './report-documents-dialog';
 import { ReportPage } from './report-page';
 import { ReportsFacade, type ReportState } from './reports-facade';
 import type { ReportEntry, ReportQuery, ReportResult } from './reports-types';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -124,7 +125,7 @@ describe('ReportPage', () => {
   const catalogue = signal<readonly ReportEntry[] | null>(null);
   const report = signal<ReportState>({ status: 'loading' });
   const establishments = signal<readonly EstablishmentRow[]>([]);
-  const catalogueFailed = signal(false);
+  const catalogueFailed = signal<ReadFailure | null>(null);
   const facade = {
     catalogue: catalogue.asReadonly(),
     catalogueFailed: catalogueFailed.asReadonly(),
@@ -197,7 +198,7 @@ describe('ReportPage', () => {
     // Half past midnight on 1 October in Tunis, still September in UTC: the company's month is October.
     vi.setSystemTime(new Date('2026-09-30T23:30:00Z'));
     catalogue.set([BY_CATEGORY, DEAD_STOCK, BY_PRODUCT]);
-    catalogueFailed.set(false);
+    catalogueFailed.set(null);
     report.set({ status: 'ready', result: SEPTEMBER });
     establishments.set([]);
     for (const mock of [
@@ -244,9 +245,11 @@ describe('ReportPage', () => {
 
   it('offers to read the catalogue again when it could not be read', async () => {
     catalogue.set(null);
-    catalogueFailed.set(true);
+    catalogueFailed.set({ unknown: 'quota_spent' });
     const { el, harness } = await open('/reports/expenses-by-category');
-    expect(el.querySelector('[data-testid="report-catalogue-failed"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="report-catalogue-failed"]')?.textContent).toContain(
+      'code : quota_spent',
+    );
     const asked = facade.loadCatalogue.mock.calls.length;
 
     el.querySelector<HTMLElement>('[data-testid="report-catalogue-retry"]')?.click();

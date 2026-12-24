@@ -302,7 +302,7 @@ describe('InvoicesFacade', () => {
     expect(facade.invoice()).toEqual(draft);
 
     api.invoice.mockRejectedValueOnce(new InvoicesRefused('not_found'));
-    expect(await facade.peek('c1', 'gone')).toBeNull();
+    expect(await facade.peek('c1', 'gone')).toEqual({ failure: { unknown: 'not_found' } });
     expect(facade.error()).toBeNull();
     expect(facade.busy()).toBe(false);
   });
@@ -315,7 +315,7 @@ describe('InvoicesFacade', () => {
     api.invoice.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     expect(await facade.peekAgain('c1', issued)).toBe(issued);
     api.invoice.mockRejectedValueOnce(new InvoicesRefused('not_found'));
-    expect(await facade.peekAgain('c1', issued)).toBeNull();
+    expect(await facade.peekAgain('c1', issued)).toEqual({ failure: { unknown: 'not_found' } });
     expect(facade.error()).toBeNull();
   });
 
@@ -335,7 +335,7 @@ describe('InvoicesFacade', () => {
     const answer = new HttpErrorResponse({ status: 403 });
     api.invoice.mockRejectedValueOnce(refusedFor(answer, new InvoicesRefused({ unknown: '403' })));
 
-    expect(await facade.peekAgain('c1', issued)).toBeNull();
+    expect(await facade.peekAgain('c1', issued)).toEqual({ failure: { unknown: '403' } });
   });
 
   it('marks a step busy until it answers, even during a quiet reload or when a read ends first', async () => {

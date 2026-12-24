@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { NotRead } from '../shared/errors/unknown-refusal';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -149,7 +150,7 @@ describe('InvoiceSheet', () => {
     fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
   const text = (id: string) => (q(id)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  async function open(row: InvoiceRow | null = invoice, today = '2026-09-16'): Promise<void> {
+  async function open(row: InvoiceRow | NotRead = invoice, today = '2026-09-16'): Promise<void> {
     facade.peek.mockReset().mockResolvedValue(row);
     fixture = TestBed.createComponent(InvoiceSheet);
     fixture.componentRef.setInput('invoiceId', 'i1');
@@ -325,13 +326,16 @@ describe('InvoiceSheet', () => {
   });
 
   it('says so when the document cannot be read', async () => {
-    await open(null);
-    expect(q('invoice-sheet-unreadable')).not.toBeNull();
+    await open({ failure: { unknown: 'not_found' } });
+    expect(q('invoice-sheet-unreadable')?.textContent).toContain(
+      'Ce document ne peut pas être lu.',
+    );
+    expect(q('invoice-sheet-unreadable')?.textContent).toContain('feedback.unknown_refusal');
     expect(q('invoice-sheet-title')).toBeNull();
   });
 
   it('reads the document again from the line saying it could not be read', async () => {
-    await open(null);
+    await open({ failure: 'network' });
     facade.peek.mockResolvedValue(invoice);
 
     q('invoice-sheet-retry')!.click();

@@ -29,6 +29,7 @@
     <app-read-failed
       class="text-sm"
       testId="stock-contents-failed"
+      [failure]="failed()"
       retryTestId="stock-contents-retry"
       (retry)="readAgain()"
     >

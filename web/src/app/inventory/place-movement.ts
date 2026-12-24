@@ -45,6 +45,7 @@ import type {
 } from './inventory-types';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import type { NotRead } from '../shared/errors/unknown-refusal';
 
 /** What a line of « Ce qu'il y a ici » was asked to do: move it, count it where it is, or receive more of it there. */
 export interface MovementAsked {
@@ -110,7 +111,12 @@ export class PlaceMovement implements OnInit {
   private readonly editor = viewChild(DescriptorForm);
 
   /** The read of the line's product, which the form opens on; `gone`: deleted or merged away since the line was drawn. */
-  protected readonly lineRead = signal<'reading' | 'read' | 'gone' | 'failed'>('reading');
+  protected readonly lineRead = signal<'reading' | 'read' | 'gone' | NotRead>('reading');
+  /** Why the line's product could not be read; null while it is, or was. */
+  protected readonly lineFailure = computed(() => {
+    const read = this.lineRead();
+    return typeof read === 'string' ? null : read.failure;
+  });
   /** The product the form names as the picker answers it, the line's to start with: a tracked one's form asks its lot. */
   private readonly product = signal<StockProductOption | null>(null);
   protected readonly decimals = computed(
@@ -138,9 +144,16 @@ export class PlaceMovement implements OnInit {
     }));
   };
 
-  /** What the company leaves to a receipt's cost, once asked; `mode` is null when it could not be read. */
-  private readonly costChoice = signal<{ readonly mode: CostOnReceive | null } | null>(null);
-  protected readonly costUnread = computed(() => this.costChoice()?.mode === null);
+  /** What the company leaves to a receipt's cost, once asked, or why it could not be read. */
+  private readonly costChoice = signal<{ readonly mode: CostOnReceive } | NotRead | null>(null);
+  private readonly costMode = computed(() => {
+    const choice = this.costChoice();
+    return choice !== null && 'mode' in choice ? choice.mode : null;
+  });
+  protected readonly costFailure = computed(() => {
+    const choice = this.costChoice();
+    return choice !== null && 'failure' in choice ? choice.failure : null;
+  });
   private readonly asksCost = computed(
     () => this.asked().operation === 'receive' && this.auth.hasPermission('product.cost.read'),
   );
@@ -153,7 +166,7 @@ export class PlaceMovement implements OnInit {
           this.product()?.tracking ?? 'none',
           // As on the Stock page: left out, the receipt would wait for a cost the person had at hand.
           this.asksCost(),
-          this.costChoice()?.mode ?? null,
+          this.costMode(),
         )
       : null,
   );
@@ -307,9 +320,9 @@ export class PlaceMovement implements OnInit {
     this.product.set(null);
     const answer = await this.facade.productNamed(this.companyId(), asked.line.productId);
     if (this.asked() !== asked) return;
-    const product = answer?.product ?? null;
+    const product = 'failure' in answer ? null : answer.product;
     if (product === null) {
-      this.lineRead.set(answer === null ? 'failed' : 'gone');
+      this.lineRead.set('failure' in answer ? answer : 'gone');
       return;
     }
     this.known.set(product.id, product);
@@ -321,7 +334,7 @@ export class PlaceMovement implements OnInit {
   protected async readCostChoice(): Promise<void> {
     const asked = this.asked();
     const cost = await this.facade.receiptCost(this.companyId(), asked.line.productId, '1', '0');
-    if (this.asked() === asked) this.costChoice.set({ mode: cost?.mode ?? null });
+    if (this.asked() === asked) this.costChoice.set(cost);
   }
 
   /**

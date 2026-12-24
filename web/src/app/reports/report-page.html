@@ -29,6 +29,7 @@
   } @else if (catalogueFailed() && entry() === null) {
     <app-read-failed
       testId="report-catalogue-failed"
+      [failure]="catalogueFailed()"
       retryTestId="report-catalogue-retry"
       (retry)="readAgain()"
     >

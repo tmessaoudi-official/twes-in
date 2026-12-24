@@ -39,7 +39,7 @@ import type {
 import type { PlanStep } from './stock-plan-draft';
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
-import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import type { NotRead, ReadFailure, UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { refusedFor, saidAlready } from '../shared/errors/said-already';
 
@@ -90,7 +90,10 @@ export class InventoryFacade {
   /** Which floor's building is in hand, so a live change reads that same floor again. */
   private structuresFloorId: string | null = null;
   private readonly contentsSignal = sessionSignal<LocationContents | null>(null);
-  private readonly contentsFailedSignal = sessionSignal<string | null>(null);
+  private readonly contentsFailedSignal = sessionSignal<{
+    readonly locationId: string;
+    readonly failure: ReadFailure;
+  } | null>(null);
   private readonly contentsRequests = new LatestRequest();
   /** The place and words last asked for, so a movement arriving elsewhere reads those again, answered yet or not. */
   private contentsAsked: { readonly locationId: string; readonly q: string } | null = null;
@@ -127,7 +130,7 @@ export class InventoryFacade {
   readonly structures = this.structuresSignal.asReadonly();
   /** What the place chosen on the map holds and what has its home there; null while nothing is chosen. */
   readonly contents = this.contentsSignal.asReadonly();
-  /** The place whose contents could not be read, for its panel to say; null once asked again. */
+  /** The place whose contents could not be read and why, for its panel to say; null once asked again. */
   readonly contentsFailed = this.contentsFailedSignal.asReadonly();
   /** How many products each drawn place of the floor in hand holds, by its location's id. */
   readonly holdings = this.holdingsSignal.asReadonly();
@@ -168,19 +171,18 @@ export class InventoryFacade {
   }
 
   /**
-   * The product a movement opens on: none where it was deleted or merged since, null when it could not be read. Told
+   * The product a movement opens on: none where it was deleted or merged since, or why it could not be read. Told
    * apart here, since a failure an interceptor has said already leaves no `error` to tell it by.
    */
   async productNamed(
     companyId: string,
     productId: string,
-  ): Promise<{ readonly product: StockProductOption | null } | null> {
+  ): Promise<{ readonly product: StockProductOption | null } | NotRead> {
     try {
       const [product] = await this.api.pickProducts(companyId, { ids: [productId] });
       return { product: product ?? null };
-    } catch {
-      // failure-kept: the screen tells it from a product not found, and says it.
-      return null;
+    } catch (error) {
+      return { failure: failureOf(error) };
     }
   }
 
@@ -195,7 +197,7 @@ export class InventoryFacade {
   }
 
   /**
-   * What a receipt would do to the product's cost, or nothing when it cannot be told: this is a hint beside a form,
+   * What a receipt would do to the product's cost, or why it cannot be told: this is a hint beside a form,
    * so a refusal neither marks the screen busy nor fills its error line.
    */
   async receiptCost(
@@ -203,12 +205,11 @@ export class InventoryFacade {
     productId: string,
     quantity: string,
     unitCost: string,
-  ): Promise<ReceiptCostView | null> {
+  ): Promise<ReceiptCostView | NotRead> {
     try {
       return await this.api.receiptCost(companyId, productId, quantity, unitCost);
-    } catch {
-      // failure-kept: a hint beside the form, which the receipt does without.
-      return null;
+    } catch (error) {
+      return { failure: failureOf(error) };
     }
   }
 
@@ -620,7 +621,9 @@ export class InventoryFacade {
           ([page, homes]) =>
             this.contentsSignal.set({ locationId, q, levels: page.rows, total: page.total, homes }),
         ),
-      { failed: () => this.contentsFailedSignal.set(locationId) },
+      {
+        failed: (error) => this.contentsFailedSignal.set({ locationId, failure: failureOf(error) }),
+      },
     );
   }
 

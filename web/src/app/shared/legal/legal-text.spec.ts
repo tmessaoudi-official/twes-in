@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -183,16 +184,18 @@ describe('LegalText', () => {
     );
   });
 
-  it('says the text cannot be read when the API does not answer', async () => {
-    await show('mentions', () => throwError(() => new Error('down')));
+  it('says the text cannot be read, and what the API answered', async () => {
+    await show('mentions', () =>
+      throwError(() => new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } })),
+    );
     expect(q('legal-body')).toBeNull();
-    expect(q('legal-unavailable')).not.toBeNull();
+    expect(q('legal-unavailable')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('offers to read the text again when the API did not answer', async () => {
     let answers = 0;
     await show('mentions', () =>
-      answers++ === 0 ? throwError(() => new Error('down')) : of(null),
+      answers++ === 0 ? throwError(() => new HttpErrorResponse({ status: 0 })) : of(null),
     );
     expect(read).toHaveBeenCalledTimes(1);
 

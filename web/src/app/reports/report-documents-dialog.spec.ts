@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
@@ -148,15 +149,17 @@ describe('ReportDocumentsDialog', () => {
     );
 
     TestBed.resetTestingModule();
-    documents.mockRejectedValueOnce(new Error('offline'));
-    el = await open();
-    expect(el.querySelector('[data-testid="report-documents-failed"]')?.textContent).toContain(
-      'Illisibles.',
+    documents.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
     );
+    el = await open();
+    const said = el.querySelector('[data-testid="report-documents-failed"]')?.textContent;
+    expect(said).toContain('Illisibles.');
+    expect(said).toContain('feedback.unknown_refusal');
   });
 
   it('offers to read the documents again when they could not be read', async () => {
-    documents.mockRejectedValueOnce(new Error('offline'));
+    documents.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     documents.mockResolvedValueOnce({ documents: [], more: false });
     const el = await open();
     const asked = documents.mock.calls.length;

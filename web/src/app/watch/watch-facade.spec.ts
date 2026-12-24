@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { SessionLeft } from '../shared/session/session-left';
 import { WatchApi } from './watch-api';
@@ -23,16 +24,18 @@ describe('WatchFacade', () => {
     facade = TestBed.inject(WatchFacade);
   });
 
-  it('keeps the summary shown when a later read fails, and says it is unavailable', async () => {
+  it('keeps the summary shown when a later read fails, and says why', async () => {
     api.summary.mockResolvedValueOnce({ count: 2, subjects: [], readAgainIn: after(DAY) });
     await facade.load('k1');
     expect(facade.summary()?.count).toBe(2);
     expect(facade.error()).toBeNull();
 
-    api.summary.mockRejectedValueOnce(new Error('down'));
+    api.summary.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+    );
     await facade.load('k1');
     expect(facade.summary()?.count).toBe(2);
-    expect(facade.error()).toBe('unavailable');
+    expect(facade.error()).toEqual({ unknown: 'quota_spent' });
   });
 
   it('holds the page of a subject once read', async () => {
@@ -48,9 +51,11 @@ describe('WatchFacade', () => {
     await facade.loadRows('k1', 'a', 0, 25);
     expect(facade.rows().status).toBe('gone');
 
-    api.rows.mockRejectedValueOnce(new Error('down'));
+    api.rows.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+    );
     await facade.loadRows('k1', 'a', 0, 25);
-    expect(facade.rows().status).toBe('unavailable');
+    expect(facade.rows()).toEqual({ status: 'unavailable', failure: { unknown: 'quota_spent' } });
   });
 
   describe('read again with time alone', () => {
@@ -95,9 +100,9 @@ describe('WatchFacade', () => {
     it('asks again a minute after a timed reading that failed', async () => {
       api.summary.mockResolvedValueOnce({ count: 1, subjects: [], readAgainIn: 60 });
       await facade.load('k1');
-      api.summary.mockRejectedValueOnce(new Error('down'));
+      api.summary.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
       await vi.advanceTimersByTimeAsync(61_000);
-      expect(facade.error()).toBe('unavailable');
+      expect(facade.error()).toBe('network');
 
       api.summary.mockResolvedValue({ count: 4, subjects: [], readAgainIn: after(DAY) });
       await vi.advanceTimersByTimeAsync(61_000);

@@ -164,6 +164,7 @@
                   @if (grantsUnread()) {
                     <app-read-failed
                       testId="platform-grants-error"
+                      [failure]="grantsFailure()"
                       retryTestId="platform-grants-retry"
                       (retry)="readGrantsAgain()"
                     >

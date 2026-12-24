@@ -14,6 +14,8 @@ import { PhonePairing } from '../shared/scan/phone-pairing';
 import { NotificationsApi } from './notifications-api';
 import type { InboxEntry } from './notifications-types';
 import { sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 /**
  * The notification centre as signals, and the one realtime connection of the tab, which `keepConnected` opens. The API's rows are
@@ -35,7 +37,7 @@ export class NotificationsFacade {
     {},
     'person',
   );
-  private readonly errorSignal = sessionSignal(false);
+  private readonly errorSignal = sessionSignal<ReadFailure | null>(null);
   private readonly answeredSignal = sessionSignal(false);
   private readonly markFailedSignal = sessionSignal(false);
   private readonly lists = new LatestRequest();
@@ -61,13 +63,14 @@ export class NotificationsFacade {
           this.itemsSignal.set(page.items);
           this.answeredSignal.set(true);
           this.unreadSignal.set(page.unread);
-          this.errorSignal.set(false);
+          this.errorSignal.set(null);
           this.markFailedSignal.set(false);
         },
       );
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
-      if (!sessionLeft(error)) this.errorSignal.set(true);
+      // answer-order: `take` lets only the latest question's failure through.
+      if (!sessionLeft(error)) this.errorSignal.set(failureOf(error));
     }
     // Secondary to the bell: when only this request fails, the switcher keeps the counts it last had and the bell is
     // not marked in error, since the list it draws did load.

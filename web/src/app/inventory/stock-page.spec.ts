@@ -243,7 +243,7 @@ describe('StockPage', () => {
     levelsSignal.set([shortage]);
     facade.loadStockContext.mockReset().mockResolvedValue(undefined);
     facade.loadStock.mockReset().mockResolvedValue(undefined);
-    facade.receiptCost.mockReset().mockResolvedValue(null);
+    facade.receiptCost.mockReset().mockResolvedValue({ failure: 'network' });
     facade.countContexts.mockReset().mockResolvedValue([]);
     facade.record.mockReset().mockResolvedValue(true);
     facade.receiveSplit.mockReset().mockResolvedValue(true);
@@ -795,7 +795,7 @@ describe('StockPage', () => {
     });
 
     it('says the choice of the cost could not be read, rather than nothing to choose, and reads it again', async () => {
-      facade.receiptCost.mockResolvedValue(null);
+      facade.receiptCost.mockResolvedValue({ failure: { unknown: 'quota_spent' } });
       q('stock-receive')!.click();
       await settle();
       expect(q('receipt-cost-unread')).toBeNull();
@@ -803,6 +803,7 @@ describe('StockPage', () => {
       await later();
       await settle();
       expect(q('receipt-cost-unread')?.textContent).toContain('cost_choice.unread');
+      expect(q('receipt-cost-unread')?.textContent).toContain('feedback.unknown_refusal');
 
       facade.receiptCost.mockResolvedValue(view);
       q('receipt-cost-retry')!.click();
@@ -821,7 +822,7 @@ describe('StockPage', () => {
       await settle();
       form().get('applyCost')!.setValue('last');
 
-      facade.receiptCost.mockResolvedValue(null);
+      facade.receiptCost.mockResolvedValue({ failure: 'network' });
       type('field-quantity', '10');
       await later();
       await settle();
@@ -835,7 +836,7 @@ describe('StockPage', () => {
       expect(q('receipt-cost-unread')).toBeNull();
       expect(form().get('applyCost')?.value).toBe('last');
 
-      facade.receiptCost.mockResolvedValue(null);
+      facade.receiptCost.mockResolvedValue({ failure: 'network' });
       await pick('field-productId', 'ART-2 · Écran');
       await later();
       await settle();

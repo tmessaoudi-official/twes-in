@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
+import { type ReadFailure, refusalKey } from '../errors/unknown-refusal';
 
 /**
  * What a page says when something it shows could not be read: the line in the page's own words, and « Réessayer »,
@@ -11,6 +12,10 @@ import { TranslatePipe } from '@ngx-translate/core';
  *
  * A facade whose saves share the line with its reads passes `retryable` its `readFailed()`: under a refused save the
  * line stays, and « Réessayer » does not, since reading again would not undo the refusal.
+ *
+ * A page whose words are one sentence whatever the failure hands it as `failure`: an answer the API gave is named by
+ * its code after them, so what a person reports says more than « could not be read ». One saying its facade's code
+ * through the `refusal` pipe names it already.
  */
 @Component({
   selector: 'app-read-failed',
@@ -20,6 +25,9 @@ import { TranslatePipe } from '@ngx-translate/core';
   template: `
     <div role="alert" class="text-error {{ alertClass() }}" [attr.data-testid]="testId()">
       <ng-content />
+      @if (named(); as said) {
+        &ngsp;<span>{{ said.key | translate: said.params }}</span>
+      }
     </div>
     @if (retryable()) {
       <button mat-button type="button" [attr.data-testid]="retryTestId()" (click)="retry.emit()">
@@ -36,5 +44,11 @@ export class ReadFailed {
   readonly alertClass = input('');
   /** False while the line says a refused save rather than a failed read. */
   readonly retryable = input(true);
+  /** Why the read failed, where the page's own words do not say it; a lost connection adds nothing to them. */
+  readonly failure = input<ReadFailure | null>(null);
+  protected readonly named = computed(() => {
+    const failure = this.failure();
+    return failure === null || failure === 'network' ? null : refusalKey('feedback', failure);
+  });
   readonly retry = output<void>();
 }

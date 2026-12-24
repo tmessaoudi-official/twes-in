@@ -12,7 +12,12 @@
   <h1 class="text-title">{{ 'platform.legal.title' | translate }}</h1>
   <p>{{ 'platform.legal.intro' | translate }}</p>
   @if (facade.failed()) {
-    <app-read-failed testId="legal-failed" retryTestId="legal-retry" (retry)="readAgain()">
+    <app-read-failed
+      testId="legal-failed"
+      [failure]="facade.failure()"
+      retryTestId="legal-retry"
+      (retry)="readAgain()"
+    >
       {{ 'platform.legal.failed' | translate }}
     </app-read-failed>
   } @else if (facade.saveFailed()) {

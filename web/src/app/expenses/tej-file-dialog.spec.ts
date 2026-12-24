@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -42,7 +43,7 @@ class StaticLoader implements TranslateLoader {
 
 // docs/SPEC.md § 7, 2026-09-26: the month's TEJ file, downloaded, or why the month cannot be declared yet.
 describe('TejFileDialog', () => {
-  const error = signal<string | null>(null);
+  const error = signal<string | UnknownRefusal | null>(null);
   const facade = {
     tejFile: vi.fn(),
     busy: signal(false).asReadonly(),
@@ -251,5 +252,20 @@ describe('TejFileDialog', () => {
 
     expect(q(fixture.nativeElement, 'tej-failed') !== null).toBe(said);
     expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('names the answer it has no words for after its own sentence', async () => {
+    facade.tejFile.mockImplementation(async () => {
+      error.set({ unknown: 'quota_spent' });
+      return null;
+    });
+    const fixture = open();
+    q(fixture.nativeElement, 'tej-download')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture.nativeElement, 'tej-failed')?.textContent).toContain(
+      'feedback.unknown_refusal',
+    );
   });
 });

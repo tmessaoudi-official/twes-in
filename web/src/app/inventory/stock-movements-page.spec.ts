@@ -412,7 +412,9 @@ describe('StockMovementsPage', () => {
   });
 
   it('says what the company leaves open could not be read, and reads it again keeping the cost typed', async () => {
-    facade.receiptCost.mockResolvedValueOnce(null).mockResolvedValue({ mode: 'suggest' });
+    facade.receiptCost
+      .mockResolvedValueOnce({ failure: { unknown: 'quota_spent' } })
+      .mockResolvedValue({ mode: 'suggest' });
     shown.set([uncosted]);
     await settle();
     q('row-action-enter-cost-m2')!.click();
@@ -420,6 +422,7 @@ describe('StockMovementsPage', () => {
     const inDialog = <T extends HTMLElement>(id: string): T | null =>
       document.body.querySelector<T>(`[data-testid="${id}"]`);
     expect(inDialog('receipt-cost-unread')?.textContent).toContain('cost_choice.unread');
+    expect(inDialog('receipt-cost-unread')?.textContent).toContain('feedback.unknown_refusal');
     expect(inDialog('field-applyCost')).toBeNull();
     const cost = inDialog<HTMLInputElement>('field-unitCost')!;
     cost.value = '12';

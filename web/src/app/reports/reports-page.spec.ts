@@ -15,6 +15,7 @@ import { SESSION_KINDS } from '../shared/session/session-kinds';
 import { ReportsFacade } from './reports-facade';
 import { ReportsPage } from './reports-page';
 import type { ReportEntry } from './reports-types';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -41,7 +42,7 @@ const entry = (key: string): ReportEntry => ({
 
 describe('ReportsPage', () => {
   const catalogue = signal<readonly ReportEntry[] | null>(null);
-  const failed = signal(false);
+  const failed = signal<ReadFailure | null>(null);
   const facade = {
     catalogue: catalogue.asReadonly(),
     catalogueFailed: failed.asReadonly(),
@@ -62,7 +63,7 @@ describe('ReportsPage', () => {
 
   beforeEach(() => {
     catalogue.set([entry('takings'), entry('dead-stock')]);
-    failed.set(false);
+    failed.set(null);
     facade.loadCatalogue.mockReset().mockResolvedValue(undefined);
     live.reloadOn.mockReset();
     TestBed.configureTestingModule({
@@ -108,16 +109,17 @@ describe('ReportsPage', () => {
 
   it('says when the role may read no report, and when the catalogue cannot be read', async () => {
     catalogue.set([]);
-    failed.set(true);
+    failed.set({ unknown: 'quota_spent' });
     await open();
 
     expect(q('reports-none')?.textContent).toContain('Aucun rapport.');
     expect(q('reports-list')).toBeNull();
     expect(q('reports-failed')?.textContent).toContain('Illisible.');
+    expect(q('reports-failed')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('reads the catalogue again on « Réessayer »', async () => {
-    failed.set(true);
+    failed.set('network');
     await open();
     const before = facade.loadCatalogue.mock.calls.length;
 

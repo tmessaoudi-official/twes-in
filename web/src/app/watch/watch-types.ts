@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
+
 /** One subject of « À surveiller »: a kind of condition, and how many rows it has (docs/SPEC.md § 7, the subject pages). */
 export interface WatchSubject {
   readonly kind: string;
@@ -35,7 +37,7 @@ export interface WatchRowPage {
 }
 
 /** Why the summary could not be read. */
-export type WatchError = 'unavailable';
+export type WatchError = ReadFailure;
 
 /** The API's one answer for a subject that is not there: dealt with, switched off, or not for this role. */
 export class WatchSubjectGone extends Error {

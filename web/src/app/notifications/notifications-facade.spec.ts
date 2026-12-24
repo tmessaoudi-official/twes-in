@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { SessionLeft } from '../shared/session/session-left';
@@ -75,7 +76,7 @@ describe('NotificationsFacade', () => {
     api.unreadByCompany.mockRejectedValue(new Error('offline'));
     await facade.refresh();
     expect(facade.unreadByCompany()).toEqual({ c1: 2, c2: 1 });
-    expect(facade.error()).toBe(false);
+    expect(facade.error()).toBeNull();
   });
 
   it('shows what the API returned', async () => {
@@ -85,17 +86,21 @@ describe('NotificationsFacade', () => {
 
     expect(facade.items()).toEqual([added]);
     expect(facade.unread()).toBe(1);
-    expect(facade.error()).toBe(false);
+    expect(facade.error()).toBeNull();
   });
 
   it('keeps the last list and flags the failure when a refresh fails', async () => {
-    api.list.mockResolvedValueOnce(page([added], 1)).mockRejectedValueOnce(new Error('offline'));
+    api.list
+      .mockResolvedValueOnce(page([added], 1))
+      .mockRejectedValueOnce(
+        new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+      );
 
     await facade.refresh();
     await facade.refresh();
 
     expect(facade.items()).toEqual([added]);
-    expect(facade.error()).toBe(true);
+    expect(facade.error()).toEqual({ unknown: 'quota_spent' });
   });
 
   it('says a mark that failed apart from a list that could not be read, until a mark or a read goes through', async () => {
@@ -106,7 +111,7 @@ describe('NotificationsFacade', () => {
     await facade.markRead('n1');
 
     expect(facade.markFailed()).toBe(true);
-    expect(facade.error()).toBe(false);
+    expect(facade.error()).toBeNull();
     expect(facade.items()).toEqual([added]);
 
     api.markRead.mockResolvedValueOnce(undefined);
@@ -123,7 +128,7 @@ describe('NotificationsFacade', () => {
   });
 
   it('says the centre was read only once it answered, never while asked nor after a failure', async () => {
-    api.list.mockRejectedValueOnce(new Error('offline'));
+    api.list.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     const asked = facade.refresh();
     expect(facade.answered()).toBe(false);
     await asked;
@@ -267,7 +272,7 @@ describe('NotificationsFacade', () => {
   it('says nothing of an answer dropped because the session moved, a read or a mark', async () => {
     api.list.mockRejectedValueOnce(new SessionLeft('/api/me/notifications'));
     await facade.refresh();
-    expect(facade.error()).toBe(false);
+    expect(facade.error()).toBeNull();
 
     api.markRead.mockRejectedValueOnce(new SessionLeft('/api/me/notifications/n1'));
     await facade.markRead('n1');

@@ -54,6 +54,7 @@ import {
   announceSaved,
   announceToEveryone,
 } from '../shared/testing/live';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -461,9 +462,11 @@ describe('PlatformPage', () => {
   };
   const offered = signal<readonly CompanyOption[]>([]);
   const grantsUnread = signal(false);
+  const grantsError = signal<ReadFailure | null>(null);
   const companyFacade = {
     companies: offered.asReadonly(),
     readFailed: grantsUnread.asReadonly(),
+    error: grantsError.asReadonly(),
     load: vi.fn(async () => offered()),
     switchTo: vi.fn(async () => true),
   };
@@ -522,6 +525,7 @@ describe('PlatformPage', () => {
     subscription.set(null);
     offered.set([]);
     grantsUnread.set(false);
+    grantsError.set(null);
     companyFacade.load.mockClear();
     companyFacade.switchTo.mockClear();
     facade.saveSupport.mockClear();
@@ -2404,15 +2408,17 @@ describe('PlatformPage', () => {
     waiting.set([]);
     signup.set(null);
     grantsUnread.set(true);
+    grantsError.set({ unknown: 'quota_spent' });
     const { fixture, query } = await render('/');
     expect(query('platform-waiting-empty')).toBeNull();
     expect(query('platform-grants-none')).toBeNull();
-    expect(query('platform-grants-error')).not.toBeNull();
+    expect(query('platform-grants-error')?.textContent).toContain('code : quota_spent');
 
     companyFacade.load.mockClear();
     query<HTMLButtonElement>('platform-grants-retry')!.click();
     expect(companyFacade.load).toHaveBeenCalledOnce();
     grantsUnread.set(false);
+    grantsError.set(null);
     signup.set({
       enabled: false,
       approvalRequired: true,

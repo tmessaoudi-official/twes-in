@@ -157,14 +157,15 @@ describe('WatchPage', () => {
   });
 
   it('says so when the summary cannot be read', async () => {
-    failed.set('unavailable');
+    failed.set({ unknown: 'quota_spent' });
     await open();
 
     expect(q('watch-error')?.textContent).toContain('Indisponible.');
+    expect(q('watch-error')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('offers to read the summary again when it could not be read', async () => {
-    failed.set('unavailable');
+    failed.set('network');
     await open();
     expect(facade.load).toHaveBeenCalledTimes(1);
 

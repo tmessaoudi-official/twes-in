@@ -6,6 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { ReadFailure } from '../errors/unknown-refusal';
+import { failureOf } from '../errors/unknown-refusal-api';
 import { ReadFailed } from '../feedback/read-failed';
 import { PickField, type PickOption } from '../form/pick-field';
 import { AmountPipe } from '../i18n/format-pipes';
@@ -129,7 +131,12 @@ export interface AddToChoice {
           />
         }
         @if (unreadable()) {
-          <app-read-failed testId="add-to-unreadable" retryTestId="add-to-retry" (retry)="again()">
+          <app-read-failed
+            testId="add-to-unreadable"
+            [failure]="unreadable()"
+            retryTestId="add-to-retry"
+            (retry)="again()"
+          >
             {{ 'documents.add_to.unreadable' | translate }}
           </app-read-failed>
         }
@@ -219,7 +226,7 @@ export class AddToDialog {
   protected readonly total = signal(0);
   private page = 1;
   protected readonly readingMore = signal(false);
-  protected readonly unreadable = signal(false);
+  protected readonly unreadable = signal<ReadFailure | null>(null);
   /** Only the last reading is shown: a choice changed quickly must not show an older answer over a newer one. */
   private reading = 0;
 
@@ -270,7 +277,7 @@ export class AddToDialog {
   }
 
   private async readPage(page: number, reading: number): Promise<void> {
-    this.unreadable.set(false);
+    this.unreadable.set(null);
     try {
       const found = (await this.target()?.drafts(this.customerId(), page)) ?? {
         rows: [],
@@ -284,8 +291,8 @@ export class AddToDialog {
       // An empty page is the last one, whatever the count says.
       this.total.set(found.rows.length === 0 ? shown.length : found.total);
       this.page = page;
-    } catch {
-      if (reading === this.reading) this.unreadable.set(true);
+    } catch (error) {
+      if (reading === this.reading) this.unreadable.set(failureOf(error));
     } finally {
       if (reading === this.reading) this.readingMore.set(false);
     }

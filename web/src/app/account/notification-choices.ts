@@ -14,6 +14,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { NotificationsFacade } from '../notifications/notifications-facade';
 import { notificationKindKey } from '../notifications/notifications-types';
 import { Feedback } from '../shared/feedback/feedback';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { SESSION_KINDS } from '../shared/session/session-kinds';
@@ -59,7 +61,7 @@ export class NotificationChoices implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly choices = signal<NotificationChoice[] | null>(null);
-  protected readonly unreachable = signal(false);
+  protected readonly unreachable = signal<ReadFailure | null>(null);
   protected readonly kindKey = notificationKindKey;
 
   /** In the order the API answered: the companies as the switcher lists them, then the account. */
@@ -169,12 +171,12 @@ export class NotificationChoices implements OnInit {
           this.reading = false;
           this.held = new Map(choices.map((choice) => [this.testId(choice), choice]));
           this.choices.set(choices);
-          this.unreachable.set(false);
+          this.unreachable.set(null);
         },
       );
-    } catch {
+    } catch (error) {
       this.reading = false;
-      this.unreachable.set(true);
+      this.unreachable.set(failureOf(error));
     }
   }
 }

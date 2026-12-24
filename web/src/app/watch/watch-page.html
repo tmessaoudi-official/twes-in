@@ -3,7 +3,12 @@
   <p class="text-sm text-on-surface-variant">{{ 'watch.intro' | translate }}</p>
 
   @if (error()) {
-    <app-read-failed testId="watch-error" retryTestId="watch-retry" (retry)="readAgain()">
+    <app-read-failed
+      testId="watch-error"
+      [failure]="error()"
+      retryTestId="watch-retry"
+      (retry)="readAgain()"
+    >
       {{ 'watch.errors.unavailable' | translate }}
     </app-read-failed>
   }

@@ -6,7 +6,10 @@
 # button: only the shared line, DataList's failed state, the activity bar and a home panel (its button named by
 # `feedback.retry_panel`) do. A line that offers no retry says why beside it, `<!-- read-retry: <why> -->`, and the why
 # is never empty. An alert of a page's own whose test id ends in -unread, -unreachable or -unreadable is such a line: it
-# needs that reason just above it, or a button of its own reading again just below (`(click)="rereadCustomer()"`). Reads templates and components from the index, specs excluded, and reds below a floor of shared
+# needs that reason just above it, or a button of its own reading again just below (`(click)="rereadCustomer()"`).
+# A line of fixed words, `{{ 'x' | translate }}` alone, hands `[failure]` what the facade kept, so what the API answered
+# is named after them; one with no answer to name says why inside it, `<!-- read-failure: <why> -->`.
+# Reads templates and components from the index, specs excluded, and reds below a floor of shared
 # lines, so a pattern that stops matching cannot pass over nothing.
 # Usage: read-retry.sh [--root DIR] [--floor N]
 set -uo pipefail
@@ -41,6 +44,9 @@ for file in "${files[@]}"; do
         shared=$((shared + 1))
         printf 'read-retry: FAIL — %s:%s an <app-read-failed> without (retry): « Réessayer » would read nothing again\n' "$file" "$line"
         status=1 ;;
+      unnamed)
+        printf 'read-retry: FAIL — %s:%s says a fixed sentence without [failure]: what the API answered is not named\n' "$file" "$line"
+        status=1 ;;
       reason) reasons=$((reasons + 1)) ;;
       noreason)
         printf 'read-retry: FAIL — %s:%s a read-retry: marker that says no why\n' "$file" "$line"
@@ -59,6 +65,12 @@ for file in "${files[@]}"; do
   done < <(perl -0ne '
     sub at { 1 + (() = substr($_, 0, $_[0]) =~ /\n/g) }
     while (/<app-read-failed\b((?:[^>"]|"[^"]*")*)>/g) { printf "%s\t%d\n", ($1 =~ /\(retry\)=/ ? "shared" : "unbound"), at($-[0]) }
+    while (/<app-read-failed\b((?:[^>"]|"[^"]*")*)>(.*?)<\/app-read-failed>/gs) {
+      my ($tag, $words, $here) = ($1, $2, $-[0]);
+      my $kept = $words =~ /read-failure:\s*(?!-->)\S/;
+      $words =~ s/<!--.*?-->//gs;
+      printf "unnamed\t%d\n", at($here) if !$kept && $tag !~ /\[failure\]=/ && $words !~ /\|\s*refusal\b/ && $words =~ /^\s*\{\{\s*\x27[^{}]*\|\s*translate\b/;
+    }
     while (/read-retry:(.*?)-->/gs) { my $why = $1; printf "%s\t%d\n", ($why =~ /\S/ ? "reason" : "noreason"), at($-[0]) }
     while (/<\w[\w-]*\b(?:[^>"]|"[^"]*")*>/g) {
       my ($tag, $here, $end) = ($&, $-[0], $+[0]);

@@ -147,10 +147,11 @@
                   </dd>
                 </dl>
               }
-              @if (costUnread()) {
+              @if (costFailure(); as failure) {
                 <app-read-failed
                   class="mb-4 text-sm"
                   testId="receipt-cost-unread"
+                  [failure]="failure"
                   retryTestId="receipt-cost-retry"
                   (retry)="readCostAgain()"
                 >

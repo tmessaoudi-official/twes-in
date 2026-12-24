@@ -148,11 +148,11 @@ describe('ConnectedDevices', () => {
   });
 
   it('says the list could not be read, instead of an empty one', async () => {
-    api.list.mockRejectedValue(new Error('down'));
+    api.list.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
 
     const { query } = await render();
 
-    expect(query('devices-unreachable')).not.toBeNull();
+    expect(query('devices-unreachable')?.textContent).toContain('feedback.unknown_refusal');
     expect(query('device-0')).toBeNull();
   });
 

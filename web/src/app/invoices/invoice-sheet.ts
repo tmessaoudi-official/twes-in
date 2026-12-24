@@ -26,6 +26,7 @@ import { withdrawn } from '../shared/theme/lifecycle-tones';
 import { onRecord } from '../shared/actions/record-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { DocumentActions } from '../shared/ui/document-actions';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -80,6 +81,8 @@ export class InvoiceSheet {
   private readonly requests = new LatestRequest();
   /** undefined while it is read, null when it cannot be. */
   protected readonly invoice = signal<InvoiceRow | null | undefined>(undefined);
+  /** Why it cannot be, for the line saying so. */
+  protected readonly unread = signal<ReadFailure | null>(null);
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly options = this.facade.options;
   protected readonly scale = computed(() => this.options()?.currencyScale ?? null);
@@ -150,7 +153,8 @@ export class InvoiceSheet {
       () => (shown ? this.facade.peekAgain(companyId, shown) : this.facade.peek(companyId, id)),
       (read) => {
         const opened = this.invoice() === undefined;
-        this.invoice.set(read);
+        this.unread.set('failure' in read ? read.failure : null);
+        this.invoice.set('failure' in read ? null : read);
         // Opened from the list by a click or a key: the reader goes on from its heading.
         if (opened) queueMicrotask(() => this.heading()?.nativeElement.focus());
       },

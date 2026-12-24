@@ -10,6 +10,8 @@ import { documentLink } from './report-view';
 import { ReportsFacade } from './reports-facade';
 import type { ReportDocument, ReportDocuments, ReportQuery } from './reports-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 export interface ReportDocumentsData {
   readonly companyId: string;
@@ -48,6 +50,7 @@ export interface ReportDocumentsData {
         @if (failed()) {
           <app-read-failed
             testId="report-documents-failed"
+            [failure]="failed()"
             retryTestId="report-documents-retry"
             (retry)="readDocuments()"
           >
@@ -134,7 +137,7 @@ export class ReportDocumentsDialog implements OnInit {
   private readonly facade = inject(ReportsFacade);
 
   protected readonly read = signal<ReportDocuments | null>(null);
-  protected readonly failed = signal(false);
+  protected readonly failed = signal<ReadFailure | null>(null);
 
   async ngOnInit(): Promise<void> {
     await this.readDocuments();
@@ -142,7 +145,7 @@ export class ReportDocumentsDialog implements OnInit {
 
   /** On opening, and again on « Réessayer ». */
   protected async readDocuments(): Promise<void> {
-    this.failed.set(false);
+    this.failed.set(null);
     try {
       // answer-order: one figure a dialog, read again only after its first answer failed.
       this.read.set(
@@ -153,8 +156,8 @@ export class ReportDocumentsDialog implements OnInit {
           this.data.row,
         ),
       );
-    } catch {
-      this.failed.set(true);
+    } catch (error) {
+      this.failed.set(failureOf(error));
     }
   }
 

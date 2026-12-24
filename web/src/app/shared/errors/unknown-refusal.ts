@@ -8,6 +8,14 @@ export interface UnknownRefusal {
   readonly unknown: string;
 }
 
+/** Why something could not be read, as `failureOf` says it: no answer, or the one the API gave, by its code. */
+export type ReadFailure = 'network' | UnknownRefusal;
+
+/** What stands for a thing asked for and not read: why, for the screen that asked to say. */
+export interface NotRead {
+  readonly failure: ReadFailure;
+}
+
 export const UNKNOWN_REFUSAL = 'feedback.unknown_refusal';
 
 /** A fault of the page itself rather than an answer (`failureOf`): said in a sentence of its own, naming no code. */

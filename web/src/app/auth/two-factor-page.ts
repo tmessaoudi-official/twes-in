@@ -37,7 +37,11 @@ import { typedCode } from '../shared/form/typed-code';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import { onTypedText, typedText } from '../shared/form/typed-text';
 import { TypedFirst } from '../shared/a11y/typed-first';
-import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
+import {
+  type ReadFailure,
+  refusalKey,
+  type UnknownRefusal,
+} from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
 /**
@@ -106,7 +110,7 @@ export class TwoFactorPage {
   protected readonly passkeys = signal<PasskeySummary[]>([]);
   /** Whether the list was read: until then the page says nothing of having none, and a failed read says itself. */
   protected readonly passkeysKnown = signal(false);
-  protected readonly passkeysUnread = signal(false);
+  protected readonly passkeysUnread = signal<ReadFailure | null>(null);
   protected readonly passkeyError = signal<LoginError | UnknownRefusal | null>(null);
   /** Said under its own button, so a refused removal never reads as the recovery codes' form failing. */
   protected readonly removeError = signal<LoginError | UnknownRefusal | null>(null);
@@ -493,7 +497,7 @@ export class TwoFactorPage {
 
   private async loadPasskeys(): Promise<void> {
     const outcome = await this.auth.listPasskeys();
-    this.passkeysUnread.set(!outcome.ok);
+    this.passkeysUnread.set(outcome.ok ? null : unreadFor(outcome.error));
     if (outcome.ok) {
       this.passkeys.set(outcome.passkeys);
       this.passkeysKnown.set(true);
@@ -503,11 +507,17 @@ export class TwoFactorPage {
   /** Read as on opening, what the page was opened for (`land`) included. */
   protected async readPasskeysAgain(): Promise<void> {
     await this.loadPasskeys();
-    if (!this.passkeysUnread()) this.land();
+    if (this.passkeysUnread() === null) this.land();
   }
 }
 
 /** A secret in groups of four, which is how people copy a key by hand. */
 function grouped(secret: string | undefined): string {
   return secret?.match(/.{1,4}/g)?.join(' ') ?? '';
+}
+
+/** Why the keys could not be read; one an interceptor has said already adds nothing to the page's own words. */
+function unreadFor(error: string | UnknownRefusal | null): ReadFailure {
+  if (error === null || error === 'network') return 'network';
+  return typeof error === 'string' ? { unknown: error } : error;
 }

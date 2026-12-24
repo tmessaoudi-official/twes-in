@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -257,14 +258,14 @@ describe('AddToDialog', () => {
       drafts: vi
         .fn(async () => ({ rows: [{ ...carthage, id: 'i2' }], total: 2 }))
         .mockResolvedValueOnce({ rows: [carthage], total: 2 })
-        .mockRejectedValueOnce(new Error('down')),
+        .mockRejectedValueOnce(new HttpErrorResponse({ status: 500 })),
     };
     await open({ ...asked, targets: [invoices], count: 1, scale: 3, customerId: 'k1' });
 
     q('add-to-more')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(q('add-to-unreadable')).not.toBeNull();
+    expect(q('add-to-unreadable')?.textContent).toContain('feedback.unknown_refusal');
     expect(q('add-to-draft-i1')).not.toBeNull();
 
     q('add-to-retry')!.click();

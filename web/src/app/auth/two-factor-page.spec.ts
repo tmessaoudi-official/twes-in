@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -1306,8 +1307,16 @@ describe('TwoFactorPage', () => {
       passkeySignInAllowed: false,
       passkeysElsewhere: 0,
     };
-    const unread = (error: string | null) => () =>
+    const unread = (error: string | UnknownRefusal | null) => () =>
       facade.listPasskeys.mockResolvedValueOnce({ ok: false, error });
+
+    it('names what the API answered after its own words', async () => {
+      const { query } = await render(passkeyOnly, [laptop], unread({ unknown: '500' }), 'codes');
+      expect(query('two-factor-passkeys-unread')?.textContent).toContain('Clés non lues');
+      expect(query('two-factor-passkeys-unread')?.textContent).toContain(
+        'feedback.unknown_refusal',
+      );
+    });
 
     it.each(['network', null])(
       'says so rather than that there are none, and reads them again (%s)',

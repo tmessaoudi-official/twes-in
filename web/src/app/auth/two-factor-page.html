@@ -293,6 +293,7 @@
         @if (passkeysUnread()) {
           <app-read-failed
             testId="two-factor-passkeys-unread"
+            [failure]="passkeysUnread()"
             retryTestId="two-factor-passkeys-retry"
             (retry)="readPasskeysAgain()"
           >

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -119,14 +120,17 @@ describe('DemoMailsPage', () => {
   });
 
   it('says when the mails cannot be read', async () => {
-    api.list.mockRejectedValue(new Error('down'));
+    api.list.mockRejectedValue(
+      new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+    );
     await open();
 
     expect(q('demo-mails-error')?.getAttribute('role')).toBe('alert');
+    expect(q('demo-mails-error')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('offers to read the mails again when they could not be read', async () => {
-    api.list.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce([]);
+    api.list.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValueOnce([]);
     await open();
     expect(api.list).toHaveBeenCalledTimes(1);
 

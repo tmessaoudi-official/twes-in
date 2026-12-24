@@ -247,7 +247,7 @@ export class StockMovementsPage {
     this.preparingCost = true;
     const cost = await this.facade.receiptCost(companyId, receipt.productId, '1', '0');
     this.preparingCost = false;
-    const descriptor = receiptCostForm(cost?.mode ?? null);
+    const descriptor = receiptCostForm('failure' in cost ? null : cost.mode);
     const group = buildFormGroup(descriptor, typed);
     const enter = (values: FormValues): Promise<FormAnswer<unknown>> => {
       const { unitCost, applyCost } = receiptCostInput(values);
@@ -256,7 +256,13 @@ export class StockMovementsPage {
     const entered = await firstValueFrom(
       this.dialog
         .open<ReceiptCostDialog, ReceiptCostDialogData, boolean | 'again'>(ReceiptCostDialog, {
-          data: { descriptor, group, receipt, choiceUnread: cost === null, enter },
+          data: {
+            descriptor,
+            group,
+            receipt,
+            choiceUnread: 'failure' in cost ? cost.failure : null,
+            enter,
+          },
           autoFocus: 'first-tabbable',
         })
         .afterClosed(),

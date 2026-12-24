@@ -33,6 +33,7 @@ import {
 import { announceSaved } from '../shared/testing/live';
 import { TextsParts } from '../shared/i18n/texts-part';
 import type { FieldRefusal } from '../shared/form/field-refusals';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -103,7 +104,7 @@ describe('StockLocationsPage', () => {
     reviseLocation: vi.fn(),
     clearError: vi.fn(),
     contents: signal(null).asReadonly(),
-    contentsFailed: signal<string | null>(null).asReadonly(),
+    contentsFailed: signal<{ locationId: string; failure: ReadFailure } | null>(null).asReadonly(),
     loadContents: vi.fn(),
     reloadContents: vi.fn(),
   };

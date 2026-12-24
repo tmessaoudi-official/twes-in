@@ -5,7 +5,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { OpenSubject } from '../shared/feedback/open-subject';
 import { saidAlready, sessionLeft } from '../shared/errors/said-already';
-import { refusalKey } from '../shared/errors/unknown-refusal';
+import { type ReadFailure, refusalKey } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 import type { LegalLanguage } from '../shared/legal/legal-api';
 import type { LegalPage } from '../shared/legal/legal-pages';
@@ -28,10 +28,12 @@ export class PlatformLegalFacade {
   private readonly overviewSignal = sessionSignal<readonly LegalStatusRow[]>([]);
   private readonly versionsSignal = sessionSignal<readonly LegalVersionRow[]>([]);
   /**
-   * A failure is one thing here, the API not reached or refusing: the page says so without a reason. A proof of who is
-   * at the screen the operator declined is their own choice, said nowhere.
+   * A failure is one thing here, the API not reached or refusing, which it then names by its code. A proof of who is at
+   * the screen the operator declined is their own choice, said nowhere.
    */
-  private readonly state = requestState<true>((error) => (stepUpAsked(error) ? null : true));
+  private readonly state = requestState<ReadFailure>((error) =>
+    stepUpAsked(error) ? null : failureOf(error),
+  );
   private readonly identitySignal = sessionSignal<Readonly<Record<string, string>>>({});
   private readonly identityRefusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly bodyRefusalSignal = sessionSignal<FieldRefusal | null>(null);
@@ -60,6 +62,8 @@ export class PlatformLegalFacade {
   readonly country = this.countrySignal.asReadonly();
   /** Whether the last read did not reach the API: the pages say so, with « Réessayer ». */
   readonly failed = this.state.readFailed;
+  /** Why, when the API answered. */
+  readonly failure = this.state.error;
   /**
    * Whether the last save or publication was not confirmed, which reading again would not undo: said in its own
    * words. A proof the operator declined is their own choice and sets neither.

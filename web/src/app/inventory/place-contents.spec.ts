@@ -26,6 +26,7 @@ import { TYPING_PAUSE } from '../shared/form/typing-pause';
 import { InventoryFacade } from './inventory-facade';
 import type { LocationContents, StockLevelRow } from './inventory-types';
 import { CONTENTS_SEARCH_FROM, type PlaceAct, PlaceContents } from './place-contents';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -101,7 +102,7 @@ class Host {
 
 describe('PlaceContents', () => {
   const contents = signal<LocationContents | null>(null);
-  const contentsFailed = signal<string | null>(null);
+  const contentsFailed = signal<{ locationId: string; failure: ReadFailure } | null>(null);
   const facade = {
     contents: contents.asReadonly(),
     contentsFailed: contentsFailed.asReadonly(),
@@ -291,10 +292,10 @@ describe('PlaceContents', () => {
 
   it('says the place could not be read rather than read for ever, and reads it again', async () => {
     facade.loadContents.mockImplementation(async (_company: string, locationId: string) => {
-      contentsFailed.set(locationId);
+      contentsFailed.set({ locationId, failure: { unknown: 'quota_spent' } });
     });
     await open();
-    expect(q('stock-contents-failed')).not.toBeNull();
+    expect(q('stock-contents-failed')?.textContent).toContain('feedback.unknown_refusal');
     expect(q('stock-contents')?.textContent).not.toContain('Lecture…');
 
     facade.loadContents.mockClear().mockImplementation(async (_company: string, at: string) => {
@@ -312,7 +313,7 @@ describe('PlaceContents', () => {
     answering((locationId, words) => ({ ...holding(locationId, 9), q: words }));
     await open();
     facade.loadContents.mockReset().mockImplementation(async (_company: string, at: string) => {
-      contentsFailed.set(at);
+      contentsFailed.set({ locationId: at, failure: 'network' });
     });
     await type('vis');
     expect(q('stock-contents-failed')).not.toBeNull();
@@ -322,7 +323,7 @@ describe('PlaceContents', () => {
   });
 
   it('says nothing of another place that could not be read', async () => {
-    contentsFailed.set('l9');
+    contentsFailed.set({ locationId: 'l9', failure: 'network' });
     await open();
     expect(q('stock-contents-failed')).toBeNull();
     expect(q('stock-contents')?.textContent).toContain('Lecture…');

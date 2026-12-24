@@ -6,6 +6,7 @@
     [retryable]="reason === 'lost' || reason === 'decoder'"
     (retry)="retry()"
   >
+    <!-- read-failure: the browser refused the camera, and the words are its reason; no answer to name -->
     {{ 'scan.camera.refused.' + reason | translate }}
   </app-read-failed>
 }

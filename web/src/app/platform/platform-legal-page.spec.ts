@@ -24,6 +24,7 @@ import { announcePlatformSettingMoved, announceToEveryone } from '../shared/test
 import { PlatformLegalFacade } from './platform-legal-facade';
 import { PlatformLegalPage } from './platform-legal-page';
 import type { LegalStatusRow, LegalVersionRow } from './platform-legal-types';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -126,6 +127,7 @@ describe('PlatformLegalPage', () => {
     versions: ReturnType<typeof signal<readonly LegalVersionRow[]>>;
     busy: ReturnType<typeof signal<boolean>>;
     failed: ReturnType<typeof signal<boolean>>;
+    failure: ReturnType<typeof signal<ReadFailure | null>>;
     saveFailed: ReturnType<typeof signal<boolean>>;
     bodyRefusal: ReturnType<typeof signal<FieldRefusal | null>>;
     forgetBodyRefusal: ReturnType<typeof vi.fn>;
@@ -196,6 +198,7 @@ describe('PlatformLegalPage', () => {
       versions: signal<readonly LegalVersionRow[]>([]),
       busy: signal(false),
       failed: signal(false),
+      failure: signal<ReadFailure | null>(null),
       saveFailed: signal(false),
       bodyRefusal: signal<FieldRefusal | null>(null),
       forgetBodyRefusal: vi.fn(() => facade.bodyRefusal.set(null)),
@@ -286,8 +289,9 @@ describe('PlatformLegalPage', () => {
 
   it('offers to read the pages again when they could not be read', async () => {
     facade.failed.set(true);
+    facade.failure.set({ unknown: 'quota_spent' });
     await render();
-    expect(q('legal-failed')).not.toBeNull();
+    expect(q('legal-failed')?.textContent).toContain('feedback.unknown_refusal');
     const asked = facade.load.mock.calls.length;
 
     q('legal-retry')?.click();

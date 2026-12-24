@@ -61,6 +61,7 @@ import { ScanBus } from '../shared/scan/scan-bus';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { Immersive } from '../shared/ui/immersive';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -208,7 +209,7 @@ describe('StockMapPage', () => {
   const facade = {
     countContexts: vi.fn(async () => []),
     contents: contents.asReadonly(),
-    contentsFailed: signal<string | null>(null).asReadonly(),
+    contentsFailed: signal<{ locationId: string; failure: ReadFailure } | null>(null).asReadonly(),
     receiptCost: vi.fn(async () => ({ mode: 'average' })),
     holdings: holdings.asReadonly(),
     reloadHoldings: vi.fn(),

@@ -54,6 +54,7 @@
       class="px-6 pt-3"
       alertClass="text-sm"
       testId="notifications-failed"
+      [failure]="failed()"
       retryTestId="notifications-retry"
       (retry)="readAgain()"
     >

@@ -12,6 +12,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { saidAlready } from '../shared/errors/said-already';
 import { Feedback } from '../shared/feedback/feedback';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { alreadyEnded, type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
@@ -37,7 +39,7 @@ export class ConnectedDevices implements OnInit {
   protected readonly format = inject(FormatFacade);
 
   protected readonly devices = signal<ConnectedDevice[] | null>(null);
-  protected readonly unreachable = signal(false);
+  protected readonly unreachable = signal<ReadFailure | null>(null);
   protected readonly busy = signal(false);
   protected readonly others = computed(() => (this.devices() ?? []).filter((d) => !d.current));
 
@@ -97,11 +99,11 @@ export class ConnectedDevices implements OnInit {
         () => this.api.list(),
         (devices) => {
           this.devices.set(devices);
-          this.unreachable.set(false);
+          this.unreachable.set(null);
         },
       );
-    } catch {
-      this.unreachable.set(true);
+    } catch (error) {
+      this.unreachable.set(failureOf(error));
     }
   }
 }

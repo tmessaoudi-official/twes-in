@@ -69,7 +69,12 @@
         <p data-testid="watch-gone">{{ 'watch.unknown' | translate }}</p>
       }
       @case ('unavailable') {
-        <app-read-failed testId="watch-error" retryTestId="watch-retry" (retry)="readAgain()">
+        <app-read-failed
+          testId="watch-error"
+          [failure]="rowsFailure()"
+          retryTestId="watch-retry"
+          (retry)="readAgain()"
+        >
           {{ 'watch.errors.unavailable' | translate }}
         </app-read-failed>
       }

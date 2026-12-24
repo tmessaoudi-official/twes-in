@@ -120,12 +120,12 @@ describe('InvoiceReminders', () => {
   it('reads again for another invoice, and says when it could not read', async () => {
     api.list.mockResolvedValue([first]);
     await show('f1');
-    api.list.mockRejectedValue(new InvoicesRefused('network'));
+    api.list.mockRejectedValue(new InvoicesRefused({ unknown: 'quota_spent' }));
     await show('f2');
 
     expect(api.list).toHaveBeenLastCalledWith('c1', 'f2');
     expect(q('invoice-reminder-1')).toBeNull();
-    expect(q('invoice-reminders-error')).not.toBeNull();
+    expect(q('invoice-reminders-error')?.textContent).toContain('feedback.unknown_refusal');
   });
 
   it('reads the reminders again on « Réessayer »', async () => {

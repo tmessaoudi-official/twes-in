@@ -17,6 +17,8 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { DEMO_MAIL_KIND, DemoMailsApi, type DemoMail } from './demo-mails-api';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 /**
  * « Courriers de la démo »: what the application would have mailed the visitor, kept instead, so a demo shows its
@@ -37,7 +39,7 @@ export class DemoMailsPage implements OnInit {
 
   /** Null until the first read answers. */
   protected readonly mails = signal<readonly DemoMail[] | null>(null);
-  protected readonly failed = signal(false);
+  protected readonly failed = signal<ReadFailure | null>(null);
   private readonly openedId = signal<string | null>(null);
   /** The mail picked, else the latest: a mail that arrives while one is read leaves that one open. */
   protected readonly opened = computed(() => {
@@ -70,11 +72,11 @@ export class DemoMailsPage implements OnInit {
         () => this.api.list(companyId),
         (mails) => {
           this.mails.set(mails);
-          this.failed.set(false);
+          this.failed.set(null);
         },
       );
-    } catch {
-      this.failed.set(true);
+    } catch (error) {
+      this.failed.set(failureOf(error));
     }
   }
 }

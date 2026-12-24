@@ -106,7 +106,7 @@ describe('WatchSubjectPage', () => {
             summary: signal(summary).asReadonly(),
             rows: signal(
               unavailable
-                ? { status: 'unavailable' }
+                ? { status: 'unavailable', failure: { unknown: 'quota_spent' } }
                 : { status: 'ready', page: { rows, total: rows.length } },
             ).asReadonly(),
             renewed: signal(0).asReadonly(),
@@ -135,7 +135,7 @@ describe('WatchSubjectPage', () => {
 
   it('offers to read the subject again when it could not be read', async () => {
     await open('invoices.instruments_due', [], () => true, true);
-    expect(q('watch-error')).not.toBeNull();
+    expect(q('watch-error')?.textContent).toContain('feedback.unknown_refusal');
     const asked = facade.load.mock.calls.length;
 
     q('watch-retry')?.click();

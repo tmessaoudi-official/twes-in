@@ -439,9 +439,12 @@ describe('PlaceMovement', () => {
     });
 
     it('says the choice could not be read, and reads it again over what was typed', async () => {
-      facade.receiptCost.mockResolvedValueOnce(null).mockResolvedValue({ mode: 'suggest' });
+      facade.receiptCost
+        .mockResolvedValueOnce({ failure: { unknown: 'quota_spent' } })
+        .mockResolvedValue({ mode: 'suggest' });
       await open({ operation: 'receive', line });
       expect(q('place-movement-cost-unread')?.textContent).toContain('cost_choice.unread');
+      expect(q('place-movement-cost-unread')?.textContent).toContain('feedback.unknown_refusal');
       input('unitCost').value = '4';
       input('unitCost').dispatchEvent(new Event('input'));
       q('place-movement-cost-retry')!.click();
@@ -461,9 +464,10 @@ describe('PlaceMovement', () => {
   });
 
   it('reads the product again when it could not be read', async () => {
-    facade.productNamed.mockResolvedValueOnce(null);
+    facade.productNamed.mockResolvedValueOnce({ failure: { unknown: 'quota_spent' } });
     await open();
     expect(q('place-movement-unread')?.textContent).toContain('inventory.plan.here.product_unread');
+    expect(q('place-movement-unread')?.textContent).toContain('feedback.unknown_refusal');
     expect(q('place-movement-reading')).toBeNull();
     expect(q('place-movement-gone')).toBeNull();
 

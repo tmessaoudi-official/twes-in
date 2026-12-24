@@ -252,7 +252,7 @@ describe('InventoryFacade', () => {
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
     expect(await facade.productNamed('c1', 'p9')).toEqual({ product: null });
-    expect(await facade.productNamed('c1', 'p9')).toBeNull();
+    expect(await facade.productNamed('c1', 'p9')).toEqual({ failure: 'network' });
     expect(api.pickProducts).toHaveBeenLastCalledWith('c1', { ids: ['p9'] });
     // The panel that opens on it says so in its own words.
     expect(facade.error()).toBeNull();
@@ -260,11 +260,16 @@ describe('InventoryFacade', () => {
 
   it('names the place whose contents could not be read, until it is asked again', async () => {
     api.levels
-      .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }))
+      .mockRejectedValueOnce(
+        new HttpErrorResponse({ status: 403, error: { error: 'quota_spent' } }),
+      )
       .mockResolvedValue({ rows: [level], total: 1 });
 
     await facade.loadContents('c1', 'r1');
-    expect(facade.contentsFailed()).toBe('r1');
+    expect(facade.contentsFailed()).toEqual({
+      locationId: 'r1',
+      failure: { unknown: 'quota_spent' },
+    });
 
     const again = facade.loadContents('c1', 'r1');
     expect(facade.contentsFailed()).toBeNull();

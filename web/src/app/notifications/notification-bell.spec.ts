@@ -22,6 +22,7 @@ import { NotificationBell } from './notification-bell';
 import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry } from './notifications-types';
 import { figuresIn } from '../shared/testing/format';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -124,7 +125,7 @@ describe('NotificationBell', () => {
   const items = signal<readonly InboxEntry[]>([]);
   const unread = signal(0);
   const permitted = signal(true);
-  const failed = signal(false);
+  const failed = signal<ReadFailure | null>(null);
   const markFailed = signal(false);
   const answered = signal(true);
   const texts = { open: vi.fn<(name: string) => Promise<void>>() };
@@ -148,7 +149,7 @@ describe('NotificationBell', () => {
     items.set([]);
     unread.set(0);
     permitted.set(true);
-    failed.set(false);
+    failed.set(null);
     markFailed.set(false);
     answered.set(true);
     vi.clearAllMocks();
@@ -711,7 +712,7 @@ describe('NotificationBell', () => {
 
   // A list that could not be read said « Aucune notification. », and a mark that failed said nothing (U4).
   it('says the notifications could not be read, rather than that there are none, and keeps what it showed', async () => {
-    failed.set(true);
+    failed.set('network');
     const fixture = render();
     await open(fixture);
     expect(text(document.querySelector('[data-testid="notifications-failed"]'))).toBe(
@@ -726,7 +727,7 @@ describe('NotificationBell', () => {
   });
 
   it('offers to read the notifications again when they could not be read', async () => {
-    failed.set(true);
+    failed.set('network');
     const fixture = render();
     await open(fixture);
     const asked = facade.refresh.mock.calls.length;

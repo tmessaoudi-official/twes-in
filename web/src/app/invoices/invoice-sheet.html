@@ -54,6 +54,7 @@
   @if (invoice() === null) {
     <app-read-failed
       testId="invoice-sheet-unreadable"
+      [failure]="unread()"
       retryTestId="invoice-sheet-retry"
       (retry)="readAgain()"
     >

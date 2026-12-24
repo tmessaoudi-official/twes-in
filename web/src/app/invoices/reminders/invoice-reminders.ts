@@ -18,6 +18,8 @@ import { DayPipe } from '../../shared/i18n/format-pipes';
 import type { InvoiceReminderRow } from '../invoices-types';
 import { RemindersApi } from './reminders-api';
 import { ReadFailed } from '../../shared/feedback/read-failed';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
+import type { ReadFailure } from '../../shared/errors/unknown-refusal';
 
 /**
  * The stages of the company's reminder calendar a late invoice reached, each with the late fee it drafted when the
@@ -31,6 +33,7 @@ import { ReadFailed } from '../../shared/feedback/read-failed';
     @if (error()) {
       <app-read-failed
         testId="invoice-reminders-error"
+        [failure]="error()"
         retryTestId="invoice-reminders-retry"
         (retry)="readAgain()"
       >
@@ -80,7 +83,7 @@ export class InvoiceReminders {
   readonly invoiceId = input.required<string>();
 
   protected readonly rows = signal<readonly InvoiceReminderRow[]>([]);
-  protected readonly error = signal(false);
+  protected readonly error = signal<ReadFailure | null>(null);
   /** The latest read: an answer for an invoice no longer shown is dropped. */
   private request = 0;
 
@@ -106,15 +109,15 @@ export class InvoiceReminders {
   private async load(companyId: string, invoiceId: string, quiet = false): Promise<void> {
     const request = ++this.request;
     if (!quiet) this.rows.set([]);
-    this.error.set(false);
+    this.error.set(null);
     try {
       const rows = await this.api.list(companyId, invoiceId);
       if (request === this.request) {
         this.rows.set(rows);
       }
-    } catch {
+    } catch (error) {
       if (request === this.request) {
-        this.error.set(true);
+        this.error.set(failureOf(error));
       }
     }
   }

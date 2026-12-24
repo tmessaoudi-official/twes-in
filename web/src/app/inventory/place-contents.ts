@@ -121,7 +121,10 @@ export class PlaceContents {
     };
   });
   /** This place, or the words last asked of it, could not be read: said here, where the person is looking. */
-  protected readonly failed = computed(() => this.facade.contentsFailed() === this.locationId());
+  protected readonly failed = computed(() => {
+    const failed = this.facade.contentsFailed();
+    return failed?.locationId === this.locationId() ? failed.failure : null;
+  });
   /** The field is offered once the place holds more than a glance takes, and stays while words narrow it. */
   protected readonly searchable = computed(() => {
     const now = this.here();

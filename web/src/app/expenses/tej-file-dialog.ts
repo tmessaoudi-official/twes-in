@@ -6,6 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { FileSaver } from '../shared/files/save-file';
 import type { FieldOption } from '../shared/form/form-types';
 import { Select } from '../shared/form/select';
@@ -32,6 +34,7 @@ export interface TejFileDialogData {
     MatDialogModule,
     FormsModule,
     Select,
+    RefusalPipe,
     RouterLink,
     TranslatePipe,
     DayPipe,
@@ -87,10 +90,13 @@ export interface TejFileDialogData {
             }
           </div>
         }
-        @if (failed()) {
+        @if (failed(); as failure) {
           <!-- read-retry: « Télécharger » below makes the file again; it is the way to try again. -->
           <p role="alert" class="text-error" data-testid="tej-failed">
             {{ 'expenses.tej_file.failed' | translate }}
+            @if (failure !== 'network') {
+              {{ failure | refusal: 'feedback' }}
+            }
           </p>
         }
       </div>
@@ -121,13 +127,14 @@ export class TejFileDialog {
   protected readonly months = this.data.months;
   protected readonly month = signal(this.data.months[0]?.value ?? '');
   protected readonly refusal = signal<Extract<TejFileAnswer, { kind: 'refused' }> | null>(null);
-  protected readonly failed = signal(false);
+  /** Why the file was not made: an answer is named after the sentence, a lost connection adds nothing to it. */
+  protected readonly failed = signal<ReadFailure | null>(null);
 
   /** Another month: what was said of the one asked before no longer holds, and neither sentence names its month. */
   protected choose(month: string): void {
     this.month.set(month);
     this.refusal.set(null);
-    this.failed.set(false);
+    this.failed.set(null);
   }
 
   protected async download(): Promise<void> {
@@ -143,14 +150,21 @@ export class TejFileDialog {
     // A failure an interceptor has said already (the demo's refusal) leaves no error, and no line here either.
     // Nor does an answer about a month left meanwhile, which would be read as the one chosen since.
     const still = this.month() === month;
-    this.failed.set(still && answer === null && this.facade.error() !== null);
+    const failure = this.facade.error();
+    this.failed.set(
+      still && answer === null && failure !== null
+        ? typeof failure === 'string'
+          ? 'network'
+          : failure
+        : null,
+    );
     if (answer === null) return;
     if (answer.kind === 'refused') {
       if (still) this.refusal.set(answer);
       return;
     }
     if (answer.kind === 'step_up') {
-      this.failed.set(still);
+      this.failed.set(still ? 'network' : null);
       return;
     }
     this.saver.save(answer.file, answer.filename);

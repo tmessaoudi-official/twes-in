@@ -40,10 +40,11 @@
             testId="place-movement-count-effect"
           />
         }
-        @if (costUnread()) {
+        @if (costFailure(); as failure) {
           <app-read-failed
             class="mb-3 text-sm"
             testId="place-movement-cost-unread"
+            [failure]="failure"
             retryTestId="place-movement-cost-retry"
             (retry)="readCostChoice()"
           >
@@ -65,10 +66,11 @@
         </div>
       </app-descriptor-form>
     }
-  } @else if (lineRead() === 'failed') {
+  } @else if (lineFailure(); as failure) {
     <app-read-failed
       class="text-sm"
       testId="place-movement-unread"
+      [failure]="failure"
       retryTestId="place-movement-retry"
       (retry)="readProduct()"
     >

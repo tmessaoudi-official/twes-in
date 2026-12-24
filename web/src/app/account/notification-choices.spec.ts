@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   provideTranslateLoader,
@@ -372,11 +373,12 @@ describe('NotificationChoices', () => {
   });
 
   it('says the list could not be read', async () => {
-    api.list.mockRejectedValue(new Error('offline'));
+    api.list.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
     const root = await render();
-    expect(text(byTestId(root, 'notification-choices-unreachable'))).toBe(
-      'Les notifications n’ont pas pu être lues.',
-    );
+    const said = text(byTestId(root, 'notification-choices-unreachable'));
+    expect(said).toContain('Les notifications n’ont pas pu être lues.');
+    // What the API answered is named after the sentence.
+    expect(said).toContain('feedback.unknown_refusal');
     expect(root.querySelector('[data-testid^="notification-group-"]')).toBeNull();
   });
 

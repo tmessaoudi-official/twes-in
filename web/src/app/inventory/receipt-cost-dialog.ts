@@ -13,14 +13,15 @@ import { AmountPipe, DayPipe, MomentPipe } from '../shared/i18n/format-pipes';
 import type { DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
 import type { StockMovementListRow } from './inventory-forms';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 
 export interface ReceiptCostDialogData {
   descriptor: FormDescriptor;
   group: DescriptorFormGroup;
   /** The receipt, as the movements list names it: the cost is final once entered, so the question says which it is. */
   receipt: StockMovementListRow;
-  /** What the company leaves to the receipt could not be read, so a choice may be missing from the form. */
-  choiceUnread: boolean;
+  /** Why what the company leaves to the receipt could not be read, a choice then missing from the form; null once it was. */
+  choiceUnread: ReadFailure | null;
   /** Enters the cost; the dialog stays open on a refusal and says it under its field. */
   enter: (values: FormValues) => Promise<FormAnswer<unknown>>;
 }
@@ -88,6 +89,7 @@ export interface ReceiptCostDialogData {
         <app-read-failed
           class="text-sm"
           testId="receipt-cost-unread"
+          [failure]="data.choiceUnread"
           retryTestId="receipt-cost-retry"
           (retry)="ref.close('again')"
         >

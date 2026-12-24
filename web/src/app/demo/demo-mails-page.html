@@ -3,7 +3,12 @@
   <p class="text-sm text-on-surface-variant">{{ 'demo_mails.intro' | translate }}</p>
 
   @if (failed()) {
-    <app-read-failed testId="demo-mails-error" retryTestId="demo-mails-retry" (retry)="readAgain()">
+    <app-read-failed
+      testId="demo-mails-error"
+      [failure]="failed()"
+      retryTestId="demo-mails-retry"
+      (retry)="readAgain()"
+    >
       {{ 'demo_mails.unavailable' | translate }}
     </app-read-failed>
   }

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,6 +19,7 @@ import { LEGAL_LANGUAGE_NAMES, LEGAL_LANGUAGES, LegalApi, type LegalLanguage } f
 import { LegalMarkdown } from './legal-markdown';
 import { STORED_ITEMS } from './stored-items';
 import { ReadFailed } from '../feedback/read-failed';
+import { failureOf } from '../errors/unknown-refusal-api';
 
 /**
  * The text of one legal page, under the title its container gives it: the full page and the panel opened over a
@@ -38,6 +46,7 @@ import { ReadFailed } from '../feedback/read-failed';
       @if (text.error()) {
         <app-read-failed
           testId="legal-unavailable"
+          [failure]="failure()"
           retryTestId="legal-text-retry"
           (retry)="text.reload()"
         >
@@ -122,6 +131,11 @@ export class LegalText {
     }
   }
 
+  /** Read once a failure, not at every drawing: a fault of the page is reported as it is read. */
+  protected readonly failure = computed(() => {
+    const error = this.text.error();
+    return error === undefined ? null : failureOf(error);
+  });
   protected readonly text = rxResource({
     params: () => ({ page: this.slug(), language: this.language() }),
     stream: ({ params }) => this.api.read(params.page, params.language),
