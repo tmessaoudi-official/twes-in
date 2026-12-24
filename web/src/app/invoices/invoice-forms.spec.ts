@@ -1085,6 +1085,20 @@ describe('invoice forms', () => {
       expect(line.controls.returned.value).toBe(false);
     });
 
+    it('takes « Retour en stock » off with the product it was ticked for, and leaves it on the same product picked again', () => {
+      const lines = linesArray([], options, null);
+      const line = lines.at(0);
+      applyProduct(line, design, options, []);
+      line.patchValue({ returned: true, quantity: '3', discountRate: '5' });
+
+      applyProduct(line, design, options, []);
+      expect(line.controls.returned.value).toBe(true);
+
+      applyProduct(line, { ...design, id: 'p2' }, options, []);
+      expect(line.controls.returned.value).toBe(false);
+      expect(line.getRawValue()).toMatchObject({ quantity: '3', discountRate: '5' });
+    });
+
     it('keeps where a line came from through the form', () => {
       const lines = linesArray(
         [

@@ -1059,7 +1059,7 @@ export function applyProduct(
     return;
   }
   const offered = new Set(offeredLineTaxes(options, excludedFamilies).map((tax) => tax.id));
-  // A lot names a batch of one product: another product starts without it.
+  // A lot names a batch of one product, and goods coming back were said of one: another product starts without either.
   const sameProduct = line.controls.productId.value === product.id;
   line.patchValue({
     productId: product.id,
@@ -1070,6 +1070,7 @@ export function applyProduct(
     unitPriceNet: atScale(product.unitPriceNet, options.currencyScale),
     taxComponentIds: product.defaultTaxComponentIds.filter((id) => offered.has(id)),
     lotCode: sameProduct && product.tracking !== 'none' ? line.controls.lotCode.value : '',
+    returned: sameProduct && line.controls.returned.value,
     productTracking: product.tracking,
   });
 }
