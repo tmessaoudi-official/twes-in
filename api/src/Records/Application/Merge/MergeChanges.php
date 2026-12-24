@@ -38,4 +38,15 @@ interface MergeChanges
      * @return array<string, array{from: ?string, to: string}> by row id
      */
     public function noted(Uuid $companyId, Uuid $removalId, string $table, string $column): array;
+
+    /**
+     * The rows of the record kept from which its other merges, still to be undone, took that value, and that still hold
+     * what they were given instead: the first merge's first, each one's in the order its records were chosen in. The
+     * undo of the merge whose row kept a role from them gives it to the first, as if that merge had never been.
+     *
+     * @param string $link the column by which the table names the record merged
+     *
+     * @return list<string> their ids
+     */
+    public function takenByOthers(Uuid $companyId, Uuid $undoneId, Uuid $keptId, string $table, string $link, string $column, string $value): array;
 }

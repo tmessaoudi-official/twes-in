@@ -31,6 +31,7 @@ use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Domain\Model\Company;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -1296,6 +1297,79 @@ final class CustomerMergeTest extends ApiTestCase
     {
         yield 'the main one deleted' => [false];
         yield 'chosen by hand' => [true];
+    }
+
+    /**
+     * Two customers merged into the same one, each with a main contact: the first undone, whose main contact served the
+     * customer kept, the next one's serves it, as if it had been merged alone; undone in turn, it goes back as it came.
+     */
+    public function testUndoingTheFirstOfSeveralMergesLeavesTheCustomerKeptTheMainContactOfTheNext(): void
+    {
+        $this->signedIn();
+        $kept = $this->customerId('C-001');
+        $this->aContact($kept, 'Amel', primary: false);
+        $merged = [$this->customerId('C-002'), $this->customerId('C-003'), $this->customerId('C-004')];
+        // Registered under another number, it is no customer to merge with these: without one, it is.
+        $this->em()->getConnection()->executeStatement("UPDATE customer SET identifiers = '{}' WHERE id = ?", [$merged[2]]);
+        $this->aContact($merged[0], 'Karim', primary: true);
+        $this->aContact($merged[1], 'Nour', primary: false);
+        $this->aContact($merged[1], 'Olfa', primary: true);
+        $this->aContact($merged[2], 'Rym', primary: true);
+        $merges = array_map(fn (string $id): string => $this->stringAt($this->merged($kept, [$id]), 'id'), $merged);
+        self::assertSame(['Karim'], $this->mainContactsOf($kept));
+
+        $mains = [];
+        foreach ($merges as $merge) {
+            $this->restored($merge);
+            $mains[] = array_map($this->mainContactsOf(...), [$kept, ...$merged]);
+        }
+
+        self::assertSame([
+            [['Olfa'], ['Karim'], [], []],
+            [['Rym'], ['Karim'], ['Olfa'], []],
+            [[], ['Karim'], ['Olfa'], ['Rym']],
+        ], $mains);
+    }
+
+    /** Several merged at once and undone after another merge: the first chosen among those left serves the customer kept. */
+    public function testTheFirstChosenOfTheCustomersStillMergedGivesItsMainContact(): void
+    {
+        $this->signedIn();
+        [$kept, $first, $second, $third] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-005'), $this->customerId('C-003')];
+        $this->em()->getConnection()->executeStatement("UPDATE customer SET kind = 'company' WHERE id = ?", [$second]);
+        $this->aContact($second, 'Sonia', primary: true);
+        $this->aContact($third, 'Olfa', primary: true);
+        $this->aContact($first, 'Karim', primary: true);
+        $merge = $this->stringAt($this->merged($kept, [$first]), 'id');
+        $this->merged($kept, [$third, $second]);
+
+        $this->restored($merge);
+
+        self::assertSame([['Olfa'], ['Karim']], [$this->mainContactsOf($kept), $this->mainContactsOf($first)]);
+    }
+
+    /**
+     * No role is given but the one the undo takes away: a customer keeps its own main contact, or none where a person left none.
+     *
+     * @param list<string> $own
+     */
+    #[TestWith([['Amel']])]
+    #[TestWith([[]])]
+    public function testUndoingAMergeLeavesTheCustomerKeptItsOwnMainContactOrNone(array $own): void
+    {
+        $this->signedIn();
+        [$kept, $first, $second] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $amel = $this->aContact($kept, 'Amel', primary: true);
+        $this->aContact($first, 'Karim', primary: true);
+        $this->aContact($second, 'Olfa', primary: true);
+        $merge = $this->stringAt($this->merged($kept, [$first]), 'id');
+        $this->merged($kept, [$second]);
+        $this->sendJson('PUT', $this->path("customers/$kept/contacts/$amel"), ['lastName' => 'Amel', 'isPrimary' => [] !== $own, 'version' => $this->storedVersion('contact', $amel)]);
+        self::assertResponseIsSuccessful();
+
+        $this->restored($merge);
+
+        self::assertSame([$own, ['Karim']], [$this->mainContactsOf($kept), $this->mainContactsOf($first)]);
     }
 
     /** @return list<mixed> the last names of the customer's main contacts */

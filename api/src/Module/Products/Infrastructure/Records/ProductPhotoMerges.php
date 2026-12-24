@@ -86,12 +86,15 @@ final readonly class ProductPhotoMerges implements MergeEffects
         }
     }
 
-    /** A gallery the undo leaves with photos and no main one, its own gone back or removed since, takes its first. */
+    /**
+     * A gallery the undo leaves with photos and no main one, its own gone back or removed since, takes the one that was the
+     * main one of the next product merged into it, else its first.
+     */
     public function unmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, ?Uuid $actorUserId, \DateTimeImmutable $at): void
     {
         $this->connection->executeStatement(
-            'UPDATE product_photo SET is_main = true WHERE id IN (SELECT DISTINCT ON (p.product_id) p.id FROM product_photo p WHERE p.company_id = :company AND p.product_id = ANY(CAST(:products AS uuid[])) AND p.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM product_photo m WHERE m.product_id = p.product_id AND m.is_main AND m.removed_at IS NULL) ORDER BY p.product_id, p.position, p.created_at, p.id)',
-            ['company' => $companyId->toRfc4122(), 'products' => self::ids(array_map(static fn (Uuid $id): string => $id->toRfc4122(), [$keptId, ...$mergedIds]))],
+            'UPDATE product_photo SET is_main = true WHERE id IN (SELECT DISTINCT ON (p.product_id) p.id FROM product_photo p WHERE p.company_id = :company AND p.product_id = ANY(CAST(:products AS uuid[])) AND p.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM product_photo m WHERE m.product_id = p.product_id AND m.is_main AND m.removed_at IS NULL) ORDER BY p.product_id, array_position(CAST(:before AS uuid[]), p.id), p.position, p.created_at, p.id)',
+            ['company' => $companyId->toRfc4122(), 'products' => self::ids(array_map(static fn (Uuid $id): string => $id->toRfc4122(), [$keptId, ...$mergedIds])), 'before' => self::ids($this->changes->takenByOthers($companyId, $mergeId, $keptId, self::PHOTO, 'product_id', 'is_main', 'true'))],
         );
     }
 

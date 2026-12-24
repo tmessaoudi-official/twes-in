@@ -23,7 +23,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A customer has one main contact at most, so the contacts that move to the customer kept bring no second one: the
  * kept customer's own stays the main one, or, where it has none, the first merged away customer's, in the order chosen.
- * The others are noted under the merge, so undoing it makes each the main contact of its customer again. Where the
+ * The others are noted under the merge, so undoing it makes each the main contact of its customer again; where that takes
+ * the kept customer's away, the next merge's takes its place, as if the one undone had never been. Where the
  * company chose `customer.merge_main_contact` « refuse », customers of which more than one has a main contact are not
  * merged at all, until one main contact is left among them.
  */
@@ -83,17 +84,28 @@ final readonly class CustomerMerges implements MergeEffects
     /**
      * A contact that takes back the role the merge took from it finds nobody holding it at its customer: one that came
      * from the same customer and was made the kept one's main contact since steps down first, or the unique index would
-     * refuse the whole undo.
+     * refuse the whole undo. Where the main contact of the customer kept goes back with this merge, the first of those the
+     * other merges made step down is the main one there.
      */
     public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void
     {
         $homes = array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, 'contact', 'customer_id'));
+        $leaving = $this->mainContacts($companyId, [$keptId])[$keptId->toRfc4122()] ?? null;
         foreach (array_keys($this->changes->noted($companyId, $mergeId, 'contact', 'is_primary')) as $main) {
             $beside = array_keys(array_filter($homes, static fn (?string $home, string $contact): bool => $contact !== $main && $home === ($homes[$main] ?? null), \ARRAY_FILTER_USE_BOTH));
             // Only where the main one is still there to take the role back, not deleted nor made the main one again since.
             $this->connection->executeStatement(
                 'UPDATE contact c SET is_primary = false, version = c.version + 1 WHERE c.company_id = :company AND c.customer_id = :kept AND c.id = ANY(CAST(:beside AS uuid[])) AND c.is_primary AND EXISTS (SELECT 1 FROM contact m WHERE m.id = CAST(:main AS uuid) AND m.company_id = c.company_id AND m.customer_id = c.customer_id AND NOT m.is_primary)',
                 ['company' => $companyId->toRfc4122(), 'kept' => $keptId->toRfc4122(), 'beside' => '{'.implode(',', $beside).'}', 'main' => $main],
+            );
+        }
+        $next = null === $leaving || !isset($homes[$leaving]) ? null : $this->changes->takenByOthers($companyId, $mergeId, $keptId, 'contact', 'customer_id', 'is_primary', 'true')[0] ?? null;
+        if (null !== $next) {
+            // One main contact at a time: the one leaving steps down here, noted, and is its own customer's once it is back.
+            $this->changes->set($companyId, $mergeId, 'contact', 'is_primary', [Uuid::fromString((string) $leaving)], 'false');
+            $this->connection->executeStatement(
+                'UPDATE contact SET is_primary = true, version = version + 1 WHERE company_id = :company AND id = CAST(:next AS uuid)',
+                ['company' => $companyId->toRfc4122(), 'next' => $next],
             );
         }
     }

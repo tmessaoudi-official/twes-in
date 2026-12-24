@@ -320,6 +320,24 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame([$o1 => true], $this->gallery($other));
     }
 
+    /** Two products merged into one with no photo: the first undone, the next one's main photo is the main one there. */
+    public function testUndoingTheFirstOfTwoMergesLeavesTheProductKeptTheMainPhotoOfTheSecond(): void
+    {
+        $this->signedIn();
+        [$kept, $first, $second] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        $f1 = $this->aPhoto($first);
+        [$s1, $s2] = [$this->aPhoto($second), $this->aPhoto($second)];
+        $this->postJson($this->photos($second)."/$s2/main", null);
+        self::assertResponseIsSuccessful();
+        $merges = [$this->merged($kept, [$first]), $this->merged($kept, [$second])];
+        self::assertSame([$f1 => true, $s1 => false, $s2 => false], $this->gallery($kept));
+
+        $this->undone($merges[0]);
+        self::assertSame([[$s1 => false, $s2 => true], [$f1 => true]], [$this->gallery($kept), $this->gallery($first)]);
+        $this->undone($merges[1]);
+        self::assertSame([[], [$s1 => false, $s2 => true]], [$this->gallery($kept), $this->gallery($second)]);
+    }
+
     /** Another photo made the main one since the merge stands in no way of the undo: every gallery has one main photo. */
     public function testAMainPhotoChosenSinceTheMergeDoesNotStopItsUndo(): void
     {

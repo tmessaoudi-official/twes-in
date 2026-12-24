@@ -429,6 +429,14 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         return $noted;
     }
 
+    public function takenByOthers(Uuid $companyId, Uuid $undoneId, Uuid $keptId, string $table, string $link, string $column, string $value): array
+    {
+        return array_values(array_unique(array_map(self::text(...), $this->connection->fetchFirstColumn(
+            \sprintf("SELECT t.id::text FROM record_merge_move m JOIN record_removal o ON o.id = m.removal_id AND o.company_id = m.company_id JOIN %1\$s t ON t.id = m.row_id AND t.company_id = m.company_id JOIN record_merge_move l ON l.removal_id = m.removal_id AND l.company_id = m.company_id AND l.table_name = m.table_name AND l.row_id = m.row_id AND l.column_name = :link CROSS JOIN LATERAL jsonb_array_elements(o.items) WITH ORDINALITY AS i(item, place) WHERE m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND m.from_value = :value AND t.%2\$s::text = m.to_value AND t.%3\$s = CAST(:kept AS uuid) AND i.item->>'id' = l.from_value AND o.id <> :undone AND o.kept_id = :kept AND o.kind = :merge AND o.state = :pending ORDER BY o.removed_at, o.id, i.place, t.id", $this->name($table), $this->name($column), $this->name($link)),
+            ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'kept' => $keptId->toRfc4122(), 'table' => $table, 'link' => $link, 'column' => $column, 'value' => $value, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value],
+        ))));
+    }
+
     public function removalsWithheld(Uuid $companyId, RecordSubject $subject): array
     {
         if (null === $subject->kindColumn || [] === $subject->withheldKinds) {
