@@ -437,6 +437,21 @@ describe('ImportFacade', () => {
       expect(facade.report()).toEqual(done);
     });
 
+    it('offers to read again the job of a file sent that could not be read to its end, never to send it twice', async () => {
+      reads({ status: 'running' }, new ImportRefused({ unknown: '500' }));
+      const running = facade.run('c1', 'customers', file(), 'create', false);
+      await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
+      TestBed.inject(ImportJobs).heard(['j1']);
+      await running;
+      expect([facade.error(), facade.readFailed()]).toEqual([{ unknown: '500' }, true]);
+      expect(facade.jobId()).toBe('j1');
+
+      // The sending refused is no read: another press sends it.
+      api.send.mockRejectedValueOnce(new ImportRefused('network'));
+      await facade.run('c1', 'customers', file(), 'create', false);
+      expect([facade.error(), facade.readFailed()]).toEqual(['network', false]);
+    });
+
     it('goes on waiting through a connection lost, the job running on without the screen', async () => {
       reads(new ImportRefused('network'), { report: done });
 
@@ -566,6 +581,61 @@ describe('ImportFacade', () => {
         await facade.follow('c1', 'customers', 'j1');
 
         expect(facade.error()).toBe('job_forgotten');
+      });
+
+      it('offers to read again the guide and the job when neither could be read', async () => {
+        api.guide.mockRejectedValue(new ImportRefused('network'));
+        reads(new ImportRefused('network'));
+
+        await Promise.all([facade.load('c1', 'customers'), facade.follow('c1', 'customers', 'j1')]);
+        expect([facade.error(), facade.readFailed()]).toEqual(['network', true]);
+        // The page follows it again from here, « Réessayer » pressed.
+        expect(facade.jobId()).toBe('j1');
+
+        api.guide.mockResolvedValue({ subject: 'customers' });
+        reads({ report: done });
+        await Promise.all([facade.load('c1', 'customers'), facade.follow('c1', 'customers', 'j1')]);
+        expect(facade.report()).toEqual(done);
+        expect([facade.error(), facade.readFailed()]).toEqual([null, false]);
+      });
+
+      it('offers to read the job again when it alone could not be read, at first or while it runs', async () => {
+        reads(new ImportRefused({ unknown: '500' }));
+        await facade.follow('c1', 'customers', 'j1');
+        expect([facade.error(), facade.readFailed()]).toEqual([{ unknown: '500' }, true]);
+
+        reads({ status: 'running' }, new ImportRefused({ unknown: '500' }));
+        const following = facade.follow('c1', 'customers', 'j1');
+        expect(facade.readFailed()).toBe(false);
+        await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(2));
+        await following;
+        expect([facade.error(), facade.readFailed()]).toEqual([{ unknown: '500' }, true]);
+      });
+
+      it('offers no reading again of an end the job was given, unless the guide is unread', async () => {
+        reads({ status: 'refused', reason: 'company_closed' });
+        await facade.follow('c1', 'customers', 'j1');
+        expect([facade.error(), facade.readFailed()]).toEqual(['company_closed', false]);
+
+        reads(new ImportRefused('not_found'));
+        await facade.follow('c1', 'customers', 'j1');
+        expect([facade.error(), facade.readFailed()]).toEqual(['job_forgotten', false]);
+
+        api.guide.mockRejectedValue(new ImportRefused('network'));
+        reads({ status: 'refused', reason: 'company_closed' });
+        await Promise.all([facade.load('c1', 'customers'), facade.follow('c1', 'customers', 'j1')]);
+        expect([facade.error(), facade.readFailed()]).toEqual(['company_closed', true]);
+      });
+
+      it('counts no guide unread for an answer dropped because the session moved', async () => {
+        api.guide.mockRejectedValue(new SessionLeft('/api/companies/c1/import/customers'));
+        await facade.reloadGuide('c1', 'customers');
+        expect([facade.error(), facade.readFailed()]).toEqual([null, false]);
+
+        // What is refused next is said with no reading again that nobody missed.
+        reads({ status: 'refused', reason: 'company_closed' });
+        await facade.follow('c1', 'customers', 'j1');
+        expect([facade.error(), facade.readFailed()]).toEqual(['company_closed', false]);
       });
 
       it('leaves a job of another subject alone, and the address with it', async () => {

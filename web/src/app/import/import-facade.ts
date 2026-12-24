@@ -2,7 +2,7 @@
 
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { OpenSubject } from '../shared/feedback/open-subject';
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import { Feedback } from '../shared/feedback/feedback';
 import { DurationWords } from '../shared/i18n/duration-pipe';
 import { RecordDeletes } from '../shared/records/record-deletes';
@@ -59,6 +59,8 @@ export class ImportFacade {
   private readonly undoneSignal = sessionSignal<ImportUndone | null>(null);
   private readonly jobIdSignal = sessionSignal<string | null>(null);
   private readonly waitingSignal = sessionSignal<ImportJobStatus | null>(null);
+  private readonly guideUnread = sessionSignal(false);
+  private readonly jobUnread = sessionSignal(false);
   private readonly recents = new LatestRequest();
   /** The subject whose guide is held. */
   private readonly subject = new OpenSubject(() => this.guideSignal.set(null));
@@ -70,8 +72,16 @@ export class ImportFacade {
   readonly refusal = this.refusalSignal.asReadonly();
   readonly busy = this.state.busy;
   readonly error = this.state.error;
-  /** Whether `error` is a read's failure, which « Réessayer » answers; a refused save is not. */
-  readonly readFailed = this.state.readFailed;
+  /**
+   * Whether « Réessayer » answers what `error` says: a read's failure, and the guide or the job left unread. A job is
+   * read inside what is said as a write, whose refusal would hide the way to read again; an end the job was given is
+   * no read, nor is a refused save.
+   */
+  readonly readFailed = computed(
+    () =>
+      this.state.readFailed() ||
+      (this.state.error() !== null && (this.guideUnread() || this.jobUnread())),
+  );
   /** « Imports récents »: empty until read, and when the person may write none of the subjects imported. */
   readonly recent = this.recentSignal.asReadonly();
   /** What the last « Annuler cet import » did, until another file is chosen. */
@@ -84,12 +94,15 @@ export class ImportFacade {
   async load(companyId: string, subject: string): Promise<void> {
     this.forget();
     this.guideSignal.set(null);
-    await this.state.read(() =>
-      this.subject.open(
-        subject,
-        () => this.api.guide(companyId, subject),
-        (guide) => this.guideSignal.set(guide),
-      ),
+    this.guideUnread.set(false);
+    await this.state.read(
+      () =>
+        this.subject.open(
+          subject,
+          () => this.api.guide(companyId, subject),
+          (guide) => this.guideRead(guide),
+        ),
+      { failed: () => this.guideUnread.set(true) },
     );
   }
 
@@ -103,13 +116,20 @@ export class ImportFacade {
       await this.subject.again(
         subject,
         () => this.api.guide(companyId, subject),
-        (guide) => this.guideSignal.set(guide),
+        (guide) => this.guideRead(guide),
       );
     } catch (error) {
       // The guide on screen still holds; the next change or opening reads it again. With none on screen, this reading
       // took the place of the opening's own, and says its failure as it would.
-      if (this.guideSignal() === null) this.state.fail(error);
+      if (this.guideSignal() !== null || sessionLeft(error)) return;
+      this.guideUnread.set(true);
+      this.state.fail(error);
     }
+  }
+
+  private guideRead(guide: ImportGuide): void {
+    this.guideSignal.set(guide);
+    this.guideUnread.set(false);
   }
 
   /**
@@ -185,9 +205,11 @@ export class ImportFacade {
       try {
         first = await this.api.job(companyId, id);
       } catch (error) {
-        throw error instanceof ImportRefused && error.code === 'not_found'
-          ? refusedFor(error, new ImportRefused('job_forgotten'))
-          : error;
+        if (error instanceof ImportRefused && error.code === 'not_found') {
+          throw refusedFor(error, new ImportRefused('job_forgotten'));
+        }
+        if (followed === this.following && !sessionLeft(error)) this.jobUnread.set(true);
+        throw error;
       }
       if (followed !== this.following) return;
       // An address naming another subject's job is not this screen's.
@@ -211,16 +233,22 @@ export class ImportFacade {
    * The job once ended, `first` unless another wait of this tab says it; null once the screen moved on to another file
    * or subject. Where it stands meanwhile is `waiting`.
    */
-  private ended(
+  private async ended(
     companyId: string,
     id: string,
     followed: number,
   ): Promise<FollowedJob<ImportJob> | null> {
-    return this.jobs.until(id, () => this.api.job(companyId, id), {
-      still: () => followed === this.following,
-      seen: (status) => this.waitingSignal.set(status),
-      transient: lostConnection,
-    });
+    try {
+      return await this.jobs.until(id, () => this.api.job(companyId, id), {
+        still: () => followed === this.following,
+        seen: (status) => this.waitingSignal.set(status),
+        transient: lostConnection,
+      });
+    } catch (error) {
+      // Only its reading fails here: the end a job was given is read from its answer, by `reportOf`.
+      if (followed === this.following && !sessionLeft(error)) this.jobUnread.set(true);
+      throw error;
+    }
   }
 
   /**
@@ -342,6 +370,7 @@ export class ImportFacade {
     this.jobs.stopAsking();
     this.jobIdSignal.set(null);
     this.waitingSignal.set(null);
+    this.jobUnread.set(false);
     this.reportSignal.set(null);
     this.refusalSignal.set(null);
     this.undoneSignal.set(null);
