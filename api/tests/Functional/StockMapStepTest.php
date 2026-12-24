@@ -139,6 +139,48 @@ final class StockMapStepTest extends ApiTestCase
     }
 
     /**
+     * A place is free for a step that takes it off its rectangle, by erasing it or by giving it another place: the
+     * inverse of a relabelling over an erased rectangle, a place given up drawn anew, two rectangles changing places.
+     */
+    public function testAPlaceGivenUpByTheStepIsDrawnWhereTheStepSays(): void
+    {
+        $this->signedIn();
+        [$r1, $r1Place] = $this->drawn('R1', []);
+        [$r2, $r2Place] = $this->drawn('R2', ['y' => '6']);
+        $before = $this->floorAsItStands();
+        $read = $this->versions();
+        $this->postJson($this->changes(), [
+            'moves' => [['drawingId' => $r1, ...$this->drawing(['x' => '4']), 'version' => $read[$r1], 'locationId' => $r2Place]],
+            'erasures' => [['drawingId' => $r2, 'version' => $read[$r2]]],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $this->postJson($this->changes(), [
+            'draws' => [['locationId' => $r2Place, ...$this->drawing(['y' => '6'])]],
+            'moves' => [['drawingId' => $r1, ...$this->drawing([]), 'version' => $this->versions()[$r1], 'locationId' => $r1Place]],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $r2 = $this->ids($this->section($this->json(), 'created'), 'draws')[0] ?? self::fail('a rectangle drawn again');
+        self::assertSame($before, $this->floorAsItStands(), 'taken back, the floor stands as it did');
+
+        $read = $this->versions();
+        $this->postJson($this->changes(), ['moves' => [
+            ['drawingId' => $r1, ...$this->drawing([]), 'version' => $read[$r1], 'locationId' => $r2Place],
+            ['drawingId' => $r2, ...$this->drawing(['y' => '6']), 'version' => $read[$r2], 'locationId' => $r1Place],
+        ]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertEquals([$r1 => 'R2', $r2 => 'R1'], array_column($this->rows($this->json(), 'drawings'), 'locationCode', 'id'), 'two rectangles change places and neither is lost');
+
+        $this->postJson($this->changes(), [
+            'draws' => [['locationId' => $r2Place, ...$this->drawing(['x' => '12'])]],
+            'erasures' => [['drawingId' => $r1, 'version' => $this->versions()[$r1]]],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $drawnFor = array_column($this->rows($this->json(), 'drawings'), 'x', 'locationCode');
+        self::assertSame('12.000', $drawnFor['R2'] ?? null, 'a rectangle erased frees its place for a new one');
+    }
+
+    /**
      * The whole draft of a floor in one step: a rack moved, a place drawn new, a place drawn again, a wall reshaped,
      * a door built, a post removed. Each row is read back from the database, the audit says each piece and rectangle
      * as the single endpoints do, and the inverse step built from the answer puts the floor back.
@@ -303,6 +345,7 @@ final class StockMapStepTest extends ApiTestCase
             // Drawn again here, its rectangle upstairs, or the one here the step says nothing of, would go without a word.
             ['draws[0].locationId', [...$start, 'draws' => [['locationId' => $upstairsPlace, ...$this->drawing(['y' => '12'])]]], 'place_on_other_floor', ['floor' => 'Étage 1']],
             ['draws[0].locationId', ['draws' => [['locationId' => $rackPlace, ...$this->drawing(['y' => '12'])]]], 'place_drawn_elsewhere'],
+            ['draws[0].locationId', [...$start, 'draws' => [['locationId' => $rackPlace, ...$this->drawing(['y' => '12'])]]], 'place_drawn_twice'],
             ['draws[0].locationId', [...$start, 'moves' => [['drawingId' => $rack, ...$this->drawing([]), 'version' => 1, 'locationId' => $loose]], 'draws' => [['locationId' => $loose, ...$this->drawing(['y' => '12'])]]], 'place_drawn_twice'],
             ['moves[1].drawingId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => Uuid::v7()->toRfc4122(), ...$this->drawing([]), 'version' => 1]]], 'rectangle_gone'],
             ['moves[1].drawingId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => $rack, ...$this->drawing([]), 'version' => 1]]], 'rectangle_named_twice'],

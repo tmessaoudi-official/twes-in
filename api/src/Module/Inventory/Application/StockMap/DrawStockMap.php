@@ -475,6 +475,12 @@ final readonly class DrawStockMap
             foreach ($step->structureErasures as [$structureId]) {
                 $this->venue->removeStructure($company, $structureId, $actorUserId);
             }
+            // Then taken off the rectangles given another place, so that two of them may change places whatever the order.
+            foreach ($step->moves as [$drawingId, , , $locationId]) {
+                if (null !== $locationId) {
+                    $this->giveUpPlaces($company, $drawingId, $locationId, $actorUserId);
+                }
+            }
             foreach ($step->moves as [$drawingId, $rect, , $locationId]) {
                 if (null === $locationId) {
                     $this->venue->moveSpot($company, $drawingId, $rect, $actorUserId);
@@ -515,8 +521,9 @@ final readonly class DrawStockMap
 
     /**
      * The rectangles a step names, each of this floor and named once, and each place given one: drawable, of the
-     * floor's establishment, given once, and free — drawn nowhere, on a rectangle this step erases, or on the very
-     * rectangle it is given to. A place drawn on a rectangle the step keeps is refused rather than taken off it.
+     * floor's establishment, given once, and free — drawn nowhere, on a rectangle this step erases or gives another
+     * place, or on the very rectangle it is given to. A place drawn on a rectangle the step keeps is refused rather
+     * than taken off it.
      *
      * @throws InvalidStockLocation naming the entry
      */
@@ -545,7 +552,8 @@ final readonly class DrawStockMap
             $onThisFloor($drawingId, "erasures[$at].drawingId");
             $erased[$drawingId->toRfc4122()] = true;
         }
-        $placed = [];
+        $drawnOns = [];
+        $freed = $erased;
         foreach ($step->moves as $at => [$drawingId, , , $locationId]) {
             if (null === $locationId) {
                 continue;
@@ -553,11 +561,22 @@ final readonly class DrawStockMap
             $field = "moves[$at].locationId";
             $drawn = $this->placeFor($company, $floor, $locationId, $field)->getSpot();
             $this->refuseDrawnOnAnotherFloor($drawn, $floor, $field);
-            $drawnOn = $drawn?->getId();
+            $drawnOns[$at] = $drawn?->getId();
+            if (true !== $drawnOns[$at]?->equals($drawingId)) {
+                $freed[$drawingId->toRfc4122()] = true;
+            }
+        }
+        $placed = [];
+        foreach ($step->moves as $at => [$drawingId, , , $locationId]) {
+            if (null === $locationId) {
+                continue;
+            }
+            $field = "moves[$at].locationId";
+            $drawnOn = $drawnOns[$at] ?? null;
             if (isset($placed[$locationId->toRfc4122()])) {
                 throw new InvalidStockLocation($field, 'A place is drawn once in a step.', 'place_drawn_twice');
             }
-            if (null !== $drawnOn && !$drawnOn->equals($drawingId) && !isset($erased[$drawnOn->toRfc4122()])) {
+            if (null !== $drawnOn && !$drawnOn->equals($drawingId) && !isset($freed[$drawnOn->toRfc4122()])) {
                 throw new InvalidStockLocation($field, 'This place is drawn on another rectangle, which the step keeps: undraw that one in the same step.', 'place_drawn_elsewhere');
             }
             $placed[$locationId->toRfc4122()] = true;
@@ -566,14 +585,27 @@ final readonly class DrawStockMap
             $field = "draws[$at].locationId";
             $drawn = $this->placeFor($company, $floor, $locationId, $field)->getSpot();
             $this->refuseDrawnOnAnotherFloor($drawn, $floor, $field);
+            if (null !== $drawn && isset($freed[$drawn->getId()->toRfc4122()])) {
+                $drawn = null;
+            }
             if (isset($placed[$locationId->toRfc4122()]) || (null !== $drawn && isset($touched[$drawn->getId()->toRfc4122()]))) {
-                throw new InvalidStockLocation($field, 'A place is drawn once in a step, and not over a rectangle the step moves or undraws.', 'place_drawn_twice');
+                throw new InvalidStockLocation($field, 'A place is drawn once in a step, and not over a rectangle the step moves with its place.', 'place_drawn_twice');
             }
             // Drawn over a rectangle the step says nothing of, that one would go unsaid and « Annuler » could not put it back.
             if (null !== $drawn) {
                 throw new InvalidStockLocation($field, 'This place is drawn on another rectangle, which the step keeps: undraw that one in the same step.', 'place_drawn_elsewhere');
             }
             $placed[$locationId->toRfc4122()] = true;
+        }
+    }
+
+    /** Takes the places a rectangle was drawn for off it where it is given another: they are drawn nowhere until the step says. */
+    private function giveUpPlaces(Company $company, Uuid $drawingId, Uuid $locationId, ?Uuid $actorUserId): void
+    {
+        foreach ($this->drawnAt($company, $this->venue->spot($company, $drawingId)) as $drawn) {
+            if (!$drawn->getId()->equals($locationId)) {
+                $this->locations->drawAt($company, $drawn->getId(), null, $actorUserId);
+            }
         }
     }
 
