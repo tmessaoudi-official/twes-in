@@ -547,6 +547,26 @@ describe('InventoryFacade', () => {
     expect(facade.refusals()).toEqual([]);
   });
 
+  it('answers another floor’s plan without showing it, or nothing and why when it could not be read', async () => {
+    const shown = [{ id: 'd1' }];
+    api.drawings.mockResolvedValueOnce(shown);
+    await facade.loadDrawings('c1', 'f1');
+    api.drawings.mockResolvedValueOnce([{ id: 'd2' }]);
+    api.structures.mockResolvedValueOnce([{ id: 's2' }]);
+
+    expect(await facade.planOf('c1', 'f2')).toEqual({
+      drawings: [{ id: 'd2' }],
+      structures: [{ id: 's2' }],
+    });
+    expect(api.drawings).toHaveBeenLastCalledWith('c1', 'f2');
+    expect(api.structures).toHaveBeenLastCalledWith('c1', 'f2');
+    expect(facade.drawings()).toEqual(shown);
+
+    api.structures.mockRejectedValueOnce(new InventoryRefused('network'));
+    expect(await facade.planOf('c1', 'f2')).toBeNull();
+    expect(facade.error()).toBe('network');
+  });
+
   it('reads the locations again after a repeat, not only the floor', async () => {
     await facade.loadStockContext('c1');
     api.locations.mockClear();

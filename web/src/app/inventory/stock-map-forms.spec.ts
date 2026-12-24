@@ -471,4 +471,12 @@ describe('typedRect', () => {
       height: 0,
     });
   });
+
+  it('takes a place the form still shows as the shape stood, off the grid or not, and snaps only what was typed', () => {
+    const stood = { x: 2.6, y: 5.8, width: 3.9, depth: 0.6, rotation: 47, height: 2.1 };
+    const shown = { x: '2.600', y: '5.800', width: '3.900', depth: '0.600', rotation: 47 };
+
+    expect(typedRect({ ...shown, height: '3' }, [stood])).toEqual({ ...stood, height: 3 });
+    expect(typedRect({ ...shown, x: '3.1', height: '2.1' }, [stood])).toEqual({ ...stood, x: 3 });
+  });
 });

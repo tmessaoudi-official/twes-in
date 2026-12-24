@@ -303,18 +303,30 @@ export function footprintValues(rect: PlanRectangle): FormValues {
 }
 
 /**
- * A form's rectangle as it enters the plan: where it stands on the grid and its turn in fifteens, as a drag would
- * leave it, so the board shows where « Enregistrer » puts it. The size is a measurement and stays as typed.
+ * A form's rectangle as it enters the plan: a typed place on the grid and a typed turn in fifteens, as a drag would
+ * leave them, so the board shows where « Enregistrer » puts it. The size is a measurement and stays as typed.
+ *
+ * `standing` is where the shape stood, on the board and as saved: a place or a turn the form still shows as one of
+ * those was not typed, so it is taken as it is. A copy made down an aisle and a turned group stand off the grid, and
+ * correcting their height must not move them.
  */
-export function typedRect(values: FormValues): PlanRectangle {
+export function typedRect(
+  values: FormValues,
+  standing: readonly PlanRectangle[] = [],
+): PlanRectangle {
   const read = (field: string): number => Number(values[field] ?? 0) || 0;
+  const placed = (field: 'x' | 'y' | 'rotation', snap: (value: number) => number): number => {
+    const value = read(field);
+
+    return standing.some((rect) => metres(rect[field]) === metres(value)) ? value : snap(value);
+  };
 
   return {
-    x: snapMetres(read('x')),
-    y: snapMetres(read('y')),
+    x: placed('x', snapMetres),
+    y: placed('y', snapMetres),
     width: read('width'),
     depth: read('depth'),
-    rotation: snapAngle(read('rotation')),
+    rotation: placed('rotation', snapAngle),
     height: read('height'),
   };
 }

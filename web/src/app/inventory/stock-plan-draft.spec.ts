@@ -6,14 +6,18 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import {
   addDrawing,
   addStructure,
+  carriedOver,
   changeCount,
+  changesWhatStepDoes,
   emptyDraft,
   erase,
   inverseOf,
+  overOwnStep,
   parseDraft,
   placeDrawing,
   placeFor,
   placeStructure,
+  type PlanStepLeft,
   rebased,
   shapeRefusals,
   shownDrawings,
@@ -317,5 +321,158 @@ describe('the plan draft', () => {
     expect(
       parseDraft(JSON.stringify({ ...draft, drawings: { a: { rect: { x: 'one' } } } }), 'f1'),
     ).toBeNull();
+  });
+
+  describe('over a step of its own', () => {
+    const rows = [rack('a', 'R1', 2), rack('b', 'R2', 10, 7)];
+    const floor = { widthMetres: '20.000', depthMetres: '10.000', version: 3 };
+    const before = { drawings: rows, structures: [wall], floor };
+    const rectOfRow = (row: { x: string; y: string; width: string; depth: string }) => ({
+      x: Number(row.x),
+      y: Number(row.y),
+      width: Number(row.width),
+      depth: Number(row.depth),
+      rotation: 0,
+      height: 2,
+    });
+    const at = (x: number) => ({ ...rectOfRow(rows[0]!), x });
+    const left = (over: Partial<PlanStepLeft> = {}): PlanStepLeft => ({
+      drawings: [rack('a', 'R1', 5, 2), rows[1]!],
+      structures: [{ ...wall, name: 'Nord', version: 5 }],
+      created: { draws: [], newPlaces: [], structureBuilds: [] },
+      floorVersion: null,
+      ...over,
+    });
+
+    it('is empty once what was sent is saved, and nothing was touched since', () => {
+      let sent = placeDrawing(emptyDraft('f1'), 'a', at(5), rows[0]!);
+      sent = placeStructure(sent, 'w1', { ...rectOfRow(wall), height: 3 }, wall, {
+        kind: 'wall',
+        name: 'Nord',
+      });
+      sent = sizeFloor(sent, { width: 24, depth: 10 }, floor);
+      expect(changeCount(sent)).toBe(3);
+
+      const { draft, late } = carriedOver(sent, sent, before, left({ floorVersion: 4 }));
+      expect(changeCount(draft)).toBe(0);
+      expect(late).toEqual([]);
+    });
+
+    it('goes back to where a shape stood when it was put back during the save, on the version left', () => {
+      const sent = placeDrawing(emptyDraft('f1'), 'a', at(5), rows[0]!);
+      const now = placeDrawing(sent, 'a', at(2), rows[0]!);
+      expect(changeCount(now)).toBe(0);
+
+      const { draft } = carriedOver(now, sent, before, left());
+      expect(draft.drawings).toEqual({
+        a: { rect: at(2), locationId: 'loc-a', version: 2 },
+      });
+    });
+
+    it('erases what was erased during the save, saved or new, on the version left', () => {
+      const added = addDrawing(
+        placeStructure(
+          placeDrawing(emptyDraft('f1'), 'a', at(5), rows[0]!),
+          'w1',
+          { ...rectOfRow(wall), height: 3 },
+          wall,
+          { kind: 'wall', name: 'Nord' },
+        ),
+        at(14),
+        { kind: 'rack', code: 'R3', name: 'Rayon R3' },
+      );
+      const sent = added.draft;
+      const now = erase(sent, ['a', added.key, 'b', 'w1'], rows, [wall]);
+      const { draft, ids } = carriedOver(
+        now,
+        sent,
+        before,
+        left({
+          drawings: [rack('a', 'R1', 5, 2), rows[1]!, rack('c', 'R3', 14)],
+          created: {
+            draws: [],
+            newPlaces: [{ drawingId: 'c', locationId: 'loc-c' }],
+            structureBuilds: [],
+          },
+        }),
+      );
+
+      expect(ids).toEqual(new Map([[added.key, 'c']]));
+      expect(draft.erasedDrawings).toEqual({ a: 2, b: 7, c: 1 });
+      expect(draft.erasedStructures).toEqual({ w1: 5 });
+      expect(draft.newDrawings).toEqual([]);
+      expect(draft.drawings).toEqual({});
+    });
+
+    it('keeps a new piece of the building renamed during the save under the id it was given', () => {
+      const made = addStructure(emptyDraft('f1'), at(1), { kind: 'post', name: '' });
+      const now = placeStructure(made.draft, made.key, at(1), null, { kind: 'post', name: 'P1' });
+      const posted = { ...wall, id: 'p9', kind: 'post' as const, version: 1 };
+      const { draft } = carriedOver(
+        now,
+        made.draft,
+        before,
+        left({
+          structures: [wall, posted],
+          created: { draws: [], newPlaces: [], structureBuilds: ['p9'] },
+        }),
+      );
+
+      expect(draft.newStructures).toEqual([]);
+      expect(draft.structures).toEqual({
+        p9: { rect: at(1), kind: 'post', name: 'P1', version: 1 },
+      });
+    });
+
+    it('keeps the floor pulled again during the save on the version left', () => {
+      const sent = sizeFloor(emptyDraft('f1'), { width: 24, depth: 10 }, floor);
+      const now = sizeFloor(sent, { width: 26, depth: 10 }, floor);
+      const { draft } = carriedOver(now, sent, before, left({ floorVersion: 4 }));
+      expect(draft.floor).toEqual({ width: 26, depth: 10, version: 4 });
+
+      const back = sizeFloor(sent, { width: 20, depth: 10 }, floor);
+      expect(back.floor).toBeNull();
+      expect(carriedOver(back, sent, before, left({ floorVersion: 4 })).draft.floor).toEqual({
+        width: 20,
+        depth: 10,
+        version: 4,
+      });
+    });
+
+    it('is seen to change what a step does only on the shapes, the places and the floor that step names', () => {
+      const step = stepOf(placeDrawing(emptyDraft('f1'), 'a', at(5), rows[0]!), rows).step;
+      expect(changesWhatStepDoes(emptyDraft('f1'), step)).toBe(false);
+      expect(changesWhatStepDoes(placeDrawing(emptyDraft('f1'), 'b', at(5), rows[1]!), step)).toBe(
+        false,
+      );
+      expect(changesWhatStepDoes(erase(emptyDraft('f1'), ['a'], rows, []), step)).toBe(true);
+
+      const redraws = {
+        ...stepOf(emptyDraft('f1'), rows).step,
+        draws: [{ locationId: 'loc-a', ...step.moves[0]! }],
+      };
+      const drawnAgain = addDrawing(emptyDraft('f1'), at(1), { locationId: 'loc-a' }).draft;
+      expect(changesWhatStepDoes(drawnAgain, redraws)).toBe(true);
+
+      const pulled = sizeFloor(emptyDraft('f1'), { width: 26, depth: 10 }, floor);
+      expect(changesWhatStepDoes(pulled, step)).toBe(false);
+      expect(changesWhatStepDoes(pulled, stepOf(pulled, rows).step)).toBe(true);
+    });
+
+    it('goes on from the version its own step left, and lets go what that step took off', () => {
+      const step = {
+        ...stepOf(placeDrawing(emptyDraft('f1'), 'a', at(5), rows[0]!), rows).step,
+        erasures: [{ drawingId: 'b', version: 7 }],
+      };
+      let draft = placeDrawing(emptyDraft('f1'), 'a', at(6), rows[0]!);
+      draft = placeDrawing(draft, 'b', at(12), rows[1]!);
+
+      expect(overOwnStep(draft, step, left()).drawings).toEqual({
+        a: { rect: at(6), locationId: 'loc-a', version: 2 },
+      });
+      // Begun on somebody else's version: left as it is, for the save to refuse.
+      const older = placeDrawing(emptyDraft('f1'), 'a', at(6), { ...rows[0]!, version: 9 });
+      expect(overOwnStep(older, step, left()).drawings['a']?.version).toBe(9);
+    });
   });
 });

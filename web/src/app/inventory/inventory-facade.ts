@@ -676,6 +676,27 @@ export class InventoryFacade {
     );
   }
 
+  /**
+   * A floor's rectangles and building as saved now, answered and not shown: what a draft of a floor the person may have
+   * left is held against. Null when they could not be read, which `error` says.
+   */
+  async planOf(
+    companyId: string,
+    floorId: string,
+  ): Promise<{ drawings: StockDrawingRow[]; structures: StockStructureRow[] } | null> {
+    const found: {
+      plan: { drawings: StockDrawingRow[]; structures: StockStructureRow[] } | null;
+    } = { plan: null };
+    await this.read(async () => {
+      const [drawings, structures] = await Promise.all([
+        this.api.drawings(companyId, floorId),
+        this.api.structures(companyId, floorId),
+      ]);
+      found.plan = { drawings, structures };
+    });
+    return found.plan;
+  }
+
   /** The floor whose drawings and building are in hand, or none. */
   floorInHand(): string | null {
     return this.drawingsFloorId;

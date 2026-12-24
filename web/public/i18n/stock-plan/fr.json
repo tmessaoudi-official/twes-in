@@ -27,6 +27,8 @@
       "floor_saved": "Étage enregistré.",
       "undo": "Annuler",
       "undone": "Modification du plan annulée.",
+      "undone_but_places": "Modification du plan annulée. Emplacements restés, leur suppression ayant été refusée : {{codes}}.",
+      "undo_held": "Rien n’a été annulé : le plan a encore été modifié depuis.",
       "floor_section": "L’étage",
       "level_hint": "Le rez-de-chaussée est 0 ; un étage plus haut est un nombre plus grand, jusqu’à 200.",
       "drawing_section": "L’emplacement dessiné",
@@ -272,6 +274,7 @@
         "close_panel": "Fermer le panneau"
       },
       "plan_saved": "Plan enregistré : {{count}} {count, plural, one {modification} other {modifications}}.",
+      "saved_as_sent": "Plan enregistré, avec les codes et les noms tels qu’ils ont été envoyés ({{codes}}) : ce qui a été tapé ensuite se corrige dans les emplacements du stock.",
       "plan_changed": "Quelqu’un d’autre a enregistré ce plan entre-temps : rien n’a été enregistré. Les formes qu’il a changées sont relues ({{count}}) ; le reste attend « Enregistrer ».",
       "plan_discarded": "Plan rétabli tel qu’enregistré : {{count}} {count, plural, one {modification retirée} other {modifications retirées}}.",
       "repeat_waits": "Enregistrez le plan pour répéter cette forme.",

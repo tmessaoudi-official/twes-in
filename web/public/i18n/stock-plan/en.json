@@ -27,6 +27,8 @@
       "floor_saved": "Floor saved.",
       "undo": "Undo",
       "undone": "Plan change undone.",
+      "undone_but_places": "Plan change undone. Locations left, as deleting them was refused: {{codes}}.",
+      "undo_held": "Nothing was undone: the plan has been changed again since.",
       "floor_section": "The floor",
       "level_hint": "The ground floor is 0; a storey above it is a larger number, up to 200.",
       "drawing_section": "The location drawn",
@@ -272,6 +274,7 @@
         "close_panel": "Close the panel"
       },
       "plan_saved": "Plan saved: {{count}} {count, plural, one {change} other {changes}}.",
+      "saved_as_sent": "Plan saved, with the codes and names as they were sent ({{codes}}): what was typed afterwards is corrected in the stock locations.",
       "plan_changed": "Someone else saved this plan in the meantime: nothing was saved. The shapes they changed were read again ({{count}}); the rest waits for “Save”.",
       "plan_discarded": "Plan reverted to what was saved: {{count}} {count, plural, one {change} other {changes}} removed.",
       "repeat_waits": "Save the plan to repeat this shape.",

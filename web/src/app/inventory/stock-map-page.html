@@ -107,7 +107,7 @@
               mat-menu-item
               type="button"
               [attr.aria-current]="one.id === floor()?.id ? 'true' : null"
-              (click)="showFloor(one.id)"
+              (click)="openFloorPlan(one.id)"
               [attr.data-testid]="'stock-map-full-floor-' + one.id"
             >
               <mat-icon aria-hidden="true">layers</mat-icon>
@@ -594,7 +594,7 @@
                 class="flex flex-col items-start rounded-lg px-3 py-2 text-start"
                 [class.bg-secondary-container]="one.id === floor()?.id"
                 [attr.aria-current]="one.id === floor()?.id ? 'true' : null"
-                (click)="showFloor(one.id)"
+                (click)="openFloorPlan(one.id)"
                 [attr.data-testid]="'stock-floor-' + one.id"
               >
                 <span class="flex flex-wrap items-center gap-2">

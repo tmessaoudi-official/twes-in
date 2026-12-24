@@ -234,6 +234,7 @@ describe('StockMapPage', () => {
     reloadDrawings: vi.fn(),
     loadStructures: vi.fn(),
     reloadStructures: vi.fn(),
+    planOf: vi.fn(),
     floorInHand: vi.fn(() => null),
     forgetFloor: vi.fn(),
     createFloor: vi.fn(),
@@ -302,6 +303,9 @@ describe('StockMapPage', () => {
     facade.reloadDrawings.mockReset().mockResolvedValue(undefined);
     facade.loadStructures.mockReset().mockResolvedValue(undefined);
     facade.reloadStructures.mockReset().mockResolvedValue(undefined);
+    facade.planOf
+      .mockReset()
+      .mockImplementation(async () => ({ drawings: drawings(), structures: structures() }));
     facade.createFloor.mockReset().mockResolvedValue(true);
     facade.reviseFloor.mockReset().mockResolvedValue(true);
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
@@ -4033,5 +4037,559 @@ describe('StockMapPage', () => {
     await announceSaved('unit', 'u1');
 
     expect(facade.reloadWhereabouts.mock.calls.slice(before)).toEqual([['c1']]);
+  });
+
+  // ——— the draft while a request is on its way, and this page's own writes over it ———
+
+  /** What a request still on its way answers, once the case says so. */
+  function held<T>(): { promise: Promise<T>; answer: (value: T) => void } {
+    let answer!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => (answer = resolve));
+    return { promise, answer };
+  }
+
+  const failures = (): string[] =>
+    (TestBed.inject(Feedback) as RecordedFeedback).said
+      .filter((one) => one.kind === 'failure')
+      .map((one) => one.key);
+
+  /** The step « Enregistrer » sent, answered as the floor it left, only when the case says so. */
+  function heldSave(): (
+    created?: Partial<PlanStepCreated>,
+    rows?: readonly StockDrawingRow[],
+  ) => Promise<void> {
+    const save = held<void>();
+    let answered = {};
+    facade.changePlan.mockImplementationOnce(async () => {
+      await save.promise;
+      return answered;
+    });
+    return async (created = {}, rows = drawings()) => {
+      drawings.set(rows);
+      answered = {
+        drawings: rows,
+        structures: structures(),
+        created: { draws: [], newPlaces: [], structureBuilds: [], ...created },
+        floorVersion: null,
+      };
+      save.answer();
+      await vi.waitFor(() => expect(successToasts()).toContain('inventory.plan.plan_saved'));
+      await settle();
+    };
+  }
+
+  it('leaves the browser its own combinations while the board has the focus', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    const pressed = (init: KeyboardEventInit): boolean => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      (q('stock-map-board') as HTMLElement).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(pressed({ key: 'r', ctrlKey: true })).toBe(false);
+    expect(pressed({ key: '+', ctrlKey: true })).toBe(false);
+    expect(pressed({ key: '-', metaKey: true })).toBe(false);
+    expect(pressed({ key: 'ArrowLeft', altKey: true })).toBe(false);
+    await settle();
+    expect(unsaved()).toBeNull();
+    expect(q('stock-map-zoom')?.textContent).toContain('100');
+
+    // A character AltGr types arrives with Ctrl and Alt both held: it is the person's, not the browser's.
+    expect(pressed({ key: '+', ctrlKey: true, altKey: true })).toBe(true);
+    await settle();
+    expect(q('stock-map-zoom')?.textContent).toContain('140');
+  });
+
+  it('names a place « Annuler » could not delete, rather than saying the plan was taken back whole', async () => {
+    q('stock-shape-rack')!.click();
+    await settle();
+    type('field-newLocationName', 'Rayonnage 2');
+    await settle();
+    savedWith({ newPlaces: [{ drawingId: 'd9', locationId: 'l9' }] }, [
+      drawn,
+      { ...drawn, id: 'd9', locationId: 'l9', locationCode: 'R2' },
+    ]);
+    await savePlanned();
+    facade.deleteLocation.mockResolvedValueOnce(false);
+
+    undoOf('inventory.plan.plan_saved')();
+    await vi.waitFor(() => expect(failures()).toContain('inventory.plan.undone_but_places'));
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.params).toEqual({
+      codes: 'R2',
+    });
+    expect(successToasts()).not.toContain('inventory.plan.undone');
+  });
+
+  it('closes « Répéter » when another shape is chosen, so its code is never given to that one', async () => {
+    drawings.set([drawn, second]);
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    q('stock-drawing-repeat')!.click();
+    await settle();
+    expect(q('stock-repeat-panel')).not.toBeNull();
+
+    q('stock-drawing-Z1')!.click();
+    await settle();
+    expect(q('stock-repeat-panel')).toBeNull();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    expect(q('stock-repeat-panel')).toBeNull();
+  });
+
+  it('closes a floor’s form when another floor is opened, once what is typed in it may be lost', async () => {
+    const leaving = vi.spyOn(TestBed.inject(UnsavedChanges), 'leaving');
+    q('stock-floor-edit')!.click();
+    await settle();
+    type('field-name', 'Quai');
+    await settle();
+    leaving.mockResolvedValueOnce(false);
+    q('stock-floor-f2')!.click();
+    await settle();
+    expect(leaving.mock.calls.at(-1)?.[0]).toBe(1);
+    expect(q('stock-floor-form')).not.toBeNull();
+    expect(q('stock-floor-f1')?.getAttribute('aria-current')).toBe('true');
+
+    leaving.mockImplementationOnce(async (_count: number, go: () => void) => {
+      go();
+      return true;
+    });
+    q('stock-floor-f2')!.click();
+    await settle();
+    expect(q('stock-floor-form')).toBeNull();
+    expect(q('stock-floor-f2')?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it.each([
+    ['rectangles', facade.loadDrawings, [['c1', 'f2']]],
+    [
+      'building',
+      facade.loadStructures,
+      [
+        ['c1', 'f1'],
+        ['c1', 'f2'],
+      ],
+    ],
+  ])(
+    'puts nothing of a floor left while its %s were read over the one opened',
+    async (_, read, built) => {
+      const rect = { x: 6, y: 4, width: 3.9, depth: 0.6, rotation: 0, height: 2.1 };
+      planStorage.setItem(
+        planDraftKey('c1', 'f1'),
+        JSON.stringify(placeDrawing(emptyDraft('f1'), 'd1', rect, drawn)),
+      );
+      const slow = held<void>();
+      facade.loadStructures.mockClear();
+      read.mockImplementationOnce(() => slow.promise);
+      press('stock-floor-f1');
+      await settle();
+      press('stock-floor-f2');
+      await settle();
+      slow.answer();
+      await settle();
+      await settle();
+
+      expect(q('stock-floor-f2')?.getAttribute('aria-current')).toBe('true');
+      expect(q('stock-plan-kept')).toBeNull();
+      expect(facade.loadStructures.mock.calls).toEqual(built);
+      expect(planStorage.getItem(planDraftKey('c1', 'f1'))).not.toBeNull();
+    },
+  );
+
+  it('moves nothing when a rack off the grid has only its height corrected', async () => {
+    drawings.set([{ ...drawn, y: '5.800' }]);
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    q('stock-drawing-edit')!.click();
+    await settle();
+    type('field-height', '3');
+    await settle();
+
+    const step = await savePlanned();
+    expect(step.moves).toEqual([
+      expect.objectContaining({ x: '2.500', y: '5.800', height: '3.000' }),
+    ]);
+  });
+
+  it('moves no wall off the grid when only its name is typed', async () => {
+    structures.set([{ ...wall, x: '0.100' }]);
+    await settle();
+    q('stock-structure-wall')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+    type('field-name', 'Mur sud');
+    await settle();
+
+    const step = await savePlanned();
+    expect(step.structureMoves).toEqual([expect.objectContaining({ x: '0.100', name: 'Mur sud' })]);
+  });
+
+  it('keeps what is moved while « Enregistrer » is on its way, on the versions it left', async () => {
+    drawings.set([drawn, second]);
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    const answer = heldSave();
+    press('stock-plan-save');
+    await settle();
+
+    boardKey('ArrowRight');
+    q('stock-drawing-Z1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    await answer({}, [{ ...drawn, x: '2.750', version: 2 }, second]);
+
+    expect(unsaved()).toBe('2');
+    expect(placedX('R1')).toBe(3);
+    const kept = parseDraft(planStorage.getItem(planDraftKey('c1', 'f1')), 'f1');
+    expect(kept === null ? 0 : changeCount(kept)).toBe(2);
+    expect((await savePlanned()).moves).toEqual([
+      expect.objectContaining({ drawingId: 'd2', x: '8.250', version: 4 }),
+      expect.objectContaining({ drawingId: 'd1', x: '3.000', version: 2 }),
+    ]);
+  });
+
+  it('says a place was saved under the code sent when another was typed since', async () => {
+    q('stock-shape-rack')!.click();
+    await settle();
+    type('field-newLocationName', 'Rayonnage 2');
+    await settle();
+    const save = held<void>();
+    facade.changePlan.mockImplementationOnce(async (_c: string, _f: string, step: PlanStep) => {
+      await save.promise;
+      const row = { ...drawn, ...step.newPlaces[0], id: 'd9', locationId: 'l9', version: 1 };
+      return {
+        drawings: [drawn, row],
+        structures: structures(),
+        created: {
+          draws: [],
+          newPlaces: [{ drawingId: 'd9', locationId: 'l9' }],
+          structureBuilds: [],
+        },
+        floorVersion: null,
+      };
+    });
+    press('stock-plan-save');
+    await settle();
+    type('field-newLocationCode', 'R20');
+    await settle();
+    save.answer();
+    await vi.waitFor(() => expect(failures()).toEqual(['inventory.plan.saved_as_sent']));
+    await settle();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.params).toEqual({
+      codes: 'R2',
+    });
+    expect(unsaved()).toBeNull();
+  });
+
+  it('puts a gesture begun during the save back with Échap onto what that save left', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    const answer = heldSave();
+    press('stock-plan-save');
+    await settle();
+    surface();
+    fire(firstRect(), 'pointerdown', 100, 100);
+    fire(document, 'pointermove', 160, 100);
+    await answer({}, [{ ...drawn, x: '2.750', version: 2 }]);
+    expect(unsaved()).toBe('1');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(unsaved()).toBeNull();
+    expect(placedX('R1')).toBe(2.75);
+  });
+
+  it('goes on with a rack posed and moved while it was being saved, under the id it was given', async () => {
+    q('stock-shape-rack')!.click();
+    await settle();
+    type('field-newLocationName', 'Rayonnage 2');
+    await settle();
+    const answer = heldSave();
+    press('stock-plan-save');
+    await settle();
+    const posed = facade.changePlan.mock.calls.at(-1)![2].newPlaces[0];
+
+    type('field-x', '1');
+    await settle();
+    await answer({ newPlaces: [{ drawingId: 'd9', locationId: 'l9' }] }, [
+      drawn,
+      { ...drawn, ...posed, id: 'd9', locationId: 'l9', locationCode: 'R2', version: 1 },
+    ]);
+
+    expect(unsaved()).toBe('1');
+    const step = await savePlanned();
+    expect(step.newPlaces).toEqual([]);
+    expect(step.moves).toEqual([
+      expect.objectContaining({ drawingId: 'd9', x: '1.000', version: 1 }),
+    ]);
+  });
+
+  /** The ground floor measured, and pulled wider by its edge into the draft. */
+  async function pulledFloor(): Promise<number> {
+    floors.set([upstairs, { ...ground, widthMetres: '20.000', depthMetres: '10.000', version: 3 }]);
+    await settle();
+    surface();
+    const [left, , wide] = viewBox().split(' ').map(Number) as [number, number, number];
+    const gripX = ((20 - left) / wide) * 400;
+    await dragFrom(q('stock-floor-grip-1:0.5') as unknown as Element, gripX, gripX + 80);
+    expect(unsaved()).toBe('1');
+    return Number(
+      parseDraft(planStorage.getItem(planDraftKey('c1', 'f1')), 'f1')?.floor?.width ?? Number.NaN,
+    );
+  }
+
+  async function dragFrom(target: Element, from: number, to: number): Promise<void> {
+    fire(target, 'pointerdown', from, 200);
+    fire(document, 'pointermove', to, 200);
+    fire(document, 'pointerup', to, 200);
+    await settle();
+  }
+
+  it('saves the size a floor was pulled to with that floor’s form, which opens on it', async () => {
+    const width = await pulledFloor();
+    q('stock-floor-edit')!.click();
+    await settle();
+    expect((q('field-widthMetres') as HTMLInputElement).value).toBe(
+      width.toFixed(3).replace('.', ','),
+    );
+
+    facade.reviseFloor.mockImplementationOnce(async () => {
+      floors.set([
+        upstairs,
+        {
+          ...ground,
+          name: 'Quai',
+          widthMetres: width.toFixed(3),
+          depthMetres: '10.000',
+          version: 4,
+        },
+      ]);
+      return true;
+    });
+    type('field-name', 'Quai');
+    q('stock-floor-save')!.click();
+    await settle();
+
+    expect(facade.reviseFloor).toHaveBeenCalledWith(
+      'c1',
+      'f1',
+      expect.objectContaining({ name: 'Quai', widthMetres: width.toFixed(3) }),
+      3,
+    );
+    expect(q('stock-floor-form')).toBeNull();
+    // Saved with the form: nothing of the floor waits, so nothing is refused later as somebody else's.
+    expect(unsaved()).toBeNull();
+  });
+
+  it('puts an edge back into the open form with Échap, and leaves a width typed there to a rack’s', async () => {
+    const width = await pulledFloor();
+    q('stock-floor-edit')!.click();
+    await settle();
+    const typed = (): string => (q('field-widthMetres') as HTMLInputElement).value;
+    const escape = (): boolean =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    const [left, , wide] = viewBox().split(' ').map(Number) as [number, number, number];
+    const gripX = ((width - left) / wide) * 400;
+    fire(q('stock-floor-grip-1:0.5') as unknown as Element, 'pointerdown', gripX, 200);
+    fire(document, 'pointermove', gripX + 80, 200);
+    await settle();
+    expect(Number(typed().replace(',', '.'))).toBeGreaterThan(width);
+    escape();
+    await settle();
+    expect(typed()).toBe(width.toFixed(3).replace('.', ','));
+
+    type('field-widthMetres', '30');
+    fire(firstRect(), 'pointerdown', 100, 100);
+    fire(document, 'pointermove', 160, 100);
+    escape();
+    await settle();
+    expect(typed()).toBe('30');
+  });
+
+  it('keeps a floor pulled while its own form is being saved, on the version that save left', async () => {
+    const width = await pulledFloor();
+    q('stock-floor-edit')!.click();
+    await settle();
+    const save = held<boolean>();
+    facade.reviseFloor.mockImplementationOnce(() => save.promise);
+    type('field-name', 'Quai');
+    q('stock-floor-save')!.click();
+    await settle();
+
+    const [left, , wide] = viewBox().split(' ').map(Number) as [number, number, number];
+    const gripX = ((width - left) / wide) * 400;
+    await dragFrom(q('stock-floor-grip-1:0.5') as unknown as Element, gripX, gripX + 80);
+    floors.set([
+      upstairs,
+      { ...ground, name: 'Quai', widthMetres: width.toFixed(3), depthMetres: '10.000', version: 4 },
+    ]);
+    save.answer(true);
+    await settle();
+
+    expect(unsaved()).toBe('1');
+    savedWith({});
+    const step = await savePlanned();
+    expect(step.floor?.version).toBe(4);
+    expect(Number(step.floor?.widthMetres)).toBeGreaterThan(width);
+  });
+
+  it('takes back no save over a shape moved again since, and says why', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    const answer = heldSave();
+    press('stock-plan-save');
+    await answer({}, [{ ...drawn, x: '2.750', version: 2 }]);
+    const takeBack = undoOf('inventory.plan.plan_saved');
+    boardKey('ArrowRight');
+    await settle();
+    const sent = facade.changePlan.mock.calls.length;
+
+    takeBack();
+    await settle();
+
+    expect(facade.changePlan.mock.calls.length).toBe(sent);
+    expect(failures()).toEqual(['inventory.plan.undo_held']);
+    expect(placedX('R1')).toBe(3);
+    expect((await savePlanned()).moves).toEqual([
+      expect.objectContaining({ drawingId: 'd1', x: '3.000', version: 2 }),
+    ]);
+  });
+
+  it('keeps a shape moved while « Annuler » is on its way, on the version that left', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    const answer = heldSave();
+    press('stock-plan-save');
+    await answer({}, [{ ...drawn, x: '2.750', version: 2 }]);
+
+    const back = held<unknown>();
+    facade.changePlan.mockImplementationOnce(() => back.promise);
+    undoOf('inventory.plan.plan_saved')();
+    await settle();
+    boardKey('ArrowDown');
+    await settle();
+    const rows = [{ ...drawn, version: 3 }];
+    drawings.set(rows);
+    back.answer({
+      drawings: rows,
+      structures: structures(),
+      created: { draws: [], newPlaces: [], structureBuilds: [] },
+      floorVersion: null,
+    });
+    await vi.waitFor(() => expect(successToasts()).toContain('inventory.plan.undone'));
+    await settle();
+
+    expect((await savePlanned()).moves).toEqual([
+      expect.objectContaining({ drawingId: 'd1', y: '4.250', version: 3 }),
+    ]);
+  });
+
+  it('puts no discarded draft back over what was saved after it was let go', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    press('stock-plan-discard');
+    await settle();
+    const takeBack = undoOf('inventory.plan.plan_discarded');
+    drawings.set([{ ...drawn, x: '5.000', version: 2 }]);
+    await settle();
+
+    takeBack();
+    await settle();
+    expect(failures()).toEqual(['live.undo_refused']);
+    expect(unsaved()).toBeNull();
+  });
+
+  it('asks about no draft of a floor that is gone, and has it back with that floor', async () => {
+    press('stock-floor-f2');
+    await settle();
+    q('stock-shape-rack')!.click();
+    await settle();
+    const pending = (): number => TestBed.inject(UnsavedChanges).count();
+    expect(pending()).toBe(1);
+
+    floors.set([ground]);
+    await settle();
+    expect(pending()).toBe(0);
+
+    floors.set([upstairs, ground]);
+    await settle();
+    expect(pending()).toBe(1);
+  });
+
+  it('rebases a refused save on its own floor, though another one is shown by then', async () => {
+    drawings.set([drawn, second]);
+    await settle();
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    q('stock-drawing-Z1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    const save = held<null>();
+    facade.changePlan.mockImplementationOnce(async () => {
+      await save.promise;
+      error.set('record_changed');
+      return null;
+    });
+    press('stock-plan-save');
+    await settle();
+    press('stock-floor-f2');
+    drawings.set([]);
+    await settle();
+    facade.planOf.mockResolvedValueOnce({
+      drawings: [{ ...drawn, version: 2 }, second],
+      structures: [wall],
+    });
+    save.answer(null);
+    await vi.waitFor(() => expect(failures()).toContain('inventory.plan.plan_changed'));
+
+    expect(facade.planOf).toHaveBeenCalledWith('c1', 'f1');
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.params).toEqual({
+      count: 1,
+    });
+    const kept = parseDraft(planStorage.getItem(planDraftKey('c1', 'f1')), 'f1');
+    expect(Object.keys(kept?.drawings ?? {})).toEqual(['d2']);
+  });
+
+  it('opens no shape of the floor now shown for a refusal of another floor’s', async () => {
+    q('stock-shape-rack')!.click();
+    await settle();
+    const save = held<null>();
+    facade.changePlan.mockImplementationOnce(async () => {
+      await save.promise;
+      error.set('code_taken');
+      refusedEntry.set('newPlaces[0].code');
+      return null;
+    });
+    press('stock-plan-save');
+    await settle();
+    press('stock-floor-f2');
+    await settle();
+    // Each floor numbers its new shapes from one, so this one goes by the refused one's key.
+    q('stock-shape-rack')!.click();
+    await settle();
+    q('stock-drawing-close')!.click();
+    await settle();
+    save.answer(null);
+    await settle();
+    await settle();
+
+    expect(q('stock-drawing-form')).toBeNull();
   });
 });

@@ -750,6 +750,247 @@ export function rebased(
   return { draft: next, dropped };
 }
 
+/** A floor as one of this page's own steps left it, as the API answered it: the versions a draft now stands on. */
+export interface PlanStepLeft {
+  readonly drawings: readonly StockDrawingRow[];
+  readonly structures: readonly StockStructureRow[];
+  readonly created: PlanStepCreated;
+  readonly floorVersion: number | null;
+}
+
+/** A draft once the one that was sent is saved, and what became of the shapes that were new in it. */
+export interface CarriedDraft {
+  readonly draft: PlanDraft;
+  /** Each new shape saved, by the key it had on the board, with the id it was given. */
+  readonly ids: ReadonlyMap<string, string>;
+  /** The codes of places created as they were sent, while their code, name or kind was being typed over. */
+  readonly late: readonly string[];
+}
+
+/**
+ * What was changed while the draft that was `sent` was being saved, over the floor as that step left it: a shape
+ * touched since stays changed, on the version it was given, and what was saved as it stands is no change any more.
+ * `before` is the floor as it was when the draft was sent, which a shape put back meanwhile goes back to.
+ */
+export function carriedOver(
+  now: PlanDraft,
+  sent: PlanDraft,
+  before: {
+    readonly drawings: readonly StockDrawingRow[];
+    readonly structures: readonly StockStructureRow[];
+    readonly floor: SavedFloor;
+  },
+  left: PlanStepLeft,
+): CarriedDraft {
+  const { sources } = stepOf(sent, before.drawings);
+  const ids = new Map<string, string>();
+  const given = (keys: readonly string[], made: readonly (string | undefined)[]): void =>
+    keys.forEach((key, at) => {
+      const id = made[at];
+      if (id !== undefined) ids.set(key, id);
+    });
+  given(sources.draws, left.created.draws);
+  given(
+    sources.newPlaces,
+    left.created.newPlaces.map((one) => one.drawingId),
+  );
+  given(sources.structureBuilds, left.created.structureBuilds);
+
+  const late: string[] = [];
+  const wasSent = new Set([...sent.newDrawings, ...sent.newStructures].map((one) => one.key));
+  let next: PlanDraft = {
+    ...emptyDraft(now.floorId),
+    next: now.next,
+    newDrawings: now.newDrawings.filter((one) => !wasSent.has(one.key)),
+    newStructures: now.newStructures.filter((one) => !wasSent.has(one.key)),
+    // What the step did not touch waits as it did, on the version it was begun at.
+    drawings: omitting(now.drawings, sent.drawings),
+    structures: omitting(now.structures, sent.structures),
+    erasedDrawings: omitting(now.erasedDrawings, { ...sent.drawings, ...sent.erasedDrawings }),
+    erasedStructures: omitting(now.erasedStructures, {
+      ...sent.structures,
+      ...sent.erasedStructures,
+    }),
+  };
+
+  for (const [id, was] of Object.entries(sent.drawings)) {
+    const row = left.drawings.find((one) => one.id === id);
+    if (row === undefined) continue;
+    if (now.erasedDrawings[id] !== undefined) {
+      next = { ...next, erasedDrawings: { ...next.erasedDrawings, [id]: row.version } };
+      continue;
+    }
+    const stood = before.drawings.find((one) => one.id === id) ?? row;
+    const is = now.drawings[id] ?? { rect: rectOf(stood), locationId: stood.locationId };
+    if (sameRect(is.rect, was.rect) && is.locationId === was.locationId) continue;
+    next = placeDrawing(next, id, is.rect, row, is.locationId);
+  }
+  for (const was of sent.newDrawings) {
+    const id = ids.get(was.key);
+    const row = left.drawings.find((one) => one.id === id);
+    if (id === undefined || row === undefined) continue;
+    const is = now.newDrawings.find((one) => one.key === was.key);
+    if (is === undefined) {
+      next = { ...next, erasedDrawings: { ...next.erasedDrawings, [id]: row.version } };
+      continue;
+    }
+    if (!('locationId' in is.place) && !('locationId' in was.place)) {
+      if (!samePlace(is.place, was.place)) late.push(typedText(was.place.code));
+      if (!sameRect(is.rect, was.rect)) next = placeDrawing(next, id, is.rect, row);
+      continue;
+    }
+    const drawnFor = (place: DraftPlace): string | undefined =>
+      'locationId' in place ? place.locationId : undefined;
+    if (sameRect(is.rect, was.rect) && drawnFor(is.place) === drawnFor(was.place)) continue;
+    next = placeDrawing(next, id, is.rect, row, drawnFor(is.place));
+  }
+
+  for (const [id, was] of Object.entries(sent.structures)) {
+    const row = left.structures.find((one) => one.id === id);
+    if (row === undefined) continue;
+    if (now.erasedStructures[id] !== undefined) {
+      next = { ...next, erasedStructures: { ...next.erasedStructures, [id]: row.version } };
+      continue;
+    }
+    const stood = before.structures.find((one) => one.id === id) ?? row;
+    const is = now.structures[id] ?? { rect: rectOf(stood), kind: stood.kind, name: stood.name };
+    if (samePiece(is, was)) continue;
+    next = placeStructure(next, id, is.rect, row, { kind: is.kind, name: is.name });
+  }
+  for (const was of sent.newStructures) {
+    const id = ids.get(was.key);
+    const row = left.structures.find((one) => one.id === id);
+    if (id === undefined || row === undefined) continue;
+    const is = now.newStructures.find((one) => one.key === was.key);
+    if (is === undefined) {
+      next = { ...next, erasedStructures: { ...next.erasedStructures, [id]: row.version } };
+    } else if (!samePiece(is, was)) {
+      next = placeStructure(next, id, is.rect, row, { kind: is.kind, name: is.name });
+    }
+  }
+
+  return { draft: { ...next, floor: floorOver(now, sent, before.floor, left) }, ids, late };
+}
+
+/** The floor's size once the one that was sent is saved: none while it is that one, else over the version it left. */
+function floorOver(
+  now: PlanDraft,
+  sent: PlanDraft,
+  before: SavedFloor,
+  left: PlanStepLeft,
+): DraftFloor | null {
+  if (sent.floor === null) return now.floor;
+  const size = shownFloorSize(now, before);
+  if (size === null) return null;
+
+  return sizeFloor({ ...now, floor: null }, size, {
+    widthMetres: sent.floor.width.toFixed(3),
+    depthMetres: sent.floor.depth.toFixed(3),
+    version: left.floorVersion ?? sent.floor.version,
+  }).floor;
+}
+
+/** Whether the draft changes something this step writes: taking a save back would write over that work. */
+export function changesWhatStepDoes(draft: PlanDraft, step: PlanStep): boolean {
+  const changed = new Set([
+    ...Object.keys(draft.drawings),
+    ...Object.keys(draft.erasedDrawings),
+    ...Object.keys(draft.structures),
+    ...Object.keys(draft.erasedStructures),
+  ]);
+  const drawnFor = new Set([
+    ...draft.newDrawings.flatMap((one) =>
+      'locationId' in one.place ? [one.place.locationId] : [],
+    ),
+    ...Object.values(draft.drawings).map((one) => one.locationId),
+  ]);
+
+  return (
+    (draft.floor !== null && step.floor !== undefined) ||
+    [...step.moves, ...step.erasures].some((one) => changed.has(one.drawingId)) ||
+    [...step.structureMoves, ...step.structureErasures].some((one) =>
+      changed.has(one.structureId),
+    ) ||
+    step.draws.some((one) => drawnFor.has(one.locationId))
+  );
+}
+
+/**
+ * The draft over a step of this page's own that was written beside it: a shape it changed goes on from the version the
+ * step left, or the next save would be refused as somebody else's, and one the step took off the plan is let go.
+ */
+export function overOwnStep(draft: PlanDraft, step: PlanStep, left: PlanStepLeft): PlanDraft {
+  const moved = new Map<string, { from: number; to: number }>();
+  for (const one of step.moves) {
+    const row = left.drawings.find((drawing) => drawing.id === one.drawingId);
+    if (row !== undefined) moved.set(row.id, { from: one.version, to: row.version });
+  }
+  for (const one of step.structureMoves) {
+    const row = left.structures.find((piece) => piece.id === one.structureId);
+    if (row !== undefined) moved.set(row.id, { from: one.version, to: row.version });
+  }
+  const gone = Object.fromEntries([
+    ...step.erasures.map((one) => [one.drawingId, true] as const),
+    ...step.structureErasures.map((one) => [one.structureId, true] as const),
+  ]);
+  const onto = (id: string, version: number): number => {
+    const change = moved.get(id);
+
+    return change !== undefined && change.from === version ? change.to : version;
+  };
+  const held = <T extends { readonly version: number }>(
+    entries: Readonly<Record<string, T>>,
+  ): Record<string, T> =>
+    mapped(omitting(entries, gone), (id, one) => ({ ...one, version: onto(id, one.version) }));
+  const erased = (entries: Readonly<Record<string, number>>): Record<string, number> =>
+    mapped(omitting(entries, gone), onto);
+
+  return {
+    ...draft,
+    drawings: held(draft.drawings),
+    erasedDrawings: erased(draft.erasedDrawings),
+    structures: held(draft.structures),
+    erasedStructures: erased(draft.erasedStructures),
+    floor:
+      draft.floor !== null && draft.floor.version === step.floor?.version
+        ? { ...draft.floor, version: left.floorVersion ?? draft.floor.version }
+        : draft.floor,
+  };
+}
+
+function samePlace(
+  one: { readonly kind: string; readonly code: string; readonly name: string },
+  other: { readonly kind: string; readonly code: string; readonly name: string },
+): boolean {
+  return (
+    one.kind === other.kind &&
+    typedText(one.code) === typedText(other.code) &&
+    typedText(one.name) === typedText(other.name)
+  );
+}
+
+function samePiece(
+  one: StructureFacts & { readonly rect: PlanRectangle },
+  other: StructureFacts & { readonly rect: PlanRectangle },
+): boolean {
+  return sameRect(one.rect, other.rect) && one.kind === other.kind && one.name === other.name;
+}
+
+/** A record less every entry the other one names. */
+function omitting<T>(
+  record: Readonly<Record<string, T>>,
+  names: Readonly<Record<string, unknown>>,
+): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([id]) => names[id] === undefined));
+}
+
+function mapped<T, R>(
+  record: Readonly<Record<string, T>>,
+  as: (id: string, value: T) => R,
+): Record<string, R> {
+  return Object.fromEntries(Object.entries(record).map(([id, value]) => [id, as(id, value)]));
+}
+
 /** Read back from the browser: anything that is not a draft of this floor is no draft at all. */
 export function parseDraft(text: string | null, floorId: string): PlanDraft | null {
   if (text === null) return null;
