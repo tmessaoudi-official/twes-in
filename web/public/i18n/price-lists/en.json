@@ -45,7 +45,6 @@
     "errors": {
       "network": "The server cannot be reached.",
       "not_found": "This price list no longer exists.",
-      "name_taken": "Another price list already has this name.",
       "invalid": "The price list is refused: check the name, the dates, the customer or group and the prices.",
       "refused": "You are not allowed to do this."
     },

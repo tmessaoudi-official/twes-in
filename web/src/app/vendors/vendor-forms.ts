@@ -25,6 +25,12 @@ const FIELDS = 'vendors.fields';
 /** A registration number's field, where a refusal of it is said too. */
 const IDENTIFIER_PREFIX = IDENTIFIER_FIELD_PREFIX;
 
+/** The list's intervals, as the API names them: offered in the « Filtres » panel and sent with every search. */
+const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
+  { id: 'paymentTermsDays', kind: 'amount', label: `${FIELDS}.paymentTermsDays` },
+  { id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` },
+];
+
 export const VENDORS_LIST: ListDescriptor<VendorRow> = {
   id: 'vendors',
   rowId: (row) => row.id,
@@ -86,10 +92,7 @@ export const VENDORS_LIST: ListDescriptor<VendorRow> = {
       width: 120,
     },
   ],
-  ranges: [
-    { id: 'paymentTermsDays', kind: 'amount', label: `${FIELDS}.paymentTermsDays` },
-    { id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` },
-  ],
+  ranges: INTERVALS.map(({ id, kind, label }) => ({ id, kind, label })),
   filters: [
     {
       id: 'status',
@@ -118,12 +121,6 @@ const SORT_KEYS: Readonly<Record<string, VendorSortKey>> = {
   paymentTermsDays: 'paymentTermsDays',
   status: 'isActive',
 };
-
-/** What the API is asked for the page of vendors the list shows. */
-const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
-  { id: 'paymentTermsDays', kind: 'amount', label: `${FIELDS}.paymentTermsDays` },
-  { id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` },
-];
 
 /** What the API is asked for the page of vendors the list shows: every filter is sent, none applied here. */
 export function vendorSearch(query: ListQuery): VendorSearch {

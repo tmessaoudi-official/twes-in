@@ -193,7 +193,7 @@ export function expenseSearch(query: ListQuery): ExpenseSearch {
   };
 }
 
-/** A net amount above zero with no more decimals than the currency has, as the decimal field hands it over. */
+/** A net amount, zero or above, with no more decimals than the currency has, as the decimal field hands it over. */
 export function amountPattern(scale: number): string {
   return scale > 0 ? `(0|[1-9][0-9]{0,10})([.][0-9]{1,${scale}})?` : '(0|[1-9][0-9]{0,10})';
 }

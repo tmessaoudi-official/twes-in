@@ -8,7 +8,6 @@ export type ProductsError =
   | 'network'
   | 'not_found'
   | 'reference_taken'
-  | 'name_taken'
   | 'invalid'
   | 'barcode_taken'
   | 'record_changed'

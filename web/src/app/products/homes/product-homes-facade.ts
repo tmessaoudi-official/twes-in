@@ -58,11 +58,6 @@ export class ProductHomes {
   /** The locations, when the stock could not read them: the homes still show, and none can be added until a reload. */
   readonly unreadParts = this.unreadPartsSignal.asReadonly();
 
-  /** The establishments this product is already at home in, so a second home there is offered as a move, not a duplicate. */
-  readonly establishmentsAtHome = computed(
-    () => new Set(this.homesSignal().map((home) => home.establishmentId)),
-  );
-
   async load(companyId: string, productId: string): Promise<void> {
     await this.state.read(() =>
       this.product.open(
@@ -123,7 +118,7 @@ export class ProductHomes {
     );
   }
 
-  /** A place stops being a home; the last one of an establishment clears it, the API having no empty list. */
+  /** A place stops being a home; the last one of an establishment leaves an empty list, which clears them. */
   async remove(
     companyId: string,
     productId: string,

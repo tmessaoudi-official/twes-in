@@ -60,6 +60,11 @@ export function customerListRows(
   }));
 }
 
+/** The list's intervals, as the API names them: offered in the « Filtres » panel and sent with every search. */
+const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
+  { id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` },
+];
+
 export const CUSTOMERS_LIST: ListDescriptor<CustomerListRow> = {
   id: 'customers',
   rowId: (row) => row.id,
@@ -121,7 +126,7 @@ export const CUSTOMERS_LIST: ListDescriptor<CustomerListRow> = {
       width: 120,
     },
   ],
-  ranges: [{ id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` }],
+  ranges: INTERVALS.map(({ id, kind, label }) => ({ id, kind, label })),
   filters: [
     {
       id: 'kind',
@@ -165,10 +170,6 @@ export const CUSTOMERS_LIST: ListDescriptor<CustomerListRow> = {
     },
   ],
 };
-
-const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
-  { id: 'createdAt', kind: 'day', label: `${FIELDS}.createdAt` },
-];
 
 /** The column a person sorts by, as the API names what it sorts customers by. */
 const SORT_KEYS: Readonly<Record<string, CustomerSortKey>> = {

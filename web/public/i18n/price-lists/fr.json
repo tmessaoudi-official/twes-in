@@ -45,7 +45,6 @@
     "errors": {
       "network": "Le serveur est injoignable.",
       "not_found": "Ce tarif n’existe plus.",
-      "name_taken": "Un autre tarif porte déjà ce nom.",
       "invalid": "Le tarif est refusé : vérifiez le nom, les dates, le client ou le groupe et les prix.",
       "refused": "Vous n’avez pas le droit de faire cela."
     },

@@ -16,7 +16,6 @@ export type CustomersError =
   /** A contact saved after it was deleted; its customer is there. */
   | 'contact_gone'
   | 'number_taken'
-  | 'name_taken'
   | 'invalid'
   | 'record_changed';
 

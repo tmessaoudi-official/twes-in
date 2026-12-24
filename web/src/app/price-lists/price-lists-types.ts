@@ -4,7 +4,6 @@
 export type PriceListsError =
   | 'network'
   | 'not_found'
-  | 'name_taken'
   | 'invalid'
   | 'refused'
   /** Saved by someone else since it was opened: the page reads it again and says so, never as an error line. */

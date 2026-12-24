@@ -8,7 +8,6 @@ export type ExpensesError =
   | 'network'
   | 'not_found'
   | 'conflict'
-  | 'name_taken'
   | 'invalid'
   | 'file_refused'
   | 'files_full'

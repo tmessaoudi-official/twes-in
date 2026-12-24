@@ -30,9 +30,10 @@ import {
   atScale,
   decimalOf,
   exactPriceFor,
-  markupOf,
   marginOf,
+  markupOf,
   type PercentBasis,
+  PRICE,
   profitOf,
 } from './price-calculator-math';
 import { ProductsFacade } from '../products-facade';
@@ -50,9 +51,6 @@ export const PRICE_PREVIEW_DELAY = new InjectionToken<number>('PRICE_PREVIEW_DEL
  * null when the API could not count them, undefined while there is no price to count.
  */
 type Preview = PricePreviewLine[] | { readonly refused: FieldError } | null | undefined;
-
-/** A price the API takes: digits, and up to four decimals after a point. */
-const PRICE = /^\d{1,10}(\.\d{1,4})?$/;
 
 /**
  * The price a product earns what it should (docs/SPEC.md § 7, 2026-10-02): from the cost and the net price the form

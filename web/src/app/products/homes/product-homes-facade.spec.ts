@@ -65,7 +65,6 @@ describe('ProductHomes', () => {
     expect(await facade.add('c1', 'p1', 'l2', 7)).toBe('saved');
     expect(api.replaceHomes).toHaveBeenCalledWith('c1', 'p1', 'e1', ['l1', 'l2'], 7);
     expect(facade.homes().map((row) => row.locationId)).toEqual(['l1', 'l2', 'l3']);
-    expect([...facade.establishmentsAtHome()]).toEqual(['e1', 'e2']);
   });
 
   it('makes the first home of an establishment the main one', async () => {

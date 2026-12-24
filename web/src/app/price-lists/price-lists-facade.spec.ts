@@ -114,11 +114,11 @@ describe('PriceListsFacade', () => {
   });
 
   it('keeps any other refusal of a revision to say', async () => {
-    api.revise.mockRejectedValue(new PriceListsRefused('name_taken'));
+    api.revise.mockRejectedValue(new PriceListsRefused('invalid'));
 
     expect(await facade.revise('c1', 'l1', input, 1)).toBe('refused');
 
-    expect(facade.error()).toBe('name_taken');
+    expect(facade.error()).toBe('invalid');
   });
 
   it('keeps the fields a save was refused on until the next save', async () => {
@@ -134,11 +134,11 @@ describe('PriceListsFacade', () => {
 
   it('names a refusal and keeps the lists it had', async () => {
     await facade.load('c1');
-    api.create.mockRejectedValue(new PriceListsRefused('name_taken'));
+    api.create.mockRejectedValue(new PriceListsRefused('invalid'));
 
     expect(await facade.create('c1', input)).toBe(false);
 
-    expect(facade.error()).toBe('name_taken');
+    expect(facade.error()).toBe('invalid');
     expect(facade.lists()).toEqual([row]);
     expect(facade.busy()).toBe(false);
   });

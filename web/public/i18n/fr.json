@@ -971,7 +971,6 @@
       "not_found": "Client introuvable.",
       "contact_gone": "Ce contact a été supprimé entre-temps.",
       "number_taken": "Un autre client porte déjà ce numéro.",
-      "name_taken": "Un autre groupe porte déjà ce nom.",
       "invalid": "La modification a été refusée. Vérifiez les numéros d’immatriculation, le régime et les taxes."
     },
     "groups": {
@@ -990,7 +989,6 @@
       "errors": {
         "network": "Le serveur est injoignable.",
         "not_found": "Groupe introuvable.",
-        "name_taken": "Un autre groupe porte déjà ce nom.",
         "invalid": "Le groupe a été refusé. Vérifiez son nom.",
         "number_taken": "Le groupe a été refusé."
       }
@@ -1799,7 +1797,6 @@
       "network": "Le serveur est injoignable.",
       "not_found": "Produit introuvable.",
       "reference_taken": "Un autre produit porte déjà cette référence.",
-      "name_taken": "Une autre catégorie porte déjà ce nom.",
       "invalid": "La modification a été refusée. Vérifiez l’unité, les prix et les taxes.",
       "barcode_taken": "Ce code est déjà celui d’un autre produit.",
       "settled": "La marge de ce produit a déjà été traitée.",
@@ -1824,7 +1821,6 @@
       "errors": {
         "network": "Le serveur est injoignable.",
         "not_found": "Catégorie introuvable.",
-        "name_taken": "Une autre catégorie porte déjà ce nom.",
         "invalid": "La catégorie a été refusée. Vérifiez son nom et sa catégorie parente."
       }
     },
@@ -2503,7 +2499,6 @@
       "network": "Le serveur est injoignable.",
       "not_found": "Dépense introuvable.",
       "conflict": "Seule une dépense en brouillon peut être modifiée, supprimée ou perdre un justificatif.",
-      "name_taken": "Une autre catégorie sous le même parent porte déjà ce nom.",
       "invalid": "La modification a été refusée. Vérifiez le fournisseur, la catégorie, la taxe et le montant.",
       "file_refused": "Le fichier a été refusé : vérifiez son type, sa taille et le nombre de fichiers déjà joints.",
       "files_full": "Ce fichier ne peut pas revenir : la dépense garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord.",

@@ -82,6 +82,11 @@ export function productListRows(
   }));
 }
 
+/** The list's intervals, as the API names them: offered in the « Filtres » panel and sent with every search. */
+const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
+  { id: 'unitPriceNet', kind: 'amount', label: `${FIELDS}.unitPriceNet` },
+];
+
 export const PRODUCTS_LIST: ListDescriptor<ProductListRow> = {
   id: 'products',
   rowId: (row) => row.id,
@@ -164,7 +169,7 @@ export const PRODUCTS_LIST: ListDescriptor<ProductListRow> = {
       width: 120,
     },
   ],
-  ranges: [{ id: 'unitPriceNet', kind: 'amount', label: `${FIELDS}.unitPriceNet` }],
+  ranges: INTERVALS.map(({ id, kind, label }) => ({ id, kind, label })),
   picks: [{ id: 'category', label: `${FIELDS}.categoryId`, asked: ['categoryId'] }],
   filters: [
     {
@@ -207,11 +212,6 @@ const SORT_KEYS: Readonly<Record<string, ProductSortKey>> = {
   category: 'category',
   status: 'isActive',
 };
-
-/** What the API is asked for the page of products the list shows. */
-const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
-  { id: 'unitPriceNet', kind: 'amount', label: `${FIELDS}.unitPriceNet` },
-];
 
 /**
  * What the API is asked for the page of products the list shows: every filter is sent, none applied here, since the

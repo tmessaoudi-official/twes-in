@@ -11,7 +11,7 @@ export type PercentBasis = 'margin' | 'markup';
  */
 export function decimalOf(text: string | null | undefined): string | null {
   const trimmed = typedText(text ?? '');
-  return AMOUNT.test(trimmed) ? trimmed : null;
+  return PRICE.test(trimmed) ? trimmed : null;
 }
 
 /** What is earned on one unit, the price less its cost, at the currency's scale. */
@@ -44,8 +44,8 @@ export function isBelow(amount: string, than: string): boolean {
   return a < b;
 }
 
-const AMOUNT = /^\d{1,10}(\.\d{1,4})?$/;
-const COST = /^\d{1,10}(\.\d{1,4})?$/;
+/** A price or a cost the API takes: digits, and up to four decimals after a point. */
+export const PRICE = /^\d{1,10}(\.\d{1,4})?$/;
 const PERCENT = /^\d{1,6}(\.\d{1,3})?$/;
 
 /** A decimal string as an integer and the power of ten it is counted in. */
@@ -89,7 +89,7 @@ export function exactPriceFor(
   scale: number,
 ): string | null {
   const [cost, percent] = [typedText(costText), typedText(percentText)];
-  if (!COST.test(cost) || !PERCENT.test(percent)) return null;
+  if (!PRICE.test(cost) || !PERCENT.test(percent)) return null;
   const [c, cUnit] = scaled(cost);
   const [p, pUnit] = scaled(percent);
   const hundred = 100n * pUnit;

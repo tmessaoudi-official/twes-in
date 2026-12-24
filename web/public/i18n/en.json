@@ -971,7 +971,6 @@
       "not_found": "Customer not found.",
       "contact_gone": "This contact has been deleted meanwhile.",
       "number_taken": "Another customer already has this number.",
-      "name_taken": "Another group already has this name.",
       "invalid": "The change was refused. Check the registration numbers, the regime and the taxes."
     },
     "groups": {
@@ -990,7 +989,6 @@
       "errors": {
         "network": "The server could not be reached.",
         "not_found": "Group not found.",
-        "name_taken": "Another group already has this name.",
         "invalid": "The group was refused. Check its name.",
         "number_taken": "The group was refused."
       }
@@ -1799,7 +1797,6 @@
       "network": "The server could not be reached.",
       "not_found": "Product not found.",
       "reference_taken": "Another product already has this reference.",
-      "name_taken": "Another category already has this name.",
       "invalid": "The change was refused. Check the unit, the prices and the taxes.",
       "barcode_taken": "This code already belongs to another product.",
       "settled": "This product’s margin was already settled.",
@@ -1824,7 +1821,6 @@
       "errors": {
         "network": "The server could not be reached.",
         "not_found": "Category not found.",
-        "name_taken": "Another category already has this name.",
         "invalid": "The category was refused. Check its name and its parent category."
       }
     },
@@ -2503,7 +2499,6 @@
       "network": "The server could not be reached.",
       "not_found": "Expense not found.",
       "conflict": "Only a draft expense can be changed, deleted or have a receipt removed.",
-      "name_taken": "Another category under the same parent already has this name.",
       "invalid": "The change was refused. Check the vendor, the category, the tax and the amount.",
       "file_refused": "The file was refused: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the expense already holds as many files as it may. Remove one first.",

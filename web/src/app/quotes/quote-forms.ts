@@ -40,6 +40,11 @@ const SORT_KEYS: Readonly<Record<string, QuoteSortKey>> = {
   status: 'status',
 };
 
+/** The list's intervals, as the API names them: offered in the « Filtres » panel and sent with every search. */
+const INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
+  { id: 'issueDate', kind: 'day', label: `${FIELDS}.issueDate` },
+];
+
 /** What the API is asked for the page of quotes the list shows. */
 export function quoteSearch(query: ListQuery): QuoteSearch {
   const status = QUOTE_SHOWN_STATUSES.filter((known) =>
@@ -52,7 +57,7 @@ export function quoteSearch(query: ListQuery): QuoteSearch {
     q: query.query,
     status,
     customerIds: idValues(query.filters['customer']),
-    intervals: rangeParams(query.filters, [{ id: 'issueDate', kind: 'day' }]),
+    intervals: rangeParams(query.filters, INTERVALS),
     order:
       query.sort === null || key === undefined ? null : { key, direction: query.sort.direction },
   };
@@ -139,7 +144,7 @@ export const QUOTES_LIST: ListDescriptor<QuoteListRow> = {
       width: 170,
     },
   ],
-  ranges: [{ id: 'issueDate', kind: 'day', label: `${FIELDS}.issueDate` }],
+  ranges: INTERVALS.map(({ id, kind, label }) => ({ id, kind, label })),
   picks: [{ id: 'customer', label: `${FIELDS}.customer`, asked: ['customerId'] }],
   filters: [
     {

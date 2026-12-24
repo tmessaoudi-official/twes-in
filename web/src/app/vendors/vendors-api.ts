@@ -261,5 +261,3 @@ function toOptions(raw: VendorOptionsVendorOptionsRead): VendorOptions {
       raw.expenseCategories?.map(({ id, name, active }) => ({ id, name, active })) ?? null,
   };
 }
-
-/** The fields a save was refused on, read from a 422's body only. */
