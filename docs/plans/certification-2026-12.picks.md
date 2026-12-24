@@ -435,3 +435,28 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-24] ASSUMED (review): The mark is written by the printed restore block, not by `hold on`: hold serves other restores too, and the block is the only place that knows which release is left (rule: fix the origin).
 - [2026-12-24] ASSUMED (review): charter-names.sh extended to the rules files and CLAUDE.md (rule: CLAUDE.md § Process, a gate is added where the class can be found mechanically).
 - [2026-12-24] ASSUMED (review): SPEC § 4 now says the entities' mapping wins over the table and lists the remaining tables by family, not column by column (rule: SPEC line 5, amend in place).
+
+## Second pass: rA2-web
+
+- [2026-12-24] ASSUMED (review): money2-1: an id merged away answers with the kept record's rows, by the recorded rule on alias ids (SPEC § 7, 2026-10-20 16:49).
+- [2026-12-24] ASSUMED (review): web-documents2-1: only substitutes counted in the line's own unit are offered, since no unit converts into another.
+- [2026-12-24] ASSUMED (review): web-documents2-2: the API says whether a discount is a share given back; after a save as an amount the screen alone cannot tell a share from a typed one. This follows the documented fiscal rule that only a discount given as an amount is shared (docs/fiscal/TN.md § 4a).
+- [2026-12-24] ASSUMED (review): web-platform2-settings-blocked: a held choice switched off since stays offered and marked as such, as the other forms do; an unread one shows its code.
+
+## Second pass: rA3-int
+
+- [2026-12-24] ASSUMED (review): Finding 2 also covers a renamed role and a company removed after its retention, by the rule that a fix is a class: the switcher shows both.
+- [2026-12-24] ASSUMED (review): Finding 5: the settings' routes were moved rather than the form field or the toast, because most visits never open them; the other two are needed by the sign-in page and the shell anyway.
+- [2026-12-24] ASSUMED (review): The legal pages are now matched before the shell, so reading one does not fetch the settings' routes.
+
+## Second pass: rA4-web
+
+- [2026-12-24] ASSUMED (review): stock-whereabouts answers a merged-away product under the id asked, with the kept product's places, because a note validated before the merge still asks with the old id
+- [2026-12-24] ASSUMED (review): The document is named inside the dialog title by its number and party, with no new text, and `subject` is required so an opener that omits it does not compile
+- [2026-12-24] ASSUMED (review): The four new read-failure sentences say choices « peuvent manquer », since a later read can fail over choices already read; they sit in the settings, reports and activity text parts because the main ar.json has 174 B left
+
+## Second pass: rA2-api
+
+- [2026-12-24] ASSUMED (review): goods2-1: a place put back retakes the main role only from the place its delete handed it to; rule: one canon per family, as ContactRemovals does
+- [2026-12-24] ASSUMED (review): whole2-left-out-cause-is-the-unit-only: one sentence naming every possible cause rather than a new notification kind; rule: never silent, no new feature
+- [2026-12-24] ASSUMED (review): returned-on-service: a mark the draft already holds for that product still saves, as the finding asks; any newly set one is refused; rule: a mistake is said, never silent
