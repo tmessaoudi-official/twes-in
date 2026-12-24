@@ -270,6 +270,12 @@ class User
         return $this->deletionRequestedAt;
     }
 
+    /** The moment told for its deletion, null when none is asked. */
+    public function getDeletionFinalAt(): ?\DateTimeImmutable
+    {
+        return $this->deletionFinalAt;
+    }
+
     public function getPasswordHash(): string
     {
         return $this->passwordHash;

@@ -121,6 +121,22 @@ final class CustomerScreenLockTest extends ApiTestCase
         self::assertResponseIsSuccessful('a refused lock locks nothing');
     }
 
+    /** The way out asked again once its answer was lost finds nothing holding the sign-in: it is out, nothing to prove. */
+    public function testLeavingSentAgainAsksNoSecondProof(): void
+    {
+        $this->postJson($this->companyPath().'/customer-screen/lock', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->stepUp(self::PASSWORD);
+        $this->sendJson('DELETE', self::LOCK);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->sendJson('DELETE', self::LOCK);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson($this->companyPath().'/customers');
+        self::assertResponseIsSuccessful();
+    }
+
     public function testLeavingTakesAFreshProofAndSpendsIt(): void
     {
         $this->postJson($this->companyPath().'/customer-screen/lock', null);

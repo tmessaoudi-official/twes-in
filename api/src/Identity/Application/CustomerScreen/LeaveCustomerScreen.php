@@ -16,7 +16,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Lets the clerk back into the app from the customer screen once they proved who they are, and spends that proof: the
- * customer standing at the screen next must prove it again, not ride on the clerk's few minutes.
+ * customer standing at the screen next must prove it again, not ride on the clerk's few minutes. A sign-in nothing holds
+ * is out already, often by this same act whose answer was lost: there is nothing left to prove.
  */
 final readonly class LeaveCustomerScreen
 {
@@ -30,6 +31,9 @@ final readonly class LeaveCustomerScreen
     /** @throws StepUpRequired when this sign-in has no fresh proof */
     public function handle(Uuid $userId): void
     {
+        if (null === $this->lock->lockedFor($userId)) {
+            return;
+        }
         if (!$this->confirm->isRecent($userId)) {
             throw new StepUpRequired();
         }

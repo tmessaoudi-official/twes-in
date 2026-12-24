@@ -5,6 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../shared/errors/said-already';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { sessionEndOf } from '../shared/session/session-end-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** A company the account is the only owner of, which keeps the account from going. */
@@ -43,6 +44,9 @@ export class AccountDeletionApi {
       return (await firstValueFrom(this.http.delete<{ finalAt: string }>('/api/auth/account')))
         .finalAt;
     } catch (error) {
+      // Sent again after its answer was lost: the session it is refused for is the one this very deletion ended.
+      const end = sessionEndOf(error);
+      if (end?.done === 'account_deletion' && end.finalAt !== null) return end.finalAt;
       throw refusalOf(error);
     }
   }

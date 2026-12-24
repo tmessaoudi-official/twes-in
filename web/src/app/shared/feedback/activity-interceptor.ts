@@ -9,6 +9,7 @@ import {
 import { inject } from '@angular/core';
 import { finalize, tap } from 'rxjs';
 import { unreachableAnswer } from '../errors/unknown-refusal-api';
+import { sessionEndOf } from '../session/session-end-api';
 import { markLapsed } from '../session/session-lapsed';
 import { RequestActivity } from './request-activity';
 
@@ -31,6 +32,7 @@ export const activityInterceptor: HttpInterceptorFn = (request, next) => {
       },
       error: (error: unknown) => {
         if (!(error instanceof HttpErrorResponse)) return;
+        if (error.status === 401) activity.heardEnd(sessionEndOf(error));
         if (error.status !== 503) {
           if (activity.failed(error.status, request.url)) markLapsed(error);
           return;

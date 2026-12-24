@@ -27,6 +27,28 @@ describe('AccountDeletionApi', () => {
     expect(await answer).toBe('2026-10-20T15:00:00+00:00');
   });
 
+  it('takes a deletion sent again, its first answer lost, for the one it made', async () => {
+    const answer = api.delete();
+    http.expectOne('/api/auth/account').flush(
+      {
+        error: 'authentication_required',
+        done: 'account_deletion',
+        finalAt: '2026-10-20T15:00:00+00:00',
+      },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    expect(await answer).toBe('2026-10-20T15:00:00+00:00');
+
+    const refused = api.delete();
+    http
+      .expectOne('/api/auth/account')
+      .flush(
+        { error: 'authentication_required', done: 'password_changed' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await expect(refused).rejects.toBeInstanceOf(AccountDeletionRefused);
+  });
+
   it('names the companies a sole owner must hand over or close first', async () => {
     const answer = api.delete();
     http

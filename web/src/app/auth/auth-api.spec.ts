@@ -442,6 +442,29 @@ describe('AuthApi', () => {
     await expect(refused).rejects.toEqual(new AuthRefused('current_password'));
   });
 
+  it('takes a change sent again, its first answer lost, for the change it made', async () => {
+    const changed = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+    http
+      .expectOne('/api/auth/password')
+      .flush(
+        { error: 'authentication_required', done: 'password_changed' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await expect(changed).resolves.toBeUndefined();
+
+    // Ended any other way, nothing says the password was changed: it was not.
+    for (const ended of [{}, { done: 'account_deletion', finalAt: '2026-10-20T15:00:00+00:00' }]) {
+      const refused = api.changePassword('ancien-mot-de-passe', 'nouveau-mot-de-passe');
+      http
+        .expectOne('/api/auth/password')
+        .flush(
+          { error: 'authentication_required', ...ended },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+      await expect(refused).rejects.toEqual(new AuthRefused('authentication_required'));
+    }
+  });
+
   it('carries what the working company asks before the sign-in acts in it, null once proved', async () => {
     const asked = api.me();
     http

@@ -12,6 +12,7 @@ describe('activityInterceptor', () => {
     started: vi.fn(),
     reached: vi.fn(),
     failed: vi.fn(),
+    heardEnd: vi.fn(),
     quiet: vi.fn(() => false),
   };
   const done = vi.fn();
@@ -101,6 +102,32 @@ describe('activityInterceptor', () => {
       .flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(activity.failed).toHaveBeenCalledWith(401, '/api/companies/c1/customers');
     expect(saidAlready(caught)).toBe(true);
+  });
+
+  it('hears from every 401 what ended the session, and from nothing else', () => {
+    const answers = [
+      { body: { done: 'password_changed' }, end: { done: 'password_changed', finalAt: null } },
+      {
+        body: { done: 'account_deletion', finalAt: '2026-10-20T15:00:00+00:00' },
+        end: { done: 'account_deletion', finalAt: '2026-10-20T15:00:00+00:00' },
+      },
+      { body: { done: 'something_else' }, end: null },
+      { body: null, end: null },
+    ];
+    for (const { body, end } of answers) {
+      http()
+        .get('/api/auth/me')
+        .subscribe({ error: () => undefined });
+      backend().expectOne('/api/auth/me').flush(body, { status: 401, statusText: 'Unauthorized' });
+      expect(activity.heardEnd).toHaveBeenLastCalledWith(end);
+    }
+    http()
+      .get('/api/auth/me')
+      .subscribe({ error: () => undefined });
+    backend()
+      .expectOne('/api/auth/me')
+      .flush({ done: 'password_changed' }, { status: 403, statusText: 'Forbidden' });
+    expect(activity.heardEnd).toHaveBeenCalledTimes(answers.length);
   });
 
   it('leaves a refusal not taken for the session ending to the screen asking', () => {

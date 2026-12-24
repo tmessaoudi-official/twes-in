@@ -76,10 +76,12 @@ final readonly class ChangePassword implements DeclaresAuditActions
             if (null === $user || $user->getPasswordHash() !== $proved) {
                 return false;
             }
-            $user->setPasswordHash($this->hasher->hash($newPassword), $this->clock->now());
+            $now = $this->clock->now();
+            $user->setPasswordHash($this->hasher->hash($newPassword), $now);
             $this->users->save($user);
-            // The new stamp ends every session, this one too; the devices list says so at once.
-            $this->sessions->revokeEveryOf($user, $this->clock->now());
+            // The new stamp ends every session, this one too; the devices list says so at once. The same moment for both
+            // is what tells a session ended by the new password from one ended otherwise (WhatEndedSession).
+            $this->sessions->revokeEveryOf($user, $now);
             if (null === $breached) {
                 $this->audit->record(new AuditEntry('user', $user->getId(), self::BREACH_CHECK_SKIPPED, $user->getId(), ['reason' => 'the breach service could not be reached']));
             }

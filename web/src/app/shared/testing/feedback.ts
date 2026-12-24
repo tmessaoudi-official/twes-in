@@ -61,6 +61,7 @@ export function provideQuietFeedback(): Provider[] {
         retryIn: signal(null),
         offline: signal(false),
         sessionExpired: signal(false),
+        sessionEnd: signal(null),
         retryNow: () => undefined,
         acknowledgeExpiry: () => undefined,
         quiet: () => false,

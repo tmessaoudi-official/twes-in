@@ -37,6 +37,7 @@ import type {
 } from './auth-types';
 import { LOGIN_ERRORS } from './auth-types';
 import { refusedFor } from '../shared/errors/said-already';
+import { sessionEndOf } from '../shared/session/session-end-api';
 import { SESSION_ITSELF } from '../shared/session/session-answers-interceptor';
 import { refusalsIn } from '../shared/form/field-refusals';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -183,7 +184,15 @@ export class AuthApi {
 
   /** Replaces the password; the API then ends every session, this one included. Rejects with the reason it was refused. */
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await send(this.http.put<void>('/api/auth/password', { currentPassword, newPassword }));
+    try {
+      await firstValueFrom(
+        this.http.put<void>('/api/auth/password', { currentPassword, newPassword }),
+      );
+    } catch (error) {
+      // Sent again after its answer was lost: the session it is refused for is the one this very change ended.
+      if (sessionEndOf(error)?.done === 'password_changed') return;
+      throw refused(error);
+    }
   }
 
   /**
@@ -321,8 +330,12 @@ async function send<T>(request: Observable<T>): Promise<T> {
   try {
     return await firstValueFrom(request);
   } catch (error) {
-    throw refusedFor(error, new AuthRefused(codeOf(error)));
+    throw refused(error);
   }
+}
+
+function refused(error: unknown): Error {
+  return refusedFor(error, new AuthRefused(codeOf(error)));
 }
 
 function toState(me: Me): SignedInState {

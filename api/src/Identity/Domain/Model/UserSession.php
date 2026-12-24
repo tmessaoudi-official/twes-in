@@ -118,6 +118,11 @@ class UserSession
         return null !== $this->revokedAt;
     }
 
+    public function getRevokedAt(): ?\DateTimeImmutable
+    {
+        return $this->revokedAt;
+    }
+
     public function isFor(string $sessionId): bool
     {
         return hash_equals($this->sessionHash, self::hashOf($sessionId));

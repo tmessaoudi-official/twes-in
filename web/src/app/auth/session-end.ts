@@ -5,7 +5,9 @@ import { Router } from '@angular/router';
 import { RequestActivity } from '../shared/feedback/request-activity';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { signInAddress } from '../shared/session/return-to';
+import type { SessionEnd as WhatEndedIt } from '../shared/session/session-end';
 import { AuthFacade } from './auth-facade';
+import { SessionEndSaid } from './session-end-said';
 
 /**
  * A session that ended while a page was open (expired, or ended from another device) sends the person back to sign in
@@ -19,6 +21,7 @@ export class SessionEnd {
   private readonly unsaved = inject(UnsavedChanges);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly said = inject(SessionEndSaid);
   /** Whether the question about a lapsed session over unsaved work is on screen. */
   private asking = false;
 
@@ -30,20 +33,28 @@ export class SessionEnd {
   }
 
   private ended(): void {
+    const end = this.activity.sessionEnd();
     this.activity.acknowledgeExpiry();
     const me = this.auth.me();
     // Signed out meanwhile, the person is already on their way to sign in; and every request the lapsed session sends
     // is refused alike: one question at a time.
     if (me === null || this.asking) return;
-    if (this.unsaved.count() > 0 && !me.user.demo) void this.askToSignInAgain();
-    else this.toSignIn();
+    // A closed account is never asked to sign in again over its page: doing so takes its deletion back.
+    if (this.unsaved.count() > 0 && !me.user.demo && end?.done !== 'account_deletion') {
+      if (end !== null) void this.said.say(end);
+      void this.askToSignInAgain();
+    } else this.toSignIn(end);
   }
 
-  /** The session is forgotten and the sign-in says why; the page's leave question names the session, not a choice. */
-  private toSignIn(): void {
+  /**
+   * The session is forgotten and the sign-in says why, or what the person did that ended it; the page's leave question
+   * names the session, not a choice.
+   */
+  private toSignIn(end: WhatEndedIt | null = null): void {
     this.auth.sessionEnded();
     this.unsaved.sessionEnded();
-    void this.router.navigateByUrl(signInAddress(this.router.url, true));
+    const left = this.router.navigateByUrl(signInAddress(this.router.url, end === null));
+    if (end !== null) void left.then(() => this.said.say(end));
   }
 
   /**

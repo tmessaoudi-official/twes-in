@@ -217,6 +217,18 @@ describe('RequestActivity', () => {
     expect(activity().sessionExpired()).toBe(false);
   });
 
+  it('keeps what ended the session for the sign-in to say, until a session merely ends or it is said', () => {
+    const changed = { done: 'password_changed', finalAt: null } as const;
+    activity().heardEnd(changed);
+    expect(activity().sessionEnd()).toEqual(changed);
+    activity().heardEnd(null);
+    expect(activity().sessionEnd()).toBeNull();
+
+    activity().heardEnd(changed);
+    activity().acknowledgeExpiry();
+    expect(activity().sessionEnd()).toBeNull();
+  });
+
   it('takes a refusal that arrives once nobody is signed in for the sign-out it follows, not for a session that ended', () => {
     me.set(null);
 

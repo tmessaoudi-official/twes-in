@@ -13,6 +13,7 @@ import { type Subscription, take } from 'rxjs';
 import { UNREACHABLE_STATUSES } from '../errors/unknown-refusal-api';
 import { HealthApi } from '../health/health-api';
 import { Session } from '../session/session';
+import type { SessionEnd } from '../session/session-end';
 import { Feedback } from './feedback';
 import { QuietReads } from './quiet-reads';
 
@@ -61,6 +62,9 @@ export class RequestActivity {
   readonly retryIn = this.retryInSignal.asReadonly();
   readonly offline = this.offlineSignal.asReadonly();
   readonly sessionExpired = this.sessionExpiredSignal.asReadonly();
+  private readonly sessionEndSignal = signal<SessionEnd | null>(null);
+  /** What the last refused session was ended by, when the person's own act ended it. */
+  readonly sessionEnd = this.sessionEndSignal.asReadonly();
 
   constructor() {
     const view = inject(DOCUMENT).defaultView;
@@ -179,8 +183,14 @@ export class RequestActivity {
     if (this.signedIn()) this.sessionExpiredSignal.set(true);
   }
 
+  /** What a 401 said ended its session, null when it merely ended: the last one heard holds. */
+  heardEnd(end: SessionEnd | null): void {
+    this.sessionEndSignal.set(end);
+  }
+
   /** `SessionEnd` takes it from here: the person is sent back to sign in, or asked first. */
   acknowledgeExpiry(): void {
+    this.sessionEndSignal.set(null);
     this.sessionExpiredSignal.set(false);
   }
 

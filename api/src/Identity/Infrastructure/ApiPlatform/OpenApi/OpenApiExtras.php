@@ -18,6 +18,7 @@ use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
 use App\Identity\Application\Login\PasskeySignInRefused;
+use App\Identity\Application\Session\SessionEnd;
 use App\Identity\Infrastructure\ApiPlatform\Resource\Me;
 use App\Identity\Infrastructure\CustomerScreen\CustomerScreenLockListener;
 use App\Identity\Infrastructure\Security\UserChecker;
@@ -70,6 +71,8 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                     'type' => 'string',
                     'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'mfa_passkeys_elsewhere', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', 'link_not_usable', 'session_not_found', 'platform_operator', 'sole_owner', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
                 ],
+                'done' => ['type' => 'string', 'enum' => [SessionEnd::PASSWORD_CHANGED, SessionEnd::ACCOUNT_DELETION], 'description' => 'With authentication_required: what ended the session the request carried, when its account did it'],
+                'finalAt' => ['type' => 'string', 'format' => 'date-time', 'description' => 'With account_deletion: when it is final; signing in before takes it back'],
             ],
         ]);
         $schemas['Health'] = new \ArrayObject([
