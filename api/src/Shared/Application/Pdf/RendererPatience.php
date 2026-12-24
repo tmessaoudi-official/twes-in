@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Application;
+namespace App\Shared\Application\Pdf;
 
 /**
  * How long one pass goes on asking a renderer that stopped answering. Each page sent to it is waited for before the next,

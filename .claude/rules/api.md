@@ -31,7 +31,8 @@ the end of § Lessons here; one about writing a test goes to
 - `api/src/Shared/Infrastructure/Scheduler/Schedule.php` — the worker's one Symfony Scheduler schedule (`default`,
   consumed as `scheduler_default` beside `async`); a module adds a task with `#[AsPeriodicTask]` or `#[AsCronTask]` on its
   own service (the reminder run: `Module/Invoices/Infrastructure/Scheduler/`). Every task is idempotent, as one worker is
-  assumed but not locked. An issued document's PDF that could not be stored at issue is stored by `StoreMissingInvoicePdfsEveryQuarterHour` and `StoreMissingDeliveryNotePdfsEveryQuarterHour`, at most `app.documents.pdf_catch_up_batch` a company per pass.
+  assumed but not locked. A pass over independent items (companies, records past their window) keeps their ids, reads each again and
+  hands one that fails to `Shared/Application/Pass/PassFailures`, which says it and lets go what it left in the entity manager. An issued document's PDF that could not be stored at issue is stored by `StoreMissingInvoicePdfsEveryQuarterHour` and `StoreMissingDeliveryNotePdfsEveryQuarterHour`, at most `app.documents.pdf_catch_up_batch` a company per pass.
 - Logs (docs/SPEC.md § 7, 2026-09-17): one file per channel and day under `api/var/log` in development; in production
   JSON through `fingers_crossed` into `Shared/Infrastructure/Logging/ChannelStreams`, on STDERR, or one file per
   channel under `LOG_DIRECTORY` when self-hosted, rotated by `infra/self-hosted/logrotate.conf` (its test rotates for

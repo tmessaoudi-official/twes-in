@@ -13,6 +13,7 @@ use App\Audit\Application\AuditTrail;
 use App\Demo\Application\BuildSandbox;
 use App\Demo\Application\KeepSandboxPool;
 use App\Files\Application\Attachments;
+use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
@@ -74,6 +75,7 @@ final class CommandsAndQueriesTest extends TestCase
     private const array WRITE_OUTSIDE_A_TRANSACTION = [
         Attachments::class => 'a part of the use case attaching a file, inside its transaction and its audit entry',
         Files::class => 'the bytes of a file, stored by the use case that keeps them, inside its transaction',
+        DeleteLeftBytes::class => 'the bytes of files whose records a pass let go and audited, once that is committed',
         ProvisionCompany::class => 'a part of creating a company and of the seed, inside their transaction',
         SyncCustomerTaxRegimes::class => 'release data converged at every start, which no person changes',
         PasskeyAssertions::class => "a passkey's signature counter, kept by the sign-in or step-up that audits it",

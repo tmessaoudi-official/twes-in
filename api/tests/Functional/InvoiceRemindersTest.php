@@ -570,7 +570,7 @@ final class InvoiceRemindersTest extends ApiTestCase
     /** @return list<array{type: string, payload: array<mixed>}> */
     private function toldTo(string $userId): array
     {
-        $rows = $this->em()->getConnection()->fetchAllAssociative("SELECT type, payload FROM inbox_item WHERE recipient_id = :u AND type IN ('invoice.reminder_due', 'invoice.late_fee_drafted', 'invoice.late_fee_not_drafted') ORDER BY created_at", ['u' => $userId]);
+        $rows = $this->em()->getConnection()->fetchAllAssociative("SELECT type, payload FROM inbox_item WHERE recipient_id = :u AND type IN ('invoice.reminder_due', 'invoice.late_fee_drafted', 'invoice.late_fee_not_drafted') ORDER BY created_at, id", ['u' => $userId]);
         $out = [];
         foreach ($rows as $row) {
             self::assertIsString($row['type']);

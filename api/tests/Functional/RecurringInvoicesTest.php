@@ -529,7 +529,7 @@ final class RecurringInvoicesTest extends ApiTestCase
     /** @return list<string> what the member who writes invoices was told, oldest first */
     private function told(): array
     {
-        return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at", ['u' => $this->userId]));
+        return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['u' => $this->userId]));
     }
 
     /** @return list<string> one field of what the member was told of recurring invoices, oldest first, '' where it is missing */

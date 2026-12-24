@@ -23,9 +23,13 @@ final readonly class LetRemovedPhotosGoEveryHour
 
     public function __invoke(): void
     {
-        $count = $this->letGo->handle();
-        if ($count > 0) {
-            $this->logger->info('Let {count} removed product photos go, their time kept over', ['count' => $count]);
+        try {
+            $count = $this->letGo->handle();
+            if ($count > 0) {
+                $this->logger->info('Let {count} removed product photos go, their time kept over', ['count' => $count]);
+            }
+        } catch (\Throwable $failure) {
+            $this->logger->error('Removed product photos could not go: {reason}', ['reason' => $failure->getMessage(), 'exception' => $failure]);
         }
     }
 }

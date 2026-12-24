@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Pdf;
 
+use App\Shared\Application\Pdf\PdfRendererSilent;
 use App\Shared\Application\PdfRenderer;
-use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\PrintedPage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;

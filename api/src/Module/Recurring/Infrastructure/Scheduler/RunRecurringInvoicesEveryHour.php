@@ -12,9 +12,12 @@ namespace App\Module\Recurring\Infrastructure\Scheduler;
 use App\Module\Recurring\Application\RunRecurringInvoices;
 use App\Module\Recurring\Infrastructure\Module\RecurringModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Application\Pass\PassFailures;
+use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The recurring invoices' pass, every hour on the worker's schedule: each company's day turns at its own midnight, so
@@ -24,23 +27,25 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 #[AsPeriodicTask(frequency: '1 hour')]
 final readonly class RunRecurringInvoicesEveryHour
 {
-    public function __construct(private CompanyRepository $companies, private ModuleStates $modules, private RunRecurringInvoices $run, private LoggerInterface $logger)
+    public function __construct(private CompanyRepository $companies, private ModuleStates $modules, private RunRecurringInvoices $run, private PassFailures $failures, private LoggerInterface $logger)
     {
     }
 
     public function __invoke(): void
     {
-        foreach ($this->companies->all() as $company) {
-            if (!$company->isActive() || !$this->modules->isEnabled($company->getId(), RecurringModule::KEY)) {
-                continue;
-            }
+        // Their ids, each read again on its turn: what one company's failure lets go takes the others' records with it.
+        foreach (array_map(static fn (Company $company): Uuid => $company->getId(), $this->companies->all()) as $companyId) {
             try {
+                $company = $this->companies->ofId($companyId);
+                if (null === $company || !$company->isActive() || !$this->modules->isEnabled($companyId, RecurringModule::KEY)) {
+                    continue;
+                }
                 $made = $this->run->handle($company);
                 if ($made > 0) {
-                    $this->logger->info('{count} recurring invoices drafted at {company}', ['count' => $made, 'company' => $company->getId()->toRfc4122()]);
+                    $this->logger->info('{count} recurring invoices drafted at {company}', ['count' => $made, 'company' => $companyId->toRfc4122()]);
                 }
             } catch (\Throwable $failure) {
-                $this->logger->error('The recurring invoices of {company} did not run: {reason}', ['company' => $company->getId()->toRfc4122(), 'reason' => $failure->getMessage(), 'exception' => $failure]);
+                $this->failures->letGo($failure, 'The recurring invoices of {company} did not run: {reason}', ['company' => $companyId->toRfc4122()]);
             }
         }
     }

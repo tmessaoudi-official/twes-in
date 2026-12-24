@@ -20,14 +20,16 @@ use App\Settings\Application\ForgetSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Deletes the accounts whose deletion is final, by the moment their owner was told when asking, each in a transaction of
- * its own. What is only the account's goes with it in the database (sessions, factors, memberships, its notifications),
- * its preferences go too, and its address leaves the journal; every entry about it stays, under an id that no longer
+ * its own, so one that fails keeps none of the others waiting. What is only the account's goes with it in the
+ * database (sessions, factors, memberships, its notifications), its preferences go too, and its address leaves the journal; every entry about it stays, under an id that no longer
  * names anyone. The records a company keeps (an invoice issued, a payment recorded) keep that id as well, and a record
  * that copied its name beside the id forgets the name unless an issued document printed it (`KeepsAccountNames`). An
  * account that has become a company's only owner since it asked is kept, for that company would be left with no one to
@@ -51,6 +53,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         private Transactions $transactions,
         private ClockInterface $clock,
         private AccountDeletionMails $mails,
+        private PassFailures $failures,
         #[AutowireIterator(KeepsAccountNames::TAG)] private iterable $names,
     ) {
     }
@@ -66,44 +69,56 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         $deleted = $kept = 0;
         foreach ($this->users->deletionsDue($this->clock->now(), $days) as $due) {
             $userId = $due->getId();
-            $done = $this->transactions->run(function () use ($userId, $withdraw, $days): ?bool {
-                // Before the account's own row, the order a change of role takes them in: an owner stepping down now
-                // waits, or has already left this account the company's only owner.
-                $this->ownedAlone->hold($userId);
-                $user = $this->users->lockedOfId($userId);
-                // Signed in again since the list was read: taken back, or asked anew with a moment of its own.
-                if (null === $user || !$user->isDeletionDue($this->clock->now(), $days)) {
-                    return null;
-                }
-                $alone = $this->ownedAlone->of($userId);
-                if ([] !== $alone) {
-                    if ($withdraw) {
-                        $user->cancelDeletion($this->clock->now());
-                        $this->users->save($user);
-                        $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::WITHDRAWN, null));
-                        // Queued with the withdrawal, never sent after it: a mail server out of reach then would lose
-                        // the mail and stop the run before the accounts after this one.
-                        $this->mails->queueKept($userId, array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
-                    }
+            try {
+                $done = $this->finalize($userId, $withdraw, $days);
+            } catch (\Throwable $failure) {
+                $this->failures->letGo($failure, 'The account {account} asked to be deleted could not be: {reason}', ['account' => $userId->toRfc4122()]);
 
-                    return false;
-                }
-                $address = $user->getEmail()->value;
-                $this->settings->at(SettingAddress::user($userId));
-                foreach ($this->names as $keeper) {
-                    $keeper->forgetNameOf($userId);
-                }
-                $this->users->remove($user);
-                $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::DELETED, null));
-                $this->journal->erase($address);
-
-                return true;
-            });
+                continue;
+            }
             $deleted += true === $done ? 1 : 0;
             $kept += false === $done ? 1 : 0;
         }
 
         return ['deleted' => $deleted, 'kept' => $kept];
+    }
+
+    /** @return bool|null whether it was deleted, false when kept as a company's only owner; null when not due any more */
+    private function finalize(Uuid $userId, bool $withdraw, int $days): ?bool
+    {
+        return $this->transactions->run(function () use ($userId, $withdraw, $days): ?bool {
+            // Before the account's own row, the order a change of role takes them in: an owner stepping down now
+            // waits, or has already left this account the company's only owner.
+            $this->ownedAlone->hold($userId);
+            $user = $this->users->lockedOfId($userId);
+            // Signed in again since the list was read: taken back, or asked anew with a moment of its own.
+            if (null === $user || !$user->isDeletionDue($this->clock->now(), $days)) {
+                return null;
+            }
+            $alone = $this->ownedAlone->of($userId);
+            if ([] !== $alone) {
+                if ($withdraw) {
+                    $user->cancelDeletion($this->clock->now());
+                    $this->users->save($user);
+                    $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::WITHDRAWN, null));
+                    // Queued with the withdrawal, never sent after it: a mail server out of reach then would lose
+                    // the mail and stop the run before the accounts after this one.
+                    $this->mails->queueKept($userId, array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
+                }
+
+                return false;
+            }
+            $address = $user->getEmail()->value;
+            $this->settings->at(SettingAddress::user($userId));
+            foreach ($this->names as $keeper) {
+                $keeper->forgetNameOf($userId);
+            }
+            $this->users->remove($user);
+            $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::DELETED, null));
+            $this->journal->erase($address);
+
+            return true;
+        });
     }
 
     public function auditActions(): array

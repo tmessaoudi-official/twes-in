@@ -12,7 +12,8 @@ namespace App\Module\Invoices\Infrastructure\Scheduler;
 use App\Module\Invoices\Application\Print\PrintInvoice;
 use App\Module\Invoices\Infrastructure\Module\InvoicesModule;
 use App\ModuleRegistry\Application\ModuleStates;
-use App\Shared\Application\RendererPatience;
+use App\Shared\Application\Pass\PassFailures;
+use App\Shared\Application\Pdf\RendererPatience;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -32,6 +33,7 @@ final readonly class StoreMissingInvoicePdfsEveryQuarterHour
         private CompanyRepository $companies,
         private ModuleStates $modules,
         private PrintInvoice $print,
+        private PassFailures $failures,
         private LoggerInterface $logger,
         #[Autowire(param: 'app.documents.pdf_catch_up_batch')]
         private int $batch,
@@ -54,7 +56,7 @@ final readonly class StoreMissingInvoicePdfsEveryQuarterHour
                     $this->logger->info('{count} invoice PDFs stored after their issue at {company}', ['count' => $pass->stored, 'company' => $company->getId()->toRfc4122()]);
                 }
             } catch (\Throwable $failure) {
-                $this->logger->warning('The invoice PDFs of {company} still to store were not stored; the next pass tries again: {reason}', ['company' => $company->getId()->toRfc4122(), 'reason' => $failure->getMessage()]);
+                $this->failures->letGo($failure, 'The invoice PDFs of {company} still to store were not stored; the next pass tries again: {reason}', ['company' => $company->getId()->toRfc4122()]);
             }
             if ($patience->isOver()) {
                 $this->logger->warning('The PDF renderer stopped answering: the invoice PDFs still to store wait for the next pass, for every company.');

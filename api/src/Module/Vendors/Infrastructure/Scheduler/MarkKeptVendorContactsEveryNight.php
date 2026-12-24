@@ -13,6 +13,7 @@ use App\Module\Vendors\Application\ManageVendors;
 use App\Module\Vendors\Infrastructure\DataHealth\KeptVendorContacts;
 use App\Module\Vendors\Infrastructure\Module\VendorsModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Infrastructure\Contacts\KeptContactLines;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Texts\Application\TextsInForce;
@@ -36,6 +37,7 @@ final readonly class MarkKeptVendorContactsEveryNight
         private CompanyRepository $companies,
         private ModuleStates $modules,
         private ManageVendors $vendors,
+        private PassFailures $failures,
         private LoggerInterface $logger,
     ) {
     }
@@ -65,7 +67,7 @@ final readonly class MarkKeptVendorContactsEveryNight
                     $this->logger->info('Vendor {vendor} of {company} marked to check: a contact detail today\'s rules refuse', ['vendor' => $vendor, 'company' => $what['company']->toRfc4122()]);
                 }
             } catch (\Throwable $failure) {
-                $this->logger->error('Vendor {vendor} could not be marked to check: {reason}', ['vendor' => $vendor, 'reason' => $failure->getMessage(), 'exception' => $failure]);
+                $this->failures->letGo($failure, 'Vendor {vendor} could not be marked to check: {reason}', ['vendor' => $vendor]);
             }
         }
     }

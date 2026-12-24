@@ -13,6 +13,7 @@ use App\Module\Customers\Application\ManageCustomers;
 use App\Module\Customers\Infrastructure\DataHealth\KeptCustomerContacts;
 use App\Module\Customers\Infrastructure\Module\CustomersModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Infrastructure\Contacts\KeptContactLines;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Texts\Application\TextsInForce;
@@ -36,6 +37,7 @@ final readonly class MarkKeptCustomerContactsEveryNight
         private CompanyRepository $companies,
         private ModuleStates $modules,
         private ManageCustomers $customers,
+        private PassFailures $failures,
         private LoggerInterface $logger,
     ) {
     }
@@ -65,7 +67,7 @@ final readonly class MarkKeptCustomerContactsEveryNight
                     $this->logger->info('Customer {customer} of {company} marked to check: a contact detail today\'s rules refuse', ['customer' => $customer, 'company' => $what['company']->toRfc4122()]);
                 }
             } catch (\Throwable $failure) {
-                $this->logger->error('Customer {customer} could not be marked to check: {reason}', ['customer' => $customer, 'reason' => $failure->getMessage(), 'exception' => $failure]);
+                $this->failures->letGo($failure, 'Customer {customer} could not be marked to check: {reason}', ['customer' => $customer]);
             }
         }
     }

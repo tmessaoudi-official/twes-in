@@ -508,13 +508,13 @@ final class RecurringExpensesTest extends ApiTestCase
     /** @return list<string> what the member who writes expenses was told, oldest first */
     private function told(): array
     {
-        return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'expense.recurring_%' ORDER BY created_at", ['u' => $this->userId]));
+        return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'expense.recurring_%' ORDER BY created_at, id", ['u' => $this->userId]));
     }
 
     /** @return list<string> what each stop told the member had stopped it, oldest first */
     private function causesTold(): array
     {
-        return array_map(static fn (mixed $cause): string => \is_string($cause) ? $cause : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'cause' FROM inbox_item WHERE recipient_id = :u AND type = 'expense.recurring_stopped' ORDER BY created_at", ['u' => $this->userId]));
+        return array_map(static fn (mixed $cause): string => \is_string($cause) ? $cause : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'cause' FROM inbox_item WHERE recipient_id = :u AND type = 'expense.recurring_stopped' ORDER BY created_at, id", ['u' => $this->userId]));
     }
 
     /** The company's day, `$offset` days from today. */

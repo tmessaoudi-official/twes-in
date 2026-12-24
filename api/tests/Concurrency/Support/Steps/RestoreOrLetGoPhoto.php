@@ -10,11 +10,13 @@ declare(strict_types=1);
 namespace App\Tests\Concurrency\Support\Steps;
 
 use App\Audit\Application\AuditTrail;
+use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
 use App\Module\Products\Application\Photo\LetRemovedPhotosGo;
 use App\Module\Products\Application\Photo\ProductPhotoNotFound;
 use App\Module\Products\Application\Photo\ProductPhotos;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tests\Concurrency\Support\RacerContext;
@@ -91,6 +93,8 @@ final class RestoreOrLetGoPhoto implements RaceStep
         return (new LetRemovedPhotosGo(
             $container->get(ProductPhotoRepository::class),
             $container->get(Files::class),
+            $container->get(DeleteLeftBytes::class),
+            $container->get(PassFailures::class),
             $container->get(AuditTrail::class),
             $container->get(Transactions::class),
             $container->get(ClockInterface::class),

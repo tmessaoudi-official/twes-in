@@ -49,6 +49,7 @@ use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentLayout;
@@ -333,7 +334,7 @@ final class PrintInvoiceTest extends TestCase
 
     private function pass(Company ...$companies): StoreMissingInvoicePdfsEveryQuarterHour
     {
-        return new StoreMissingInvoicePdfsEveryQuarterHour(InMemoryCompanies::holding(...$companies), new ModuleStates(new ModuleCatalog([new CustomersModule(), new ProductsModule(), new InvoicesModule()]), new InMemoryModuleStates()), $this->print, new NullLogger(), 50);
+        return new StoreMissingInvoicePdfsEveryQuarterHour(InMemoryCompanies::holding(...$companies), new ModuleStates(new ModuleCatalog([new CustomersModule(), new ProductsModule(), new InvoicesModule()]), new InMemoryModuleStates()), $this->print, self::createStub(PassFailures::class), new NullLogger(), 50);
     }
 
     public function testAPdfFirstRenderedAfterTheCompanyMovedPrintsTheSellerAsItWasIssued(): void

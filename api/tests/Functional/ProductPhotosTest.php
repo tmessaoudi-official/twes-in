@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Audit\Application\AuditTrail;
+use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
+use App\Files\Application\FileStorage;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Products\Application\Photo\LetRemovedPhotosGo;
@@ -23,9 +25,12 @@ use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\ListLimits;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
+use App\Tests\Support\RefusedFlush;
+use App\Tests\Support\StorageDeletingNothing;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -365,14 +370,7 @@ final class ProductPhotosTest extends ApiTestCase
         $keptBytes = $files->bytesUsed($this->company);
         $this->sendJson('DELETE', $this->photos($product)."/$gone");
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        $letGo = new LetRemovedPhotosGo(
-            static::getContainer()->get(ProductPhotoRepository::class),
-            $files,
-            static::getContainer()->get(AuditTrail::class),
-            static::getContainer()->get(Transactions::class),
-            static::getContainer()->get(ClockInterface::class),
-            'PT24H',
-        );
+        $letGo = $this->letGoAfterADay();
 
         $this->moveClock('+23 hours');
         self::assertSame(0, $letGo->handle(), 'not before its time');
@@ -390,6 +388,28 @@ final class ProductPhotosTest extends ApiTestCase
         $this->getJson($this->photos($product));
         self::assertSame([$kept => true], $this->mainByPhoto());
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'product.photo_let_go'"));
+    }
+
+    /** One photo that fails waits for the next pass and keeps none of the others waiting, bytes the storage keeps included. */
+    public function testAPhotoThatCannotGoKeepsNoneOfTheOthersWaiting(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $product = $this->aProduct();
+        foreach ([1, 2, 3] as $_) {
+            $photo = $this->added($product, self::jpeg(40, 40));
+            $this->sendJson('DELETE', $this->photos($product)."/$photo");
+            self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        }
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $storage = new StorageDeletingNothing();
+        static::getContainer()->set(FileStorage::class, $storage);
+        $letGo = $this->letGoAfterADay();
+        $this->moveClock('+25 hours');
+
+        self::assertSame(2, RefusedFlush::ofTheFirst(LetRemovedPhotosGo::LET_GO)->during($this->em(), static fn (): int => $letGo->handle()));
+        self::assertCount(6, $storage->asked, 'three files each, tried after their rows had gone');
+        self::assertSame(1, $letGo->handle(), 'the one refused goes at the next pass');
     }
 
     public function testEachChangeIsOnRecordOnTheProduct(): void
@@ -520,6 +540,21 @@ final class ProductPhotosTest extends ApiTestCase
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/products/0192f3b4-1c2d-7e8f-9a0b-1c2d3e4f5a6b/photos');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    /** The pass as an installation keeping a removed photo a day runs it. */
+    private function letGoAfterADay(): LetRemovedPhotosGo
+    {
+        return new LetRemovedPhotosGo(
+            static::getContainer()->get(ProductPhotoRepository::class),
+            static::getContainer()->get(Files::class),
+            static::getContainer()->get(DeleteLeftBytes::class),
+            static::getContainer()->get(PassFailures::class),
+            static::getContainer()->get(AuditTrail::class),
+            static::getContainer()->get(Transactions::class),
+            static::getContainer()->get(ClockInterface::class),
+            'PT24H',
+        );
     }
 
     private function added(string $product, string $bytes): string

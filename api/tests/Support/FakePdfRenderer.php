@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Shared\Application\Pdf\PdfRendererSilent;
 use App\Shared\Application\PdfRenderer;
-use App\Shared\Application\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 
 /**

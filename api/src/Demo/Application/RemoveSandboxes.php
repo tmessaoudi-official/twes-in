@@ -15,10 +15,12 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Demo\Domain\Repository\DemoSandboxRepository;
+use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Settings\Application\ForgetSettings;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\CreateCompany;
 use App\Tenancy\Domain\Repository\CompanyRepository;
@@ -27,7 +29,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Takes sandboxes away whole, each in a transaction of its own: its company with every row that is the company's, then
+ * Takes sandboxes away whole, each in a transaction of its own, so one that fails keeps none of the others waiting: its company with every row that is the company's, then
  * its owner, then the bytes of its files once that is committed. The journal keeps its lines, which name the company by
  * its id only (ruled: they are all that stays). A claimed sandbox is taken away once its visitor is done with it, signed
  * out or away longer than a demo session stays signed in; a build stopped halfway once it has been building longer than
@@ -43,6 +45,8 @@ final readonly class RemoveSandboxes implements DeclaresAuditActions
         private UserRepository $users,
         private ForgetSettings $settings,
         private Files $files,
+        private DeleteLeftBytes $bytes,
+        private PassFailures $failures,
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
@@ -63,20 +67,30 @@ final readonly class RemoveSandboxes implements DeclaresAuditActions
     public function doneWith(): int
     {
         $lastUsedBefore = $this->clock->now()->sub(new \DateInterval(\sprintf('PT%dS', $this->idleTtl)))->sub(new \DateInterval($this->touchEvery));
-        $removed = 0;
-        foreach ($this->sandboxes->doneWith($lastUsedBefore) as $sandboxId) {
-            $removed += $this->remove($sandboxId) ? 1 : 0;
-        }
 
-        return $removed;
+        return $this->removeEach($this->sandboxes->doneWith($lastUsedBefore));
     }
 
     /** @return int how many sandboxes stopped halfway were taken away */
     public function stale(): int
     {
+        return $this->removeEach($this->sandboxes->buildingSince($this->clock->now()->sub(new \DateInterval($this->givesUpAfter))));
+    }
+
+    /**
+     * @param iterable<Uuid> $sandboxIds
+     *
+     * @return int how many went
+     */
+    private function removeEach(iterable $sandboxIds): int
+    {
         $removed = 0;
-        foreach ($this->sandboxes->buildingSince($this->clock->now()->sub(new \DateInterval($this->givesUpAfter))) as $sandboxId) {
-            $removed += $this->remove($sandboxId) ? 1 : 0;
+        foreach ($sandboxIds as $sandboxId) {
+            try {
+                $removed += $this->remove($sandboxId) ? 1 : 0;
+            } catch (\Throwable $failure) {
+                $this->failures->letGo($failure, 'The demo sandbox {sandbox} could not be taken away: {reason}', ['sandbox' => $sandboxId->toRfc4122()]);
+            }
         }
 
         return $removed;
@@ -115,7 +129,7 @@ final readonly class RemoveSandboxes implements DeclaresAuditActions
         if (null === $keys) {
             return false;
         }
-        $this->files->deleteContents($keys);
+        $this->bytes->under($keys);
 
         return true;
     }

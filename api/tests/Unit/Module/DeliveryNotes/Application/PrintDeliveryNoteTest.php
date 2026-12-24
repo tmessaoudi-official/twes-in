@@ -42,6 +42,7 @@ use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentLayout;
@@ -234,7 +235,7 @@ final class PrintDeliveryNoteTest extends TestCase
 
     private function pass(Company ...$companies): StoreMissingDeliveryNotePdfsEveryQuarterHour
     {
-        return new StoreMissingDeliveryNotePdfsEveryQuarterHour(InMemoryCompanies::holding(...$companies), new ModuleStates(new ModuleCatalog([new CustomersModule(), new ProductsModule(), new DeliveryNotesModule()]), new InMemoryModuleStates()), $this->print, new NullLogger(), 50);
+        return new StoreMissingDeliveryNotePdfsEveryQuarterHour(InMemoryCompanies::holding(...$companies), new ModuleStates(new ModuleCatalog([new CustomersModule(), new ProductsModule(), new DeliveryNotesModule()]), new InMemoryModuleStates()), $this->print, self::createStub(PassFailures::class), new NullLogger(), 50);
     }
 
     public function testTheCustomersSettingsChooseWhetherPricesShowAndTheLanguage(): void

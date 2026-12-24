@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure;
 
-use App\Shared\Application\PdfRendererSilent;
+use App\Shared\Application\Pdf\PdfRendererSilent;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\PrintedPage;
