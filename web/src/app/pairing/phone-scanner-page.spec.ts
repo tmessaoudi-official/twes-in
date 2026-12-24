@@ -559,4 +559,16 @@ describe('PhoneScannerPage', () => {
       expect(api.choose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('takes a code of letters from the keyboard, written as typed', async () => {
+    await open();
+
+    const input = q('phone-code') as HTMLInputElement;
+    // A reference and a Code 128 hold letters and dashes, which a phone's number pad has no key for.
+    expect(input.getAttribute('inputmode')).toBeNull();
+    expect(input.getAttribute('autocapitalize')).toBe('off');
+    await type('ART-007');
+    expect(api.scan).toHaveBeenCalledOnce();
+    expect(JSON.stringify(api.scan.mock.calls[0])).toContain('ART-007');
+  });
 });

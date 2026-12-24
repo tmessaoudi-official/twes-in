@@ -27,6 +27,7 @@
     }
 
     <form class="flex items-start gap-2" (ngSubmit)="submit()" data-testid="phone-code-form">
+      <!-- length-said: a scanned code is looked up, never kept -->
       <mat-form-field class="flex-1" subscriptSizing="dynamic">
         <mat-label>{{ 'scan.phone.page.code' | translate }}</mat-label>
         <input
@@ -34,7 +35,8 @@
           name="code"
           [(ngModel)]="code"
           autocomplete="off"
-          inputmode="numeric"
+          autocapitalize="off"
+          spellcheck="false"
           data-testid="phone-code"
         />
       </mat-form-field>
@@ -71,6 +73,7 @@
           </p>
         }
         @case ('unreadable') {
+          <!-- read-retry: the picture itself is not one; the button above takes another -->
           <p class="m-0 text-sm text-error" role="alert" data-testid="phone-photo-unreadable">
             {{ 'scan.phone.page.photo_unreadable' | translate }}
           </p>
