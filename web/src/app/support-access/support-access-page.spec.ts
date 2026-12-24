@@ -259,6 +259,34 @@ describe('SupportAccessPage', () => {
     }
   });
 
+  it('says a first read that failed in place of the page, and reads it again on « Réessayer »', async () => {
+    api.read.mockRejectedValueOnce(new SupportAccessRefused('network'));
+    await open();
+    expect(q('support-access-unread')?.textContent).toContain('support_page.refused.network');
+    expect(q('support-access-grant')).toBeNull();
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+
+    q('support-access-retry')!.click();
+    await settle();
+
+    expect(q('support-access-unread')).toBeNull();
+    expect(q('support-access-grant')).not.toBeNull();
+  });
+
+  it('keeps what the owner typed when the page read again fails', async () => {
+    await open();
+    const field = q('support-access-reason') as HTMLTextAreaElement;
+    field.value = 'Le timbre manque';
+    field.dispatchEvent(new Event('input'));
+    api.read.mockRejectedValue(new SupportAccessRefused('network'));
+
+    await announceToEveryone('support_grant', 'support_grant.opened');
+    await settle();
+
+    expect(q('support-access-unread')).not.toBeNull();
+    expect((q('support-access-reason') as HTMLTextAreaElement).value).toBe('Le timbre manque');
+  });
+
   it('says that only the owner opens it, to anyone else who reaches the page', async () => {
     api.read.mockRejectedValue(new SupportAccessRefused('owner_only'));
     await open();

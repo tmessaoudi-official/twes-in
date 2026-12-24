@@ -20,7 +20,9 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { saidAlready } from '../shared/errors/said-already';
-import { refusalKey } from '../shared/errors/unknown-refusal';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusedField } from '../shared/form/refused-field';
 import { typedText } from '../shared/form/typed-text';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
@@ -31,6 +33,7 @@ import { StepUp } from '../shared/step-up/step-up';
 import { deadlineClock } from '../shared/time/deadline-clock';
 import {
   SupportAccessApi,
+  type SupportAccessError,
   SupportAccessRefused,
   type SupportAccessState,
 } from './support-access-api';
@@ -49,6 +52,8 @@ import { LatestRequest } from '../shared/feedback/request-state';
     MatIconModule,
     MatInputModule,
     MatRadioModule,
+    ReadFailed,
+    RefusalPipe,
     RefusedField,
     RouterLink,
     TranslatePipe,
@@ -65,6 +70,8 @@ export class SupportAccessPage {
 
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly state = signal<SupportAccessState | null>(null);
+  /** Why the page could not be read, said in its place with « Réessayer »; null once it was. */
+  protected readonly unread = signal<SupportAccessError | UnknownRefusal | null>(null);
   /** True when the API says only the owner may come here. */
   protected readonly ownerOnly = signal(false);
   /** The window offered first, the operator's: a day unless it says otherwise. */
@@ -131,6 +138,7 @@ export class SupportAccessPage {
       this.reads.next();
       // answer-order: the window this owner just opened, newer than any read on its way, which was dropped above.
       this.state.set(granted);
+      this.unread.set(null);
       this.reason.set('');
       this.feedback.effect('support_access.granted', { until: this.until() }, 'corrigeable');
       await this.auth.refresh();
@@ -173,6 +181,7 @@ export class SupportAccessPage {
         (state) => {
           this.state.set(state);
           this.ownerOnly.set(false);
+          this.unread.set(null);
         },
       );
     } catch (error) {
@@ -180,8 +189,13 @@ export class SupportAccessPage {
         this.ownerOnly.set(true);
         return;
       }
-      this.refused(error);
+      if (!saidAlready(error)) this.unread.set(codeOf(error));
     }
+  }
+
+  /** « Réessayer »: read as on opening. */
+  protected readAgain(): void {
+    void this.reload();
   }
 
   private refused(error: unknown): void {
@@ -189,8 +203,11 @@ export class SupportAccessPage {
     if (error instanceof SupportAccessRefused && error.code === 'support_operator')
       void this.reload();
     if (saidAlready(error)) return;
-    const code = error instanceof SupportAccessRefused ? error.code : failureOf(error);
-    const { key, params } = refusalKey('support_page.refused', code);
+    const { key, params } = refusalKey('support_page.refused', codeOf(error));
     this.feedback.failure(key, params);
   }
+}
+
+function codeOf(error: unknown): SupportAccessError | UnknownRefusal {
+  return error instanceof SupportAccessRefused ? error.code : failureOf(error);
 }

@@ -17,6 +17,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { StepUp } from '../shared/step-up/step-up';
@@ -54,7 +55,7 @@ export const COMING_ERASURE_PARTS = [
  */
 @Component({
   selector: 'app-data-erasure-page',
-  imports: [MatButtonModule, MatCheckboxModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatCheckboxModule, MatIconModule, ReadFailed, TranslatePipe],
   templateUrl: './data-erasure-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -73,6 +74,8 @@ export class DataErasurePage {
   /** When the identity was confirmed, the page open since; null while it is closed. */
   protected readonly confirmedAt = signal<string | null>(null);
   protected readonly parts = signal<readonly PartCounts[]>([]);
+  /** Why the counts could not be read, said above the parts with « Réessayer »; null once they were. */
+  protected readonly unread = signal<ReturnType<typeof refusalToast> | null>(null);
   protected readonly chosen = signal<ReadonlySet<ErasurePart>>(new Set());
   protected readonly busy = signal(false);
   protected readonly comingParts = COMING_ERASURE_PARTS;
@@ -202,6 +205,7 @@ export class DataErasurePage {
         () => this.api.preview(companyId),
         (preview) => {
           this.parts.set(preview.parts);
+          this.unread.set(null);
           this.pending.shown(preview.pending);
         },
       );
@@ -209,11 +213,15 @@ export class DataErasurePage {
       if (error instanceof ErasureRefused && error.code === 'step_up_required') {
         this.close();
       } else if (!saidAlready(error)) {
-        const toast = refusalToast(error, this.translate);
-        this.feedback.failure(toast.key, toast.params);
+        this.unread.set(refusalToast(error, this.translate));
       }
       return false;
     }
+  }
+
+  /** « Réessayer »: counted as once the identity was confirmed. */
+  protected readAgain(): void {
+    void this.reload();
   }
 
   private close(): void {
@@ -221,6 +229,7 @@ export class DataErasurePage {
     this.stopIdle();
     this.confirmedAt.set(null);
     this.parts.set([]);
+    this.unread.set(null);
     this.chosen.set(new Set());
   }
 

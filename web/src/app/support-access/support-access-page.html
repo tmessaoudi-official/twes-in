@@ -23,7 +23,16 @@
     <p class="m-0" data-testid="support-access-owner-only">
       {{ 'support_page.owner_only' | translate }}
     </p>
-  } @else if (state(); as current) {
+  } @else if (unread(); as code) {
+    <app-read-failed
+      testId="support-access-unread"
+      retryTestId="support-access-retry"
+      (retry)="readAgain()"
+    >
+      {{ code | refusal: 'support_page.refused' }}
+    </app-read-failed>
+  }
+  @if (!ownerOnly() && state(); as current) {
     <section class="flex max-w-xl flex-col gap-3 rounded-card border border-outline-variant p-4">
       @if (until(); as closesAt) {
         @if (current.operator; as named) {

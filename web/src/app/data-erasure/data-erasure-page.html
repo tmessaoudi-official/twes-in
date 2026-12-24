@@ -22,6 +22,11 @@
     </p>
     <section class="flex max-w-xl flex-col gap-3">
       <h2 class="text-heading">{{ 'data_erasure.some' | translate }}</h2>
+      @if (unread(); as said) {
+        <app-read-failed testId="erasure-unread" retryTestId="erasure-retry" (retry)="readAgain()">
+          {{ said.key | translate: said.params }}
+        </app-read-failed>
+      }
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
         @for (part of parts(); track part.part) {
           <li

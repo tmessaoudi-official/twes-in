@@ -20,7 +20,12 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import { StepUp } from '../shared/step-up/step-up';
-import { effectToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import { Feedback } from '../shared/feedback/feedback';
+import {
+  effectToasts,
+  provideQuietFeedback,
+  type RecordedFeedback,
+} from '../shared/testing/feedback';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import {
   DataErasureApi,
@@ -169,6 +174,35 @@ describe('DataErasurePage', () => {
     showComing.set(false);
     await settle();
     expect(q('erasure-coming-products')).toBeNull();
+  });
+
+  it('says a count that failed in place of the parts, and counts again on « Réessayer »', async () => {
+    api.preview.mockRejectedValueOnce(new ErasureRefused('network'));
+    await open();
+    await confirmIdentity();
+    expect(q('erasure-unread')?.textContent).toContain('data_erasure.errors.network');
+    expect(q('erasure-part-drafts')).toBeNull();
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+
+    q('erasure-retry')!.click();
+    await settle();
+
+    expect(q('erasure-unread')).toBeNull();
+    expect(q('erasure-part-drafts')).not.toBeNull();
+  });
+
+  it('erases nothing, and says why, when the counts of the dry run cannot be read', async () => {
+    await open();
+    await confirmIdentity();
+    await choose('stock_map');
+    api.preview.mockRejectedValue(new ErasureRefused('network'));
+
+    q('erasure-review')!.click();
+    await settle();
+
+    expect(q('erasure-unread')).not.toBeNull();
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(api.erase).not.toHaveBeenCalled();
   });
 
   it('shows the dry run counted again, erases on « Effacer », and says it can be undone', async () => {
