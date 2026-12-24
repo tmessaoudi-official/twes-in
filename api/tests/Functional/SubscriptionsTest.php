@@ -56,7 +56,7 @@ final class SubscriptionsTest extends ApiTestCase
             'currency' => 'TND',
             'graceDays' => 3,
             'unpaidMode' => 'locked',
-            'version' => 1,
+            'version' => $this->seen($company),
         ]));
         self::assertResponseIsSuccessful();
         $this->getJson($this->subscriptionOf($company));
@@ -66,7 +66,7 @@ final class SubscriptionsTest extends ApiTestCase
         self::assertSame(6, $body['periodCount']);
         self::assertSame('600.000', $body['price']);
 
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$this->seen($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->getJson($this->subscriptionOf($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
@@ -90,10 +90,10 @@ final class SubscriptionsTest extends ApiTestCase
             'price' => '600.000',
             'currency' => 'TND',
             'graceDays' => 3,
-            'version' => 1,
+            'version' => $this->seen($company),
         ]));
         self::assertResponseIsSuccessful();
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$this->seen($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
         $changes = array_map(
@@ -147,6 +147,7 @@ final class SubscriptionsTest extends ApiTestCase
     {
         $company = $this->createCompany('Acme');
         $this->subscribe($company, ['paidThrough' => $this->daysFromToday(30)]);
+        $former = $this->seen($company);
         $this->subscribe($company, ['paidThrough' => $this->daysFromToday(60)]);
 
         $this->sendJson('DELETE', $this->subscriptionOf($company));
@@ -156,14 +157,15 @@ final class SubscriptionsTest extends ApiTestCase
         $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=one');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a version that is no number');
 
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=1');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$former);
         $this->assertChangedSince('terms read before the last change');
         $this->getJson($this->subscriptionOf($company));
         self::assertResponseIsSuccessful('and the terms are still held');
 
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $last = $this->seen($company);
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$last);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$last);
         $this->assertChangedSince('terms another operator stopped since');
     }
 
@@ -176,15 +178,16 @@ final class SubscriptionsTest extends ApiTestCase
     {
         $company = $this->createCompany('Acme');
         $this->subscribe($company, ['paidThrough' => $this->daysFromToday(30)]);
+        $former = $this->seen($company);
         $this->subscribe($company, ['paidThrough' => $this->daysFromToday(60)]);
         $this->client->disableReboot();
 
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=1');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$former);
         $this->assertChangedSince('terms read before the last change');
         $this->sendJson('DELETE', $this->subscriptionOf($company));
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a stop naming no version, after one naming 1');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a stop naming no version, after one naming a former one');
         self::assertContains(['propertyPath' => 'version', 'reason' => 'value_required', 'params' => []], $this->refusals());
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$this->seen($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
@@ -205,26 +208,47 @@ final class SubscriptionsTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms($paid));
         self::assertResponseIsSuccessful();
-        self::assertSame(1, $this->json()['version'], 'none read is 0, and the first terms start it at 1');
+        $first = $this->json()['version'];
+        self::assertIsInt($first);
+        self::assertSame($this->seen($company), $first);
+        self::assertGreaterThan(0, $first, 'none read is 0, which no terms answer to');
 
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'graceDays' => 9]));
         $this->assertChangedSince('none read, while another operator set terms since');
 
-        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'graceDays' => 5, 'version' => 1]));
+        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'graceDays' => 5, 'version' => $first]));
         self::assertResponseIsSuccessful();
-        self::assertSame(2, $this->json()['version']);
+        self::assertSame($first + 1, $this->json()['version']);
 
-        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'graceDays' => 9, 'version' => 1]));
+        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'graceDays' => 9, 'version' => $first]));
         $this->assertChangedSince('terms read before the change');
         $this->getJson($this->subscriptionOf($company));
         self::assertSame(5, $this->json()['graceDays'], 'and nothing of them is written');
 
-        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version=2');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.($first + 1));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'version' => 2]));
+        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'version' => $first + 1]));
         $this->assertChangedSince('terms read on a subscription stopped since');
         $this->getJson($this->subscriptionOf($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'and it stays stopped');
+    }
+
+    /** Stopped then set anew, a company's terms are others: a page left open on the former ones never saves over them. */
+    public function testTermsSetAnewAfterAStopAnswerToNoVersionReadBefore(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->subscribe($company, ['paidThrough' => $this->daysFromToday(30)]);
+        $read = $this->seen($company);
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$read);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->subscribe($company, ['paidThrough' => $this->daysFromToday(60), 'graceDays' => 5]);
+
+        $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms(['paidThrough' => $this->daysFromToday(30), 'version' => $read]));
+        $this->assertChangedSince('terms read before the subscription was stopped');
+        $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$read);
+        $this->assertChangedSince('and a stop read before it');
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame([5, $this->daysFromToday(60)], [$this->json()['graceDays'], $this->json()['paidThrough']], 'the new terms stand');
     }
 
     /** The terms an operator read are checked against the row held, not against what this request read before it. */
@@ -236,12 +260,13 @@ final class SubscriptionsTest extends ApiTestCase
         $id = $this->stringAt($this->json(), 'companyId');
         $held = $this->em()->getRepository(Subscription::class)->findOneBy(['company' => $company->getId()]);
         self::assertNotNull($held, 'read as the request would');
+        $read = $this->seen($company);
         $this->em()->getConnection()->executeStatement('UPDATE subscription SET version = version + 1, grace_days = 4 WHERE company_id = ?', [$id]);
 
         $terms = new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Month), null, self::dayAsDate($company, '+30 days'), null, null, 6);
-        static::getContainer()->get(ManageSubscriptions::class)->set($company->getId(), $terms, $operator->getId(), 2);
+        static::getContainer()->get(ManageSubscriptions::class)->set($company->getId(), $terms, $operator->getId(), $read + 1);
 
-        self::assertSame([6, 3], [$this->em()->getConnection()->fetchOne('SELECT grace_days FROM subscription WHERE company_id = ?', [$id]), $this->seen($company)]);
+        self::assertSame([6, $read + 2], [$this->em()->getConnection()->fetchOne('SELECT grace_days FROM subscription WHERE company_id = ?', [$id]), $this->seen($company)]);
     }
 
     /** Written before days were bounded, for a company that never lapses: the form sends it back with every other change. */

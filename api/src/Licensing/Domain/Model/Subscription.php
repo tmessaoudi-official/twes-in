@@ -20,6 +20,7 @@ use App\Licensing\Domain\ValueObject\Standing;
 use App\Licensing\Domain\ValueObject\SubscriptionTerms;
 use App\Licensing\Domain\ValueObject\UnpaidMode;
 use App\Shared\Domain\Service\CompanyOwned;
+use App\Shared\Domain\ValueObject\DrawnVersion;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -83,9 +84,13 @@ class Subscription implements CompanyOwned
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lapseToldFor = null;
 
-    #[ORM\Version]
+    /**
+     * Moved by every change of the terms, which a page names as it read them. Counted here rather than by Doctrine, whose
+     * own starts every row at 1: terms stopped then set anew would answer to a page left open on the former ones. Every
+     * writer holds the row first (`lockedOfCompany`), so none is lost.
+     */
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
-    private int $version = 1;
+    private int $version;
 
     public function __construct(Company $company, SubscriptionTerms $terms, \DateTimeImmutable $now)
     {
@@ -94,12 +99,14 @@ class Subscription implements CompanyOwned
         $this->hold($terms);
         $this->createdAt = $now;
         $this->updatedAt = $now;
+        $this->version = DrawnVersion::first();
     }
 
     public function revise(SubscriptionTerms $terms, \DateTimeImmutable $now): void
     {
         $this->hold($terms, $this->getTerms());
         $this->updatedAt = $now;
+        ++$this->version;
     }
 
     /**
@@ -155,6 +162,7 @@ class Subscription implements CompanyOwned
         }
         $this->paidUntil = CoveredDay::endOf($until, $zone);
         $this->updatedAt = $now;
+        ++$this->version;
     }
 
     /**

@@ -22,7 +22,6 @@ use App\Licensing\Domain\ValueObject\SubscriptionTerms;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\RecordChanged;
-use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Domain\Model\Company;
@@ -47,7 +46,6 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
-        private RecordVersions $versions,
         private Notifications $notifications,
         private CurrencyScales $scales,
     ) {
@@ -78,9 +76,7 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
             $company = $this->companies->lockedOfId($companyId) ?? throw new CompanyNotFound();
             $now = $this->clock->now();
             $subscription = $this->subscriptions->lockedOfCompany($company->getId());
-            if (null !== $subscription) {
-                $this->versions->expect($subscription, $version);
-            } elseif (0 !== $version) {
+            if ((null === $subscription ? 0 : $subscription->getVersion()) !== $version) {
                 throw new RecordChanged();
             }
             $before = $subscription?->getTerms();
@@ -113,8 +109,10 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
     {
         $company = $this->companyOf($companyId);
         $this->transactions->run(function () use ($company, $operatorId, $version): void {
-            $subscription = $this->subscriptions->lockedOfCompany($company->getId()) ?? throw new RecordChanged();
-            $this->versions->expect($subscription, $version);
+            $subscription = $this->subscriptions->lockedOfCompany($company->getId());
+            if (null === $subscription || $subscription->getVersion() !== $version) {
+                throw new RecordChanged();
+            }
             $this->record($subscription, self::STOPPED, $operatorId, ['fields' => self::changed($subscription->getTerms(), null)]);
             $this->subscriptions->remove($subscription);
             $this->tellOwners($company, self::STOPPED);

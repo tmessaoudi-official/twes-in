@@ -216,11 +216,12 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $id = $company->getId()->toRfc4122();
         $read = $this->em()->getRepository(Subscription::class)->findOneBy(['company' => $company->getId()]);
         self::assertNotNull($read, 'read as the request would');
+        $version = $read->getVersion();
         $this->em()->getConnection()->executeStatement('UPDATE subscription SET version = version + 1, grace_days = 4 WHERE company_id = ?', [$id]);
 
         static::getContainer()->get(ManagePayments::class)->decide($declarationId, true, $operator->getId());
 
-        self::assertSame([4, 3], [$this->em()->getConnection()->fetchOne('SELECT grace_days FROM subscription WHERE company_id = ?', [$id]), $this->seen($company)]);
+        self::assertSame([4, $version + 2], [$this->em()->getConnection()->fetchOne('SELECT grace_days FROM subscription WHERE company_id = ?', [$id]), $this->seen($company)]);
     }
 
     /** Rejected since it was read: the declaration held says so, and it is not confirmed over the rejection. */
