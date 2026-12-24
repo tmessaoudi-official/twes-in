@@ -64,7 +64,8 @@ class StaticLoader implements TranslateLoader {
         remove: 'Retirer',
         remove_message: "{{name}} n'aura plus accès à cette entreprise.",
         none: 'Aucun membre.',
-        errors: { last_owner: 'Au moins un propriétaire' },
+        roles_unread: 'Les rôles n’ont pas pu être lus.',
+        errors: { last_owner: 'Au moins un propriétaire', network: 'Serveur injoignable.' },
       },
     });
   }
@@ -143,12 +144,13 @@ describe('MembersPage', () => {
     grantable,
   });
   const companyRoles = signal<readonly RoleRow[]>([]);
+  const rolesError = signal<string | null>(null);
   const roles = {
     roles: companyRoles.asReadonly(),
     groups: signal([]).asReadonly(),
     busy: signal(false).asReadonly(),
-    error: signal(null).asReadonly(),
-    readFailed: signal(false).asReadonly(),
+    error: rolesError.asReadonly(),
+    readFailed: computed(() => rolesError() !== null),
     detail: signal('').asReadonly(),
     loadRoles: vi.fn(),
     refresh: vi.fn(async () => undefined),
@@ -167,6 +169,7 @@ describe('MembersPage', () => {
     actor.set({ role: 'owner', permissions: ['*'] });
     rows.set([owner]);
     error.set(null);
+    rolesError.set(null);
     members.load.mockReset().mockResolvedValue(undefined);
     members.add.mockReset().mockResolvedValue(owner);
     members.remove.mockReset().mockResolvedValue(true);
@@ -265,6 +268,43 @@ describe('MembersPage', () => {
     expect(text('member-barista@example.test')).toContain('barista');
     expect(text('member-barista@example.test')).not.toContain('Barista');
     expect(text('member-barista@example.test')).not.toContain('roles.');
+  });
+
+  // The roles list is read by whoever manages the roles or the team: a reader of the team holds none of it.
+  it('names a shipped role in words, and a role of the company’s own as typed, without the roles list', () => {
+    companyRoles.set([]);
+    rows.set([owner, { ...owner, userId: 'u2', email: 'barista@example.test', role: 'barista' }]);
+    fixture.detectChanges();
+
+    expect(text('member-owner@example.test')).toContain('Propriétaire');
+    expect(text('member-barista@example.test')).toContain('barista');
+  });
+
+  it('says the roles could not be read, and reads the page again on « Réessayer »', () => {
+    companyRoles.set([]);
+    rolesError.set('network');
+    fixture.detectChanges();
+    expect(text('members-roles-error')).toBe(
+      'Les rôles n’ont pas pu être lus. Serveur injoignable.',
+    );
+    members.load.mockClear();
+    roles.loadRoles.mockClear();
+
+    (
+      fixture.nativeElement.querySelector('[data-testid="members-roles-retry"]') as HTMLElement
+    ).click();
+
+    expect(roles.loadRoles).toHaveBeenCalledExactlyOnceWith('c1');
+    expect(members.load).toHaveBeenCalledExactlyOnceWith('c1');
+  });
+
+  it('says one failure once when neither the members nor the roles could be read', () => {
+    error.set('network');
+    rolesError.set('network');
+    fixture.detectChanges();
+
+    expect(text('members-error')).toBe('Serveur injoignable.');
+    expect(text('members-roles-error')).toBeNull();
   });
 
   it('refuses to submit an address that is not one', async () => {
@@ -468,6 +508,19 @@ describe('MembersPage', () => {
       expect(page().form.getRawValue().role).toBe('');
       expect(text('member-role-error')).toBe('Ce champ est obligatoire.');
     });
+  });
+
+  it('says nothing of the roles to a reader of the team, who may not read them', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission === 'user.read');
+    const reader = TestBed.createComponent(MembersPage);
+    rolesError.set('not_found');
+    reader.detectChanges();
+    await reader.whenStable();
+    reader.detectChanges();
+
+    const el = reader.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="member-owner@example.test"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="members-roles-error"]')).toBeNull();
   });
 
   it('counts an invitation being typed, holding the page until it goes', async () => {

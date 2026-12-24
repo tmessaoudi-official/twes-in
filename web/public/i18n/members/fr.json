@@ -9,6 +9,7 @@
     "add": "Ajouter",
     "remove": "Retirer",
     "none": "Aucun membre.",
+    "roles_unread": "Les rôles de l’entreprise n’ont pas pu être lus.",
     "errors": {
       "unknown_role": "Ce rôle n’existe plus : choisissez-en un autre.",
       "invalid_email": "Cette adresse e-mail est refusée : vérifiez-la.",
@@ -62,6 +63,7 @@
       "end_all_message": "Chacun de ces appareils devra se reconnecter, et {{name}} en est prévenu par e-mail. Si quelqu’un d’autre connaît son mot de passe, {{name}} doit le changer : lui seul l’empêche de revenir.",
       "keep": "Ne rien changer",
       "ended": "{{name}} est déconnecté de {{device}}.",
+      "ended_unknown": "{{name}} est déconnecté d’un appareil inconnu.",
       "all_ended": "Appareils de {{name}} déconnectés : {{count}}.",
       "close": "Fermer",
       "errors": {

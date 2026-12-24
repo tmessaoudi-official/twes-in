@@ -159,6 +159,19 @@ describe('MemberDevicesDialog', () => {
     ]);
   });
 
+  it('says an unknown device was signed out when the browser did not say which it is, never an empty name', async () => {
+    const { press } = await render();
+
+    await press('member-device-1-end');
+
+    expect(said()).toEqual([
+      expect.objectContaining({
+        key: 'members.devices.ended_unknown',
+        params: expect.objectContaining({ name: 'Nadia' }),
+      }),
+    ]);
+  });
+
   it('asks the owner to prove who is at the screen, and signs out once proved', async () => {
     api.end
       .mockRejectedValueOnce(new MemberDevicesRefused('step_up_required'))

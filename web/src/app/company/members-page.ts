@@ -23,7 +23,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { type Words, wordsOf } from '../shared/i18n/words/words';
-import { RoleKeyPipe } from '../shared/i18n/role-key';
+import { RoleKeyPipe, roleWords } from '../shared/i18n/role-key';
 import { firstValueFrom } from 'rxjs';
 import { Select } from '../shared/form/select';
 import { unsavedChanges } from '../shared/form/dirty-count';
@@ -32,7 +32,7 @@ import { lengthSaid } from '../shared/form/length-said';
 import { AuthFacade } from '../auth/auth-facade';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
-import type { MemberRow } from './company-types';
+import { BUILT_IN_ROLES, type MemberRow } from './company-types';
 import { MembersFacade } from './members-facade';
 import { CapitalizePipe } from '../shared/i18n/capitalize-pipe';
 import { RolesFacade } from './roles-facade';
@@ -43,6 +43,7 @@ import { MemberDevicesDialog, type MemberDevicesOf } from './member-devices/memb
 import { type Actor, mayRemove } from './role-bounds';
 import { onTypedText, typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ReadFailed } from '../shared/feedback/read-failed';
 
 /** The members list as configuration: its columns, what a person may hide, and its page sizes. */
 export const MEMBERS_LIST: ListDescriptor<MemberRow> = {
@@ -113,6 +114,7 @@ export const membersList = (roles: readonly RoleRow[]): ListDescriptor<MemberRow
 @Component({
   selector: 'app-members-page',
   imports: [
+    ReadFailed,
     RefusalPipe,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -142,14 +144,9 @@ export class MembersPage implements OnInit {
   private readonly translate = inject(TranslateService);
 
   protected readonly roles = this.rolesFacade.roles;
-  protected readonly shippedRoles = computed(
-    () =>
-      new Set(
-        this.roles()
-          .filter((role) => role.builtIn)
-          .map((role) => role.name),
-      ),
-  );
+  /** Asked of the release's own names, never of the roles list, which a reader of the team may not read. */
+  protected readonly isShipped = (role: string): boolean =>
+    BUILT_IN_ROLES.some((shipped) => shipped === role);
   /** The roles the person may give, as the API bounds them: an admin is never offered « propriétaire » (hunt N-1). */
   protected readonly roleOptions = computed(() =>
     this.grantable().map((role) => ({
@@ -290,14 +287,30 @@ export class MembersPage implements OnInit {
   });
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
 
-  /** « Réessayer » on the list that could not be read: read as on opening, the activity bar showing it. */
+  /** The list and the roles, each saying its own failure. */
+  private async read(companyId: string): Promise<void> {
+    await Promise.all([this.members.load(companyId), this.rolesFacade.loadRoles(companyId)]);
+  }
+
+  /** « Réessayer » on what could not be read: read as on opening, the activity bar showing it. */
   protected readAgain(): void {
     const companyId = this.company()?.id;
-    if (companyId) void this.members.load(companyId);
+    if (companyId) void this.read(companyId);
   }
   /** What the list says before it holds anything. */
   protected readonly emptyState: EmptyState = { icon: 'group', title: 'members.none' };
   protected readonly mayManage = computed(() => this.auth.hasPermission('user.write'));
+  /**
+   * Why the roles could not be read, said to whoever may read them: a reader of the team is refused them and needs
+   * none. One lost connection takes the members with it and is said once, by the list, whose retry reads both.
+   */
+  protected readonly rolesUnread = computed(() =>
+    this.rolesFacade.readFailed() &&
+    !this.members.readFailed() &&
+    (this.mayManage() || this.auth.hasPermission('company.settings'))
+      ? this.rolesFacade.error()
+      : null,
+  );
   /** Lifting a member's password lock is the owner's alone, whatever a custom role grants, as the API holds it. */
   protected readonly isOwner = computed(() => this.auth.me()?.company?.role === 'owner');
   protected readonly mayReadActivity = computed(() => this.auth.hasPermission('audit.read'));
@@ -404,7 +417,7 @@ export class MembersPage implements OnInit {
         () => this.rolesFacade.loadRoles(companyId),
         this.destroyRef,
       );
-      await Promise.all([this.members.load(companyId), this.rolesFacade.loadRoles(companyId)]);
+      await this.read(companyId);
     }
   }
 
@@ -516,7 +529,7 @@ export class MembersPage implements OnInit {
 
   private roleName(name: string): string {
     const role = this.roles().find((each) => each.name === name);
-    return role === undefined ? name : wordsOf(this.translate, roleLabel(role));
+    return wordsOf(this.translate, role === undefined ? roleWords(name) : roleLabel(role));
   }
 
   protected async withdraw(row: MemberRow): Promise<void> {

@@ -9,6 +9,7 @@
     "add": "Add",
     "remove": "Remove",
     "none": "No members.",
+    "roles_unread": "The company’s roles could not be read.",
     "errors": {
       "unknown_role": "That role no longer exists: choose another one.",
       "invalid_email": "That email address is refused: check it.",
@@ -62,6 +63,7 @@
       "end_all_message": "Each of these devices will have to sign in again, and {{name}} is told by email. If someone else knows their password, {{name}} must change it: only that keeps them out.",
       "keep": "Change nothing",
       "ended": "{{name}} is signed out of {{device}}.",
+      "ended_unknown": "{{name}} is signed out of an unknown device.",
       "all_ended": "{{name}}’s devices signed out: {{count}}.",
       "close": "Close",
       "errors": {

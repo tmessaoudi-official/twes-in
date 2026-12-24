@@ -14,6 +14,16 @@
       {{ code | refusal: 'members.errors' }}
     </p>
   }
+  @if (rolesUnread(); as code) {
+    <!-- The invitation's role and each member's are chosen from this list, empty until it is read. -->
+    <app-read-failed
+      testId="members-roles-error"
+      retryTestId="members-roles-retry"
+      (retry)="readAgain()"
+    >
+      {{ 'members.roles_unread' | translate }} {{ code | refusal: 'members.errors' }}
+    </app-read-failed>
+  }
   <app-data-list
     [descriptor]="list()"
     [rows]="rows()"
@@ -57,7 +67,7 @@
     <ng-template appDataListCell="role" let-row>
       <!-- A shipped role is translated, lowercase for the sentences it sits in, so raised here; a role the company
            named renders that name as typed. -->
-      @if (shippedRoles().has(row.role)) {
+      @if (isShipped(row.role)) {
         <bdi>{{ row.role | roleKey | capitalize }}</bdi>
       } @else {
         <bdi>{{ row.role }}</bdi>

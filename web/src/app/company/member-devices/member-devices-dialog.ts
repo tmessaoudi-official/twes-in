@@ -181,9 +181,10 @@ export class MemberDevicesDialog implements OnInit {
   protected async end(device: MemberDevice): Promise<void> {
     await this.run(async () => {
       await this.proved(() => this.api.end(this.data.companyId, this.data.userId, device.id));
+      const label = this.labelOf(device);
       this.feedback.effect(
-        'members.devices.ended',
-        { name: this.data.name, device: this.labelOf(device) },
+        label === '' ? 'members.devices.ended_unknown' : 'members.devices.ended',
+        { name: this.data.name, device: label },
         'corrigeable',
       );
     });
