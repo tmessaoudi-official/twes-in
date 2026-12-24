@@ -21,8 +21,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * « Encaisser » on a list's selection, for whoever may record payments: the rows a check to pay included, each with the
- * amount it showed, paid by one method on one day. All or nothing: `bulk_changed` (409) when an invoice changed since
- * the check, a closed day or a bad body 422. Answers how many payments were recorded and their total.
+ * amount it showed, paid by one method on one day. All or nothing: 409 naming the invoice that changed since the check
+ * and what became of it, a closed day or a bad body 422. Answers how many payments were recorded and their total.
  */
 #[ApiResource(
     shortName: 'InvoiceBulkPayment',

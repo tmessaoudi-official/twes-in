@@ -9,7 +9,6 @@ export type InventoryError =
   | 'invalid'
   | 'level_taken'
   | 'record_changed'
-  | 'cost_known'
   | 'file_refused'
   | 'files_full'
   | 'file_too_large'

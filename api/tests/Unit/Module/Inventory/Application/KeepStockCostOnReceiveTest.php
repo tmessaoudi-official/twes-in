@@ -261,7 +261,8 @@ final class KeepStockCostOnReceiveTest extends TestCase
         try {
             $this->keep->enterCost($this->company, $receipt->getId(), '8', null, null);
             self::fail('a receipt taken back took a cost');
-        } catch (StockMovementCostKnown) {
+        } catch (StockMovementCostKnown $refused) {
+            self::assertSame('receipt_taken_back', $refused->reason, 'nobody entered its cost: it left');
         }
 
         self::assertSame('5.0000', $receipt->getUnitCost());

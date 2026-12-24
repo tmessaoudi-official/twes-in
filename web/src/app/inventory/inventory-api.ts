@@ -727,7 +727,7 @@ export class InventoryApi {
 
   /**
    * The cost of a receipt left « à compléter », entered by a cost reader (docs/SPEC.md § 7, audit 2026-10-06 C
-   * challenge 9); a receipt whose cost is already known answers `cost_known`.
+   * challenge 9); one whose cost is known already or that was taken back is refused, its reason kept.
    */
   async enterReceiptCost(
     companyId: string,
@@ -736,17 +736,15 @@ export class InventoryApi {
     applyCost: CostBasis | null,
   ): Promise<StockMovementRow> {
     const body: ReceiptCostEntryWrite = { unitCost, ...(applyCost === null ? {} : { applyCost }) };
-    return this.saving(
-      async () =>
-        toMovement(
-          await firstValueFrom(
-            this.http.post<StockMovementStockMovementRead>(
-              `${path(companyId, 'stock-movements', movementId)}/cost`,
-              body,
-            ),
+    return this.saving(async () =>
+      toMovement(
+        await firstValueFrom(
+          this.http.post<StockMovementStockMovementRead>(
+            `${path(companyId, 'stock-movements', movementId)}/cost`,
+            body,
           ),
         ),
-      'cost_known',
+      ),
     );
   }
 

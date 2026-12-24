@@ -39,7 +39,7 @@ import type {
 } from '../api/types.gen';
 import { isRecordChanged } from '../shared/errors/record-changed';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
-import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
+import { type FieldRefusal, refusalsIn, WHOLE_REQUEST } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { type PickAsked, idQuestions, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
@@ -72,6 +72,7 @@ import {
   type ProductVendor,
   type ReferencePreview,
   type ReferenceReservation,
+  SETTLE_REFUSALS,
 } from './products-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { typedText } from '../shared/form/typed-text';
@@ -322,7 +323,7 @@ export class ProductsApi {
     decision: PriceReviewDecision,
     version: number,
   ): Promise<ProductRow> {
-    return this.settling(decision === 'restore' ? 'not_restorable' : 'settled', async () =>
+    return this.settling(async () =>
       toProduct(
         await firstValueFrom(
           this.http.post<ProductProductRead>(`${path(companyId, 'products', id)}/price-review`, {
@@ -627,12 +628,17 @@ export class ProductsApi {
     }
   }
 
-  /** A settlement refused: another save in between, or the margin already settled by someone else. */
-  private async settling<T>(conflict: ProductsError, call: () => Promise<T>): Promise<T> {
+  /** A settlement refused: another save in between, or the reason the API gave, nothing left to settle or put back. */
+  private async settling<T>(call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (error) {
-      throw refusedFor(error, new ProductsRefused(codeOf(error, conflict), []));
+      const reason =
+        error instanceof HttpErrorResponse && error.status === 409
+          ? refusalsIn(error.error).find((refusal) => refusal.field === WHOLE_REQUEST)?.reason
+          : undefined;
+      const code = SETTLE_REFUSALS.find((known) => known === reason) ?? codeOf(error, null);
+      throw refusedFor(error, new ProductsRefused(code, []));
     }
   }
 
@@ -653,7 +659,8 @@ export class ProductsApi {
   }
 }
 
-function codeOf(error: unknown, conflict: ProductsError): ProductsError | UnknownRefusal {
+/** `conflict` is what a 409 giving no reason means to the caller; null where it means nothing known, its code said. */
+function codeOf(error: unknown, conflict: ProductsError | null): ProductsError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return failureOf(error);
   }
@@ -665,7 +672,7 @@ function codeOf(error: unknown, conflict: ProductsError): ProductsError | Unknow
       // A code another product answers to is refused on a save too, and said as the code taken, not the reference.
       return refusalsIn(error.error).some((refusal) => refusal.reason === 'barcode_taken')
         ? 'barcode_taken'
-        : conflict;
+        : (conflict ?? unnamedRefusal(error));
     default:
       return unnamedRefusal(error);
   }

@@ -21,7 +21,6 @@ use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Uid\Uuid;
 
 /** @implements ProcessorInterface<InvoiceBulkPaymentResource, InvoiceBulkPaymentResource> */
@@ -40,7 +39,7 @@ final readonly class InvoiceBulkPaymentProcessor implements ProcessorInterface
             $total = $this->cash->cash($company, $rows, PaymentMethod::from($data->method), new \DateTimeImmutable($data->date, new \DateTimeZone('UTC')), $data->reference, $this->guard->account()->getId());
         } catch (BulkChanged|InvoiceTransitionRefused $changed) {
             // A refusal one invoice meets after the check passed is the same story: it changed between the two reads.
-            throw new ConflictHttpException('bulk_changed: '.$changed->getMessage(), $changed);
+            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $changed->getMessage(), $changed->reason, $changed->params, $changed);
         } catch (InvalidInvoice $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

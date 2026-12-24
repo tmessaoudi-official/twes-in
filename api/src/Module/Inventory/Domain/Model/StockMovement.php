@@ -669,7 +669,7 @@ class StockMovement implements CompanyOwned
     public function costEntered(string $unitCost, RunningValue $before): void
     {
         if (!$this->costToComplete) {
-            throw new StockMovementCostKnown('Only a receipt whose cost was left to a cost reader takes one afterwards.');
+            throw new StockMovementCostKnown('Only a receipt whose cost was left to a cost reader takes one afterwards.', 'receipt_cost_known');
         }
         $this->unitCost = self::cost($unitCost);
         $this->costTyped = true;

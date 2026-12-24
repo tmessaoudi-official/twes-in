@@ -829,8 +829,17 @@ describe('InventoryApi', () => {
     const known = api.enterReceiptCost('c1', 'm1', '1300', 'last');
     const again = http.expectOne('/api/companies/c1/stock-movements/m1/cost');
     expect(again.request.body).toEqual({ unitCost: '1300', applyCost: 'last' });
-    again.flush({ detail: 'known' }, { status: 409, statusText: 'Conflict' });
-    await expect(known).rejects.toMatchObject({ code: 'cost_known' });
+    again.flush(
+      {
+        violations: [
+          { propertyPath: '', message: 'known', payload: { reason: 'receipt_cost_known' } },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(known).rejects.toMatchObject({
+      refusals: [{ field: '', reason: 'receipt_cost_known' }],
+    });
   });
 
   it('takes a movement back, and keeps the reason the API refused it for', async () => {

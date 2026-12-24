@@ -313,7 +313,7 @@ final readonly class KeepStock
             $this->movements->readAgain($receipt);
             // A receipt taken back was taken back at the worth it was given: a cost entered now would move it alone.
             if ([] !== $this->movements->reversalsOf([$receipt->getId()], $company->getId())) {
-                throw new StockMovementCostKnown('A receipt taken back waits for no cost.');
+                throw new StockMovementCostKnown('A receipt taken back waits for no cost.', 'receipt_taken_back');
             }
             $before = RunningValue::of($this->movements->valuedTotalsBefore($receipt));
             $provisional = $receipt->value();

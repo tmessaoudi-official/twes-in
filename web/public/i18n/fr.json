@@ -2057,7 +2057,6 @@
       "in_use": "Cet emplacement ne peut pas être supprimé : c’est l’emplacement par défaut, ou il contient encore des emplacements ou des mouvements.",
       "invalid": "La saisie a été refusée. Vérifiez le produit, l’emplacement et la quantité.",
       "level_taken": "Un autre étage de cet établissement occupe déjà ce niveau.",
-      "cost_known": "Le coût de cette réception est déjà connu.",
       "file_refused": "Ce fichier n’est pas gardé : vérifiez son type, sa taille et le nombre de fichiers déjà joints.",
       "files_full": "Ce fichier ne peut pas revenir : la perte garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord.",
       "file_too_large": "Ce fichier est trop lourd pour être envoyé.",

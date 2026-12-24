@@ -1144,6 +1144,7 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([$splitId], array_column($this->jsonList(), 'subjectId'), 'asked once, answered once');
         $complete($receiptId, '1300');
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a cost entered is a cost, not a question any more');
+        self::assertSame([['propertyPath' => '', 'reason' => 'receipt_cost_known', 'params' => []]], $this->refusals());
 
         $other = $this->createCompany('Globex');
         $this->postJson('/api/companies/'.$other->getId()->toRfc4122().'/stock-movements/'.$receiptId.'/cost', ['unitCost' => '1']);

@@ -94,6 +94,7 @@ final class ProductPriceReviewTest extends ApiTestCase
         $this->settle('adjust', $read);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'sent again after its answer was lost');
         self::assertStringNotContainsString('record-changed', (string) $this->client->getResponse()->getContent(), 'settled already, not changed by another');
+        self::assertSame([['propertyPath' => '', 'reason' => 'settled', 'params' => []]], $this->refusals());
 
         $this->receive('1210');
         $this->settle('keep', $this->storedVersion('product', $this->productId));
@@ -201,6 +202,7 @@ final class ProductPriceReviewTest extends ApiTestCase
         $this->receive('1000');
         $this->settle('restore', $this->storedVersion('product', $this->productId));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a first cost moved no price');
+        self::assertSame([['propertyPath' => '', 'reason' => 'not_restorable', 'params' => []]], $this->refusals());
 
         $this->receive('1100');
         $this->receive('1210');

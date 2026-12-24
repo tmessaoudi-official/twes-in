@@ -14,6 +14,9 @@ export type ProductsError =
   | 'settled'
   | 'not_restorable';
 
+/** The reasons the API gives for refusing to settle a price's review, each said by the products' screens. */
+export const SETTLE_REFUSALS: readonly ProductsError[] = ['settled', 'not_restorable'];
+
 export type ProductKind = 'goods' | 'service';
 export const PRODUCT_KINDS: readonly ProductKind[] = ['goods', 'service'];
 

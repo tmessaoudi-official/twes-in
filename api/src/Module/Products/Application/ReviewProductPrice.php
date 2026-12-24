@@ -62,7 +62,7 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
             // lost, it reads « already settled » rather than as another person's change. A price to put back says the
             // version first: it cannot tell its own restore from a price changed since.
             if (PriceReviewDecision::Restore !== $decision && !$product->isMergedAway() && null === $product->priceReview()) {
-                throw new NothingToReview(self::NOTHING_TO_REVIEW);
+                throw new NothingToReview(self::NOTHING_TO_REVIEW, NothingToReview::SETTLED);
             }
             $this->versions->expect($product, $version);
             if ($product->isMergedAway()) {
@@ -70,7 +70,7 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
             }
             $restore = PriceReviewDecision::Restore === $decision;
             if ($restore && !$product->mayRestoreFollowedPrice()) {
-                throw new NothingToReview(self::NOTHING_TO_RESTORE);
+                throw new NothingToReview(self::NOTHING_TO_RESTORE, NothingToReview::NOT_RESTORABLE);
             }
             $now = $this->clock->now();
             match ($decision) {

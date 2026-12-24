@@ -25,10 +25,10 @@ use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductPriceReviewRe
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
 use App\Settings\Application\ReadSetting;
+use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<ProductPriceReviewResource, ProductResource> */
@@ -62,7 +62,7 @@ final readonly class SettlePriceReviewProcessor implements ProcessorInterface
         } catch (ProductNotFound $absent) {
             throw new NotFoundHttpException('No such product.', $absent);
         } catch (NothingToReview $settled) {
-            throw new ConflictHttpException($settled->getMessage(), $settled);
+            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $settled->getMessage(), $settled->reason, previous: $settled);
         }
 
         return ProductResource::of($product, $this->checkScopes->of($company, true), $this->scales->of($company->getCurrency()), ProductPriceSettings::marginKept($this->settings, $company), $this->photos->mainPhotoIdsOf($company, [$product->getId()])[$product->getId()->toRfc4122()] ?? null, unitPriceGross: $this->gross->of($product));

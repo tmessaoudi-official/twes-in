@@ -2057,7 +2057,6 @@
       "in_use": "This location cannot be deleted: it is the default location, or it still holds locations or movements.",
       "invalid": "This was refused. Check the product, the location and the quantity.",
       "level_taken": "Another floor of this establishment is already at that level.",
-      "cost_known": "The cost of this receipt is already known.",
       "file_refused": "This file is not kept: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the loss already holds as many files as it may. Remove one first.",
       "file_too_large": "This file is too large to be sent.",

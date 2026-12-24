@@ -57,13 +57,9 @@ final readonly class CashInvoicesInBulk
             }
             $this->books->admit($company, $day);
 
-            $now = [];
-            foreach ($this->check->check($company, BulkAction::Pay, $ids, day: $day) as $row) {
-                $now[] = $row->included() ? ['id' => $row->id->toRfc4122(), 'amount' => $row->amount] : null;
-            }
-            $sent = array_map(static fn (array $row): array => ['id' => $row['id']->toRfc4122(), 'amount' => $row['amount']], $rows);
-            if ($now !== $sent) {
-                throw new BulkChanged('The invoices changed since they were checked: check them again.');
+            $now = $this->check->check($company, BulkAction::Pay, $ids, day: $day);
+            foreach ($rows as $index => $row) {
+                $this->expect($row, $now[$index] ?? null);
             }
 
             $total = Decimal::zero();
@@ -74,5 +70,35 @@ final readonly class CashInvoicesInBulk
 
             return Decimal::format($total, 3);
         });
+    }
+
+    /**
+     * A row holds while its invoice would still be paid, for the amount the person saw.
+     *
+     * @param array{id: Uuid, amount: string} $sent
+     *
+     * @throws BulkChanged naming the invoice and what became of it
+     */
+    private function expect(array $sent, ?BulkCheckRow $now): void
+    {
+        // One id sent twice is one row of the check: what follows it stands beside another's.
+        $same = null !== $now && $now->id->equals($sent['id']);
+        if ($same && $now->included() && $now->amount === $sent['amount']) {
+            return;
+        }
+        $reference = $same ? $now->invoice?->getNumber() : null;
+        if (null === $reference) {
+            throw new BulkChanged('An invoice sent is not one to cash.', 'bulk_not_payable');
+        }
+        if (BulkCheckRow::PAID === $now->skipped) {
+            throw new BulkChanged(\sprintf('The invoice %s was settled since it was checked.', $reference), 'bulk_paid_since', ['reference' => $reference]);
+        }
+        if (BulkCheckRow::INSTRUMENT_HELD === $now->skipped) {
+            throw new BulkChanged(\sprintf('A cheque or a draft was taken for the invoice %s since it was checked.', $reference), 'bulk_instrument_held', ['reference' => $reference]);
+        }
+        if (null === $now->amount) {
+            throw new BulkChanged(\sprintf('The invoice %s is not one to cash.', $reference), 'bulk_not_payable');
+        }
+        throw new BulkChanged(\sprintf('The invoice %s owes %s now.', $reference, $now->amount), 'bulk_due_changed', ['reference' => $reference, 'amount' => $now->amount]);
     }
 }

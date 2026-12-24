@@ -197,6 +197,32 @@ describe('InvoiceBulkPayDialog', () => {
     expect(el(fixture, 'invoice-bulk-pay-total')!.textContent).toMatch(/100[.,]500/);
   });
 
+  it('says on its own line which invoice changed since, over the preview as it now stands, until another day is asked', async () => {
+    checks = [
+      preview(due('a', 'FAC-1', '100.500'), due('b', 'FAC-2', '5.000')),
+      preview(due('a', 'FAC-1', '100.500'), left('b', 'FAC-2', 'paid')),
+      preview(due('a', 'FAC-1', '100.500')),
+    ];
+    paid = new InvoicesRefused('conflict', [
+      { field: '', reason: 'bulk_paid_since', params: { reference: 'FAC-2' } },
+    ]);
+    const fixture = await open();
+    const line = () => el(fixture, 'invoice-bulk-pay-refused')?.textContent?.trim();
+
+    go(fixture).click();
+    await settle(fixture);
+
+    expect(close).not.toHaveBeenCalled();
+    expect(said(), 'said where the person looks, once').toEqual([]);
+    expect(line()).toBe('import.rejections.invalid_value');
+    expect(checked).toHaveBeenCalledTimes(2);
+    expect(el(fixture, 'invoice-bulk-pay-skipped-b')).not.toBeNull();
+
+    dayOf(fixture).setValue('2026-10-10');
+    await settle(fixture);
+    expect(line(), 'of the preview before').toBeUndefined();
+  });
+
   it('says why when the API refuses for another reason, and stays open', async () => {
     checks = [preview(due('a', 'FAC-1', '1.000'))];
     paid = new InvoicesRefused('period_closed');

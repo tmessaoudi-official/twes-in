@@ -2325,6 +2325,7 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path($second).'/payments', ['date' => $today, 'amount' => '1', 'method' => 'cash', 'reference' => null, 'notes' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $rows = $this->cashPreview($today, [$first, $second]);
+        $firstNumber = $this->stringAt($rows[0], 'number');
         [$firstDue, $secondDue] = [$this->stringAt($rows[0], 'amount'), $this->stringAt($rows[1], 'amount')];
         self::assertIsNumeric($firstDue);
         self::assertIsNumeric($secondDue);
@@ -2350,7 +2351,7 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path().'/bulk-payments', $body);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertStringStartsWith('bulk_changed:', $this->stringAt($this->json(), 'detail'));
+        self::assertSame([['propertyPath' => '', 'reason' => 'bulk_paid_since', 'params' => ['reference' => $firstNumber]]], $this->refusals());
         self::assertSame(3, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'payment.recorded'"), 'nothing recorded a second time');
     }
 
@@ -2368,7 +2369,9 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => $seen]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertStringStartsWith('bulk_changed:', $this->stringAt($this->json(), 'detail'));
+        $refused = $this->refusals();
+        $now = $this->cashPreview($today, [$first, $second])[1];
+        self::assertSame([['propertyPath' => '', 'reason' => 'bulk_due_changed', 'params' => ['reference' => $now['number'] ?? null, 'amount' => $now['amount'] ?? null]]], $refused, 'which invoice moved, and what it owes now');
         $this->getJson($this->path($first));
         self::assertSame('issued', $this->json()['status'], 'nothing recorded when one row no longer holds');
 
@@ -2380,6 +2383,12 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an amount that is not what is due');
         $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => [$fresh[1], ['id' => self::ABSENT, 'amount' => '1']]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an invoice that is not one to cash');
+        self::assertSame([['propertyPath' => '', 'reason' => 'bulk_not_payable', 'params' => []]], $this->refusals());
+        $held = $this->cashPreview($today, [$third])[0];
+        $this->postJson($this->path($third).'/instruments', ['kind' => 'check', 'amount' => '1', 'dueOn' => new \DateTimeImmutable($today)->modify('+40 days')->format('Y-m-d')]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => [$fresh[1], ['id' => $third, 'amount' => $held['amount'] ?? null]]]);
+        self::assertSame([['propertyPath' => '', 'reason' => 'bulk_instrument_held', 'params' => ['reference' => $held['number'] ?? null]]], $this->refusals(), 'a cheque taken for it meanwhile');
         $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => [$fresh[1]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
     }

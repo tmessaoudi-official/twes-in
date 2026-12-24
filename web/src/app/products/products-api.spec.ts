@@ -270,6 +270,30 @@ describe('ProductsApi', () => {
     await expect(stale).rejects.toEqual(new ProductsRefused('record_changed'));
   });
 
+  // The reason the API gives, never guessed from what was asked: a settlement answers both.
+  it.each([
+    ['adjust', 'settled'],
+    ['restore', 'not_restorable'],
+    ['keep', 'not_restorable'],
+  ] as const)('says why « %s » settled nothing: %s', async (decision, reason) => {
+    const refused = api.settlePriceReview('c1', 'p1', decision, 4);
+    http
+      .expectOne('/api/companies/c1/products/p1/price-review')
+      .flush(
+        { violations: [{ propertyPath: '', message: 'English prose', payload: { reason } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(refused).rejects.toEqual(new ProductsRefused(reason));
+  });
+
+  it('names the answer to a settlement refused for no reason it knows', async () => {
+    const refused = api.settlePriceReview('c1', 'p1', 'adjust', 4);
+    http
+      .expectOne('/api/companies/c1/products/p1/price-review')
+      .flush(null, { status: 409, statusText: 'Conflict' });
+    await expect(refused).rejects.toMatchObject({ code: { unknown: '409' } });
+  });
+
   it('reads, sets and clears a reorder point per establishment', async () => {
     const read = api.reorderPoints('c1', 'p1');
     http.expectOne('/api/companies/c1/products/p1/reorder-points').flush([

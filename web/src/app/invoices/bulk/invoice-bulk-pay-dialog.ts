@@ -241,7 +241,11 @@ export class InvoiceBulkPayDialog {
       debounceTime(inject(TYPING_PAUSE)),
       distinctUntilChanged(),
       takeUntilDestroyed(inject(DestroyRef)),
-    ).subscribe(() => void this.preview());
+    ).subscribe(() => {
+      // What changed since the preview before is no answer to another day.
+      this.step.unplaced.set(null);
+      void this.preview();
+    });
   }
 
   protected async pay(): Promise<void> {
@@ -272,13 +276,13 @@ export class InvoiceBulkPayDialog {
         // Said under the field it names, a row's amount on the dialog's own line, as a single payment's is.
         this.step.say(refusals, (refused) => this.form()?.showRefused(refused) ?? refused);
       } else if (code === 'conflict') {
-        // Something was paid, credited or changed since the preview: show what is true now, and pay nothing yet.
         this.feedback.failure('invoices.bulk.pay_changed');
-        await this.preview();
       } else {
         const said = refusalKey('invoices.errors', code);
         this.feedback.failure(said.key, said.params);
       }
+      // Something was paid, credited or changed since the preview: show what is true now, and pay nothing yet.
+      if (code === 'conflict') await this.preview();
     } finally {
       this.paying.set(false);
     }

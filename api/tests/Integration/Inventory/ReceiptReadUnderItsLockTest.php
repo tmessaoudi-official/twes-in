@@ -60,7 +60,8 @@ final class ReceiptReadUnderItsLockTest extends KernelTestCase
         try {
             static::getContainer()->get(KeepStock::class)->enterCost($this->company, $this->receipt->getId(), '12', null, null);
             self::fail('the cost was entered a second time');
-        } catch (StockMovementCostKnown) {
+        } catch (StockMovementCostKnown $refused) {
+            self::assertSame('receipt_cost_known', $refused->reason);
         }
 
         self::assertSame('8.0000', $this->em()->getConnection()->fetchOne('SELECT unit_cost FROM stock_movement WHERE id = ?', [$this->receipt->getId()->toRfc4122()]));
