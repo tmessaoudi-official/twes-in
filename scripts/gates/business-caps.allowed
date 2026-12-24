@@ -63,6 +63,7 @@ CompanyLogo::MAX_SIDE kept a picture's decoding bound: what a logo's pixels may 
 ImportCells::FLOAT_DIGITS kept the digits a binary float is written with
 GotenbergPdfRenderer::DOTS kept CSS pixels per inch
 LotCode::MAX kept a lot or serial number's length, its column's
+DrawnVersion::LAST kept the highest a version is first drawn at: wide enough that two draws never meet, with room above
 MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
 NumberFormat::MAX_PADDING kept a number's digits as a format writes them
 NumberFormat::SEQUENCE_DIGITS kept the digits of the database's widest integer
