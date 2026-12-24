@@ -28,6 +28,7 @@ import { ScreenActions } from '../shared/actions/screen-actions';
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
 import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft, theOneNamed } from '../shared/feedback/undone-elsewhere';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { revealInvalid } from '../shared/form/reveal-invalid';
@@ -730,7 +731,7 @@ export class PurchaseOrderPage {
     if (sent === null) await this.refused(showed);
     if (sent === null || kind === undefined) return;
     const next = this.mayReceive()
-      ? { key: 'purchases.suggest.receive', run: () => void this.openReceive() }
+      ? { key: 'purchases.suggest.receive', run: () => void this.openReceive(sent) }
       : undefined;
     // An order whose prices the reader may not see, or are unknown, is said without its total.
     const currency = this.company()?.currency;
@@ -752,13 +753,21 @@ export class PurchaseOrderPage {
     }
   }
 
-  /** The goods that came, asked in a dialog that records them itself and stays open on a refusal. */
-  protected async openReceive(): Promise<void> {
+  /**
+   * The goods that came, asked in a dialog that records them itself and stays open on a refusal: the order on screen's,
+   * or those of the one a toast `named`, which may have left it by the time its step is pressed.
+   */
+  protected async openReceive(named?: PurchaseOrderRow): Promise<void> {
     const companyId = this.company()?.id;
-    const current = this.current();
-    if (!companyId || !current || this.busy()) return;
+    const current = theOneNamed(named, this.current());
+    if (!companyId || current === null || this.busy()) return;
     const receiving = await this.facade.receiving(companyId, current.id);
-    if (receiving === null) return;
+    if (receiving === null) {
+      if (this.id() !== current.id)
+        saidOfTheOneLeft(this.feedback, 'purchases.errors', this.facade);
+      return;
+    }
+    let left = current;
     const rule = current.receiverRule ?? 'optional';
     const data: ReceiveDialogData = {
       ...(rule === 'off'
@@ -776,7 +785,10 @@ export class PurchaseOrderPage {
       issueDate: current.issueDate,
       receive: async (input) => {
         const order = await this.facade.receive(companyId, current.id, input);
-        if (order !== null) return null;
+        if (order !== null) {
+          left = order;
+          return null;
+        }
         const field = this.facade.refused();
         const refusals = this.facade.refusals();
         return {
@@ -798,7 +810,7 @@ export class PurchaseOrderPage {
         .afterClosed(),
     );
     if (received === true) {
-      const status = this.facade.order()?.status;
+      const status = theOneNamed(left, this.facade.order())?.status;
       this.feedback.success(
         status === 'received' ? 'purchases.received_all' : 'purchases.received_part',
       );
@@ -807,7 +819,7 @@ export class PurchaseOrderPage {
       // refused for the state it has moved to.
       const moved = movedOnRefusal(this.facade.error(), this.facade.refusals()) !== null;
       this.facade.clearError();
-      if (moved) await this.sync.savedBeside();
+      if (moved && this.id() === current.id) await this.sync.savedBeside();
     }
   }
 

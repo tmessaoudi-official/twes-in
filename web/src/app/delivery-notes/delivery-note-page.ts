@@ -74,6 +74,7 @@ import {
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
 import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft, theOneNamed } from '../shared/feedback/undone-elsewhere';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { unsavedChanges } from '../shared/form/dirty-count';
@@ -1224,7 +1225,7 @@ export class DeliveryNotePage {
     if (validated === null || kind === undefined) return;
     // Its next step, to whoever may take it (docs/SPEC.md § 7, 2026-09-26, row 139).
     const next = this.invoiceable(validated)
-      ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice() }
+      ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice(validated) }
       : undefined;
     const total = {
       amount: validated.total,
@@ -1272,7 +1273,7 @@ export class DeliveryNotePage {
     if (delivered === null) await this.refused(showed);
     if (delivered === null || kind === undefined) return;
     const next = this.invoiceable(delivered)
-      ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice() }
+      ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice(delivered) }
       : undefined;
     const total = {
       amount: delivered.total,
@@ -1333,7 +1334,7 @@ export class DeliveryNotePage {
       }),
       'corrigeable',
       this.invoiceable(note)
-        ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice() }
+        ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice(note) }
         : undefined,
     );
   }
@@ -1382,11 +1383,13 @@ export class DeliveryNotePage {
     });
   }
 
-  protected async invoice(): Promise<void> {
+  /** The note on screen, or the one a toast `named`, which may have left it by the time its step is pressed. */
+  protected async invoice(named?: DeliveryNoteRow): Promise<void> {
     const companyId = this.company()?.id;
-    const id = this.id();
-    if (!companyId || id === null || this.busy()) return;
-    const target = await this.chooseTarget(companyId);
+    const note = theOneNamed(named, this.current());
+    if (!companyId || note === null || this.busy()) return;
+    const id = note.id;
+    const target = await this.chooseTarget(companyId, note);
     if (target === null) return;
     const invoiceId = await this.facade.invoice(
       companyId,
@@ -1395,28 +1398,27 @@ export class DeliveryNotePage {
       target.draftId ?? undefined,
     );
     if (invoiceId !== null) await this.router.navigate(['/invoices', invoiceId]);
-    else await this.movedOn();
+    else if (this.id() === id) await this.movedOn();
+    else saidOfTheOneLeft(this.feedback, 'delivery_notes.errors', this.facade);
   }
 
   /**
    * Where the note is invoiced: asked only when the customer has a draft in the note's establishment to add it to,
    * otherwise it starts a new invoice as it always did. Null when the person left the question.
    */
-  private async chooseTarget(companyId: string): Promise<InvoiceTarget | null> {
-    const current = this.current();
-    if (!current || current.customerId === null) return { draftId: null };
-    const drafts = await this.facade.draftsOf(
-      companyId,
-      current.customerId,
-      current.establishmentId,
-    );
+  private async chooseTarget(
+    companyId: string,
+    note: DeliveryNoteRow,
+  ): Promise<InvoiceTarget | null> {
+    if (note.customerId === null) return { draftId: null };
+    const drafts = await this.facade.draftsOf(companyId, note.customerId, note.establishmentId);
     // A lookup that failed is said in `error`; the note then still starts a new invoice rather than going nowhere.
     if (drafts === null || drafts.length === 0) return { draftId: null };
     return askInvoiceTarget(
       this.dialog,
       NOTE_INVOICE_TARGET,
       drafts,
-      current.customerId,
+      note.customerId,
       this.scale(),
     );
   }
@@ -1436,7 +1438,7 @@ export class DeliveryNotePage {
     let stale = false;
     // Where it goes is asked over the dialog, which stays as it was when the person leaves that question.
     const invoice = async (quantities: Record<string, string>): Promise<FormAnswer<string>> => {
-      const target = await this.chooseTarget(companyId);
+      const target = await this.chooseTarget(companyId, current);
       if (target === null) return { refused: [] };
       const answer = await this.facade.invoicePart(
         companyId,

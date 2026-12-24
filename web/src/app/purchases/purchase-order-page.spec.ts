@@ -520,6 +520,29 @@ describe('PurchaseOrderPage', () => {
     });
   });
 
+  // The toast stays up some seconds, long enough to go back to another order.
+  it('receives the goods of the order the toast named once another one is open', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    q('document-action-send')!.click();
+    await settle();
+    over('confirm-run')!.click();
+    await vi.waitFor(() =>
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.action?.key).toBe(
+        'purchases.suggest.receive',
+      ),
+    );
+    const next = (TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)!.action!;
+
+    order.set({ ...orderIn('sent'), id: 'o2' });
+    fixture.componentRef.setInput('purchaseOrderId', 'o2');
+    await settle();
+    facade.receiving.mockClear().mockResolvedValue(null);
+    next.run();
+
+    await vi.waitFor(() => expect(facade.receiving).toHaveBeenCalledWith('c1', 'o1'));
+  });
+
   it('says an order sent without its total when its prices are not the reader’s to see', async () => {
     order.set(orderIn('draft'));
     facade.reviseAndSend.mockResolvedValueOnce({ ...orderIn('sent'), totalNet: null });

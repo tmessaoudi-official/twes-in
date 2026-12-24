@@ -1031,6 +1031,32 @@ describe('QuotePage', () => {
     expect(offeredNext()?.key).toBe('quotes.suggest.invoice');
   });
 
+  // The toast stays up some seconds, long enough to go back to another quote.
+  it('invoices the quote the toast named once another one is open, saying a refusal as a toast', async () => {
+    quote.set(sent);
+    await open('q1');
+    q('document-action-accept')!.click();
+    await settle();
+    over('quote-answer-confirm')!.click();
+    await vi.waitFor(() => expect(offeredNext()?.key).toBe('quotes.suggest.invoice'));
+    const next = offeredNext()!;
+
+    quote.set({ ...accepted, id: 'q2', customerId: 'k2' });
+    fixture.componentRef.setInput('quoteId', 'q2');
+    await settle();
+    facade.loadQuote.mockClear();
+    facade.invoice.mockImplementationOnce(async () => {
+      error.set('conflict');
+      return null;
+    });
+    next.run();
+
+    await vi.waitFor(() => expect(facade.invoice).toHaveBeenCalledWith('c1', 'q1'));
+    expect(facade.draftsOf).toHaveBeenLastCalledWith('c1', sent.customerId, sent.establishmentId);
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['quotes.errors.conflict']));
+    expect(facade.loadQuote).not.toHaveBeenCalled();
+  });
+
   it('records the no with why, and asks nothing of a file', async () => {
     quote.set(sent);
     await open('q1');

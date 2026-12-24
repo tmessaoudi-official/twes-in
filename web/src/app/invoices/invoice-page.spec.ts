@@ -25,6 +25,7 @@ import {
   SETTINGS_STORAGE,
   SettingsFacade,
 } from '../shared/settings/settings-facade';
+import { InvoiceActions } from './invoice-actions';
 import { InvoicePage } from './invoice-page';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { FileSaver } from '../shared/files/save-file';
@@ -1838,6 +1839,30 @@ describe('InvoicePage', () => {
     offeredNext()!.run();
     await settle();
     await vi.waitFor(() => expect(over('payment-dialog-title')).not.toBeNull());
+  });
+
+  // The toast stays up some seconds, long enough to go back to another invoice.
+  it('asks for the payment of the invoice the toast named once another one is open', async () => {
+    const pay = vi.spyOn(TestBed.inject(InvoiceActions), 'pay').mockResolvedValue(undefined);
+    facade.reviseAndIssue.mockImplementation(() => {
+      invoice.set(issued);
+      return Promise.resolve(issued);
+    });
+    invoice.set(draft);
+    await open('i1');
+    q('document-action-issue')!.click();
+    await asked();
+    over('confirm-run')!.click();
+    await vi.waitFor(() => expect(offeredNext()?.key).toBe('invoices.suggest.record_payment'));
+    const next = offeredNext()!;
+
+    invoice.set({ ...issued, id: 'i2' });
+    fixture.componentRef.setInput('invoiceId', 'i2');
+    await settle();
+    next.run();
+
+    await vi.waitFor(() => expect(pay).toHaveBeenCalledTimes(1));
+    expect(pay.mock.calls[0]?.[0].id).toBe('i1');
   });
 
   // docs/SPEC.md § 7, 2026-09-26: the sheet's « Encaisser » opens the record with its payment asked, once.

@@ -4,6 +4,17 @@ import type { Signal } from '@angular/core';
 import { refusalKey, type UnknownRefusal, type UnreadPart } from '../errors/unknown-refusal';
 import type { Feedback } from './feedback';
 
+/**
+ * The record an act is about: the one its toast named, which outlives the page's move to another, as it is now while
+ * the page still shows it; the one on screen where the act was asked there.
+ */
+export function theOneNamed<T extends { readonly id: string }>(
+  named: T | undefined,
+  shown: T | null | undefined,
+): T | null {
+  return named === undefined || shown?.id === named.id ? (shown ?? null) : named;
+}
+
 /** What a facade keeps of its last failure, as far as saying it elsewhere needs. */
 export interface KeepsError {
   readonly error: Signal<string | UnknownRefusal | UnreadPart | null>;

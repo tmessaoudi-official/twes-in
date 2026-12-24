@@ -52,6 +52,7 @@ import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft, theOneNamed } from '../shared/feedback/undone-elsewhere';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { revealInvalid } from '../shared/form/reveal-invalid';
@@ -1022,8 +1023,9 @@ export class QuotePage {
       return;
     }
     if (kind === 'accept') {
+      const accepted = this.current() ?? current;
       const next = this.mayInvoice()
-        ? { key: 'quotes.suggest.invoice', run: () => void this.invoice() }
+        ? { key: 'quotes.suggest.invoice', run: () => void this.invoice(accepted) }
         : undefined;
       this.feedback.success('quotes.accepted', {}, next);
     } else this.feedback.success('quotes.refused');
@@ -1072,11 +1074,13 @@ export class QuotePage {
     });
   }
 
-  protected async invoice(): Promise<void> {
+  /** The quote on screen, or the one a toast `named`, which may have left it by the time its step is pressed. */
+  protected async invoice(named?: QuoteRow): Promise<void> {
     const companyId = this.company()?.id;
-    const id = this.id();
-    if (!companyId || id === null || this.busy()) return;
-    const target = await this.chooseTarget(companyId);
+    const quote = theOneNamed(named, this.current());
+    if (!companyId || quote === null || this.busy()) return;
+    const id = quote.id;
+    const target = await this.chooseTarget(companyId, quote);
     if (target === null) return;
     const invoiced =
       target.draftId === null
@@ -1088,7 +1092,9 @@ export class QuotePage {
       );
       await this.router.navigate(['/invoices', invoiced.invoiceId]);
     }
-    if (invoiced === null) await this.movedOn();
+    if (invoiced !== null) return;
+    if (this.id() === id) await this.movedOn();
+    else saidOfTheOneLeft(this.feedback, 'quotes.errors', this.facade);
   }
 
   /**
@@ -1096,21 +1102,16 @@ export class QuotePage {
    * it starts a new invoice as it always did. A quote with a discount on the whole always does: spread over another
    * document's lines it would move tax between rates, which the API refuses. Null when the person left the question.
    */
-  private async chooseTarget(companyId: string): Promise<InvoiceTarget | null> {
-    const current = this.current();
-    if (!current || hasWholeDiscount(current.discountAmount)) return { draftId: null };
-    const drafts = await this.facade.draftsOf(
-      companyId,
-      current.customerId,
-      current.establishmentId,
-    );
+  private async chooseTarget(companyId: string, quote: QuoteRow): Promise<InvoiceTarget | null> {
+    if (hasWholeDiscount(quote.discountAmount)) return { draftId: null };
+    const drafts = await this.facade.draftsOf(companyId, quote.customerId, quote.establishmentId);
     // A lookup that failed is said in `error`; the quote then still starts a new invoice rather than going nowhere.
     if (drafts === null || drafts.length === 0) return { draftId: null };
     return askInvoiceTarget(
       this.dialog,
       QUOTE_INVOICE_TARGET,
       drafts,
-      current.customerId,
+      quote.customerId,
       this.scale(),
     );
   }

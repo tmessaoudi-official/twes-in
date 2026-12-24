@@ -86,6 +86,7 @@ import {
   type ProductOption,
 } from './invoices-types';
 import { Feedback } from '../shared/feedback/feedback';
+import { theOneNamed } from '../shared/feedback/undone-elsewhere';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { MatDialog } from '@angular/material/dialog';
@@ -1426,7 +1427,7 @@ export class InvoicePage {
     if (issued === null || kind === undefined) return;
     // Its next step, to whoever may take it (docs/SPEC.md § 7, 2026-09-26, row 139).
     const next = this.owes(issued)
-      ? { key: 'invoices.suggest.record_payment', run: () => void this.openPayment() }
+      ? { key: 'invoices.suggest.record_payment', run: () => void this.openPayment(issued) }
       : undefined;
     const total = {
       amount: issued.total,
@@ -1446,11 +1447,14 @@ export class InvoicePage {
     );
   }
 
-  /** The document's payment, asked from the same declaration the list's rows and the sheet use. */
-  protected async openPayment(): Promise<void> {
-    const current = this.current();
-    if (current && invoiceMay.pay(current, this.rights())) {
-      await this.invoiceActions.pay(current, () => undefined);
+  /**
+   * The document's payment, asked from the same declaration the list's rows and the sheet use: the one on screen, or
+   * the one a toast `named`, which may have left it by the time its step is pressed.
+   */
+  protected async openPayment(named?: InvoiceRow): Promise<void> {
+    const invoice = theOneNamed(named, this.current());
+    if (invoice !== null && invoiceMay.pay(invoice, this.rights())) {
+      await this.invoiceActions.pay(invoice, () => undefined);
     }
   }
 

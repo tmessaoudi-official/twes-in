@@ -696,6 +696,17 @@ describe('DeliveryNotePage', () => {
       expect(stock()).not.toContain('delivery_notes.lines.stock_left');
     });
 
+    it.each([
+      ['a line of its own goods', '', true],
+      ['a line handing over an invoice’s goods, which the invoice took out already', 'il1', false],
+    ])('offers what could stand in for a short product on %s: %#', async (_, source, offered) => {
+      note.set({ ...draft, lines: [{ ...draft.lines[0]!, sourceInvoiceLineId: source || null }] });
+      await open('n1');
+      await settle();
+
+      expect(fixture.nativeElement.querySelector('app-line-substitutes') !== null).toBe(offered);
+    });
+
     // One page each: four pages in one case outran its five seconds under a loaded gate.
     it.each([
       ['without stock.read', () => granted.delete('stock.read')],
@@ -2265,6 +2276,38 @@ describe('DeliveryNotePage', () => {
       expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
     );
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/invoices', 'i7']));
+  });
+
+  // The toast stays up some seconds, long enough to go back to another note.
+  it('invoices the note the toast named once another one is open, saying a refusal as a toast', async () => {
+    note.set(validated);
+    await open('n1');
+    q('document-action-deliver')!.click();
+    await settle();
+    over('delivery-note-deliver')!.click();
+    await vi.waitFor(() => expect(offeredNext()?.key).toBe('delivery_notes.suggest.invoice'));
+    const next = offeredNext()!;
+
+    note.set({ ...validated, id: 'n2', customerId: 'k2' });
+    fixture.componentRef.setInput('deliveryNoteId', 'n2');
+    await settle();
+    facade.loadNote.mockClear();
+    facade.invoice.mockImplementationOnce(async () => {
+      error.set('conflict');
+      return null;
+    });
+    next.run();
+
+    await vi.waitFor(() =>
+      expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
+    );
+    expect(facade.draftsOf).toHaveBeenLastCalledWith(
+      'c1',
+      validated.customerId,
+      validated.establishmentId,
+    );
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['delivery_notes.errors.conflict']));
+    expect(facade.loadNote).not.toHaveBeenCalled();
   });
 
   it('says a delivery once it is recorded, and offers to invoice the note', async () => {
