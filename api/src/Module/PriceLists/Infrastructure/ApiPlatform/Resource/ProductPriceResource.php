@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Module\PriceLists\Application\ResolvedPrice;
 use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Provider\ProductPriceProvider;
+use App\Shared\Infrastructure\ApiPlatform\Metadata\ParameterRefusalReasons;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
@@ -34,7 +35,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ], 'skip_null_values' => false],
             parameters: [
                 'customerId' => new QueryParameter(schema: ['type' => 'string', 'format' => 'uuid'], description: 'The customer buying; without one, the lists for everyone.'),
-                'quantity' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^[0-9]{1,11}(\\.[0-9]{1,3})?$'], description: 'How many are bought, 1 when left out.'),
+                'quantity' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^[0-9]{1,11}(\\.[0-9]{1,3})?$'], description: 'How many are bought, 1 when left out.', extraProperties: [ParameterRefusalReasons::REASON => 'invalid_quantity']),
                 'on' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The day of the sale, as YYYY-MM-DD.'),
             ],
         ),

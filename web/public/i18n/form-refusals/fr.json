@@ -273,7 +273,8 @@
       "invalid_tax_code": "Le code commence par une majuscule latine sans accent, puis jusqu’à 31 majuscules, chiffres ou soulignés (exemple : TVA19).",
       "no_purchase_attestation": "Le régime de ce client ne demande pas d’attestation d’achat : videz ces champs.",
       "renderer_unavailable": "Le document n’a pas pu être produit : le moteur PDF n’a pas répondu. Réessayez dans un instant.",
-      "file_unprepared": "Le fichier n’a pas pu être préparé sur le serveur. Réessayez dans un instant."
+      "file_unprepared": "Le fichier n’a pas pu être préparé sur le serveur. Réessayez dans un instant.",
+      "invalid_previewed_quantity": "Quantité refusée : un nombre au-dessus de zéro, huit chiffres au plus avant la virgule et trois décimales au plus (exemple : 12)."
     }
   }
 }

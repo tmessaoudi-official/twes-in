@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
+use ApiPlatform\Metadata\CollectionOperationInterface;
+use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
 use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Settings\Application\Rules\GovernsSetting;
@@ -91,16 +93,8 @@ final class RefusalReasonsTest extends KernelTestCase
     }
 
     /**
-     * Constraints whose kind gives no reason that would be true of every use, each to be given its own: the screen says
-     * « Valeur refusée. » under the field until it is.
-     */
-    private const array UNWORDED = [
-        'App\Module\Products\Infrastructure\ApiPlatform\Resource\PricePreviewResource::$quantities Regex' => 'no text says a previewed quantity\'s shape yet',
-    ];
-
-    /**
      * A constraint written with no reason answers its kind's (`DefaultRefusalReasons`), so no field is refused in words
-     * that say nothing; one whose kind has none is given its own, or listed above with why.
+     * that say nothing; one whose kind has none is given its own.
      */
     public function testEveryResourceConstraintRefusesWithAReason(): void
     {
@@ -128,7 +122,7 @@ final class RefusalReasonsTest extends KernelTestCase
                         ++$read;
                         $payload = $constraint->payload;
                         $named = $class.$where.' '.new \ReflectionClass($constraint)->getShortName();
-                        if ((!\is_array($payload) || !isset($payload['reason'])) && !\array_key_exists($named, self::UNWORDED)) {
+                        if (!\is_array($payload) || !isset($payload['reason'])) {
                             $unworded[] = $named;
                         }
                     }
@@ -137,6 +131,49 @@ final class RefusalReasonsTest extends KernelTestCase
         }
 
         self::assertGreaterThan(600, $read, 'every resource\'s constraints were read');
+        self::assertSame([], array_values(array_unique($unworded)));
+    }
+
+    /**
+     * A query parameter's schema becomes API Platform's own constraints, built outside the class metadata the resources'
+     * reasons are read from. A list's are answered `filter_refused` by `InvalidFilterListener`; any other operation's
+     * (a price asked for a quantity) say what is wrong with the value themselves.
+     */
+    public function testEveryParameterOutsideAListRefusesWithAReason(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $metadata = $container->get(ResourceMetadataCollectionFactoryInterface::class);
+
+        $translated = self::translated('fr', self::FORM_REFUSALS);
+
+        $unworded = [];
+        $read = 0;
+        foreach ($container->get(ResourceNameCollectionFactoryInterface::class)->create() as $class) {
+            foreach ($metadata->create($class) as $resource) {
+                foreach ($resource->getOperations() ?? [] as $operation) {
+                    foreach ($operation->getParameters() ?? [] as $parameter) {
+                        $constraints = $parameter->getConstraints();
+                        foreach (self::flattened(array_filter(\is_array($constraints) ? $constraints : [$constraints], static fn (mixed $one): bool => $one instanceof Constraint)) as $constraint) {
+                            if ($constraint instanceof Composite) {
+                                continue;
+                            }
+                            ++$read;
+                            if ($operation instanceof CollectionOperationInterface) {
+                                continue;
+                            }
+                            $payload = $constraint->payload;
+                            $reason = \is_array($payload) ? $payload['reason'] ?? null : null;
+                            if (!\is_string($reason) || !\array_key_exists($reason, $translated)) {
+                                $unworded[] = \sprintf('%s %s ?%s %s', $operation->getMethod(), $operation->getUriTemplate(), $parameter->getKey(), new \ReflectionClass($constraint)->getShortName());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        self::assertGreaterThan(100, $read, 'the operations\' parameters were read');
         self::assertSame([], array_values(array_unique($unworded)));
     }
 

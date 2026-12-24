@@ -64,8 +64,8 @@ final class CreditNoteOnPaidInvoiceTest extends ApiTestCase
 
         $this->postJson($this->path($credit).'/issue?excessTo=elsewhere', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        // The route's own constraint refuses it first, on its parameter, still with no reason of its own.
-        self::assertSame([null, []], $this->refusalOf('excessTo'));
+        // The route's own constraint refuses it first, on its parameter, in the words of a choice there is not.
+        self::assertSame(['unknown_choice', []], $this->refusalOf('excessTo'));
     }
 
     public function testTheExcessGoesToTheCreditBalanceWhichTheNextInvoiceCanTake(): void

@@ -52,20 +52,23 @@ final class DefaultRefusalReasons implements LoaderInterface
         return $given;
     }
 
-    /** @param array<Constraint> $constraints */
-    private static function give(array $constraints): bool
+    /**
+     * @param array<Constraint> $constraints
+     * @param string|null       $otherwise   the reason of a constraint whose kind has none
+     */
+    public static function give(array $constraints, ?string $otherwise = null): bool
     {
         $given = false;
         foreach ($constraints as $constraint) {
             if ($constraint instanceof Composite) {
-                $given = self::give($constraint->getNestedConstraints()) || $given;
+                $given = self::give($constraint->getNestedConstraints(), $otherwise) || $given;
                 continue;
             }
             $payload = $constraint->payload;
             if (null !== $payload && !\is_array($payload) || \is_array($payload) && isset($payload['reason'])) {
                 continue;
             }
-            $reason = self::reasonOf($constraint);
+            $reason = self::reasonOf($constraint) ?? (null === $otherwise ? null : ['reason' => $otherwise]);
             if (null === $reason) {
                 continue;
             }

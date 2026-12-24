@@ -62,7 +62,7 @@ final class PricePreviewResource
     #[ApiProperty(required: true, schema: ['type' => 'array', 'items' => ['type' => 'string', 'example' => '12'], 'minItems' => 1, 'maxItems' => 20])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[Assert\Count(min: 1, max: 20, groups: [self::WRITE])]
-    #[Assert\All([new Assert\Type('string'), new Assert\Regex('/^(?!0+(\.0+)?$)\d{1,8}(\.\d{1,3})?$/D')], groups: [self::WRITE])]
+    #[Assert\All([new Assert\Type('string'), new Assert\Regex('/^(?!0+(\.0+)?$)\d{1,8}(\.\d{1,3})?$/D', payload: ['reason' => 'invalid_previewed_quantity'])], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $quantities = [];
 

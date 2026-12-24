@@ -1174,6 +1174,8 @@ final class ExpensesTest extends ApiTestCase
 
         $this->getJson($this->companyPath().'/expense-status-counts?vendorId=not-an-id');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a narrowing it cannot honour is refused');
+        $this->getJson($this->companyPath().'/expense-status-counts?amountGross%5Bmin%5D=abc');
+        self::assertSame(['filter_refused', []], $this->refusalOf('amountGross[min]'), 'as the list it counts for says it');
     }
 
     public function testStatusCountsAreAReadersOnlyAndNotAnotherCompanys(): void

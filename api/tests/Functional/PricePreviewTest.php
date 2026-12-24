@@ -85,6 +85,9 @@ final class PricePreviewTest extends ApiTestCase
         ] as $case => $body) {
             $this->postJson($this->path(), $body + ['taxComponentIds' => []]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
+            if (str_starts_with($case, 'a quantity')) {
+                self::assertSame(['invalid_previewed_quantity', []], $this->refusalOf('quantities[0]'), $case);
+            }
         }
     }
 

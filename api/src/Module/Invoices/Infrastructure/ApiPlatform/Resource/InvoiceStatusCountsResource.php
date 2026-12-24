@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Provider\InvoiceStatusCountsProvider;
+use App\Shared\Infrastructure\ApiPlatform\Metadata\ParameterRefusalReasons;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
@@ -37,10 +38,10 @@ use Symfony\Component\Serializer\Attribute\Groups;
                 'issueDate[to]' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'Issued on or before this day.'),
                 'dueDate[from]' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'Due on or after this day.'),
                 'dueDate[to]' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'Due on or before this day.'),
-                'totalGross[min]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'A document total, tax included, of at least this amount.'),
-                'totalGross[max]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'A document total, tax included, of at most this amount.'),
-                'amountDue[min]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'Still due: at least this amount.'),
-                'amountDue[max]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'Still due: at most this amount.'),
+                'totalGross[min]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'A document total, tax included, of at least this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
+                'totalGross[max]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'A document total, tax included, of at most this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
+                'amountDue[min]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'Still due: at least this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
+                'amountDue[max]' => new QueryParameter(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$'], description: 'Still due: at most this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
             ],
         ),
     ],

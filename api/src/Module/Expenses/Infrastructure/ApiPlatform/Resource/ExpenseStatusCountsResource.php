@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Provider\ExpenseStatusCountsProvider;
+use App\Shared\Infrastructure\ApiPlatform\Metadata\ParameterRefusalReasons;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
@@ -36,8 +37,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
                 'categoryId[]' => new QueryParameter(schema: ['type' => 'array', 'items' => self::ID], description: 'Several categories, OR\'d, each with every category under it at any depth; a single `categoryId=…` still works.', constraints: []),
                 'date[from]' => new QueryParameter(schema: self::DAY, description: 'On or after this day.'),
                 'date[to]' => new QueryParameter(schema: self::DAY, description: 'On or before this day.'),
-                'amountGross[min]' => new QueryParameter(schema: self::AMOUNT, description: 'Taxes included, at least this amount.'),
-                'amountGross[max]' => new QueryParameter(schema: self::AMOUNT, description: 'Taxes included, at most this amount.'),
+                'amountGross[min]' => new QueryParameter(schema: self::AMOUNT, description: 'Taxes included, at least this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
+                'amountGross[max]' => new QueryParameter(schema: self::AMOUNT, description: 'Taxes included, at most this amount.', extraProperties: [ParameterRefusalReasons::REASON => 'filter_refused']),
             ],
         ),
     ],

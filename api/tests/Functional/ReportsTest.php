@@ -121,16 +121,16 @@ final class ReportsTest extends ApiTestCase
             $base.'?from=2026-09-01' => ['a period needs its last day too', 'to', 'value_required', []],
             $base.'?from=2026-09-01&to=2026-02-30' => ['a day the calendar has not', 'to', 'not_a_date', []],
             $base.'?from=2026-09-01&to=2027-09-30' => ['more than 366 days', 'to', 'period_longest', ['days' => self::longestDays()]],
-            // The route's own parameter constraint refuses first, with no reason yet; the file's address is read by the request itself.
-            $base.'?from=2026-09-01&to=2026-09-30&compare=decade' => ['a comparison there is not', 'compare', null, []],
+            // The route's own parameter constraint refuses first; the file's address is read by the request itself.
+            $base.'?from=2026-09-01&to=2026-09-30&compare=decade' => ['a comparison there is not', 'compare', 'unknown_choice', []],
             $file.'&compare=decade' => ['a comparison there is not, in the file', 'compare', 'not_one_of', ['choices' => $comparisons]],
-            $base.'?from=2026-09-01&to=2026-09-30&establishment=nope' => ['an establishment that is no identifier', 'establishment', null, []],
+            $base.'?from=2026-09-01&to=2026-09-30&establishment=nope' => ['an establishment that is no identifier', 'establishment', 'invalid_value', []],
             $file.'&establishment=nope' => ['an establishment that is no identifier, in the file', 'establishment', 'invalid_value', []],
             $base.'?from=2026-09-01&to=2026-09-30&establishment='.Uuid::v7()->toRfc4122() => ['an establishment the company has not, or no longer', 'establishment', 'unknown_choice', []],
             $base.'?from=2026-09-01&to=2026-09-30&establishment='.$this->establishment() => ['an expense belongs to no establishment', 'establishment', 'not_by_establishment', []],
             $base.'?from=2026-09-01&to=2026-09-30&mergedProducts=apart' => ['an option the report does not take', 'mergedProducts', 'invalid_value', []],
             $file.'&netBeforeDiscount=shown' => ['an option the report does not take, in the file', 'netBeforeDiscount', 'invalid_value', []],
-            $base.'/documents?from=2026-09-01&to=2026-09-30' => ['the documents of a row name the row', 'row', null, []],
+            $base.'/documents?from=2026-09-01&to=2026-09-30' => ['the documents of a row name the row', 'row', 'value_required', []],
             $base.'/documents?from=2026-09-01&to=2026-09-30&row=x&establishment='.$this->establishment() => ['the documents of a report no establishment narrows', 'establishment', 'not_by_establishment', []],
         ];
         foreach ($refused as $address => [$why, $field, $reason, $params]) {
