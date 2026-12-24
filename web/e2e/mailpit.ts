@@ -10,23 +10,28 @@ interface Listed {
   To: { Address: string }[];
 }
 
-/** Polls Mailpit until a mail to that address whose subject passes the check has arrived, and returns its HTML. */
+/**
+ * Polls Mailpit until a mail to that address whose subject passes the check has arrived, and returns its HTML. An address
+ * the scenarios share holds the mails of others and of earlier runs, whose subjects read the same: a scenario waiting
+ * for its own passes `naming`, words of the run the mail must hold.
+ */
 export async function mailTo(
   request: APIRequestContext,
   to: string,
   subject: (subject: string) => boolean = () => true,
+  { naming = '' }: { naming?: string } = {},
 ): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const listed = await request.get(`${MAILPIT}/api/v1/messages`);
     const { messages } = (await listed.json()) as { messages: Listed[] };
-    const mine = messages.find(
+    for (const mine of messages.filter(
       (message) => message.To.some((address) => address.Address === to) && subject(message.Subject),
-    );
-    if (mine) {
+    )) {
       const body = (await (await request.get(`${MAILPIT}/api/v1/message/${mine.ID}`)).json()) as {
         HTML?: string;
       };
-      return String(body.HTML ?? '');
+      const html = String(body.HTML ?? '');
+      if (html.includes(naming)) return html;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

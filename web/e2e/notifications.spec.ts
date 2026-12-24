@@ -215,11 +215,12 @@ test('a notification mail’s stop link turns that kind’s mail off from its pa
     await expect(theirPage).toHaveURL(/\/login$/);
     await stranger.close();
 
-    // Whichever language an earlier scenario left the operator in.
+    // Whichever language an earlier scenario left the operator in; naming this run's joiner, since others joined before.
     const mail = await mailTo(
       request,
       'operator@twes.local',
       (subject) => subject.startsWith('Nouveau membre') || subject.startsWith('New member'),
+      { naming: name },
     );
     const link = /href="[^"]*(\/notifications\/stop\/[^"]+)"/.exec(mail);
     expect(link, 'the mail carries its stop link').not.toBeNull();

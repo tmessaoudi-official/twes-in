@@ -60,4 +60,12 @@ test('an accountant invited to the company reads the books and takes their files
   await expect(page.getByTestId('products-export')).toHaveCount(0);
   await page.getByTestId('not-allowed-home').click();
   await expect(page).toHaveURL(/\/$/);
+
+  // Nor the team: the settings list what they may open, the members not among them, and the address is refused too.
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('nav-recently-deleted')).toBeVisible();
+  await expect(page.getByTestId('nav-members')).toHaveCount(0);
+  await page.goto('/members');
+  await expect(page).toHaveURL(/\/not-allowed\?page=%2Fmembers&from=%2Fmembers$/);
+  await expect(page.getByTestId('not-allowed-reason')).toContainText('Membres');
 });

@@ -119,6 +119,34 @@ export async function removed(page: Page, subject: string, id: string): Promise<
   );
 }
 
+/**
+ * Creates a zone of the run's own beside the company's first place, through the API; its id. `removed(page,
+ * 'stock_location', id)` deletes it, unless goods moved there: a place a movement names is kept.
+ */
+export async function aPlace(page: Page, code: string, name: string): Promise<string> {
+  return page.evaluate(
+    async ([csrf, placeCode, placeName]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const base = `/api/companies/${me.company.id}/stock-locations`;
+      const [site] = (await (await fetch(base)).json()) as { establishmentId: string }[];
+      const made = await fetch(base, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({
+          establishmentId: site.establishmentId,
+          parentId: null,
+          kind: 'zone',
+          code: placeCode,
+          name: placeName,
+        }),
+      });
+      if (!made.ok) throw new Error(`creating ${placeCode} answered ${made.status}`);
+      return ((await made.json()) as { id: string }).id;
+    },
+    [CSRF, code, name] as const,
+  );
+}
+
 /** Creates the run's vendor through the API; its id. */
 export async function aVendor(page: Page, number: string): Promise<string> {
   return page.evaluate(

@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveByApi } from './step-up';
 
-// Through the real stack: every list that offers its rows as a file does so from the screen, and what its « Exporter ▾ »
+// Through the real stack: every list that offers its rows as a file does so from the screen (a report and the
+// accountant's files are no list, and have their own scenarios), and what its « Exporter ▾ »
 // menu's two entries fetch is a real file, read with the session the browser holds (the API sets the cookie
 // SameSite=Strict, so the file is asked for and fetched from inside the page, as the menu does). The first column of each
 // file is the one its list names first, so a list that exports another list's rows reads as a failure. A file waits
@@ -19,7 +20,10 @@ const LISTS = [
   { path: '/vendors', testId: 'vendors-export', firstColumn: 'number' },
   { path: '/stock', testId: 'stock-export', firstColumn: 'product_reference' },
   { path: '/stock/movements', testId: 'stock-movements-export', firstColumn: 'date' },
+  { path: '/stock/valuation', testId: 'stock-valuation-export', firstColumn: 'product_reference' },
+  { path: '/products/categories', testId: 'product-categories-export', firstColumn: 'name' },
   { path: '/expenses', testId: 'expenses-export', firstColumn: 'date' },
+  { path: '/company/activity', testId: 'activity-export', firstColumn: 'at' },
 ] as const;
 
 test.describe('lists as files', () => {
@@ -54,7 +58,7 @@ test.describe('lists as files', () => {
       expect(files.csv.status).toBe(200);
       expect(files.csv.type).toContain('text/csv');
       // A byte order mark leads the file so that Excel reads it as UTF-8.
-      expect(files.csv.start.replace(/^﻿/, '').startsWith(list.firstColumn)).toBe(true);
+      expect(files.csv.start.replace(/^\ufeff/, '').split(',')[0]).toBe(list.firstColumn);
       expect(files.xlsx.status).toBe(200);
       expect(files.xlsx.zipped).toBe(true);
     });

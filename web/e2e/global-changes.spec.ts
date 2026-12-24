@@ -13,13 +13,17 @@ const CSRF = '0123456789abcdef0123456789abcdef';
  * Both cases act on STORED preferences, so neither may assume a starting state: each brings the thing it tests to
  * a known value first and then changes it. A run that assumed one would pass or fail by what the run before left.
  */
-async function forgetPreference(page: Page, key: string): Promise<void> {
+async function forgetPreference(
+  page: Page,
+  key: string,
+  level: 'user' | 'company' = 'user',
+): Promise<void> {
   await page.evaluate(
-    async ([setting, token]) => {
+    async ([setting, token, at]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } | null };
       if (me.company === null) throw new Error('the session is working in no company');
       const answered = await fetch(
-        `/api/companies/${me.company.id}/settings/${encodeURIComponent(setting)}?level=user`,
+        `/api/companies/${me.company.id}/settings/${encodeURIComponent(setting)}?level=${at}`,
         { method: 'DELETE', headers: { 'csrf-token': token } },
       );
       // 404 means it was never set, which is the state this asks for.
@@ -27,7 +31,7 @@ async function forgetPreference(page: Page, key: string): Promise<void> {
         throw new Error(`forgetting ${setting} answered ${answered.status}`);
       }
     },
-    [key, CSRF] as const,
+    [key, CSRF, level] as const,
   );
 }
 
@@ -93,10 +97,15 @@ test("the company's default colour takes effect at once, with no refresh", async
   const wanted = (await accent.inputValue()) === '#760906' ? '#1f6feb' : '#760906';
   const before = await primary(page);
 
-  await accent.fill(wanted);
-  await page.getByTestId('record-save').click();
-  await expect(toast(page)).toBeVisible();
+  try {
+    await accent.fill(wanted);
+    await page.getByTestId('record-save').click();
+    await expect(toast(page)).toContainText('Les paramètres ont été enregistrés.');
 
-  // The page was never reloaded: the colour tokens on the document changed under it.
-  await expect.poll(async () => primary(page)).not.toBe(before);
+    // The page was never reloaded: the colour tokens on the document changed under it.
+    await expect.poll(async () => primary(page)).not.toBe(before);
+  } finally {
+    // The company is every scenario's: left in this colour, a later scan or picture reads it instead of the default.
+    await forgetPreference(page, 'presentation.accent', 'company');
+  }
 });

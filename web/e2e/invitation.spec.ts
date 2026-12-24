@@ -56,6 +56,11 @@ test('an invited address sets a password from the mailed link and then signs in'
   await signIn(page, invited, NEW_PASSWORD);
   await expect(page.getByTestId('greeting')).toContainText('Invited Person');
   await expect(page.getByTestId('company-name')).toHaveText('Demo');
+
+  // The link has served: opened again, it offers nothing.
+  await page.goto(`/invitations/${token}`);
+  await expect(page.getByTestId('invitation-error')).toContainText('plus valable');
+  await expect(page.getByTestId('invitation-offer')).toHaveCount(0);
 });
 
 test('an address that already has an account joins from the mailed link with nothing to fill in', async ({
@@ -201,7 +206,7 @@ test('the invited owner of a company the platform refused reads it, and why, bef
   await theirs.close();
 });
 
-test('a link that has already been used is refused', async ({ page }) => {
+test('an unknown link is refused', async ({ page }) => {
   await page.goto(`/invitations/${'a'.repeat(64)}`);
 
   await expect(page.getByTestId('invitation-error')).toContainText('plus valable');

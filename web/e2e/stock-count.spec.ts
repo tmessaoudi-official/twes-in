@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
-import { aProduct, forget, gtin, stockKept, withCodes } from './catalogue';
+import { aPlace, aProduct, forget, gtin, removed, stockKept, withCodes } from './catalogue';
 import { scan } from './scan';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
@@ -81,33 +81,13 @@ test('a product counted on two shelves is a line under each', async ({ page }) =
   const code = gtin(`205${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
   await signIn(page);
   await inACompany(page, CSRF);
+  let shelf: string | null = null;
   const ids: string[] = [];
   try {
     ids.push(await aProduct(page, `CNL-${run}`));
     await stockKept(page, ids[0], true);
     await withCodes(page, ids[0], [code]);
-    await page.evaluate(
-      async ([csrf, code]) => {
-        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-        const base = `/api/companies/${me.company.id}`;
-        const [site] = (await (await fetch(`${base}/stock-locations`)).json()) as {
-          establishmentId: string;
-        }[];
-        const made = await fetch(`${base}/stock-locations`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify({
-            establishmentId: site.establishmentId,
-            parentId: null,
-            kind: 'zone',
-            code,
-            name: 'Étagère comptée',
-          }),
-        });
-        if (!made.ok) throw new Error(`creating ${code} answered ${made.status}`);
-      },
-      [CSRF, shelfCode] as const,
-    );
+    shelf = await aPlace(page, shelfCode, 'Étagère comptée');
 
     await page.goto('/stock/count');
     await expect(page.getByTestId('stock-count-empty')).toBeVisible();
@@ -135,25 +115,6 @@ test('a product counted on two shelves is a line under each', async ({ page }) =
   } finally {
     if (ids.length > 0) await stockKept(page, ids[0], false);
     await forget(page, ids);
-    await page.evaluate(
-      async ([csrf, code]) => {
-        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-        const base = `/api/companies/${me.company.id}`;
-        const locations = (await (await fetch(`${base}/stock-locations`)).json()) as {
-          id: string;
-          code: string;
-        }[];
-        const shelf = locations.find((row) => row.code === code);
-        if (shelf) {
-          const gone = await fetch(`${base}/record-removals`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-            body: JSON.stringify({ subject: 'stock_location', ids: [shelf.id] }),
-          });
-          if (!gone.ok) throw new Error(`deleting ${code} answered ${gone.status}`);
-        }
-      },
-      [CSRF, shelfCode] as const,
-    );
+    if (shelf !== null) await removed(page, 'stock_location', shelf);
   }
 });
