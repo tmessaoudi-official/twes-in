@@ -81,16 +81,15 @@ final readonly class NamedRecordsHeld
     }
 
     /**
-     * Whether the record the column names can go while the row is written. A document is deleted as a draft only: what
-     * belongs to one can meet its delete, while what merely uses one, a stock movement, names it once issued.
+     * Whether the record the column names can go while the row is written, with no foreign key to say so. A document that
+     * is deleted as a draft only is held like any other: a schedule copies a draft as well as an issued one.
      */
     private function mayGo(RecordReference $reference): bool
     {
         return null !== $reference->subject
             && RecordUse::Ignored !== $reference->onDelete
             && RecordLink::Id === $reference->link
-            && null === $reference->belowTable
-            && (RecordUse::Owned === $reference->onDelete || null === $this->catalogue->subject($reference->subject)->whereColumn);
+            && null === $reference->belowTable;
     }
 
     /**

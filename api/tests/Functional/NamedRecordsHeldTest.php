@@ -25,10 +25,15 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Purchases\Application\ManagePurchaseOrders;
 use App\Module\Purchases\Application\PurchaseOrderInput;
 use App\Module\Purchases\Application\PurchaseOrderLineInput;
+use App\Module\Purchases\Domain\Model\GoodsReceipt;
+use App\Module\Purchases\Domain\Model\PurchaseOrder;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderHeader;
+use App\Module\Purchases\Domain\ValueObject\ReceivedGoods;
 use App\Module\Quotes\Application\ManageQuotes;
 use App\Module\Quotes\Application\QuoteInput;
 use App\Module\Quotes\Domain\ValueObject\QuoteHeader;
+use App\Module\Recurring\Domain\Model\RecurringInvoice;
+use App\Module\RecurringExpenses\Domain\Model\RecurringExpense;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Records\Application\RecordCatalogue;
@@ -38,6 +43,8 @@ use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\RecordChanged;
+use App\Shared\Domain\Model\Schedule;
+use App\Shared\Domain\ValueObject\ScheduleUnit;
 use App\Shared\Infrastructure\Doctrine\Meeting\DeletedMeanwhile;
 use App\Shared\Infrastructure\Doctrine\Meeting\MergedMeanwhile;
 use App\Tenancy\Domain\Model\Company;
@@ -119,6 +126,35 @@ final class NamedRecordsHeldTest extends ApiTestCase
             'expense_category' => $this->em()->flush(),
             default => static::getContainer()->get(Attachments::class)->attach($this->company, 'quote', $id, 'plan.png', (string) base64_decode(self::PNG, true), null),
         };
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namedWhileItMayStillGo(): iterable
+    {
+        yield 'the draft a recurring invoice copies' => ['invoice'];
+        yield 'the draft a recurring expense copies' => ['expense'];
+        yield 'the place a receipt put goods whose stock is not kept' => ['stock_location'];
+    }
+
+    /** Nothing else fails such a write: a schedule would draft from nothing, a receipt say a place nobody finds. */
+    #[DataProvider('namedWhileItMayStillGo')]
+    public function testADraftOrAPlaceDeletedMeanwhileIsNotNamedByItsIdAlone(string $subject): void
+    {
+        $gone = Uuid::v7();
+        [$week, $today, $now] = [new Schedule(ScheduleUnit::Week, 1), self::dayAsDate($this->company), self::heldNow()];
+        if ('stock_location' === $subject) {
+            $order = $this->em()->find(PurchaseOrder::class, $this->anOrder()) ?? self::fail('the order vanished');
+            $line = $order->getLines()[0];
+            $naming = new GoodsReceipt($order, $today, null, [[$line, new ReceivedGoods($line->getId(), $gone, '1')]], null, $now);
+        } else {
+            $naming = 'invoice' === $subject
+                ? new RecurringInvoice($this->company, $gone, $week, $today, null, $today, $now)
+                : new RecurringExpense($this->company, $gone, $week, $today, null, false, $today, $now);
+        }
+        $this->em()->persist($naming);
+
+        $this->expectException(DeletedMeanwhile::class);
+        $this->em()->flush();
     }
 
     /** A draft keeps what it names: only its sending refuses a product merged away, which its reader is told of then. */
