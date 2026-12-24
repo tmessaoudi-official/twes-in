@@ -191,6 +191,12 @@ describe('CustomerStatementView', () => {
     await fixture.whenStable();
 
     expect(load).not.toHaveBeenCalledWith('c1', 'k1', { from: '2026-02-31', to: '' });
+    // The period on screen is still the one before, so the field says why once it is left.
+    from.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="statement-from-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="statement-to-error"]')).toBeNull();
+    expect(from.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('says nothing of a limit when there is none, states it when there is one and warns when it is passed', async () => {

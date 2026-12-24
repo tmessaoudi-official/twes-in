@@ -457,7 +457,14 @@ describe('ReportPage', () => {
     // The figures on screen are not the period typed, so no file of them is offered under it.
     expect(el.querySelector('[data-testid="report-export"]')).toBeNull();
 
+    // No day at all: nothing is asked, and the field says so rather than keep it to itself.
+    await typed('report-to', '31/02/2027');
+    expect(facade.loadReport.mock.calls.length).toBe(before);
+    expect(el.querySelector('[data-testid="report-to-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="report-from-error"]')).toBeNull();
+
     await typed('report-to', '31/01/2027');
+    expect(el.querySelector('[data-testid="report-to-error"]')).toBeNull();
     expect(lastAsked()).toMatchObject({ from: '2027-01-01', to: '2027-01-31' });
     expect(el.querySelector('[data-testid="report-period-error"]')).toBeNull();
     expect(el.querySelector('[data-testid="report-export"]')).not.toBeNull();

@@ -22,6 +22,7 @@
         data-testid="statement-from"
       />
       <app-day-calendar-button matSuffix [field]="dayField" />
+      <mat-error data-testid="statement-from-error">{{ 'form.errors.date' | translate }}</mat-error>
     </mat-form-field>
     <mat-form-field subscriptSizing="dynamic">
       <mat-label>{{ 'customers.statement.to' | translate }}</mat-label>
@@ -37,6 +38,7 @@
         data-testid="statement-to"
       />
       <app-day-calendar-button matSuffix [field]="dayField" />
+      <mat-error data-testid="statement-to-error">{{ 'form.errors.date' | translate }}</mat-error>
     </mat-form-field>
     <!-- A refused period's PDF is refused too: the days are what to change, as the line below says. -->
     @if (error() !== 'invalid') {

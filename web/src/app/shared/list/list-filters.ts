@@ -12,7 +12,9 @@ import { isIsoDay } from '../i18n/format';
  */
 
 const SEPARATOR = ',';
-const AMOUNT = /^(0|[1-9]\d{0,10})(\.\d{1,4})?$/;
+/** The amounts an interval's end takes, as a pattern the whole value matches. */
+export const AMOUNT_PATTERN = '(0|[1-9]\\d{0,10})(\\.\\d{1,4})?';
+const AMOUNT = new RegExp(`^${AMOUNT_PATTERN}$`);
 
 export type RangeKind = 'day' | 'amount';
 

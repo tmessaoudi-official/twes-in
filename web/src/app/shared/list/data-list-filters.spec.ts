@@ -401,6 +401,39 @@ describe('DataList filters that combine', () => {
     expect((q('docs-table-filter-panel-issueDate-from') as HTMLInputElement).value).toBe('2026-0');
   });
 
+  it('says why an end the list does not filter by is not applied, once it is left', async () => {
+    await mount();
+    q('list-filters')!.click();
+    await settle();
+    const typing = async (id: string, value: string) => {
+      const field = q(id) as HTMLInputElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const left = async (id: string) => {
+      q(id)!.dispatchEvent(new Event('blur'));
+      await settle();
+    };
+    const day = 'docs-table-filter-panel-issueDate-from';
+    const amount = 'docs-table-filter-panel-totalGross-min';
+
+    await typing(day, '31/02/2026');
+    await typing(amount, '12.34567');
+    expect(q(`${day}-error`)).toBeNull();
+    expect(q(`${amount}-error`)).toBeNull();
+    await left(day);
+    await left(amount);
+    expect(last().filters).toEqual({});
+    expect(q(`${day}-error`)?.textContent).toContain('form.errors.date');
+    expect(q(`${amount}-error`)?.textContent).toContain('import.rejections.too_many_decimals');
+    expect(q(amount)?.getAttribute('aria-invalid')).toBe('true');
+
+    await type(amount, '12.5');
+    expect(q(`${amount}-error`)).toBeNull();
+    expect(q(amount)?.getAttribute('aria-invalid')).toBe('false');
+  });
+
   it('says an interval whose end comes before its start is not applied', async () => {
     await mount();
     q('list-filters')!.click();

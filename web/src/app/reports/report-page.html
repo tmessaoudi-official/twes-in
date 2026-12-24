@@ -72,6 +72,9 @@
                 data-testid="report-from"
               />
               <app-day-calendar-button matSuffix [field]="fromField" />
+              <mat-error data-testid="report-from-error">{{
+                'form.errors.date' | translate
+              }}</mat-error>
             </mat-form-field>
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>{{ 'reports.period.to' | translate }}</mat-label>
@@ -87,6 +90,9 @@
                 data-testid="report-to"
               />
               <app-day-calendar-button matSuffix [field]="toField" />
+              <mat-error data-testid="report-to-error">{{
+                'form.errors.date' | translate
+              }}</mat-error>
             </mat-form-field>
           }
           <mat-form-field subscriptSizing="dynamic">

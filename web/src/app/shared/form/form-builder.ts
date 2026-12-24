@@ -270,14 +270,13 @@ export function valuesAsTyped(form: DescriptorFormGroup): FormValues {
 
 /**
  * What is wrong with an amount no hint explains, read from the pattern it is outside of: no number, a decimal too many,
- * below zero or above the most it holds. Null when it is none of those, or no amount.
+ * below zero or above the most it holds. Null when it is none of those.
  */
-function decimalSaid(control: AbstractControl, field: FormField): FieldError | null {
-  if (field.kind !== 'decimal') return null;
-  const value = typedText(String(control.value ?? ''));
+export function decimalSaid(typed: string, pattern: string): FieldError | null {
+  const value = typedText(typed);
   const read = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (read === null) return { key: 'import.rejections.not_a_number' };
-  const held = new RegExp(`^(?:${field.pattern})$`);
+  const held = new RegExp(`^(?:${pattern})$`);
   const [, sign, , decimals = ''] = read;
   let most = 0;
   while (most < 12 && held.test(`1.${'1'.repeat(most + 1)}`)) most += 1;
@@ -307,7 +306,11 @@ export function fieldError(control: AbstractControl, field: FormField): FieldErr
   if (errors['option']) return { key: 'form.errors.option' };
   if (errors['pattern']) {
     if (field.hint) return { key: 'form.errors.pattern', hint: field.hint };
-    return decimalSaid(control, field) ?? { key: 'form.errors.pattern' };
+    const said =
+      field.kind === 'decimal' && field.pattern !== undefined
+        ? decimalSaid(String(control.value ?? ''), field.pattern)
+        : null;
+    return said ?? { key: 'form.errors.pattern' };
   }
   if (errors['minlength'])
     return { key: 'form.errors.min_length', params: { min: field.minLength! } };

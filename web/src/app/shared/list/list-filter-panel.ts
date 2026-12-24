@@ -18,7 +18,16 @@ import { DayCalendarButton } from '../form/day-calendar-button';
 import { DayInput } from '../form/day-input';
 import { DecimalInput } from '../form/decimal-input';
 import { PickField, type PickOption } from '../form/pick-field';
-import { filterValues, joinValues, rangeKey, invertedRange, validRangeValue } from './list-filters';
+import { decimalSaid, type FieldError } from '../form/form-builder';
+import { RefusedField } from '../form/refused-field';
+import {
+  AMOUNT_PATTERN,
+  filterValues,
+  invertedRange,
+  joinValues,
+  rangeKey,
+  validRangeValue,
+} from './list-filters';
 import type {
   ListFilterValues,
   ListPickFilter,
@@ -44,6 +53,7 @@ import { typedText } from '../form/typed-text';
     MatIconModule,
     MatInputModule,
     PickField,
+    RefusedField,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,6 +108,9 @@ import { typedText } from '../form/typed-text';
                   [attr.data-testid]="testId() + '-' + range.id + '-' + end"
                 />
                 <app-day-calendar-button matSuffix [field]="dayField" />
+                <mat-error [attr.data-testid]="testId() + '-' + range.id + '-' + end + '-error'">{{
+                  'form.errors.date' | translate
+                }}</mat-error>
               </mat-form-field>
             } @else {
               <mat-form-field class="min-w-0 flex-1 sm:w-40 sm:flex-none" subscriptSizing="dynamic">
@@ -105,11 +118,19 @@ import { typedText } from '../form/typed-text';
                 <input
                   matInput
                   appDecimal
+                  #amount="ngModel"
                   autocomplete="off"
                   [ngModel]="shown(range, end)"
                   (ngModelChange)="onRange(range, end, $event)"
+                  [appRefused]="amount.touched === true && amountSaid(range, end) !== null"
                   [attr.data-testid]="testId() + '-' + range.id + '-' + end"
                 />
+                @if (amountSaid(range, end); as said) {
+                  <mat-error
+                    [attr.data-testid]="testId() + '-' + range.id + '-' + end + '-error'"
+                    >{{ said.key | translate: said.params }}</mat-error
+                  >
+                }
               </mat-form-field>
             }
           }
@@ -184,6 +205,16 @@ export class ListFilterPanel {
   /** Whether the interval's end comes before its start: the list leaves it out, and the panel says so. */
   protected inverted(range: ListRangeFilter): boolean {
     return invertedRange(this.chosen(), range);
+  }
+
+  /** What is wrong with an amount typed that the list does not filter by; null while there is none. */
+  protected amountSaid(
+    range: ListRangeFilter,
+    end: 'from' | 'to' | 'min' | 'max',
+  ): FieldError | null {
+    const typed = this.drafts()[this.key(range, end)];
+    if (typed === undefined) return null;
+    return decimalSaid(typed, AMOUNT_PATTERN) ?? { key: 'form.errors.pattern' };
   }
 
   /** What an end's field shows: what is being typed, until it is a value, else the value the list filters by. */
