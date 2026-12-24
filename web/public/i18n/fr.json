@@ -997,6 +997,7 @@
       "title": "Contacts",
       "add": "Ajouter un contact",
       "save": "Enregistrer le contact",
+      "saved": "Le contact a été enregistré.",
       "delete_named": "Supprimer {{name}}",
       "deleted_by": "{{name}} a supprimé ce contact.",
       "none": "Aucun contact pour l’instant.",

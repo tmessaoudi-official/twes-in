@@ -1048,6 +1048,7 @@ describe('CustomerPage', () => {
         expect.objectContaining({ firstName: 'Karim', isPrimary: false }),
       ),
     );
+    expect(successToasts()).toEqual(['customers.contacts.saved']);
 
     // Removing a contact is destructive, so it sits behind "⋮" rather than under the pointer; it goes to the bin,
     // asking nothing since the toast offers « Annuler », named as its row reads.
@@ -1159,6 +1160,7 @@ describe('CustomerPage', () => {
     await settle();
 
     await vi.waitFor(() => expect(q('contact-save')).toBeNull());
+    expect(successToasts()).toEqual(['customers.contacts.saved']);
     expect(
       (TestBed.inject(Feedback) as RecordedFeedback).said.filter((each) => each.kind === 'failure'),
     ).toEqual([]);

@@ -997,6 +997,7 @@
       "title": "Contacts",
       "add": "Add a contact",
       "save": "Save the contact",
+      "saved": "The contact was saved.",
       "delete_named": "Delete {{name}}",
       "deleted_by": "{{name}} deleted this contact.",
       "none": "No contact yet.",
