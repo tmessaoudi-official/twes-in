@@ -54,6 +54,7 @@ test('an admin is offered nothing on an owner’s row and never the owner role',
     ),
   ).toHaveCount(0);
   const more = ownerRow.locator('[data-testid^="row-more-"]');
+  // settled-read: a row is drawn with its actions, its « ⋮ » among them where it has one
   if ((await more.count()) > 0) {
     await more.click();
     await expect(

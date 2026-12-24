@@ -29,6 +29,7 @@ async function signIn(page: Page, email: string, password: string): Promise<void
 async function setSwitch(page: Page, testId: string, on: boolean): Promise<void> {
   const toggle = page.getByTestId(testId).getByRole('switch');
   await expect(toggle).toBeEnabled();
+  // settled-read: the switch is held until what the platform keeps is read, and answers once it shows it
   if ((await toggle.getAttribute('aria-checked')) !== String(on)) {
     const saved = page.waitForResponse(
       (response) =>

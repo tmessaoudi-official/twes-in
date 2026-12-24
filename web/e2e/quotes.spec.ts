@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
@@ -110,10 +111,7 @@ test('a quote is drafted, sent, accepted and invoiced into a draft invoice', asy
 
   await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('quote-totals')).toContainText('2 975,000');
-  const draftPdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const draftPdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect([draftPdf.status, draftPdf.magic]).toEqual([200, '%PDF-']);
 
   await page.getByTestId('document-action-send').click();
@@ -123,10 +121,7 @@ test('a quote is drafted, sent, accepted and invoiced into a draft invoice', asy
   await expect(page.getByTestId('quote-valid-until')).toBeVisible();
   await expect(page.getByTestId('quote-status')).toContainText(/Envoyé|Sent/);
   expect(await wcagViolations(page)).toEqual([]);
-  const pdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const pdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect(pdf.status).toBe(200);
   expect(pdf.disposition).toContain(`${quoteNumber}.pdf`);
 

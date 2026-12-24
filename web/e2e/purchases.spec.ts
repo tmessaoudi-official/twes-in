@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { addressOf } from './address';
 import { wcagViolations } from './axe';
 import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';
@@ -77,12 +78,12 @@ test('an order is started from its vendor, sent, received in two parts, and its 
   // The sent order prints with its prices, from the link the bar offers (drawn, or folded into « ⋮ »).
   const pdfAction = page.getByTestId('document-action-pdf');
   await expect(pdfAction.or(page.getByTestId('document-more')).first()).toBeVisible();
-  let pdfHref: string | null;
+  let pdfHref: string;
   if (await pdfAction.isVisible()) {
-    pdfHref = await pdfAction.getAttribute('href');
+    pdfHref = await addressOf(pdfAction);
   } else {
     await page.getByTestId('document-more').click();
-    pdfHref = await page.getByTestId('document-menu-pdf').getAttribute('href');
+    pdfHref = await addressOf(page.getByTestId('document-menu-pdf'));
     await page.keyboard.press('Escape');
   }
   expect(pdfHref).toMatch(/\/purchase-orders\/[0-9a-f-]{36}\/pdf$/);

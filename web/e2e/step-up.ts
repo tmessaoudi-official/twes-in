@@ -39,6 +39,7 @@ export async function answerStepUp(
   await page.getByTestId('step-up-password').fill(password);
   const code = page.getByTestId('step-up-code');
   for (let attempt = 0; ; attempt++) {
+    // settled-read: the dialog is drawn with the proofs the account holds, the code's field among them or not
     if (await code.isVisible()) await code.fill(await freshTotp(secret));
     const answered = page.waitForResponse(
       (response) =>

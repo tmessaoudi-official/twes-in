@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveByApi } from './step-up';
 
@@ -45,8 +46,8 @@ test.describe('lists as files', () => {
       await expect(xlsx).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`${list.testId}.png`) });
 
-      const csvAddress = (await csv.getAttribute('data-address')) ?? '';
-      const xlsxAddress = (await xlsx.getAttribute('data-address')) ?? '';
+      const csvAddress = await addressOf(csv, 'data-address');
+      const xlsxAddress = await addressOf(xlsx, 'data-address');
       // An export waits for a proof of who is at the screen, which holds a few minutes once given.
       let files = await madeFiles(page, csvAddress, xlsxAddress);
       if (files === null) {

@@ -38,6 +38,7 @@ test('a session that lapses over unsaved work signs in again over the page, noth
   await expect(page.getByTestId('again-password')).toBeFocused();
   await page.getByTestId('again-password').fill(OPERATOR_PASSWORD);
   const code = page.getByTestId('again-code');
+  // settled-read: the form is drawn with the proofs already known to be asked, the code's field among them or not
   if (!(await code.isVisible())) {
     // The step-up of this account asks no code: the sign-in says it owes one once the password is right.
     await page.getByTestId('again-confirm').click();

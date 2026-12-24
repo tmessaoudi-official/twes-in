@@ -3,7 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * Has a multiple Select choose an option, whatever it held before: opened, the option taken only when it is not
+ * Has a Select choose an option, whatever it held before: opened, the option taken only when it is not
  * already chosen, closed. A customer's regime and a product's defaults tick some taxes before anyone touches the
  * line, so a bare click would switch one off (the checkbox this replaces had `check()`, which does nothing twice).
  */
@@ -13,10 +13,21 @@ export async function choose(
   name: RegExp | string,
 ): Promise<void> {
   await page.getByTestId(selectTestId).click();
-  const option = page.getByRole('option', { name });
-  if ((await option.getAttribute('aria-selected')) !== 'true') {
+  const choices = page.getByRole('listbox').filter({ has: page.getByRole('option', { name }) });
+  await expect(choices).toBeVisible();
+  const option = choices.getByRole('option', { name });
+  // settled-read: a list is drawn saying whether it takes several
+  if ((await choices.getAttribute('aria-multiselectable')) !== 'true') {
+    // One choice alone: taken again it stays taken, and taking it closes the list.
     await option.click();
+    return;
   }
+  // A default filled in between the read and the press is switched off by it: looked at again until it holds.
+  await expect(async () => {
+    // settled-read: read again at each try
+    if ((await option.getAttribute('aria-selected')) !== 'true') await option.click();
+    await expect(option).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press('Escape');
 }
 

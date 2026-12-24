@@ -17,8 +17,8 @@ test('closing the books asks first and says it cannot be taken back', async ({ p
   await page.goto('/company/closing');
   await expect(page.getByTestId('closing-state')).toBeVisible();
   const day = page.getByTestId('closing-day');
+  await expect(day).toHaveAttribute('max', /^\d{4}-\d{2}-\d{2}$/);
   const latest = await day.getAttribute('max');
-  expect(latest).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
   await day.fill(latest ?? '');
   await page.getByTestId('closing-close').click();

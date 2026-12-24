@@ -97,6 +97,7 @@ test("the company's default colour takes effect at once, with no refresh", async
 
   // Whichever of the two it holds, save the other: filling the value it already has changes nothing, and the
   // case would then be measuring its own previous run.
+  // settled-read: the form is drawn once its values are read
   const wanted = (await accent.inputValue()) === '#760906' ? '#1f6feb' : '#760906';
   const before = await primary(page);
 

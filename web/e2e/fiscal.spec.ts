@@ -103,8 +103,10 @@ test('a unit carries its name in each language documents print in, as a person w
   await rowAction(page, 'unit-KGM', 'edit').click();
   const fields = page.locator('[data-testid^="field-name-"]');
   await expect(fields.first()).toBeVisible();
+  // settled-read: the editor is drawn whole, from the languages and the unit already read; a language may have no name
   const field = (await fields.last().getAttribute('data-testid')) ?? '';
   const language = field.replace('field-name-', '');
+  // settled-read: as above
   const original = await fields.last().inputValue();
   await page.getByTestId('unit-cancel').click();
 

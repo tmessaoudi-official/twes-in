@@ -59,6 +59,7 @@ test('a vendor is added with its bank account and terms, then revised', async ({
   // An order to this vendor starts from its page, the vendor already named in the order's header.
   const vendorAddress = page.url();
   const order = page.getByTestId('record-new-purchase');
+  await expect(order.or(page.getByTestId('record-more')).first()).toBeVisible();
   if (await order.isVisible()) await order.click();
   else {
     await page.getByTestId('record-more').click();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { wcagViolations } from './axe';
 import { aCustomer, removed } from './catalogue';
 import { forgetPresentationChoices } from './presentation';
@@ -294,7 +295,7 @@ test('a person reading Arabic prints the company documents in their own language
   await page.goto(`/invoices/${draft}`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await page.getByTestId('document-more').click();
-  const href = (await page.getByTestId('document-menu-pdf').getAttribute('href')) ?? '';
+  const href = await addressOf(page.getByTestId('document-menu-pdf'));
   await page.keyboard.press('Escape');
   const printed = await page.evaluate(async (url) => {
     const response = await fetch(url);

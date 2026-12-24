@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
@@ -48,10 +49,7 @@ test('a delivery note is drafted, numbered at validation, printed and delivered'
 
   await expect(page).toHaveURL(/\/delivery-notes\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('delivery-note-totals')).toContainText('2 975,000');
-  const draftPdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const draftPdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect([draftPdf.status, draftPdf.magic]).toEqual([200, '%PDF-']);
 
   await page.getByTestId('document-action-validate').click();
@@ -62,10 +60,7 @@ test('a delivery note is drafted, numbered at validation, printed and delivered'
   await expect(page.getByTestId('delivery-note-lines').locator('input')).toHaveCount(0);
   expect(await wcagViolations(page)).toEqual([]);
 
-  const pdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const pdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect(pdf.status).toBe(200);
   expect(pdf.type).toContain('application/pdf');
   expect(pdf.disposition).toContain(`${noteNumber}.pdf`);
@@ -211,9 +206,9 @@ test('who received is named on the draft, kept with the note issued, then put ri
   await expect(page.getByTestId('receiver-dialog-save')).toHaveCount(0);
   await expect(page.getByTestId('delivery-note-received-by')).toContainText('Leila Ben Ali');
 
-  const original = (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '';
+  const original = await addressOf(page.getByTestId('document-action-pdf'));
   await page.getByTestId('document-more').click();
-  const copy = (await page.getByTestId('document-menu-pdf-delivered').getAttribute('href')) ?? '';
+  const copy = await addressOf(page.getByTestId('document-menu-pdf-delivered'));
   await page.keyboard.press('Escape');
   expect(await download(page, original)).toMatchObject({ status: 200, magic: '%PDF-' });
   const delivered = await download(page, copy);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfHeldBack } from './step-up';
 import { choose, expectFacetCount } from './select';
@@ -125,7 +126,7 @@ test('an expense is filed with its VAT and receipt, recorded, then paid', async 
         body: await response.text(),
       };
     },
-    (await link.getAttribute('href')) ?? '',
+    await addressOf(link),
   );
   expect(read).toEqual({ status: 200, type: 'application/pdf', body: PDF });
   expect(await wcagViolations(page)).toEqual([]);
@@ -137,6 +138,7 @@ test('an expense is filed with its VAT and receipt, recorded, then paid', async 
   await page.getByRole('option', { name: /esp[eè]ces|cash/i }).click();
   // A withholding over 100 % passes the field's own pattern: the API refuses it, said under the field.
   const rate = page.getByTestId('field-withholdingRate');
+  // settled-read: the form is drawn with the rate proposed in it, and nothing writes there after
   const proposed = await rate.inputValue();
   await rate.fill('150');
   await page.getByTestId('expense-pay').click();

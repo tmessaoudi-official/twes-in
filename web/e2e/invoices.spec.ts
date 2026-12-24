@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { answerStepUp } from './step-up';
 import { toast } from './toast';
@@ -263,10 +264,7 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
   await expect(page.getByTestId('invoice-totals')).toContainText('190,000');
   // A draft's PDF is a preview, rarely wanted: behind « ⋮ ».
   await page.getByTestId('document-more').click();
-  const draftPdf = await download(
-    page,
-    (await page.getByTestId('document-menu-pdf').getAttribute('href')) ?? '',
-  );
+  const draftPdf = await download(page, await addressOf(page.getByTestId('document-menu-pdf')));
   await page.keyboard.press('Escape');
   expect([draftPdf.status, draftPdf.magic]).toEqual([200, '%PDF-']);
 
@@ -291,10 +289,7 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
   const due = ((await page.getByTestId('invoice-amount-due').textContent()) ?? '').trim();
   expect(await wcagViolations(page)).toEqual([]);
 
-  const pdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const pdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect(pdf.status).toBe(200);
   expect(pdf.type).toContain('application/pdf');
   expect(pdf.disposition).toContain(`${invoiceNumber}.pdf`);
@@ -997,10 +992,7 @@ test('an invoice of goods names who received them, kept as it was issued', async
   await expect(page.getByTestId('invoice-status')).toContainText(/Émise|Issued/);
   await expect(page.getByTestId('invoice-received-by')).toContainText('Sami Trabelsi');
   await expect(page.getByTestId('invoice-receiver-name')).toHaveCount(0);
-  const pdf = await download(
-    page,
-    (await page.getByTestId('document-action-pdf').getAttribute('href')) ?? '',
-  );
+  const pdf = await download(page, await addressOf(page.getByTestId('document-action-pdf')));
   expect([pdf.status, pdf.magic]).toEqual([200, '%PDF-']);
 });
 

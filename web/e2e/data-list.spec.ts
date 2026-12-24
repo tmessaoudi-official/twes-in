@@ -171,6 +171,7 @@ test('a scan waits for an overlay that arrives a few frames after the page looke
       .flatMap((overlays) => overlays.getAnimations({ subtree: true }))
       .some((animation) => 'running' === animation.playState),
   );
+  // settled-read: it has to be there the moment the scan ends, so nothing is waited for
   expect(await page.getByTestId('late-overlay').count(), 'the late overlay arrived').toBe(1);
   expect(stillArriving, 'the scan waited for the late overlay').toBe(false);
 });
@@ -389,6 +390,8 @@ test('a list wider than its page keeps each header over its own column', async (
   // The name cannot be hidden: widened from the keyboard past the card, it is what makes the table scroll.
   // It widens from the width drawn, which its longest name sets: 30 presses add 480 px to that.
   const resize = page.getByTestId('list-resize-name');
+  await expect(page.locator('tr.mat-mdc-row').first()).toBeVisible();
+  // settled-read: the rows are drawn, so their longest name has set the width
   const drawn = Number(await resize.getAttribute('aria-valuenow'));
   const widened = `${Math.min(960, drawn + 480)}px`;
   await resize.focus();

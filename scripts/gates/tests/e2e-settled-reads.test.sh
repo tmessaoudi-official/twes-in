@@ -75,6 +75,29 @@ out=$(run "$d"); check "a reason left empty is no reason" $? 1 "$out" "said.spec
 d=$(tree); spec "$d/web/e2e/all.spec.ts" "  const texts = await page.getByTestId('x').allTextContents();"
 out=$(run "$d"); check "allTextContents, which waits for nothing either, is read too" $? 1 "$out" "all.spec.ts:4"
 
+for asked in "getAttribute('aria-selected')" "inputValue()" "isChecked()" "isVisible()" "isDisabled()" "count()"; do
+  d=$(tree); spec "$d/web/e2e/once.spec.ts" "  await expect(page.getByTestId('x')).toBeVisible();
+  const said = await page.getByTestId('x').$asked;"
+  out=$(run "$d"); check "$asked read once on something merely visible is refused" $? 1 "$out" "once.spec.ts:5"
+done
+
+d=$(tree); spec "$d/web/e2e/link.spec.ts" "  await expect(page.getByTestId('pdf')).toHaveAttribute('href', /pdf/);
+  const href = await page.getByTestId('pdf').getAttribute('href');"
+out=$(run "$d"); check "an attribute asserted first, then read, passes" $? 0 "$out" "OK — 5 reads"
+
+d=$(tree); spec "$d/web/e2e/page.spec.ts" "  await page.evaluate(() => document.body.getAttribute('dir'));"
+out=$(run "$d"); check "what the page's own code reads of its elements is not a read of the test's" $? 0 "$out" "OK — 4 reads"
+
+d=$(tree); spec "$d/web/e2e/folded.spec.ts" "  const offered = page.getByTestId('new');
+  await expect(offered.or(page.getByTestId('more')).first()).toBeVisible();
+  if (await offered.isVisible()) await offered.click();"
+out=$(run "$d"); check "whether one of two is there, asked once either is, passes" $? 0 "$out" "OK — 5 reads"
+
+d=$(tree); spec "$d/web/e2e/folded.spec.ts" "  const offered = page.getByTestId('new');
+  await expect(offered.or(page.getByTestId('more')).first()).toBeVisible();
+  const held = await offered.getAttribute('aria-pressed');"
+out=$(run "$d"); check "…but not what that one says" $? 1 "$out" "folded.spec.ts:6"
+
 d=$(tree); out=$(bash "$GATE" --root "$d" --floor 5 2>&1); check "fewer reads than the floor reds" $? 1 "$out" "floor"
 
 d=$(tree); rm -r "$d/web/e2e"; out=$(run "$d"); check "a missing web/e2e is refused, not skipped" $? 1 "$out" "found no web/e2e"

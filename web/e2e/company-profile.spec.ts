@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
+import { addressOf } from './address';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfAsked, sendProving } from './step-up';
 import { toast } from './toast';
@@ -159,16 +160,20 @@ test('a new logo shows at once at the head of the rail, without reloading the pa
       await proveIfAsked(page, OPERATOR_PASSWORD, toast(page));
     }
   });
+  const former =
+    before.bytes === null ? null : await addressOf(page.getByTestId('profile-logo-image'), 'src');
   await page
     .getByTestId('profile-logo-input')
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PIXEL });
   await proveIfAsked(page, OPERATOR_PASSWORD, toast(page));
-  await expect(page.getByTestId('profile-logo-image')).toBeVisible();
-  const shown = await page.getByTestId('profile-logo-image').getAttribute('src');
+  // The picture shown before, where the company had one, is not the one just sent.
+  const shown = page.getByTestId('profile-logo-image');
+  if (former === null) await expect(shown).toHaveAttribute('src', /./);
+  else await expect(shown).not.toHaveAttribute('src', former);
 
   await expect(page.getByTestId('rail-company').getByTestId('company-logo')).toHaveAttribute(
     'src',
-    shown ?? 'no logo shown on the profile',
+    await addressOf(shown, 'src'),
   );
 });
 

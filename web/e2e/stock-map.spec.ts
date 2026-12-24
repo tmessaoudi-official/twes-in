@@ -278,6 +278,8 @@ test.describe('the drawn stock map', () => {
     if (offered === null) throw new Error('the palette does not say what size it poses');
     await rackShape.click();
     await expect(page.getByTestId('stock-drawing-form')).toBeVisible();
+    await expect(page.getByTestId('field-width')).toHaveValue(/\d/);
+    await expect(page.getByTestId('field-depth')).toHaveValue(/\d/);
     expect(
       [
         comma(await page.getByTestId('field-width').inputValue()),
@@ -350,8 +352,11 @@ test.describe('the drawn stock map', () => {
 
     // The drag is the board's draft, counted once, and the rectangle pressed is the one that moved.
     await expect(page.getByTestId('stock-plan-unsaved')).toHaveAttribute('data-count', '1');
+    await expect(rect, 'a drag of 120 px must move the rectangle off 5 m').not.toHaveAttribute(
+      'x',
+      '5',
+    );
     const dragged = Number(await rect.getAttribute('x'));
-    expect(dragged, 'a drag of 120 px must move the rectangle off 5 m').not.toBe(5);
     expect(Math.round(dragged * 4)).toBeCloseTo(dragged * 4, 6);
 
     await savePlan(page, 1);
@@ -430,6 +435,8 @@ test.describe('the drawn stock map', () => {
     await page.mouse.up();
 
     await expect(page.getByTestId('stock-drawing-form')).toBeVisible();
+    await expect(page.getByTestId('field-width')).toHaveValue(/\d/);
+    await expect(page.getByTestId('field-depth')).toHaveValue(/\d/);
     const traced = {
       width: comma(await page.getByTestId('field-width').inputValue()),
       depth: comma(await page.getByTestId('field-depth').inputValue()),
@@ -657,6 +664,8 @@ test.describe('the drawn stock map', () => {
     const offered = ((await doorTool.textContent()) ?? '').match(/([\d.,]+)\s*×\s*([\d.,]+)/);
     if (offered === null) throw new Error('the door tool does not say what size it poses');
     await doorTool.click();
+    await expect(page.getByTestId('field-width')).toHaveValue(/\d/);
+    await expect(page.getByTestId('field-depth')).toHaveValue(/\d/);
     expect(
       [
         comma(await page.getByTestId('field-width').inputValue()),
@@ -862,6 +871,7 @@ test.describe('the drawn stock map', () => {
       .getByTestId('stock-volume-turn-right')
       .or(page.getByTestId('stock-volume-missing'));
     await expect(drawnOrSaid).toBeVisible();
+    // settled-read: one of the two is on screen, and the one drawn is not taken away
     if (await page.getByTestId('stock-volume-turn-right').isVisible()) {
       await page.getByTestId('stock-volume-turn-right').click();
       await page.getByTestId('stock-volume-top').click();

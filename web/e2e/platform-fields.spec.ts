@@ -11,7 +11,7 @@ test('a count typed out of its bounds or emptied is said on its own field', asyn
   await page.goto('/platform');
 
   const rows = page.getByTestId('platform-import-rows');
-  await expect(rows).toBeVisible();
+  await expect(rows).toHaveValue(/\d/);
   const held = await rows.inputValue();
 
   await rows.fill('');

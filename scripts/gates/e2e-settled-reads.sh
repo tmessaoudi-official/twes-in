@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A browser test reads what the page shows only once it has settled: `evaluateAll`, `allTextContents` and
-# `allInnerTexts` wait for nothing, and `textContent()` and `innerText()` wait for the element, not for its content, so
-# a read straight after a reload or a click returns `[]` or the text before the answer came, and the case passes or
-# fails by the machine's load. Before such a read, in the same test, the same locator is asserted with a waiting
+# A browser test reads what the page shows only once it has settled: `evaluateAll`, `allTextContents`,
+# `allInnerTexts`, `count()` and `isVisible()` wait for nothing, and `textContent()`, `innerText()`, `getAttribute()`,
+# `inputValue()` and `isChecked()` wait for the element, not for what it says, so a read straight after a reload or a
+# click returns `[]`, the text before the answer came or a setting's default, and the case passes or fails by the
+# machine's load. Before such a read, in the same test, the same locator is asserted with a waiting
 # assertion: `expect(<locator>).toHave…` (a count, a text, a value), `.toContainText`, `.not.toBeEmpty`, or an
-# `expect.poll` over it. `toBeVisible` does not count: a visible title can still be empty. A read whose settling the
+# `expect.poll` over it. `toBeVisible` does not count: a visible title can still be empty; but whether one of two is
+# there, `isVisible()` or `count()`, is settled by `expect(<locator>.or(<the other>)…).toBeVisible()`. A read whose settling the
 # gate cannot see (a helper called later, a list read whole on purpose) says why on its line or the one above:
 # `// settled-read: <why>`.
 # Usage: e2e-settled-reads.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # The reads the specs make today, less a few: losing a whole spec file's worth reds.
-floor=41
+floor=84
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
@@ -26,7 +28,10 @@ python3 - "$root" "$floor" <<'PY'
 import pathlib, re, sys
 
 root, floor = pathlib.Path(sys.argv[1]), int(sys.argv[2])
-read = re.compile(r'\.(evaluateAll|textContent|innerText|allTextContents|allInnerTexts)\(')
+read = re.compile(r'\.(evaluateAll|textContent|innerText|allTextContents|allInnerTexts'
+                  r'|getAttribute|inputValue|isChecked|isVisible|isHidden|isEnabled|isDisabled|isEditable|count)\(')
+# The names a page's own elements answer to as well: only an awaited one is Playwright's.
+shared = {'getAttribute', 'isChecked', 'isVisible', 'isHidden', 'isEnabled', 'isDisabled', 'isEditable', 'count', 'inputValue'}
 boundary = re.compile(r'^[ \t]*(?:(?:test|it)(?:\.(?:only|skip|fixme|fail|slow))?\(|(?:export\s+)?(?:async\s+)?function\b)', re.M)
 said = re.compile(r'//\s*settled-read:\s*\S')
 stops = set('=,;{}!&|?:+')
@@ -63,12 +68,14 @@ def receiver(text, end):
     return re.sub(r'\s+', '', text[i + 1:end]), i + 1
 
 
-def settled(before, recv):
+def settled(before, recv, verb):
     flat = re.sub(r'\s+', '', before)
     r = re.escape(recv)
     asserted = re.compile(r'expect\(' + r + r'(?:,(?:[^()]|\([^()]*\))*)?\)(?:\.not)?\.(?:toHave\w*|toContainText|toBeEmpty)\(')
     polled = re.compile(r'expect\.poll\((?:(?!expect[.(]).){0,600}?' + r)
-    return bool(asserted.search(flat) or polled.search(flat))
+    # Drawn or folded away: once one of the two is there, whether it is this one is a question about now.
+    either = verb in ('isVisible', 'isHidden', 'count') and re.search(r'expect\(' + r + r'\.or\((?:(?!expect[.(]).)*?\)\.toBeVisible\(', flat)
+    return bool(asserted.search(flat) or polled.search(flat) or either)
 
 
 problems, found = [], 0
@@ -78,15 +85,17 @@ for spec in sorted((root / 'web/e2e').rglob('*.ts')):
     name = spec.relative_to(root).as_posix()
     starts = [m.start() for m in boundary.finditer(text)]
     for m in read.finditer(text):
+        recv, recv_start = receiver(text, m.start())
+        if m.group(1) in shared and not re.search(r'\bawait\s*$', text[:recv_start]):
+            continue
         found += 1
         n = text.count('\n', 0, m.start()) + 1
-        recv, recv_start = receiver(text, m.start())
         # A reason on the read's line, on any line of its chain, or on the line above where the chain starts.
         first = text.count('\n', 0, recv_start) + 1
         if any(said.search(lines[k - 1]) for k in range(max(first - 1, 1), n + 1)):
             continue
         begin = max([s for s in starts if s < m.start()], default=0)
-        if not recv or not settled(text[begin:m.start()], recv):
+        if not recv or not settled(text[begin:m.start()], recv, m.group(1)):
             problems.append(f'{name}:{n}: {recv or "?"}.{m.group(1)}()')
 
 if problems:

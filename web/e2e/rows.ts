@@ -49,10 +49,12 @@ export function rowMenuItem(page: Page, action: string): Locator {
 /** Runs a row's action, a button when the list shows it as one, else from the row's « ⋮ »: which it is depends on room. */
 export async function runRowAction(page: Page, row: Locator, action: string): Promise<void> {
   const button = row.locator(`[data-testid^="row-action-${action}-"]`);
+  const more = row.locator('[data-testid^="row-more-"]');
+  await expect(button.or(more).first()).toBeVisible();
   if ((await button.count()) > 0) {
     await button.click();
     return;
   }
-  await row.locator('[data-testid^="row-more-"]').click();
+  await more.click();
   await page.locator(`[data-testid^="row-menu-${action}-"]`).click();
 }

@@ -86,7 +86,10 @@ test.describe('at 125 % text', () => {
     await page.goto('/customers');
     const handle = page.locator('[data-testid^="list-resize-"]').first();
     await expect(handle).toBeVisible();
+    await expect(page.locator('tr.mat-mdc-row').first()).toBeVisible();
+    // settled-read: the rows are drawn, so what they hold has set the width; a column's name never changes
     const before = Number(await handle.getAttribute('aria-valuenow'));
+    // settled-read: as above
     const id = ((await handle.getAttribute('data-testid')) ?? '').replace('list-resize-', '');
     const saved = page.waitForResponse(
       (response) =>
