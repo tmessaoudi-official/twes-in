@@ -118,6 +118,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                 }
             }
             $this->merges->handle($company->getId(), $removal->getId(), $removal->recordIds());
+            $parting = $merge ? $this->merges->parting($company->getId(), $removal->getId()) : [];
             // The rows first: a refused restore leaves the removal as it was, in memory too. What a merge moved goes back
             // once the records it names stand again.
             $left = $this->store->restore($company->getId(), $removal->getId());
@@ -125,6 +126,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                 foreach ($this->store->moveBack($company->getId(), $removal->getId(), $naming) as $changed) {
                     $this->saying->said(new Effect(self::MERGE_VALUES_KEPT, $removal->getId(), $changed));
                 }
+                $this->merges->standApart($company->getId(), $parting);
                 $merged = $removal->recordIds();
                 if (null !== $kept && [] !== $merged) {
                     foreach ($this->effects as $effects) {

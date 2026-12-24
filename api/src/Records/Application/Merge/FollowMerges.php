@@ -56,6 +56,32 @@ final readonly class FollowMerges
         }
     }
 
+    /**
+     * Before a merge is undone, the rows other merges dropped as twins of those it takes back; `standApart` puts them
+     * back once it has, or the records those merges kept would lose what the rows said.
+     *
+     * @return list<PartedTwin>
+     */
+    public function parting(Uuid $companyId, Uuid $undoneId): array
+    {
+        $parting = [];
+        foreach ($this->catalogue->references() as $reference) {
+            if ([] !== $reference->twinColumns && $this->moves($reference)) {
+                $parting = [...$parting, ...$this->copies->parting($companyId, $undoneId, $reference)];
+            }
+        }
+
+        return $parting;
+    }
+
+    /** @param list<PartedTwin> $parting */
+    public function standApart(Uuid $companyId, array $parting): void
+    {
+        foreach ($parting as $parted) {
+            $this->copies->standApart($companyId, $parted);
+        }
+    }
+
     /** One merge after the other, so that each one's undo finds what it moved: how many followed the first. */
     private function followed(Uuid $companyId, Uuid $takenBy, RecordReference $reference, Uuid $id): int
     {

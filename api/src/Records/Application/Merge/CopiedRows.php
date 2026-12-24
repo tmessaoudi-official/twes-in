@@ -34,9 +34,24 @@ interface CopiedRows
 
     /**
      * Points the copies naming the record at the one it was merged into, as the merge did the rows that stood: a twin is
-     * dropped, each row and its document another version, and all of it noted under the merge while it can be undone.
+     * dropped, each row and its document another version, and all of it noted under the merge while it can be undone. A
+     * row that the merge being undone (`$takenBy`) takes back is read as it will then stand.
      *
      * @return int how many records moved, a document counted once whatever its lines
      */
     public function follow(Uuid $companyId, Uuid $takenBy, RecordReference $reference, Uuid $id, FollowedMerge $merge): int;
+
+    /**
+     * The rows other merges, still to be undone, dropped through the reference as twins of rows this one's undo is about
+     * to take back: a product's vendor dropped beside the one the product kept had, once that one is another vendor again.
+     *
+     * @return list<PartedTwin>
+     */
+    public function parting(Uuid $companyId, Uuid $undoneId, RecordReference $reference): array;
+
+    /**
+     * Once its twin has gone back, the row stands for the record its merge kept, as if the merge had moved it; where
+     * another twin stands there still, it stays dropped.
+     */
+    public function standApart(Uuid $companyId, PartedTwin $parted): void;
 }

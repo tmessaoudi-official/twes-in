@@ -14,6 +14,7 @@ use App\Records\Application\Merge\CopiedRows;
 use App\Records\Application\Merge\FollowedMerge;
 use App\Records\Application\Merge\MergeChanges;
 use App\Records\Application\Merge\MergeConflict;
+use App\Records\Application\Merge\PartedTwin;
 use App\Records\Application\MergedAway;
 use App\Records\Application\RecordLink;
 use App\Records\Application\RecordMerge;
@@ -624,8 +625,10 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
             $parameters = [...$parameters, 'from' => $this->value($reference, $companyId, $id), 'kept' => $kept];
             $moving .= ' AND r.snapshot->>:column = :from';
             if ([] !== $reference->twinColumns) {
-                $twins = static fn (string $other): string => implode(' AND ', array_map(static fn (string $twin): string => \sprintf("%s->'%s' IS NOT DISTINCT FROM r.snapshot->'%s'", $other, $twin, $twin), $reference->twinColumns));
-                $gone = \sprintf('DELETE FROM %1$s r WHERE %2$s AND (EXISTS (SELECT 1 FROM %1$s o WHERE o.company_id = r.company_id AND o.%3$s = :by AND o.table_name = :table AND o.%4$s AND o.snapshot->>:column = :kept AND %5$s) OR EXISTS (SELECT 1 FROM %6$s k WHERE k.company_id = :company AND k.%7$s::text = :kept AND %8$s))', $copies, $moving, self::TAKEN_BY[$copies], $ofARow, $twins('o.snapshot'), $this->name($reference->table), $column, $twins('to_jsonb(k)'));
+                $twins = static fn (string $other): string => self::twins($reference, $other);
+                // A row the undo under way takes back stands beside what is put back as it will then be, not as it is.
+                $standing = "(to_jsonb(k) || COALESCE((SELECT jsonb_object_agg(m.column_name, to_jsonb(m.from_value)) FROM record_merge_move m WHERE m.removal_id = :by AND m.company_id = k.company_id AND m.table_name = :table AND m.row_id = k.id AND to_jsonb(k)->>m.column_name = m.to_value), '{}'::jsonb))";
+                $gone = \sprintf('DELETE FROM %1$s r WHERE %2$s AND (EXISTS (SELECT 1 FROM %1$s o WHERE o.company_id = r.company_id AND o.%3$s = :by AND o.table_name = :table AND o.%4$s AND o.snapshot->>:column = :kept AND %5$s) OR EXISTS (SELECT 1 FROM %6$s k WHERE k.company_id = :company AND k.%7$s::text = :kept AND %8$s))', $copies, $moving, self::TAKEN_BY[$copies], $ofARow, $twins('o.snapshot'), $this->name($reference->table), $column, $twins($standing));
                 $this->connection->executeStatement(
                     null === $merge->mergeId ? $gone : \sprintf('WITH gone AS (%s RETURNING r.snapshot) INSERT INTO record_removal_row (id, removal_id, company_id, table_name, step, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, %d, snapshot FROM gone', $gone, self::OWNED_STEP),
                     null === $merge->mergeId ? $parameters : [...$parameters, 'merge' => $merge->mergeId->toRfc4122()],
@@ -648,6 +651,48 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         }
 
         return $moved;
+    }
+
+    public function parting(Uuid $companyId, Uuid $undoneId, RecordReference $reference): array
+    {
+        if (RecordLink::CompanyPath === $reference->link) {
+            // Its rows are one record's settings, whose twin columns name no record a merge moves.
+            return [];
+        }
+        // The other merge is held, so that its own undo running meanwhile is waited for.
+        $rows = $this->connection->fetchAllAssociative(
+            \sprintf('SELECT r.id::text AS copy, o.id::text AS merge, o.kept_id::text AS kept FROM record_removal_row r JOIN record_removal o ON o.id = r.removal_id AND o.company_id = r.company_id WHERE r.company_id = :company AND r.removal_id <> :undone AND r.table_name = :table AND r.step = %1$d AND r.cleared_column IS NULL AND o.subject = :subject AND o.kind = :merge AND o.state = :pending AND EXISTS (SELECT 1 FROM record_merge_move m JOIN %2$s k ON k.id = m.row_id AND k.company_id = m.company_id WHERE m.removal_id = :undone AND m.company_id = :company AND m.table_name = :table AND m.column_name = ANY(CAST(:twins AS text[])) AND to_jsonb(k)->>m.column_name = m.to_value AND k.%3$s = o.kept_id AND %4$s) ORDER BY r.id FOR SHARE OF o', self::OWNED_STEP, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)')),
+            ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'table' => $reference->table, 'subject' => (string) $reference->subject, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value, 'twins' => self::texts($reference->twinColumns)],
+        );
+
+        return array_map(static fn (array $row): PartedTwin => new PartedTwin($reference, Uuid::fromString(self::text($row['copy'])), Uuid::fromString(self::text($row['merge'])), Uuid::fromString(self::text($row['kept']))), $rows);
+    }
+
+    public function standApart(Uuid $companyId, PartedTwin $parted): void
+    {
+        $reference = $parted->reference;
+        $parameters = ['company' => $companyId->toRfc4122(), 'copy' => $parted->copyId->toRfc4122(), 'column' => $reference->column, 'kept' => $parted->keptId->toRfc4122()];
+        $snapshot = 'jsonb_set(r.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(:kept AS text)))';
+        $row = $this->connection->fetchAssociative(
+            \sprintf('SELECT r.snapshot->>:column AS from_value, (%1$s)::text AS stands FROM record_removal_row r WHERE r.id = :copy AND r.company_id = :company AND NOT EXISTS (SELECT 1 FROM %2$s k WHERE k.company_id = :company AND k.%3$s = CAST(:kept AS uuid) AND %4$s)', $this->isVersioned($reference->table) ? self::copyAsAnotherVersion($snapshot) : $snapshot, $this->name($reference->table), $this->name($reference->column), self::twins($reference, 'to_jsonb(k)')),
+            $parameters,
+        );
+        if (false === $row) {
+            return;
+        }
+        $stands = self::text($row['stands']);
+        $this->write($reference->table, $stands);
+        $this->connection->executeStatement(
+            "INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, :column, CAST(CAST(:stands AS jsonb)->>'id' AS uuid), :from, :kept, CAST(:stands AS jsonb)",
+            ['merge' => $parted->mergeId->toRfc4122(), 'company' => $companyId->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column, 'stands' => $stands, 'from' => $row['from_value'], 'kept' => $parted->keptId->toRfc4122()],
+        );
+        $this->connection->executeStatement('DELETE FROM record_removal_row WHERE id = :copy AND company_id = :company', ['copy' => $parted->copyId->toRfc4122(), 'company' => $companyId->toRfc4122()]);
+    }
+
+    /** Whether a row, given as jsonb, says of its other record what the copy `r` does. */
+    private static function twins(RecordReference $reference, string $row): string
+    {
+        return implode(' AND ', array_map(static fn (string $twin): string => \sprintf("%1\$s->'%2\$s' IS NOT DISTINCT FROM r.snapshot->'%2\$s'", $row, $twin), $reference->twinColumns));
     }
 
     /**

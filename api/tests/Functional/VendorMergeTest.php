@@ -353,6 +353,71 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame($before, $this->state());
     }
 
+    /**
+     * Two vendors merged, and two products both supplied: whichever merge came first and whichever is undone first, the
+     * products are bought as if the other alone had been made, then as before either.
+     */
+    #[DataProvider('crossingMerges')]
+    public function testAVendorsAndAProductsMergeCrossingAreEachUndoneAlone(bool $vendorFirst, bool $undoneVendorFirst): void
+    {
+        $this->signedIn();
+        [$vendorKept, $vendorGone] = [$this->vendorId('F-002'), $this->vendorId('F-001')];
+        [$productKept, $productGone] = [$this->products['BOU-8'], $this->products['VIS-6']];
+        $this->supplies('VIS-6', $vendorGone);
+        $this->supplies('VIS-6', $vendorKept);
+        $this->supplies('BOU-8', $vendorGone);
+        $before = $this->state();
+        $merges = [];
+        foreach ($vendorFirst ? ['vendor', 'product'] : ['product', 'vendor'] as $subject) {
+            $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => 'vendor' === $subject ? $vendorKept : $productKept, 'ids' => ['vendor' === $subject ? $vendorGone : $productGone]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $merges[$subject] = $this->stringAt($this->json(), 'id');
+        }
+        self::assertSame([[$productKept, $vendorKept]], $this->supplied());
+        [$first, $second] = $undoneVendorFirst ? ['vendor', 'product'] : ['product', 'vendor'];
+
+        $this->postJson($this->path("record-removals/{$merges[$first]}/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertEqualsCanonicalizing(
+            $undoneVendorFirst ? [[$productKept, $vendorGone], [$productKept, $vendorKept]] : [[$productGone, $vendorKept], [$productKept, $vendorKept]],
+            $this->supplied(),
+        );
+
+        $this->postJson($this->path("record-removals/{$merges[$second]}/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame($before, $this->state());
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function crossingMerges(): iterable
+    {
+        yield 'the vendors first, undone first' => [true, true];
+        yield 'the vendors first, undone last' => [true, false];
+        yield 'the products first, undone first' => [false, false];
+        yield 'the products first, undone last' => [false, true];
+    }
+
+    /** A vendor a person took off the product kept since the merges is not put back on it by the undo of either. */
+    public function testAVendorTakenOffTheProductKeptSinceStaysOff(): void
+    {
+        $this->signedIn();
+        [$vendorKept, $vendorGone] = [$this->vendorId('F-002'), $this->vendorId('F-001')];
+        $this->supplies('VIS-6', $vendorKept);
+        $this->supplies('BOU-8', $vendorGone);
+        $this->supplies('BOU-8', $this->vendorId('F-003'));
+        $vendors = $this->stringAt($this->merged($vendorKept, [$vendorGone]), 'id');
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $this->products['BOU-8'], 'ids' => [$this->products['VIS-6']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->em()->getConnection()->delete('product_vendor', ['product_id' => $this->products['BOU-8'], 'vendor_id' => $vendorKept]);
+
+        $this->postJson($this->path("record-removals/$vendors/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame([[$this->products['BOU-8'], $this->vendorId('F-003')]], $this->supplied());
+    }
+
     /** @return iterable<string, array{string}> */
     public static function movedAndDeletable(): iterable
     {
