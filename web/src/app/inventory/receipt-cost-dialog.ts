@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { FormAnswer } from '../shared/feedback/request-state';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -18,6 +19,8 @@ export interface ReceiptCostDialogData {
   group: DescriptorFormGroup;
   /** The receipt, as the movements list names it: the cost is final once entered, so the question says which it is. */
   receipt: StockMovementListRow;
+  /** What the company leaves to the receipt could not be read, so a choice may be missing from the form. */
+  choiceUnread: boolean;
   /** Enters the cost; the dialog stays open on a refusal and says it under its field. */
   enter: (values: FormValues) => Promise<FormAnswer<unknown>>;
 }
@@ -33,6 +36,7 @@ export interface ReceiptCostDialogData {
     MatDialogModule,
     TranslatePipe,
     DescriptorForm,
+    ReadFailed,
     AmountPipe,
     DayPipe,
     MomentPipe,
@@ -80,6 +84,16 @@ export interface ReceiptCostDialogData {
         testId="receipt-cost-form"
         (submitted)="enter()"
       />
+      @if (data.choiceUnread) {
+        <app-read-failed
+          class="text-sm"
+          testId="receipt-cost-unread"
+          retryTestId="receipt-cost-retry"
+          (retry)="ref.close('again')"
+        >
+          {{ 'cost_choice.unread' | translate }}
+        </app-read-failed>
+      }
       @if (step.unplaced(); as said) {
         <p role="alert" class="text-sm text-error" data-testid="receipt-cost-refused">
           {{ said.key | translate: said.params }}
@@ -103,7 +117,7 @@ export interface ReceiptCostDialogData {
   `,
 })
 export class ReceiptCostDialog {
-  protected readonly ref = inject<MatDialogRef<ReceiptCostDialog, boolean>>(MatDialogRef);
+  protected readonly ref = inject<MatDialogRef<ReceiptCostDialog, boolean | 'again'>>(MatDialogRef);
   protected readonly data = inject<ReceiptCostDialogData>(MAT_DIALOG_DATA);
   protected readonly receipt = this.data.receipt;
   protected readonly step = new FormStep(inject(TranslateService), inject(RefusalFigures));

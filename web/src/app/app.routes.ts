@@ -508,7 +508,11 @@ export const routes: Routes = [
       {
         path: 'stock/movements',
         title: 'nav.stock_movements',
-        canActivate: [moduleGuard(INVENTORY_MODULE), permissionGuard(INVENTORY_NAV, '/stock')],
+        canActivate: [
+          moduleGuard(INVENTORY_MODULE),
+          permissionGuard(INVENTORY_NAV, '/stock'),
+          textsOpened(STOCK_COUNT_TEXTS),
+        ],
         loadComponent: () =>
           import('./inventory/stock-movements-page').then((m) => m.StockMovementsPage),
       },

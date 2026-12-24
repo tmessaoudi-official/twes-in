@@ -101,13 +101,14 @@ export function isStockOperation(value: unknown): value is StockOperation {
 }
 
 /**
- * The address of Stock's form for a movement, already naming its product and, where given, its place: what a product's
- * page, a row of stock or a place's contents link to, so the action is offered wherever its subject appears.
+ * The address of Stock's form for a movement, already naming its product and, where given, its place and its lot: what a
+ * product's page, a row of stock or a place's contents link to, so the action is offered wherever its subject appears.
  */
 export function movementAddress(
   operation: StockOperation,
   productId: string,
   locationId: string | null = null,
+  lotCode: string | null = null,
 ): { path: string[]; query: Record<string, string> } {
   return {
     path: ['/stock'],
@@ -115,6 +116,7 @@ export function movementAddress(
       operation,
       product: productId,
       ...(locationId === null ? {} : { location: locationId }),
+      ...(lotCode === null || lotCode === '' ? {} : { lot: lotCode }),
     },
   };
 }

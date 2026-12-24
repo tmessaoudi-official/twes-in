@@ -234,30 +234,37 @@ export class StockMovementsPage {
 
   /**
    * Asks a cost reader for a receipt's cost, with the choice the company leaves to a receipt when it leaves one, and
-   * enters it. The movements are read again, so the row stops saying its cost is to complete.
+   * enters it. The movements are read again, so the row stops saying its cost is to complete. That choice unread is
+   * said in the dialog, which asks for it again and keeps what was typed (`typed`): the cost is final once entered.
    */
-  private async enterCost(receipt: StockMovementListRow): Promise<void> {
+  private async enterCost(
+    receipt: StockMovementListRow,
+    typed: FormValues = receiptCostValues(),
+  ): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.preparingCost) return;
     // The read marks nothing busy, being a hint elsewhere: a second press meanwhile would ask the cost twice.
     this.preparingCost = true;
-    const mode =
-      (await this.facade.receiptCost(companyId, receipt.productId, '1', '0'))?.mode ?? null;
+    const cost = await this.facade.receiptCost(companyId, receipt.productId, '1', '0');
     this.preparingCost = false;
-    const descriptor = receiptCostForm(mode);
-    const group = buildFormGroup(descriptor, receiptCostValues());
+    const descriptor = receiptCostForm(cost?.mode ?? null);
+    const group = buildFormGroup(descriptor, typed);
     const enter = (values: FormValues): Promise<FormAnswer<unknown>> => {
       const { unitCost, applyCost } = receiptCostInput(values);
       return this.facade.enterReceiptCost(companyId, receipt.id, unitCost, applyCost);
     };
     const entered = await firstValueFrom(
       this.dialog
-        .open<ReceiptCostDialog, ReceiptCostDialogData, boolean>(ReceiptCostDialog, {
-          data: { descriptor, group, receipt, enter },
+        .open<ReceiptCostDialog, ReceiptCostDialogData, boolean | 'again'>(ReceiptCostDialog, {
+          data: { descriptor, group, receipt, choiceUnread: cost === null, enter },
           autoFocus: 'first-tabbable',
         })
         .afterClosed(),
     );
+    if (entered === 'again') {
+      await this.enterCost(receipt, { ...receiptCostValues(), ...group.getRawValue() });
+      return;
+    }
     this.forgetCostOf();
     if (entered === true) this.feedback.effect('inventory.receipt_cost.entered', {}, 'definitif');
   }

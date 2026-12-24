@@ -427,6 +427,37 @@ describe('StockPage', () => {
     );
   });
 
+  it('moves and writes off the lot of the row it is asked from', async () => {
+    levelsSignal.set([
+      { ...shortage, id: 'p3:l1', productId: 'p3', productReference: 'ART-3', lotCode: 'L-0925' },
+    ]);
+    await settle();
+    q('row-more-p3:l1')!.click();
+    await settle();
+    const entry = (testId: string): string | null | undefined =>
+      document.body
+        .querySelector(`.cdk-overlay-container [data-testid="${testId}"]`)
+        ?.getAttribute('href');
+    expect(entry('row-menu-move_here-p3:l1')).toBe(
+      '/stock?operation=move&product=p3&location=l1&lot=L-0925',
+    );
+    expect(entry('row-menu-loss_here-p3:l1')).toBe(
+      '/stock?operation=loss&product=p3&location=l1&lot=L-0925',
+    );
+  });
+
+  it('opens the movement on the lot the address names, as a start rather than as typed', async () => {
+    await addressed('operation=loss&product=p3&location=l1&lot=L-0925');
+    await vi.waitFor(() => expect(form().get('productId')!.value).toBe('p3'));
+    await settle();
+    expect((q('field-lotCode') as HTMLInputElement).value).toBe('L-0925');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+
+    // The same product and place for another lot is another movement asked.
+    await addressed('operation=loss&product=p3&location=l1&lot=L-1025');
+    await vi.waitFor(() => expect((q('field-lotCode') as HTMLInputElement).value).toBe('L-1025'));
+  });
+
   it('keeps the product’s home from replacing the place the address names', async () => {
     await addressed('operation=receive&product=p1&location=l1');
     await vi.waitFor(() => expect(form().get('productId')!.value).toBe('p1'));
@@ -576,6 +607,25 @@ describe('StockPage', () => {
   });
 
   // Audit 2026-10-06, H-b3: an opening count is taken place by place, each row what was found there.
+  it('says what a count changes of the product chosen, never of the one chosen before it', async () => {
+    facade.countContexts.mockResolvedValueOnce([
+      {
+        productId: 'p1',
+        places: [{ locationId: 'l2', lotCode: null, quantity: '10.000' }],
+        homeLocationIds: ['l2'],
+      },
+    ]);
+    await addressed('operation=count&product=p1&location=l2');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(q('stock-count-effect')).not.toBeNull();
+    });
+    // The second product's own is still being read.
+    facade.countContexts.mockReturnValue(new Promise(() => undefined));
+    await pick('field-productId', 'ART-2 · Écran');
+    expect(q('stock-count-effect')).toBeNull();
+  });
+
   describe('a count over several places', () => {
     async function openCount(): Promise<void> {
       q('stock-count')!.click();
@@ -710,6 +760,51 @@ describe('StockPage', () => {
         'c1',
         expect.objectContaining({ unitCost: '1400', applyCost: 'average' }),
       );
+    });
+
+    it('shows the figures of the product the form names, never those of one taken off it since', async () => {
+      const answers: ((cost: typeof view | null) => void)[] = [];
+      facade.receiptCost.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+      q('stock-receive')!.click();
+      await settle();
+      await pick('field-productId', 'ART-1 · Portable');
+      await later();
+      answers.at(-1)!(view);
+      await settle();
+      await settle();
+      expect(q('receipt-cost')).not.toBeNull();
+
+      // Another product chosen: the first one's figures leave at once, not once the second's are read.
+      await pick('field-productId', 'ART-2 · Écran');
+      expect(q('receipt-cost')).toBeNull();
+      await later();
+
+      // Cleared before its own are read: they are nobody's any more.
+      form().get('productId')!.setValue('');
+      await later();
+      answers.at(-1)!(view);
+      await settle();
+      await settle();
+      expect(q('receipt-cost')).toBeNull();
+      expect(q('field-applyCost')).toBeNull();
+    });
+
+    it('says the choice of the cost could not be read, rather than nothing to choose, and reads it again', async () => {
+      facade.receiptCost.mockResolvedValue(null);
+      q('stock-receive')!.click();
+      await settle();
+      expect(q('receipt-cost-unread')).toBeNull();
+      await pick('field-productId', 'ART-1 · Portable');
+      await later();
+      await settle();
+      expect(q('receipt-cost-unread')?.textContent).toContain('cost_choice.unread');
+
+      facade.receiptCost.mockResolvedValue(view);
+      q('receipt-cost-retry')!.click();
+      await settle();
+      await settle();
+      expect(q('receipt-cost-unread')).toBeNull();
+      expect(q('field-applyCost')).not.toBeNull();
     });
 
     it('asks no choice where the company has decided, and nothing without the cost permission', async () => {

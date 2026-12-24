@@ -147,6 +147,16 @@
                   </dd>
                 </dl>
               }
+              @if (costUnread()) {
+                <app-read-failed
+                  class="mb-4 text-sm"
+                  testId="receipt-cost-unread"
+                  retryTestId="receipt-cost-retry"
+                  (retry)="readCostAgain()"
+                >
+                  {{ 'cost_choice.unread' | translate }}
+                </app-read-failed>
+              }
               <div class="flex flex-wrap justify-end gap-2">
                 <button
                   mat-button

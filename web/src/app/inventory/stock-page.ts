@@ -35,6 +35,7 @@ import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { InventoryFacade } from './inventory-facade';
@@ -94,6 +95,7 @@ import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
     ListExport,
     DescriptorForm,
     StatusBadge,
+    ReadFailed,
     ReceiptPlacement,
     CountEffectNote,
   ],
@@ -148,7 +150,7 @@ export class StockPage implements OnInit {
         icon,
         link: () => movementAddress(operation, '').path,
         linkQuery: (row: StockListRow) =>
-          movementAddress(operation, row.productId, row.locationId).query,
+          movementAddress(operation, row.productId, row.locationId, row.lotCode).query,
         // Occasional beside the row's own movements and a lot's release, so they wait in its « ⋮ ».
         rare: true,
         shown: () => this.mayWrite() && this.operation() === null,
@@ -209,9 +211,9 @@ export class StockPage implements OnInit {
   protected readonly operation = signal<StockOperation | null>(null);
   /**
    * The movement the address asks for, from wherever its product or place is shown (a product's page, a row of this
-   * list): `?operation=count&product=<id>&location=<id>` opens that form already naming them, which a person still
-   * changes before saving. `product` and `location` are also the list's own picks, so the list beside the form shows
-   * that product's stock there. Nothing is recorded by opening it.
+   * list): `?operation=count&product=<id>&location=<id>` opens that form already naming them, and the lot of a tracked
+   * product with `&lot=<code>`, which a person still changes before saving. `product` and `location` are also the list's
+   * own picks, so the list beside the form shows that product's stock there. Nothing is recorded by opening it.
    */
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -221,9 +223,10 @@ export class StockPage implements OnInit {
         operation: params.get('operation'),
         product: params.get('product'),
         location: params.get('location'),
+        lot: params.get('lot'),
       })),
     ),
-    { initialValue: { operation: null, product: null, location: null } },
+    { initialValue: { operation: null, product: null, location: null, lot: null } },
   );
   /** The address last opened, so a reload of the locations or a live change never opens it again over what is typed. */
   private askedOpened: string | null = null;
@@ -282,15 +285,23 @@ export class StockPage implements OnInit {
    * What a receipt of the chosen product would do to its cost, asked while the receipt is being typed: the figures a
    * person decides on, and whether the company leaves the deciding to them. Nothing without the cost permission.
    */
-  private readonly costView = signal<ReceiptCostView | null>(null);
-  /** What was asked for an earlier form is never shown on another: a receipt, and a person who may read costs. */
-  protected readonly receiptCost = computed(() =>
+  private readonly costView = signal<{ of: string; cost: ReceiptCostView | null } | null>(null);
+  private readonly costAsked = computed(() =>
     this.operation() === 'receive' && this.auth.hasPermission('product.cost.read')
       ? this.costView()
       : null,
   );
+  /** What was asked for an earlier form, or of another product, is never shown on this one. */
+  protected readonly receiptCost = computed(() =>
+    this.costAsked()?.of === this.product()?.id ? (this.costAsked()?.cost ?? null) : null,
+  );
+  /** It could not be read: the choice the company may leave to the receipt is missing, which the form says. */
+  protected readonly costUnread = computed(() => {
+    const asked = this.costAsked();
+    return asked !== null && asked.cost === null && asked.of === this.product()?.id;
+  });
   /** Only the mode shapes the form, so only a change of it rebuilds the form over what was typed. */
-  private readonly costMode = computed(() => this.receiptCost()?.mode ?? null);
+  private readonly costMode = computed(() => this.costAsked()?.cost?.mode ?? null);
   private costRequest = 0;
 
   /**
@@ -385,17 +396,17 @@ export class StockPage implements OnInit {
     this.scans.handle((scan) => this.scanned(scan));
     // The address opens a movement once the places are read, which its form offers.
     effect(() => {
-      const { operation: asked, product: productId, location: locationId } = this.asked();
+      const { operation: asked, product: productId, location: locationId, lot } = this.asked();
       const companyId = this.company()?.id;
       const ready = this.facade.locations().length > 0;
       if (!isStockOperation(asked)) {
         this.askedOpened = null;
         return;
       }
-      const key = `${asked}|${productId ?? ''}|${locationId ?? ''}`;
+      const key = `${asked}|${productId ?? ''}|${locationId ?? ''}|${lot ?? ''}`;
       if (!companyId || !ready || !this.mayWrite() || key === this.askedOpened) return;
       this.askedOpened = key;
-      untracked(() => void this.openAsked(companyId, asked, productId, locationId));
+      untracked(() => void this.openAsked(companyId, asked, productId, locationId, lot));
     });
     // The picker shows what the form names: the form carries the id, and only this page knows how that id reads.
     effect((onCleanup) => {
@@ -466,7 +477,12 @@ export class StockPage implements OnInit {
   /** Where the open count is taken and of which lot, as the form holds them. */
   private readonly countAt = signal({ locationId: '', lotCode: '' });
   /** What the API says of the product being counted; null while none is chosen or it cannot be read. */
-  private readonly countContext = signal<CountContext | null>(null);
+  private readonly contextRead = signal<CountContext | null>(null);
+  /** Said of the product the form names, never of the one chosen before it while its own is read. */
+  private readonly countContext = computed(() => {
+    const context = this.contextRead();
+    return context?.productId === this.product()?.id ? context : null;
+  });
   private countRequest = 0;
   protected readonly placeNames = computed<ReadonlyMap<string, string>>(() =>
     locationLabels(this.facade.locations()),
@@ -506,11 +522,11 @@ export class StockPage implements OnInit {
     const companyId = this.company()?.id;
     const request = ++this.countRequest;
     if (!companyId || productId === null) {
-      this.countContext.set(null);
+      this.contextRead.set(null);
       return;
     }
     const [context] = await this.facade.countContexts(companyId, [productId]);
-    if (request === this.countRequest) this.countContext.set(context ?? null);
+    if (request === this.countRequest) this.contextRead.set(context ?? null);
   }
 
   private async askCost(form: DescriptorFormGroup): Promise<void> {
@@ -518,18 +534,25 @@ export class StockPage implements OnInit {
     const values = form.getRawValue();
     const text = (value: unknown): string => (typeof value === 'string' ? typedText(value) : '');
     const productId = text(values['productId']);
+    // Counted before anything returns: an answer on its way for a product taken off the form since is nobody's.
+    const request = ++this.costRequest;
     if (!companyId || productId === '') {
       this.costView.set(null);
       return;
     }
-    const request = ++this.costRequest;
     const cost = await this.facade.receiptCost(
       companyId,
       productId,
       text(values['quantity']),
       text(values['unitCost']),
     );
-    if (request === this.costRequest) this.costView.set(cost);
+    if (request === this.costRequest) this.costView.set({ of: productId, cost });
+  }
+
+  /** « Réessayer » where the cost could not be read: asked again for what the form now holds. */
+  protected readCostAgain(): void {
+    const form = this.form();
+    if (form !== null) void this.askCost(form);
   }
 
   /**
@@ -777,7 +800,7 @@ export class StockPage implements OnInit {
   }
 
   /**
-   * Opens the movement the address names, on the product and the place it names: the place first and marked as the
+   * Opens the movement the address names, on the product, the place and the lot it names: the place first and marked as the
    * person's, so the product's home proposed after it does not replace it. What it names is the form's starting
    * point, not something typed: leaving it untouched asks nothing.
    */
@@ -786,6 +809,7 @@ export class StockPage implements OnInit {
     operation: StockOperation,
     productId: string | null,
     locationId: string | null,
+    lot: string | null,
   ): Promise<void> {
     if (this.operation() !== operation) this.open(operation);
     const form = this.form();
@@ -803,6 +827,8 @@ export class StockPage implements OnInit {
       if ((this.form() ?? form).get('productId')?.value !== held) return;
       this.known.set(product.id, product);
       (this.form() ?? form).get('productId')?.setValue(product.id);
+      // Read again: a tracked product's lot has its field once the form is.
+      if (lot !== null) this.form()?.get('lotCode')?.setValue(lot);
     }
     this.started.set(this.form()?.getRawValue() ?? null);
   }

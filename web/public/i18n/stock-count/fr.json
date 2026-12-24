@@ -17,5 +17,8 @@
     "place_first": "Choisissez d’abord l’emplacement à compter, ou scannez son étiquette : rien n’a été ajouté.",
     "repeated": "Le même lot ou numéro de série est compté sur deux lignes au même emplacement : gardez-en une seule, avec le total.",
     "not_confirmed": "L’enregistrement de cette ligne n’a pas été confirmé : enregistrez de nouveau le comptage."
+  },
+  "cost_choice": {
+    "unread": "Le réglage du prix de revient n’a pas pu être lu : si votre entreprise laisse à chaque réception le choix de le changer, ce choix manque ici."
   }
 }

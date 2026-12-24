@@ -404,6 +404,31 @@ describe('StockMovementsPage', () => {
     expect(facade.receiptCost).toHaveBeenCalledTimes(2);
   });
 
+  it('says what the company leaves open could not be read, and reads it again keeping the cost typed', async () => {
+    facade.receiptCost.mockResolvedValueOnce(null).mockResolvedValue({ mode: 'suggest' });
+    shown.set([uncosted]);
+    await settle();
+    q('row-action-enter-cost-m2')!.click();
+    await settle();
+    const inDialog = <T extends HTMLElement>(id: string): T | null =>
+      document.body.querySelector<T>(`[data-testid="${id}"]`);
+    expect(inDialog('receipt-cost-unread')?.textContent).toContain('cost_choice.unread');
+    expect(inDialog('field-applyCost')).toBeNull();
+    const cost = inDialog<HTMLInputElement>('field-unitCost')!;
+    cost.value = '12';
+    cost.dispatchEvent(new Event('input'));
+
+    inDialog('receipt-cost-retry')!.click();
+    await settle();
+    await settle();
+    expect(facade.receiptCost).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+    expect(inDialog('receipt-cost-unread')).toBeNull();
+    expect(inDialog('field-applyCost')).not.toBeNull();
+    expect(inDialog<HTMLInputElement>('field-unitCost')!.value).toBe('12');
+    expect(facade.enterReceiptCost).not.toHaveBeenCalled();
+  });
+
   it('keeps the cost asked when the API refuses it, saying why under the cost', async () => {
     facade.enterReceiptCost.mockResolvedValue({
       refused: [{ field: 'unitCost', reason: 'invalid_price', params: {} }],

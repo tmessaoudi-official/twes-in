@@ -17,5 +17,8 @@
     "place_first": "Choose the location to count first, or scan its label: nothing was added.",
     "repeated": "The same lot or serial number is counted on two lines at the same location: keep one of them, with the total.",
     "not_confirmed": "Recording this line was not confirmed: record the count again."
+  },
+  "cost_choice": {
+    "unread": "The cost price setting could not be read: if your company leaves each receipt the choice to change it, that choice is missing here."
   }
 }
