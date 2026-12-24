@@ -3,7 +3,17 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
-import { aPlace, aProduct, forget, receivedAt, stockKept } from './catalogue';
+import {
+  aCustomer,
+  aPlace,
+  aProduct,
+  BILLED_IN_TUNIS,
+  forget,
+  receivedAt,
+  removed,
+  retireCustomer,
+  stockKept,
+} from './catalogue';
 import { rowAction } from './rows';
 import { runDigits, runToken } from './run';
 import { tidiedAfterEach } from './tidy';
@@ -28,83 +38,21 @@ interface Fixture {
 
 /** A piece-counted product whose stock is kept, and a customer to deliver it to, through the API. */
 async function prepare(page: Page, reference: string, customerNumber: string): Promise<Fixture> {
-  return page.evaluate(
-    async ([csrf, productReference, number]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const base = `/api/companies/${me.company.id}`;
-      const send = async (method: string, url: string, body: unknown): Promise<unknown> => {
-        const response = await fetch(url, {
-          method,
-          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-          body: JSON.stringify(body),
-        });
-        if (!response.ok) throw new Error(`${method} ${url} answered ${response.status}`);
-        return response.json();
-      };
-      const options = (await (await fetch(`${base}/product-options`)).json()) as {
-        units: { id: string; code: string }[];
-      };
-      const unit = options.units.find((row) => row.code === 'C62');
-      if (!unit) throw new Error('the company has no C62 unit');
-      const product = (await send('POST', `${base}/products`, {
-        reference: productReference,
-        name: `Carton ${productReference}`,
-        description: null,
-        kind: 'goods',
-        unitId: unit.id,
-        unitPriceNet: '10',
-        costPrice: null,
-        categoryId: null,
-        barcode: null,
-        defaultTaxComponentIds: [],
-        isActive: true,
-        customFields: {},
-      })) as { id: string };
-      await send('PUT', `${base}/settings/article.stock_tracking`, {
-        level: 'product',
-        value: true,
-        productId: product.id,
-      });
-      const customer = (await send('POST', `${base}/customers`, {
-        number,
-        kind: 'individual',
-        customerGroupId: null,
-        taxRegime: 'standard',
-        name: `Client ${number}`,
-        legalName: null,
-        identifiers: {},
-        email: null,
-        phone: null,
-        website: null,
-        billingAddressLine1: 'Rue de Rome',
-        billingAddressLine2: null,
-        billingPostalCode: '1000',
-        billingCity: 'Tunis',
-        billingCountryCode: 'TN',
-        shippingAddressLine1: null,
-        shippingAddressLine2: null,
-        shippingPostalCode: null,
-        shippingCity: null,
-        shippingCountryCode: null,
-        defaultTaxComponentIds: [],
-        defaultDiscountRate: null,
-        notes: null,
-        isActive: true,
-        customFields: {},
-      })) as { id: string };
-      const noteOptions = (await (await fetch(`${base}/delivery-note-options`)).json()) as {
-        establishments: { id: string; code: string; name: string; isDefault: boolean }[];
-      };
-      const establishment = noteOptions.establishments.find((row) => row.isDefault);
-      if (!establishment) throw new Error('the company has no default establishment');
-      return {
-        productId: product.id,
-        customerId: customer.id,
-        establishment: { id: establishment.id, code: establishment.code, name: establishment.name },
-      };
-    },
-    [CSRF, reference, customerNumber] as const,
-  );
+  const productId = await aProduct(page, reference);
+  await stockKept(page, productId, true);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
+  const establishment = await page.evaluate(async () => {
+    const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+    const options = (await (
+      await fetch(`/api/companies/${me.company.id}/delivery-note-options`)
+    ).json()) as {
+      establishments: { id: string; code: string; name: string; isDefault: boolean }[];
+    };
+    const main = options.establishments.find((row) => row.isDefault);
+    if (!main) throw new Error('the company has no default establishment');
+    return { id: main.id, code: main.code, name: main.name };
+  });
+  return { productId, customerId, establishment };
 }
 
 /** A validated delivery note of three pieces of the product, from the default establishment; its id. */
@@ -183,95 +131,20 @@ async function movementsReach(page: Page, productId: string, count: number): Pro
   );
 }
 
-/** Deactivates the run's product and customer, forgets its stock setting, and deletes its empty location. */
-async function retire(
-  page: Page,
-  reference: string,
-  customerNumber: string,
-  locationCode: string,
-): Promise<void> {
-  await page.evaluate(
-    async ([csrf, productReference, number, code]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      // The list is paged: the customer is found by its number, then read whole as the single record it is.
-      const customerNumbered = async (company: string, wanted: string) => {
-        const listed = (await (
-          await fetch(`${company}/customers?q=${encodeURIComponent(wanted)}`)
-        ).json()) as { member: { id: string; number: string }[] };
-        const hit = listed.member.find((row) => row.number === wanted);
-        return hit === undefined
-          ? undefined
-          : ((await (await fetch(`${company}/customers/${hit.id}`)).json()) as {
-              id: string;
-              number: string;
-            });
-      };
-      const base = `/api/companies/${me.company.id}`;
-      const headers = { 'content-type': 'application/json', 'csrf-token': csrf };
-      const check = (response: Response, what: string): void => {
-        if (!response.ok) throw new Error(`${what} answered ${response.status}`);
-      };
-      // The write shapes have no id: a body naming one is refused.
-      // The list is paged: the product is found by its reference, then read whole as the single record it is.
-      const listed = (await (
-        await fetch(`${base}/products?q=${encodeURIComponent(productReference)}`)
-      ).json()) as { member: { id: string; reference: string }[] };
-      const hit = listed.member.find((row) => row.reference === productReference);
-      const product =
-        hit === undefined
-          ? undefined
-          : ((await (await fetch(`${base}/products/${hit.id}`)).json()) as {
-              id: string;
-              reference: string;
-            });
-      if (product) {
-        const { id, ...fields } = product;
-        check(
-          await fetch(`${base}/settings/article.stock_tracking?level=product&productId=${id}`, {
-            method: 'DELETE',
-            headers,
-          }),
-          'forgetting the stock setting',
-        );
-        check(
-          await fetch(`${base}/products/${id}`, {
-            method: 'PUT',
-            headers,
-            body: JSON.stringify({ ...fields, isActive: false }),
-          }),
-          `retiring ${productReference}`,
-        );
-      }
-      const customer = await customerNumbered(base, number);
-      if (customer) {
-        const { id, ...fields } = customer;
-        check(
-          await fetch(`${base}/customers/${id}`, {
-            method: 'PUT',
-            headers,
-            body: JSON.stringify({ ...fields, isActive: false }),
-          }),
-          `retiring ${number}`,
-        );
-      }
-      const locations = (await (await fetch(`${base}/stock-locations`)).json()) as {
-        id: string;
-        code: string;
-      }[];
-      const location = locations.find((row) => row.code === code);
-      if (location) {
-        check(
-          await fetch(`${base}/record-removals`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ subject: 'stock_location', ids: [location.id] }),
-          }),
-          `deleting ${code}`,
-        );
-      }
-    },
-    [CSRF, reference, customerNumber, locationCode] as const,
-  );
+/** Deactivates the run's product and customer, forgets its stock setting, and deletes its location, empty, if it has one. */
+async function retire(page: Page, fixture: Fixture, locationCode: string | null): Promise<void> {
+  await stockKept(page, fixture.productId, false);
+  await forget(page, [fixture.productId]);
+  await retireCustomer(page, fixture.customerId);
+  if (locationCode === null) return;
+  const locationId = await page.evaluate(async (code) => {
+    const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+    const listed = await fetch(`/api/companies/${me.company.id}/stock-locations`);
+    if (!listed.ok) throw new Error(`the locations list answered ${listed.status}`);
+    const locations = (await listed.json()) as { id: string; code: string }[];
+    return locations.find((row) => row.code === code)?.id ?? null;
+  }, locationCode);
+  if (locationId !== null) await removed(page, 'stock_location', locationId);
 }
 
 /** The quantity column of a stock row: reference, product, location, quantity, unit. */
@@ -290,7 +163,7 @@ test('a delivery shared over two places lands whole at both', async ({ page }) =
   const defaultLocation = `${code} — ${name}`;
   afterCase(async () => {
     // The shelf is not deleted: a location that has seen a movement is kept (409), and this one has seen one.
-    await retire(page, reference, customerNumber, '');
+    await retire(page, fixture, null);
   });
   await page.goto('/stock/locations');
   await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
@@ -306,7 +179,7 @@ test('a delivery shared over two places lands whole at both', async ({ page }) =
   await page.goto('/stock');
   await page.getByTestId('stock-receive').click();
   await page.getByTestId('field-productId').fill(reference);
-  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
   await page.getByTestId('field-quantity').fill('10');
   await page.getByTestId('stock-split').click();
 
@@ -387,7 +260,7 @@ test('stock received at a location leaves with a validated delivery note and ret
 }) => {
   // A whole delivery cycle, two accessibility scans and the history's filters: more than the default 30 s.
   test.setTimeout(60_000);
-  // The history's product reads « E2E-STK-… — Carton E2E-STK-… » whole, and on a laptop the source then gives way
+  // The history's product reads « E2E-STK-… — Vis E2E-STK-… » whole, and on a laptop the source then gives way
   // for width: a wide window shows it.
   await page.setViewportSize({ width: 1600, height: 900 });
   const run = runDigits();
@@ -400,7 +273,7 @@ test('stock received at a location leaves with a validated delivery note and ret
   const { code, name } = fixture.establishment;
   const defaultLocation = `${code} — ${name}`;
   afterCase(async () => {
-    await retire(page, reference, customerNumber, locationCode);
+    await retire(page, fixture, locationCode);
   });
   await page.goto('/stock/locations');
   await expect(page.getByTestId(`stock-location-${code}`)).toBeVisible();
@@ -420,7 +293,7 @@ test('stock received at a location leaves with a validated delivery note and ret
   await page.getByTestId('stock-receive').click();
   // Typed, not scrolled to: the picker answers the few that match, and only goods whose stock is kept.
   await page.getByTestId('field-productId').fill(reference);
-  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
   await page.getByTestId('field-locationId').click();
   await page.getByRole('option', { name: defaultLocation, exact: true }).click();
   await page.getByTestId('field-quantity').fill('10');
@@ -453,7 +326,7 @@ test('stock received at a location leaves with a validated delivery note and ret
   // A loss takes goods out under a reason, which the movements then say.
   await page.getByTestId('stock-loss').click();
   await page.getByTestId('field-productId').fill(reference);
-  await page.getByRole('option', { name: `${reference} · Carton ${reference}` }).click();
+  await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
   await page.getByTestId('field-locationId').click();
   await page.getByRole('option', { name: defaultLocation, exact: true }).click();
   await page.getByTestId('field-quantity').fill('2');
