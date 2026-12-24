@@ -125,8 +125,15 @@ export class PurchaseOrderLines {
       description.setValue(product.name);
     }
     const price = line.controls.unitPriceNet;
-    if (this.seesCost() && product?.costPrice != null && price.value === '') {
-      price.setValue(plainDecimal(product.costPrice));
+    // Nor is a price still saying what the product before cost a price typed for this one, whose own may be unknown.
+    const costOf = (each: ProductOption | null): string =>
+      each?.costPrice == null ? '' : plainDecimal(each.costPrice);
+    if (
+      this.seesCost() &&
+      product !== null &&
+      (price.value === '' || price.value === costOf(before))
+    ) {
+      price.setValue(costOf(product));
     }
     line.markAsDirty();
   }

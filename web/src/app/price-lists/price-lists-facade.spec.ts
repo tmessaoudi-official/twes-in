@@ -203,17 +203,53 @@ describe('PriceListsFacade', () => {
     expect(facade.figures().get('p1')).toEqual({ unitPriceNet: '890.0000', costPrice: '534.0000' });
   });
 
-  it("reads the figures of a list's products once each, and shows none for one it cannot read", async () => {
+  it("reads the figures of a list's products once a product, and shows none for one it cannot read", async () => {
     products.product.mockImplementation(async (_company: string, id: string) => {
       if (id === 'p2') throw new Error('gone');
       return { id, unitPriceNet: '10.0000', costPrice: null };
     });
 
     await facade.loadFigures('c1', ['p1', 'p1', 'p2']);
-    await facade.loadFigures('c1', ['p1']);
 
     expect(products.product).toHaveBeenCalledTimes(2);
     expect([...facade.figures().keys()]).toEqual(['p1']);
+  });
+
+  it('reads the figures again each time a list is opened, those held shown meanwhile', async () => {
+    let cost = '5.0000';
+    let answer: () => void = () => undefined;
+    products.product.mockReset().mockImplementation(async (_company: string, id: string) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return { id, unitPriceNet: '10.0000', costPrice: cost };
+    });
+    const first = facade.loadFigures('c1', ['p1']);
+    answer();
+    await first;
+
+    cost = '7.0000';
+    const again = facade.loadFigures('c1', ['p1']);
+    expect(facade.figures().get('p1')?.costPrice).toBe('5.0000');
+    answer();
+    await again;
+    expect(facade.figures().get('p1')?.costPrice).toBe('7.0000');
+  });
+
+  it('keeps the figures asked for last, whichever answer comes last', async () => {
+    const answers: ((cost: string) => void)[] = [];
+    products.product.mockReset().mockImplementation(async (_company: string, id: string) => ({
+      id,
+      unitPriceNet: '10.0000',
+      costPrice: await new Promise<string>((resolve) => answers.push(resolve)),
+    }));
+    const before = facade.loadFigures('c1', ['p1']);
+    const after = facade.loadFigures('c1', ['p1']);
+
+    answers[1]('7.0000');
+    await after;
+    answers[0]('5.0000');
+    await before;
+
+    expect(facade.figures().get('p1')?.costPrice).toBe('7.0000');
   });
 
   it('reads the figures of every product a long list holds, a hundred at a time', async () => {

@@ -417,6 +417,14 @@ export class PriceListsPage implements OnInit {
       () => this.facade.load(companyId),
       this.destroyRef,
     );
+    // The price, the cost and the loss said beside each price are the product's, which a receipt moves at any moment.
+    this.live.reloadOn(
+      ['product'],
+      async () => {
+        if (this.editing() !== null) await this.readFigures();
+      },
+      this.destroyRef,
+    );
     await this.facade.load(companyId);
   }
 
@@ -509,13 +517,17 @@ export class PriceListsPage implements OnInit {
     const items = this.prices.controls.items;
     items.clear();
     for (const item of row.items ?? []) items.push(itemGroup(item));
+    void this.readFigures();
+  }
+
+  /** The figures of every product the open list prices, a row not saved yet included. */
+  private async readFigures(): Promise<void> {
     const companyId = this.company()?.id;
-    if (companyId && row.items) {
-      void this.facade.loadFigures(
-        companyId,
-        row.items.map((item) => item.productId),
-      );
-    }
+    const ids = this.prices.controls.items
+      .getRawValue()
+      .map((item) => item.productId)
+      .filter((id) => id !== '');
+    if (companyId && ids.length > 0) await this.facade.loadFigures(companyId, ids);
   }
 
   /** Drops what was typed and shows the open list as it is saved. */
@@ -603,7 +615,8 @@ export class PriceListsPage implements OnInit {
 
   /**
    * Picking a product starts its price at the product's own, to be edited: a new price is made from the old one, never
-   * typed from memory. A price already typed on the row is kept.
+   * typed from memory. A price already typed on the row is kept; one a former pick filled in was typed by nobody, and
+   * gives way to the next product's.
    */
   protected chooseProduct(row: ItemGroup, option: PickOption | null): void {
     row.patchValue({
@@ -612,11 +625,19 @@ export class PriceListsPage implements OnInit {
       productName: option?.name ?? '',
     });
     const shelf = option === null ? undefined : this.facade.figures().get(option.id);
-    if (shelf !== undefined && typedText(row.controls.unitPriceNet.value) === '') {
-      row.controls.unitPriceNet.setValue(shelf.unitPriceNet);
+    const price = row.controls.unitPriceNet;
+    if (
+      shelf !== undefined &&
+      (typedText(price.value) === '' || price.value === this.pickedPrices.get(row))
+    ) {
+      price.setValue(shelf.unitPriceNet);
+      this.pickedPrices.set(row, shelf.unitPriceNet);
     }
     row.markAsDirty();
   }
+
+  /** The price a pick filled in on each row, to tell it from one a person typed. */
+  private readonly pickedPrices = new WeakMap<ItemGroup, string>();
 
   /** The days a list holds between, a period left open at one end said by the end it has. */
   protected validityKey(row: PriceListRow): string {

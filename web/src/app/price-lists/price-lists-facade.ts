@@ -42,6 +42,7 @@ export class PriceListsFacade {
   private readonly contexts = new LatestRequest();
   private readonly openings = new LatestRequest();
   private readonly rereads = new LatestRequest();
+  private readonly figureReads = new LatestRequest();
 
   readonly lists = this.listsSignal.asReadonly();
   readonly groups = this.groupsSignal.asReadonly();
@@ -155,18 +156,23 @@ export class PriceListsFacade {
     return page.rows.map((row) => ({ id: row.id, code: row.reference, name: row.name }));
   }
 
-  /** The figures of the products a list holds, read once each; a product that cannot be read shows none. */
+  /**
+   * The figures of the products a list holds, read as they are now, one request a product; those read before stay shown
+   * until then, and a product that was never read and cannot be shows none.
+   */
   async loadFigures(companyId: string, productIds: readonly string[]): Promise<void> {
-    const known = this.figuresSignal();
-    const missing = [...new Set(productIds)].filter((id) => !known.has(id));
+    const wanted = [...new Set(productIds)];
+    const latest = this.figureReads.next();
     try {
-      for (let at = 0; at < missing.length; at += FIGURES_AT_ONCE) {
+      for (let at = 0; at < wanted.length; at += FIGURES_AT_ONCE) {
         const read = await Promise.all(
-          missing
+          wanted
             .slice(at, at + FIGURES_AT_ONCE)
             // failure-kept: a product that cannot be read shows no figures; the list itself is read.
             .map((id) => orNone(this.products.product(companyId, id))),
         );
+        // Asked again since, for another list or after a change: what this one read may be older.
+        if (!latest()) return;
         this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
       }
     } catch (error) {

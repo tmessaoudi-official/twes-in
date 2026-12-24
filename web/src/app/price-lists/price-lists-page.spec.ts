@@ -241,6 +241,42 @@ describe('PriceListsPage', () => {
     expect(facade.load).toHaveBeenCalledWith('c1');
   });
 
+  // The price, the cost and the loss said beside each price are the product's: a receipt moves them at any moment.
+  it('reads the figures of the open list’s products again when one changes', async () => {
+    facade.open.mockResolvedValue({
+      ...wholesale,
+      items: [
+        {
+          productId: 'p1',
+          productReference: 'REF-1',
+          productName: 'Stylo',
+          minQuantity: '1.000',
+          unitPriceNet: '6.0000',
+        },
+      ],
+    });
+    const { query, settle } = await render();
+    await announceSaved('product', 'p1');
+    expect(facade.loadFigures).not.toHaveBeenCalled();
+
+    query<HTMLButtonElement>('row-action-edit-l2')!.click();
+    await settle();
+    expect(facade.loadFigures).toHaveBeenCalledExactlyOnceWith('c1', ['p1']);
+    facade.load.mockClear();
+    facade.loadFigures.mockClear();
+    await announceSaved('product', 'p1');
+
+    expect(facade.loadFigures).toHaveBeenCalledExactlyOnceWith('c1', ['p1']);
+    expect(facade.load).not.toHaveBeenCalled();
+
+    // Closed, the editor shows no price whose figures could be stale.
+    query<HTMLButtonElement>('price-list-cancel')!.click();
+    await settle();
+    facade.loadFigures.mockClear();
+    await announceSaved('product', 'p1');
+    expect(facade.loadFigures).not.toHaveBeenCalled();
+  });
+
   // A group renamed elsewhere changes the scope a list shows: its name is read again (S5.27d lf-stale).
   it('reads the groups again when a teammate renames one', async () => {
     await render();
@@ -934,6 +970,27 @@ describe('PriceListsPage', () => {
       await settle();
 
       expect(row.controls.unitPriceNet.value).toBe('700');
+    });
+
+    it('takes the next product’s price when the product of a row is corrected, but keeps one typed', async () => {
+      figures.set(
+        new Map([
+          ['p1', { unitPriceNet: '890.0000', costPrice: '534.0000' }],
+          ['p2', { unitPriceNet: '0.2500', costPrice: '0.1000' }],
+        ]),
+      );
+      const { page, row, settle } = await withARow();
+      const screw = { id: 'p2', code: 'REF-2', name: 'Vis' };
+
+      page.chooseProduct(row, stylo);
+      page.chooseProduct(row, screw);
+      await settle();
+      expect(row.controls.unitPriceNet.value).toBe('0.2500');
+
+      row.controls.unitPriceNet.setValue('0.3');
+      page.chooseProduct(row, stylo);
+      await settle();
+      expect(row.controls.unitPriceNet.value).toBe('0.3');
     });
 
     it('writes the change from the current price with its sign, a true minus or an explicit plus', async () => {

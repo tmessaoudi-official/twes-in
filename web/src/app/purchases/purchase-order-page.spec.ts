@@ -364,6 +364,28 @@ describe('PurchaseOrderPage', () => {
     expect(successToasts()).toContain('purchases.saved');
   });
 
+  it('takes the next product’s cost when the product of a line is corrected, but keeps a price typed', async () => {
+    const bolts = { ...screws, id: 'p2', reference: 'BOU-8', name: 'Boulon 8 mm' };
+    facade.pickProducts.mockResolvedValue([
+      screws,
+      { ...bolts, costPrice: '3.0000' },
+      { ...bolts, id: 'p3', reference: 'ECR-8', name: 'Écrou 8 mm', costPrice: null },
+    ]);
+    await open(undefined, 'v1');
+    const price = () => (q('purchase-line-0-price') as HTMLInputElement).value;
+
+    await pick('purchase-line-0-product', 'VIS-6 · Vis 6 mm');
+    await pick('purchase-line-0-product', 'BOU-8 · Boulon 8 mm');
+    expect(price()).toBe('3');
+    // Of unknown cost: the price of the product before is not its own.
+    await pick('purchase-line-0-product', 'ECR-8 · Écrou 8 mm');
+    expect(price()).toBe('');
+
+    type('purchase-line-0-price', '2,5');
+    await pick('purchase-line-0-product', 'VIS-6 · Vis 6 mm');
+    expect(price()).toBe('2,5');
+  });
+
   // A refused save shows every error and puts the cursor in the first wrong field, a line's included.
   it('puts the cursor in the first line field a save finds wrong', async () => {
     await open(undefined, 'v1');
