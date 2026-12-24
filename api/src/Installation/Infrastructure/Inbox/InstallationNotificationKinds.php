@@ -26,13 +26,11 @@ final readonly class InstallationNotificationKinds implements DeclaresNotificati
 {
     public function notificationKinds(): array
     {
-        // A moved address and a security release reach the operators too, with no company: their bell offers them among
-        // the platform's.
         $owners = [TellInstallation::UPDATE_AVAILABLE, TellInstallation::ADDRESS_MOVED, TellInstallation::SECURITY_UPDATED];
         $kinds = [];
         foreach ($owners as $type) {
             $mailed = TellInstallation::SECURITY_UPDATED === $type;
-            $kinds[] = new NotificationKind($type, NotificationAudience::Company, reach: NotificationReach::Owners, mailed: $mailed, apart: $mailed ? null : MailedApart::None);
+            $kinds[] = new NotificationKind($type, NotificationAudience::Company, reach: NotificationReach::Owners, mailed: $mailed, apart: $mailed ? null : MailedApart::None, operators: TellInstallation::UPDATE_AVAILABLE !== $type);
         }
         foreach (TellInstallation::kinds() as $type) {
             if (!\in_array($type, $owners, true)) {

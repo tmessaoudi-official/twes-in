@@ -37,6 +37,8 @@ final readonly class NotificationKind
      * @param NotificationVariant|null $variant    the payload's field whose word picks the sentence, as the bell picks it
      * @param MailedApart|null         $apart      for a kind not mailed here, whether its context mails it, the installation
      *                                             mails it to its alert address, or nothing does
+     * @param bool                     $operators  a kind told to companies that each operator is told too, about no company and in
+     *                                             the bell alone
      */
     public function __construct(
         public string $type,
@@ -53,6 +55,7 @@ final readonly class NotificationKind
         public ?string $count = null,
         public ?NotificationVariant $variant = null,
         public ?MailedApart $apart = null,
+        public bool $operators = false,
     ) {
         // The preferences say, where the e-mail switch would be, how a kind not mailed here reaches its reader.
         if ($mailed === (null !== $apart)) {
@@ -62,6 +65,9 @@ final readonly class NotificationKind
         // the company's work concerns, nor on what is told to an account or to the platform.
         if (null !== $reach && (NotificationAudience::Company !== $audience || null !== $permission || null !== $module)) {
             throw new \LogicException(\sprintf('The notification kind "%s" has a reach: it is told to a company, by no permission and no module.', $type));
+        }
+        if ($operators && NotificationAudience::Company !== $audience) {
+            throw new \LogicException(\sprintf('The notification kind "%s" is told to the operators too: only one told to companies says so.', $type));
         }
         if ([] !== $quantities && null === $unit) {
             throw new \LogicException(\sprintf('The notification kind "%s" says a quantity without naming the field of its unit.', $type));

@@ -79,9 +79,9 @@ final readonly class NotificationKinds
         return array_values(array_filter($this->kinds, static fn (NotificationKind $kind): bool => NotificationAudience::Personal === $kind->audience));
     }
 
-    /** @return list<NotificationKind> what the platform's operators are told */
+    /** @return list<NotificationKind> what the platform's operators are told, about no company */
     public function ofPlatform(): array
     {
-        return array_values(array_filter($this->kinds, static fn (NotificationKind $kind): bool => NotificationAudience::Platform === $kind->audience));
+        return array_values(array_filter($this->kinds, static fn (NotificationKind $kind): bool => NotificationAudience::Platform === $kind->audience || $kind->operators));
     }
 }

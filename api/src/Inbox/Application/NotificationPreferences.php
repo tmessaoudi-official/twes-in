@@ -51,7 +51,10 @@ final readonly class NotificationPreferences
         $choice = static function (?string $companyId, ?string $companyName, NotificationKind $kind) use ($chosen): NotificationChoice {
             $preference = $chosen[self::key($companyId, $kind->type)] ?? null;
 
-            return new NotificationChoice($companyId, $companyName, $kind->type, $preference?->rings() ?? true, $preference?->mails() ?? true, $kind->mailed, $kind->apart);
+            // Told to companies, a kind reaches an operator in the bell alone, however it reaches the companies.
+            $bellAlone = null === $companyId && $kind->operators;
+
+            return new NotificationChoice($companyId, $companyName, $kind->type, $preference?->rings() ?? true, $preference?->mails() ?? true, $kind->mailed && !$bellAlone, $bellAlone ? MailedApart::None : $kind->apart);
         };
 
         $choices = [];

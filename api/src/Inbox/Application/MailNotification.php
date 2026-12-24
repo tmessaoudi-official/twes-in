@@ -41,7 +41,7 @@ final readonly class MailNotification
             return;
         }
         $choice = $this->preferences->choiceOf($userId, $companyId, $type);
-        if (null === $choice || !$choice->email) {
+        if (null === $choice || !$choice->mailed || !$choice->email) {
             return;
         }
 

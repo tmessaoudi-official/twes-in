@@ -14,6 +14,7 @@ use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKinds;
 use App\Inbox\Application\NotificationReach;
+use App\Inbox\Domain\Repository\InboxRepository;
 use App\Installation\Application\TellInstallation;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
@@ -215,6 +216,39 @@ final class InstallationTellTest extends ApiTestCase
         self::assertSame(Command::INVALID, $refused->getStatusCode(), $refused->getDisplay());
     }
 
+    /**
+     * Each kind an operator is told, they may silence: a release and an address told to the companies' owners as well, in
+     * the bell alone, since only the owners are mailed one.
+     */
+    public function testAnOperatorMayChooseHowEachKindToldToThemIsTold(): void
+    {
+        $operator = $this->createUser('operator@twes.local', self::PASSWORD, operator: true);
+        $told = [];
+        foreach (['security_updated' => ['version=v2', 'previous=v1'], 'address_moved' => ['from=192.168.1.20', 'to=192.168.1.42'], 'unhealthy' => ['check=api']] as $name => $line) {
+            self::assertSame(Command::SUCCESS, $this->tell('installation.'.$name, ...$line)->getStatusCode(), $name);
+            self::assertCount(1, $this->told('installation.'.$name), $name);
+            $told[] = 'installation.'.$name;
+        }
+        self::assertSame([], array_filter($this->deliveredMails(), static fn (Email $mail): bool => 'operator@twes.local' === $mail->getTo()[0]->getAddress()));
+
+        $this->login('operator@twes.local', self::PASSWORD);
+        $this->getJson('/api/me/notification-preferences');
+        $offered = [];
+        foreach ($this->arrayAt($this->json(), 'preferences') as $choice) {
+            self::assertIsArray($choice);
+            self::assertNull($choice['companyId']);
+            $offered[$this->stringAt($choice, 'type')] = [$choice['bell'], $choice['mailed'], $choice['mailedApart']];
+        }
+        self::assertSame([true, false, 'none'], $offered['installation.security_updated'] ?? null, 'the bell alone');
+        self::assertSame([true, false, 'none'], $offered['installation.address_moved'] ?? null);
+        self::assertArrayNotHasKey('installation.update_available', $offered, 'told to the owners alone');
+        foreach ($told as $type) {
+            $this->sendJson('PUT', '/api/me/notification-preferences', ['companyId' => null, 'type' => $type, 'bell' => false, 'email' => false]);
+            self::assertResponseStatusCodeSame(204, $type);
+        }
+        self::assertSame(0, static::getContainer()->get(InboxRepository::class)->unreadCountFor($operator->getId()));
+    }
+
     /** The bell's preferences offer each kind to whom it is told; none but a security release is mailed here, the script mails on its own. */
     public function testTheKindsAreDeclaredForTheirAudienceAndMailedByTheScriptAlone(): void
     {
@@ -276,6 +310,14 @@ final class InstallationTellTest extends ApiTestCase
             self::assertSame($expected, $kind->apart, $kind->type);
         }
         self::assertGreaterThanOrEqual(11, $read);
+    }
+
+    /** @return list<Email> what the queue sends once delivered */
+    private function deliveredMails(): array
+    {
+        $this->deliverQueued();
+
+        return array_values(array_filter(self::getMailerMessages(), static fn (RawMessage $mail): bool => $mail instanceof Email));
     }
 
     private function tell(string ...$line): ApplicationTester
