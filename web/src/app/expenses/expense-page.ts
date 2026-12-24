@@ -30,6 +30,8 @@ import { fromSave } from '../shared/form/kept/saved-writes';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe, MomentPipe, QuantityPipe } from '../shared/i18n/format-pipes';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
+import { scheduleNotKept } from '../shared/schedule/schedule-ask';
 import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
 import { StatusBadge } from '../shared/ui/status-badge';
 import {
@@ -130,6 +132,7 @@ export class ExpensePage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly recurring = inject(RecurringExpensesApi);
+  private readonly opening = new OneAtATime();
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly words = new FormStep(inject(TranslateService), inject(RefusalFigures));
@@ -509,7 +512,7 @@ export class ExpensePage {
         icon: 'event_repeat',
         rare: true,
         disabled: busy,
-        run: () => void this.makeRecurring(),
+        run: () => void this.opening.run(() => this.makeRecurring()),
         // Any expense the company kept, whatever its state, may be the model: each draft is a copy, never the model.
         shown:
           this.mayWrite() &&
@@ -543,31 +546,27 @@ export class ExpensePage {
       group: buildFormGroup(descriptor, {}),
       title: 'expenses.recurring.make.action',
       confirm: 'expenses.recurring.make.confirm',
+      send: async (values) => {
+        try {
+          await this.recurring.create(company.id, recurringExpenseDraft(current.id, values));
+        } catch (error) {
+          return scheduleNotKept(error, recurringExpenseFailure, this.feedback);
+        }
+        this.feedback.success(
+          'expenses.recurring.made',
+          {},
+          {
+            key: 'expenses.recurring.open',
+            run: () => void this.router.navigate(['/expenses/recurring']),
+          },
+        );
+        return { kept: null };
+      },
     };
-    const values = await firstValueFrom(
-      this.dialog
-        .open<RecurringExpenseDialog, RecurringExpenseDialogData>(RecurringExpenseDialog, {
-          data,
-          autoFocus: 'first-tabbable',
-        })
-        .afterClosed(),
-    );
-    if (!values) return;
-    try {
-      await this.recurring.create(company.id, recurringExpenseDraft(current.id, values));
-      this.feedback.success(
-        'expenses.recurring.made',
-        {},
-        {
-          key: 'expenses.recurring.open',
-          run: () => void this.router.navigate(['/expenses/recurring']),
-        },
-      );
-    } catch (error) {
-      if (saidAlready(error)) return;
-      const said = recurringExpenseFailure(error);
-      this.feedback.failure(said.key, said.params);
-    }
+    this.dialog.open<RecurringExpenseDialog, RecurringExpenseDialogData>(RecurringExpenseDialog, {
+      data,
+      autoFocus: 'first-tabbable',
+    });
   }
 
   /** The record's own form, which shows what a save from the bar refused and puts the person on it. */

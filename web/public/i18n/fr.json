@@ -3700,10 +3700,7 @@
     "errors": {
       "invalid": "La facture récurrente n’a pas pu être enregistrée.",
       "not_found": "Cette facture récurrente n’existe plus.",
-      "network": "Le serveur ne répond pas. Réessayez dans un instant.",
-      "modelInvoiceId": "Un avoir, une facture d’acompte ou une facture abandonnée ne se rend pas récurrent.",
-      "startsOn": "Le premier brouillon se fait aujourd’hui ou plus tard, jamais un jour passé.",
-      "endsOn": "Le dernier jour vient le jour du premier brouillon ou après."
+      "network": "Le serveur ne répond pas. Réessayez dans un instant."
     }
   },
   "data_erasure": {

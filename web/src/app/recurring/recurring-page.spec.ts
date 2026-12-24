@@ -49,6 +49,7 @@ class StaticLoader implements TranslateLoader {
         states: { active: 'Active', paused: 'En pause', ended: 'Terminée' },
         errors: { not_found: 'Cette facture récurrente n’existe plus.' },
       },
+      import: { rejections: { last_day_before_first: 'Trop tôt.' } },
     });
   }
 }
@@ -377,15 +378,90 @@ describe('RecurringPage', () => {
       );
     });
 
-    it('says in its own words what the API refused', async () => {
-      api.revise.mockRejectedValue(new RecurringRefused('invalid', 'endsOn'));
+    it('says what the API refused under its field, the dialog open on what was typed', async () => {
+      api.revise.mockRejectedValueOnce(
+        new RecurringRefused('invalid', [
+          { field: 'endsOn', reason: 'last_day_before_first', params: {} },
+        ]),
+      );
+      await open();
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() =>
+        expect(inMenu('field-error-endsOn')?.textContent).toContain('Trop tôt.'),
+      );
+      expect(inMenu('make-recurring-refused')).toBeNull();
+      expect((inMenu('field-every') as HTMLInputElement).value).toBe('3');
+      expect(failureToasts()).toEqual([]);
+      expect(q('recurring-r1')?.textContent).toContain('Tous les 2 mois');
+
+      type('field-endsOn', '');
+      await confirm();
+      await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.revised']));
+      await vi.waitFor(() => expect(inMenu('make-recurring-title')).toBeNull());
+    });
+
+    it('says a refusal no field shows on a line of the dialog', async () => {
+      api.revise.mockRejectedValueOnce(
+        new RecurringRefused('invalid', [
+          { field: 'elsewhere', reason: 'last_day_before_first', params: {} },
+        ]),
+      );
       await open();
 
       await rowAction('revise', 'r1');
       await confirm();
 
-      await vi.waitFor(() => expect(failureToasts()).toEqual(['recurring.errors.endsOn']));
-      expect(q('recurring-r1')?.textContent).toContain('Tous les 2 mois');
+      await vi.waitFor(() =>
+        expect(inMenu('make-recurring-refused')?.textContent).toContain('Trop tôt.'),
+      );
+    });
+
+    it('keeps what was typed when the server did not answer, and sends it again on asking', async () => {
+      api.revise.mockRejectedValueOnce(new RecurringRefused('network'));
+      await open();
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() => expect(failureToasts()).toEqual(['recurring.errors.network']));
+      await settle();
+      expect((inMenu('field-every') as HTMLInputElement).value).toBe('3');
+      await confirm();
+      await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.revised']));
+      expect(api.revise).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends once however often it is pressed, and closes on one that is gone', async () => {
+      let answer!: (error: unknown) => void;
+      api.revise.mockReturnValueOnce(new Promise((_, reject) => (answer = reject)));
+      await open();
+
+      await rowAction('revise', 'r1');
+      const press = inMenu('make-recurring-confirm') as HTMLButtonElement;
+      press.click();
+      press.click();
+      fixture.detectChanges();
+      expect(api.revise).toHaveBeenCalledTimes(1);
+
+      answer(new RecurringRefused('not_found'));
+      await vi.waitFor(() => expect(failureToasts()).toEqual(['recurring.errors.not_found']));
+      await vi.waitFor(() => expect(inMenu('make-recurring-title')).toBeNull());
+    });
+
+    it('puts the person on the first field to put right', async () => {
+      await open();
+
+      await rowAction('revise', 'r1');
+      type('field-every', '0');
+      await confirm();
+
+      expect(api.revise).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inMenu('field-every'));
     });
   });
 

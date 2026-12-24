@@ -92,10 +92,7 @@
       "errors": {
         "invalid": "La dépense récurrente n’a pas pu être enregistrée.",
         "not_found": "Cette dépense récurrente n’existe plus.",
-        "network": "Le serveur ne répond pas. Réessayez dans un instant.",
-        "modelExpenseId": "Cette dépense ne peut pas être copiée.",
-        "startsOn": "Le premier brouillon se fait aujourd’hui ou plus tard, jamais un jour passé.",
-        "endsOn": "Le dernier jour vient le jour du premier brouillon ou après."
+        "network": "Le serveur ne répond pas. Réessayez dans un instant."
       }
     },
     "form": {

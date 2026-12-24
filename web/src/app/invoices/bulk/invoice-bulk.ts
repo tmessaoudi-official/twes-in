@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { OneAtATime } from '../../shared/actions/one-at-a-time';
 import { saidAlready } from '../../shared/errors/said-already';
 import { Feedback } from '../../shared/feedback/feedback';
 import { sayRefusal } from '../../shared/form/refusal-words';
@@ -53,7 +54,7 @@ import type { BulkAction, BulkCheck, BulkPaid, BulkPdfFormat } from '../invoices
       testId="invoices-bulk-pdf"
     />
     @if (mayPay()) {
-      <button mat-stroked-button type="button" (click)="pay()" data-testid="invoices-bulk-pay">
+      <button mat-stroked-button type="button" (click)="toPay()" data-testid="invoices-bulk-pay">
         <mat-icon aria-hidden="true">payments</mat-icon>
         {{ 'invoices.bulk.pay' | translate }}
       </button>
@@ -79,6 +80,7 @@ export class InvoiceBulk {
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly translate = inject(TranslateService);
+  private readonly opening = new OneAtATime();
   protected readonly PDF_FORMATS: readonly BulkPdfFormat[] = ['pdf', 'zip'];
   /** How many invoices the file being fetched holds, as the API last checked. */
   private count = 0;
@@ -132,7 +134,11 @@ export class InvoiceBulk {
   };
 
   /** « Encaisser »: the dialog previews, asks for the day and method, and records; the list is read again after. */
-  protected async pay(): Promise<void> {
+  protected toPay(): void {
+    void this.opening.run(() => this.pay());
+  }
+
+  private async pay(): Promise<void> {
     await this.texts.open(INVOICE_BULK_TEXTS);
     const data: BulkPayData = {
       companyId: this.companyId(),

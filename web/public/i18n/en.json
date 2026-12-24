@@ -3700,10 +3700,7 @@
     "errors": {
       "invalid": "The recurring invoice could not be saved.",
       "not_found": "This recurring invoice no longer exists.",
-      "network": "The server is not answering. Try again in a moment.",
-      "modelInvoiceId": "A credit note, a deposit invoice or an abandoned invoice is not made recurring.",
-      "startsOn": "The first draft is made today or later, never on a day already past.",
-      "endsOn": "The last day comes on the day of the first draft or after it."
+      "network": "The server is not answering. Try again in a moment."
     }
   },
   "data_erasure": {

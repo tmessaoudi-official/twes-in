@@ -67,20 +67,11 @@ describe('making an invoice recurring', () => {
     ).toBe('2030-10-31');
   });
 
-  it('says a refusal in the schedule’s words for its fields, the invoice’s own for theirs, the general line otherwise', () => {
-    const refused = (field: string | null) =>
-      recurringFailure(new RecurringRefused('invalid', field));
-    expect(refused('monthDay')).toEqual({ key: 'schedule.errors.monthDay', params: {} });
-    expect(refused('modelInvoiceId')).toEqual({
-      key: 'recurring.errors.modelInvoiceId',
+  it('says a lost connection as the network and an answer it has no words for by its code, never as invalid', () => {
+    expect(recurringFailure(new RecurringRefused('invalid'))).toEqual({
+      key: 'recurring.errors.invalid',
       params: {},
     });
-    expect(refused('startsOn')).toEqual({ key: 'recurring.errors.startsOn', params: {} });
-    expect(refused('unit')).toEqual({ key: 'recurring.errors.invalid', params: {} });
-    expect(refused(null)).toEqual({ key: 'recurring.errors.invalid', params: {} });
-  });
-
-  it('says a lost connection as the network and an answer it has no words for by its code, never as invalid', () => {
     expect(recurringFailure(new RecurringRefused('network'))).toEqual({
       key: 'recurring.errors.network',
       params: {},

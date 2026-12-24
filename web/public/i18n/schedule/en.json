@@ -42,12 +42,6 @@
       "last_weekday": "{{every}}, on the last {{weekday}}"
     },
     "in_month": "{{on}}, in {{month}}",
-    "errors": {
-      "every": "The interval goes from 1 to 99.",
-      "monthDay": "The day of the month goes from 1 to 31.",
-      "ordinal": "Choose which one.",
-      "weekday": "Choose a day of the week."
-    },
     "stopped": {
       "invoice": {
         "gone": "The invoice copied was deleted.",

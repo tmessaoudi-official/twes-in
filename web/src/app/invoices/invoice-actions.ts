@@ -16,6 +16,7 @@ import {
 } from '../recurring/make-recurring';
 import { RecurringApi } from '../recurring/recurring-api';
 import { RECURRING_MODULE } from '../recurring/recurring-nav';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { RecordAction } from '../shared/actions/record-action';
 import { Feedback } from '../shared/feedback/feedback';
 import { FileSaver } from '../shared/files/save-file';
@@ -23,6 +24,7 @@ import { buildFormGroup } from '../shared/form/form-builder';
 import { todayIn } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { scheduleNotKept } from '../shared/schedule/schedule-ask';
 import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
 import { DELIVERIES_TEXTS } from '../shared/documents/deliveries-texts';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
@@ -47,7 +49,6 @@ import { OverpaymentDialog, type OverpaymentDialogData } from './payments/overpa
 import { overpaymentForm, overpaymentInput, overpaymentValues } from './payments/overpayment-form';
 import { PaymentDialog, type PaymentDialogData } from './payments/payment-dialog';
 import { typedText } from '../shared/form/typed-text';
-import { saidAlready } from '../shared/errors/said-already';
 
 /** What the person working may do to invoices, and what the company has switched on: all the guards read besides the document. */
 export interface InvoiceRights {
@@ -187,6 +188,7 @@ export class InvoiceActions {
   private readonly feedback = inject(Feedback);
   private readonly saver = inject(FileSaver);
   private readonly recurring = inject(RecurringApi);
+  private readonly opening = new OneAtATime();
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly deletes = inject(RecordDeletes);
@@ -319,7 +321,7 @@ export class InvoiceActions {
         frequency: 'rare',
         effect: { kind: 'plain' },
         shown: (invoice) => invoiceMay.makeRecurring(invoice, rights),
-        run: (invoice) => void this.makeRecurring(invoice),
+        run: (invoice) => void this.opening.run(() => this.makeRecurring(invoice)),
       },
       {
         id: 'deliver',
@@ -330,7 +332,7 @@ export class InvoiceActions {
         // It drafts a note of what is left of every line of goods; validating that draft is where it is checked.
         effect: { kind: 'plain' },
         shown: (invoice) => invoiceMay.deliver(invoice, rights),
-        run: (invoice) => void this.deliver(invoice, false),
+        run: (invoice) => void this.opening.run(() => this.deliver(invoice, false)),
       },
       {
         id: 'deliver-part',
@@ -340,7 +342,7 @@ export class InvoiceActions {
         frequency: 'frequent',
         effect: { kind: 'plain' },
         shown: (invoice) => invoiceMay.deliver(invoice, rights),
-        run: (invoice) => void this.deliver(invoice, true),
+        run: (invoice) => void this.opening.run(() => this.deliver(invoice, true)),
       },
       {
         id: 'credit-note',
@@ -551,28 +553,24 @@ export class InvoiceActions {
       group: buildFormGroup(descriptor, {}),
       title: 'recurring.make.action',
       confirm: 'recurring.make.confirm',
+      send: async (values) => {
+        try {
+          await this.recurring.create(companyId, recurringDraft(invoice.id, values));
+        } catch (error) {
+          return scheduleNotKept(error, recurringFailure, this.feedback);
+        }
+        this.feedback.success(
+          'recurring.made',
+          {},
+          { key: 'recurring.open', run: () => void this.router.navigate(['/invoices/recurring']) },
+        );
+        return { kept: null };
+      },
     };
-    const values = await firstValueFrom(
-      this.dialog
-        .open<MakeRecurringDialog, MakeRecurringData>(MakeRecurringDialog, {
-          data,
-          autoFocus: 'first-tabbable',
-        })
-        .afterClosed(),
-    );
-    if (!values) return;
-    try {
-      await this.recurring.create(companyId, recurringDraft(invoice.id, values));
-      this.feedback.success(
-        'recurring.made',
-        {},
-        { key: 'recurring.open', run: () => void this.router.navigate(['/invoices/recurring']) },
-      );
-    } catch (error) {
-      if (saidAlready(error)) return;
-      const said = recurringFailure(error);
-      this.feedback.failure(said.key, said.params);
-    }
+    this.dialog.open<MakeRecurringDialog, MakeRecurringData>(MakeRecurringDialog, {
+      data,
+      autoFocus: 'first-tabbable',
+    });
   }
 
   /**

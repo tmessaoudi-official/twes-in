@@ -397,6 +397,22 @@ describe('InvoiceBulk', () => {
     expect(changed).toHaveBeenCalledOnce();
   });
 
+  it('opens one payment dialog however often « Encaisser » is pressed before its words are read', async () => {
+    const fixture = create(['a'], true);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(null),
+    } as MatDialogRef<unknown>);
+    const pay: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="invoices-bulk-pay"]',
+    );
+
+    pay.click();
+    pay.click();
+    await settle();
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it('says nothing and reads nothing again when the payment dialog is closed without paying', async () => {
     const fixture = create(['a'], true);
     vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({

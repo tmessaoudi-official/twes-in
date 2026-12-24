@@ -367,10 +367,12 @@ describe('StockLocationsPage', () => {
   });
 
   /** A place the map has no drawing of is read from its row, in the same words the map uses. */
-  it('opens what a place holds from its row', async () => {
+  it('opens what a place holds from its row, once however often it is pressed', async () => {
+    q('row-action-contents-l2')!.click();
     q('row-action-contents-l2')!.click();
     await settle();
 
+    expect(document.body.querySelectorAll('[data-testid="place-contents-title"]')).toHaveLength(1);
     const title = document.body.querySelector('[data-testid="place-contents-title"]');
     expect(title?.textContent).toContain('Z1');
     expect(facade.loadContents).toHaveBeenLastCalledWith('c1', 'l2', '');

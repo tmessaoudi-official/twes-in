@@ -96,10 +96,13 @@ describe('AppInstall', () => {
 
     expect(install.offer()).toBe('guide');
     install.install();
+    install.install();
 
     await vi.waitFor(() =>
       expect(open).toHaveBeenCalledWith(InstallGuide, { autoFocus: 'dialog' }),
     );
+    await new Promise((done) => setTimeout(done));
+    expect(open, 'once however often it is asked').toHaveBeenCalledTimes(1);
     expect(textsOpen).toHaveBeenCalledWith('install');
     expect(textsOpen.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]);
   });

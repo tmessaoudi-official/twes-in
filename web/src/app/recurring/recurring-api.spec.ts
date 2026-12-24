@@ -223,7 +223,10 @@ describe('RecurringApi', () => {
       },
       { status: 422, statusText: 'Unprocessable Content' },
     );
-    await expect(made).rejects.toMatchObject({ code: 'invalid', field: 'startsOn' });
+    await expect(made).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'startsOn', reason: 'first_day_past', params: {} }],
+    });
 
     const revised = api.revise('c1', 'r1', {
       schedule: {
@@ -243,6 +246,6 @@ describe('RecurringApi', () => {
       .flush({ detail: 'no.' }, { status: 422, statusText: 'Unprocessable Content' });
     const refusal = await revised.catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(RecurringRefused);
-    expect((refusal as RecurringRefused).field).toBeNull();
+    expect((refusal as RecurringRefused).refusals).toEqual([]);
   });
 });

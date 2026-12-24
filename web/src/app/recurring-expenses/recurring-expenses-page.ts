@@ -11,11 +11,10 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { expensesTabs, RECURRING_EXPENSES_MODULE } from '../expenses/expenses-nav';
 import { Feedback } from '../shared/feedback/feedback';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { buildFormGroup, type DescriptorFormGroup } from '../shared/form/form-builder';
 import { mergeSavedVersion, partKeptAs, type FieldConflict } from '../shared/form/form-merge';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
@@ -27,6 +26,7 @@ import { AMOUNT_WIDTH } from '../shared/list/list-view';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { scheduleSentence, SCHEDULE_UNITS } from '../shared/schedule/schedule';
+import { type ScheduleAnswer, scheduleNotKept } from '../shared/schedule/schedule-ask';
 import type { StatusTone } from '../shared/theme/accent-theme';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { StatusBadge } from '../shared/ui/status-badge';
@@ -49,7 +49,6 @@ import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
-import { saidAlready } from '../shared/errors/said-already';
 
 const TEXTS = 'expenses.recurring';
 
@@ -297,73 +296,72 @@ export class RecurringExpensesPage implements OnInit {
     this.rows.update((rows) => rows.map((one) => (one.id === saved.id ? saved : one)));
   }
 
-  /**
-   * Asks the schedule again, its first day kept, and saves what is answered on the version the row was read at. Saved
-   * since, it is asked again over the version saved: what was typed is kept, what they changed and was not typed here
-   * is taken, and a field both changed is offered both ways.
-   */
-  private async revise(
-    row: RecurringExpenseRow,
-    again: { values: FormValues; conflicts: readonly FieldConflict[] } | null = null,
-  ): Promise<void> {
+  /** Asks the schedule again, its first day kept, in a dialog that stays open until it is kept. */
+  private revise(row: RecurringExpenseRow): void {
     const company = this.company();
     if (!company || this.busy()) return;
     const descriptor = recurringExpenseForm(this.format.locale(), todayIn(company.timezone), row);
+    const group = buildFormGroup(descriptor, recurringExpenseValues(row));
+    // The version the form stands on: a later one, saved meanwhile, takes its place once merged into it.
+    let base = row;
     const data: RecurringExpenseDialogData = {
       descriptor,
-      group: buildFormGroup(descriptor, again?.values ?? recurringExpenseValues(row)),
+      group,
       title: `${TEXTS}.revise.title`,
       confirm: `${TEXTS}.revise.confirm`,
-      conflicts: again?.conflicts ?? [],
+      send: async (values) => {
+        const answer = await this.sendRevision(company.id, base, group, values);
+        if (answer !== null && 'saved' in answer) base = answer.saved;
+        return answer;
+      },
     };
-    const values = await firstValueFrom(
-      this.dialog
-        .open<RecurringExpenseDialog, RecurringExpenseDialogData>(RecurringExpenseDialog, {
-          data,
-          autoFocus: 'first-tabbable',
-        })
-        .afterClosed(),
-    );
-    if (!values) return;
+    this.dialog.open<RecurringExpenseDialog, RecurringExpenseDialogData>(RecurringExpenseDialog, {
+      data,
+      autoFocus: 'first-tabbable',
+    });
+  }
+
+  /**
+   * Saves what was answered on the version the form stands on. Saved since, it is asked again over the version saved:
+   * what was typed is kept, what they changed and was not typed here is taken, and a field both changed is offered
+   * both ways.
+   */
+  private async sendRevision(
+    companyId: string,
+    row: RecurringExpenseRow,
+    group: DescriptorFormGroup,
+    values: FormValues,
+  ): Promise<ScheduleAnswer | { conflicts: readonly FieldConflict[]; saved: RecurringExpenseRow }> {
+    const revision = recurringExpenseRevision(row, values);
     this.busy.set(true);
-    let saved: RecurringExpenseRow | null | undefined;
     try {
-      this.replace(
-        await this.api.revise(company.id, row.id, recurringExpenseRevision(row, values)),
-      );
+      this.replace(await this.api.revise(companyId, row.id, revision));
       this.feedback.success(`${TEXTS}.revised`, { description: row.description });
+      return { kept: null };
     } catch (error) {
-      if (error instanceof RecurringExpenseRefused && error.code === 'record_changed') {
-        saved = await this.readAgain(company.id, row.id);
-      } else if (!saidAlready(error)) {
-        const said = recurringExpenseFailure(error);
-        this.feedback.failure(said.key, said.params);
+      if (!(error instanceof RecurringExpenseRefused) || error.code !== 'record_changed') {
+        return scheduleNotKept(error, recurringExpenseFailure, this.feedback);
       }
+      await this.refresh(companyId);
+      const saved = this.rows().find((one) => one.id === row.id) ?? null;
+      // Sent again after its answer was lost, the revision met the version its own first send moved on: the row holding
+      // every value sent, it is this revision, said as made.
+      if (saved !== null && heldAsSent(revision, saved)) {
+        this.feedback.success(`${TEXTS}.revised`, { description: row.description });
+        return { kept: null };
+      }
+      // said-once: a changed version is the API's own refusal, which no interceptor says
+      this.feedback.failure('live.saved_since');
+      if (saved === null) return { kept: null };
+      const { conflicts } = mergeSavedVersion(
+        group,
+        recurringExpenseValues(row),
+        recurringExpenseValues(saved),
+      );
+      return { conflicts, saved };
     } finally {
       this.busy.set(false);
     }
-    if (saved === undefined) return;
-    // Sent again after its answer was lost, the revision met the version its own first send moved on: the row holding
-    // every value sent, it is this revision, said as made.
-    if (saved !== null && heldAsSent(recurringExpenseRevision(row, values), saved)) {
-      this.feedback.success(`${TEXTS}.revised`, { description: row.description });
-      return;
-    }
-    this.feedback.failure('live.saved_since');
-    if (saved === null) return;
-    const typed = buildFormGroup(descriptor, values);
-    const { conflicts } = mergeSavedVersion(
-      typed,
-      recurringExpenseValues(row),
-      recurringExpenseValues(saved),
-    );
-    await this.revise(saved, { values: typed.getRawValue() as FormValues, conflicts });
-  }
-
-  /** The list read again after a save was refused over a version saved since, and the row as it is now, if still there. */
-  private async readAgain(companyId: string, id: string): Promise<RecurringExpenseRow | null> {
-    await this.refresh(companyId);
-    return this.rows().find((one) => one.id === id) ?? null;
   }
 
   private async setPaused(row: RecurringExpenseRow, paused: boolean): Promise<void> {

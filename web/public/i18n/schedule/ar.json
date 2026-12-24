@@ -42,12 +42,6 @@
       "last_weekday": "{{every}}، {{weekday}} الأخير"
     },
     "in_month": "{{on}}، في {{month}}",
-    "errors": {
-      "every": "يتراوح الفاصل بين 1 و99.",
-      "monthDay": "يتراوح يوم الشهر بين 1 و31.",
-      "ordinal": "اختر أيّها.",
-      "weekday": "اختر يومًا من الأسبوع."
-    },
     "stopped": {
       "invoice": {
         "gone": "حُذفت الفاتورة المنسوخة.",

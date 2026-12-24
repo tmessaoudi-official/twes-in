@@ -27,7 +27,10 @@ import { ExpensePage } from './expense-page';
 import { ExpensesFacade } from './expenses-facade';
 import { ExpensesRefused } from './expenses-api';
 import { refusedFor } from '../shared/errors/said-already';
-import { RecurringExpensesApi } from '../recurring-expenses/recurring-expenses-api';
+import {
+  RecurringExpenseRefused,
+  RecurringExpensesApi,
+} from '../recurring-expenses/recurring-expenses-api';
 import type {
   ExpenseAttachment,
   ExpenseOptions,
@@ -1497,6 +1500,33 @@ describe('ExpensePage', () => {
       variableAmount: false,
     });
     await vi.waitFor(() => expect(successToasts()).toContain('expenses.recurring.made'));
+  });
+
+  it('keeps « Rendre récurrente » open on a refused day, and opens it once however often it is pressed', async () => {
+    expense.set({ ...draft, status: 'recorded' });
+    recurring.create.mockRejectedValueOnce(
+      new RecurringExpenseRefused('invalid', [
+        { field: 'startsOn', reason: 'unheard_of', params: {} },
+      ]),
+    );
+    await open('e1');
+
+    q('record-make-recurring')!.click();
+    q('record-make-recurring')!.click();
+    const shown = (testId: string) =>
+      document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`);
+    await vi.waitFor(() =>
+      expect(shown('recurring-expense-dialog-confirm').length).toBeGreaterThan(0),
+    );
+    await settle();
+    expect(shown('recurring-expense-dialog-confirm')).toHaveLength(1);
+
+    shown('recurring-expense-dialog-confirm')[0].click();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[data-testid="field-error-startsOn"]')).not.toBeNull(),
+    );
+    expect(shown('recurring-expense-dialog-confirm')).toHaveLength(1);
+    expect(successToasts()).toEqual([]);
   });
 
   it('offers no « Rendre récurrente » while the company has no recurring expenses, nor to a reader', async () => {

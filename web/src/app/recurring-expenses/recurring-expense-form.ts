@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import type { DescriptorFormGroup } from '../shared/form/form-builder';
-import type { FieldConflict } from '../shared/form/form-merge';
 import type { FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
-import {
-  scheduleFailure,
-  scheduleFields,
-  scheduleOf,
-  scheduleValues,
-} from '../shared/schedule/schedule';
+import { scheduleFields, scheduleOf, scheduleValues } from '../shared/schedule/schedule';
+import { type ScheduleAnswer, ScheduleAsk } from '../shared/schedule/schedule-ask';
 import type {
   RecurringExpenseDraft,
   RecurringExpenseRevision,
@@ -121,20 +116,11 @@ export function recurringExpenseRevision(
   };
 }
 
-/** The fields a refusal can name, each with its own words; a field with none is the form's as a whole. */
-const REFUSED_FIELDS = new Set(['modelExpenseId', 'startsOn', 'endsOn']);
-
-/**
- * What a refusal says: a value refused in the field's own words where it has some, the schedule's for its own, else the
- * general line; any other refusal in its code's words, an answer it has no words for by its code.
- */
+/** What a refusal no field carries says: its code's words, an answer it has no words for by its code. */
 export function recurringExpenseFailure(error: unknown): FieldError {
-  const code = error instanceof RecurringExpenseRefused ? error.code : failureOf(error);
-  if (code !== 'invalid') return refusalKey(`${TEXTS}.errors`, code);
-  const field = error instanceof RecurringExpenseRefused ? error.field : null;
-  return (
-    scheduleFailure(field) ??
-    refusalKey(`${TEXTS}.errors`, field !== null && REFUSED_FIELDS.has(field) ? field : 'invalid')
+  return refusalKey(
+    `${TEXTS}.errors`,
+    error instanceof RecurringExpenseRefused ? error.code : failureOf(error),
   );
 }
 
@@ -144,14 +130,14 @@ export interface RecurringExpenseDialogData {
   /** The title and the confirming word: « Rendre récurrente » or « Enregistrer ». */
   title: string;
   confirm: string;
-  /** Asked again over a version saved since: the fields both sides changed, what is typed kept until one is chosen. */
-  conflicts?: readonly FieldConflict[];
+  /** Makes or revises it with what the form holds, which stays open until it is kept. */
+  send: (values: FormValues) => Promise<ScheduleAnswer>;
 }
 
 /**
  * « Rendre récurrente », asked over the expense, and its revision from the list: each occurrence from the first day on
- * drafts a copy, for a person to check and record; nothing is recorded by itself. The dialog answers with what the
- * form holds; making or revising it is the page's.
+ * drafts a copy, for a person to check and record; nothing is recorded by itself. Making or revising it is the page's,
+ * through `send`.
  */
 @Component({
   selector: 'app-recurring-expense-dialog',
@@ -166,10 +152,15 @@ export interface RecurringExpenseDialogData {
         [descriptor]="data.descriptor"
         [form]="data.group"
         testId="recurring-expense-form"
-        [conflicts]="conflicts()"
-        (resolved)="resolve($event)"
+        [conflicts]="ask.conflicts()"
+        (resolved)="ask.resolve($event)"
         (submitted)="answer()"
       />
+      @if (ask.unplaced(); as said) {
+        <p role="alert" class="text-sm text-error" data-testid="recurring-expense-dialog-refused">
+          {{ said.key | translate: said.params }}
+        </p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button
@@ -183,6 +174,7 @@ export interface RecurringExpenseDialogData {
       <button
         mat-flat-button
         type="button"
+        [disabled]="ask.busy()"
         (click)="answer()"
         data-testid="recurring-expense-dialog-confirm"
       >
@@ -191,26 +183,18 @@ export interface RecurringExpenseDialogData {
     </mat-dialog-actions>
   `,
 })
-// refusals-placed: the dialog closes before its request is sent, so a refusal comes back as a toast naming the field
 export class RecurringExpenseDialog {
-  protected readonly ref =
-    inject<MatDialogRef<RecurringExpenseDialog, FormValues | null>>(MatDialogRef);
+  protected readonly ref = inject<MatDialogRef<RecurringExpenseDialog, null>>(MatDialogRef);
   protected readonly data = inject<RecurringExpenseDialogData>(MAT_DIALOG_DATA);
-  protected readonly conflicts = signal<readonly FieldConflict[]>(this.data.conflicts ?? []);
+  protected readonly ask = new ScheduleAsk(this.data.group);
+  private readonly form = viewChild(DescriptorForm);
 
-  /** Theirs replaces what is typed; mine keeps it. Either way the field is no longer in question. */
-  protected resolve({ field, choice }: { field: string; choice: 'theirs' | 'mine' }): void {
-    const conflict = this.conflicts().find((one) => one.field === field);
-    if (conflict === undefined) return;
-    if (choice === 'theirs') this.data.group.controls[field]?.setValue(conflict.theirs);
-    this.conflicts.update((all) => all.filter((one) => one !== conflict));
-  }
-
-  protected answer(): void {
-    if (this.data.group.invalid) {
-      this.data.group.markAllAsTouched();
-      return;
-    }
-    this.ref.close(this.data.group.getRawValue() as FormValues);
+  protected async answer(): Promise<void> {
+    const done = await this.ask.send(
+      this.data.send,
+      () => this.form()?.showErrors(),
+      (refusals) => this.form()?.showRefused(refusals) ?? refusals,
+    );
+    if (done) this.ref.close(null);
   }
 }

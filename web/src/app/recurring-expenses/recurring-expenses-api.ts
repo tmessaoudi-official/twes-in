@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   RecurringExpenseRecurringExpenseCreateValidationRecurringExpenseCreate as RecurringExpenseCreate,
@@ -9,7 +9,8 @@ import type {
   RecurringExpenseRecurringExpenseReviseRecordReviseValidationRecurringExpenseReviseRecordRevise as RecurringExpenseRevise,
 } from '../api/types.gen';
 import { isRecordChanged } from '../shared/errors/record-changed';
-import { refusalsIn } from '../shared/form/field-refusals';
+import type { FieldRefusal } from '../shared/form/field-refusals';
+import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import {
   SCHEDULE_ANCHORS,
   SCHEDULE_UNITS,
@@ -28,11 +29,11 @@ import { refusedFor } from '../shared/errors/said-already';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
-/** Thrown when the API refuses; carries the code the screen translates and, for a 422, the field it was about. */
+/** Thrown when the API refuses; carries the code the screen translates and what it refused, field by field. */
 export class RecurringExpenseRefused extends Error {
   constructor(
     readonly code: RecurringExpenseError | UnknownRefusal,
-    readonly field: string | null = null,
+    readonly refusals: readonly FieldRefusal[] = [],
   ) {
     super(codeText(code));
   }
@@ -42,6 +43,7 @@ export class RecurringExpenseRefused extends Error {
 @Injectable({ providedIn: 'root' })
 export class RecurringExpensesApi {
   private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
 
   /** The company's recurring expenses, the next to draft first and the ended last. */
   async list(companyId: string): Promise<RecurringExpenseRow[]> {
@@ -51,7 +53,7 @@ export class RecurringExpensesApi {
       );
       return rows.map(toRow);
     } catch (error) {
-      throw refused(error);
+      throw await this.refused(error);
     }
   }
 
@@ -71,7 +73,7 @@ export class RecurringExpensesApi {
         ),
       );
     } catch (error) {
-      throw refused(error);
+      throw await this.refused(error);
     }
   }
 
@@ -97,8 +99,28 @@ export class RecurringExpensesApi {
         ),
       );
     } catch (error) {
-      throw refused(error);
+      throw await this.refused(error);
     }
+  }
+
+  /** A 422 names its fields as the form does (`startsOn`, `monthDay`), which says each under its own. */
+  private async refused(error: unknown): Promise<RecurringExpenseRefused> {
+    if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
+      return refusedFor(error, new RecurringExpenseRefused(failureOf(error)));
+    }
+    if (error.status === 404) {
+      return refusedFor(error, new RecurringExpenseRefused('not_found'));
+    }
+    if (error.status === 409 && isRecordChanged(error.error)) {
+      return refusedFor(error, new RecurringExpenseRefused('record_changed'));
+    }
+    return refusedFor(
+      error,
+      new RecurringExpenseRefused(
+        unnamedRefusal(error),
+        await formRefusalsIn(this.injector, error),
+      ),
+    );
   }
 }
 
@@ -150,22 +172,4 @@ function toRow(raw: RecurringExpenseRecurringExpenseRead): RecurringExpenseRow {
     // Every read carries it; a 0 would be refused by the API rather than taken for a version.
     version: raw.version ?? 0,
   };
-}
-
-/** A 422 names its field as the form does (`startsOn`, `monthDay`); a refusal naming none is the form's as a whole. */
-function refused(error: unknown): RecurringExpenseRefused {
-  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new RecurringExpenseRefused(failureOf(error)));
-  }
-  if (error.status === 404) {
-    return refusedFor(error, new RecurringExpenseRefused('not_found'));
-  }
-  if (error.status === 409 && isRecordChanged(error.error)) {
-    return refusedFor(error, new RecurringExpenseRefused('record_changed'));
-  }
-  const [first] = refusalsIn(error.error);
-  return refusedFor(
-    error,
-    new RecurringExpenseRefused(unnamedRefusal(error), first?.field ?? null),
-  );
 }

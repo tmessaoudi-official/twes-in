@@ -188,12 +188,15 @@ describe('RecurringExpensesApi', () => {
     http.expectOne({ method: 'POST', url }).flush(
       {
         violations: [
-          { propertyPath: 'startsOn', message: 'past', payload: { reason: 'day_past' } },
+          { propertyPath: 'startsOn', message: 'past', payload: { reason: 'first_day_past' } },
         ],
       },
       { status: 422, statusText: 'Unprocessable Content' },
     );
-    await expect(made).rejects.toMatchObject({ code: 'invalid', field: 'startsOn' });
+    await expect(made).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'startsOn', reason: 'first_day_past', params: {} }],
+    });
 
     const revised = api.revise('c1', 'r1', {
       schedule: {
@@ -214,7 +217,7 @@ describe('RecurringExpensesApi', () => {
       .flush({ detail: 'no.' }, { status: 422, statusText: 'Unprocessable Content' });
     const refusal = await revised.catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(RecurringExpenseRefused);
-    expect((refusal as RecurringExpenseRefused).field).toBeNull();
+    expect((refusal as RecurringExpenseRefused).refusals).toEqual([]);
 
     const listed = api.list('c1');
     http.expectOne({ method: 'GET', url }).error(new ProgressEvent('error'));

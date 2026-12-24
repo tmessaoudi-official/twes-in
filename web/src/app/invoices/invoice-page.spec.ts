@@ -40,7 +40,7 @@ import { ProductScans } from '../products/scan/product-scans';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
-import { RecurringApi } from '../recurring/recurring-api';
+import { RecurringApi, RecurringRefused } from '../recurring/recurring-api';
 import type {
   CustomerOption,
   InvoiceOptions,
@@ -3036,6 +3036,33 @@ describe('InvoicePage', () => {
     q('document-more')!.click();
     await settle();
     expect(over('document-menu-make-recurring')).toBeNull();
+  });
+
+  it('keeps « Rendre récurrente » open on a refused day, said under it, and asks once however often it is pressed', async () => {
+    modulesOn.add('recurring');
+    invoice.set(issued);
+    await open('i1');
+    recurring.create.mockRejectedValueOnce(
+      new RecurringRefused('invalid', [{ field: 'startsOn', reason: 'unheard_of', params: {} }]),
+    );
+    q('document-more')!.click();
+    await settle();
+    const action = over('document-menu-make-recurring')!;
+    action.click();
+    action.click();
+    await vi.waitFor(() => expect(over('make-recurring-title')).not.toBeNull());
+    await settle();
+    expect(document.querySelectorAll('[data-testid="make-recurring-title"]')).toHaveLength(1);
+
+    over('make-recurring-confirm')!.click();
+    await vi.waitFor(() =>
+      expect(over('field-error-startsOn')?.textContent).toContain('Valeur refusée.'),
+    );
+    expect(successToasts()).toEqual([]);
+
+    over('make-recurring-confirm')!.click();
+    await settle();
+    expect(recurring.create).toHaveBeenCalledTimes(1);
   });
 
   it('copies a document into a new draft, and goes to the copy', async () => {

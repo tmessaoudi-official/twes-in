@@ -321,6 +321,39 @@ describe('InvoiceActions', () => {
     expect(navigate, 'closing the dialog opens nothing').not.toHaveBeenCalled();
   });
 
+  it('drafts one delivery note, and opens one dialog, however often it is pressed before its words are read', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    modules.add('delivery_notes');
+    const ofGoods: InvoiceRow = {
+      ...due,
+      deliveries: [
+        {
+          lineId: 'l1',
+          description: 'Tour CNC',
+          quantity: '6.000',
+          returned: '0.000',
+          onNotes: '0.000',
+          delivered: '0.000',
+          left: '6.000',
+        },
+      ],
+    };
+    const press = (id: string): void => {
+      const action = onRecord(actions().declare(), ofGoods, false).find((one) => one.id === id)!;
+      action.run?.();
+      action.run?.();
+    };
+    const deliver = Object.assign(facade, { deliver: vi.fn().mockResolvedValue(null) });
+    press('deliver');
+    await new Promise((done) => setTimeout(done));
+    expect(deliver.deliver).toHaveBeenCalledTimes(1);
+
+    dialog.open.mockReturnValue({ afterClosed: () => of(null) });
+    press('deliver-part');
+    await new Promise((done) => setTimeout(done));
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+  });
+
   it('offers the Factur-X files only where the company’s preset writes them, of an issued document', () => {
     // The preset decides, never the country: a Tunisian company whose preset wrote Factur-X would be offered it.
     formats = ['factur_x'];

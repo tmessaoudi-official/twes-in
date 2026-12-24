@@ -56,6 +56,7 @@ class StaticLoader implements TranslateLoader {
           variable: 'Montant variable',
         },
       },
+      import: { rejections: { last_day_before_first: 'Trop tôt.' } },
     });
   }
 }
@@ -495,16 +496,49 @@ describe('RecurringExpensesPage', () => {
     );
   });
 
-  it('names a refused field in its own words, and the rest in the general line', () => {
-    const refused = (field: string | null) =>
-      recurringExpenseFailure(new RecurringExpenseRefused('invalid', field)).key;
-    expect(refused('monthDay')).toBe('schedule.errors.monthDay');
-    expect(refused('startsOn')).toBe('expenses.recurring.errors.startsOn');
-    expect(refused('unit')).toBe('expenses.recurring.errors.invalid');
-    expect(refused(null)).toBe('expenses.recurring.errors.invalid');
+  it('says what the API refused under its field, the dialog open on what was typed', async () => {
+    api.revise.mockRejectedValueOnce(
+      new RecurringExpenseRefused('invalid', [
+        { field: 'endsOn', reason: 'last_day_before_first', params: {} },
+      ]),
+    );
+    await open();
+
+    await rowAction('revise', 'r1');
+    const every = anywhere('field-every') as HTMLInputElement;
+    every.value = '3';
+    every.dispatchEvent(new Event('input'));
+    anywhere('recurring-expense-dialog-confirm')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(anywhere('field-error-endsOn')?.textContent).toContain('Trop tôt.'),
+    );
+    expect((anywhere('field-every') as HTMLInputElement).value).toBe('3');
+    expect(failureToasts()).toEqual([]);
+    expect(anywhere('recurring-expense-dialog-refused')).toBeNull();
+  });
+
+  it('keeps what was typed when the server did not answer', async () => {
+    api.revise.mockRejectedValueOnce(new RecurringExpenseRefused('network'));
+    await open();
+
+    await rowAction('revise', 'r1');
+    const every = anywhere('field-every') as HTMLInputElement;
+    every.value = '3';
+    every.dispatchEvent(new Event('input'));
+    anywhere('recurring-expense-dialog-confirm')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['expenses.recurring.errors.network']));
+    await settle();
+    expect((anywhere('field-every') as HTMLInputElement).value).toBe('3');
   });
 
   it('says a lost connection as the network and an answer it has no words for by its code, never as invalid', () => {
+    expect(recurringExpenseFailure(new RecurringExpenseRefused('invalid')).key).toBe(
+      'expenses.recurring.errors.invalid',
+    );
     expect(recurringExpenseFailure(new RecurringExpenseRefused('network')).key).toBe(
       'expenses.recurring.errors.network',
     );

@@ -92,10 +92,7 @@
       "errors": {
         "invalid": "The recurring expense could not be saved.",
         "not_found": "This recurring expense no longer exists.",
-        "network": "The server is not answering. Try again in a moment.",
-        "modelExpenseId": "This expense cannot be copied.",
-        "startsOn": "The first draft is made today or later, never on a past day.",
-        "endsOn": "The last day comes on or after the first draft's day."
+        "network": "The server is not answering. Try again in a moment."
       }
     },
     "form": {

@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { OneAtATime } from '../shared/actions/one-at-a-time';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -76,6 +77,7 @@ export class StockLocationsPage implements OnInit {
   private readonly auth = inject(AuthFacade);
   private readonly dialog = inject(MatDialog);
   private readonly texts = inject(TextsParts);
+  private readonly opening = new OneAtATime();
   private readonly deletes = inject(RecordDeletes);
 
   /**
@@ -93,7 +95,7 @@ export class StockLocationsPage implements OnInit {
         label: 'inventory.locations.contents',
         labelParams: (row) => ({ name: row.path }),
         icon: 'inventory_2',
-        run: (row) => void this.showContents(row),
+        run: (row) => void this.opening.run(() => this.showContents(row)),
       },
       {
         // Count mode at that place, the address its printed label carries: walking it with a scanner.
@@ -245,7 +247,7 @@ export class StockLocationsPage implements OnInit {
     }
   }
 
-  protected async showContents(row: StockLocationListRow): Promise<void> {
+  private async showContents(row: StockLocationListRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
     // A count asked from a line says what it changes, in texts this route does not open by itself.

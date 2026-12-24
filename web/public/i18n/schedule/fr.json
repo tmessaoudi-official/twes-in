@@ -42,12 +42,6 @@
       "last_weekday": "{{every}}, le dernier {{weekday}}"
     },
     "in_month": "{{on}}, en {{month}}",
-    "errors": {
-      "every": "L’intervalle va de 1 à 99.",
-      "monthDay": "Le jour du mois va de 1 à 31.",
-      "ordinal": "Choisissez lequel.",
-      "weekday": "Choisissez un jour de la semaine."
-    },
     "stopped": {
       "invoice": {
         "gone": "La facture copiée a été supprimée.",

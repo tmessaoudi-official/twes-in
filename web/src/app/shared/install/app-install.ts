@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { computed, DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
+import { OneAtATime } from '../actions/one-at-a-time';
 import { Brand } from '../brand/brand';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
@@ -30,6 +31,7 @@ export class AppInstall {
   private readonly feedback = inject(Feedback);
   private readonly dialogs = inject(LazyDialog);
   private readonly texts = inject(TextsParts);
+  private readonly opening = new OneAtATime();
   /** The browser's offer, kept to open its dialog when the person asks; used once, as the browser allows. */
   private readonly deferred = signal<BeforeInstallPromptEvent | null>(null);
   private readonly installed = signal(this.runsInstalled());
@@ -71,7 +73,7 @@ export class AppInstall {
       });
       return;
     }
-    if (this.offer() === 'guide') void this.guide();
+    if (this.offer() === 'guide') void this.opening.run(() => this.guide());
   }
 
   private async guide(): Promise<void> {
