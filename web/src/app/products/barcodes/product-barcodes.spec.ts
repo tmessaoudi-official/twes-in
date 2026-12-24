@@ -28,9 +28,12 @@ const unit: ProductBarcode = { role: 'unit', code: '3017620422003', quantity: 1,
 
 describe('ProductBarcodesSection', () => {
   const refusal = signal<BarcodesRefusal | null>(null);
+  /** The codes the section's own save left, as the API answered them. */
+  const left = signal<readonly ProductBarcode[] | null>(null);
   const facade = {
     busy: signal(false).asReadonly(),
     refusal: refusal.asReadonly(),
+    left: left.asReadonly(),
     suppliers: signal([{ id: 'v1', label: 'F-001 · Sotupa' }]).asReadonly(),
     loadSuppliers: vi.fn(),
     save: vi.fn(),
@@ -82,6 +85,7 @@ describe('ProductBarcodesSection', () => {
 
   beforeEach(() => {
     refusal.set(null);
+    left.set(null);
     modules.clear();
     modules.add('vendors');
     denied.clear();
@@ -141,6 +145,47 @@ describe('ProductBarcodesSection', () => {
     );
     expect(successToasts()).toContain('products.barcodes.saved');
     expect(moved).toEqual(['saved']);
+  });
+
+  it('keeps a code scanned while a save is on its way, unsaved over the codes just saved', async () => {
+    let answer: (outcome: string) => void = () => undefined;
+    facade.save.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    await scan('10012345678902');
+    (q('product-barcodes-save') as HTMLButtonElement).click();
+    const sent = facade.save.mock.calls[0]?.[2] as ProductBarcode[];
+
+    await scan('2000000000015');
+    left.set([...sent]);
+    answer('saved');
+    await savedElsewhere([...sent], 4);
+
+    expect(codes()).toEqual(['3017620422003', '10012345678902', '2000000000015']);
+    expect(q('field-conflict-barcodes')).toBeNull();
+    expect(TestBed.inject(UnsavedChanges).count()).toBeGreaterThan(0);
+
+    // Somebody else's codes saved since are a conflict again.
+    await savedElsewhere([unit], 5);
+    expect(q('field-conflict-barcodes')).not.toBeNull();
+  });
+
+  it('keeps a code taken off while the save that added it is on its way', async () => {
+    let answer: (outcome: string) => void = () => undefined;
+    facade.save.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    await scan('10012345678902');
+    (q('product-barcodes-save') as HTMLButtonElement).click();
+    const sent = facade.save.mock.calls[0]?.[2] as ProductBarcode[];
+
+    (q('product-barcode-remove-1') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    left.set([...sent]);
+    answer('saved');
+    await savedElsewhere([...sent], 4);
+
+    expect(codes()).toEqual(['3017620422003']);
+    expect(q('field-conflict-barcodes')).toBeNull();
+    expect((q('product-barcodes-save') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('says a save refused as made over a version saved since, keeping the rows typed', async () => {

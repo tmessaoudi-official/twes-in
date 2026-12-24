@@ -101,7 +101,9 @@ export class ProductBarcodesSection implements OnInit {
    * What the saved list SAYS, so a reload answering the same codes as new objects keeps what is being typed
    * (CLAUDE.md lesson, 2026-09-14).
    */
-  private readonly savedKey = computed(() => `${this.productId()}|${JSON.stringify(this.saved())}`);
+  private readonly savedKey = computed(() => this.keyOf(this.saved()));
+  /** The rows this section sent last and the list they stood on: `facade.left` is the one their save left. */
+  private readonly sent = signal<{ over: string; rows: readonly ProductBarcode[] } | null>(null);
   private readonly rowsKey = computed(
     () => ({
       productId: this.productId(),
@@ -114,7 +116,8 @@ export class ProductBarcodesSection implements OnInit {
   /**
    * The rows being edited and the saved list they stand on. Another product starts them again; a list saved since by
    * someone else replaces rows nobody touched, and rows being typed are kept while the conflict says so (a form being
-   * typed in keeps what is typed and shows the banner).
+   * typed in keeps what is typed and shows the banner). A list this section saved itself is no conflict: what changed
+   * while it was on its way stays, unsaved over it.
    */
   private readonly draft = linkedSignal<
     {
@@ -131,11 +134,18 @@ export class ProductBarcodesSection implements OnInit {
         let draft = { rows: key.list.map((row) => ({ ...row })), base: key.saved };
         if (previous !== undefined && previous.source.productId === key.productId) {
           const kept = previous.value;
-          const typed =
-            !sameCodes(kept.rows, previous.source.list) && !sameCodes(kept.rows, key.list);
-          // A code sent while the same list is being edited (a scan on the product's own page, docs/SPEC.md § 7,
-          // 2026-09-25 10:13) joins the rows not saved yet, as do rows typed over a list saved since.
-          if (kept.base === key.saved || typed) draft = kept;
+          const sent = this.sent();
+          const left = this.facade.left();
+          if (sent?.over === kept.base && left !== null && this.keyOf(left) === key.saved) {
+            // The section's own save, the rows having changed since it was sent or not.
+            if (!sameCodes(kept.rows, sent.rows)) draft = { rows: kept.rows, base: key.saved };
+          } else {
+            const typed =
+              !sameCodes(kept.rows, previous.source.list) && !sameCodes(kept.rows, key.list);
+            // A code sent while the same list is being edited (a scan on the product's own page, docs/SPEC.md § 7,
+            // 2026-09-25 10:13) joins the rows not saved yet, as do rows typed over a list saved since.
+            if (kept.base === key.saved || typed) draft = kept;
+          }
         }
         // Read-only, the section shows what is saved and never these rows.
         return key.adding === undefined
@@ -296,6 +306,7 @@ export class ProductBarcodesSection implements OnInit {
       this.add(field);
       if (!this.savable()) return;
     }
+    this.sent.set({ over: this.draft().base, rows: this.rows() });
     const outcome = await this.facade.save(
       companyId,
       this.productId(),
@@ -304,6 +315,10 @@ export class ProductBarcodesSection implements OnInit {
     );
     if (outcome === 'saved') this.feedback.success('products.barcodes.saved');
     if (outcome !== 'refused') this.moved.emit(outcome);
+  }
+
+  private keyOf(saved: readonly ProductBarcode[]): string {
+    return `${this.productId()}|${JSON.stringify(saved)}`;
   }
 
   private setRows(rows: ProductBarcode[]): void {

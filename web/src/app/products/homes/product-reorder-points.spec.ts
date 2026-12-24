@@ -132,6 +132,32 @@ describe('ProductReorderPointsSection', () => {
     expect(moved).toEqual(['saved']);
   });
 
+  it.each(['saved', 'cleared'])(
+    'keeps what is typed while a point is being %s, unsaved over the one just written',
+    async (how) => {
+      let answer: (outcome: string) => void = () => undefined;
+      facade.set.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      await open();
+      await typeInto('SIEGE', '5');
+      q(`product-reorder-${how === 'saved' ? 'save' : 'clear'}-SIEGE`)!.click();
+
+      await typeInto('SIEGE', '50');
+      rows.set([row('SIEGE', how === 'saved' ? '5.000' : null), row('SFAX', null)]);
+      answer('saved');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect((q('product-reorder-quantity-SIEGE') as HTMLInputElement).value).toBe('50');
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+      expect(q('field-conflict-reorder-SIEGE')).toBeNull();
+
+      // Written by somebody else since, it is a conflict again.
+      rows.set([row('SIEGE', '7.000'), row('SFAX', null)]);
+      fixture.detectChanges();
+      expect(q('field-conflict-reorder-SIEGE')).not.toBeNull();
+    },
+  );
+
   it('tells the page a point read before the product was saved elsewhere, keeping what was typed', async () => {
     facade.set.mockResolvedValue('changed');
     await open();

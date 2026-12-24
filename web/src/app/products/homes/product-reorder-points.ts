@@ -140,7 +140,9 @@ export class ProductReorderPointsSection implements OnInit {
   /** A point saved by someone else while this one was being typed. */
   protected changedSince(row: ProductReorderPointRow): boolean {
     const bases = this.bases();
-    return row.establishmentId in bases && bases[row.establishmentId] !== row.quantity;
+    return (
+      row.establishmentId in bases && plain(bases[row.establishmentId]) !== plain(row.quantity)
+    );
   }
 
   /** Theirs replaces what was typed; mine keeps it, to be saved over theirs. */
@@ -166,6 +168,7 @@ export class ProductReorderPointsSection implements OnInit {
     const quantity = typedText(this.valueOf(row));
     // An emptied field is the point cleared, said and undone as the cross beside it does.
     if (quantity === '') return this.clear(row);
+    const sent = this.typed()[row.establishmentId];
     const outcome = await this.points.set(
       companyId,
       this.productId(),
@@ -174,7 +177,7 @@ export class ProductReorderPointsSection implements OnInit {
       this.version(),
     );
     if (outcome === 'saved') {
-      this.forget(row);
+      this.written(row, sent, quantity);
       this.feedback.success('products.reorder.saved');
     }
     this.told(outcome);
@@ -183,6 +186,7 @@ export class ProductReorderPointsSection implements OnInit {
   protected async clear(row: ProductReorderPointRow): Promise<void> {
     const companyId = this.companyId();
     if (companyId === null) return;
+    const sent = this.typed()[row.establishmentId];
     const outcome = await this.points.set(
       companyId,
       this.productId(),
@@ -192,7 +196,7 @@ export class ProductReorderPointsSection implements OnInit {
     );
     // Undo first: nothing asks before a point is cleared, and « Annuler » sets the one it held again.
     if (outcome === 'saved') {
-      this.forget(row);
+      this.written(row, sent, null);
       const held = row.quantity;
       this.feedback.success(
         'products.reorder.cleared',
@@ -227,6 +231,16 @@ export class ProductReorderPointsSection implements OnInit {
 
   private told(outcome: ReorderPointWrite): void {
     if (outcome !== 'refused') this.moved.emit(outcome);
+  }
+
+  /** What was typed while the write was on its way stays, unsaved over the point just written. */
+  private written(
+    row: ProductReorderPointRow,
+    sent: string | undefined,
+    quantity: string | null,
+  ): void {
+    if (this.typed()[row.establishmentId] === sent) this.forget(row);
+    else this.bases.update((bases) => ({ ...bases, [row.establishmentId]: quantity }));
   }
 
   private forget(row: ProductReorderPointRow): void {

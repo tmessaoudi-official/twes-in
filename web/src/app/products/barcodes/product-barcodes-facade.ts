@@ -40,11 +40,14 @@ export class ProductBarcodes {
   private readonly products = inject(ProductsFacade);
   private readonly state = requestState(refusalOf);
   private readonly suppliersSignal = signal<readonly SupplierChoice[]>([]);
+  private readonly leftSignal = signal<readonly ProductBarcode[] | null>(null);
   private readonly supplierReads = new LatestRequest();
 
   readonly busy = this.state.busy;
   readonly refusal = this.state.error;
   readonly suppliers = this.suppliersSignal.asReadonly();
+  /** The codes the last save here left, as the API answered them: the product's own once it shows them. */
+  readonly left = this.leftSignal.asReadonly();
 
   /**
    * The company's active suppliers a supplier's code may name, every one: the choice says nothing of one it leaves
@@ -101,6 +104,8 @@ export class ProductBarcodes {
       },
     );
     if (saved !== null) {
+      // answer-order: one save at a time, and the section takes it only for the list that save was sent over.
+      this.leftSignal.set(saved.barcodes);
       this.products.barcodesSaved(productId, saved.barcodes, saved.version);
       return 'saved';
     }
@@ -137,6 +142,8 @@ export class ProductBarcodes {
           return true;
         });
       if (!same) return 'changed';
+      // answer-order: one save at a time, and the section takes it only for the list that save was sent over.
+      this.leftSignal.set(held.barcodes);
       this.products.barcodesSaved(productId, held.barcodes, held.version);
       return 'saved';
     } catch {
