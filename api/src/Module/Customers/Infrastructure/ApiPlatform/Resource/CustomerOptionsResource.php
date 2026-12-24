@@ -38,6 +38,14 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class CustomerOptionsResource
 {
     public const string READ = 'customer_options:read';
+    private const array TAXES = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'family'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'family' => ['type' => 'string']],
+        ],
+    ];
 
     /** The company's country: an address without one is there. */
     #[ApiProperty(identifier: false)]
@@ -69,14 +77,16 @@ final class CustomerOptionsResource
     public array $regimes = [];
 
     /** @var list<CustomerTaxOption> */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'family'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'family' => ['type' => 'string']],
-        ],
-    ])]
+    #[ApiProperty(schema: self::TAXES)]
     #[Groups([self::READ])]
     public array $taxes = [];
+
+    /**
+     * The taxes switched off since, which a customer may still hold: named, never offered to one that does not.
+     *
+     * @var list<CustomerTaxOption>
+     */
+    #[ApiProperty(schema: self::TAXES)]
+    #[Groups([self::READ])]
+    public array $retiredTaxes = [];
 }

@@ -201,13 +201,24 @@ export class ProductPage {
   protected readonly photoMaxBytes = computed(() => this.facade.options()?.photoMaxBytes ?? null);
   /** Who it is bought from is named while the company keeps a vendor book; without it, the product keeps its own. */
   protected readonly showsVendors = computed(() => this.auth.hasModule('vendors'));
-  /** The unit the product has, by itself: a product read again with the same one must not draw its form again. */
-  private readonly heldUnit = computed(
+  /** The unit and the taxes the product has, by themselves: one read again with the same must not draw its form again. */
+  private readonly heldChoices = computed(
     () => {
       const current = this.current();
-      return current ? { unitId: current.unitId, unitName: current.unitName } : null;
+      return current
+        ? {
+            unitId: current.unitId,
+            unitName: current.unitName,
+            defaultTaxComponentIds: current.defaultTaxComponentIds,
+          }
+        : null;
     },
-    { equal: (a, b) => a?.unitId === b?.unitId && a?.unitName === b?.unitName },
+    {
+      equal: (a, b) =>
+        a?.unitId === b?.unitId &&
+        a?.unitName === b?.unitName &&
+        a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join(),
+    },
   );
   protected readonly descriptor = computed(() => {
     const options = this.facade.options();
@@ -221,7 +232,7 @@ export class ProductPage {
             cost: this.showsCost(),
             newProduct: this.id() === null,
             vendors: this.showsVendors(),
-            held: this.heldUnit(),
+            held: this.heldChoices(),
           },
           this.facade.unreadParts(),
         );
@@ -279,8 +290,9 @@ export class ProductPage {
   protected readonly sync = liveRecord({
     // Its homes and reorder points are audited under kinds of their own and shown beside the form, which their change moves.
     kind: ['product', 'product_home_location', 'product_reorder_point'],
-    // A unit switched off is in no list of units: its name is the one read with the product.
-    readsAgainOn: ['unit'],
+    // A unit switched off is in no list of units: its name is the one read with the product. A tax's is the options',
+    // read with it.
+    readsAgainOn: ['unit', 'tax_component'],
     id: this.id,
     form: this.form,
     reload: async () => {

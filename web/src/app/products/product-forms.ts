@@ -10,6 +10,7 @@ import {
 import type { CustomFieldDefinition } from '../shared/custom-fields/custom-fields-types';
 import type { UnreadPart } from '../shared/errors/unknown-refusal';
 import { withCustomFields } from '../shared/form/form-builder';
+import { heldTaxes, taxOptions } from '../shared/form/choices/held-taxes';
 import type {
   FieldOption,
   FieldValue,
@@ -384,8 +385,8 @@ export function productForm(
     readonly cost: boolean;
     readonly newProduct?: boolean;
     readonly vendors?: boolean;
-    /** The product the form revises, which keeps a unit switched off since. */
-    readonly held?: Pick<ProductRow, 'unitId' | 'unitName'> | null;
+    /** The product the form revises, which keeps a unit and the taxes switched off since. */
+    readonly held?: Pick<ProductRow, 'unitId' | 'unitName' | 'defaultTaxComponentIds'> | null;
   } = {
     cost: true,
   },
@@ -400,7 +401,7 @@ export function productForm(
       label: `${FIELDS}.defaultTaxComponentIds`,
       kind: 'multiselect',
       span: 2,
-      options: options.taxes.map((tax) => ({ value: tax.id, label: tax.name, ownWords: true })),
+      options: taxOptions(options, shown.held?.defaultTaxComponentIds ?? []),
     },
   ];
 
@@ -602,7 +603,7 @@ export function productValues(
   };
   // A new product starts with the company's default rate ticked, as a line naming no product is charged it; a product
   // already held keeps its own, none at all for an exempt good.
-  values['defaultTaxComponentIds'] = offeredTaxes(
+  values['defaultTaxComponentIds'] = heldTaxes(
     options,
     row?.defaultTaxComponentIds ??
       options.taxes.filter((tax) => tax.isDefault).map((tax) => tax.id),
@@ -633,7 +634,7 @@ export function productInput(
     unitPriceNet: typedText(String(values['unitPriceNet'] ?? '')),
     costPrice: 'costPrice' in values ? text(values['costPrice']) : (kept?.costPrice ?? null),
     categoryId: text(values['categoryId']),
-    defaultTaxComponentIds: offeredTaxes(options, values['defaultTaxComponentIds']),
+    defaultTaxComponentIds: heldTaxes(options, values['defaultTaxComponentIds']),
     isActive: values['isActive'] === true,
     customFields: customFieldInput(fields, values),
     toCheck: values['toCheck'] === true,
@@ -656,12 +657,6 @@ function ids(held: FieldValue | undefined): string[] {
   return Array.isArray(held)
     ? [...new Set(held.filter((id): id is string => typeof id === 'string'))]
     : [];
-}
-
-/** The taxes the company offers that are held, in the order it offers them: a list a person ticked in any order. */
-function offeredTaxes(options: ProductOptions, held: FieldValue | undefined): string[] {
-  const chosen = Array.isArray(held) ? held : [];
-  return options.taxes.filter((tax) => chosen.includes(tax.id)).map((tax) => tax.id);
 }
 
 const CATEGORY_FIELDS = 'products.categories.fields';

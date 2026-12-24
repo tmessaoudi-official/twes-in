@@ -14,6 +14,7 @@ import {
 } from '../shared/custom-fields/custom-fields';
 import type { CustomFieldDefinition } from '../shared/custom-fields/custom-fields-types';
 import { withCustomFields } from '../shared/form/form-builder';
+import { heldTaxes, taxOptions } from '../shared/form/choices/held-taxes';
 import { fromSave } from '../shared/form/kept/saved-writes';
 import type {
   FieldValue,
@@ -338,7 +339,7 @@ export function linkShippingToBilling(form: FormGroup): Subscription | null {
 /**
  * The customer form, from what the company's preset and fiscal setup offer: its registration numbers (shown for a
  * business, never required here because only the API knows whether the customer is billed at home), its regimes
- * and one box per active tax a new line for the customer starts with, then the company's own custom fields, joined
+ * and one box per active tax a new line for the customer starts with, or switched off since and still held, then the company's own custom fields, joined
  * through withCustomFields. The API checks everything again.
  */
 export function customerForm(
@@ -346,7 +347,10 @@ export function customerForm(
   groups: readonly CustomerGroupRow[],
   fields: readonly CustomFieldDefinition[] = [],
   unread: readonly UnreadPart[] = [],
+  /** The customer the form revises, which keeps the taxes switched off since. */
+  held: Pick<CustomerRow, 'defaultTaxComponentIds'> | null = null,
 ): FormDescriptor {
+  const taxes = taxOptions(options, held?.defaultTaxComponentIds ?? []);
   const unreadGroups = unread.find((part) => part.unread === 'customer_groups');
   const unreadFields = unread.find((part) => part.unread === 'custom_fields');
   const identifiers: FormField[] = options.identifiers.map((identifier) => ({
@@ -457,18 +461,14 @@ export function customerForm(
           pattern: '[0-9]{1,3}([.][0-9]{1,3})?',
           hint: 'customers.form.discount_hint',
         },
-        ...(options.taxes.length > 0
+        ...(taxes.length > 0
           ? [
               {
                 id: 'defaultTaxComponentIds',
                 label: `${FIELDS}.defaultTaxComponentIds`,
                 kind: 'multiselect',
                 span: 2,
-                options: options.taxes.map((tax) => ({
-                  value: tax.id,
-                  label: tax.name,
-                  ownWords: true,
-                })),
+                options: taxes,
               } satisfies FormField,
             ]
           : []),
@@ -553,7 +553,7 @@ export function customerValues(
   for (const identifier of options.identifiers) {
     values[IDENTIFIER_PREFIX + identifier.key] = row?.identifiers[identifier.key] ?? '';
   }
-  values['defaultTaxComponentIds'] = offeredTaxes(options, row?.defaultTaxComponentIds ?? []);
+  values['defaultTaxComponentIds'] = heldTaxes(options, row?.defaultTaxComponentIds ?? []);
   return { ...values, ...customFieldValues(fields, row?.customFields ?? {}) };
 }
 
@@ -594,7 +594,7 @@ export function customerInput(
       values[SAME_ADDRESS] === true || Object.values(shipping).every((part) => part === null)
         ? null
         : shipping,
-    defaultTaxComponentIds: offeredTaxes(options, values['defaultTaxComponentIds']),
+    defaultTaxComponentIds: heldTaxes(options, values['defaultTaxComponentIds']),
     defaultDiscountRate: text(values['defaultDiscountRate']),
     notes: text(values['notes']),
     isActive: values['isActive'] === true,
@@ -771,12 +771,6 @@ function address(values: FormValues, prefix: 'billing' | 'shipping'): CustomerAd
     city: text(values[`${prefix}City`]),
     countryCode: country === null ? null : country.toUpperCase(),
   };
-}
-
-/** The taxes the company offers that are held, in the order it offers them: a list a person ticked in any order. */
-function offeredTaxes(options: CustomerOptions, held: FieldValue | undefined): string[] {
-  const chosen = Array.isArray(held) ? held : [];
-  return options.taxes.filter((tax) => chosen.includes(tax.id)).map((tax) => tax.id);
 }
 
 function text(value: FieldValue | undefined): string | null {

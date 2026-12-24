@@ -274,12 +274,14 @@ describe('CustomersApi', () => {
       ],
       regimes: [{ code: 'exempt', label: 'Exonéré', excludedFamilies: ['vat'] }],
       taxes: [{ id: 't1', code: 'TVA19', name: 'TVA 19 %', family: 'vat' }],
+      retiredTaxes: [{ id: 't2', code: 'TVA13', name: 'TVA 13 %', family: 'vat' }],
     });
 
     const options = await pending;
     expect(options.identifiers[0]?.requiredForBusiness).toBe(true);
     expect(options.regimes[0]?.excludedFamilies).toEqual(['vat']);
     expect(options.taxes.map((tax) => tax.code)).toEqual(['TVA19']);
+    expect(options.retiredTaxes.map((tax) => tax.code)).toEqual(['TVA13']);
   });
 
   it('names a group name already taken on its field', async () => {

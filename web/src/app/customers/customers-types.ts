@@ -225,4 +225,6 @@ export interface CustomerOptions {
   identifiers: IdentifierOption[];
   regimes: RegimeOption[];
   taxes: TaxOption[];
+  /** Those switched off since, which a record may still hold: named and kept, offered to no other. */
+  retiredTaxes: TaxOption[];
 }

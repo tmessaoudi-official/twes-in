@@ -342,6 +342,10 @@ describe('ProductsApi', () => {
         { id: 't1', code: 'TVA19', name: 'TVA 19 %', family: 'vat', isDefault: true },
         { id: 't9', code: 'X', name: 'Inconnue', family: 'stamp', isDefault: false },
       ],
+      retiredTaxes: [
+        { id: 't2', code: 'TVA13', name: 'TVA 13 %', family: 'vat', isDefault: false },
+        { id: 't8', code: 'Y', name: 'Inconnue', family: 'stamp', isDefault: false },
+      ],
       photosPerProduct: 6,
       photoMaxBytes: 5242880,
       checkReasons: [],
@@ -352,6 +356,9 @@ describe('ProductsApi', () => {
       currencyScale: 3,
       units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
       taxes: [{ id: 't1', code: 'TVA19', name: 'TVA 19 %', family: 'vat', isDefault: true }],
+      retiredTaxes: [
+        { id: 't2', code: 'TVA13', name: 'TVA 13 %', family: 'vat', isDefault: false },
+      ],
       photosPerProduct: 6,
       photoMaxBytes: 5242880,
       checkReasons: [],

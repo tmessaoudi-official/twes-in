@@ -280,9 +280,11 @@ final readonly class ManageCustomers implements DeclaresAuditActions
                 ?? throw new InvalidCustomer('customerGroupId', 'No customer group of this company has this id.', 'unknown_group_id');
         }
 
+        // A tax switched off since stays with the customers who already hold it, as with the products.
+        $held = $current?->getDefaultTaxComponentIds() ?? [];
         foreach ($input->defaultTaxComponentIds as $taxId) {
             $tax = $this->taxes->ofIdInCompany($taxId, $company->getId());
-            if (null === $tax || !$tax->isActive()) {
+            if (null === $tax || (!$tax->isActive() && !\in_array($taxId->toRfc4122(), $held, true))) {
                 throw new InvalidCustomer('defaultTaxComponentIds', \sprintf('No active tax of this company has the id %s.', $taxId->toRfc4122()), 'unknown_tax', ['id' => $taxId->toRfc4122()]);
             }
             if (\in_array($tax->getFamily(), $regime->getExcludedFamilies(), true)) {

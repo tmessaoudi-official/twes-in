@@ -104,6 +104,34 @@ final class CustomersTest extends ApiTestCase
         self::assertStringContainsString('defaultTaxComponentIds', (string) $this->client->getResponse()->getContent());
     }
 
+    /** As a product keeps its own: a tax switched off since is refused to a customer that did not hold it, and to no other. */
+    public function testACustomerKeepsATaxSwitchedOffSinceAndNoOtherTakesIt(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $tax = $this->taxId('TVA19');
+        $this->postJson($this->path(), $this->customer(['defaultTaxComponentIds' => [$tax]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->getJson($this->companyPath().'/customer-options');
+        self::assertSame([], $this->json()['retiredTaxes'] ?? null);
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET is_active = false WHERE id = ?', [$tax]);
+
+        $this->getJson($this->companyPath().'/customer-options');
+        self::assertNotContains($tax, array_column($this->arrayAt($this->json(), 'taxes'), 'id'));
+        self::assertSame([$tax], array_column($this->arrayAt($this->json(), 'retiredTaxes'), 'id'));
+        $this->sendJson('PUT', $this->path($id), $this->customer(['version' => 1, 'name' => 'Carthage Conseils', 'defaultTaxComponentIds' => [$tax]]));
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Carthage Conseils', [$tax]], [$this->json()['name'] ?? null, $this->json()['defaultTaxComponentIds'] ?? null]);
+
+        // Its regime still decides: one that charges no VAT refuses it, switched off or not.
+        $this->sendJson('PUT', $this->path($id), $this->customer(['version' => 2, 'taxRegime' => 'exempt', 'defaultTaxComponentIds' => [$tax]]));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertStringContainsString('regime_excludes_tax', (string) $this->client->getResponse()->getContent());
+
+        $this->postJson($this->path(), $this->customer(['number' => 'CLI-0002', 'identifiers' => ['matricule_fiscal' => self::MATRICULE], 'defaultTaxComponentIds' => [$tax]]));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertStringContainsString('unknown_tax', (string) $this->client->getResponse()->getContent());
+    }
+
     public function testAMatriculeWrittenAnyWayIsStoredTheOneWayAndOneWrittenBackToFrontIsSaidSo(): void
     {
         $this->signedIn(['customer.read', 'customer.write']);

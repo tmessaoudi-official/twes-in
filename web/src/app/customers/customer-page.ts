@@ -169,6 +169,14 @@ export class CustomerPage {
   protected readonly standing = computed(
     () => this.current() != null && this.mergedAway() === null,
   );
+  /** The taxes the customer has, by themselves: one read again with the same must not draw its form again. */
+  private readonly heldTaxes = computed(
+    () => {
+      const current = this.current();
+      return current ? { defaultTaxComponentIds: current.defaultTaxComponentIds } : null;
+    },
+    { equal: (a, b) => a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join() },
+  );
   protected readonly descriptor = computed(() => {
     const options = this.facade.options();
     return options === null
@@ -178,6 +186,7 @@ export class CustomerPage {
           this.facade.groups(),
           this.facade.customFields(),
           this.facade.unreadParts(),
+          this.heldTaxes(),
         );
   });
   /** One form per customer: what it offers, and each save here or elsewhere, comes into it. */
@@ -199,6 +208,8 @@ export class CustomerPage {
   /** The saved version the form stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
     kind: 'customer',
+    // The taxes it may hold are named by the options, read with it.
+    readsAgainOn: ['tax_component'],
     id: this.id,
     form: this.form,
     reload: async () => {

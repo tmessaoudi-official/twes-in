@@ -32,6 +32,10 @@ const options: ProductOptions = {
     { id: 't-fodec', code: 'FODEC', name: 'FODEC 1 %', family: 'levy', isDefault: false },
     { id: 't-vat', code: 'TVA19', name: 'TVA 19 %', family: 'vat', isDefault: true },
   ],
+  retiredTaxes: [
+    { id: 't-old', code: 'TVA13', name: 'TVA 13 %', family: 'vat', isDefault: false },
+    { id: 't-gone', code: 'TVA29', name: 'TVA 29 %', family: 'vat', isDefault: true },
+  ],
   photosPerProduct: 6,
   photoMaxBytes: 5242880,
   checkReasons: [],
@@ -301,6 +305,35 @@ describe('product forms', () => {
       params: { unit: 'Carton' },
     });
     expect(unit(productForm(options, [], [], { cost: true, held: laptop }))).toHaveLength(2);
+  });
+
+  // Left out of the form, a tax switched off since was taken off the product by any save, which said nothing of it.
+  it('keeps a tax switched off since that the product holds, marked so and offered to no other', () => {
+    const held: ProductRow = { ...laptop, defaultTaxComponentIds: ['t-old', 't-fodec'] };
+    const taxes = (form: ReturnType<typeof productForm>) =>
+      form.sections
+        .flatMap((section) => section.fields)
+        .find((field) => field.id === 'defaultTaxComponentIds')?.options ?? [];
+
+    const offered = taxes(productForm(options, [], [], { cost: true, held }));
+    expect(offered.map((option) => option.value)).toEqual(['t-fodec', 't-vat', 't-old']);
+    expect(offered.at(-1)).toEqual({
+      value: 't-old',
+      label: 'form.tax_switched_off',
+      params: { tax: 'TVA 13 %' },
+    });
+    expect(taxes(productForm(options, [], [], { cost: true, held: laptop }))).toHaveLength(2);
+
+    const values = productValues(held, options);
+    expect(values['defaultTaxComponentIds']).toEqual(['t-fodec', 't-old']);
+    expect(productInput(values, options).defaultTaxComponentIds).toEqual(['t-fodec', 't-old']);
+    // Taken off by the person, it is gone as any other.
+    expect(
+      productInput({ ...values, defaultTaxComponentIds: ['t-fodec'] }, options)
+        .defaultTaxComponentIds,
+    ).toEqual(['t-fodec']);
+    // A company default switched off since is ticked on no new product.
+    expect(productValues(null, options)['defaultTaxComponentIds']).toEqual(['t-vat']);
   });
 
   it('offers the active units, the line taxes, the categories by path and the custom fields', () => {

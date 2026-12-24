@@ -889,7 +889,8 @@
       "show": "Afficher le mot de passe",
       "hide": "Masquer le mot de passe"
     },
-    "remove_pick": "Retirer {{name}}"
+    "remove_pick": "Retirer {{name}}",
+    "tax_switched_off": "{{tax}} (taxe désactivée)"
   },
   "customers": {
     "main_contact_kept": "{count, plural, one {Le contact remis revient à côté du contact principal choisi depuis.} other {Les {{count}} contacts remis reviennent à côté du contact principal choisi depuis.}}",

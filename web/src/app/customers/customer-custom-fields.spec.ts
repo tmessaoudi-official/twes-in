@@ -10,7 +10,13 @@ import {
 } from './customer-forms';
 import type { CustomerOptions, CustomerRow } from './customers-types';
 
-const options: CustomerOptions = { countryCode: 'TN', identifiers: [], regimes: [], taxes: [] };
+const options: CustomerOptions = {
+  countryCode: 'TN',
+  identifiers: [],
+  regimes: [],
+  taxes: [],
+  retiredTaxes: [],
+};
 const sector: CustomFieldDefinition = {
   id: 'f1',
   entity: 'customer',

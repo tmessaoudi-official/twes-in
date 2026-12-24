@@ -42,6 +42,7 @@ import {
   type CustomerStatement,
   type StatementKind,
   type TaxFamily,
+  type TaxOption,
 } from './customers-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { typedText } from '../shared/form/typed-text';
@@ -416,6 +417,12 @@ function toCustomerBody(input: CustomerInput): CustomerCustomerWrite {
   };
 }
 
+/** A tax of a family the screens know; another is left out. */
+function toTax(tax: NonNullable<CustomerOptionsCustomerOptionsRead['taxes']>[number]): TaxOption[] {
+  const family = TAX_FAMILIES.find((known) => known === tax.family);
+  return family === undefined ? [] : [{ id: tax.id, code: tax.code, name: tax.name, family }];
+}
+
 function toOptions(raw: CustomerOptionsCustomerOptionsRead): CustomerOptions {
   return {
     countryCode: raw.countryCode ?? '',
@@ -433,10 +440,8 @@ function toOptions(raw: CustomerOptionsCustomerOptionsRead): CustomerOptions {
         TAX_FAMILIES.filter((known) => known === family),
       ),
     })),
-    taxes: (raw.taxes ?? []).flatMap((tax) => {
-      const family = TAX_FAMILIES.find((known) => known === tax.family);
-      return family === undefined ? [] : [{ id: tax.id, code: tax.code, name: tax.name, family }];
-    }),
+    taxes: (raw.taxes ?? []).flatMap(toTax),
+    retiredTaxes: (raw.retiredTaxes ?? []).flatMap(toTax),
   };
 }
 

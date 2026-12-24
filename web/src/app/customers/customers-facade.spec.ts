@@ -33,6 +33,7 @@ const options: CustomerOptions = {
   identifiers: [],
   regimes: [{ code: 'exempt', label: 'Exonéré', excludedFamilies: ['vat'] }],
   taxes: [],
+  retiredTaxes: [],
 };
 
 const input: CustomerInput = {

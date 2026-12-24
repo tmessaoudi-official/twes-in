@@ -117,6 +117,26 @@ final class ProductsTest extends ApiTestCase
         self::assertSame([$unit, '1300.0000'], [$this->json()['unitId'] ?? null, $this->json()['unitPriceNet'] ?? null]);
     }
 
+    /** A tax switched off since stays on the product that holds it: the options name it apart, or its form could not show it. */
+    public function testTheOptionsNameApartTheLineTaxesSwitchedOffSinceWhichAProductHoldingThemKeeps(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $tax = $this->taxId('TVA19');
+        $this->postJson($this->path(), $this->product(['defaultTaxComponentIds' => [$tax]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->getJson($this->companyPath().'/product-options');
+        self::assertSame([], $this->json()['retiredTaxes'] ?? null);
+        $this->em()->getConnection()->executeStatement("UPDATE tax_component SET is_active = false WHERE company_id = :company AND code IN ('TVA19', 'TIMBRE')", ['company' => $this->company->getId()->toRfc4122()]);
+
+        $this->getJson($this->companyPath().'/product-options');
+        $options = $this->json();
+        self::assertNotContains('TVA19', array_column($this->arrayAt($options, 'taxes'), 'code'));
+        self::assertSame(['TVA19'], array_column($this->arrayAt($options, 'retiredTaxes'), 'code'), 'a stamp is no product’s, switched off or not');
+        $this->sendJson('PUT', $this->path($id), $this->product(['version' => 1, 'unitPriceNet' => '1300', 'defaultTaxComponentIds' => [$tax]]));
+        self::assertResponseIsSuccessful();
+        self::assertSame([$tax], $this->json()['defaultTaxComponentIds'] ?? null);
+    }
+
     /**
      * The list's prix TTC, marge and marge % (row 55, ruled 2026-10-21): the price taxes included counted by the
      * invoices' calculator, the margin over the cost and as a percentage of the price, the margin only to whoever may

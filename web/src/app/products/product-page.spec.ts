@@ -67,6 +67,7 @@ const options: ProductOptions = {
   currencyScale: 3,
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [{ id: 't1', code: 'TVA19', name: 'TVA 19 %', family: 'vat', isDefault: true }],
+  retiredTaxes: [{ id: 't-old', code: 'TVA13', name: 'TVA 13 %', family: 'vat', isDefault: false }],
   photosPerProduct: 6,
   photoMaxBytes: 5242880,
   checkReasons: [],
@@ -386,6 +387,27 @@ describe('ProductPage', () => {
     );
   });
 
+  // The product keeps a tax switched off since as the API lets it: a save of something else took it off, unsaid.
+  it('saves a product holding a tax switched off since with that tax, shown as switched off', async () => {
+    product.set({ ...laptop, defaultTaxComponentIds: ['t1', 't-old'] });
+    await open('p1');
+    expect(q('field-defaultTaxComponentIds')!.textContent).toContain('form.tax_switched_off');
+    type('field-name', 'Portable 14');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    expect(facade.reviseProduct).toHaveBeenCalledWith(
+      'c1',
+      'p1',
+      expect.objectContaining({
+        name: 'Portable 14',
+        defaultTaxComponentIds: ['t1', 't-old'],
+      }),
+      laptop.version,
+    );
+  });
+
   it('names its switched-off unit anew once it is renamed elsewhere, keeping what is typed', async () => {
     product.set({ ...laptop, unitId: 'u-old', unitName: 'Carton' });
     await open('p1');
@@ -397,6 +419,20 @@ describe('ProductPage', () => {
     );
 
     await announceSaved('unit', 'u-old');
+    await settle();
+
+    expect(facade.loadProduct.mock.calls.slice(reads)).toEqual([['c1', 'p1']]);
+    expect((q('field-name') as HTMLInputElement).value).toBe('Portable 14');
+  });
+
+  it('reads a product and its options again once a tax is renamed or switched off elsewhere', async () => {
+    product.set(laptop);
+    await open('p1');
+    type('field-name', 'Portable 14');
+    await settle();
+    const reads = facade.loadProduct.mock.calls.length;
+
+    await announceSaved('tax_component', 't1');
     await settle();
 
     expect(facade.loadProduct.mock.calls.slice(reads)).toEqual([['c1', 'p1']]);

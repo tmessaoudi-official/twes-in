@@ -91,6 +91,7 @@ const options: CustomerOptions = {
   ],
   regimes: [{ code: 'standard', label: 'Régime normal', excludedFamilies: [] }],
   taxes: [{ id: 't1', code: 'TVA19', name: 'TVA 19 %', family: 'vat' }],
+  retiredTaxes: [{ id: 't-old', code: 'TVA13', name: 'TVA 13 %', family: 'vat' }],
 };
 const carthage: CustomerRow = {
   id: 'k1',
@@ -747,6 +748,38 @@ describe('CustomerPage', () => {
     expect(successToasts()).toContain('customers.saved');
     // The regime stays as it was: nothing is counted, nothing asked.
     expect(reach.confirmed).not.toHaveBeenCalled();
+  });
+
+  // The customer keeps a tax switched off since as a product does: a save of something else took it off, unsaid.
+  it('saves a customer holding a tax switched off since with that tax, shown as switched off', async () => {
+    customer.set({ ...carthage, defaultTaxComponentIds: ['t-old', 't1'] });
+    await open('k1');
+    expect(q('field-defaultTaxComponentIds')!.textContent).toContain('form.tax_switched_off');
+    type('field-email', 'compta@carthage.tn');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    expect(facade.reviseCustomer).toHaveBeenCalledWith(
+      'c1',
+      'k1',
+      expect.objectContaining({
+        email: 'compta@carthage.tn',
+        defaultTaxComponentIds: ['t1', 't-old'],
+      }),
+      1,
+    );
+  });
+
+  it('reads a customer and its options again once a tax is renamed or switched off elsewhere', async () => {
+    customer.set(carthage);
+    await open('k1');
+    const onTaxes = live.reloadOn.mock.calls.find(([kinds]) => kinds.includes('tax_component'));
+    const reads = facade.loadCustomer.mock.calls.length;
+
+    await onTaxes?.[1]();
+
+    expect(facade.loadCustomer.mock.calls.slice(reads)).toEqual([['c1', 'k1']]);
   });
 
   // FC#32: a customer's new tax regime counts the drafts it reaches before the save, and the person decides.

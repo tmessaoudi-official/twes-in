@@ -36,6 +36,14 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class ProductOptionsResource
 {
     public const string READ = 'product_options:read';
+    private const array TAXES = [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['id', 'code', 'name', 'family', 'isDefault'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'family' => ['type' => 'string', 'enum' => ['vat', 'levy']], 'isDefault' => ['type' => 'boolean']],
+        ],
+    ];
 
     /** The company's currency, ISO 4217: prices are in it. */
     #[ApiProperty(identifier: false)]
@@ -59,16 +67,18 @@ final class ProductOptionsResource
     public array $units = [];
 
     /** @var list<ProductTaxOption> */
-    #[ApiProperty(schema: [
-        'type' => 'array',
-        'items' => [
-            'type' => 'object',
-            'required' => ['id', 'code', 'name', 'family', 'isDefault'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'family' => ['type' => 'string', 'enum' => ['vat', 'levy']], 'isDefault' => ['type' => 'boolean']],
-        ],
-    ])]
+    #[ApiProperty(schema: self::TAXES)]
     #[Groups([self::READ])]
     public array $taxes = [];
+
+    /**
+     * The line taxes switched off since, which a product may still hold: named, never offered to one that does not.
+     *
+     * @var list<ProductTaxOption>
+     */
+    #[ApiProperty(schema: self::TAXES)]
+    #[Groups([self::READ])]
+    public array $retiredTaxes = [];
 
     /** How many photos a product may have. */
     #[Groups([self::READ])]

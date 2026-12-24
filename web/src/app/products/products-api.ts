@@ -52,6 +52,7 @@ import {
   type BarcodesRefusal,
   type LabelledProduct,
   type LineTaxFamily,
+  type LineTaxOption,
   type ProductBarcode,
   type ProductCheckReason,
   type ProductCategoryInput,
@@ -847,6 +848,16 @@ export function barcodesRefusal(error: unknown): BarcodesRefusal {
   }
 }
 
+/** A tax of a family a product's line is charged; another is left out. */
+function toLineTax(
+  tax: NonNullable<ProductOptionsProductOptionsRead['taxes']>[number],
+): LineTaxOption[] {
+  const family = LINE_TAX_FAMILIES.find((known) => known === tax.family);
+  return family === undefined
+    ? []
+    : [{ id: tax.id, code: tax.code, name: tax.name, family, isDefault: tax.isDefault }];
+}
+
 function toOptions(raw: ProductOptionsProductOptionsRead): ProductOptions {
   return {
     currency: raw.currency ?? '',
@@ -857,12 +868,8 @@ function toOptions(raw: ProductOptionsProductOptionsRead): ProductOptions {
       name: unit.name,
       decimals: unit.decimals,
     })),
-    taxes: (raw.taxes ?? []).flatMap((tax) => {
-      const family = LINE_TAX_FAMILIES.find((known) => known === tax.family);
-      return family === undefined
-        ? []
-        : [{ id: tax.id, code: tax.code, name: tax.name, family, isDefault: tax.isDefault }];
-    }),
+    taxes: (raw.taxes ?? []).flatMap(toLineTax),
+    retiredTaxes: (raw.retiredTaxes ?? []).flatMap(toLineTax),
     photosPerProduct: raw.photosPerProduct ?? 0,
     photoMaxBytes: raw.photoMaxBytes ?? 0,
     checkReasons: checkReasonsOf(raw.checkReasons),

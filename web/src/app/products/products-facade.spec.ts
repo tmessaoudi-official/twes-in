@@ -84,6 +84,7 @@ const options: ProductOptions = {
   currencyScale: 3,
   units: [],
   taxes: [],
+  retiredTaxes: [],
   photosPerProduct: 6,
   photoMaxBytes: 5242880,
   checkReasons: [],

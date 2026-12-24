@@ -13,7 +13,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use App\Module\Customers\Infrastructure\ApiPlatform\Resource\CustomerOptionsResource;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-/** One of the company's active taxes, as a customer's default taxes may name it. */
+/** One of the company's taxes, as a customer's default taxes may name it. */
 final readonly class CustomerTaxOption
 {
     public function __construct(

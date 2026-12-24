@@ -368,6 +368,8 @@ export interface ProductOptions {
   currencyScale: number;
   units: UnitOption[];
   taxes: LineTaxOption[];
+  /** Those switched off since, which a record may still hold: named and kept, offered to no other. */
+  retiredTaxes: LineTaxOption[];
   /** How many photos a product may have, and how large one may be in bytes: the API's parameters. */
   photosPerProduct: number;
   photoMaxBytes: number;

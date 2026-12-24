@@ -41,6 +41,7 @@ const options: CustomerOptions = {
     { id: 't-vat', code: 'TVA19', name: 'TVA 19 %', family: 'vat' },
     { id: 't-fodec', code: 'FODEC', name: 'FODEC 1 %', family: 'levy' },
   ],
+  retiredTaxes: [{ id: 't-old', code: 'TVA13', name: 'TVA 13 %', family: 'vat' }],
 };
 
 const groups: CustomerGroupRow[] = [
@@ -247,6 +248,28 @@ describe('customer forms', () => {
     ]);
     expect(field('defaultTaxComponentIds')?.options?.[0]?.label).toBe('TVA 19 %');
     expect(field('number')).toMatchObject({ required: true, maxLength: 32 });
+  });
+
+  // Left out of the form, a tax switched off since was taken off the customer by any save, which said nothing of it.
+  it('keeps a tax switched off since that the customer holds, marked so and offered to no other', () => {
+    const held: CustomerRow = { ...carthage, defaultTaxComponentIds: ['t-old', 't-vat'] };
+    const taxes = (form: ReturnType<typeof customerForm>) =>
+      form.sections
+        .flatMap((section) => section.fields)
+        .find((field) => field.id === 'defaultTaxComponentIds')?.options ?? [];
+
+    expect(taxes(customerForm(options, groups, [], [], held)).at(-1)).toEqual({
+      value: 't-old',
+      label: 'form.tax_switched_off',
+      params: { tax: 'TVA 13 %' },
+    });
+    expect(taxes(customerForm(options, groups, [], [], carthage))).toHaveLength(2);
+    // Every tax of the company switched off, the held one is still there to be taken off.
+    expect(taxes(customerForm({ ...options, taxes: [] }, groups, [], [], held))).toHaveLength(1);
+
+    const values = customerValues(held, options);
+    expect(values['defaultTaxComponentIds']).toEqual(['t-vat', 't-old']);
+    expect(customerInput(values, options).defaultTaxComponentIds).toEqual(['t-vat', 't-old']);
   });
 
   // A number the preset reads part by part is judged by the API alone, which takes every way of writing it: a

@@ -49,8 +49,10 @@ final readonly class ProductOptionsProvider implements ProviderInterface
         $options->currencyScale = $this->scales->of($company->getCurrency());
         $units = array_filter($this->units->ofCompany($company->getId()), static fn (Unit $unit) => $unit->isActive());
         $options->units = array_values(array_map(static fn (Unit $unit) => new ProductUnitOption($unit->getId()->toRfc4122(), $unit->getCode(), $unit->getName(), $unit->getDecimals()), $units));
-        $taxes = array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax) => $tax->isActive() && TaxKind::PercentageLine === $tax->getKind());
-        $options->taxes = array_values(array_map(static fn (TaxComponent $tax) => new ProductTaxOption($tax->getId()->toRfc4122(), $tax->getCode(), $tax->getName(), $tax->getFamily()->value, $tax->isDefault()), $taxes));
+        $asTax = static fn (TaxComponent $tax): ProductTaxOption => new ProductTaxOption($tax->getId()->toRfc4122(), $tax->getCode(), $tax->getName(), $tax->getFamily()->value, $tax->isDefault());
+        $taxes = array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax): bool => TaxKind::PercentageLine === $tax->getKind());
+        $options->taxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => $tax->isActive())));
+        $options->retiredTaxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => !$tax->isActive())));
         $options->photosPerProduct = $this->photos->perProduct();
         $options->photoMaxBytes = $this->photos->maxBytes();
         $scope = $this->checkScopes->of($company, $this->guard->may($company, ProductPermission::COST_READ));

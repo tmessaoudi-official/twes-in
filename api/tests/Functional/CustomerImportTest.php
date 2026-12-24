@@ -494,6 +494,25 @@ final class CustomerImportTest extends ApiTestCase
         self::assertSame([[], [2]], [$this->arrayAt($this->json(), 'rejected'), $this->arrayAt($this->json(), 'updated')]);
     }
 
+    /** A tax switched off since stays with the customer a file updates without naming its taxes. */
+    public function testAFileUpdatingACustomerKeepsATaxSwitchedOffSince(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->import("number,name,kind,default_tax_codes\nCLI-0001,Carthage Conseil,individual,TVA19\n");
+        $this->assertImportStands();
+        $this->em()->clear();
+        $held = $this->customer('CLI-0001')->getDefaultTaxComponentIds();
+        self::assertCount(1, $held);
+        $this->em()->getConnection()->executeStatement("UPDATE tax_component SET is_active = false WHERE code = 'TVA19'");
+
+        $this->import("number,name\nCLI-0001,Carthage Conseil Group\n", mode: 'upsert');
+
+        $this->assertImportStands();
+        self::assertSame([[], [2]], [$this->arrayAt($this->json(), 'rejected'), $this->arrayAt($this->json(), 'updated')]);
+        $this->em()->clear();
+        self::assertSame($held, $this->customer('CLI-0001')->getDefaultTaxComponentIds());
+    }
+
     public function testCreateModeRefusesAKnownNumberAndUpsertFillsInOnlyTheCellsTheRowHas(): void
     {
         $this->signedIn(['customer.read', 'customer.write']);

@@ -59,8 +59,10 @@ final readonly class CustomerOptionsProvider implements ProviderInterface
             $this->translator->trans($regime->getLabelKey(), [], 'fiscal'),
             array_map(static fn (TaxFamily $family) => $family->value, $regime->getExcludedFamilies()),
         ), $this->regimes->for($company));
-        $active = array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax) => $tax->isActive());
-        $options->taxes = array_values(array_map(static fn (TaxComponent $tax) => new CustomerTaxOption($tax->getId()->toRfc4122(), $tax->getCode(), $tax->getName(), $tax->getFamily()->value), $active));
+        $asTax = static fn (TaxComponent $tax): CustomerTaxOption => new CustomerTaxOption($tax->getId()->toRfc4122(), $tax->getCode(), $tax->getName(), $tax->getFamily()->value);
+        $taxes = $this->taxes->ofCompany($company->getId());
+        $options->taxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => $tax->isActive())));
+        $options->retiredTaxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => !$tax->isActive())));
 
         return $options;
     }
