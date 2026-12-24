@@ -25,18 +25,26 @@ namespace App\Records\Application;
  * and, one step further, by columns of the row that row's `$labelNextKey` names in `$labelNextTable`: a recurring invoice
  * by its model's number and the customer the model bills. One with no column of its own worth reading is named by those
  * alone.
+ *
+ * Some of its records may be of a kind that takes a further right, by the value of `$kindColumn` (a credit note among the
+ * invoices): `$kindRights` names that right for each such value. Whoever lacks it is given the subject `forWhoever()`
+ * narrows, whose records of that kind are answered as ones the company does not keep, deleted and put back alike.
  */
 final readonly class RecordSubject
 {
     /** What deleting and merging its records needs: the permission that writes them, unless a subject keeps removing apart. */
     public string $removePermission;
 
+    /** @var list<string> the kinds whose further right the person asking lacks, none until the subject is narrowed to them */
+    public array $withheldKinds;
+
     /**
-     * @param list<string> $labelColumns
-     * @param list<string> $mustAgree
-     * @param list<string> $whereValues
-     * @param list<string> $labelTableColumns
-     * @param list<string> $labelNextColumns
+     * @param list<string>          $labelColumns
+     * @param list<string>          $mustAgree
+     * @param list<string>          $whereValues
+     * @param list<string>          $labelTableColumns
+     * @param list<string>          $labelNextColumns
+     * @param array<string, string> $kindRights        the right each kind takes besides the subject's own, by the kind's value
      */
     public function __construct(
         public string $table,
@@ -54,8 +62,14 @@ final readonly class RecordSubject
         public ?string $labelNextTable = null,
         public ?string $labelNextKey = null,
         public array $labelNextColumns = [],
+        public ?string $kindColumn = null,
+        public array $kindRights = [],
     ) {
         $this->removePermission = $removePermission ?? $writePermission;
+        $this->withheldKinds = [];
+        if ((null === $kindColumn) !== ([] === $kindRights)) {
+            throw new \InvalidArgumentException(\sprintf('%s: the kinds taking a further right are named by a column and at least one of its values.', $table));
+        }
         if ((null === $whereColumn) !== ([] === $whereValues)) {
             throw new \InvalidArgumentException(\sprintf('%s: the rows that are its records are named by a column and at least one of its values.', $table));
         }
@@ -74,10 +88,20 @@ final readonly class RecordSubject
         if (null !== $whereColumn && null !== $mergedAway) {
             throw new \InvalidArgumentException(\sprintf('%s: a subject only some rows of which are records is not merged.', $table));
         }
-        foreach ([$table, ...$labelColumns, ...$mustAgree, $whereColumn ?? 'none', $labelTable ?? 'none', $labelKey ?? 'none', ...$labelTableColumns, $labelNextTable ?? 'none', $labelNextKey ?? 'none', ...$labelNextColumns] as $name) {
+        foreach ([$table, ...$labelColumns, ...$mustAgree, $whereColumn ?? 'none', $labelTable ?? 'none', $labelKey ?? 'none', ...$labelTableColumns, $labelNextTable ?? 'none', $labelNextKey ?? 'none', ...$labelNextColumns, $kindColumn ?? 'none'] as $name) {
             if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a name the records engine may write into SQL.', $name));
             }
         }
+    }
+
+    /**
+     * The subject as the person asking may delete or put back its records.
+     *
+     * @param callable(string): bool $may whether they hold a right
+     */
+    public function forWhoever(callable $may): self
+    {
+        return clone($this, ['withheldKinds' => array_keys(array_filter($this->kindRights, static fn (string $right): bool => !$may($right)))]);
     }
 }

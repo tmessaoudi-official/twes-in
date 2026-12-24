@@ -70,7 +70,7 @@ final readonly class RecordRemovalController
         $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $subject->removePermission);
         $this->moduleOn($company, $subject);
 
-        return RemovalAnswers::answer(fn (): Response => new JsonResponse(RemovalAnswers::described($this->remove->handle($company, $subject, $body['ids'] ?? null, $this->guard->account()->getId())), Response::HTTP_CREATED));
+        return RemovalAnswers::answer(fn (): Response => new JsonResponse(RemovalAnswers::described($this->remove->handle($company, $this->narrowed($company, $subject), $body['ids'] ?? null, $this->guard->account()->getId())), Response::HTTP_CREATED));
     }
 
     #[Route('/api/companies/{companyId}/record-merges', name: 'api_record_removal_merge', defaults: ['_api_respond' => true], methods: ['POST'])]
@@ -112,7 +112,7 @@ final readonly class RecordRemovalController
     public function list(string $companyId): Response
     {
         $company = $this->company($companyId);
-        $subjects = array_keys(array_filter($this->catalogue->subjects(), fn (RecordSubject $subject): bool => $this->mayWrite($company, $subject)));
+        $subjects = array_values(array_map(fn (RecordSubject $subject): RecordSubject => $this->narrowed($company, $subject), array_filter($this->catalogue->subjects(), fn (RecordSubject $subject): bool => $this->mayWrite($company, $subject))));
 
         return new JsonResponse(array_map(RemovalAnswers::described(...), $this->read->pending($company, $subjects)));
     }
@@ -130,7 +130,7 @@ final readonly class RecordRemovalController
             $removal = $this->read->one($company, $id);
             $subject = $this->catalogue->subject($removal->getSubject());
             // What an import's undo took is put back on the import worker, `…/restore-job`, as the whole file it was.
-            if (RemovalKind::Import === $removal->getKind() || !$this->mayWrite($company, $subject)) {
+            if (RemovalKind::Import === $removal->getKind() || !$this->mayWrite($company, $subject) || $this->read->isWithheld($company, $removal, $this->narrowed($company, $subject))) {
                 throw new UnknownRecords('The person may not write what this delete took.');
             }
 
@@ -141,6 +141,12 @@ final readonly class RecordRemovalController
     private function company(string $companyId): Company
     {
         return $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), self::PERMISSION);
+    }
+
+    /** The subject without the records whose kind takes a right the person lacks: those are answered as ones the company does not keep. */
+    private function narrowed(Company $company, RecordSubject $subject): RecordSubject
+    {
+        return $subject->forWhoever(fn (string $right): bool => $this->guard->may($company, $right));
     }
 
     private function mayWrite(Company $company, RecordSubject $subject): bool

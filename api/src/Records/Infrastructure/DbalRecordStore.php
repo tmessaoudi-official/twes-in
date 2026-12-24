@@ -409,6 +409,18 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         return $noted;
     }
 
+    public function removalsWithheld(Uuid $companyId, RecordSubject $subject): array
+    {
+        if (null === $subject->kindColumn || [] === $subject->withheldKinds) {
+            return [];
+        }
+
+        return array_map(self::text(...), $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT removal_id::text FROM record_removal_row WHERE company_id = :company AND table_name = :table AND cleared_column IS NULL AND snapshot->>:kind = ANY(CAST(:withheld AS text[]))',
+            ['company' => $companyId->toRfc4122(), 'table' => $subject->table, 'kind' => $subject->kindColumn, 'withheld' => self::texts($subject->withheldKinds)],
+        ));
+    }
+
     public function forgetChanges(Uuid $companyId, Uuid $removalId): void
     {
         $this->connection->executeStatement('DELETE FROM record_merge_move WHERE removal_id = :removal AND company_id = :company', ['company' => $companyId->toRfc4122(), 'removal' => $removalId->toRfc4122()]);
@@ -700,17 +712,25 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
     }
 
     /**
-     * The condition only a subject's records meet, when only some of its rows are (a draft), and its parameter.
+     * The condition only a subject's records meet, when only some of its rows are (a draft) or some are of a kind withheld
+     * from the person asking, and its parameters.
      *
      * @return array{string, array<string, string>}
      */
     private function scope(RecordSubject $subject, string $alias): array
     {
-        if (null === $subject->whereColumn) {
-            return ['', []];
+        $condition = '';
+        $parameters = [];
+        if (null !== $subject->whereColumn) {
+            $condition .= \sprintf(' AND %s%s::text = ANY(CAST(:records_where AS text[]))', $alias, $this->name($subject->whereColumn));
+            $parameters['records_where'] = self::texts($subject->whereValues);
+        }
+        if (null !== $subject->kindColumn && [] !== $subject->withheldKinds) {
+            $condition .= \sprintf(' AND %s%s::text <> ALL(CAST(:records_withheld AS text[]))', $alias, $this->name($subject->kindColumn));
+            $parameters['records_withheld'] = self::texts($subject->withheldKinds);
         }
 
-        return [\sprintf(' AND %s%s::text = ANY(CAST(:records_where AS text[]))', $alias, $this->name($subject->whereColumn)), ['records_where' => self::texts($subject->whereValues)]];
+        return [$condition, $parameters];
     }
 
     /** The column's own type, as the database writes it, which a value written into it is cast to. */

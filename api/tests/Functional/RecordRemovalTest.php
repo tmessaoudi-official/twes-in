@@ -20,6 +20,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\ModuleRegistry\Domain\Model\ModuleState;
 use App\Records\Application\EndDueRemovals;
 use App\Records\Application\ReadRemovals;
+use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordsUndoWindow;
 use App\Records\Application\RestoreRecords;
 use App\Records\Domain\Exception\RemovalNoLongerPending;
@@ -280,7 +281,7 @@ final class RecordRemovalTest extends ApiTestCase
             // Its day is over before the worker passes: no longer offered, and refused. The session has ended by then,
             // so the use cases answer.
             $company = $this->em()->find(Company::class, $this->company->getId()) ?? $this->company;
-            self::assertSame([], static::getContainer()->get(ReadRemovals::class)->pending($company, ['vendor']));
+            self::assertSame([], static::getContainer()->get(ReadRemovals::class)->pending($company, [static::getContainer()->get(RecordCatalogue::class)->subject('vendor')]));
             try {
                 static::getContainer()->get(RestoreRecords::class)->handle($company, Uuid::fromString($removal), null);
                 self::fail('A delete past its day was restored.');

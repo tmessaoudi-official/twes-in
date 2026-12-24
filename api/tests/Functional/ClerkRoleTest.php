@@ -96,6 +96,52 @@ final class ClerkRoleTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'a manager does');
     }
 
+    /** Deleting a draft goes through the records' own route, which every kind of document shares: a credit note stays a manager's there too. */
+    public function testAClerkNeitherDeletesNorPutsBackACreditNoteDraftButAManagerDoes(): void
+    {
+        $company = '/api/companies/'.$this->company->getId()->toRfc4122();
+        $this->login('manager@twes.local', 'password-1234');
+        $invoice = $this->issued();
+        $this->postJson($this->path($invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+
+        $this->client->getCookieJar()->clear();
+        $this->login('clerk@twes.local', 'password-1234');
+        $draft = $this->drafted();
+        $this->postJson($company.'/record-removals', ['subject' => 'invoice', 'ids' => [$credit]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a clerk does not delete the manager\'s draft credit note');
+        $this->postJson($company.'/record-removals', ['subject' => 'invoice', 'ids' => [$draft, $credit]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor among drafts they may delete');
+        self::assertSame(2, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM invoice WHERE id IN (?, ?)', [$draft, $credit]));
+        $this->postJson($company.'/record-removals', ['subject' => 'invoice', 'ids' => [$draft]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'an invoice draft they do delete');
+        $ofTheDraft = $this->stringAt($this->json(), 'id');
+
+        $this->client->getCookieJar()->clear();
+        $this->login('manager@twes.local', 'password-1234');
+        $this->postJson($company.'/record-removals', ['subject' => 'invoice', 'ids' => [$credit]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'a manager deletes it');
+        $ofTheCredit = $this->stringAt($this->json(), 'id');
+
+        $this->client->getCookieJar()->clear();
+        $this->login('clerk@twes.local', 'password-1234');
+        $this->client->request('GET', $company.'/record-removals');
+        self::assertSame([$ofTheDraft], array_column($this->jsonList(), 'id'), 'the bin offers a clerk no credit note to put back');
+        $this->postJson($company.'/record-removals/'.$ofTheCredit.'/restore', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor puts one back');
+        $this->postJson($company.'/record-removals/'.$ofTheDraft.'/restore', null);
+        self::assertResponseIsSuccessful();
+
+        $this->client->getCookieJar()->clear();
+        $this->login('manager@twes.local', 'password-1234');
+        $this->client->request('GET', $company.'/record-removals');
+        self::assertSame([$ofTheCredit], array_column($this->jsonList(), 'id'));
+        $this->postJson($company.'/record-removals/'.$ofTheCredit.'/restore', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM invoice WHERE id = ?', [$credit]), 'a manager puts it back');
+    }
+
     /**
      * A clerk adds a customer at the counter, and may add one twice: deleting or merging customers stays a manager's,
      * and so does deleting a customer group.
@@ -155,6 +201,15 @@ final class ClerkRoleTest extends ApiTestCase
 
     private function issued(): string
     {
+        $id = $this->drafted();
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        return $id;
+    }
+
+    private function drafted(): string
+    {
         $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/invoices', [
             'customerId' => $this->customerId,
             'establishmentId' => null,
@@ -168,11 +223,8 @@ final class ClerkRoleTest extends ApiTestCase
             'lines' => [['description' => 'Prestation', 'quantity' => '1', 'unitId' => $this->unitId(), 'unitPriceNet' => '100', 'taxComponentIds' => []]],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $id = $this->stringAt($this->json(), 'id');
-        $this->postJson($this->path($id).'/issue', null);
-        self::assertResponseStatusCodeSame(Response::HTTP_OK);
 
-        return $id;
+        return $this->stringAt($this->json(), 'id');
     }
 
     private function unitId(): string

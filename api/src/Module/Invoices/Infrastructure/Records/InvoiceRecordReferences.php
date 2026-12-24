@@ -28,9 +28,9 @@ final readonly class InvoiceRecordReferences implements DeclaresRecordReferences
     public function subjects(): array
     {
         // Only a draft is deleted: what was issued is the books', corrected by a credit note. A draft has no number yet,
-        // so it reads as the customer it bills.
+        // so it reads as the customer it bills. A credit note's draft takes the right to draft one, as every change to it does.
         return [
-            new RecordSubject('invoice', InvoicePermission::WRITE, InvoicesModule::KEY, ['number'], whereColumn: 'status', whereValues: [InvoiceStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'], removePermission: InvoicePermission::REMOVE),
+            new RecordSubject('invoice', InvoicePermission::WRITE, InvoicesModule::KEY, ['number'], whereColumn: 'status', whereValues: [InvoiceStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'], removePermission: InvoicePermission::REMOVE, kindColumn: 'document_type', kindRights: [InvoiceType::CreditNote->value => InvoicePermission::CREDIT]),
             // A cheque or a draft still held, entered by mistake, is taken out of the portfolio; one deposited, cashed or
             // come back unpaid stays as the record of what happened. It reads as its number and bank, then its invoice's.
             new RecordSubject('payment_instrument', InvoicePermission::PAYMENT_WRITE, InvoicesModule::KEY, ['number', 'bank'], whereColumn: 'status', whereValues: [InstrumentStatus::Held->value], labelTable: 'invoice', labelKey: 'invoice_id', labelTableColumns: ['number'], removePermission: InvoicePermission::PAYMENT_REMOVE),

@@ -125,6 +125,14 @@ interface RecordStore
      */
     public function restore(Uuid $companyId, Uuid $removalId): array;
 
+    /**
+     * The deletes still held that took a record of a kind withheld from the person the subject was narrowed to
+     * (`RecordSubject::forWhoever`), none when it withholds none.
+     *
+     * @return list<string>
+     */
+    public function removalsWithheld(Uuid $companyId, RecordSubject $subject): array;
+
     /** Lets go of what a delete noted beyond its records (`MergeChanges`), once its restore read it back. */
     public function forgetChanges(Uuid $companyId, Uuid $removalId): void;
 
