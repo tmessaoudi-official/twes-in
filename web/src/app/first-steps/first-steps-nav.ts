@@ -9,6 +9,7 @@ import type { HomePanel } from '../shell/home-manifest';
 export const FIRST_STEPS_HOME: readonly HomePanel[] = [
   {
     key: 'first-steps',
+    titleKey: 'first_steps.title',
     permission: 'company.read',
     load: () => import('./first-steps-home').then((feature) => feature.FirstStepsHome),
   },

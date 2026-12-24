@@ -9,6 +9,7 @@ import type { HomePanel } from '../shell/home-manifest';
 export const INSTALL_HOME: readonly HomePanel[] = [
   {
     key: 'install',
+    titleKey: 'shell.install.menu',
     load: () => import('./install-home').then((feature) => feature.InstallHome),
   },
 ];

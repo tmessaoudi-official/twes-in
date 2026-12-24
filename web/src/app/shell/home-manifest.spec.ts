@@ -31,7 +31,11 @@ describe('home manifest', () => {
       ...EXPENSES_HOME.map((panel) => panel.key),
     ]);
     // Installing is the device's: no module, no permission.
-    expect(HOME_PANELS[0]).toEqual({ key: 'install', load: expect.any(Function) });
+    expect(HOME_PANELS[0]).toEqual({
+      key: 'install',
+      titleKey: 'shell.install.menu',
+      load: expect.any(Function),
+    });
     expect(HOME_PANELS[1]).toMatchObject({ key: 'first-steps', permission: 'company.read' });
     expect(HOME_PANELS[1]).not.toHaveProperty('module');
     expect(HOME_PANELS[2]).toMatchObject({

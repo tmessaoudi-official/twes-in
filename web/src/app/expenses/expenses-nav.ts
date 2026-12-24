@@ -65,6 +65,7 @@ export const EXPENSES_COMMANDS: readonly NavigateCommand[] = [
 export const EXPENSES_HOME: readonly HomePanel[] = [
   {
     key: 'expenses',
+    titleKey: 'nav.expenses',
     permission: 'expense.read',
     module: EXPENSES_MODULE,
     span: 'half',

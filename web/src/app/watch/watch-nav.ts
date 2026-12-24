@@ -9,6 +9,7 @@ import type { HomePanel } from '../shell/home-manifest';
 export const WATCH_HOME: readonly HomePanel[] = [
   {
     key: 'watch',
+    titleKey: 'nav.watch',
     permission: 'company.read',
     span: 'half',
     load: () => import('./watch-home').then((feature) => feature.WatchHome),

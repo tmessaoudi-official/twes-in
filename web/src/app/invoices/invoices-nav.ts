@@ -38,6 +38,7 @@ export const INVOICES_COMMANDS: readonly NavigateCommand[] = [
 export const INVOICES_HOME: readonly HomePanel[] = [
   {
     key: 'invoices',
+    titleKey: 'nav.invoices',
     // The business's figures are their own permission, which a role reading invoices at the counter may lack.
     permission: 'invoice.summary.read',
     module: INVOICES_MODULE,

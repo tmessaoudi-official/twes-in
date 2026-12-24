@@ -42,6 +42,12 @@ class StaticLoader implements TranslateLoader {
         platform: 'Gérer la plateforme',
       },
       roles: { owner: 'propriétaire' },
+      nav: { invoices: 'Factures', stock: 'Stock' },
+      feedback: {
+        retry: 'Réessayer',
+        panel_failed: 'Le panneau {{panel}} n’a pas pu être lu.',
+        retry_panel: 'Réessayer : {{panel}}',
+      },
     });
   }
 }
@@ -190,6 +196,40 @@ describe('HelloPage', () => {
       expect(reader.el.querySelector('app-stock-home')).not.toBeNull();
     });
     expect(reader.el.querySelector('app-invoices-home')).toBeNull();
+  });
+
+  // One chunk lost on a dropped connection kept every other panel off the home, with nothing said.
+  it('shows the panels that loaded, and says the one that could not be, which « Réessayer » loads', async () => {
+    hasPermission.mockImplementation((permission: string) =>
+      ['stock.read', 'invoice.summary.read'].includes(permission),
+    );
+    hasModule.mockImplementation((module: string) => ['inventory', 'invoices'].includes(module));
+    const load = vi.spyOn(INVOICES_HOME[0]!, 'load').mockRejectedValue(new Error('offline'));
+    try {
+      const { fixture, el, text } = await render();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('app-stock-home')).not.toBeNull();
+      });
+      expect(el.querySelector('app-invoices-home')).toBeNull();
+      expect(text('home-panel-failed-invoices')).toContain(
+        'Le panneau Factures n’a pas pu être lu.',
+      );
+      expect(el.querySelector('[data-testid="home-panel-failed-stock"]')).toBeNull();
+
+      load.mockRestore();
+      const retry = el.querySelector<HTMLElement>('[data-testid="home-panel-retry-invoices"]')!;
+      expect(retry.getAttribute('aria-label')).toBe('Réessayer : Factures');
+      retry.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('app-invoices-home')).not.toBeNull();
+      });
+      expect(el.querySelector('[data-testid="home-panel-failed-invoices"]')).toBeNull();
+      expect(el.querySelector('app-stock-home')).not.toBeNull();
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it('lays its panels on twelve columns, a half-width panel taking half of them from a laptop up', async () => {

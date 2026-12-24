@@ -19,8 +19,17 @@ import { AuthFacade } from '../auth/auth-facade';
 import { CompanyFacade } from '../company/company-facade';
 import { formatLongDay, todayIn } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
-import { HOME_PANELS } from '../shell/home-manifest';
+import { Label } from '../shared/a11y/label';
+import { HOME_PANELS, type HomePanel } from '../shell/home-manifest';
 import { visibleEntries } from '../shell/nav-manifest';
+
+/** A panel on the home, its component null when its code could not be fetched. */
+interface ShownPanel {
+  readonly key: string;
+  readonly titleKey: string;
+  readonly half: boolean;
+  readonly component: Type<unknown> | null;
+}
 
 /**
  * The signed-in home page: the company's day, a greeting, and the panels each switched-on module declares for it
@@ -28,7 +37,7 @@ import { visibleEntries } from '../shell/nav-manifest';
  */
 @Component({
   selector: 'app-hello-page',
-  imports: [TranslatePipe, RoleKeyPipe, RouterLink, MatButtonModule, NgComponentOutlet],
+  imports: [Label, TranslatePipe, RoleKeyPipe, RouterLink, MatButtonModule, NgComponentOutlet],
   templateUrl: './hello-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -60,27 +69,46 @@ export class HelloPage {
         ),
   );
   /**
-   * The shown panels' components, once loaded, each with its place on the home's twelve columns: the whole row on a
+   * The shown panels, once each loaded or failed to, each with its place on the home's twelve columns: the whole row on a
    * phone and a tablet, half of it from a laptop up for a half-width panel.
    */
-  protected readonly components = signal<
-    readonly { readonly key: string; readonly component: Type<unknown>; readonly half: boolean }[]
-  >([]);
+  protected readonly shown = signal<readonly ShownPanel[]>([]);
 
   constructor() {
     let asked = 0;
     effect(async () => {
       const panels = this.panels();
       const ask = ++asked;
-      const loaded = await Promise.all(
+      const shown = await Promise.all(
         panels.map(async (panel) => ({
           key: panel.key,
-          component: await panel.load(),
+          titleKey: panel.titleKey,
           half: panel.span === 'half',
+          component: await componentOf(panel),
         })),
       );
       // A later change of company or permissions may have asked again while these loaded; its answer wins.
-      if (ask === asked) this.components.set(loaded);
+      if (ask === asked) this.shown.set(shown);
     });
+  }
+
+  /** « Réessayer » on a panel whose code could not be fetched: that one alone, the others staying as they are. */
+  protected async retry(key: string): Promise<void> {
+    const panel = this.panels().find((each) => each.key === key);
+    if (panel === undefined) return;
+    const component = await componentOf(panel);
+    this.shown.update((shown) =>
+      shown.map((each) => (each.key === key ? { ...each, component } : each)),
+    );
+  }
+}
+
+/** Each panel settles on its own, so one whose code could not be fetched keeps none of the others off the home. */
+async function componentOf(panel: HomePanel): Promise<Type<unknown> | null> {
+  try {
+    return await panel.load();
+  } catch {
+    // Said in the panel's place, with « Réessayer ».
+    return null;
   }
 }

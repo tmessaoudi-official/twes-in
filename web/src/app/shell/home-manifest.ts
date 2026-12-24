@@ -16,6 +16,8 @@ import type { Gated } from './nav-manifest';
  */
 export interface HomePanel extends Gated {
   readonly key: string;
+  /** Its name, as the home says it when its code could not be fetched: a text of the first page. */
+  readonly titleKey: string;
   readonly load: () => Promise<Type<unknown>>;
   /** Its width on the home's twelve columns from a laptop up: the whole row (the default) or half of it. */
   readonly span?: 'full' | 'half';

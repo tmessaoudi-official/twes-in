@@ -40,7 +40,7 @@
     }
 
     <div class="grid grid-cols-12 gap-4 lg:gap-6" data-testid="home-panels">
-      @for (panel of components(); track panel.key) {
+      @for (panel of shown(); track panel.key) {
         <!-- A panel drawing nothing (the install offer on a laptop, the first steps once done) leaves no gap: its host
              holds only Angular's comment anchors then, which :empty matches. -->
         <div
@@ -48,7 +48,30 @@
           [class.lg:col-span-6]="panel.half"
           [attr.data-panel]="panel.key"
         >
-          <ng-container *ngComponentOutlet="panel.component" />
+          @if (panel.component; as component) {
+            <ng-container *ngComponentOutlet="component" />
+          } @else {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center gap-2"
+              [attr.data-testid]="'home-panel-failed-' + panel.key"
+            >
+              <span class="text-error">{{
+                'feedback.panel_failed' | translate: { panel: (panel.titleKey | translate) }
+              }}</span>
+              <button
+                mat-button
+                type="button"
+                (click)="retry(panel.key)"
+                [appLabel]="
+                  'feedback.retry_panel' | translate: { panel: (panel.titleKey | translate) }
+                "
+                [attr.data-testid]="'home-panel-retry-' + panel.key"
+              >
+                {{ 'feedback.retry' | translate }}
+              </button>
+            </div>
+          }
         </div>
       }
     </div>

@@ -27,6 +27,7 @@ export const INVENTORY_NAV: readonly NavEntry[] = [
 export const INVENTORY_HOME: readonly HomePanel[] = [
   {
     key: 'stock',
+    titleKey: 'nav.stock',
     permission: 'stock.read',
     module: INVENTORY_MODULE,
     span: 'half',
