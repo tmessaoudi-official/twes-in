@@ -105,6 +105,19 @@ describe('SubscriptionFacade', () => {
     expect(facade.error()).toBeNull();
   });
 
+  it('tells a queue of payments read and empty from one not read yet or that could not be', async () => {
+    expect(facade.waitingRead()).toBe(false);
+    api.waiting.mockRejectedValueOnce(new HttpErrorResponse({ status: 500 }));
+    await facade.loadWaiting();
+    expect(facade.waitingRead()).toBe(false);
+    expect(facade.readFailed()).toBe(true);
+
+    api.waiting.mockResolvedValueOnce([]);
+    await facade.loadWaiting();
+    expect(facade.waitingRead()).toBe(true);
+    expect(facade.readFailed()).toBe(false);
+  });
+
   it('reads the session again after declaring, because a declaration changes what the company may do', async () => {
     api.declare.mockResolvedValue(declared);
     api.ofCompany.mockResolvedValue(held);

@@ -33,12 +33,15 @@ export class CompanyFacade {
   private readonly companiesSignal = sessionSignal<readonly CompanyOption[]>([], 'person');
   private readonly switchingSignal = sessionSignal(false);
   private readonly errorSignal = sessionSignal<CompanyError | UnknownRefusal | null>(null);
+  private readonly readFailedSignal = sessionSignal(false, 'person');
   private readonly reads = new LatestRequest();
   private grantEnds: ReturnType<typeof setTimeout> | null = null;
 
   readonly companies = this.companiesSignal.asReadonly();
   readonly switching = this.switchingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
+  /** Whether the list itself could not be read, which leaves it empty; `error` also says a pin or a switch refused. */
+  readonly readFailed = this.readFailedSignal.asReadonly();
 
   /** The company the session is working in, as the auth state last reported it. */
   readonly current = computed(() => this.auth.me()?.company ?? null);
@@ -60,6 +63,7 @@ export class CompanyFacade {
         (companies) => {
           this.companiesSignal.set(companies);
           this.errorSignal.set(null);
+          this.readFailedSignal.set(false);
           this.readAgainWhenAGrantEnds(companies);
         },
       );
@@ -69,6 +73,8 @@ export class CompanyFacade {
       if (sessionLeft(error)) return this.companiesSignal();
       this.companiesSignal.set([]);
       // answer-order: `take` lets only the latest question's failure through.
+      this.readFailedSignal.set(true);
+      // answer-order: as above.
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return [];
     }

@@ -7,12 +7,15 @@ import {
   DOCUMENT,
   inject,
   type OnInit,
+  signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { QrCode } from '../shared/qr/qr-code';
 import { InventoryFacade } from './inventory-facade';
 import { locationLabels } from './inventory-forms';
@@ -36,7 +39,15 @@ export function codeSize(code: string): string {
  */
 @Component({
   selector: 'app-location-labels-page',
-  imports: [MatButtonModule, MatIconModule, QrCode, RouterLink, TranslatePipe],
+  imports: [
+    ReadFailed,
+    RefusalPipe,
+    MatButtonModule,
+    MatIconModule,
+    QrCode,
+    RouterLink,
+    TranslatePipe,
+  ],
   templateUrl: './location-labels-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,9 +66,24 @@ export class LocationLabelsPage implements OnInit {
     }));
   });
 
+  /** The locations' own failed read, its reason beside it. */
+  protected readonly readFailed = this.facade.readFailed;
+  protected readonly error = this.facade.error;
+  private readonly answered = signal(false);
+  /** « Aucun … » is said of what was read, never of a read still on its way or that failed. */
+  protected readonly none = computed(
+    () => this.answered() && !this.readFailed() && this.labels().length === 0,
+  );
+
   async ngOnInit(): Promise<void> {
+    await this.readAgain();
+  }
+
+  protected async readAgain(): Promise<void> {
     const companyId = this.auth.me()?.company?.id;
-    if (companyId) await this.facade.loadStockContext(companyId);
+    if (!companyId) return;
+    await this.facade.loadStockContext(companyId);
+    this.answered.set(true);
   }
 
   /** The address a label's QR code carries: count mode at that location, on this app's own origin. */

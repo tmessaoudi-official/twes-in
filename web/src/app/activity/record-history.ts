@@ -44,13 +44,13 @@ export const HISTORY_SIZE = 20;
       >
         {{ 'activity.errors.network' | translate }}
       </app-read-failed>
-    } @else if (rows().length === 0) {
+    } @else if (rows()?.length === 0) {
       <p class="text-on-surface-variant" data-testid="record-history-empty">
         {{ 'activity.history.none' | translate }}
       </p>
-    } @else {
+    } @else if (rows(); as entries) {
       <ol class="flex flex-col gap-2" data-testid="record-history">
-        @for (row of rows(); track row.id) {
+        @for (row of entries; track row.id) {
           <li class="flex flex-wrap gap-x-2" data-testid="record-history-entry">
             <span class="text-on-surface-variant tabular-nums">{{ row.at | moment }}</span>
             <span class="font-medium"
@@ -94,7 +94,8 @@ export class RecordHistory implements OnInit {
   readonly kind = input.required<string>();
   readonly recordId = input.required<string>();
 
-  protected readonly rows = signal<readonly ActivityRow[]>([]);
+  /** Null until the journal answered for this record: « rien » is said of what was read. */
+  protected readonly rows = signal<readonly ActivityRow[] | null>(null);
   protected readonly error = signal(false);
   protected readonly actionKey = actionKey;
   protected readonly unnamedActorKey = unnamedActorKey;
@@ -106,7 +107,11 @@ export class RecordHistory implements OnInit {
       const companyId = this.companyId();
       const kind = this.kind();
       const recordId = this.recordId();
-      untracked(() => void this.load(companyId, kind, recordId));
+      untracked(() => {
+        this.rows.set(null);
+        this.error.set(false);
+        void this.load(companyId, kind, recordId);
+      });
     });
   }
 

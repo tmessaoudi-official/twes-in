@@ -459,16 +459,22 @@ describe('PlatformPage', () => {
     clearError: vi.fn(),
   };
   const offered = signal<readonly CompanyOption[]>([]);
+  const grantsUnread = signal(false);
   const companyFacade = {
     companies: offered.asReadonly(),
+    readFailed: grantsUnread.asReadonly(),
     load: vi.fn(async () => offered()),
     switchTo: vi.fn(async () => true),
   };
   const paymentsError = signal<SubscriptionError | UnknownRefusal | null>(null);
   const paymentRefusals = signal<readonly FieldRefusal[]>([]);
+  const paymentsRead = signal(true);
+  const paymentsUnread = signal(false);
   const payments = {
     waiting: waitingPayments.asReadonly(),
+    waitingRead: paymentsRead.asReadonly(),
     error: paymentsError.asReadonly(),
+    readFailed: paymentsUnread.asReadonly(),
     refusals: paymentRefusals.asReadonly(),
     loadWaiting: vi.fn(async () => undefined),
     confirm: vi.fn(async () => true),
@@ -501,6 +507,8 @@ describe('PlatformPage', () => {
     companies.set([row]);
     waitingPayments.set([declared]);
     paymentsError.set(null);
+    paymentsRead.set(true);
+    paymentsUnread.set(false);
     paymentRefusals.set([]);
     payments.reject.mockImplementation(async () => true);
     payments.loadWaiting.mockClear();
@@ -512,6 +520,7 @@ describe('PlatformPage', () => {
     openedSubscription.set(null);
     subscription.set(null);
     offered.set([]);
+    grantsUnread.set(false);
     companyFacade.load.mockClear();
     companyFacade.switchTo.mockClear();
     facade.saveSupport.mockClear();
@@ -2308,6 +2317,60 @@ describe('PlatformPage', () => {
 
     expect(query('platform-tab-count-overview')?.textContent).toContain('7');
     expect(query('platform-waiting-all')?.textContent).toContain('Voir les 7 en attente');
+  });
+
+  // An empty queue is a claim that nobody paid: said only once it was read, while a company's days run out.
+  it('says the payments could not be read, never that none waits, and reads them on « Réessayer »', async () => {
+    waitingPayments.set([]);
+    paymentsRead.set(false);
+    const { fixture, query } = await render('/?tab=payments');
+    expect(query('platform-payments-empty')).toBeNull();
+    expect(query('platform-payments-error')).toBeNull();
+
+    paymentsError.set('network');
+    paymentsUnread.set(true);
+    fixture.detectChanges();
+    expect(query('platform-payments-error')).not.toBeNull();
+    expect(query('platform-payments-empty')).toBeNull();
+
+    // Read once and empty, then unread: what was true then is not said now.
+    paymentsRead.set(true);
+    fixture.detectChanges();
+    expect(query('platform-payments-empty')).toBeNull();
+
+    payments.loadWaiting.mockClear();
+    query<HTMLButtonElement>('platform-payments-retry')!.click();
+    expect(payments.loadWaiting).toHaveBeenCalledOnce();
+    paymentsError.set(null);
+    paymentsUnread.set(false);
+    fixture.detectChanges();
+    expect(query('platform-payments-error')).toBeNull();
+    expect(query('platform-payments-empty')).not.toBeNull();
+  });
+
+  it('says no company waits, and none lets support in, only of what was read', async () => {
+    waiting.set([]);
+    signup.set(null);
+    grantsUnread.set(true);
+    const { fixture, query } = await render('/');
+    expect(query('platform-waiting-empty')).toBeNull();
+    expect(query('platform-grants-none')).toBeNull();
+    expect(query('platform-grants-error')).not.toBeNull();
+
+    companyFacade.load.mockClear();
+    query<HTMLButtonElement>('platform-grants-retry')!.click();
+    expect(companyFacade.load).toHaveBeenCalledOnce();
+    grantsUnread.set(false);
+    signup.set({
+      enabled: false,
+      approvalRequired: true,
+      resuspendUpdatesReason: false,
+      deletionWithdrawnWhenSoleOwner: false,
+    });
+    fixture.detectChanges();
+    expect(query('platform-waiting-empty')).not.toBeNull();
+    expect(query('platform-grants-none')).not.toBeNull();
+    expect(query('platform-grants-error')).toBeNull();
   });
 
   it('lists the payments waiting for a decision and answers one', async () => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DOCUMENT, signal } from '@angular/core';
+import { computed, DOCUMENT, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -46,8 +46,12 @@ const rack: StockLocationRow = {
 };
 
 describe('LocationLabelsPage', () => {
+  const locations = signal<readonly StockLocationRow[]>([]);
+  const readFailed = signal(false);
   const facade = {
-    locations: signal<readonly StockLocationRow[]>([site, rack]).asReadonly(),
+    locations: locations.asReadonly(),
+    readFailed: readFailed.asReadonly(),
+    error: computed(() => (readFailed() ? 'network' : null)),
     loadStockContext: vi.fn(),
   };
   const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };
@@ -59,6 +63,8 @@ describe('LocationLabelsPage', () => {
 
   beforeEach(async () => {
     facade.loadStockContext.mockReset().mockResolvedValue(undefined);
+    locations.set([site, rack]);
+    readFailed.set(false);
     print.mockReset();
     TestBed.configureTestingModule({
       imports: [LocationLabelsPage],
@@ -73,7 +79,11 @@ describe('LocationLabelsPage', () => {
     const view = TestBed.inject(DOCUMENT).defaultView!;
     vi.spyOn(view, 'print').mockImplementation(print);
     fixture = TestBed.createComponent(LocationLabelsPage);
+    locations.set([]);
     fixture.detectChanges();
+    // Its read is still on its way: nothing is said of what it will find.
+    expect(q('location-labels-empty')).toBeNull();
+    locations.set([site, rack]);
     await fixture.whenStable();
     fixture.detectChanges();
   });
@@ -106,6 +116,28 @@ describe('LocationLabelsPage', () => {
     const back = q('location-labels-back');
     expect(back?.getAttribute('href')).toBe('/stock/locations');
     expect(back?.closest('.print\\:hidden')).not.toBeNull();
+  });
+
+  it('says a failed read with its retry, never that there is no location', async () => {
+    const empty = 'location-labels-empty';
+    const page = fixture.componentInstance as unknown as { readAgain(): Promise<void> };
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    locations.set([]);
+    readFailed.set(true);
+    await page.readAgain();
+    await settle();
+    expect(q(empty)).toBeNull();
+    expect(q('location-labels-error')).not.toBeNull();
+
+    facade.loadStockContext.mockClear().mockImplementation(async () => readFailed.set(false));
+    q('location-labels-retry')!.click();
+    await settle();
+    expect(facade.loadStockContext).toHaveBeenCalledExactlyOnceWith('c1');
+    expect(q('location-labels-error')).toBeNull();
+    expect(q(empty)).not.toBeNull();
   });
 
   it('keeps a code on one line, smaller as it grows, never broken at its hyphen', () => {

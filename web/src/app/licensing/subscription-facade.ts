@@ -27,6 +27,7 @@ export class SubscriptionFacade {
   private readonly stepUp = inject(StepUp);
   private readonly subscriptionSignal = sessionSignal<SubscriptionView | null>(null);
   private readonly waitingSignal = sessionSignal<readonly WaitingPayment[]>([]);
+  private readonly waitingReadSignal = sessionSignal(false);
   private readonly state = requestState(codeOf);
   private readonly views = new LatestRequest();
   private readonly waitings = new LatestRequest();
@@ -36,6 +37,8 @@ export class SubscriptionFacade {
 
   readonly subscription = this.subscriptionSignal.asReadonly();
   readonly waiting = this.waitingSignal.asReadonly();
+  /** Whether the queue was read at all: before that, an empty one says nothing of who paid. */
+  readonly waitingRead = this.waitingReadSignal.asReadonly();
   readonly busy = this.state.busy;
   readonly error = this.state.error;
   /** Whether `error` is a read's failure, which « Réessayer » answers; a refused save is not. */
@@ -108,7 +111,10 @@ export class SubscriptionFacade {
   private readWaiting(): Promise<boolean> {
     return this.waitings.take(
       () => this.api.waiting(),
-      (waiting) => this.waitingSignal.set(waiting),
+      (waiting) => {
+        this.waitingSignal.set(waiting);
+        this.waitingReadSignal.set(true);
+      },
     );
   }
 }

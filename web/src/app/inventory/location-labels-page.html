@@ -15,7 +15,17 @@
     </div>
   </header>
 
-  @if (labels().length === 0) {
+  @if (readFailed()) {
+    <app-read-failed
+      class="print:hidden"
+      testId="location-labels-error"
+      retryTestId="location-labels-retry"
+      (retry)="readAgain()"
+    >
+      {{ error() | refusal: 'inventory.errors' }}
+    </app-read-failed>
+  }
+  @if (none()) {
     <p class="opacity-80" data-testid="location-labels-empty">
       {{ 'inventory.labels.empty' | translate }}
     </p>

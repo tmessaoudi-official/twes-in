@@ -161,9 +161,22 @@
                     </button>
                   </div>
                 } @empty {
-                  <p class="text-sm text-on-surface-variant" data-testid="platform-grants-none">
-                    {{ 'platform.grants.none' | translate }}
-                  </p>
+                  @if (grantsUnread()) {
+                    <app-read-failed
+                      testId="platform-grants-error"
+                      retryTestId="platform-grants-retry"
+                      (retry)="readGrantsAgain()"
+                    >
+                      {{
+                        'feedback.panel_failed'
+                          | translate: { panel: ('platform.grants.title' | translate) }
+                      }}
+                    </app-read-failed>
+                  } @else {
+                    <p class="text-sm text-on-surface-variant" data-testid="platform-grants-none">
+                      {{ 'platform.grants.none' | translate }}
+                    </p>
+                  }
                 }
               </div>
             </mat-card-content>
@@ -607,7 +620,11 @@
                 </mat-card-content>
               </mat-card>
             } @empty {
-              <p data-testid="platform-waiting-empty">{{ 'platform.waiting.none' | translate }}</p>
+              @if (noneWaiting()) {
+                <p data-testid="platform-waiting-empty">
+                  {{ 'platform.waiting.none' | translate }}
+                </p>
+              }
             }
           </section>
         </div>
@@ -987,6 +1004,15 @@
       @case ('payments') {
         <section class="flex flex-col gap-3">
           <h2 class="text-heading">{{ 'platform.payments.title' | translate }}</h2>
+          @if (paymentsUnread()) {
+            <app-read-failed
+              testId="platform-payments-error"
+              retryTestId="platform-payments-retry"
+              (retry)="readPaymentsAgain()"
+            >
+              {{ paymentsError() | refusal: 'licensing.errors' }}
+            </app-read-failed>
+          }
           @for (payment of waitingPayments(); track payment.id) {
             <mat-card appearance="outlined" [attr.data-testid]="'payment-' + payment.id">
               <mat-card-content>
@@ -1058,7 +1084,11 @@
               </mat-card-content>
             </mat-card>
           } @empty {
-            <p data-testid="platform-payments-empty">{{ 'platform.payments.none' | translate }}</p>
+            @if (noPayments()) {
+              <p data-testid="platform-payments-empty">
+                {{ 'platform.payments.none' | translate }}
+              </p>
+            }
           }
         </section>
       }

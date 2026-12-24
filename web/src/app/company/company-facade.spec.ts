@@ -265,6 +265,11 @@ describe('CompanyFacade', () => {
 
     expect(facade.companies()).toEqual([]);
     expect(facade.error()).toBe('network');
+    expect(facade.readFailed()).toBe(true);
+
+    api.companies.mockResolvedValue([]);
+    await facade.load();
+    expect(facade.readFailed()).toBe(false);
   });
 
   it('pins the company a sign-in opens, then reads the list again to show it', async () => {
@@ -286,6 +291,7 @@ describe('CompanyFacade', () => {
 
     expect(facade.error()).toBe('forbidden');
     expect(facade.companies()).toEqual([acme, globex]);
+    expect(facade.readFailed()).toBe(false);
   });
 
   it('adds nothing to a pin or a switch refused in words by an interceptor already', async () => {

@@ -167,6 +167,27 @@ describe('RecordHistory', () => {
     expect(api.entries).toHaveBeenCalledTimes(1);
   });
 
+  it('says nothing was done only once the journal answered, for each record it is shown for', async () => {
+    let answer: (page: { rows: ActivityRow[]; total: number }) => void = () => undefined;
+    api.entries.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    fixture.componentInstance.id.set('c10');
+    fixture.detectChanges();
+    // Neither « Rien encore » nor the lines of the record shown before.
+    expect(q('record-history-empty')).toBeNull();
+    expect(q('record-history')).toBeNull();
+
+    answer({ rows: [], total: 0 });
+    await settle();
+    expect(q('record-history-empty')).not.toBeNull();
+  });
+
+  it('keeps the history on screen while it is read again', async () => {
+    api.entries.mockImplementation(() => new Promise(() => undefined));
+    await announceSaved('customer', 'c9');
+    fixture.detectChanges();
+    expect(q('record-history')).not.toBeNull();
+  });
+
   it('says when nothing was done to the record', async () => {
     api.entries.mockResolvedValue({ rows: [], total: 0 });
     fixture.componentInstance.id.set('c10');

@@ -191,6 +191,8 @@ import { CompanyFacade } from '../company/company-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PLATFORM_KINDS } from './platform-kinds';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ReadFailed } from '../shared/feedback/read-failed';
 
 /** The fields of the new company's form and the owner's invitation, under which their refusals are said. */
 const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
@@ -204,6 +206,8 @@ const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
 @Component({
   selector: 'app-platform-page',
   imports: [
+    ReadFailed,
+    RefusalPipe,
     MatCardModule,
     MatIconModule,
     MatButtonModule,
@@ -432,6 +436,17 @@ export class PlatformPage implements OnInit {
   protected readonly accountRowId = (row: { email: string }): string => `account-${row.email}`;
 
   protected readonly waitingPayments = this.payments.waiting;
+  /** The queue's own failed read: a refused decision is said as it is refused, by a toast. */
+  protected readonly paymentsUnread = this.payments.readFailed;
+  protected readonly paymentsError = this.payments.error;
+  /** « Aucun … » is said of what was read, never of a read still on its way or that failed. */
+  protected readonly noPayments = computed(
+    () => this.payments.waitingRead() && !this.payments.readFailed(),
+  );
+  protected readonly noneWaiting = computed(
+    () => this.platform.signup() !== null && !this.platform.readFailed(),
+  );
+  protected readonly grantsUnread = this.workingCompanies.readFailed;
   /** « Me prévenir » (row 150): the planned modules at least one company waits for, the most asked for first. */
   protected readonly awaited = computed(() =>
     this.platform.demand().filter((row) => row.companies > 0),
@@ -767,6 +782,14 @@ export class PlatformPage implements OnInit {
     }
     await Promise.all([this.platform.load(), this.workingCompanies.load()]);
     await this.payments.loadWaiting();
+  }
+
+  protected async readPaymentsAgain(): Promise<void> {
+    await this.payments.loadWaiting();
+  }
+
+  protected async readGrantsAgain(): Promise<void> {
+    await this.workingCompanies.load();
   }
 
   /** Opens a company support may read, read-only, in this session, then its home. */
