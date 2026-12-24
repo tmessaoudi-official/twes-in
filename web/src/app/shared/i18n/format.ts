@@ -429,7 +429,7 @@ export function todayIn(timeZone: string | null | undefined): string {
   try {
     return dayKey(moment, timeZone);
   } catch {
-    // DateTimeFormat throws a RangeError for a string that is no time zone ("Mars/Olympus").
+    // failure-kept: DateTimeFormat throws a RangeError for a string that is no time zone ("Mars/Olympus").
     return dayKey(moment, viewer);
   }
 }
@@ -447,7 +447,7 @@ export function formatLocale(language: string, country: string | null | undefine
   try {
     return Intl.getCanonicalLocales(`${language}-${country}${LATIN_DIGITS}`)[0] ?? alone;
   } catch {
-    // getCanonicalLocales throws a RangeError for a tag that is no locale at all ("fr-not a country").
+    // failure-kept: getCanonicalLocales throws a RangeError for a tag that is no locale at all ("fr-not a country").
     return alone;
   }
 }

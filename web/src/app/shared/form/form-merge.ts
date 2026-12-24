@@ -82,6 +82,7 @@ function parsed(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
+    // failure-kept: a text that is no JSON is compared as the text it is.
     return undefined;
   }
 }

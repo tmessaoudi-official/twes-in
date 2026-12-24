@@ -105,6 +105,7 @@ export class CookieNotice {
     try {
       return this.storage.getItem(COOKIE_NOTICE_KEY) === null;
     } catch {
+      // failure-kept: storage refused: read as a first visit, and the notice shows.
       return true;
     }
   }

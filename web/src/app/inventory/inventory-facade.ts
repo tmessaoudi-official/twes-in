@@ -179,6 +179,7 @@ export class InventoryFacade {
       const [product] = await this.api.pickProducts(companyId, { ids: [productId] });
       return { product: product ?? null };
     } catch {
+      // failure-kept: the screen tells it from a product not found, and says it.
       return null;
     }
   }
@@ -206,6 +207,7 @@ export class InventoryFacade {
     try {
       return await this.api.receiptCost(companyId, productId, quantity, unitCost);
     } catch {
+      // failure-kept: a hint beside the form, which the receipt does without.
       return null;
     }
   }
@@ -218,6 +220,7 @@ export class InventoryFacade {
     try {
       return await this.api.failedMoves(companyId, documentId);
     } catch {
+      // failure-kept: what was shown beside the document stays, until it is read again.
       return null;
     }
   }
@@ -244,6 +247,7 @@ export class InventoryFacade {
     try {
       return await this.api.onHand(companyId, establishmentId, productIds);
     } catch {
+      // failure-kept: a line is typed the same without it, and the issue still decides.
       return [];
     }
   }
@@ -256,6 +260,7 @@ export class InventoryFacade {
     try {
       return await this.api.countContexts(companyId, productIds);
     } catch {
+      // failure-kept: the count is recorded the same without it, and the API still decides.
       return [];
     }
   }

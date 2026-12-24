@@ -21,6 +21,7 @@ export class DayAdapter extends NativeDateAdapter {
       const info = locale.getWeekInfo?.() ?? locale.weekInfo;
       return info ? info.firstDay % 7 : 1;
     } catch {
+      // failure-kept: a browser that does not know the language starts the week on Monday.
       return 1;
     }
   }

@@ -60,6 +60,7 @@ export class ScanMinLength {
       const stored = Number(this.storage.getItem(SCAN_MIN_LENGTH_KEY));
       return offered(stored) ? stored : SCAN_MIN_LENGTH;
     } catch {
+      // failure-kept: storage refused: the default length.
       return SCAN_MIN_LENGTH;
     }
   }

@@ -1232,6 +1232,7 @@ export class StockMapPage implements OnInit {
     try {
       text = this.planStorage.getItem(planDraftKey(companyId, floorId));
     } catch {
+      // failure-kept: storage refused, so no draft was kept here to offer.
       return null;
     }
     const kept = parseDraft(text, floorId);

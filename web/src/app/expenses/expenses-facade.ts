@@ -110,6 +110,7 @@ export class ExpensesFacade {
       );
       return true;
     } catch {
+      // failure-kept: the panel is told, and says so in its place.
       return false;
     }
   }

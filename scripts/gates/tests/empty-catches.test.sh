@@ -40,7 +40,7 @@ source_file() { printf 'export function f(): void {\n%s\n}\n' "$2" > "$1"; }
 run() { bash "$GATE" --root "$1" --floor 3 2>&1; }
 echo "empty-catches gate"
 
-d=$(tree); out=$(run "$d"); check "kept catches saying why in the body or above pass; a catch that says its failure is not empty" $? 0 "$out" "OK — 3 empty catches"
+d=$(tree); out=$(run "$d"); check "kept catches saying why in the body or above pass; a catch that says its failure is not empty" $? 0 "$out" "OK — 3 "
 
 d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  void fetch('/save', { method: 'PUT' }).catch(() => undefined);"
 out=$(run "$d"); check "a write dropped with () => undefined is refused with its file and line" $? 1 "$out" "web/src/app/shared/save.ts:2"
@@ -56,6 +56,55 @@ d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
     localStorage.setItem('a', 'b');
   } catch {}"
 out=$(run "$d"); check "an empty block is refused" $? 1 "$out" "save.ts:4"
+
+for given in "null" "[]" "false" "'0'" "{ enabled: false, countries: [] }" "new PageMemoryStorage()" "" "this.fallback"; do
+  d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
+    return this.api.save();
+  } catch {
+    // It could not be kept.
+    return${given:+ $given};
+  }"
+  out=$(run "$d"); check "a block handing back ${given:-nothing} is refused" $? 1 "$out" "save.ts:4"
+done
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  return this.api.save().then(() => true).catch((error: unknown) => false);"
+out=$(run "$d"); check "an arrow handing back a literal is refused" $? 1 "$out" "save.ts:2"
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  return this.api.save().then(
+    () => true,
+    () => false,
+  );"
+out=$(run "$d"); check "a then's second answer handing back a literal is refused" $? 1 "$out" "save.ts:2"
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
+    return this.api.words();
+  } catch {
+    // failure-kept: a read of words, said by its key.
+    return null;
+  }"
+out=$(run "$d"); check "a block handing back a literal and saying why passes" $? 0 "$out" "OK — 4 "
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
+    return this.api.save();
+  } catch (error) {
+    return { ok: false, error: codeOf(error) };
+  }"
+out=$(run "$d"); check "a block handing back what the failure was is not dropping it" $? 0 "$out" "OK — 3 "
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
+    return this.api.save();
+  } catch {
+    return this.unread('forms');
+  }"
+out=$(run "$d"); check "a block handing on to the page's own method is not dropping it" $? 0 "$out" "OK — 3 "
+
+d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  try {
+    return this.api.save();
+  } catch {
+    this.failed.set(true);
+    return null;
+  }"
+out=$(run "$d"); check "a block marking the failure before it hands back is not dropping it" $? 0 "$out" "OK — 3 "
 
 d=$(tree); source_file "$d/web/src/app/shared/save.ts" "  void fetch('/a').catch((error: unknown) => {});
   void fetch('/b').catch(() => void 0);"

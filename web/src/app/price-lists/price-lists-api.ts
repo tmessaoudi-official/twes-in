@@ -65,6 +65,7 @@ export class PriceListsApi {
       );
       return { unitPriceNet: read.unitPriceNet, priceListName: read.priceListName ?? null };
     } catch {
+      // failure-kept: the line keeps the price it has.
       return null;
     }
   }

@@ -279,7 +279,7 @@ export class PhonePairing {
     try {
       return [...(await this.details.of(code))].slice(0, 6);
     } catch {
-      // The lines are an extra: the sentence and the price already say what happened.
+      // failure-kept: the lines are an extra: the sentence and the price already say what happened.
       return [];
     }
   }

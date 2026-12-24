@@ -277,6 +277,7 @@ export class ProductsFacade {
     try {
       return await this.api.referencePreview(companyId, categoryId);
     } catch {
+      // failure-kept: the field stays empty, and the save gives a reference.
       return null;
     }
   }
@@ -293,6 +294,7 @@ export class ProductsFacade {
     try {
       return await this.api.reserveReference(companyId, categoryId, reserved);
     } catch {
+      // failure-kept: the field keeps the proposal, and the save gives a reference.
       return null;
     }
   }

@@ -599,6 +599,7 @@ function jsonIn(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
+    // failure-kept: a page of the proxy, which the caller reads as an answer with no reason of its own.
     return null;
   }
 }

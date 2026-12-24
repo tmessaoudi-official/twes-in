@@ -225,6 +225,7 @@ export class CustomerScreenPage {
     try {
       places = await this.api.places(companyId);
     } catch {
+      // failure-kept: nothing says the place chosen is gone, so it stands.
       return;
     }
     // Another place chosen meanwhile is the person's, and stands.

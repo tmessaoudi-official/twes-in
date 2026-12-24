@@ -44,7 +44,7 @@ export const PAIRING_STORAGE = new InjectionToken<SettingsStorage>('PAIRING_STOR
     try {
       return inject(DOCUMENT).defaultView?.sessionStorage ?? new PageMemoryStorage();
     } catch {
-      // Site data blocked: a reload then needs a new link, which is all it costs.
+      // failure-kept: site data blocked: a reload then needs a new link, which is all it costs.
       return new PageMemoryStorage();
     }
   },
@@ -381,6 +381,7 @@ export class PhoneScannerPage implements OnInit {
         ? { id: held.id, key: held.key }
         : null;
     } catch {
+      // failure-kept: storage refused, or not what this page wrote: the link is opened again.
       return null;
     }
   }

@@ -84,6 +84,7 @@ function parseAccent(raw: unknown): string | undefined {
     assertAccentColour(raw);
     return raw.toLowerCase();
   } catch {
+    // failure-kept: no colour at all: the accent falls back on its default.
     return undefined;
   }
 }

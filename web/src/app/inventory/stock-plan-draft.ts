@@ -1036,7 +1036,8 @@ export function parseDraft(text: string | null, floorId: string): PlanDraft | nu
 
     return wellFormed ? draft : null;
   } catch {
-    // Not JSON: something else wrote the key, or a write was cut short. Either way there is no draft to offer.
+    // failure-kept: not JSON: something else wrote the key, or a write was cut short. Either way there is no draft to
+    // offer.
     return null;
   }
 }

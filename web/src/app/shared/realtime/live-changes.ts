@@ -60,7 +60,8 @@ export function readOwnChanges(header: string | null): LiveChange[] {
   try {
     named = JSON.parse(header);
   } catch {
-    // An answer a proxy or an older API mangled names nothing this tab can act on; its screens read again on their own.
+    // failure-kept: an answer a proxy or an older API mangled names nothing this tab can act on; its screens read again
+    // on their own.
     return [];
   }
   if (!Array.isArray(named)) return [];

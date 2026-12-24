@@ -16,6 +16,7 @@ export const CUSTOMER_SCREEN_PLACE_STORAGE = new InjectionToken<SettingsStorage>
         // Reading the property itself throws when site data is blocked.
         return inject(DOCUMENT).defaultView?.localStorage ?? new PageMemoryStorage();
       } catch {
+        // failure-kept: site data blocked, what is chosen holds for this page.
         return new PageMemoryStorage();
       }
     },
@@ -62,6 +63,7 @@ function readPlaces(storage: SettingsStorage): Record<string, unknown> {
       ? (parsed as Record<string, unknown>)
       : {};
   } catch {
+    // failure-kept: storage refused, or not what this page wrote: the place is asked again.
     return {};
   }
 }

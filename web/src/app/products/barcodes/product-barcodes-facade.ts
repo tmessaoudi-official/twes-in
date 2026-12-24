@@ -150,7 +150,7 @@ export class ProductBarcodes {
       this.products.barcodesSaved(productId, held.barcodes, held.version);
       return 'saved';
     } catch {
-      // Unread, the product page reads it again as after any save made since, and says it.
+      // failure-kept: unread, the product page reads it again as after any save made since, and says it.
       return 'changed';
     }
   }

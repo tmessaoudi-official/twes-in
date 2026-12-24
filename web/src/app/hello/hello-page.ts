@@ -108,7 +108,7 @@ async function componentOf(panel: HomePanel): Promise<Type<unknown> | null> {
   try {
     return await panel.load();
   } catch {
-    // Said in the panel's place, with « Réessayer ».
+    // failure-kept: said in the panel's place, with « Réessayer ».
     return null;
   }
 }

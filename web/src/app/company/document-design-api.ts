@@ -70,6 +70,7 @@ export class DocumentDesignApi {
       bitmap.close();
       return ratio;
     } catch {
+      // failure-kept: no proportions to hold, and the size is typed freely.
       return null;
     }
   }

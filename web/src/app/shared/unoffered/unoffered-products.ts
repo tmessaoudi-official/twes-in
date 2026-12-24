@@ -67,8 +67,8 @@ export class UnofferedProducts {
       try {
         counts = await read(words);
       } catch {
-        // The request's failure is said by the activity bar as every read's is; the picker then says only that none
-        // was found, which is what it said before it could tell why.
+        // failure-kept: the request's failure is said by the activity bar as every read's is; the picker then says only
+        // that none was found, which is what it said before it could tell why.
         return null;
       }
       return counts === null ? null : this.said(counts, words);

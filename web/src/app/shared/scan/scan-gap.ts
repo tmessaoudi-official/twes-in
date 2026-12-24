@@ -61,6 +61,7 @@ export class ScanGap {
       const stored = Number(this.storage.getItem(SCAN_GAP_KEY));
       return within(stored) ? stored : SCAN_GAP_MS;
     } catch {
+      // failure-kept: storage refused: the default gap.
       return SCAN_GAP_MS;
     }
   }

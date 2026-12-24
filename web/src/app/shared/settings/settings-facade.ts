@@ -68,6 +68,7 @@ export const SETTINGS_STORAGE = new InjectionToken<SettingsStorage>('SETTINGS_ST
       const storage = inject(DOCUMENT).defaultView?.localStorage;
       return storage ?? new PageMemoryStorage();
     } catch {
+      // failure-kept: site data blocked, what is chosen holds for this page.
       return new PageMemoryStorage();
     }
   },

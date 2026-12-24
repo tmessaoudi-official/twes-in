@@ -145,6 +145,7 @@ export class DeliveryNotesFacade {
     try {
       return await this.api.credit(companyId, id);
     } catch {
+      // failure-kept: the notice itself says the limit was not checked.
       return null;
     }
   }
@@ -154,6 +155,7 @@ export class DeliveryNotesFacade {
     try {
       return await this.api.nextNumber(companyId, id);
     } catch {
+      // failure-kept: the number is only announced: the note takes its own when it is validated.
       return null;
     }
   }
@@ -202,6 +204,7 @@ export class DeliveryNotesFacade {
     try {
       return await this.api.preview(companyId, id, input);
     } catch {
+      // failure-kept: a draft being typed is often not one yet, and no figure is shown for it.
       return null;
     }
   }

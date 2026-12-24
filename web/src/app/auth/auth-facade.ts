@@ -160,6 +160,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     try {
       return await this.api.demoAvailability();
     } catch {
+      // failure-kept: the page offers no demo, and the sign-in beside it stands.
       return { enabled: false, countries: [] };
     }
   }

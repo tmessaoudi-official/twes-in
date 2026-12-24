@@ -87,6 +87,7 @@ export class BrowserStorageSettings extends SettingsFacade {
       const raw = this.storage.getItem(key);
       return raw === null ? setting.fallback : (setting.parse(JSON.parse(raw)) ?? setting.fallback);
     } catch {
+      // failure-kept: storage refused, or not what this page wrote: the default.
       return setting.fallback;
     }
   }

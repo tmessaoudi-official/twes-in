@@ -151,8 +151,8 @@ export class ShortSales {
     try {
       await this.texts.open(STOCK_MOVE_TEXTS);
     } catch {
-      // Its words could not be fetched (the network gone since the answer): the page then says each line's refusal
-      // under it, in the form's own texts, and nothing is sold beyond the stock unasked.
+      // failure-kept: its words could not be fetched (the network gone since the answer): the page then says each line's
+      // refusal under it, in the form's own texts, and nothing is sold beyond the stock unasked.
       return false;
     }
     const answer = await firstValueFrom(

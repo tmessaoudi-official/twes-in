@@ -97,6 +97,7 @@ export class TextsFacade {
         })
       ).rows;
     } catch {
+      // failure-kept: the refusal the write met is handed back, and said.
       return refused;
     }
     const row = rows.find((one) => one.domain === text.domain && one.key === text.key);

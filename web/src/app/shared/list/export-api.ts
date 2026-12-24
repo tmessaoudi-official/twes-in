@@ -109,7 +109,7 @@ export async function stepUpAsked(error: unknown): Promise<boolean> {
       (body as { error?: unknown }).error === 'step_up_required'
     );
   } catch {
-    // A 403 whose body is not JSON is not the step-up's.
+    // failure-kept: a 403 whose body is not JSON is not the step-up's.
     return false;
   }
 }

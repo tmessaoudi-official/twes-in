@@ -14,6 +14,7 @@ export const INSTALL_STORAGE = new InjectionToken<SettingsStorage>('INSTALL_STOR
       // Reading the property itself throws when site data is blocked.
       return inject(DOCUMENT).defaultView?.localStorage ?? new PageMemoryStorage();
     } catch {
+      // failure-kept: site data blocked, what is chosen holds for this page.
       return new PageMemoryStorage();
     }
   },
@@ -25,6 +26,7 @@ export function installPutAside(storage: SettingsStorage): boolean {
   try {
     return storage.getItem(INSTALL_LATER_KEY) !== null;
   } catch {
+    // failure-kept: storage refused: the offer shows again.
     return false;
   }
 }

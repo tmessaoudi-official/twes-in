@@ -40,6 +40,7 @@ export const TEXT_SIZE_STORAGE = new InjectionToken<SettingsStorage>('TEXT_SIZE_
       // Reading the property itself throws when site data is blocked.
       return inject(DOCUMENT).defaultView?.localStorage ?? new PageMemoryStorage();
     } catch {
+      // failure-kept: site data blocked, what is chosen holds for this page.
       return new PageMemoryStorage();
     }
   },
@@ -54,7 +55,7 @@ export function storedTextSize(storage: SettingsStorage): TextSize {
     const kept = storage.getItem(TEXT_SIZE_KEY);
     return isTextSize(kept) ? kept : DEFAULT_TEXT_SIZE;
   } catch {
-    // Storage refused (site data blocked): the browser's own size.
+    // failure-kept: storage refused (site data blocked): the browser's own size.
     return DEFAULT_TEXT_SIZE;
   }
 }

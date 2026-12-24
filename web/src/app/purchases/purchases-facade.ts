@@ -96,6 +96,7 @@ export class PurchasesFacade {
     try {
       return await this.api.nextNumber(companyId, id);
     } catch {
+      // failure-kept: the number is only announced: the order takes its own when it is sent.
       return null;
     }
   }

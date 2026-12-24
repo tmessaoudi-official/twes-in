@@ -15,6 +15,7 @@ export const PLAN_DRAFT_STORAGE = new InjectionToken<SettingsStorage>('PLAN_DRAF
       // Reading the property itself throws when site data is blocked.
       return inject(DOCUMENT).defaultView?.localStorage ?? new PageMemoryStorage();
     } catch {
+      // failure-kept: site data blocked, the draft holds for this page.
       return new PageMemoryStorage();
     }
   },

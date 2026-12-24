@@ -134,6 +134,7 @@ export class NotificationPanel {
     try {
       await this.texts.open(part);
     } catch {
+      // failure-kept: the general sentence stays, and the part is asked for again when the panel next opens.
       return;
     }
     this.partsOpen.update((open) => new Set([...open, part]));

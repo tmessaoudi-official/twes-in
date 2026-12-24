@@ -124,6 +124,7 @@ export class InvoicesFacade {
     try {
       return await this.api.nextNumber(companyId, id);
     } catch {
+      // failure-kept: the number is only announced: the invoice takes its own when it is issued.
       return null;
     }
   }
@@ -154,6 +155,7 @@ export class InvoicesFacade {
     try {
       return await this.api.invoice(companyId, id);
     } catch {
+      // failure-kept: the sheet says it could not read the document.
       return null;
     }
   }
@@ -237,6 +239,7 @@ export class InvoicesFacade {
     try {
       return await this.api.preview(companyId, id, input);
     } catch {
+      // failure-kept: a draft being typed is often not one yet, and no figure is shown for it.
       return null;
     }
   }
@@ -341,6 +344,7 @@ export class InvoicesFacade {
     try {
       return await this.api.customerCredit(companyId, customerId);
     } catch {
+      // failure-kept: it only decides whether applying a credit is offered.
       return '0';
     }
   }
