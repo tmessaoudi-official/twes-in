@@ -19,6 +19,7 @@
     "not_confirmed": "Recording this line was not confirmed: record the count again."
   },
   "cost_choice": {
-    "unread": "The cost price setting could not be read: if your company leaves each receipt the choice to change it, that choice is missing here."
+    "unread": "The cost price setting could not be read: if your company leaves each receipt the choice to change it, that choice is missing here.",
+    "figures_unread": "The cost price figures could not be read."
   }
 }

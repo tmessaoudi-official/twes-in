@@ -19,6 +19,7 @@
     "not_confirmed": "L’enregistrement de cette ligne n’a pas été confirmé : enregistrez de nouveau le comptage."
   },
   "cost_choice": {
-    "unread": "Le réglage du prix de revient n’a pas pu être lu : si votre entreprise laisse à chaque réception le choix de le changer, ce choix manque ici."
+    "unread": "Le réglage du prix de revient n’a pas pu être lu : si votre entreprise laisse à chaque réception le choix de le changer, ce choix manque ici.",
+    "figures_unread": "Les chiffres du prix de revient n’ont pas pu être lus."
   }
 }

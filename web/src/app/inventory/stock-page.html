@@ -154,7 +154,10 @@
                   retryTestId="receipt-cost-retry"
                   (retry)="readCostAgain()"
                 >
-                  {{ 'cost_choice.unread' | translate }}
+                  {{
+                    (costMode() === null ? 'cost_choice.unread' : 'cost_choice.figures_unread')
+                      | translate
+                  }}
                 </app-read-failed>
               }
               <div class="flex flex-wrap justify-end gap-2">

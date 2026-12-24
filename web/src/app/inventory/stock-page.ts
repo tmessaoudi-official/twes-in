@@ -285,7 +285,12 @@ export class StockPage implements OnInit {
    * What a receipt of the chosen product would do to its cost, asked while the receipt is being typed: the figures a
    * person decides on, and whether the company leaves the deciding to them. Nothing without the cost permission.
    */
-  private readonly costView = signal<{ of: string; cost: ReceiptCostView | null } | null>(null);
+  private readonly costView = signal<{
+    of: string;
+    cost: ReceiptCostView | null;
+    /** As last read for that product: a read that fails says nothing of who decides, and the choice made stays. */
+    mode: ReceiptCostView['mode'] | null;
+  } | null>(null);
   private readonly costAsked = computed(() =>
     this.operation() === 'receive' && this.auth.hasPermission('product.cost.read')
       ? this.costView()
@@ -295,13 +300,16 @@ export class StockPage implements OnInit {
   protected readonly receiptCost = computed(() =>
     this.costAsked()?.of === this.product()?.id ? (this.costAsked()?.cost ?? null) : null,
   );
-  /** It could not be read: the choice the company may leave to the receipt is missing, which the form says. */
+  /**
+   * It could not be read: the figures are missing, and with a mode never read the choice the company may leave to the
+   * receipt too, which the form says.
+   */
   protected readonly costUnread = computed(() => {
     const asked = this.costAsked();
     return asked !== null && asked.cost === null && asked.of === this.product()?.id;
   });
   /** Only the mode shapes the form, so only a change of it rebuilds the form over what was typed. */
-  private readonly costMode = computed(() => this.costAsked()?.cost?.mode ?? null);
+  protected readonly costMode = computed(() => this.costAsked()?.mode ?? null);
   private costRequest = 0;
 
   /**
@@ -546,7 +554,10 @@ export class StockPage implements OnInit {
       text(values['quantity']),
       text(values['unitCost']),
     );
-    if (request === this.costRequest) this.costView.set({ of: productId, cost });
+    if (request !== this.costRequest) return;
+    const before = this.costView();
+    const mode = cost?.mode ?? (before?.of === productId ? before.mode : null);
+    this.costView.set({ of: productId, cost, mode });
   }
 
   /** « Réessayer » where the cost could not be read: asked again for what the form now holds. */

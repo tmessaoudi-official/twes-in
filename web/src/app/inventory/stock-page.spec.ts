@@ -810,6 +810,37 @@ describe('StockPage', () => {
       expect(q('field-applyCost')).not.toBeNull();
     });
 
+    it('keeps the choice made on the cost through a read that failed, and drops it for a product whose own was never read', async () => {
+      facade.receiptCost.mockResolvedValue(view);
+      q('stock-receive')!.click();
+      await settle();
+      await pick('field-productId', 'ART-1 · Portable');
+      await later();
+      await settle();
+      form().get('applyCost')!.setValue('last');
+
+      facade.receiptCost.mockResolvedValue(null);
+      type('field-quantity', '10');
+      await later();
+      await settle();
+      expect(q('receipt-cost-unread')?.textContent).toContain('cost_choice.figures_unread');
+      expect(form().get('applyCost')?.value).toBe('last');
+
+      facade.receiptCost.mockResolvedValue(view);
+      q('receipt-cost-retry')!.click();
+      await settle();
+      await settle();
+      expect(q('receipt-cost-unread')).toBeNull();
+      expect(form().get('applyCost')?.value).toBe('last');
+
+      facade.receiptCost.mockResolvedValue(null);
+      await pick('field-productId', 'ART-2 · Écran');
+      await later();
+      await settle();
+      expect(q('receipt-cost-unread')?.textContent).toContain('cost_choice.unread');
+      expect(form().get('applyCost')).toBeNull();
+    });
+
     it('asks no choice where the company has decided, and nothing without the cost permission', async () => {
       facade.receiptCost.mockResolvedValue({ ...view, mode: 'last' });
       q('stock-receive')!.click();
