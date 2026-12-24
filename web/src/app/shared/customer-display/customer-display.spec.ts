@@ -104,6 +104,23 @@ describe('CustomerDisplay', () => {
     expect(display.shown()?.total).toBeNull();
   });
 
+  it.each([
+    ['signing out', null],
+    ['a switch to another company', { id: 'c2', currency: 'EUR' }],
+  ] as const)('empties the display of the company left by %s', (_, next) => {
+    const display = aDisplay();
+    const sender = TestBed.inject(CustomerDisplay);
+    sender.show({ name: 'Vis', quantity: '1', unitPrice: '1.190' });
+
+    // The session moves first, and the screen it leaves empties the display as it goes.
+    company.set(next);
+    sender.total('5.000');
+    sender.clear();
+
+    expect(display.shown()).toEqual({ item: null, total: null, currency: 'TND' });
+    expect(new Set(channels.names)).toEqual(new Set(['twes.customer-display.c1']));
+  });
+
   it('empties the display when the counter tab is closed or reloaded, where no screen is destroyed', () => {
     const display = aDisplay();
     TestBed.inject(CustomerDisplay).show({ name: 'Vis', quantity: '1', unitPrice: '1.190' });

@@ -95,6 +95,7 @@ export class CustomerDisplay {
   show(item: DisplayItem): void {
     const currency = this.session.me()?.company?.currency;
     if (currency === undefined) return;
+    this.openSender();
     this.send({ item, total: null, currency });
   }
 
@@ -140,27 +141,28 @@ export class CustomerDisplay {
     return shown.asReadonly();
   }
 
+  /**
+   * Says it on the channel the sale's first scan opened, whatever the session has become since: signing out or moving
+   * to another company comes before the sale's screen closes, and the display it emptied would be nobody's.
+   */
   private send(state: DisplayState): void {
-    const channel = this.senderChannel();
     this.state = state;
-    channel?.post({ kind: 'state', state } satisfies Message);
+    this.sender?.channel?.post({ kind: 'state', state } satisfies Message);
   }
 
-  /** The company's channel, opened once; another company's replaces it. */
-  private senderChannel(): DisplayChannel | null {
+  /** The company's channel, opened once; another company's replaces it, the display it leaves emptied. */
+  private openSender(): void {
     const name = this.channelName();
-    if (name === null) return null;
-    if (this.sender?.name !== name) {
-      this.sender?.channel?.close();
-      const channel = this.open(name);
-      channel?.listen((data) => {
-        if (isMessage(data) && data.kind === 'ask' && this.state !== null) {
-          channel.post({ kind: 'state', state: this.state } satisfies Message);
-        }
-      });
-      this.sender = { name, channel };
-    }
-    return this.sender.channel;
+    if (name === null || this.sender?.name === name) return;
+    this.clear();
+    this.sender?.channel?.close();
+    const channel = this.open(name);
+    channel?.listen((data) => {
+      if (isMessage(data) && data.kind === 'ask' && this.state !== null) {
+        channel.post({ kind: 'state', state: this.state } satisfies Message);
+      }
+    });
+    this.sender = { name, channel };
   }
 
   private channelName(): string | null {
