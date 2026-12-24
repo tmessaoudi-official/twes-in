@@ -60,6 +60,7 @@ class StaticLoader implements TranslateLoader {
           mfa_not_pending: 'Reconnectez-vous',
           network: 'Serveur injoignable',
           invalid_passkey: 'Clé refusée',
+          passkey_sign_in_off: 'Désactivée ici',
           demo_busy: 'La démo se prépare : réessayez dans un instant.',
           demo_off: 'La démo est fermée.',
         },
@@ -710,6 +711,59 @@ describe('LoginPage', () => {
       rendered.http.expectOne({ method: 'POST', url: OPTIONS }).flush({ challenge: 'again' });
       await settle(rendered.fixture);
       expect(rendered.query('login-passkey')).not.toBeNull();
+    });
+
+    it.each([
+      ['a server failing', { status: 500, statusText: 'Server Error' }, {}, '500'],
+      [
+        'too many attempts',
+        { status: 429, statusText: 'Too Many Requests' },
+        { error: 'too_many_attempts' },
+        'Trop de tentatives',
+      ],
+    ])(
+      'keeps the button and says why when its options were not given (%s)',
+      async (_case, status, body, said) => {
+        const rendered = await render(false, undefined, { challenge: 'first' });
+
+        rendered.query<HTMLButtonElement>('login-passkey')?.click();
+        await rendered.fixture.whenStable();
+        rendered.http.expectOne({ method: 'POST', url: OPTIONS }).flush(body, status);
+        await settle(rendered.fixture);
+
+        expect(rendered.query('login-error')?.textContent).toContain(said);
+        expect(rendered.query<HTMLButtonElement>('login-passkey')?.disabled).toBe(false);
+      },
+    );
+
+    it('withdraws the button, and says why, once the installation switched it off', async () => {
+      const rendered = await render(false, undefined, { challenge: 'first' });
+
+      rendered.query<HTMLButtonElement>('login-passkey')?.click();
+      await rendered.fixture.whenStable();
+      rendered.http
+        .expectOne({ method: 'POST', url: OPTIONS })
+        .flush({ error: 'passkey_sign_in_off' }, { status: 404, statusText: 'Not Found' });
+      await settle(rendered.fixture);
+
+      expect(rendered.query('login-passkey')).toBeNull();
+      expect(rendered.query('login-error')?.textContent).toContain('Désactivée ici');
+    });
+
+    it('keeps the button when only the offer made again unasked gets no answer', async () => {
+      const rendered = await render(false, undefined, { challenge: 'first' });
+      type(rendered.query<HTMLInputElement>('email')!, 'owner@example.test');
+      await next(rendered.fixture, rendered.query);
+
+      rendered.query<HTMLButtonElement>('login-change-email')!.click();
+      await rendered.fixture.whenStable();
+      rendered.http
+        .expectOne({ method: 'POST', url: OPTIONS })
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle(rendered.fixture);
+
+      expect(rendered.query('login-passkey')).not.toBeNull();
+      expect(rendered.query('login-error')).toBeNull();
     });
 
     it('signs in with a passkey the browser offered under the address field', async () => {

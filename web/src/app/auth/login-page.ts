@@ -147,12 +147,12 @@ export class LoginPage {
     this.withdrawOffer();
     this.submitting.set(true);
     this.error.set(null);
-    const options = await this.auth.passkeyAloneOptions();
-    const outcome = options === null ? null : await this.auth.signInWithPasskeyAlone(options);
+    const asked = await this.auth.passkeyAloneOptions();
+    const outcome = asked.ok ? await this.auth.signInWithPasskeyAlone(asked.options) : null;
     this.submitting.set(false);
-    if (options === null) {
-      // Switched off since the page opened: nothing to offer any more.
-      this.passkeyAlone.set(false);
+    if (!asked.ok) {
+      this.withdrawnWhenOff(asked.error);
+      this.error.set(asked.error);
       return;
     }
     await this.afterPasskeyAlone(outcome, false);
@@ -164,24 +164,28 @@ export class LoginPage {
    */
   private async offerPasskeys(): Promise<void> {
     if (!this.passkeysSupported()) return;
-    const options = await this.auth.passkeyAloneOptions();
-    this.passkeyAlone.set(options !== null);
-    if (
-      options === null ||
-      this.step() !== 'email' ||
-      !(await this.passkeyClient.offersUnderTheField())
-    ) {
+    const asked = await this.auth.passkeyAloneOptions();
+    if (!asked.ok) {
+      // Nobody asked for this one: the page says nothing of it, and the password is there.
+      this.withdrawnWhenOff(asked.error);
       return;
     }
+    this.passkeyAlone.set(true);
+    if (this.step() !== 'email' || !(await this.passkeyClient.offersUnderTheField())) return;
     this.withdrawOffer();
     const offer = new AbortController();
     this.offer = offer;
-    const outcome = await this.auth.signInWithPasskeyAlone(options, {
+    const outcome = await this.auth.signInWithPasskeyAlone(asked.options, {
       mediation: 'conditional',
       signal: offer.signal,
     });
     if (this.offer === offer) this.offer = null;
     await this.afterPasskeyAlone(outcome, true);
+  }
+
+  /** The button goes once the installation takes no passkey alone; a server that could not answer leaves it there. */
+  private withdrawnWhenOff(error: LoginError | UnknownRefusal): void {
+    if (error === 'passkey_sign_in_off') this.passkeyAlone.set(false);
   }
 
   private async afterPasskeyAlone(outcome: LoginOutcome | null, offered: boolean): Promise<void> {

@@ -254,6 +254,9 @@ export type PasswordChangeOutcome =
 export type EnrolmentOutcome =
   { ok: true; enrolment: TotpEnrolment } | { ok: false; error: LoginError | UnknownRefusal | null };
 
+export type PasskeyOptionsOutcome =
+  { ok: true; options: PasskeyOptions } | { ok: false; error: LoginError | UnknownRefusal };
+
 export type ConfirmationOutcome =
   { ok: true; recoveryCodes: string[] } | { ok: false; error: LoginError | UnknownRefusal | null };
 

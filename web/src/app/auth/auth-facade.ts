@@ -28,6 +28,7 @@ import type {
   PasskeyAdded,
   PasskeyCredential,
   PasskeyOptions,
+  PasskeyOptionsOutcome,
   PasskeyRemoved,
   PasskeySignInSwitched,
   PasskeysOutcome,
@@ -506,14 +507,14 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   }
 
   /**
-   * Options for the sign-in with a passkey alone, or null: the installation keeps it off, or the API is out of reach.
-   * Either way the page offers no passkey and the password is there, so a refusal here has nothing to say.
+   * Options for the sign-in with a passkey alone, or why there are none: `passkey_sign_in_off` alone says that the
+   * installation takes no such sign-in, any other failure only that it could not be asked.
    */
-  async passkeyAloneOptions(): Promise<PasskeyOptions | null> {
+  async passkeyAloneOptions(): Promise<PasskeyOptionsOutcome> {
     try {
-      return await this.api.passkeySignInOptions();
-    } catch {
-      return null;
+      return { ok: true, options: await this.api.passkeySignInOptions() };
+    } catch (error) {
+      return { ok: false, error: codeOf(error) };
     }
   }
 

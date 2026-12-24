@@ -49,6 +49,7 @@
       "passkey_cancelled": "No passkey was used. Try again, and follow what your device asks.",
       "passkey_already_registered": "This device already holds a passkey for this account.",
       "passkey_not_here": "Passkeys do not work at this address: use a code, or open the application on the computer it is installed on.",
+      "passkey_sign_in_off": "This installation does not allow sign-in with a passkey alone.",
       "demo_busy": "The demo is getting ready: try again in a moment.",
       "demo_off": "The demo is closed.",
       "unknown_country": "No demo for this country.",
