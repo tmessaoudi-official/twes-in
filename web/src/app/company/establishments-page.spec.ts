@@ -95,8 +95,10 @@ describe('EstablishmentsPage', () => {
     clearError: vi.fn(),
   };
   const profile = signal<Partial<CompanyProfile> | null>(null);
+  const profileUnread = signal(false);
   const profileFacade = {
     profile: profile.asReadonly(),
+    readFailed: profileUnread.asReadonly(),
     load: vi.fn<(companyId: string) => Promise<void>>(),
   };
   const auth = {
@@ -130,6 +132,7 @@ describe('EstablishmentsPage', () => {
     facade.reviseEstablishment.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
     profile.set(null);
+    profileUnread.set(false);
     profileFacade.load.mockReset().mockImplementation(async () =>
       profile.set({
         addressLine1: 'Avenue Habib Bourguiba',
@@ -214,6 +217,37 @@ describe('EstablishmentsPage', () => {
         city: 'Tunis',
       }),
     );
+  });
+
+  // The profile outlives the page, so the one read this morning stood in for the address moved at noon.
+  it('copies the company’s address as it is now, read again on opening and once the company changes', async () => {
+    const at = (line: string) => async () =>
+      profile.update((held) => ({ ...held, addressLine1: line }));
+    profileFacade.load.mockReset().mockImplementation(at('Rue de Marseille'));
+    fixture.destroy();
+    fixture = TestBed.createComponent(EstablishmentsPage);
+    await settle();
+    q('establishment-add')!.click();
+    await settle();
+    q('establishment-copy-company-address')!.click();
+    await settle();
+    expect((q('field-addressLine1') as HTMLInputElement).value).toBe('Rue de Marseille');
+
+    profileFacade.load.mockImplementation(at('Avenue de Carthage'));
+    await announceSaved('company', 'c1');
+    await settle();
+    q('establishment-copy-company-address')!.click();
+    await settle();
+    expect((q('field-addressLine1') as HTMLInputElement).value).toBe('Avenue de Carthage');
+  });
+
+  it('offers no copy of an address that could not be read again', async () => {
+    q('establishment-add')!.click();
+    await settle();
+    expect(q('establishment-copy-company-address')).not.toBeNull();
+    profileUnread.set(true);
+    await settle();
+    expect(q('establishment-copy-company-address')).toBeNull();
   });
 
   it('offers no copy while the company’s profile holds no address', async () => {

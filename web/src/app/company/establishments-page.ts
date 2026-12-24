@@ -76,9 +76,10 @@ export class EstablishmentsPage implements OnInit {
   protected readonly addressSection = ESTABLISHMENT_ADDRESS_SECTION;
   /**
    * The company's own address, offered to an establishment's form so a shop's first place is not typed twice; nothing
-   * is offered while the company's profile holds no address.
+   * is offered while the company's profile holds no address, or while what is held of it could not be read again.
    */
   protected readonly companyAddress = computed(() => {
+    if (this.profile.readFailed()) return null;
     const address = companyAddress(this.profile.profile());
     return holdsAddress(address, ESTABLISHMENT_ADDRESS_FIELDS) ? address : null;
   });
@@ -217,8 +218,10 @@ export class EstablishmentsPage implements OnInit {
         () => this.facade.loadEstablishments(companyId),
         this.destroyRef,
       );
+      // The profile outlives this page: read on every opening, or the address copied is the one of an earlier visit.
+      this.live.reloadOn(['company'], () => this.profile.load(companyId), this.destroyRef);
       await this.facade.loadEstablishments(companyId);
-      if (this.profile.profile() === null) await this.profile.load(companyId);
+      await this.profile.load(companyId);
     }
   }
 
