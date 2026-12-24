@@ -244,6 +244,7 @@ const draft: InvoiceRow = {
       productTracking: 'none',
       lotCode: null,
       returned: false,
+      takesGoodsBack: false,
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
@@ -3310,6 +3311,7 @@ describe('InvoicePage', () => {
       correctsInvoiceId: 'i0',
       creditNoteReason: 'Retour',
       takesGoodsBack: true,
+      lines: [{ ...draft.lines[0], takesGoodsBack: true }],
     });
     await open('i1');
     expect(q('line-0-returned')).not.toBeNull();
@@ -3334,6 +3336,26 @@ describe('InvoicePage', () => {
     invoice.set({ ...draft, type: 'credit_note', correctsInvoiceId: 'i0', takesGoodsBack: false });
     await open('i1');
     expect(q('line-0-returned')).toBeNull();
+
+    // Of a note giving back goods and a service, only the goods; a service marked before keeps its box, to unmark it.
+    const [line] = draft.lines;
+    invoice.set({
+      ...draft,
+      type: 'credit_note',
+      correctsInvoiceId: 'i0',
+      takesGoodsBack: true,
+      lines: [
+        { ...line, takesGoodsBack: true },
+        { ...line, takesGoodsBack: false },
+        { ...line, takesGoodsBack: false, returned: true },
+      ],
+    });
+    await open('i1');
+    expect([0, 1, 2].map((each) => q(`line-${each}-returned`) !== null)).toEqual([
+      true,
+      false,
+      true,
+    ]);
   });
 
   // docs/SPEC.md § 7, 2026-09-26 10:08 and 18:17 (row 150, slice 5).

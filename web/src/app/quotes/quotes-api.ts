@@ -608,6 +608,7 @@ function toQuote(raw: QuoteQuoteRead | QuoteJsonldQuoteRead): QuoteRow {
       productTracking: null,
       lotCode: null,
       returned: false,
+      takesGoodsBack: false,
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,

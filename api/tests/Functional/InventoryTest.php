@@ -683,6 +683,9 @@ final class InventoryTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $credit = $this->stringAt($this->json(), 'id');
         self::assertSame([true, false], $this->returnedLines(), 'the laptop comes back, the assistance does not');
+        self::assertSame([true, false], $this->ofLines('takesGoodsBack'), 'and a screen is told which line may');
+        $this->getJson($this->path('invoices', $invoice));
+        self::assertSame([false, false], $this->ofLines('takesGoodsBack'), 'an invoice takes nothing back');
 
         $this->postJson($this->path('invoices', $credit).'/issue', null);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
@@ -2095,7 +2098,13 @@ final class InventoryTest extends ApiTestCase
     /** @return list<mixed> whether each line of the document just answered comes back to stock, in order */
     private function returnedLines(): array
     {
-        return array_map(static fn (mixed $line): mixed => \is_array($line) ? ($line['returned'] ?? null) : null, array_values($this->arrayAt($this->json(), 'lines')));
+        return $this->ofLines('returned');
+    }
+
+    /** @return list<mixed> what each line of the document just read says of it, null where it says nothing */
+    private function ofLines(string $field): array
+    {
+        return array_map(static fn (mixed $line): mixed => \is_array($line) ? ($line[$field] ?? null) : null, array_values($this->arrayAt($this->json(), 'lines')));
     }
 
     private function customer(): string

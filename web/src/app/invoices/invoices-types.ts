@@ -150,6 +150,8 @@ export interface InvoiceLine {
   lotCode: string | null;
   /** On a credit note's line: its goods came back to stock when the note was issued. */
   returned: boolean;
+  /** Whether its goods can come back with the credit note it is on: never a service's, nor a deposit's. Read only. */
+  takesGoodsBack: boolean;
   /**
    * The deposit invoice this line gives back. The API writes such a line from the deposit, its net and the taxes the
    * deposit charged, whatever else the screen sends; a screen shows it and may only take it off.
@@ -186,6 +188,7 @@ export type InvoiceLineInput = Omit<
   | 'productReference'
   | 'productName'
   | 'productTracking'
+  | 'takesGoodsBack'
   | 'sourceLeft'
   | 'alreadyOutQuantity'
   | 'leftWithInvoice'

@@ -31,6 +31,7 @@ import {
   countsAlreadyOut,
   dropRefusedLineTaxes,
   leftBefore,
+  mayComeBack,
   type LineControls,
   type LineGroup,
   lineDiscount,
@@ -660,6 +661,12 @@ export class InvoiceLines {
     return quantityLeaving(line) === '0'
       ? { key: 'invoices.lines.already_out_whole', params }
       : { key: 'invoices.lines.already_out_part', params };
+  }
+
+  /** Whether the line may say its goods come back to stock. */
+  protected mayComeBack(line: LineGroup): boolean {
+    this.revision();
+    return this.returnable() && mayComeBack(line);
   }
 
   /** Whether the line may say its goods are already out, whatever it says now. */

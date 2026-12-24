@@ -192,6 +192,7 @@ describe('QuotesApi', () => {
       productTracking: null,
       lotCode: null,
       returned: false,
+      takesGoodsBack: false,
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,

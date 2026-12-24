@@ -80,6 +80,7 @@ const issued = {
       leftWithLineId: 'l0',
       alreadyOut: true,
       alreadyOutQuantity: '1.000',
+      takesGoodsBack: true,
       leftWithInvoice: { invoiceId: 'i0', number: 'FAC-2026-00001' },
       net: '10000.000',
     },
@@ -336,6 +337,7 @@ describe('InvoicesApi', () => {
       alreadyOut: true,
       alreadyOutQuantity: '1.000',
       leftWithInvoice: { invoiceId: 'i0', number: 'FAC-2026-00001' },
+      takesGoodsBack: true,
     });
     expect(invoice.payments[0]).toEqual({
       id: 'y1',

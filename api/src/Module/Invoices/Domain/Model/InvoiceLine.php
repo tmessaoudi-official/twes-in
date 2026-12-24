@@ -294,6 +294,12 @@ class InvoiceLine implements CompanyOwned
         return new Deduction($this->deductsInvoice, $taxes);
     }
 
+    /** Whether it bills goods, which a shelf holds, rather than a service, a line naming no product or a deposit given back. */
+    public function billsGoods(): bool
+    {
+        return null === $this->deductsInvoice && true === $this->product?->isGoods();
+    }
+
     /** Whether the goods of this line of a credit note came back to stock when it was issued. */
     public function isReturned(): bool
     {

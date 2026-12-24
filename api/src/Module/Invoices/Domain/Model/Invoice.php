@@ -534,7 +534,7 @@ class Invoice implements CompanyOwned
             array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
             null,
             LotCode::carried($line->getProduct(), $line->getLotCode()),
-            returned: $goodsReturned && null === $line->getDeduction() && true === $line->getProduct()?->isGoods(),
+            returned: $goodsReturned && $line->billsGoods(),
             deduction: $line->getDeduction(),
             discountAmount: $line->getDiscountAmount(),
             section: $line->getSection(),
@@ -1126,7 +1126,7 @@ class Invoice implements CompanyOwned
      */
     public function takesGoodsBack(): bool
     {
-        return array_any($this->correctsInvoice?->getLines() ?? [], static fn (InvoiceLine $line): bool => null === $line->getDeduction() && true === $line->getProduct()?->isGoods());
+        return array_any($this->correctsInvoice?->getLines() ?? [], static fn (InvoiceLine $line): bool => $line->billsGoods());
     }
 
     /**

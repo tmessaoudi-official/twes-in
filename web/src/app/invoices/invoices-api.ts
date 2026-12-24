@@ -792,6 +792,7 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
       productTracking: line.productTracking == null ? null : trackingOf(line.productTracking),
       lotCode: line.lotCode ?? null,
       returned: line.returned ?? false,
+      takesGoodsBack: line.takesGoodsBack ?? false,
       deductsInvoiceId: line.deductsInvoiceId ?? null,
       section: line.section ?? null,
       creditedLineId: line.creditedLineId ?? null,

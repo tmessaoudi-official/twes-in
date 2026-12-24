@@ -671,6 +671,21 @@ export function leftBefore(line: LineGroup): LeftBefore | null {
     : null;
 }
 
+/** The product of each line read as giving no goods back, a service; picked anew, a product is not known either way. */
+const GIVES_NO_GOODS_BACK = new WeakMap<LineGroup, string>();
+
+/**
+ * Whether a line of a credit note may say its goods come back to stock: one naming a product the document has not read
+ * as a service. One already saying so keeps the choice, which would otherwise stand with no way to take it off.
+ */
+export function mayComeBack(line: LineGroup): boolean {
+  const productId = line.controls.productId.value;
+  return (
+    productId !== '' &&
+    (line.controls.returned.value || GIVES_NO_GOODS_BACK.get(line) !== productId)
+  );
+}
+
 /** Whether a line takes its goods as already out. */
 export function countsAlreadyOut(line: LineGroup): boolean {
   return line.controls.alreadyOut.value && leftBefore(line) !== null;
@@ -934,6 +949,9 @@ export function lineGroup(
     if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
   if (line !== null) SAVED_NET.set(group, line.net);
+  if (line?.productId != null && !line.takesGoodsBack) {
+    GIVES_NO_GOODS_BACK.set(group, line.productId);
+  }
   if (line?.leftWithLineId != null) {
     LEFT_BEFORE.set(group, {
       productId: line.productId ?? '',

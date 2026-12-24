@@ -181,7 +181,7 @@ final readonly class GoodsAlreadyOut
         $goods = [];
         foreach ($invoice->getLines() as $line) {
             $product = $line->getProduct();
-            if (true === $product?->isGoods() && null === $line->getDeduction() && null === $line->getSourceDeliveryNoteLineId()) {
+            if (null !== $product && $line->billsGoods() && null === $line->getSourceDeliveryNoteLineId()) {
                 $goods[GoodsStillOut::key($product, $line->getUnit())][] = $line;
             }
         }

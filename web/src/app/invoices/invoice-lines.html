@@ -182,7 +182,7 @@
               </div>
             }
 
-            @if (returnable() && line.controls.productId.value !== '') {
+            @if (mayComeBack(line)) {
               <mat-checkbox
                 [checked]="line.controls.returned.value"
                 [disabled]="readOnly()"
