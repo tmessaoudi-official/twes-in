@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A person asks for their own account to be deleted, having just proved who they are. The account closes at once (every
  * session ends), a mail says when the deletion is final, and signing in again before then takes it back
- * (RecordSuccessfulLogin); FinalizeAccountDeletions deletes it after the days the platform sets. The only owner of a
+ * (RecordSuccessfulLogin); FinalizeAccountDeletions deletes it after that moment, whatever the platform's days become. The only owner of a
  * company is refused with those companies named, and so is a platform operator.
  */
 final readonly class DeleteOwnAccount implements DeclaresAuditActions
@@ -67,11 +67,11 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
             // Again under the lock: a company may have been left to this person alone while the proof was given.
             $user = $this->refuseWhatCannotGo($this->users->lockedOfId($userId), $userId);
             $now = $this->clock->now();
-            $user->requestDeletion($now);
+            $finalAt = $now->modify(\sprintf('+%d days', $days));
+            $user->requestDeletion($now, $finalAt);
             $this->users->save($user);
             $this->sessions->revokeEveryOf($user, $now);
             $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::REQUESTED, $userId, []));
-            $finalAt = $now->modify(\sprintf('+%d days', $days));
             // Queued with the change, never sent after it: a mail server out of reach then would fail a deletion made.
             $this->mails->queue($userId, $days, $finalAt);
 

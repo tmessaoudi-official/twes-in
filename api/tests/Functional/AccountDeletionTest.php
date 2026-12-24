@@ -302,6 +302,40 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertSame(1, $this->finalize());
     }
 
+    /** The date the mail promised is the one kept: days changed since move no deletion already asked, sooner or later. */
+    #[DataProvider('daysSetSince')]
+    public function testDaysChangedSinceMoveNoDeletionAlreadyAsked(int $days): void
+    {
+        $this->askToGo();
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext(), 'account.deletion_days', SettingLevel::Platform, $days, null);
+
+        $this->moveClock('+7 days -5 minutes');
+        self::assertSame(0, $this->finalize(), 'its owner was told they had until then');
+
+        $this->moveClock('+7 days +5 minutes');
+        self::assertSame(1, $this->finalize(), 'and that it would be gone after');
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function daysSetSince(): iterable
+    {
+        yield 'fewer' => [3];
+        yield 'more' => [30];
+    }
+
+    /** One asked before the date was kept with it has no date of its own: it reads the days the platform sets, as it did. */
+    public function testADeletionAskedBeforeItsDateWasKeptReadsThePlatformsDays(): void
+    {
+        $this->askToGo();
+        $this->em()->getConnection()->executeStatement('UPDATE "user" SET deletion_final_at = NULL WHERE id = ?', [$this->leaving->getId()->toRfc4122()]);
+
+        $this->moveClock('+7 days -5 minutes');
+        self::assertSame(0, $this->finalize());
+
+        $this->moveClock('+7 days +5 minutes');
+        self::assertSame(1, $this->finalize());
+    }
+
     public function testAnAccountThatHasBecomeACompanysOnlyOwnerMeanwhileIsKept(): void
     {
         $this->askToGo();

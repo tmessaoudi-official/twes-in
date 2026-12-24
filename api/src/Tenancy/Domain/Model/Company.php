@@ -98,6 +98,10 @@ class Company
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $closedDownAt = null;
 
+    /** Until when its owner may take the closing back, as every member was told; null for one closed before it was kept. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $reopenUntil = null;
+
     /** The last day a closed company's records must be kept, fixed when it closed; the day after, it is removed. */
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $retainUntil = null;
@@ -266,12 +270,13 @@ class Company
     }
 
     /**
-     * Its owner closes the company down: it stops working at once and is kept, read-only, until $retainUntil.
+     * Its owner closes the company down: it stops working at once and is kept, read-only, until $retainUntil, and may be
+     * taken back until $reopenUntil.
      *
      * @throws CompanyClosedDown when it is already closed
      * @throws \DomainException  when it is not working: a company pending approval or suspended has nothing to close
      */
-    public function closeDown(\DateTimeImmutable $now, \DateTimeImmutable $retainUntil): void
+    public function closeDown(\DateTimeImmutable $now, \DateTimeImmutable $retainUntil, \DateTimeImmutable $reopenUntil): void
     {
         $this->refuseWhenClosedDown();
         if (!$this->isActive()) {
@@ -280,6 +285,7 @@ class Company
         $this->changeStatusTo(self::STATUS_CLOSED, $now);
         $this->closedDownAt = $now;
         $this->retainUntil = $retainUntil;
+        $this->reopenUntil = $reopenUntil;
     }
 
     /** Takes a closing back, which its owner may do only within the days the platform sets (CloseDownCompany::reopen). */
@@ -291,6 +297,7 @@ class Company
         $this->changeStatusTo(self::STATUS_ACTIVE, $now);
         $this->closedDownAt = null;
         $this->retainUntil = null;
+        $this->reopenUntil = null;
         $this->removalToldAt = null;
     }
 
@@ -308,6 +315,11 @@ class Company
     public function getClosedDownAt(): ?\DateTimeImmutable
     {
         return $this->closedDownAt;
+    }
+
+    public function getReopenUntil(): ?\DateTimeImmutable
+    {
+        return $this->reopenUntil;
     }
 
     public function getRetainUntil(): ?\DateTimeImmutable

@@ -63,6 +63,10 @@ class User
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $deletionRequestedAt = null;
 
+    /** When that deletion is final, as the person was told; null for one asked before it was kept. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $deletionFinalAt = null;
+
     /**
      * Ciphertext, never the secret itself: a TOTP secret cannot be a digest, because verifying a code needs
      * the secret back. The `SecretCipher` port does the encrypting; the domain only ever holds the opaque
@@ -232,10 +236,11 @@ class User
         $this->touch($now);
     }
 
-    /** The account closes at once: every session of it ends, and only signing in again opens it. */
-    public function requestDeletion(\DateTimeImmutable $now): void
+    /** The account closes at once: every session of it ends, and only signing in again before $finalAt opens it. */
+    public function requestDeletion(\DateTimeImmutable $now, \DateTimeImmutable $finalAt): void
     {
         $this->deletionRequestedAt = $now;
+        $this->deletionFinalAt = $finalAt;
         $this->securityStamp = bin2hex(random_bytes(16));
         $this->touch($now);
     }
@@ -243,12 +248,21 @@ class User
     public function cancelDeletion(\DateTimeImmutable $now): void
     {
         $this->deletionRequestedAt = null;
+        $this->deletionFinalAt = null;
         $this->touch($now);
     }
 
     public function isDeletionPending(): bool
     {
         return null !== $this->deletionRequestedAt;
+    }
+
+    /** Whether the moment told for its deletion has passed, $days after it was asked where none was kept. */
+    public function isDeletionDue(\DateTimeImmutable $now, int $days): bool
+    {
+        $finalAt = $this->deletionFinalAt ?? $this->deletionRequestedAt?->modify(\sprintf('+%d days', $days));
+
+        return null !== $finalAt && $finalAt < $now;
     }
 
     public function getDeletionRequestedAt(): ?\DateTimeImmutable

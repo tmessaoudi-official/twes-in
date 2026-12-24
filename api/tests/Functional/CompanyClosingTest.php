@@ -375,6 +375,38 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /** Every member was told until when: days changed since move no closing already made, for the refusal and the session alike. */
+    public function testDaysChangedSinceMoveNoClosingAlreadyMade(): void
+    {
+        $this->closeDown();
+        $promised = $this->stringAt($this->json(), 'reopenUntil');
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext(), 'company.reopen_days', SettingLevel::Platform, 3, null);
+
+        $this->client->request('GET', '/api/auth/me');
+        $closing = $this->sessionCompany()['closing'];
+        self::assertIsArray($closing);
+        self::assertSame($promised, $closing['reopenUntil']);
+
+        $this->closedDaysAgo(5);
+        $this->postJson($this->path().'/reopen', []);
+        self::assertResponseIsSuccessful('within the days it was closed under');
+    }
+
+    /** One closed before the day was kept with it reads the days the platform sets, as it did. */
+    public function testAClosingMadeBeforeItsDayWasKeptReadsThePlatformsDays(): void
+    {
+        $this->closeDown();
+        $this->em()->getConnection()->executeStatement('UPDATE company SET reopen_until = NULL WHERE id = ?', [$this->company->getId()->toRfc4122()]);
+
+        $this->closedDaysAgo(8);
+        $this->postJson($this->path().'/reopen', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        $this->closedDaysAgo(6);
+        $this->postJson($this->path().'/reopen', []);
+        self::assertResponseIsSuccessful();
+    }
+
     /**
      * The platform may keep a closed company longer than its country's law, never shorter; a company closed before keeps
      * the day it was given.
@@ -461,9 +493,11 @@ final class CompanyClosingTest extends ApiTestCase
         return array_values(array_filter($permissions, \is_string(...)));
     }
 
+    /** As if it had closed that long ago: what it was given then moves back with it. */
     private function closedDaysAgo(int $days): void
     {
-        $this->em()->getConnection()->executeStatement('UPDATE company SET closed_down_at = ? WHERE id = ?', [self::heldNow()->modify("-$days days")->format('Y-m-d H:i:s'), $this->company->getId()->toRfc4122()]);
+        $closedAt = self::heldNow()->modify("-$days days")->format('Y-m-d H:i:s');
+        $this->em()->getConnection()->executeStatement('UPDATE company SET reopen_until = reopen_until - (closed_down_at - ?::timestamp), closed_down_at = ? WHERE id = ?', [$closedAt, $closedAt, $this->company->getId()->toRfc4122()]);
     }
 
     private function path(): string

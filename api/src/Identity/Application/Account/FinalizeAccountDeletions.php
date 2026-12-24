@@ -25,7 +25,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * Deletes the accounts whose deletion was asked for longer ago than the days the platform sets, each in a transaction of
+ * Deletes the accounts whose deletion is final, by the moment their owner was told when asking, each in a transaction of
  * its own. What is only the account's goes with it in the database (sessions, factors, memberships, its notifications),
  * its preferences go too, and its address leaves the journal; every entry about it stays, under an id that no longer
  * names anyone. The records a company keeps (an invoice issued, a payment recorded) keep that id as well, and a record
@@ -64,15 +64,15 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         }
         $withdraw = true === $this->readSetting->value(new SettingContext(), AccountDeletionSettings::WITHDRAWN_WHEN_SOLE_OWNER);
         $deleted = $kept = 0;
-        foreach ($this->users->deletionsRequestedBefore($this->clock->now()->modify(\sprintf('-%d days', $days))) as $due) {
+        foreach ($this->users->deletionsDue($this->clock->now(), $days) as $due) {
             $userId = $due->getId();
-            $done = $this->transactions->run(function () use ($userId, $withdraw): ?bool {
+            $done = $this->transactions->run(function () use ($userId, $withdraw, $days): ?bool {
                 // Before the account's own row, the order a change of role takes them in: an owner stepping down now
                 // waits, or has already left this account the company's only owner.
                 $this->ownedAlone->hold($userId);
                 $user = $this->users->lockedOfId($userId);
-                // Signed in again since the list was read: taken back.
-                if (null === $user || !$user->isDeletionPending()) {
+                // Signed in again since the list was read: taken back, or asked anew with a moment of its own.
+                if (null === $user || !$user->isDeletionDue($this->clock->now(), $days)) {
                     return null;
                 }
                 $alone = $this->ownedAlone->of($userId);

@@ -223,7 +223,7 @@ final class ActingForCompanyTest extends KernelTestCase
     public function testAClosedCompanyKeepsOnlyWhatItKeepsOpen(): void
     {
         $company = $this->em->find(Company::class, $this->mine) ?? self::fail('No company.');
-        $company->closeDown($this->now, $this->now->modify('+10 years'));
+        $company->closeDown($this->now, $this->now->modify('+10 years'), $this->now->modify('+7 days'));
         $this->em->flush();
 
         try {

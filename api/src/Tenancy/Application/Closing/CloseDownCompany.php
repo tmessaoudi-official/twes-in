@@ -38,10 +38,10 @@ use Symfony\Component\Uid\Uuid;
 /**
  * « Fermer l'entreprise »: its owner, within minutes of proving again who is at the screen, closes the company down. It
  * stops working at once and its members keep reading it until the last day its country's records must be kept: its
- * preset's years, counted from the day its law starts them, plus any years the platform adds, fixed now, so a later
- * change of the law's reading or of the platform's years shortens nothing already promised. No one new comes in: its
- * open invitations go and support's access ends. Within the days the platform sets, its owner reopens it; after them
- * the closing is final, and the nightly run removes it once its retention ends.
+ * preset's years, counted from the day its law starts them, plus any years the platform adds, fixed now, as is the
+ * moment its owner may reopen it until, so a later change of the law's reading or of the platform's years or days
+ * shortens nothing already promised. No one new comes in: its open invitations go and support's access ends. After that
+ * moment the closing is final, and the nightly run removes it once its retention ends.
  */
 final readonly class CloseDownCompany implements DeclaresAuditActions
 {
@@ -75,10 +75,11 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
             throw new \LogicException(\sprintf('%s is no number of years.', RetentionSettings::EXTRA_YEARS));
         }
         $retainUntil = $preset->retentionCountedFrom->lastDay($now->setTimezone(new \DateTimeZone($company->getTimezone())), $preset->retentionYears, $extra);
+        $reopenUntil = $this->terms->promised($now);
 
-        $this->transactions->run(function () use ($company, $owner, $now, $retainUntil): void {
+        $this->transactions->run(function () use ($company, $owner, $now, $retainUntil, $reopenUntil): void {
             $company = $this->held($company);
-            $company->closeDown($now, $retainUntil);
+            $company->closeDown($now, $retainUntil, $reopenUntil);
             $this->companies->save($company);
             foreach ($this->invitations->openOfCompany($company->getId(), $now) as $invitation) {
                 $this->invitations->remove($invitation);
@@ -92,12 +93,12 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CLOSED_DOWN, $owner->getUser()->getId(), ['retainUntil' => $retainUntil->format('Y-m-d')], $company->getId()));
             // Everyone else working there would otherwise find out from a refused save.
             $this->tellTheOthers($company, self::CLOSED_DOWN, $owner, [
-                'reopen_until' => $this->terms->reopenUntil($now)->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d H:i'),
+                'reopen_until' => $reopenUntil->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d H:i'),
                 'retain_until' => $retainUntil->format('Y-m-d'),
             ]);
         });
 
-        return new ClosedDown($retainUntil, $this->terms->reopenUntil($now));
+        return new ClosedDown($retainUntil, $reopenUntil);
     }
 
     /** @throws OwnerOnly|StepUpRequired|ReopenPeriodOver|NotClosedDown */
@@ -134,8 +135,8 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
     /** @throws NotClosedDown|ReopenPeriodOver */
     private function refuseWhatCannotReopen(Company $company, \DateTimeImmutable $now): void
     {
-        $closedDownAt = $company->getClosedDownAt() ?? throw new NotClosedDown('Only a closed company is reopened.');
-        if ($now > $this->terms->reopenUntil($closedDownAt)) {
+        $reopenUntil = $this->terms->reopenUntil($company) ?? throw new NotClosedDown('Only a closed company is reopened.');
+        if ($now > $reopenUntil) {
             throw new ReopenPeriodOver('The days to take the closing back are over.');
         }
     }

@@ -71,12 +71,13 @@ final class CompanyStatusTest extends TestCase
     public function testAClosedCompanyIsKeptUntilTheDayFixedWhenItClosed(): void
     {
         $company = self::company();
-        $company->closeDown(new \DateTimeImmutable('2026-10-13 10:00'), new \DateTimeImmutable('2036-12-31'));
+        $company->closeDown(new \DateTimeImmutable('2026-10-13 10:00'), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('2026-10-20 10:00'));
 
         self::assertSame(Company::STATUS_CLOSED, $company->getStatus());
         self::assertFalse($company->isActive());
         self::assertEquals(new \DateTimeImmutable('2036-12-31'), $company->getRetainUntil());
         self::assertEquals(new \DateTimeImmutable('2026-10-13 10:00'), $company->getClosedDownAt());
+        self::assertEquals(new \DateTimeImmutable('2026-10-20 10:00'), $company->getReopenUntil());
     }
 
     public function testNothingButItsReopeningBringsAClosedCompanyBack(): void
@@ -103,7 +104,7 @@ final class CompanyStatusTest extends TestCase
         foreach ([self::pending(), self::closed()] as $company) {
             $status = $company->getStatus();
             try {
-                $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'));
+                $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('+7 days'));
                 self::fail("a $status company was closed down");
             } catch (\DomainException) {
             }
@@ -125,7 +126,7 @@ final class CompanyStatusTest extends TestCase
     private static function closed(): Company
     {
         $company = self::company();
-        $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'));
+        $company->closeDown(new \DateTimeImmutable(), new \DateTimeImmutable('2036-12-31'), new \DateTimeImmutable('+7 days'));
 
         return $company;
     }

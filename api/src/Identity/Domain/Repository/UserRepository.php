@@ -57,11 +57,12 @@ interface UserRepository
     public function withTotpSecret(): array;
 
     /**
-     * The accounts whose deletion was asked for before that moment, oldest request first: what the nightly run deletes.
+     * The accounts whose deletion is final by now, the moment told passed, or $days after it was asked where none was
+     * kept, oldest request first: what the nightly run deletes.
      *
      * @return list<User>
      */
-    public function deletionsRequestedBefore(\DateTimeImmutable $moment): array;
+    public function deletionsDue(\DateTimeImmutable $now, int $days): array;
 
     /** Deletes the account; what is only its own (sessions, factors, memberships) goes with it in the database. */
     public function remove(User $user): void;

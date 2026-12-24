@@ -89,6 +89,20 @@ final class UserTest extends TestCase
         self::assertEquals($changed, $user->getPasswordChangedAt(), 'a rehash with new parameters is not a password change');
     }
 
+    public function testADeletionIsDueAtTheMomentToldWhateverTheDaysAreSince(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-09 12:00:00');
+        $user = new User(Email::fromString('u@example.test'), 'U', 'fr', $now);
+        self::assertFalse($user->isDeletionDue($now->modify('+1 year'), 1), 'none was asked');
+
+        $user->requestDeletion($now, $finalAt = $now->modify('+7 days'));
+        self::assertFalse($user->isDeletionDue($finalAt, 1));
+        self::assertTrue($user->isDeletionDue($finalAt->modify('+1 second'), 90));
+
+        $user->cancelDeletion($now);
+        self::assertFalse($user->isDeletionDue($now->modify('+1 year'), 1), 'taken back, and its moment with it');
+    }
+
     public function testRotatingTheSecurityStampChangesIt(): void
     {
         $user = new User(Email::fromString('u@example.test'), 'U', 'fr', new \DateTimeImmutable());

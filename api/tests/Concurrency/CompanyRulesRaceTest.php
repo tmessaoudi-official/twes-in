@@ -123,7 +123,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
 
     public function testAnOwnerStepsDownWhileTheOtherOnesAccountIsDeleted(): void
     {
-        $this->sonia->getUser()->requestDeletion(self::heldNow()->modify('-400 days'));
+        $this->sonia->getUser()->requestDeletion(self::heldNow()->modify('-400 days'), self::heldNow()->modify('-393 days'));
         $this->em()->flush();
 
         $outcomes = Race::run(LeaveACompanyOwnerless::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'staying' => $this->ali->getUser()->getId()->toRfc4122()]);

@@ -14,8 +14,9 @@ use App\Settings\Application\SettingContext;
 use App\Tenancy\Domain\Model\Company;
 
 /**
- * Until when a closing may be taken back, the days the platform sets counted from the moment it was closed: one reading
- * for the use case that refuses a late reopening and for the session, whose page offers « Rouvrir » until then.
+ * Until when a closing may be taken back: the days the platform sets when it closes, kept with the company, so a change
+ * of them since moves nothing its members were told. One reading for the use case that refuses a late reopening and for
+ * the session, whose page offers « Rouvrir » until then.
  */
 final readonly class ClosingTerms
 {
@@ -23,7 +24,8 @@ final readonly class ClosingTerms
     {
     }
 
-    public function reopenUntil(\DateTimeImmutable $closedDownAt): \DateTimeImmutable
+    /** What a company closing at this moment is given. */
+    public function promised(\DateTimeImmutable $closedDownAt): \DateTimeImmutable
     {
         return $closedDownAt->modify(\sprintf('+%d days', $this->settings->integer(new SettingContext(), CompanyClosingSettings::REOPEN_DAYS)));
     }
@@ -31,9 +33,17 @@ final readonly class ClosingTerms
     /** A closed company's terms, null while it works. */
     public function of(Company $company): ?ClosedDown
     {
-        $closedDownAt = $company->getClosedDownAt();
+        $reopenUntil = $this->reopenUntil($company);
         $retainUntil = $company->getRetainUntil();
 
-        return null === $closedDownAt || null === $retainUntil ? null : new ClosedDown($retainUntil, $this->reopenUntil($closedDownAt));
+        return null === $reopenUntil || null === $retainUntil ? null : new ClosedDown($retainUntil, $reopenUntil);
+    }
+
+    /** What it was given when it closed, or the platform's days for one closed before that was kept; null while it works. */
+    public function reopenUntil(Company $company): ?\DateTimeImmutable
+    {
+        $closedDownAt = $company->getClosedDownAt();
+
+        return null === $closedDownAt ? null : $company->getReopenUntil() ?? $this->promised($closedDownAt);
     }
 }

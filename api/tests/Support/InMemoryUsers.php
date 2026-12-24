@@ -55,9 +55,9 @@ final class InMemoryUsers implements UserRepository
         return array_values(array_filter($this->users, static fn (User $user): bool => null !== $user->getTotpSecret()));
     }
 
-    public function deletionsRequestedBefore(\DateTimeImmutable $moment): array
+    public function deletionsDue(\DateTimeImmutable $now, int $days): array
     {
-        $due = array_values(array_filter($this->users, static fn (User $user): bool => null !== $user->getDeletionRequestedAt() && $user->getDeletionRequestedAt() < $moment));
+        $due = array_values(array_filter($this->users, static fn (User $user): bool => $user->isDeletionDue($now, $days)));
         usort($due, static fn (User $a, User $b): int => $a->getDeletionRequestedAt() <=> $b->getDeletionRequestedAt());
 
         return $due;

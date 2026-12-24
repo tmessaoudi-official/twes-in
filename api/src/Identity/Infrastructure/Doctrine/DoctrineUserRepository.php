@@ -111,11 +111,14 @@ final readonly class DoctrineUserRepository implements UserRepository
         return new Page($users, \count($paginator), $page);
     }
 
-    public function deletionsRequestedBefore(\DateTimeImmutable $moment): array
+    public function deletionsDue(\DateTimeImmutable $now, int $days): array
     {
         /** @var list<User> $users */
         $users = $this->entityManager->createQueryBuilder()->select('u')->from(User::class, 'u')
-            ->where('u.deletionRequestedAt < :moment')->setParameter('moment', $moment, Types::DATETIME_IMMUTABLE)
+            ->where('u.deletionRequestedAt IS NOT NULL')
+            ->andWhere('u.deletionFinalAt < :now OR (u.deletionFinalAt IS NULL AND u.deletionRequestedAt < :asked)')
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->setParameter('asked', $now->modify(\sprintf('-%d days', $days)), Types::DATETIME_IMMUTABLE)
             ->orderBy('u.deletionRequestedAt')->addOrderBy('u.id')->getQuery()->getResult();
 
         return $users;
