@@ -60,7 +60,7 @@
       "expenses": {
         "amount_to_check": {
           "title": "Montants à vérifier",
-          "hint": "Des brouillons préparés par une dépense récurrente au montant variable. Vérifiez chaque montant sur la facture, puis enregistrez la dépense."
+          "hint": "Des brouillons préparés par une dépense récurrente au montant variable. Vérifiez chaque montant sur la facture, puis comptabilisez la dépense."
         }
       },
       "product": {

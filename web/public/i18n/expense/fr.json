@@ -38,10 +38,10 @@
       "amount": "Montant"
     },
     "amount_to_check": "Montant à vérifier",
-    "amount_to_check_hint": "Ce brouillon vient d’une dépense récurrente dont le montant change : vérifiez-le sur la facture reçue, puis enregistrez la dépense.",
+    "amount_to_check_hint": "Ce brouillon vient d’une dépense récurrente dont le montant change : vérifiez-le sur la facture reçue, puis comptabilisez la dépense.",
     "recurring": {
       "title": "Dépenses récurrentes",
-      "intro": "Le loyer, l’électricité, internet : à chaque échéance, une copie de la dépense choisie est préparée en brouillon pour qu’une personne la vérifie et l’enregistre. Rien n’est enregistré seul. On en crée une depuis une dépense, avec « Rendre récurrente ».",
+      "intro": "Le loyer, l’électricité, internet : à chaque échéance, une copie de la dépense choisie est préparée en brouillon pour qu’une personne la vérifie et la comptabilise. Rien n’est comptabilisé seul. On en crée une depuis une dépense, avec « Rendre récurrente ».",
       "no_company": "Choisissez une entreprise pour voir ses dépenses récurrentes.",
       "none": "Aucune dépense récurrente. Ouvrez une dépense et choisissez « Rendre récurrente ».",
       "model_gone": "Dépense supprimée",
@@ -66,12 +66,12 @@
         "ends_on": "Dernier jour",
         "ends_on_hint": "Laissez vide pour qu’elle continue.",
         "variable_amount": "Le montant change à chaque facture",
-        "variable_amount_hint": "Chaque brouillon est marqué « Montant à vérifier » jusqu’à ce que quelqu’un l’enregistre."
+        "variable_amount_hint": "Chaque brouillon est marqué « Montant à vérifier » jusqu’à ce que quelqu’un le comptabilise."
       },
       "make": {
         "action": "Rendre récurrente",
         "title": "Quand préparer la copie",
-        "intro": "Chaque échéance prépare un brouillon copié de cette dépense, daté du jour, sans sa référence, ses pièces jointes ni son paiement. Rien n’est enregistré sans vous.",
+        "intro": "Chaque échéance prépare un brouillon copié de cette dépense, daté du jour, sans sa référence, ses pièces jointes ni son paiement. Rien n’est comptabilisé sans vous.",
         "confirm": "Rendre récurrente"
       },
       "revise": {

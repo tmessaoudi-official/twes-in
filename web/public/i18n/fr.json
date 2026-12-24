@@ -675,7 +675,7 @@
       "invoice_reminder_due": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard.",
       "invoice_recurring_drafted": "Facture récurrente de {{customer}} : un brouillon copié de la facture {{number}}, pour l’échéance du {{dueOn}}, attend d’être émis.",
       "invoice_recurring_stopped": "Facture récurrente de {{customer}} mise en pause : la facture {{number}} qu’elle copie ne peut plus l’être.",
-      "expense_recurring_drafted": "Dépense récurrente « {{description}} » : un brouillon du {{dueOn}} attend d’être vérifié et enregistré.",
+      "expense_recurring_drafted": "Dépense récurrente « {{description}} » : un brouillon du {{dueOn}} attend d’être vérifié et comptabilisé.",
       "expense_recurring_stopped": "Dépense récurrente « {{description}} » mise en pause : la dépense qu’elle copie ne peut plus l’être.",
       "stock_imported": "Un import de stock a trouvé {{differences}} {differences, plural, one {écart} other {écarts}} sur {{counted}} {counted, plural, one {ligne comptée} other {lignes comptées}}.",
       "installation_update_available": "La version {{version}} est disponible ; cet ordinateur tourne sur la {{previous}}. Demandez à qui gère l’installation de la mettre à jour.",
