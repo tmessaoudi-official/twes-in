@@ -147,11 +147,9 @@ export class NotificationChoices implements OnInit {
    */
   private inTurn(row: string, change: () => Promise<void>): Promise<void> {
     const mine = (this.turns.get(row) ?? Promise.resolve()).then(change);
-    // The change says its own refusal: the next one only waits for it.
-    this.turns.set(
-      row,
-      mine.catch(() => undefined),
-    );
+    // failure-kept: the change says its own refusal, the next one only waits for it.
+    const over = mine.catch(() => undefined);
+    this.turns.set(row, over);
     return mine;
   }
 
