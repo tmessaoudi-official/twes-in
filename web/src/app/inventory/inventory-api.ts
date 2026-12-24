@@ -148,7 +148,7 @@ export class InventoryApi {
   }
 
   /**
-   * What the establishment's shelves hold of the first hundred products a document's lines name, for those whose stock is kept; the
+   * What the establishment's shelves hold of the products a document's lines name, for those whose stock is kept; the
    * main establishment's when none is named. Asked in the background while lines are typed, so it shows no activity.
    */
   async onHand(
