@@ -9,6 +9,7 @@ import {
   Injectable,
   type Signal,
   signal,
+  untracked,
 } from '@angular/core';
 import type { CanDeactivateFn, Route } from '@angular/router';
 import { defer, firstValueFrom, map, type Observable, of, switchMap, tap } from 'rxjs';
@@ -52,6 +53,9 @@ export class UnsavedChanges {
     this.sources.update((sources) => [...sources, source]);
     inject(DestroyRef).onDestroy(() => {
       this.sources.update((sources) => sources.filter((each) => each !== source));
+      // What was answered was about the page now gone. A route with no leave question consumes nothing, and left
+      // standing it would answer for the next page.
+      if (!this.hasSources()) this.answered = this.ended = false;
     });
   }
 
@@ -61,7 +65,7 @@ export class UnsavedChanges {
    * question is always the one that navigation asks, and it consumes this.
    */
   savedAndLeaving(): void {
-    this.answered = true;
+    this.answered = this.hasSources();
   }
 
   /**
@@ -69,7 +73,12 @@ export class UnsavedChanges {
    * rather than asking as if they had chosen to go. Staying keeps the page, to copy what was typed; saving cannot.
    */
   sessionEnded(): void {
-    this.ended = true;
+    this.ended = this.hasSources();
+  }
+
+  /** Whether a page counts something: with none, nothing is asked and an answer kept would be the next page's. */
+  private hasSources(): boolean {
+    return untracked(this.sources).length > 0;
   }
 
   /**
