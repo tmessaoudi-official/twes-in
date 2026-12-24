@@ -205,12 +205,18 @@ describe('StockMapPage', () => {
   const facade = {
     countContexts: vi.fn(async () => []),
     contents: contents.asReadonly(),
+    contentsFailed: signal<string | null>(null).asReadonly(),
+    receiptCost: vi.fn(async () => ({ mode: 'average' })),
     holdings: holdings.asReadonly(),
     reloadHoldings: vi.fn(),
     whereabouts: whereabouts.asReadonly(),
     loadWhereabouts: vi.fn(),
     reloadWhereabouts: vi.fn(),
     pickProducts: vi.fn(),
+    productNamed: vi.fn(async (companyId: string, productId: string) => {
+      const [named] = (await facade.pickProducts(companyId, { ids: [productId] })) as unknown[];
+      return { product: named ?? null };
+    }),
     loadContents: vi.fn(),
     reloadContents: vi.fn(),
     options: signal<StockOptions | null>(options).asReadonly(),
@@ -4009,6 +4015,16 @@ describe('StockMapPage', () => {
     await settle();
 
     expect(facade.loadPlanContext.mock.calls.slice(before)).toEqual([['c1']]);
+  });
+
+  it('reads what each place holds and where the goods searched are again after any movement', async () => {
+    const holdings = facade.reloadHoldings.mock.calls.length;
+    const whereabouts = facade.reloadWhereabouts.mock.calls.length;
+
+    await announceSaved('stock', 'p1');
+
+    expect(facade.reloadHoldings.mock.calls.slice(holdings)).toEqual([['c1']]);
+    expect(facade.reloadWhereabouts.mock.calls.slice(whereabouts)).toEqual([['c1']]);
   });
 
   it('reads where a product is again when the unit it is counted in changes elsewhere', async () => {

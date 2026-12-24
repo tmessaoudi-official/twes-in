@@ -81,7 +81,10 @@ export class InventoryFacade {
   /** Which floor's building is in hand, so a live change reads that same floor again. */
   private structuresFloorId: string | null = null;
   private readonly contentsSignal = sessionSignal<LocationContents | null>(null);
+  private readonly contentsFailedSignal = sessionSignal<string | null>(null);
   private readonly contentsRequests = new LatestRequest();
+  /** The place and words last asked for, so a movement arriving elsewhere reads those again, answered yet or not. */
+  private contentsAsked: { readonly locationId: string; readonly q: string } | null = null;
   private readonly whereaboutsSignal = sessionSignal<MapSearch | null>(null);
   private readonly whereaboutsRequests = new LatestRequest();
   private readonly state = requestState(codeOf);
@@ -104,6 +107,8 @@ export class InventoryFacade {
   readonly structures = this.structuresSignal.asReadonly();
   /** What the place chosen on the map holds and what has its home there; null while nothing is chosen. */
   readonly contents = this.contentsSignal.asReadonly();
+  /** The place whose contents could not be read, for its panel to say; null once asked again. */
+  readonly contentsFailed = this.contentsFailedSignal.asReadonly();
   /** How many products each drawn place of the floor in hand holds, by its location's id. */
   readonly holdings = this.holdingsSignal.asReadonly();
   /** Where the goods searched on the map are; null while nothing is searched. */
@@ -139,6 +144,22 @@ export class InventoryFacade {
     } catch (error) {
       this.state.fail(error);
       return [];
+    }
+  }
+
+  /**
+   * The product a movement opens on: none where it was deleted or merged since, null when it could not be read. Told
+   * apart here, since a failure an interceptor has said already leaves no `error` to tell it by.
+   */
+  async productNamed(
+    companyId: string,
+    productId: string,
+  ): Promise<{ readonly product: StockProductOption | null } | null> {
+    try {
+      const [product] = await this.api.pickProducts(companyId, { ids: [productId] });
+      return { product: product ?? null };
+    } catch {
+      return null;
     }
   }
 
@@ -541,32 +562,36 @@ export class InventoryFacade {
    * more. Words narrow it on the API, through every place under it, as the stock list's search does.
    */
   async loadContents(companyId: string, locationId: string | null, q = ''): Promise<void> {
+    this.contentsAsked = locationId === null ? null : { locationId, q };
+    this.contentsFailedSignal.set(null);
     if (locationId === null) {
       this.contentsRequests.next();
       this.contentsSignal.set(null);
       return;
     }
-    await this.read(() =>
-      this.contentsRequests.take(
-        () =>
-          Promise.all([
-            this.api.levels(companyId, {
-              page: 1,
-              itemsPerPage: CONTENTS_PAGE,
-              q,
-              locationIds: [locationId],
-              establishmentIds: [],
-              productIds: [],
-              negative: null,
-              expired: null,
-              intervals: {},
-              order: { key: 'location', direction: 'asc' },
-            }),
-            this.api.locationHomes(companyId, locationId),
-          ]),
-        ([page, homes]) =>
-          this.contentsSignal.set({ locationId, q, levels: page.rows, total: page.total, homes }),
-      ),
+    await this.state.read(
+      () =>
+        this.contentsRequests.take(
+          () =>
+            Promise.all([
+              this.api.levels(companyId, {
+                page: 1,
+                itemsPerPage: CONTENTS_PAGE,
+                q,
+                locationIds: [locationId],
+                establishmentIds: [],
+                productIds: [],
+                negative: null,
+                expired: null,
+                intervals: {},
+                order: { key: 'location', direction: 'asc' },
+              }),
+              this.api.locationHomes(companyId, locationId),
+            ]),
+          ([page, homes]) =>
+            this.contentsSignal.set({ locationId, q, levels: page.rows, total: page.total, homes }),
+        ),
+      { failed: () => this.contentsFailedSignal.set(locationId) },
     );
   }
 
@@ -622,8 +647,8 @@ export class InventoryFacade {
 
   /** The place in hand, read again: a movement elsewhere may have filled or emptied it. */
   async reloadContents(companyId: string): Promise<void> {
-    const contents = this.contentsSignal();
-    if (contents !== null) await this.loadContents(companyId, contents.locationId, contents.q);
+    const asked = this.contentsAsked;
+    if (asked !== null) await this.loadContents(companyId, asked.locationId, asked.q);
   }
 
   /** The floor in hand, read again: what a live change brought belongs on it or does not. */

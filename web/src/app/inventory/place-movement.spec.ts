@@ -5,6 +5,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { FormGroup } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
   provideTranslateLoader,
@@ -15,6 +17,8 @@ import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import type { FieldRefusal } from '../shared/form/field-refusals';
+import { announceSaved } from '../shared/testing/live';
+import type { PickAsked } from '../shared/form/pick-api';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -110,6 +114,7 @@ class Host {
 describe('PlaceMovement', () => {
   const error = signal<string | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
+  const denied = new Set<string>();
   const facade = {
     locations: signal([
       place('r1', 'R1'),
@@ -120,6 +125,8 @@ describe('PlaceMovement', () => {
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
     refusals: refusals.asReadonly(),
+    receiptCost: vi.fn(),
+    productNamed: vi.fn(),
     clearError: vi.fn(),
     pickProducts: vi.fn(),
     record: vi.fn(),
@@ -164,8 +171,17 @@ describe('PlaceMovement', () => {
   beforeEach(() => {
     error.set(null);
     refusals.set([]);
+    denied.clear();
     facade.clearError.mockReset();
+    // The line's product by its id, from what the picker offers.
+    facade.productNamed
+      .mockReset()
+      .mockImplementation(async (companyId: string, productId: string) => {
+        const [named] = await facade.pickProducts(companyId, { ids: [productId] });
+        return { product: named ?? null };
+      });
     facade.pickProducts.mockReset().mockResolvedValue([product]);
+    facade.receiptCost.mockReset().mockResolvedValue({ mode: 'average' });
     facade.record.mockReset().mockResolvedValue(true);
     facade.reloadContents.mockReset().mockResolvedValue(undefined);
     facade.reloadHoldings.mockReset().mockResolvedValue(undefined);
@@ -188,7 +204,7 @@ describe('PlaceMovement', () => {
           provide: AuthFacade,
           useValue: {
             me: () => ({ user: { id: 'u1' }, company: { id: 'c1' } }),
-            hasPermission: () => true,
+            hasPermission: (permission: string) => !denied.has(permission),
             hasModule: () => true,
           },
         },
@@ -215,6 +231,243 @@ describe('PlaceMovement', () => {
     expect(q('place-movement-form')).not.toBeNull();
   });
 
+  /** What the picker answers: by id the one asked, by words every one of them. */
+  function offering(...options: StockProductOption[]): void {
+    facade.pickProducts.mockImplementation(async (_company: string, asked: PickAsked) =>
+      'ids' in asked ? options.filter((each) => asked.ids.includes(each.id)) : options,
+    );
+  }
+
+  async function pick(label: string): Promise<void> {
+    input('productId').dispatchEvent(new Event('focusin'));
+    await settle();
+    const option = [...document.body.querySelectorAll<HTMLElement>('mat-option')].find(
+      (each) => each.textContent?.trim() === label,
+    );
+    expect(option, label).toBeDefined();
+    option!.click();
+    await settle();
+  }
+
+  const screws: StockProductOption = {
+    ...product,
+    id: 'p2',
+    reference: 'VIS-6',
+    name: 'Vis 6x40',
+    unitDecimals: 2,
+  };
+  const headset: StockProductOption = {
+    ...product,
+    id: 'p4',
+    reference: 'CAS-1',
+    name: 'Casque',
+    tracking: 'serial',
+  };
+
+  describe('another product chosen on the form', () => {
+    const glue: StockProductOption = { ...product, tracking: 'lot' };
+    const tracked = { ...line, lotId: 'l1', lotCode: 'L-0925' };
+
+    it('moves that product, its own quantity left to type, and names it once moved and once put back', async () => {
+      offering(glue, screws);
+      await open({ operation: 'move', line: tracked });
+      expect(input('lotCode').value).toBe('L-0925');
+      await pick('VIS-6 · Vis 6x40');
+
+      // The line's lot and all it holds are the line's product's.
+      expect(input('lotCode')).toBeNull();
+      expect(input('quantity').value).toBe('');
+      input('quantity').value = '3';
+      input('quantity').dispatchEvent(new Event('input'));
+      fixture.componentInstance.destination.set('r3');
+      await settle();
+      await submit();
+
+      expect(recorded()).toEqual([
+        {
+          operation: 'move',
+          productId: 'p2',
+          locationId: 'r2',
+          toLocationId: 'r3',
+          quantity: '3',
+        },
+      ]);
+      expect(said().at(-1)?.params).toMatchObject({ product: 'Vis 6x40' });
+      said().at(-1)?.action?.run();
+      await settle();
+      expect(said().at(-1)).toMatchObject({
+        key: 'inventory.plan.move.undone',
+        params: { product: 'Vis 6x40' },
+      });
+    });
+
+    it('proposes the line again once its own product is chosen back, but never over what was typed', async () => {
+      offering(glue, screws);
+      await open({ operation: 'move', line: tracked });
+      await pick('VIS-6 · Vis 6x40');
+      await pick('CAB-HDMI · Câble HDMI 2 m');
+      expect(input('lotCode').value).toBe('L-0925');
+      expect(input('quantity').value).toBe('173');
+
+      input('quantity').value = '9';
+      input('quantity').dispatchEvent(new Event('input'));
+      await pick('VIS-6 · Vis 6x40');
+      expect(input('quantity').value).toBe('9');
+    });
+
+    it('takes one piece of a serial-numbered product, whatever was typed for the one before', async () => {
+      offering(product, headset);
+      await open({ operation: 'count', line });
+      input('quantity').value = '9';
+      input('quantity').dispatchEvent(new Event('input'));
+      await pick('CAS-1 · Casque');
+      expect(input('quantity').value).toBe('1');
+      expect(input('lotCode').value).toBe('');
+      await pick('CAB-HDMI · Câble HDMI 2 m');
+      expect(input('quantity').value).toBe('');
+    });
+
+    it('says what the count changes of that product, never of the line’s', async () => {
+      offering(product, screws);
+      const contextOf = (productId: string, quantity: string) => ({
+        productId,
+        places: [{ locationId: 'r2', lotCode: null, quantity }],
+        homeLocationIds: ['r2'],
+      });
+      facade.countContexts.mockResolvedValueOnce([contextOf('p1', '173.000')]);
+      await open({ operation: 'count', line });
+      expect(q('place-movement-count-effect')).not.toBeNull();
+
+      let answer: (contexts: unknown[]) => void = () => undefined;
+      facade.countContexts.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await pick('VIS-6 · Vis 6x40');
+      expect(facade.countContexts).toHaveBeenLastCalledWith('c1', ['p2']);
+      expect(q('place-movement-count-effect')).toBeNull();
+      answer([contextOf('p2', '4.250')]);
+      await settle();
+      expect(q('place-movement-count-effect-expected')).not.toBeNull();
+    });
+
+    it('says what the count changes from the stock as it is once it moved elsewhere', async () => {
+      let first: (contexts: unknown[]) => void = () => undefined;
+      facade.countContexts.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+      await open({ operation: 'count', line });
+      expect(q('place-movement-count-effect')).toBeNull();
+
+      facade.countContexts.mockResolvedValueOnce([
+        {
+          productId: 'p1',
+          places: [{ locationId: 'r2', lotCode: null, quantity: '12.000' }],
+          homeLocationIds: ['r2'],
+        },
+      ]);
+      await announceSaved('stock', 'p1');
+      await settle();
+      expect(facade.countContexts.mock.calls).toEqual([
+        ['c1', ['p1']],
+        ['c1', ['p1']],
+      ]);
+      expect(q('place-movement-count-effect')).not.toBeNull();
+
+      // The first reading, answering late, never replaces the later one.
+      first([]);
+      await settle();
+      expect(q('place-movement-count-effect')).not.toBeNull();
+    });
+
+    it('keeps the form open while no product is chosen', async () => {
+      await open();
+      const box = input('productId');
+      box.value = '';
+      box.dispatchEvent(new Event('input'));
+      box.dispatchEvent(new Event('blur'));
+      form().get('productId')!.setValue('');
+      await settle();
+      expect(q('place-movement-form')).not.toBeNull();
+      await submit();
+      expect(facade.record).not.toHaveBeenCalled();
+    });
+  });
+
+  /** The form as the panel holds it; a mat-select is set through its control. */
+  const form = (): FormGroup =>
+    (
+      fixture.debugElement.query(By.directive(PlaceMovement)).componentInstance as {
+        form: () => FormGroup;
+      }
+    ).form();
+
+  describe('the cost of a receipt', () => {
+    it('is asked of whoever may read costs, with the choice the company leaves to a receipt', async () => {
+      facade.receiptCost.mockResolvedValue({ mode: 'suggest' });
+      await open({ operation: 'receive', line });
+      input('quantity').value = '12';
+      input('quantity').dispatchEvent(new Event('input'));
+      input('unitCost').value = '4,5';
+      input('unitCost').dispatchEvent(new Event('input'));
+      form().get('applyCost')!.setValue('last');
+      await submit();
+
+      expect(recorded()).toEqual([
+        expect.objectContaining({ operation: 'receive', unitCost: '4.5', applyCost: 'last' }),
+      ]);
+    });
+
+    it('leaves no choice where the company has decided', async () => {
+      await open({ operation: 'receive', line });
+      expect(input('unitCost')).not.toBeNull();
+      expect(form().get('applyCost')).toBeNull();
+      expect(q('place-movement-cost-unread')).toBeNull();
+    });
+
+    it('is not asked of whoever may not read costs, nor of a movement that receives nothing', async () => {
+      denied.add('product.cost.read');
+      await open({ operation: 'receive', line });
+      expect(input('unitCost')).toBeNull();
+      expect(facade.receiptCost).not.toHaveBeenCalled();
+      denied.clear();
+      fixture.componentInstance.asked.set({ operation: 'count', line });
+      await settle();
+      expect(input('quantity')).not.toBeNull();
+      expect(input('unitCost')).toBeNull();
+      expect(facade.receiptCost).not.toHaveBeenCalled();
+    });
+
+    it('says the choice could not be read, and reads it again over what was typed', async () => {
+      facade.receiptCost.mockResolvedValueOnce(null).mockResolvedValue({ mode: 'suggest' });
+      await open({ operation: 'receive', line });
+      expect(q('place-movement-cost-unread')?.textContent).toContain('cost_choice.unread');
+      input('unitCost').value = '4';
+      input('unitCost').dispatchEvent(new Event('input'));
+      q('place-movement-cost-retry')!.click();
+      await settle();
+      expect(q('place-movement-cost-unread')).toBeNull();
+      expect(form().get('applyCost')).not.toBeNull();
+      expect(input('unitCost').value).toBe('4');
+    });
+  });
+
+  it('says the product is no longer there rather than read for ever', async () => {
+    facade.pickProducts.mockResolvedValue([]);
+    await open();
+    expect(q('place-movement-gone')?.textContent).toContain('inventory.plan.here.product_gone');
+    expect(q('place-movement-reading')).toBeNull();
+    expect(q('place-movement-form')).toBeNull();
+  });
+
+  it('reads the product again when it could not be read', async () => {
+    facade.productNamed.mockResolvedValueOnce(null);
+    await open();
+    expect(q('place-movement-unread')?.textContent).toContain('inventory.plan.here.product_unread');
+    expect(q('place-movement-reading')).toBeNull();
+    expect(q('place-movement-gone')).toBeNull();
+
+    q('place-movement-retry')!.click();
+    await settle();
+    expect(q('place-movement-unread')).toBeNull();
+    expect(q('place-movement-form')).not.toBeNull();
+  });
+
   /** The goods are where the line says, which may be a bin under the place chosen, never the place itself. */
   it('moves the whole of what the line holds from where the line is, to the place touched on the plan', async () => {
     await open({
@@ -236,16 +489,16 @@ describe('PlaceMovement', () => {
     ]);
   });
 
-  it('says what moved where, offers to put it back with a counter-movement, and reads the place again', async () => {
+  it('says what moved where, and offers to put it back with a counter-movement', async () => {
     await open();
     fixture.componentInstance.destination.set('r3');
     await settle();
     await submit();
 
-    // This tab's own change never comes back to it: the counts on the plan and the search's lights are read again.
-    expect(facade.reloadContents).toHaveBeenCalledWith('c1');
-    expect(facade.reloadHoldings).toHaveBeenCalledWith('c1');
-    expect(facade.reloadWhereabouts).toHaveBeenCalledWith('c1');
+    // What the plan and the place show is read again by the panels showing it, which hear this tab's own change.
+    expect(facade.reloadContents).not.toHaveBeenCalled();
+    expect(facade.reloadHoldings).not.toHaveBeenCalled();
+    expect(facade.reloadWhereabouts).not.toHaveBeenCalled();
     expect(fixture.componentInstance.closed).toBe(1);
     const toast = said().at(-1);
     expect(toast?.key).toBe('inventory.plan.move.moved');

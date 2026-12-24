@@ -246,6 +246,61 @@ describe('InventoryFacade', () => {
     );
   });
 
+  it('tells a product no longer there from one that could not be read', async () => {
+    api.pickProducts
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
+    expect(await facade.productNamed('c1', 'p9')).toEqual({ product: null });
+    expect(await facade.productNamed('c1', 'p9')).toBeNull();
+    expect(api.pickProducts).toHaveBeenLastCalledWith('c1', { ids: ['p9'] });
+    // The panel that opens on it says so in its own words.
+    expect(facade.error()).toBeNull();
+  });
+
+  it('names the place whose contents could not be read, until it is asked again', async () => {
+    api.levels
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }))
+      .mockResolvedValue({ rows: [level], total: 1 });
+
+    await facade.loadContents('c1', 'r1');
+    expect(facade.contentsFailed()).toBe('r1');
+
+    const again = facade.loadContents('c1', 'r1');
+    expect(facade.contentsFailed()).toBeNull();
+    await again;
+    expect(facade.contentsFailed()).toBeNull();
+    expect(facade.contents()?.locationId).toBe('r1');
+  });
+
+  it('says nothing of a place left before its contents failed to be read', async () => {
+    let fail: (error: Error) => void = () => undefined;
+    api.levels
+      .mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+      .mockResolvedValue({ rows: [level], total: 1 });
+    const first = facade.loadContents('c1', 'r1');
+    await facade.loadContents('c1', 'r2');
+    fail(new HttpErrorResponse({ status: 0 }));
+    await first;
+    expect(facade.contentsFailed()).toBeNull();
+  });
+
+  /** A movement heard while a place is first read once put the place left behind back in its stead. */
+  it('reads again the place asked last, though its contents are not there yet', async () => {
+    api.levels.mockResolvedValue({ rows: [level], total: 1 });
+    await facade.loadContents('c1', 'r1');
+    const second = facade.loadContents('c1', 'r2');
+    await facade.reloadContents('c1');
+    await second;
+    expect(facade.contents()?.locationId).toBe('r2');
+
+    // No place chosen any more: nothing to read again.
+    await facade.loadContents('c1', null);
+    api.levels.mockClear();
+    await facade.reloadContents('c1');
+    expect(api.levels).not.toHaveBeenCalled();
+  });
+
   it('reads one page of stock with what it names: the options and the locations', async () => {
     await facade.loadStockContext('c1');
     await facade.loadStock('c1', SEARCH);

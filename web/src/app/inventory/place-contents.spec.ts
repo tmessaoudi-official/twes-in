@@ -105,8 +105,10 @@ class Host {
 
 describe('PlaceContents', () => {
   const contents = signal<LocationContents | null>(null);
+  const contentsFailed = signal<string | null>(null);
   const facade = {
     contents: contents.asReadonly(),
+    contentsFailed: contentsFailed.asReadonly(),
     loadContents: vi.fn(),
     reloadContents: vi.fn(),
   };
@@ -145,6 +147,7 @@ describe('PlaceContents', () => {
     permitted = new Set(['stock.write', 'product.read']);
     finger.set(false);
     contents.set(null);
+    contentsFailed.set(null);
     facade.loadContents.mockReset().mockResolvedValue(undefined);
     facade.reloadContents.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
@@ -286,6 +289,45 @@ describe('PlaceContents', () => {
     await settle();
 
     expect(q('stock-contents-line-p0:b1')).toBeNull();
+    expect(q('stock-contents')?.textContent).toContain('Lecture…');
+  });
+
+  it('says the place could not be read rather than read for ever, and reads it again', async () => {
+    facade.loadContents.mockImplementation(async (_company: string, locationId: string) => {
+      contentsFailed.set(locationId);
+    });
+    await open();
+    expect(q('stock-contents-failed')).not.toBeNull();
+    expect(q('stock-contents')?.textContent).not.toContain('Lecture…');
+
+    facade.loadContents.mockClear().mockImplementation(async (_company: string, at: string) => {
+      contentsFailed.set(null);
+      contents.set(holding(at, 1));
+    });
+    q('stock-contents-retry')!.click();
+    await settle();
+    expect(facade.loadContents).toHaveBeenCalledExactlyOnceWith('c1', 'l1', '');
+    expect(q('stock-contents-failed')).toBeNull();
+    expect(q('stock-contents-line-p0:b1')).not.toBeNull();
+  });
+
+  it('says words could not be looked for over what it still shows, and asks those words again', async () => {
+    answering((locationId, words) => ({ ...holding(locationId, 9), q: words }));
+    await open();
+    facade.loadContents.mockReset().mockImplementation(async (_company: string, at: string) => {
+      contentsFailed.set(at);
+    });
+    await type('vis');
+    expect(q('stock-contents-failed')).not.toBeNull();
+    expect(q('stock-contents-line-p0:b1')).not.toBeNull();
+    q('stock-contents-retry')!.click();
+    expect(facade.loadContents).toHaveBeenLastCalledWith('c1', 'l1', 'vis');
+  });
+
+  it('says nothing of another place that could not be read', async () => {
+    contentsFailed.set('l9');
+    await open();
+    expect(q('stock-contents-failed')).toBeNull();
     expect(q('stock-contents')?.textContent).toContain('Lecture…');
   });
 

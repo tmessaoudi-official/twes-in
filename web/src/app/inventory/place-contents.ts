@@ -21,6 +21,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { ProductThumbnail } from '../products/photos/product-thumbnail';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { Label } from '../shared/a11y/label';
 import { COARSE_POINTER } from '../shared/ui/pointer';
 import { AmountPipe } from '../shared/i18n/format-pipes';
@@ -53,6 +54,7 @@ export const CONTENTS_SEARCH_PAUSE_MS = 300;
     MatMenuModule,
     Label,
     RouterLink,
+    ReadFailed,
     TranslatePipe,
     AmountPipe,
     ProductThumbnail,
@@ -118,6 +120,8 @@ export class PlaceContents {
         : [],
     };
   });
+  /** This place, or the words last asked of it, could not be read: said here, where the person is looking. */
+  protected readonly failed = computed(() => this.facade.contentsFailed() === this.locationId());
   /** The field is offered once the place holds more than a glance takes, and stays while words narrow it. */
   protected readonly searchable = computed(() => {
     const now = this.here();
@@ -153,6 +157,10 @@ export class PlaceContents {
     this.destroyRef.onDestroy(() => {
       if (this.searchTimer !== null) clearTimeout(this.searchTimer);
     });
+  }
+
+  protected readAgain(): void {
+    void this.facade.loadContents(this.companyId(), this.locationId(), this.searched());
   }
 
   protected carry(event: DragEvent, line: StockLevelRow): void {

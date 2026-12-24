@@ -175,7 +175,10 @@
         "reading": "Lecture de ce qu’il contient…",
         "search": "Chercher ici",
         "no_match": "Rien ici ne correspond à « {{words}} ».",
-        "close": "Fermer"
+        "close": "Fermer",
+        "read_failed": "Ce que contient cet emplacement n’a pas pu être lu.",
+        "product_gone": "Ce produit n’existe plus : il a été supprimé ou fusionné depuis.",
+        "product_unread": "Ce produit n’a pas pu être lu."
       },
       "search": {
         "label": "Chercher un produit",

@@ -103,6 +103,7 @@ describe('StockLocationsPage', () => {
     reviseLocation: vi.fn(),
     clearError: vi.fn(),
     contents: signal(null).asReadonly(),
+    contentsFailed: signal<string | null>(null).asReadonly(),
     loadContents: vi.fn(),
     reloadContents: vi.fn(),
   };

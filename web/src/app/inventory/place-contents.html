@@ -25,6 +25,16 @@
       />
     </mat-form-field>
   }
+  @if (failed()) {
+    <app-read-failed
+      class="text-sm"
+      testId="stock-contents-failed"
+      retryTestId="stock-contents-retry"
+      (retry)="readAgain()"
+    >
+      {{ 'inventory.plan.here.read_failed' | translate }}
+    </app-read-failed>
+  }
   @if (here(); as now) {
     @for (line of now.lines; track line.id) {
       <!--
@@ -179,7 +189,7 @@
     <p class="text-xs text-on-surface-variant">
       {{ 'inventory.plan.here.truth' | translate }}
     </p>
-  } @else {
+  } @else if (!failed()) {
     <p class="text-sm text-on-surface-variant">
       {{ 'inventory.plan.here.reading' | translate }}
     </p>

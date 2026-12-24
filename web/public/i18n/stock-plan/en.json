@@ -175,7 +175,10 @@
         "reading": "Reading what it holds…",
         "search": "Search here",
         "no_match": "Nothing here matches “{{words}}”.",
-        "close": "Close"
+        "close": "Close",
+        "read_failed": "What this location holds could not be read.",
+        "product_gone": "This product no longer exists: it was deleted or merged since.",
+        "product_unread": "This product could not be read."
       },
       "search": {
         "label": "Find a product",

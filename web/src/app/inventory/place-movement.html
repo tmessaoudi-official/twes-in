@@ -35,10 +35,20 @@
           <app-count-effect-note
             class="mb-3 block"
             [effect]="note"
-            [decimals]="asked().line.unitDecimals"
+            [decimals]="decimals()"
             [places]="placeNames()"
             testId="place-movement-count-effect"
           />
+        }
+        @if (costUnread()) {
+          <app-read-failed
+            class="mb-3 text-sm"
+            testId="place-movement-cost-unread"
+            retryTestId="place-movement-cost-retry"
+            (retry)="readCostChoice()"
+          >
+            {{ 'cost_choice.unread' | translate }}
+          </app-read-failed>
         }
         <div class="flex flex-wrap justify-end gap-2">
           <button mat-button type="button" (click)="back()" data-testid="place-movement-cancel">
@@ -55,7 +65,22 @@
         </div>
       </app-descriptor-form>
     }
+  } @else if (lineRead() === 'failed') {
+    <app-read-failed
+      class="text-sm"
+      testId="place-movement-unread"
+      retryTestId="place-movement-retry"
+      (retry)="readProduct()"
+    >
+      {{ 'inventory.plan.here.product_unread' | translate }}
+    </app-read-failed>
+  } @else if (lineRead() === 'gone') {
+    <p role="alert" class="text-sm text-error" data-testid="place-movement-gone">
+      {{ 'inventory.plan.here.product_gone' | translate }}
+    </p>
   } @else {
-    <p class="text-sm text-on-surface-variant">{{ 'inventory.plan.here.reading' | translate }}</p>
+    <p class="text-sm text-on-surface-variant" data-testid="place-movement-reading">
+      {{ 'inventory.plan.here.reading' | translate }}
+    </p>
   }
 </div>

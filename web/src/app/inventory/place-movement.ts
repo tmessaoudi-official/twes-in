@@ -3,6 +3,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -19,10 +20,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
+import { LatestRequest } from '../shared/feedback/request-state';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { unsavedChanges } from '../shared/form/dirty-count';
+import type { DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
 import type { PickOption } from '../shared/form/pick-field';
 import { keptForm } from '../shared/form/kept/kept-form';
@@ -32,6 +37,7 @@ import { countEffect } from './count-sheet';
 import { CountEffectNote } from './count-effect-note';
 import { startWith } from 'rxjs';
 import type {
+  CostOnReceive,
   CountContext,
   StockLevelRow,
   StockMovementInput,
@@ -58,17 +64,27 @@ export function quantityOf(quantity: string, decimals: number): string {
 
 /**
  * A movement of one article recorded from the stock map's panel, with the Stock page's own form: the line says what,
- * from where, and for a move how much; the plan says where to (docs/SPEC.md § 7, 2026-10-09 10:31 and 23:19). A move
- * done here is undone by a counter-movement, offered on its toast; nothing is erased.
+ * from where, and for a move how much; the plan says where to. Each is a start a person may change, the product
+ * included, which the form then follows as the Stock page's does. A move done here is undone by a counter-movement,
+ * offered on its toast; nothing is erased.
  */
 @Component({
   selector: 'app-place-movement',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, DescriptorForm, CountEffectNote],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    DescriptorForm,
+    ReadFailed,
+    CountEffectNote,
+  ],
   templateUrl: './place-movement.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlaceMovement implements OnInit {
   private readonly facade = inject(InventoryFacade);
+  private readonly live = inject(LiveChanges);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
@@ -93,8 +109,13 @@ export class PlaceMovement implements OnInit {
   );
   private readonly editor = viewChild(DescriptorForm);
 
-  /** The line's product as the picker answers it, by id: a tracked one's form asks its lot. */
+  /** The read of the line's product, which the form opens on; `gone`: deleted or merged away since the line was drawn. */
+  protected readonly lineRead = signal<'reading' | 'read' | 'gone' | 'failed'>('reading');
+  /** The product the form names as the picker answers it, the line's to start with: a tracked one's form asks its lot. */
   private readonly product = signal<StockProductOption | null>(null);
+  protected readonly decimals = computed(
+    () => this.product()?.unitDecimals ?? this.asked().line.unitDecimals,
+  );
   private readonly known = new Map<string, StockProductOption>();
   protected readonly productShown = computed(() => {
     const product = this.product();
@@ -117,19 +138,25 @@ export class PlaceMovement implements OnInit {
     }));
   };
 
-  protected readonly descriptor = computed(() => {
-    const product = this.product();
-    const operation = this.asked().operation;
-    return product === null
-      ? null
-      : movementForm(
-          operation,
+  /** What the company leaves to a receipt's cost, once asked; `mode` is null when it could not be read. */
+  private readonly costChoice = signal<{ readonly mode: CostOnReceive | null } | null>(null);
+  protected readonly costUnread = computed(() => this.costChoice()?.mode === null);
+  private readonly asksCost = computed(
+    () => this.asked().operation === 'receive' && this.auth.hasPermission('product.cost.read'),
+  );
+
+  protected readonly descriptor = computed(() =>
+    this.lineRead() === 'read'
+      ? movementForm(
+          this.asked().operation,
           this.facade.locations(),
-          product.tracking,
-          // Its cost is entered later, « à compléter », or on the Stock page, which shows what it would do to the cost.
-          false,
-        );
-  });
+          this.product()?.tracking ?? 'none',
+          // As on the Stock page: left out, the receipt would wait for a cost the person had at hand.
+          this.asksCost(),
+          this.costChoice()?.mode ?? null,
+        )
+      : null,
+  );
 
   /** Which asking this is: the same movement asked again starts anew. */
   private readonly asking = linkedSignal<MovementAsked, number>({
@@ -170,14 +197,34 @@ export class PlaceMovement implements OnInit {
       this.opened,
     );
     effect(() => {
-      const companyId = this.companyId();
-      const productId = this.asked().line.productId;
-      untracked(() => void this.readProduct(companyId, productId));
+      this.companyId();
+      this.asked();
+      untracked(() => void this.readProduct());
+    });
+    // What the form names once another product is chosen on it: its lot, its unit, what it holds, never the line's.
+    effect((onCleanup) => {
+      const form = this.form();
+      const subscription = form?.get('productId')?.valueChanges.subscribe((productId) => {
+        this.choose(
+          form,
+          typeof productId === 'string' ? (this.known.get(productId) ?? null) : null,
+        );
+      });
+      onCleanup(() => subscription?.unsubscribe());
     });
     effect(() => {
-      const companyId = this.companyId();
-      const asked = this.asked();
-      untracked(() => void this.readCountContext(companyId, asked));
+      this.companyId();
+      this.counted();
+      untracked(() => void this.readCountContext());
+    });
+    effect(() => {
+      this.companyId();
+      this.asked();
+      const asks = this.asksCost();
+      untracked(() => {
+        this.costChoice.set(null);
+        if (asks) void this.readCostChoice();
+      });
     });
     effect((onCleanup) => {
       const form = this.form();
@@ -210,7 +257,7 @@ export class PlaceMovement implements OnInit {
 
   /** What the form holds as it is typed, which a count's note is said from. */
   private readonly typed = signal<FormValues | null>(null);
-  /** What the API says of the line's product, read when a count is asked; null otherwise. */
+  /** What the API says of the product counted, read when a count is asked; null otherwise. */
   private readonly countContext = signal<CountContext | null>(null);
   protected readonly placeNames = computed<ReadonlyMap<string, string>>(() =>
     locationLabels(this.facade.locations()),
@@ -220,7 +267,9 @@ export class PlaceMovement implements OnInit {
     const context = this.countContext();
     const product = this.product();
     const typed = this.typed();
-    if (this.asked().operation !== 'count' || context === null || product === null) return null;
+    // What was read of the product chosen before is never said of this one.
+    if (this.asked().operation !== 'count' || context?.productId !== product?.id) return null;
+    if (context === null || product === null) return null;
     const text = (id: string): string => {
       const value = typed?.[id];
       return typeof value === 'string' ? value : '';
@@ -233,40 +282,92 @@ export class PlaceMovement implements OnInit {
     });
   });
 
-  private async readCountContext(companyId: string, asked: MovementAsked): Promise<void> {
-    if (asked.operation !== 'count') {
+  /** The product counted; null for any other movement, and while none is chosen. */
+  private readonly counted = computed(() =>
+    this.asked().operation === 'count' ? (this.product()?.id ?? null) : null,
+  );
+  private readonly contextRequests = new LatestRequest();
+
+  private async readCountContext(): Promise<void> {
+    const current = this.contextRequests.next();
+    const productId = this.counted();
+    if (productId === null) {
       this.countContext.set(null);
       return;
     }
-    const [context] = await this.facade.countContexts(companyId, [asked.line.productId]);
-    if (this.asked() === asked) this.countContext.set(context ?? null);
+    const [context] = await this.facade.countContexts(this.companyId(), [productId]);
+    if (current()) this.countContext.set(context ?? null);
   }
 
-  private async readProduct(companyId: string, productId: string): Promise<void> {
+  /** Reads the line's product, as on opening: also what « Réessayer » does once that read failed. */
+  protected async readProduct(): Promise<void> {
+    const asked = this.asked();
     this.facade.clearError();
-    const [product] = await this.facade.pickProducts(companyId, { ids: [productId] });
-    if (product === undefined || this.asked().line.productId !== productId) return;
+    this.lineRead.set('reading');
+    this.product.set(null);
+    const answer = await this.facade.productNamed(this.companyId(), asked.line.productId);
+    if (this.asked() !== asked) return;
+    const product = answer?.product ?? null;
+    if (product === null) {
+      this.lineRead.set(answer === null ? 'failed' : 'gone');
+      return;
+    }
     this.known.set(product.id, product);
     this.product.set(product);
+    this.lineRead.set('read');
+  }
+
+  /** The mode is the company's, whatever the product: asked once for the receipt, and again on « Réessayer ». */
+  protected async readCostChoice(): Promise<void> {
+    const asked = this.asked();
+    const cost = await this.facade.receiptCost(this.companyId(), asked.line.productId, '1', '0');
+    if (this.asked() === asked) this.costChoice.set({ mode: cost?.mode ?? null });
+  }
+
+  /**
+   * Another product on the form: what the line proposed gives way, its lot and all it holds being its own product's,
+   * and is proposed again when that one is chosen back. What a person typed stays, but for the quantity of a serial
+   * number, which is one piece.
+   */
+  private choose(form: DescriptorFormGroup, product: StockProductOption | null): void {
+    this.product.set(product);
+    // The form follows its descriptor when read: the lot's field is there, or gone, before anything is put in it.
+    this.form();
+    const proposed = this.startingValues(this.asked());
+    for (const id of ['lotCode', 'quantity']) {
+      const control = form.get(id);
+      const onePiece = id === 'quantity' && product?.tracking === 'serial';
+      if (!control || (control.dirty && !onePiece)) continue;
+      control.setValue(proposed[id] ?? '');
+      control.markAsPristine();
+    }
   }
 
   ngOnInit(): void {
+    // What a count changes is said from the stock as it stands, which a sale or a move elsewhere changes meanwhile.
+    this.live.reloadOn(
+      ['stock', 'delivery_note', 'invoice'],
+      () => this.readCountContext(),
+      this.destroyRef,
+    );
     this.inputsSet.set(true);
   }
 
   private startingValues({ operation, line }: MovementAsked): FormValues {
+    const product = this.product();
+    const lines = product?.id === line.productId;
     return {
       ...movementValues(this.facade.locations()),
       productId: line.productId,
       locationId: line.locationId,
       toLocationId: this.destination() ?? '',
       // The line is that lot when it is moved or counted; a delivery is a lot of its own, typed by the person.
-      lotCode: operation === 'receive' ? '' : (line.lotCode ?? ''),
+      lotCode: operation !== 'receive' && lines ? (line.lotCode ?? '') : '',
       quantity:
-        operation === 'move'
+        operation === 'move' && lines
           ? quantityOf(line.quantity, line.unitDecimals)
           : // One serial number is one piece: its quantity is not typed, so it is there from the start.
-            this.product()?.tracking === 'serial'
+            product?.tracking === 'serial'
             ? '1'
             : '',
     };
@@ -282,23 +383,27 @@ export class PlaceMovement implements OnInit {
     const { operation, line } = this.asked();
     if (this.busy()) return;
     const movement = movementInput(operation, values);
+    const product = this.product()?.name ?? line.productName;
     if (!(await this.facade.record(companyId, movement))) {
       // Each field the API refused said on that field; the line above the form says what none of them took.
       const refusals = this.facade.refusals();
       this.refusalLine.placed(refusals, this.editor()?.showRefused(refusals) ?? refusals);
       return;
     }
-    await this.readAgain(companyId);
+    // Every panel showing what moved, this place's own contents included, hears this tab's change and reads again.
     if (operation === 'move') {
       this.feedback.success(
         'inventory.plan.move.moved',
         {
           quantity: this.format.quantity(movement.quantity),
-          product: line.productName,
+          product,
           from: this.codeOf(movement.locationId),
           to: this.codeOf(movement.toLocationId ?? ''),
         },
-        { key: 'inventory.plan.move.undo', run: () => void this.putBack(companyId, movement) },
+        {
+          key: 'inventory.plan.move.undo',
+          run: () => void this.putBack(companyId, movement, product),
+        },
       );
     } else {
       this.feedback.success('inventory.stock.recorded');
@@ -307,36 +412,25 @@ export class PlaceMovement implements OnInit {
   }
 
   /** The counter-movement: the same goods, the same lot, back where they were. */
-  private async putBack(companyId: string, moved: StockMovementInput): Promise<void> {
+  private async putBack(
+    companyId: string,
+    moved: StockMovementInput,
+    product: string,
+  ): Promise<void> {
     const back: StockMovementInput = {
       ...moved,
       locationId: moved.toLocationId ?? '',
       toLocationId: moved.locationId,
     };
     if (await this.facade.record(companyId, back)) {
-      await this.readAgain(companyId);
       this.feedback.success('inventory.plan.move.undone', {
-        product: this.asked().line.productName,
+        product,
         from: this.codeOf(moved.locationId),
       });
     } else if (this.facade.error() !== null) {
       // No error is a failure an interceptor said in words already, which is not said again.
-      this.feedback.failure('inventory.plan.move.undo_failed', {
-        product: this.asked().line.productName,
-      });
+      this.feedback.failure('inventory.plan.move.undo_failed', { product });
     }
-  }
-
-  /**
-   * What this tab just changed never comes back to it as a live change: the panel, each place's count and the
-   * search's lights are read again here.
-   */
-  private async readAgain(companyId: string): Promise<void> {
-    await Promise.all([
-      this.facade.reloadContents(companyId),
-      this.facade.reloadHoldings(companyId),
-      this.facade.reloadWhereabouts(companyId),
-    ]);
   }
 
   private codeOf(locationId: string): string {
