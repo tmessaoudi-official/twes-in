@@ -12,7 +12,7 @@
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-ceiling=100
+ceiling=99
 # Three below the spec files read today: a walk reading fewer stopped somewhere.
 floor=541
 while (($#)); do
