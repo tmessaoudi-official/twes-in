@@ -246,3 +246,44 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-23 20:15] ASSUMED (review): Wordings are copied, not moved, the one written last in force (a rollback runs the previous release on the current data)
 - [2026-12-23 20:15] ASSUMED (review): A subscription's day past the last one is refused only when changed (ruling 2026-10-27 17:51, as the expertise file generalises it)
 - [2026-12-23 20:15] ASSUMED (review): Deep health on the schedule's own last pass not built: a new feature
+
+## Second pass: web-4-plana
+
+- [2026-12-23 21:19] ASSUMED (review): a#4: the undo is refused rather than carried over newer work, by the rule « Rétablir »'s undo already states on this page (work begun since is not overwritten by what was let go).
+- [2026-12-23 21:19] ASSUMED (review): a#2: work done during a save is kept rather than the board held, by the page spec's own rule that a click swallowed because something is in flight is the worst dead control.
+- [2026-12-23 21:19] ASSUMED (review): a#2: a new place's code or name retyped while it is being saved cannot travel with the plan, so a toast says it was saved as sent (never silent); that toast replaces the saved one, so that save offers no « Annuler ».
+- [2026-12-23 21:19] ASSUMED (review): a#4: « Rétablir »'s undo now says « the plan has been changed again since » when the person's own work is the reason, in place of live.undo_refused, which spoke of another version saved.
+
+## Second pass: web-4-planb
+
+- [2026-12-23 21:19] ASSUMED (review): Locking a layer keeps a shape whose form is open, as isLocked's comment promises (« its form is untouched »); hiding the layer closes that form, and the draft keeps its changes.
+- [2026-12-23 21:19] ASSUMED (review): A locked shape chosen from the list offers no handles and stays out of a group's drag; keys and form still work on it. Rule: isLocked's comment, a locked layer stops answering the pointer.
+- [2026-12-23 21:19] ASSUMED (review): A movement being recorded keeps its place when its layer is hidden. Rule: nothing typed is lost.
+- [2026-12-23 21:19] ASSUMED (review): Space stays the page's while the whole floor is shown, since the plan cannot move then; this follows the finding's own proposed fix.
+
+## Second pass: web-6-companya
+
+- [2026-12-23 21:19] ASSUMED (review): Members: with several roles offered and no « membre », the role starts empty and required rather than on the first one (guide, never choose; no right granted unseen)
+- [2026-12-23 21:19] ASSUMED (review): Reports: two texts, since a report of today has no period to shorten (mistake-proofing says only what is true)
+- [2026-12-23 21:19] ASSUMED (review): Texts: taking back a wording already gone stays 204, not a conflict (a lost answer resent is already done)
+
+## Second pass: web-6-companyb
+
+- [2026-12-23 21:19] ASSUMED (review): web-company#10: the failed roles read is said only to holders of user.write or company.settings, since the API always refuses that list to a plain reader. The role filter itself is left to S0.10y2, which the plan records as the developer's call.
+- [2026-12-23 21:19] ASSUMED (review): web-company#9: ticks typed for a role deleted elsewhere go with its editor, as nothing could save them; the outcome is said (rule: every outcome shown, never silent).
+- [2026-12-23 21:19] ASSUMED (review): web-company#12: a sentence of its own instead of the list's fallback text, because « déconnecté de Appareil inconnu » is not correct French.
+- [2026-12-23 21:19] ASSUMED (review): web-platform-licensing#17: when a page already read fails to read again, the line shows above the content instead of replacing it (rule: nothing typed is lost).
+
+## Second pass: web-8-scan-phone
+
+- [2026-12-23 21:19] ASSUMED (review): #5: a different code replaces the open product card, the same code keeps it. Rule: a result is never silent (CLAUDE.md, deciding while the developer is away).
+- [2026-12-23 21:19] ASSUMED (review): #4: a pairing refused without a clear end is given up after 90 s, the time after which the API itself lets a silent pairing lapse.
+- [2026-12-23 21:19] ASSUMED (review): #7: retry is offered only for a camera that stopped and a decoder that did not load, through the shared app-read-failed line the read-retry gate requires; the browser's own refusals keep their text without a retry.
+- [2026-12-23 21:19] ASSUMED (review): #0 and #5 texts: scan.phone.found, retired, unknown and photo moved from the root texts to phone-scanner/, the only page that says them, to stay inside the screen-texts budget (Arabic root file has about 540 bytes left; the gate warns).
+
+## Second pass: api-5-tests
+
+- [2026-12-23 21:19] ASSUMED (review): The rights each write route asks are written out in the test, not read from the code, so a changed permission constant is seen (rule: sabotage the invariant).
+- [2026-12-23 21:19] ASSUMED (review): A validator decorator registered in when@test only lets a sweep's empty body reach the guard; production wiring is untouched.
+- [2026-12-23 21:19] ASSUMED (review): « Issued » lives in the domain enum as an exhaustive match and InvoiceRules is held to it by a test (rule: one canon per family).
+- [2026-12-23 21:19] ASSUMED (review): Two repositories stay allowed by name in MergedRecordFoldTest, each with its reason; a second hand fold in those two files would not be refused.

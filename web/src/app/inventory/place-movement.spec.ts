@@ -143,11 +143,16 @@ describe('PlaceMovement', () => {
     facade.record.mock.calls.map((call) => call[1] as StockMovementInput);
   const said = (): RecordedFeedback['said'] => (TestBed.inject(Feedback) as RecordedFeedback).said;
 
-  /** Saving reads three things again before it toasts: a macrotask lets every one of them answer. */
+  /**
+   * Saving reads three things again before it toasts: a macrotask lets every one of them answer. A read asked by the
+   * answer of another (the count's, once its product is known) starts at the check after it, so there are two rounds.
+   */
   async function settle(): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    await new Promise((resolve) => setTimeout(resolve));
+    for (let round = 0; round < 2; round++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
     fixture.detectChanges();
   }
 
