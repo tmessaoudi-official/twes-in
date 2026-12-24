@@ -22,7 +22,7 @@ case "$1 $2" in
   # anything fiscal is there), and an api that is not running answers as compose does.
   # make reset-empty's emptying in the migrate service and the seed after it: written down, as each case says.
   "compose run") exit "${RUN_EXIT:-0}" ;;
-  "compose exec") [[ "$*" != *"bin/console app:seed"* ]] || exit 0
+  "compose exec") [[ "$*" != *"bin/console app:seed"* && "$*" != *"bin/console app:legal:seed-drafts"* ]] || exit 0
     [[ "$*" == *"bin/console app:fiscal:inventory --json"* ]] || exit 1
     [[ -n "${INVENTORY_EXIT:-}" ]] || { echo 'service "api" is not running' >&2; exit 1; }
     cat "${INVENTORY:-/dev/null}"; exit "$INVENTORY_EXIT" ;;
@@ -124,6 +124,7 @@ emptied() { # the tree, then make's arguments
 d=$(tree ""); out=$(DB_VOLUME=1 INVENTORY="$TMPDIR/fiscal.json" INVENTORY_EXIT=3 emptied "$d")
 check "reset-empty: emptied in place by app:platform:reset in the migrate service, which holds the owner's address" $? 0 "$(calls)" "docker compose run --rm --no-deps migrate bin/console app:platform:reset --force --installation=twes-in"
 check "  the operator made again after it" 0 0 "$(calls)" "bin/console app:seed"
+check "  and the legal pages' drafts, which only a start would write again" 0 0 "$(calls)" "bin/console app:legal:seed-drafts"
 [[ "$(calls)" != *"app:fiscal:inventory"* && "$(calls)" != *"down"* ]]; check "  no volume removed, the fiscal refusal left to the command" $? 0 "$(calls)" ""
 d=$(tree ""); out=$(RUN_EXIT=3 emptied "$d"); code=$?
 [[ "$(calls)" != *"app:seed"* ]]; check "  refused by the command (anything fiscal): nothing seeded" $? 0 "[$code]" "[2]"

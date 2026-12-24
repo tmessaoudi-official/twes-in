@@ -174,10 +174,11 @@ reset:         ## DESTRUCTIVE clean start (docs/START.md): deletes the database 
 	rm -rf api/var/cache api/var/openapi.json web/src/app/api web/playwright/.auth
 	$(MAKE) up
 
-reset-empty:   ## DESTRUCTIVE: this installation emptied in place, its schema kept (app:platform:reset in the migrate service, the one holding the owner's address: every table but the migrations list, every stored file), then make seed. Asks the installation's name; refused while anything fiscal is kept (make reset then) and on a shop's own computer (scripts/reset-guard.sh --shop-only)
+reset-empty:   ## DESTRUCTIVE: this installation emptied in place, its schema kept (app:platform:reset in the migrate service, the one holding the owner's address: every table but the migrations list, every stored file), then make seed and the legal pages' drafts. Asks the installation's name; refused while anything fiscal is kept (make reset then) and on a shop's own computer (scripts/reset-guard.sh --shop-only)
 	@bash scripts/reset-guard.sh --shop-only
 	docker compose run --rm --no-deps migrate bin/console app:platform:reset --force --installation="$${COMPOSE_PROJECT_NAME:-twes-in}" --by="$${USER:-make}"
 	$(MAKE) seed
+	docker compose exec -T api bin/console app:legal:seed-drafts --no-interaction
 
 backup-drill:  ## the restore drill (docs/START.md § 13; DRILL=local for a shop's folder and off-site copy, § 16): the production images with the backup overlay, backed up, restored from the bucket alone into empty volumes to a moment and to the latest, checked; its own compose project (twes-drill), removed at the end
 	bash scripts/backup/restore-drill.sh $(DRILL)

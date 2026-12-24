@@ -13,8 +13,9 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 DIGEST=$(printf 'a%.0s' {1..64})
 # A checkout with the deploy script and the version script, committed and tagged as a release, and a docker that writes
-# down how compose was called and with which images, pulls whatever it is given (PULL_CUT: nothing comes), and says every
-# image was built from LABEL_REV. An up says whether releases/starting stood as it ran, when STARTING names it. An exec or
+# down how compose was called and with which images, pulls whatever it is given (PULL_CUT: nothing comes, or nothing whose
+# name holds it), and says every image was built from LABEL_REV, but ABSENT ones, not on this machine until pulled. The
+# services name the images of IMAGES beside the release's own. An up says whether releases/starting stood as it ran, when STARTING names it. An exec or
 # a run reads its caller's input whole, as compose's does: one not given /dev/null takes the answers typed after it.
 repo() {
   local d; d=$(mktemp -d)
@@ -29,9 +30,12 @@ mkdir -p "$TMPDIR/bin"
 cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  pull) [[ -z "${PULL_CUT:-}" ]] || { echo "error pulling image: TLS handshake timeout" >&2; exit 18; }
+  pull) [[ "${PULL_CUT:-}" != 1 && ( -z "${PULL_CUT:-}" || "$*" != *"$PULL_CUT"* ) ]] || { echo "error pulling image: TLS handshake timeout" >&2; exit 18; }
     echo "${@: -1}" >> "$TMPDIR/docker.pulled"; [[ "$*" == *" -q"* ]] || echo "${@: -1}: Pull complete" ;;
-  image) [[ -z "${IMAGE_MISSING:-}" ]] || { echo "Error: No such image: ${@: -1}" >&2; exit 1; }; printf '%s\n' "${LABEL_REV:-}" ;;
+  image) for name in ${ABSENT:-}; do
+      [[ "${@: -1}" != "$name" ]] || grep -qxF -e "$name" "$TMPDIR/docker.pulled" 2>/dev/null || { echo "Error: No such image: $name" >&2; exit 1; }
+    done
+    [[ -z "${IMAGE_MISSING:-}" ]] || { echo "Error: No such image: ${@: -1}" >&2; exit 1; }; printf '%s\n' "${LABEL_REV:-}" ;;
   compose)
     # --reset: the counts (SUMMARY, exiting 3 when it names a fiscal record), the backup's label (BACKUP_LABEL), the
     # emptying (EMPTY_EXIT) and the operator, each call and what it was given written down.
@@ -42,9 +46,14 @@ case "$1" in
     case "$*" in
       *"app:fiscal:inventory --summary"*) echo "${SUMMARY:-fiscal-records=0 fiscal-companies=0 companies=2}"; [[ "${SUMMARY:-}" != fiscal-records=[1-9]* ]] || exit 3; exit 0 ;;
       *"twes-backup before-update"*) [[ -z "${BACKUP_LABEL:-}" ]] || { echo "x before-update: $BACKUP_LABEL"; exit 0; } ;;
-      *"app:platform:reset"*) { echo "$*"; cat; } > "$TMPDIR/emptied"; echo '{"tables":40}'; exit "${EMPTY_EXIT:-0}" ;;
+      *"app:platform:reset"*) { echo "$*"; cat; } > "$TMPDIR/emptied"
+        # As the image's entrypoint and the command say it, all on one output: the wait, the question, then the record or why not.
+        printf 'Waiting for the database...\n\n Type %s to go on:\n > \n' twes-in
+        [[ -z "${EMPTY_EXIT:-}" ]] || { echo ' [ERROR] Nothing emptied.'; exit "$EMPTY_EXIT"; }; echo '{"tables":40}'; exit 0 ;;
+      *"app:legal:seed-drafts"*) exit "${DRAFTS_EXIT:-0}" ;;
       *"app:seed"*) { echo "$*"; cat; } > "$TMPDIR/seeded"; exit 0 ;;
     esac
+    if [[ " $* " == *" config --images "* ]]; then printf '%s\n' "$TWES_API_IMAGE" "$TWES_WEB_IMAGE" "$TWES_DATABASE_IMAGE" ${IMAGES:-}; exit 0; fi
     # The merged configuration deploy.sh reads the secrets from: those SECRETS names, each from its variable.
     if [[ " $* " == *" config"* ]]; then
       # And the paths MOUNTS names, bind-mounted by one service, in the long syntax compose writes them out in.
@@ -180,6 +189,15 @@ out=$(COMPOSE_EXIT=1 run "$d" --release "$e"); check "  it stays when they do no
 rm -f "$s"; lines=$(wc -l < "$(dirname "$e")/releases/history")
 out=$(PULL_CUT=1 run "$d" --release "$e"); check "an image that cannot be fetched: 75, which says to try again" $? 75 "$out" "could not be fetched: read docker's answer above; nothing was started"
 [[ -z "$(called)" && ! -e "$s" && "$(wc -l < "$(dirname "$e")/releases/history")" == "$lines" ]]; check "  nothing started, nothing written down as failed" $? 0 "$(called)" ""
+# So for the images the release does not build, the edge's and the PDF engine's: asked of compose, they would be fetched once
+# the start is written down, and a line cut there would read as a release that failed.
+edge=caddy:9@sha256:$DIGEST pdf=gotenberg/gotenberg:9@sha256:$DIGEST
+out=$(IMAGES="$edge $pdf" ABSENT="$pdf" run "$d" --release "$e"); check "an image of another's not on this machine is fetched before anything starts" $? 0 "$(tail -n 1 "$TMPDIR/docker.pulled")" "$pdf"
+[[ "$(cat "$TMPDIR/docker.pulled")" != *"$edge"* ]]; check "  one already here is not asked of its registry again" $? 0 "$(cat "$TMPDIR/docker.pulled")" ""
+lines=$(wc -l < "$(dirname "$e")/releases/history")
+out=$(IMAGES="$edge $pdf" ABSENT="$pdf" PULL_CUT=gotenberg run "$d" --release "$e"); check "  one that cannot be fetched: 75 as well" $? 75 "$out" "$pdf could not be fetched: read docker's answer above; nothing was started"
+[[ -z "$(called)" && ! -e "$s" && "$(wc -l < "$(dirname "$e")/releases/history")" == "$lines" ]]; check "  nothing started, nothing written down as failed" $? 0 "$(called)" ""
+out=$(IMAGES="$edge $pdf" ABSENT="$pdf" run "$d" --again "$e"); [[ ! -e "$TMPDIR/docker.pulled" ]]; check "  started again, nothing is fetched" $? 0 "$out" ""
 # Made and left empty by a full disk, it would read as a start that was tried, and an update that touched nothing would be
 # taken back and never applied again by itself.
 out=$(DISK_FULL=1 run "$d" --release "$e"); check "a disk too full to write it: refused, saying so" $? 1 "$out" "refused — $s could not be written (is the disk full?): nothing was started"
@@ -364,10 +382,10 @@ out=$(run "$d" --compose "$e"); check "  and a command must be given" $? 2 "$out
 # the volumes; never one holding issued documents, never a shop's.
 LABEL=20261020-101500F_20261021-120000I
 resetting() { rm -f "$TMPDIR/compose.calls" "$TMPDIR/emptied" "$TMPDIR/seeded"; BACKUP_LABEL=${BACKUP_LABEL-$LABEL} run "$@"; }
-steps() { [[ -f "$TMPDIR/compose.calls" ]] && sed -n 's/.*\(app:fiscal:inventory\|before-update\|app:platform:reset\|app:seed\).*/\1/p' "$TMPDIR/compose.calls" | tr '\n' ' '; }
+steps() { [[ -f "$TMPDIR/compose.calls" ]] && sed -n 's/.*\(app:fiscal:inventory\|before-update\|app:platform:reset\|app:seed\|app:legal:seed-drafts\).*/\1/p' "$TMPDIR/compose.calls" | tr '\n' ' '; }
 d=$(repo); e=$(envfile); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"; run "$d" --release "$e" > /dev/null
-out=$(printf 'twes-in\nop@example.test\nnew password\nnew password\n' | resetting "$d" --reset "$e"); check "--reset: a server emptied in place" $? 0 "$out" "deploy: emptied in place"
-check "  counted, backed up, emptied, the operator made again, in that order" 0 0 "$(steps)" "app:fiscal:inventory before-update app:platform:reset app:seed "
+out=$(printf 'twes-in\nop@example.test\nnew password\nnew password\n' | resetting "$d" --reset "$e"); check "--reset: a server emptied in place" $? 0 "$out" 'deploy: emptied in place {"tables":40}; the operator'
+check "  counted, backed up, emptied, the operator and the legal pages' drafts made again, in that order" 0 0 "$(steps)" "app:fiscal:inventory before-update app:platform:reset app:seed app:legal:seed-drafts "
 check "  by app:platform:reset in the migrate service, the name typed back to it" 0 0 "$(tr '\n' '|' < "$TMPDIR/emptied")" "run -T --rm --no-deps migrate bin/console app:platform:reset --force --installation=twes-in --by=$(id -un) --json|twes-in|"
 check "  the operator with the password typed" 0 0 "$(tr '\n' '|' < "$TMPDIR/seeded")" "--operator-email=op@example.test --operator-password-stdin --without-company|new password|"
 check "  the record outside the volumes, begun and done, naming the backup" 0 0 "$(cut -d' ' -f2 "$(dirname "$e")/releases/resets.log" | tr '\n' ' ')$(grep -c "\"backupLabel\":\"$LABEL\"" "$(dirname "$e")/releases/resets.log")" "began done 2"
@@ -379,7 +397,10 @@ check "  nothing done" 0 0 "$(steps)" "app:fiscal:inventory "
 out=$(printf 'twes-in\nop@example.test\npw\npw\n' | BACKUP_LABEL='' resetting "$d" --reset "$e"); check "  no backup before it, nothing reset" $? 1 "$out" "the backup before the reset was not made"
 check "  nothing emptied" 0 0 "[$(cat "$TMPDIR/emptied" 2>/dev/null)]" "[]"
 out=$(printf 'twes-in\nop@example.test\npw\npw\n' | EMPTY_EXIT=1 resetting "$d" --reset "$e"); check "  an emptying that fails refused, naming the backup" $? 1 "$out" "the backup $LABEL takes it back"
+check "  the command's own answer shown" 0 0 "$out" "[ERROR] Nothing emptied."
 check "  its record begun and never done" 0 0 "$(tail -n 1 "$(dirname "$e")/releases/resets.log" | cut -d' ' -f2)" "began"
+out=$(printf 'twes-in\nop@example.test\npw\npw\n' | DRAFTS_EXIT=1 resetting "$d" --reset "$e"); check "  the legal pages' drafts not written: said, the reset done" $? 0 "$out" "the legal pages have no text until the api starts again"
+check "  and marked so" 0 0 "$(tail -n 1 "$(dirname "$e")/releases/resets.log" | cut -d' ' -f2)" "done"
 d=$(repo); e=$(onprem_values); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"; run "$d" --release "$e" > /dev/null
 out=$(printf 'twes-in\n' | resetting "$d" --reset "$e"); check "  a shop's values refused: twes reset is the shop's" $? 1 "$out" "scripts/onprem/twes reset resets it"
 check "  nothing counted" 0 0 "[$(steps)]" "[]"

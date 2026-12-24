@@ -300,9 +300,14 @@ if [[ "$mode" == --reset ]]; then
   echo "$at began $record" >> "$records/resets.log"
   emptied=$(printf '%s\n' "$project" | dc_fed run -T --rm --no-deps migrate bin/console app:platform:reset --force \
     "--installation=$project" "--by=$(id -un)" --json) \
-    || refuse "app:platform:reset did not empty the installation: read its answer above; the backup $label takes it back"
+    || { printf '%s\n' "$emptied" >&2; refuse "app:platform:reset did not empty the installation: read its answer above; the backup $label takes it back"; }
+  # The container's start and the command's question share that output: the record is its last line.
+  emptied=${emptied##*$'\n'}
   printf '%s\n' "$first" | dc_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
     --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above"
+  # Only a start writes the legal pages' drafts, and this one's ran before the emptying took them.
+  dc exec -T api bin/console app:legal:seed-drafts --no-interaction >&2 \
+    || echo "deploy: the legal pages have no text until the api starts again: read app:legal:seed-drafts' answer above" >&2
   # Done whatever the log takes: failed for its last line, it would be run again over the installation just made.
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) done $record" >> "$records/resets.log" \
     || echo "deploy: $records/resets.log could not be written (is the disk full?): this reset is not marked done in it" >&2
@@ -313,15 +318,16 @@ fi
 # Each image says which commit it was built from (scripts/release/publish.compose.yaml): one that disagrees with its
 # release was recorded wrong, and starting it would run other code than the compose files around it expect. Started
 # again, the images are the ones already here: nothing is fetched.
+# Its own progress shown, on stderr where whatever reads this script's output never takes it: a first install downloads for
+# minutes, and a quiet pull read as a hang.
+fetch() { docker pull "$1" >&2 || { echo "deploy: $1 could not be fetched: read docker's answer above; nothing was started" >&2; exit 75; }; }
 for part in api web database; do
   image=${release_value[TWES_${part^^}_IMAGE]}
   if [[ "$mode" == --again ]]; then
     found=$(docker image inspect --format '{{.Id}}' "$image" 2>&1) \
       || refuse "$image is not on this machine any more (docker: $found): deploy the release with --release while the network answers"
   else
-    # Its own progress shown, on stderr where whatever reads this script's output never takes it: a first install
-    # downloads for minutes, and a quiet pull read as a hang.
-    docker pull "$image" >&2 || { echo "deploy: $image could not be fetched: read docker's answer above; nothing was started" >&2; exit 75; }
+    fetch "$image"
   fi
   built=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
   [[ "$built" == "$revision" ]] || refuse "$image was built from ${built:-a commit it does not name}, not $revision"
@@ -348,6 +354,15 @@ log_line() { # its word
 }
 echo "deploy: $revision ($way), by digest"
 cd "$root"
+# The images the release does not build (the edge, the live updates, the PDF engine) are fetched here too: the up below would
+# fetch them once the start is written down, and a line cut there would read as a release that ran and failed.
+if [[ "$mode" != --again ]]; then
+  named=$(docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" config --images) \
+    || refuse "docker compose cannot name the images this release runs: read its answer above; nothing was started"
+  while IFS= read -r image; do
+    [[ -z "$image" ]] || docker image inspect --format '{{.Id}}' "$image" > /dev/null 2>&1 || fetch "$image"
+  done < <(sort -u <<<"$named")
+fi
 [[ "$mode" == --again ]] || whole "$records/starting" "$revision" \
   || refuse "$records/starting could not be written (is the disk full?): nothing was started"
 if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait --remove-orphans; then

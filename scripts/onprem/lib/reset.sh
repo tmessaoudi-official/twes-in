@@ -85,8 +85,10 @@ reset_installation() { # --with-issued-documents or nothing
 
   if [[ "$mode" == in-place ]]; then
     emptied=$(printf '%s\n' "$project" | compose_fed run -T --rm --no-deps migrate bin/console app:platform:reset --force \
-      "--installation=$project" "--by=$(id -un)" --json) || refuse "app:platform:reset did not empty the installation: read its answer above"
-    say "reset: emptied in place $emptied"
+      "--installation=$project" "--by=$(id -un)" --json) \
+      || { printf '%s\n' "$emptied" >&2; refuse "app:platform:reset did not empty the installation: read its answer above"; }
+    # The container's start and the command's question share that output: the record is its last line.
+    say "reset: emptied in place ${emptied##*$'\n'}"
   fi
   compose down || refuse "the installation could not be stopped"
   why=$(backup_folder_ready) || refuse "$why: the backups could not be moved aside; plug its drive back in"

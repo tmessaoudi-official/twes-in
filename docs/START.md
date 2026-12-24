@@ -489,7 +489,7 @@ What is **not** reset: anything outside this compose project. The volumes belong
 To empty the installation without rebuilding anything, `make reset-empty` keeps the volumes and the schema: it runs
 `bin/console app:platform:reset` in the `migrate` service, the one holding the schema owner's address, which empties
 every table but the migrations list (read from the database, so a table added later is emptied too) and every stored
-file, then `make seed`. It asks the installation's name (`twes-in`, or `$COMPOSE_PROJECT_NAME`) to be typed back
+file, then `make seed` and the legal pages' drafts. It asks the installation's name (`twes-in`, or `$COMPOSE_PROJECT_NAME`) to be typed back
 when a company or an account is there, a `yes` otherwise. Anything fiscal is never emptied in place: the command
 refuses (exit 3) and `make reset` is the way then; a shop's own computer is refused as above. It prints one record of
 what was there (`--json`: scope, who, when, the counts), as the journal goes with the rest.
@@ -925,7 +925,8 @@ address, which the footer of every page then links to.
 place and makes the operator again: what it holds is counted first (`app:fiscal:inventory --summary`), the
 installation's name (`twes-in`, or `$COMPOSE_PROJECT_NAME`) typed back, the operator's address and password asked, a
 labelled backup taken (`twes-backup before-update`; the bucket keeps it), the record written to `releases/resets.log`
-beside the values as it begins and when it is done, then `app:platform:reset` in the `migrate` service and `app:seed`.
+beside the values as it begins and when it is done, then `app:platform:reset` in the `migrate` service, `app:seed` and
+the legal pages' drafts (`app:legal:seed-drafts`).
 A server holding issued documents or their ledger is refused, and so are a shop's values (`twes reset`, § 16).
 
 **The deploy check.** `make deploy-check` boots the same files from values `new-instance.sh` wrote, given through
@@ -1276,8 +1277,8 @@ pushes as `onprem-check`.
 default) by `twes update` as `twes install` leaves a shop, the demo switched off, imports the files through the import's
 own requests, publishes the commit and takes it by `twes update` with its backup, then counts every table's rows before
 and after, lists the products and reads the migrations. It runs as the compose project `twes-update-rehearsal`, needs
-ports 80 and 443 free (never beside the on-premises check), and takes about twenty minutes; under load the import of a
-few thousand products can outrun its 240 seconds.
+ports 80 and 443 free (never beside the on-premises check), and takes about twenty minutes; each file's import is waited
+for at least fifteen minutes, so one that stops the rehearsal is read as a failure, not as a busy machine.
 
 What it does not prove: Windows and macOS (it runs on Linux; `make gate-powershell` parses `install.ps1`, runs
 PSScriptAnalyzer over it and its `.wslconfig` editing, and `scripts/tests/wsl-engine.test.sh` runs `wsl-engine.sh` against

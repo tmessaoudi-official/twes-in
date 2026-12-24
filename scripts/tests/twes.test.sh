@@ -127,7 +127,9 @@ case "$mode" in
         echo "${SUMMARY:-fiscal-records=0 fiscal-companies=0 companies=1}"; [[ "${SUMMARY:-}" != fiscal-records=[1-9]* ]] || exit 3 ;;
       "config --no-interpolate") printf 'name: twes-in\nservices:\n' ;;
       "run -T --rm --no-deps migrate bin/console app:platform:reset"*) { echo "$*"; cat; } > "$TMPDIR/emptied"
-        [[ "${EMPTY_EXIT:-0}" != 0 ]] || echo '{"scope":"installation","mode":"in-place","tables":40,"files":3}'; exit "${EMPTY_EXIT:-0}" ;;
+        # As the image's entrypoint and the command say it, all on one output: the wait, the question, then the record or why not.
+        printf 'Waiting for the database...\n\n Type %s to go on:\n > \n' twes-in
+        [[ "${EMPTY_EXIT:-0}" == 0 ]] || { echo ' [ERROR] Nothing emptied.'; exit "$EMPTY_EXIT"; }; echo '{"scope":"installation","mode":"in-place","tables":40,"files":3}' ;;
       # Docker makes a mounted folder that is not there, on the computer's own disk.
       "run -T --rm --no-deps restore sh -c"*) mkdir -p "$BACKUP_TREE"; script=${*: -1}; sh -c "${script//\/backup/$BACKUP_TREE}" ;;
       "exec -T backup twes-backup init") exit "${INIT_EXIT:-0}" ;;
@@ -1564,6 +1566,7 @@ out=$(printf 'twes-in\nnew password\nnew password\n%s\n%s\n' "$PASS" "$PASS" | r
 check "reset, nothing fiscal: a new installation" $? 0 "$out" "reset: twes-in is a new installation, its operator op@shop.test"
 check "  exported and read back, emptied in place, stopped, backups aside, started, operator, stanza, first backup, in that order" 0 0 "$(steps)" \
   "before-update app:platform:reset --compose down restore sh --again app:seed twes-backup init before-update "
+check "  the record of what was emptied said alone" 0 0 "$out" 'reset: emptied in place {"scope":"installation"'
 check "  the export read back before anything went" 0 0 "$out" "reset: the export kept aside reads back whole: $d/etc/kept-aside/twes-export-"
 check "  emptied by app:platform:reset, the name typed back to it" 0 0 "$(tr '\n' '|' < "$TMPDIR/emptied")" "app:platform:reset --force --installation=twes-in --by=$(id -un) --json|twes-in|"
 check "  no volume removed" 0 0 "[$(cat "$TMPDIR/volumes.removed" 2>/dev/null)]" "[]"
@@ -1624,6 +1627,7 @@ out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | COMPOSE_MOVES=$tree r
 check "    nothing made in its place" 0 0 "[$([[ -e "$tree" ]] && echo made)$(held "$d")]" "[held]"
 d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
 out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | EMPTY_EXIT=3 resetting "$d" reset); check "  app:platform:reset refusing stops it, held" $? 1 "$out" "app:platform:reset did not empty the installation"
+check "  its own answer shown" 0 0 "$out" "[ERROR] Nothing emptied."
 check "  nothing stopped after it" 0 0 "[$(held "$d")$(steps | grep -o down)]" "[held]"
 out=$(twes "$d" reset --everything); check "  an unknown option: its usage" $? 2 "$out" "reset [--with-issued-documents]"
 
