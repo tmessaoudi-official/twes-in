@@ -25,17 +25,26 @@ const GENERATED_TYPES_ONLY_IN_ADAPTERS = {
   message:
     'Only a feature API adapter (*-api.ts) imports the generated OpenAPI types; map them to the feature types.',
 };
-/** A file of shared/<area>/ reaches a feature by climbing two levels out of shared/; the generated api/ is not a feature. */
+/**
+ * A file of shared/<area>/ reaches a feature by climbing two levels out of shared/; the generated api/ and the texts,
+ * which climb out of src/ too, are not features.
+ */
 const SHARED_IMPORTS_NO_FEATURE = {
-  regex: '^\\.\\./\\.\\./(?!api/)',
+  regex: '^\\.\\./\\.\\./(?!api/|\\.\\./\\.\\./public/)',
   message:
     'shared/ depends on no feature: take what it needs through a port in shared/ (see shared/session).',
 };
 /** The same for a file one folder deeper, shared/<area>/<part>/, which climbs three levels to leave shared/. */
 const SHARED_PARTS_IMPORT_NO_FEATURE = {
   ...SHARED_IMPORTS_NO_FEATURE,
-  regex: '^\\.\\./\\.\\./\\.\\./(?!api/)',
+  regex: '^\\.\\./\\.\\./\\.\\./(?!api/|\\.\\./\\.\\./public/)',
 };
+/** What HTTP_ALLOWED and the specs are let off in shared/ is HTTP alone, never the layering. */
+const sharedFreeOfHttp = (/** @type {string} */ folder) => [
+  `${folder}/**/*-api.ts`,
+  `${folder}/**/*-interceptor.ts`,
+  `${folder}/**/*.spec.ts`,
+];
 
 /** What no code here writes, each with the helper that does it. */
 const RESTRICTED_SYNTAX = [
@@ -181,12 +190,12 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['src/app/shared/**/*-api.ts', 'src/app/shared/**/*.spec.ts'],
+    files: [...sharedFreeOfHttp('src/app/shared'), 'src/app/shared/testing/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [SHARED_IMPORTS_NO_FEATURE] }] },
   },
   {
     files: ['src/app/shared/*/*/**/*.ts'],
-    ignores: ['src/app/shared/**/*-api.ts', 'src/app/shared/**/*.spec.ts'],
+    ignores: [...sharedFreeOfHttp('src/app/shared'), 'src/app/shared/testing/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -201,7 +210,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['src/app/shared/*/*/**/*-api.ts', 'src/app/shared/*/*/**/*.spec.ts'],
+    files: [...sharedFreeOfHttp('src/app/shared/*/*'), 'src/app/shared/testing/*/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [SHARED_PARTS_IMPORT_NO_FEATURE] }] },
   },
   {
