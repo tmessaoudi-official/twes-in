@@ -440,7 +440,10 @@ describe('DataList', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+          useValue: {
+            queryParamMap: of(convertToParamMap(queryParams)),
+            snapshot: { queryParamMap: convertToParamMap(queryParams) },
+          },
         },
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -1774,7 +1777,10 @@ describe('DataList', () => {
           provideRouter([]),
           {
             provide: ActivatedRoute,
-            useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+            useValue: {
+              queryParamMap: of(convertToParamMap({})),
+              snapshot: { queryParamMap: convertToParamMap({}) },
+            },
           },
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
           { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -1893,7 +1899,10 @@ describe('DataList', () => {
           provideRouter([]),
           {
             provide: ActivatedRoute,
-            useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+            useValue: {
+              queryParamMap: of(convertToParamMap({})),
+              snapshot: { queryParamMap: convertToParamMap({}) },
+            },
           },
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
           { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -2174,7 +2183,10 @@ describe('DataList', () => {
           provideRouter([]),
           {
             provide: ActivatedRoute,
-            useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+            useValue: {
+              queryParamMap: of(convertToParamMap({})),
+              snapshot: { queryParamMap: convertToParamMap({}) },
+            },
           },
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
           { provide: SettingsFacade, useClass: BrowserStorageSettings },

@@ -154,6 +154,7 @@
           [picks]="descriptor().picks ?? []"
           [sources]="pickSources()"
           [chosen]="chosenFilters()"
+          [round]="filtersRound()"
           [testId]="testId() + '-filter-panel'"
           (patch)="patch($event)"
           (named)="onNamed($event)"
@@ -174,13 +175,16 @@
           [attr.data-testid]="'list-chip-' + chip.key"
         >
           <span>
-            {{ chip.labelKey | translate }} :
+            {{ 'list.chip_label' | translate: { label: (chip.labelKey | translate) } }}
             @if (chip.kind === 'range') {
               <bdi>{{ chipRange(chip) }}</bdi>
             } @else {
               <bdi>{{ chipValue(chip) }}</bdi>
             }
           </span>
+          @if (chip.inverted && !panelOpen()) {
+            <span class="text-error">{{ 'list.range.inverted' | translate }}</span>
+          }
           <button
             mat-icon-button
             type="button"

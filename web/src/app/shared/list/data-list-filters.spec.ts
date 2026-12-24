@@ -13,8 +13,16 @@ import { of } from 'rxjs';
 import { Session } from '../session/session';
 import { BrowserStorageSettings } from '../settings/browser-storage-settings';
 import { PageMemoryStorage, SETTINGS_STORAGE, SettingsFacade } from '../settings/settings-facade';
+import { listViewsSetting } from '../settings/settings-registry';
 import { DataList } from './data-list';
-import type { EmptyState, ListDescriptor, ListPickSource, ListQuery } from './list-types';
+import {
+  type EmptyState,
+  type ListDescriptor,
+  type ListPickSource,
+  type ListQuery,
+  type ListView,
+  NO_LIST_PREFERENCES,
+} from './list-types';
 
 interface Doc {
   id: string;
@@ -68,6 +76,9 @@ const descriptor: ListDescriptor<Doc> = {
   picks: [{ id: 'customer', label: 'd.customer' }],
 };
 
+/** A customer's id: a pick holds ids, and an address naming anything else is not followed. */
+const CARTHAGE = '018f2c1e-7b4a-7c3d-9e2f-5a6b7c8d9e0f';
+
 @Component({
   imports: [DataList],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,7 +106,7 @@ class PagedHost {
   readonly asked: string[][] = [];
   readonly sources: Record<string, ListPickSource> = {
     customer: {
-      search: async () => [{ id: 'k1', code: 'C-1', name: 'Carthage SARL' }],
+      search: async () => [{ id: CARTHAGE, code: 'C-1', name: 'Carthage SARL' }],
       byIds: async (ids) => {
         this.asked.push([...ids]);
         return ids.map((id) => ({ id, code: `C-${id}`, name: `Customer ${id}` }));
@@ -139,6 +150,7 @@ class StaticLoader implements TranslateLoader {
         filters_active: '{{count}} active',
         filters_clear_all: 'Clear all',
         filter_chips: 'Active filters',
+        chip_label: '{{label}}:',
         chip_remove: 'Remove {{label}}: {{value}}',
         chip_range: '{{from}} to {{to}}',
         chip_from: 'from {{from}}',
@@ -191,6 +203,7 @@ describe('DataList filters that combine', () => {
     queryParams: Record<string, string> = {},
     paged = true,
     listed: ListDescriptor<Doc> = descriptor,
+    savedViews: ListView[] = [],
   ): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -203,7 +216,10 @@ describe('DataList filters that combine', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+          useValue: {
+            queryParamMap: of(convertToParamMap(queryParams)),
+            snapshot: { queryParamMap: convertToParamMap(queryParams) },
+          },
         },
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -211,6 +227,7 @@ describe('DataList filters that combine', () => {
         { provide: Session, useValue: { me: () => ({ user: { id: 'u1' } }) } },
       ],
     });
+    TestBed.inject(SettingsFacade).set(listViewsSetting(listed.id), savedViews);
     fixture = TestBed.createComponent(PagedHost);
     fixture.componentInstance.descriptor = listed;
     if (!paged) fixture.componentInstance.total.set(null);
@@ -317,21 +334,26 @@ describe('DataList filters that combine', () => {
       'issueDate.from': '2026-01-15',
       'issueDate.to': '2026-02-30',
       'totalGross.max': '1e3',
-      customer: 'k1',
+      customer: `${CARTHAGE},nonsense`,
     });
 
     expect(last().filters).toEqual({
       status: 'overdue,paid',
       kind: 'credit',
       'issueDate.from': '2026-01-15',
-      customer: 'k1',
+      customer: CARTHAGE,
     });
     // The record the address names is asked for once, by id, to be called by its name on the chip.
-    expect(fixture.componentInstance.asked).toEqual([['k1']]);
-    expect(q('list-chip-customer:k1')?.textContent).toContain('C-k1 · Customer k1');
+    expect(fixture.componentInstance.asked).toEqual([[CARTHAGE]]);
+    expect(chipKeys().filter((key) => key.startsWith('customer'))).toEqual([
+      `customer:${CARTHAGE}`,
+    ]);
+    expect(q(`list-chip-customer:${CARTHAGE}`)?.textContent).toContain(
+      `C-${CARTHAGE} · Customer ${CARTHAGE}`,
+    );
     // Isolated from the label it follows, which may read the other way.
-    expect(q('list-chip-customer:k1')?.querySelector('bdi')?.textContent).toContain(
-      'C-k1 · Customer k1',
+    expect(q(`list-chip-customer:${CARTHAGE}`)?.querySelector('bdi')?.textContent).toContain(
+      `C-${CARTHAGE} · Customer ${CARTHAGE}`,
     );
   });
 
@@ -392,6 +414,74 @@ describe('DataList filters that combine', () => {
     );
     await type('docs-table-filter-panel-issueDate-to', '2026-03-31');
     expect(q('docs-table-filter-panel-issueDate-inverted')).toBeNull();
+  });
+
+  it('says it on the chip while the panel is closed, as on opening an address that holds such a pair', async () => {
+    await mount({ 'issueDate.from': '2026-12-20', 'issueDate.to': '2026-12-01' });
+
+    expect(q('list-chip-issueDate:range')?.textContent).toContain('list.range.inverted');
+
+    // Open, the panel says it under the fields to correct; once is enough.
+    q('list-filters')!.click();
+    await settle();
+    expect(q('docs-table-filter-panel-issueDate-inverted')).not.toBeNull();
+    expect(q('list-chip-issueDate:range')?.textContent).not.toContain('list.range.inverted');
+  });
+
+  it('says nothing of the kind on the chip of an interval in order', async () => {
+    await mount({ 'issueDate.from': '2026-12-01', 'issueDate.to': '2026-12-20' });
+
+    expect(q('list-chip-issueDate:range')?.textContent).not.toContain('list.range.inverted');
+  });
+
+  it('punctuates a chip as the language does', async () => {
+    await mount({ status: 'paid' });
+
+    expect(
+      q('list-chip-status:paid')?.querySelector('span')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('Status: Paid');
+  });
+
+  it('shows the value an interval end is given from outside, in place of what was left half typed', async () => {
+    await mount({}, true, descriptor, [
+      {
+        id: 'v1',
+        name: 'From 100',
+        query: '',
+        filters: { 'totalGross.min': '100' },
+        layout: NO_LIST_PREFERENCES,
+      },
+    ]);
+    const min = (): string =>
+      (q('docs-table-filter-panel-totalGross-min') as HTMLInputElement).value;
+    q('list-filters')!.click();
+    q('list-views')!.click();
+    await settle();
+    await type('docs-table-filter-panel-totalGross-min', '12a');
+    await type('docs-table-filter-panel-totalGross-max', '4000');
+    // Another field moving is not this one answered.
+    expect(min()).toBe('12a');
+
+    q('list-view-apply-v1')!.click();
+    await settle();
+    expect(last().filters).toEqual({ 'totalGross.min': '100' });
+    expect(min()).toBe('100');
+
+    await type('docs-table-filter-panel-totalGross-min', '12a');
+    expect(last().filters).toEqual({});
+    expect(min()).toBe('12a');
+  });
+
+  it('empties an interval end left half typed once every filter is cleared', async () => {
+    await mount({ status: 'paid' });
+    q('list-filters')!.click();
+    await settle();
+    await type('docs-table-filter-panel-totalGross-min', '12a');
+
+    q('list-chips-clear')!.click();
+    await settle();
+
+    expect((q('docs-table-filter-panel-totalGross-min') as HTMLInputElement).value).toBe('');
   });
 
   it("puts a day's calendar button at the end of its field, beside what is typed", async () => {

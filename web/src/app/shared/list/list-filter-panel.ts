@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -124,14 +131,22 @@ export class ListFilterPanel {
   readonly picks = input<readonly ListPickFilter[]>([]);
   readonly sources = input<Readonly<Record<string, ListPickSource>>>({});
   readonly chosen = input.required<ListFilterValues>();
+  /** Counts the times the list set its filters from elsewhere (a view, an address, « Effacer tout »), not from here. */
+  readonly round = input(0);
   readonly testId = input('list-filter-panel');
   /** Keys to set, or null to clear, in the list's query. */
   readonly patch = output<Readonly<Record<string, string | null>>>();
   /** A record just picked, so the list can name it on its chip without asking again. */
   readonly named = output<PickOption>();
 
-  /** What is typed in an interval end that is not a day or an amount yet, which the list does not filter by. */
-  private readonly drafts = signal<Readonly<Record<string, string>>>({});
+  /**
+   * What is typed in an interval end that is not a day or an amount yet, which the list does not filter by; let go once
+   * the filters are set from elsewhere, or the field would hide the value the list then filters by.
+   */
+  private readonly drafts = linkedSignal<number, Readonly<Record<string, string>>>({
+    source: this.round,
+    computation: () => ({}),
+  });
 
   /** Each picker starts again from an empty box once it has taken a record: its round is what tells it so. */
   protected readonly rounds = signal<Readonly<Record<string, number>>>({});

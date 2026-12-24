@@ -1,6 +1,6 @@
 {
   "health": {
-    "api": "API",
+    "api": "API: {{state}}",
     "ok": "operational",
     "degraded": "degraded",
     "unreachable": "unreachable",
@@ -791,6 +791,7 @@
     "filters_clear_all": "Clear all",
     "nothing_yet": "Nothing here yet.",
     "filter_chips": "Active filters",
+    "chip_label": "{{label}}:",
     "chip_remove": "Remove the filter {{label}}: {{value}}",
     "chip_range": "{{from}} to {{to}}",
     "chip_from": "from {{from}}",

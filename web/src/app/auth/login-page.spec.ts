@@ -24,7 +24,7 @@ class StaticLoader implements TranslateLoader {
     return of({
       app: { name: 'twes-in' },
       feedback: { unknown_refusal: 'Refusé (code : {{code}}).' },
-      health: { api: 'API', ok: 'opérationnelle', checking: 'vérification…' },
+      health: { api: 'API : {{state}}', ok: 'opérationnelle', checking: 'vérification…' },
       auth: {
         login: {
           title: 'Connexion',
@@ -213,7 +213,7 @@ describe('LoginPage', () => {
     expect(query('login-continue')).not.toBeNull();
     // The password comes once the address is given, for every address, so the page never says which are known.
     expect(query('password')).toBeNull();
-    expect(query('api-status')?.textContent).toContain('opérationnelle');
+    expect(query('api-status')?.textContent?.trim()).toBe('API : opérationnelle');
   });
 
   it('says why the person is back on it when their session ended while a page was open', async () => {

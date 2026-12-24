@@ -158,6 +158,7 @@ const products: StockProductOption[] = [
 ];
 
 const levelsSignal = signal<readonly StockLevelRow[]>([shortage]);
+const levelsTotal = signal(1);
 const locationsSignal = signal<readonly StockLocationRow[]>([site, rack]);
 
 describe('StockPage', () => {
@@ -172,7 +173,7 @@ describe('StockPage', () => {
     readFailed: computed(() => error() !== null),
     readRefusedFilter: signal(false).asReadonly(),
     refusals: refusals.asReadonly(),
-    total: signal(1).asReadonly(),
+    total: levelsTotal.asReadonly(),
     loadStockContext: vi.fn(),
     loadStock: vi.fn(),
     exportLevelsUrl: vi.fn(
@@ -473,6 +474,7 @@ describe('StockPage', () => {
   // A new company's stock is empty: it offers the first receipt where it says there is nothing (S5.17).
   it('offers to receive the first goods from a stock that holds nothing yet', async () => {
     levelsSignal.set([]);
+    levelsTotal.set(0);
     try {
       await settle();
       q('list-empty-action')!.click();
@@ -480,6 +482,7 @@ describe('StockPage', () => {
       expect(q('stock-movement-save')).not.toBeNull();
     } finally {
       levelsSignal.set([shortage]);
+      levelsTotal.set(1);
     }
   });
 

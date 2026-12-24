@@ -84,7 +84,8 @@ export function invertedRange(
 
 /**
  * The interval ends a list asks the API for: each a day or an amount the API takes, and an inverted pair left out
- * whole, so the API never refuses the whole list for it; the filter panel says why it is not applied.
+ * whole, so the API never refuses the whole list for it; the filter panel, or its chip while the panel is closed, says why it is
+ * not applied.
  */
 export function rangeParams(
   filters: ListFilterValues,
@@ -167,6 +168,8 @@ export interface FilterChip {
   readonly rangeKind?: RangeKind;
   readonly from?: string;
   readonly to?: string | null;
+  /** An interval whose end comes before its start, which the list leaves out: said on the chip, since it claims it. */
+  readonly inverted?: boolean;
   /** The keys to patch to take it out. */
   readonly remove: Readonly<Record<string, string | null>>;
 }
@@ -209,6 +212,7 @@ export function activeFilterChips<Row>(
       rangeKind: range.kind,
       from: from ?? '',
       to: to ?? null,
+      inverted: invertedRange(chosen, range),
       remove: { [rangeKey(range.id, low)]: null, [rangeKey(range.id, high)]: null },
     });
   }

@@ -13,7 +13,7 @@ import {
   toggleValue,
   validRangeValue,
 } from './list-filters';
-import type { ListDescriptor } from './list-types';
+import type { ListDescriptor, ListFilterValues } from './list-types';
 
 const descriptor: ListDescriptor<{ id: string }> = {
   id: 'docs',
@@ -167,6 +167,20 @@ describe('the chips of what is filtered', () => {
     });
     const open = activeFilterChips(descriptor, { 'totalGross.min': '100' }, names);
     expect(open[0]).toMatchObject({ kind: 'range', from: '100', to: null });
+  });
+
+  it('say an interval the list leaves out, its end before its start, and stay to be taken out', () => {
+    const chip = (filters: ListFilterValues) => activeFilterChips(descriptor, filters, names)[0];
+
+    expect(chip({ 'issueDate.from': '2026-12-20', 'issueDate.to': '2026-12-01' })).toMatchObject({
+      inverted: true,
+      remove: { 'issueDate.from': null, 'issueDate.to': null },
+    });
+    expect(chip({ 'totalGross.min': '100', 'totalGross.max': '20' }).inverted).toBe(true);
+    expect(chip({ 'issueDate.from': '2026-12-01', 'issueDate.to': '2026-12-20' }).inverted).toBe(
+      false,
+    );
+    expect(chip({ 'issueDate.from': '2026-12-20' }).inverted).toBe(false);
   });
 
   it('are one per picked record, named when the name is known and by the id until it is', () => {

@@ -248,6 +248,6 @@
     [attr.data-status]="apiStatus()"
     data-testid="api-status"
   >
-    {{ 'health.api' | translate }} : {{ 'health.' + apiStatus() | translate }}
+    {{ 'health.api' | translate: { state: ('health.' + apiStatus() | translate) } }}
   </p>
 </app-signed-out-layout>

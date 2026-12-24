@@ -1,6 +1,6 @@
 {
   "health": {
-    "api": "API",
+    "api": "API: {{state}}",
     "ok": "تعمل",
     "degraded": "متدهورة",
     "unreachable": "يتعذّر الوصول إليها",
@@ -791,6 +791,7 @@
     "filters_clear_all": "مسح الكل",
     "nothing_yet": "لا شيء هنا بعد.",
     "filter_chips": "عوامل التصفية النشطة",
+    "chip_label": "{{label}}:",
     "chip_remove": "سحب عامل التصفية {{label}}: {{value}}",
     "chip_range": "من {{from}} إلى {{to}}",
     "chip_from": "ابتداءً من {{from}}",

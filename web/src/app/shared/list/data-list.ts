@@ -33,6 +33,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
@@ -44,7 +45,14 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorIntl, MatPaginatorModule, type PageEvent } from '@angular/material/paginator';
 import { MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { ActivatedRoute, type Params, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  type ParamMap,
+  type Params,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { WordsPipe } from '../i18n/words/words';
 import { FormatFacade } from '../i18n/format-facade';
@@ -104,6 +112,7 @@ import { TranslatedPaginatorIntl } from './translated-paginator-intl';
 import {
   activeFilterChips,
   filterValues,
+  idValues,
   joinValues,
   patchFilters,
   rangeKey,
@@ -227,7 +236,7 @@ const viewState = (query: string, filters: ListFilterValues, layout: ListPrefere
  * they come, and the list says through `queryChange` which words, filter options, sort and page it wants. That state
  * also lives in the address (`q`, one parameter per filter, `sort` as `name` or `-name`, `page` from 1, `size`), so a
  * reload, a bookmark or a shared link opens the same page; each change replaces the address rather than adding to
- * the history.
+ * the history, and an address changed under the open list is followed.
  */
 @Component({
   selector: 'app-data-list',
@@ -424,6 +433,8 @@ export class DataList<Row> implements OnInit {
   private lastQuery: string | null = null;
   protected readonly byApi = computed(() => this.total() !== null);
   protected readonly chosenFilters = signal<ListFilterValues>({});
+  /** Moves on each time the filters are set other than by typing in the panel, which then lets go of a half-typed end. */
+  protected readonly filtersRound = signal(0);
   /**
    * Whether the list holds a search or a filter to clear. A refused filter it does not hold (one the page's address adds
    * on its own, such as a lot) is said without the offer, which would ask the same question again.
@@ -464,7 +475,12 @@ export class DataList<Row> implements OnInit {
   protected readonly cappedAt = computed(() =>
     Number(this.chosenPageSize()) > this.pageCap() ? this.pageCap() : null,
   );
-  protected readonly pageSize = linkedSignal(() => this.openingPageSize());
+  /**
+   * A size the address named: it wins over the one the person chose for every list until they pick another here, that
+   * choice being read, on a cold start, after the list opened.
+   */
+  private readonly addressSize = signal<number | null>(null);
+  protected readonly pageSize = linkedSignal(() => this.addressSize() ?? this.openingPageSize());
   protected readonly chooserOpen = signal(false);
   private readonly liveWidth = signal<{ id: string; width: number } | null>(null);
   private readonly tableBox = viewChild<ElementRef<HTMLElement>>('tableBox');
@@ -778,6 +794,11 @@ export class DataList<Row> implements OnInit {
   protected readonly sort = computed<ListSort | null>(
     () => this.addressSort() ?? this.preferences().sort ?? this.descriptor().defaultSort ?? null,
   );
+  /** The layout as the screen draws it: the person's, sorted as the address says while it does. */
+  private readonly shownLayout = computed<ListPreferences>(() => {
+    const sort = this.addressSort();
+    return sort === null ? this.preferences() : { ...this.preferences(), sort };
+  });
   protected readonly filterable = computed(() =>
     this.descriptor().columns.some((column) => column.filterable),
   );
@@ -829,10 +850,15 @@ export class DataList<Row> implements OnInit {
   protected readonly activeCount = computed(() => this.chips().length);
   /** The saved view that matches what the screen shows now, if any. */
   protected readonly currentViewId = computed(() => {
-    const now = viewState(this.query(), this.chosenFilters(), this.preferences());
+    // A layout naming no sort is sorted as the list declares, so it is the same view as one naming that sort.
+    const sorted = (layout: ListPreferences): ListPreferences => ({
+      ...layout,
+      sort: layout.sort ?? this.descriptor().defaultSort ?? null,
+    });
+    const now = viewState(this.query(), this.chosenFilters(), sorted(this.shownLayout()));
     return (
-      this.views().find((view) => viewState(view.query, view.filters, view.layout) === now)?.id ??
-      null
+      this.views().find((view) => viewState(view.query, view.filters, sorted(view.layout)) === now)
+        ?.id ?? null
     );
   });
   protected readonly cellTemplates = computed(
@@ -854,6 +880,10 @@ export class DataList<Row> implements OnInit {
     const total = this.page().total;
     return total > 0 && (sizes.length > 1 || total > (sizes[0] ?? Infinity));
   });
+  /** A page the API answered with no row while it counts some: one past the last, left for the last one. */
+  private readonly pastTheRows = computed(
+    () => this.rows().length === 0 && (this.total() ?? 0) > 0,
+  );
   /** Nothing to show because there is nothing at all, not because of what a person asked for. */
   protected readonly nothingAtAll = computed(
     () =>
@@ -864,6 +894,7 @@ export class DataList<Row> implements OnInit {
   protected readonly blank = computed<'loading' | 'failed' | 'empty' | 'no-match'>(() => {
     if (this.loading()) return 'loading';
     if (this.failed()) return 'failed';
+    if (this.pastTheRows()) return 'loading';
     return this.nothingAtAll() ? 'empty' : 'no-match';
   });
   protected readonly actionsColumn = ACTIONS_COLUMN;
@@ -993,6 +1024,13 @@ export class DataList<Row> implements OnInit {
         box.removeEventListener('scroll', measure);
       });
     });
+    // A page whose last row was deleted, here or elsewhere, and one an address names past the end: the last page is
+    // asked for in its place, as `paginate` lands on it where the browser pages the rows.
+    effect(() => {
+      if (this.loading() || this.failed() || !this.pastTheRows()) return;
+      const last = Math.ceil((this.total() ?? 0) / this.pageSize()) - 1;
+      if (this.pageIndex() > last) untracked(() => this.pageIndex.set(last));
+    });
     effect(() => {
       if (!this.byApi()) return;
       const query = this.wanted();
@@ -1014,14 +1052,45 @@ export class DataList<Row> implements OnInit {
     });
   }
 
-  /** A list the API pages opens on what the address names; anything it does not recognise is left out. */
+  /** What the address last said of this list, and what the list wrote into it that has not landed yet. */
+  private addressSeen = '';
+  private addressWritten: string | null = null;
+
+  /**
+   * A list the API pages opens on what the address names, and follows it while it stays open: a link to this same list
+   * (a scan's « Rechercher », its own menu entry) or « Précédent » changes the address without opening the page again.
+   */
   ngOnInit(): void {
-    const params = this.route?.snapshot.queryParamMap;
-    if (!this.byApi() || !params) return;
+    const route = this.route;
+    if (!this.byApi() || !route) return;
+    this.addressSeen = this.saidOfList(route.snapshot.queryParamMap);
+    this.readAddress(route.snapshot.queryParamMap);
+    route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const said = this.saidOfList(params);
+      // Changed for the page alone (a record opened over the list): what is typed and chosen here stays.
+      if (said === this.addressSeen) return;
+      this.addressSeen = said;
+      const own = said === this.addressWritten;
+      this.addressWritten = null;
+      if (!own) this.readAddress(params);
+    });
+  }
+
+  /** The part of an address this list reads, to tell a change of it from a change of anything else. */
+  private saidOfList(params: ParamMap): string {
+    const keys = ['q', 'sort', 'page', 'size', ...this.filterKeys(this.descriptor())];
+    return JSON.stringify(
+      keys
+        .filter((key) => params.has(key))
+        .sort()
+        .map((key) => [key, params.get(key)]),
+    );
+  }
+
+  /** Takes up the state an address names, and nothing of the former one; what it does not recognise is left out. */
+  private readAddress(params: ParamMap): void {
     const descriptor = this.descriptor();
-    const words = params.get('q') ?? '';
-    this.query.set(words);
-    this.searched.set(words);
+    this.search(params.get('q') ?? '', false);
     const chosen: ListFilterValues = {};
     for (const filter of descriptor.filters ?? []) {
       // A facet offering nothing yet is one whose options are the company's own (its groups, its establishments), read
@@ -1044,19 +1113,21 @@ export class DataList<Row> implements OnInit {
       }
     }
     for (const pick of descriptor.picks ?? []) {
-      const ids = filterValues(params.get(pick.id) ?? undefined);
+      const ids = idValues(params.get(pick.id) ?? undefined);
       if (ids.length > 0) chosen[pick.id] = joinValues(ids);
     }
-    this.chosenFilters.set(chosen);
+    this.setFilters(chosen);
     const sort = params.get('sort');
     const column = sort?.replace(/^-/, '');
-    if (sort && descriptor.columns.some((known) => known.id === column && known.sortable)) {
-      this.addressSort.set({ column: column!, direction: sort.startsWith('-') ? 'desc' : 'asc' });
-    }
+    this.addressSort.set(
+      sort && descriptor.columns.some((known) => known.id === column && known.sortable)
+        ? { column: column!, direction: sort.startsWith('-') ? 'desc' : 'asc' }
+        : null,
+    );
     const size = Number(params.get('size'));
-    if (this.pageSizes().includes(size)) this.pageSize.set(size);
+    this.addressSize.set(this.pageSizes().includes(size) ? size : null);
     const page = Number(params.get('page'));
-    if (Number.isSafeInteger(page) && page > 1) this.pageIndex.set(page - 1);
+    this.pageIndex.set(Number.isSafeInteger(page) && page > 1 ? page - 1 : 0);
   }
 
   /** The page a person's choices ask for. */
@@ -1118,6 +1189,11 @@ export class DataList<Row> implements OnInit {
     };
     const current = this.route.snapshot.queryParamMap;
     if (Object.entries(queryParams).every(([key, value]) => current.get(key) === value)) return;
+    this.addressWritten = this.saidOfList(
+      convertToParamMap(
+        Object.fromEntries(Object.entries(queryParams).filter(([, value]) => value !== null)),
+      ),
+    );
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams,
@@ -1302,7 +1378,7 @@ export class DataList<Row> implements OnInit {
     let shown = shownWith(this.query(), this.chosenFilters());
     if (!shown.includes(target)) {
       this.search('', false);
-      this.chosenFilters.set({});
+      this.setFilters({});
       shown = shownWith('', {});
     }
     this.pageIndex.set(Math.floor(shown.indexOf(target) / this.pageSize()));
@@ -1457,6 +1533,12 @@ export class DataList<Row> implements OnInit {
     this.patch({ [filterId]: joinValues(values) });
   }
 
+  /** Sets every filter at once: a view, an address, or none of them. */
+  private setFilters(filters: ListFilterValues): void {
+    this.chosenFilters.set(filters);
+    this.filtersRound.update((round) => round + 1);
+  }
+
   /** Sets or takes off the named keys of the query, from the panel or a chip, and goes back to the first page. */
   protected patch(change: Readonly<Record<string, string | null>>): void {
     this.chosenFilters.update((chosen) => patchFilters(chosen, change));
@@ -1495,6 +1577,8 @@ export class DataList<Row> implements OnInit {
 
   protected removeChip(chip: FilterChip): void {
     this.patch(chip.remove);
+    // Its other end may hold a half-typed value, and the two are taken out together.
+    if (chip.kind === 'range') this.filtersRound.update((round) => round + 1);
   }
 
   /** The filter the API refused, named by its label, when the list declares one sent as what it named. */
@@ -1509,7 +1593,7 @@ export class DataList<Row> implements OnInit {
   }
 
   protected clearAllFilters(): void {
-    this.chosenFilters.set({});
+    this.setFilters({});
     this.pageIndex.set(0);
   }
 
@@ -1538,7 +1622,7 @@ export class DataList<Row> implements OnInit {
       name: this.viewName(),
       query: this.query(),
       filters: this.chosenFilters(),
-      layout: this.preferences(),
+      layout: this.shownLayout(),
     };
     this.settings.set(this.viewsSetting(), saveView(this.views(), draft, newViewId()));
     this.viewName.set('');
@@ -1546,7 +1630,8 @@ export class DataList<Row> implements OnInit {
 
   protected applyView(view: ListView): void {
     this.search(view.query, false);
-    this.chosenFilters.set({ ...view.filters });
+    this.setFilters({ ...view.filters });
+    this.addressSort.set(null);
     this.settings.set(this.setting(), view.layout);
   }
 
@@ -1581,6 +1666,7 @@ export class DataList<Row> implements OnInit {
   protected onPage(event: PageEvent): void {
     this.pageIndex.set(event.pageIndex);
     if (event.pageSize !== this.pageSize()) {
+      this.addressSize.set(null);
       const choice = String(event.pageSize);
       if ((PAGE_SIZE_CHOICES as readonly string[]).includes(choice)) {
         this.settings.set(PRESENTATION.pageSize, choice as PageSizeChoice);
@@ -1618,6 +1704,7 @@ export class DataList<Row> implements OnInit {
 
   protected resetColumns(): void {
     this.settings.reset(this.setting());
+    this.addressSort.set(null);
     this.pageIndex.set(0);
   }
 

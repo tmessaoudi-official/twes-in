@@ -149,7 +149,13 @@ async function mount(windowClass: WindowClass): Promise<ComponentFixture<CardsHo
         loader: provideTranslateLoader(() => new StaticLoader()),
       }),
       provideRouter([]),
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          queryParamMap: of(convertToParamMap({})),
+          snapshot: { queryParamMap: convertToParamMap({}) },
+        },
+      },
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       { provide: SettingsFacade, useClass: BrowserStorageSettings },
       { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },

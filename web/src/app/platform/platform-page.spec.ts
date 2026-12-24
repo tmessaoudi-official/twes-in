@@ -1422,6 +1422,7 @@ describe('PlatformPage', () => {
   // A new platform sees only an empty list: it offers the first company where it says there is none (S5.17).
   it('offers to create the first company from the empty list of companies', async () => {
     companies.set([]);
+    companiesTotal.set(0);
     const { fixture, query } = await render('/?tab=companies');
 
     query<HTMLButtonElement>('list-empty-action')!.click();
