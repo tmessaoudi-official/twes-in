@@ -45,6 +45,7 @@ use App\Module\Products\Application\Cost\PurchaseCost;
 use App\Module\Products\Application\CustomerPrice;
 use App\Module\Products\Application\GrossUnreachable;
 use App\Module\Products\Application\ManageProducts;
+use App\Module\Products\Application\PriceUnderCost;
 use App\Module\Products\Application\ProductBarcodeTaken;
 use App\Module\Products\Application\ProductImportSettings;
 use App\Module\Products\Application\ProductInput;
@@ -373,7 +374,11 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
                 return RowImported::Created;
             }
             $linking = null !== $vendor && null === $existing->vendorLinkOf($vendor);
-            $written = $this->manage->revise($company, $existing->getId(), $input, $actorUserId, costSource: CostChangeSource::Import);
+            $written = $this->manage->revise($company, $existing->getId(), $input, $actorUserId, costSource: CostChangeSource::Import, price: match (true) {
+                $context->restoring => PriceUnderCost::Kept,
+                $context->puttingBack => PriceUnderCost::PutBack,
+                default => PriceUnderCost::AsAsked,
+            });
             // A vendor linked with a code of another's shows in no cell: the undo takes the link back as a row of its own.
             $link = $linking && !$context->puttingBack ? $written->vendorLinkOf($vendor) : null;
             if (null !== $link) {

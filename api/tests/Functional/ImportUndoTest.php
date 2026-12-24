@@ -719,6 +719,54 @@ final class ImportUndoTest extends ApiTestCase
     }
 
     /**
+     * A cost put back is no cost moving under its price: the product reads as it did before the file, with no margin to
+     * review, whether the file named its price or not. Restored, the file's cost is one its price was not set against.
+     */
+    public function testACostPutBackLeavesNoMarginToReview(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $costs = 'UPDATE product SET cost_price = 1000, unit_price_net = 1250 WHERE id = ?';
+        $this->em()->getConnection()->executeStatement($costs, [$this->productId]);
+        $this->undo($this->imported('products', "reference,name,unit_price_net,cost_price\nP-OLD,Marteau,1250,1100\n", 'upsert'));
+        $this->assertImportStands();
+        self::assertSame(['1000.0000', '1250.0000', null], $this->productCells('cost_price', 'unit_price_net', 'price_review_cost'));
+
+        $run = $this->imported('products', "reference,name,unit_price_net,cost_price\nP-OLD,Marteau,,1100\nP-NEW,Clou,3,2\n", 'upsert');
+        self::assertSame(['1100.0000', '1000.0000'], $this->productCells('cost_price', 'price_review_cost'));
+        $this->undo($run);
+        $this->assertImportStands();
+        self::assertSame(['1000.0000', '1250.0000', null], $this->productCells('cost_price', 'unit_price_net', 'price_review_cost'));
+        $this->queueJob($this->path('record-removals/'.$this->stringAt($this->json(), 'removal').'/restore-job'));
+        $this->assertImportStands();
+        self::assertSame(['1100.0000', '1250.0000', '1000.0000'], $this->productCells('cost_price', 'unit_price_net', 'price_review_cost'));
+    }
+
+    /** Where prices follow their cost, an undo and its restore put back the price the file moved, and never move one typed since. */
+    public function testACostPutBackMovesNoPriceTypedSince(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->companyChooses($this->company, 'article.price_on_cost_change', 'follow');
+        $this->em()->getConnection()->executeStatement('UPDATE product SET cost_price = 1000, unit_price_net = 1250.1234 WHERE id = ?', [$this->productId]);
+        $file = "reference,name,unit_price_net,cost_price\nP-OLD,Marteau,,1100\nP-NEW,Clou,3,2\n";
+        $run = $this->imported('products', $file, 'upsert');
+        self::assertSame(['1100.0000', '1375.1360'], $this->productCells('cost_price', 'unit_price_net'));
+        $this->undo($run);
+        $this->assertImportStands();
+        self::assertSame(['1000.0000', '1250.1234', null], $this->productCells('cost_price', 'unit_price_net', 'price_review_cost'));
+
+        $run = $this->imported('products', $file, 'upsert');
+        $typed = 'UPDATE product SET unit_price_net = ?, price_followed_from = NULL, price_followed_cost = NULL WHERE id = ?';
+        $this->em()->getConnection()->executeStatement($typed, ['1400', $this->productId]);
+        $this->undo($run);
+        $this->assertImportStands();
+        self::assertSame(['1000.0000', '1400.0000'], $this->productCells('cost_price', 'unit_price_net'), 'a price typed since the file');
+        $removal = $this->stringAt($this->json(), 'removal');
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
+        $this->assertImportStands();
+        self::assertSame(['1100.0000', '1400.0000', '1000.0000'], $this->productCells('cost_price', 'unit_price_net', 'price_review_cost'), 'the restore offers its margin for review');
+    }
+
+    /**
      * A file writes one of the codes of each kind a product holds: taken back, that one goes, and every code the product
      * held before or was given since stays, with the vendors it is bought from.
      */

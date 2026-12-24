@@ -53,6 +53,8 @@ final class ImportContext
         public readonly array $records = [],
         /** Whether this is an import taken back, a record being put back as it was rather than a file read */
         public readonly bool $puttingBack = false,
+        /** Whether what is put back is what the import wrote, its undo being taken back in its turn */
+        public readonly bool $restoring = false,
     ) {
     }
 

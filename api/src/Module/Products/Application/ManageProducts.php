@@ -229,9 +229,9 @@ final readonly class ManageProducts implements DeclaresAuditActions
      * @throws RecordChanged
      * @throws ProductMergedAway
      */
-    public function revise(Company $company, Uuid $id, ProductInput $input, ?Uuid $actorUserId, ?int $version = null, CostChangeSource $costSource = CostChangeSource::Edited): Product
+    public function revise(Company $company, Uuid $id, ProductInput $input, ?Uuid $actorUserId, ?int $version = null, CostChangeSource $costSource = CostChangeSource::Edited, PriceUnderCost $price = PriceUnderCost::AsAsked): Product
     {
-        return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version, $costSource): Product {
+        return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version, $costSource, $price): Product {
             $product = $this->locked($company, $id);
             if (null !== $version) {
                 $this->versions->expect($product, $version);
@@ -276,9 +276,9 @@ final readonly class ManageProducts implements DeclaresAuditActions
             }
             // A cost read in from a file naming no price is a cost moving under a kept price, as a receipt's is; a price
             // named beside it is its author's choice, the one already in force included, and a cost typed here is seen
-            // beside its price.
-            if (CostChangeSource::Import === $costSource && \in_array('costPrice', $changed, true) && null === $input->priceReached) {
-                $changed = array_values(array_unique([...$changed, ...$this->priceMove->after($company, $product, $costBefore, $now)]));
+            // beside its price. A file taken back is no cost moving: the one it had is back under the price it was set against.
+            if (CostChangeSource::Import === $costSource && PriceUnderCost::PutBack !== $price && \in_array('costPrice', $changed, true) && null === $input->priceReached) {
+                $changed = array_values(array_unique([...$changed, ...$this->priceMove->after($company, $product, $costBefore, $now, PriceUnderCost::Kept === $price)]));
             }
             if ([] !== $changed) {
                 $this->products->save($product);

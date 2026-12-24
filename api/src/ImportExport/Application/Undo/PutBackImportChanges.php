@@ -95,7 +95,7 @@ final readonly class PutBackImportChanges
                     continue;
                 }
                 $notes = new RowNotes();
-                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId, $notes);
+                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId, $notes, $forward);
                 foreach ($refused as $column) {
                     $kept[] = ['label' => $label, 'column' => $column, 'reason' => self::REFUSED];
                 }
@@ -123,15 +123,16 @@ final readonly class PutBackImportChanges
      * @param array<string, string> $targets  the values to write, by column
      * @param array<string, string> $named    the cells saying which of several the values speak of, by column
      * @param RowNotes              $notes    what the values written say, kept once they are
+     * @param bool                  $forward  whether they are the file's own, written again
      *
      * @return list<string> the columns that did not end at the value wanted
      */
-    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes): array
+    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes, bool $forward): array
     {
         $refused = [];
         while ([] !== $targets) {
             try {
-                return [...$refused, ...$this->tried($company, $import, $id, $now, $identity, $targets, $named, $actorUserId, $notes)];
+                return [...$refused, ...$this->tried($company, $import, $id, $now, $identity, $targets, $named, $actorUserId, $notes, $forward)];
             } catch (RowRejected $rejected) {
                 $atFault = self::atFault($rejected, array_keys($targets), $import->writtenBeside());
                 $refused = [...$refused, ...$atFault];
@@ -170,12 +171,13 @@ final readonly class PutBackImportChanges
      * @param array<string, string> $targets  the values to write, by column
      * @param array<string, string> $named    the cells saying which of several the values speak of, by column
      * @param RowNotes              $notes    what the values written say, kept once they are
+     * @param bool                  $forward  whether they are the file's own, written again
      *
      * @return list<string> the columns that did not end at the value wanted
      *
      * @throws RowRejected when a value is refused, and nothing was written
      */
-    private function tried(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes): array
+    private function tried(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId, RowNotes $notes, bool $forward): array
     {
         $values = [];
         foreach ($identity as $column) {
@@ -192,7 +194,7 @@ final readonly class PutBackImportChanges
         $values = array_filter($values, static fn (string $value): bool => '' !== $value);
         $inPlaceOf = array_intersect_key($now, $targets);
         $columns = array_values(array_unique([...$identity, ...array_keys($targets), ...array_keys($values)]));
-        $context = new ImportContext(Uuid::v7(), columns: $columns, puttingBack: true);
+        $context = new ImportContext(Uuid::v7(), columns: $columns, puttingBack: true, restoring: $forward);
         $tried = new RowNotes();
         $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId, $tried): void {
             $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, $tried, $context);

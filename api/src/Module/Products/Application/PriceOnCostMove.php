@@ -40,11 +40,12 @@ final readonly class PriceOnCostMove
     }
 
     /**
-     * Applies the setting to a product whose cost was `$before`; the caller saves the product.
+     * Applies the setting to a product whose cost was `$before`; the caller saves the product. A price to keep is offered
+     * for review where the setting would move it.
      *
      * @return list<string> the fields the move changed
      */
-    public function after(Company $company, Product $product, ?string $before, \DateTimeImmutable $now): array
+    public function after(Company $company, Product $product, ?string $before, \DateTimeImmutable $now, bool $keepsPrice = false): array
     {
         $context = new SettingContext($company, productCategoryId: $product->getCategory()?->getId(), productId: $product->getId());
         $mode = ProductPriceSettings::modeOf($this->settings->value($context, ProductPriceSettings::ON_COST_CHANGE));
@@ -55,7 +56,7 @@ final readonly class PriceOnCostMove
         if (null === $product->priceReview()) {
             return ['costPrice'];
         }
-        if (PriceOnCostChange::Follow !== $mode) {
+        if (PriceOnCostChange::Follow !== $mode || $keepsPrice) {
             $this->effects->said(new Effect(self::MARGIN_MOVED, $product->getId()));
 
             return ['costPrice'];
