@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { PurchasesApi, PurchasesRefused } from './purchases-api';
 import type { PurchaseOrderInput, PurchaseOrderSearch } from './purchases-types';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 const draft: PurchaseOrderInput = {
   vendorId: 'v1',
@@ -329,8 +330,8 @@ describe('PurchasesApi', () => {
     [404, {}, 'not_found', null],
     [409, {}, 'conflict', null],
     [409, { type: '/problems/record-changed' }, 'record_changed', null],
-    [422, { detail: 'vendorId: This vendor is retired.' }, 'vendor_unavailable', 'vendorId'],
-    [422, { detail: 'lines[1].quantity: Too fine.' }, 'invalid', 'lines[1].quantity'],
+    [422, refusalBody('vendorId'), 'vendor_unavailable', 'vendorId'],
+    [422, refusalBody('lines[1].quantity'), 'invalid', 'lines[1].quantity'],
   ] as const)('reads a %s answer as its code and field', async (status, body, code, field) => {
     const pending = api.create('c1', draft);
     http

@@ -7,7 +7,7 @@ import { SILENT } from '../shared/feedback/activity-interceptor';
 import { isPeriodClosed } from '../shared/documents/period-closed';
 import { isRecordChanged } from '../shared/errors/record-changed';
 import { inject, Injectable, Injector } from '@angular/core';
-import type { FieldRefusal } from '../shared/form/field-refusals';
+import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { firstValueFrom } from 'rxjs';
 import { filenameOf } from '../shared/files/save-file';
@@ -664,20 +664,17 @@ function fieldCode(field: string | null): InvoicesError {
   return MENTION_DATA[field] ?? (field.startsWith('mention.') ? 'missing_mention' : 'invalid');
 }
 
-/**
- * The field a 422 names before its colon (`customerId: …`), the API's stable word for what it refused; its message is
- * English prose and is never matched.
- */
+/** The first field a 422 names, null when it refuses the request as a whole; its message is English prose, never matched. */
 export function refusedField(error: HttpErrorResponse): string | null {
-  const detail = (error.error as { detail?: unknown } | null)?.detail;
-  if (error.status !== 422 || typeof detail !== 'string') return null;
-  const colon = detail.indexOf(':');
-  return colon > 0 ? detail.slice(0, colon) : null;
+  if (error.status !== 422) return null;
+  return refusalsIn(error.error)[0]?.field || null;
 }
 
 function isExcessRefusal(error: HttpErrorResponse): boolean {
-  const detail = (error.error as { detail?: unknown } | null)?.detail;
-  return error.status === 422 && typeof detail === 'string' && detail.startsWith('excessTo:');
+  return (
+    error.status === 422 &&
+    refusalsIn(error.error).some((refusal) => refusal.reason === 'excess_to')
+  );
 }
 
 const companyPath = (companyId: string): string =>

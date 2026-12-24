@@ -20,8 +20,7 @@ import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal'
  * Why the API refused, as the screen translates it.
  *
  * `in_use`, `built_in` and `unknown_permission` all arrive as a 422 (`not_held` as a 403) and are told apart by the
- * violation's reason (`in_use`) or the stable token the API's `detail` begins with — never by its sentence, which is
- * reworded and one day translated.
+ * violation's reason — never by its sentence, which is reworded and one day translated.
  */
 export type RolesError =
   | 'network'
@@ -39,7 +38,6 @@ export type RolesError =
 export class RolesRefused extends Error {
   constructor(
     readonly code: RolesError | UnknownRefusal,
-    readonly detail = '',
     readonly held: RoleHolders | null = null,
   ) {
     super(codeText(code));
@@ -127,38 +125,36 @@ function refusalOf(error: unknown): RolesRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return refusedFor(error, new RolesRefused(failureOf(error)));
   }
-  const detail = typeof error.error?.detail === 'string' ? error.error.detail : '';
+  const reasons = refusalsIn(error.error).map((refusal) => refusal.reason);
   switch (error.status) {
     case 404:
-      return refusedFor(error, new RolesRefused('not_found', detail));
+      return refusedFor(error, new RolesRefused('not_found'));
     case 403:
-      if (detail.startsWith('step_up_required:'))
-        return refusedFor(error, new RolesRefused('step_up_required', detail));
+      if (reasons.includes('step_up_required'))
+        return refusedFor(error, new RolesRefused('step_up_required'));
       // Otherwise it is the one refusal that is not a bare permission miss: the editor tried to give what they do not hold.
       return refusedFor(
         error,
         new RolesRefused(
-          detail.startsWith('role_permission_not_held:') ? 'not_held' : unnamedRefusal(error),
-          detail,
+          reasons.includes('role_permission_not_held') ? 'not_held' : unnamedRefusal(error),
         ),
       );
     case 409:
       return refusedFor(
         error,
-        new RolesRefused(isRecordChanged(error.error) ? 'record_changed' : 'name_taken', detail),
+        new RolesRefused(isRecordChanged(error.error) ? 'record_changed' : 'name_taken'),
       );
     case 422:
-      // Three refusals share this status and the API leads each with its own token (RoleResource's constants, the
-      // shape CompanyGuard already uses). Reading the token rather than the sentence is what keeps this working
-      // when the message is reworded or translated; a functional test pins each one. A role somebody holds is said by
-      // its violation's reason instead, whose parameters name the holders for the screen's own sentence.
+      // Three refusals share this status, each with its own reason (RoleResource's constants). Reading the reason
+      // rather than the sentence is what keeps this working when the message is reworded or translated; a functional
+      // test pins each one. A role somebody holds names the holders in its parameters, for the screen's own sentence.
       {
         const inUse = refusalsIn(error.error).find((refusal) => refusal.reason === 'role_in_use');
         if (inUse !== undefined) {
           const { role, holders, more } = inUse.params;
           return refusedFor(
             error,
-            new RolesRefused('in_use', detail, {
+            new RolesRefused('in_use', {
               role: String(role ?? ''),
               holders: String(holders ?? ''),
               more: more === 1,
@@ -166,18 +162,17 @@ function refusalOf(error: unknown): RolesRefused {
           );
         }
       }
-      if (detail.startsWith('role_built_in:')) {
-        return refusedFor(error, new RolesRefused('built_in', detail));
+      if (reasons.includes('role_built_in')) {
+        return refusedFor(error, new RolesRefused('built_in'));
       }
       return refusedFor(
         error,
         new RolesRefused(
-          detail.startsWith('role_unknown_permission:') ? 'unknown_permission' : 'invalid',
-          detail,
+          reasons.includes('role_unknown_permission') ? 'unknown_permission' : 'invalid',
         ),
       );
     default:
-      return refusedFor(error, new RolesRefused(unnamedRefusal(error), detail));
+      return refusedFor(error, new RolesRefused(unnamedRefusal(error)));
   }
 }
 

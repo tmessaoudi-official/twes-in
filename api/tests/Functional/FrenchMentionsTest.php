@@ -60,12 +60,12 @@ final class FrenchMentionsTest extends ApiTestCase
 
         $this->postJson($this->path($id).'/issue', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringStartsWith('document.exemption_reference: ', $this->stringAt($this->json(), 'detail'));
+        self::assertSame(['missing_mention', []], $this->refusalOf('document.exemption_reference'));
 
         $this->give(SettingLevel::Customer, 'document.exemption_reference', 'article 261-4-4° du CGI');
         $this->postJson($this->path($id).'/issue', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringStartsWith('document.late_payment_rate: ', $this->stringAt($this->json(), 'detail'));
+        self::assertSame(['missing_mention', []], $this->refusalOf('document.late_payment_rate'));
         self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM invoice WHERE number IS NOT NULL'), 'a refused document takes no number');
 
         $this->client->request('GET', $this->path($id).'/pdf');

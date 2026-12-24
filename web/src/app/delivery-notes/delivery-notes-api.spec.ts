@@ -9,6 +9,7 @@ import { InvoicesApi } from '../invoices/invoices-api';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import type { DeliveryNoteInput } from './delivery-notes-types';
 import { PAGE_FAULT } from '../shared/errors/unknown-refusal';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 const input: DeliveryNoteInput = {
   customerId: 'k1',
@@ -645,11 +646,8 @@ describe('DeliveryNotesApi', () => {
     const gone = api.create('c1', input);
     http
       .expectOne('/api/companies/c1/delivery-notes')
-      .flush(
-        { detail: 'customerId: The customer CLI-0007 is deactivated.' },
-        { status: 422, statusText: 'Unprocessable' },
-      );
-    await expect(gone).rejects.toEqual(new DeliveryNotesRefused('customer_unavailable'));
+      .flush(refusalBody('customerId'), { status: 422, statusText: 'Unprocessable' });
+    await expect(gone).rejects.toMatchObject({ code: 'customer_unavailable' });
 
     const absent = api.note('c1', 'n9');
     http

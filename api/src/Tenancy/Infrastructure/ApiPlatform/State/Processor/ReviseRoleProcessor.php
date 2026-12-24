@@ -24,9 +24,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\RoleResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /** @implements ProcessorInterface<RoleResource, RoleResource> */
 final readonly class ReviseRoleProcessor implements ProcessorInterface
@@ -54,11 +52,11 @@ final readonly class ReviseRoleProcessor implements ProcessorInterface
         } catch (RoleNameTaken $taken) {
             throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (RoleNotEditable $refused) {
-            throw new UnprocessableEntityHttpException(\sprintf('%s: %s', RoleResource::BUILT_IN, $refused->getMessage()), $refused); // plain-refusal: a token the roles page reads, not a field
+            throw DomainRule::refused(DomainRule::WHOLE_REQUEST, \sprintf('%s: %s', RoleResource::BUILT_IN, $refused->getMessage()), RoleResource::BUILT_IN, previous: $refused);
         } catch (PermissionNotHeld $refused) {
-            throw new AccessDeniedHttpException(\sprintf('%s: %s', RoleResource::PERMISSION_NOT_HELD, $refused->getMessage()), $refused);
+            throw DomainRule::denied(\sprintf('%s: %s', RoleResource::PERMISSION_NOT_HELD, $refused->getMessage()), RoleResource::PERMISSION_NOT_HELD, previous: $refused);
         } catch (UnknownPermission $refused) {
-            throw new UnprocessableEntityHttpException(\sprintf('%s: %s', RoleResource::UNKNOWN_PERMISSION, $refused->getMessage()), $refused); // plain-refusal: a token the roles page reads, not a field
+            throw DomainRule::refused(DomainRule::WHOLE_REQUEST, \sprintf('%s: %s', RoleResource::UNKNOWN_PERMISSION, $refused->getMessage()), RoleResource::UNKNOWN_PERMISSION, previous: $refused);
         }
     }
 }

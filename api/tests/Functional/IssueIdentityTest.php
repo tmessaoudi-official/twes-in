@@ -49,6 +49,7 @@ final class IssueIdentityTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $detail = $this->stringAt($this->json(), 'detail');
         self::assertStringStartsWith('seller_identity:', $detail);
+        self::assertSame(['missing_seller_identity', []], $this->refusalOf('seller_identity'));
         foreach (['legalName', 'addressLine1', 'city', 'identifiers.matricule_fiscal'] as $field) {
             self::assertStringContainsString($field, $detail);
         }
@@ -70,6 +71,7 @@ final class IssueIdentityTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $detail = $this->stringAt($this->json(), 'detail');
         self::assertStringStartsWith('customer_identity:', $detail);
+        self::assertSame(['missing_customer_identity', []], $this->refusalOf('customer_identity'));
         self::assertStringContainsString('billingAddressLine1', $detail);
         self::assertStringContainsString('billingCity', $detail);
     }

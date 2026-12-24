@@ -4,15 +4,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { isPeriodClosed } from './period-closed';
 
 describe('isPeriodClosed', () => {
-  const refusal = (status: number, detail: unknown) =>
-    new HttpErrorResponse({ status, error: { detail } });
+  const refusal = (status: number, reason: string, detail = 'x') =>
+    new HttpErrorResponse({
+      status,
+      error: { detail, violations: [{ propertyPath: 'closedPeriod', payload: { reason } }] },
+    });
 
-  it('reads the closed books from the refusal, whatever the document', () => {
-    expect(
-      isPeriodClosed(refusal(422, 'closedPeriod: the books are closed through 2026-09-30')),
-    ).toBe(true);
-    expect(isPeriodClosed(refusal(422, 'date: Money is received today at the latest'))).toBe(false);
-    expect(isPeriodClosed(refusal(409, 'closedPeriod: no'))).toBe(false);
+  it('reads the closed books from the refusal’s reason, whatever the document or the sentence', () => {
+    expect(isPeriodClosed(refusal(422, 'period_closed'))).toBe(true);
+    expect(isPeriodClosed(refusal(422, 'after_today', 'closedPeriod: the books are closed'))).toBe(
+      false,
+    );
+    expect(isPeriodClosed(refusal(409, 'period_closed'))).toBe(false);
+    expect(isPeriodClosed(new HttpErrorResponse({ status: 422, error: null }))).toBe(false);
     expect(isPeriodClosed(new Error('closedPeriod:'))).toBe(false);
   });
 });

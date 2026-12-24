@@ -278,6 +278,8 @@ final class RefusalReasonsTest extends KernelTestCase
         // A document refused its number is said wherever it was issued from, by the one interceptor saying numbering.
         'no_numbering_series' => 'web/src/app/shared/errors/numbering-refused-interceptor.ts',
         'series_number_taken' => 'web/src/app/shared/errors/numbering-refused-interceptor.ts',
+        // What an invoice lacks to be issued, said by the invoice's page with the way to the form that completes it.
+        'missing_mention' => 'web/src/app/invoices/invoices-api.ts',
     ];
 
     /**
@@ -299,7 +301,7 @@ final class RefusalReasonsTest extends KernelTestCase
                 continue;
             }
             $source = (string) file_get_contents($file->getPathname());
-            preg_match_all('/DomainRule::(?:refused|conflict)\((.*?)\);/s', $source, $calls);
+            preg_match_all('/DomainRule::(?:refused|conflict|denied)\((.*?)\);/s', $source, $calls);
             foreach ($calls[1] as $arguments) {
                 preg_match_all("/,\\s*'([a-z]+(?:_[a-z]+)+)'\\s*(?=[,)])/", $arguments, $reasons);
                 foreach ($reasons[1] as $reason) {

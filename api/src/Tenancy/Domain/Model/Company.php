@@ -518,7 +518,7 @@ class Company
     {
         $closed = $this->closedThrough?->format('Y-m-d');
         if (null !== $closed && $day->format('Y-m-d') <= $closed) {
-            throw new PeriodClosed(\sprintf('closedPeriod: the books are closed through %s, and no document is dated on or before it (%s).', $closed, $day->format('Y-m-d')));
+            throw new PeriodClosed(\sprintf('The books are closed through %s, and no document is dated on or before it (%s).', $closed, $day->format('Y-m-d')));
         }
     }
 }

@@ -7,6 +7,7 @@ import { CompanyApi, CompanyRefused, companyLogoUrl } from './company-api';
 import type { CompanyProfileChanges } from './company-types';
 import { saidAlready } from '../shared/errors/said-already';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 const changes: CompanyProfileChanges = {
   legalName: 'Demo SARL',
@@ -283,19 +284,18 @@ describe('CompanyApi, the members', () => {
     );
   });
 
-  // docs/SPEC.md § 7, the step-up list: the refusal names its token first, for the screen to ask for the proof.
-  it('tells a member change and new bank details that wait for the step-up proof, by its token', async () => {
-    const detail = 'step_up_required: confirm the password or a passkey again before this change.';
+  // docs/SPEC.md § 7, the step-up list: the refusal names its reason, for the screen to ask for the proof.
+  it('tells a member change and new bank details that wait for the step-up proof, by its reason', async () => {
     const removing = api.removeMember('c1', 'u2');
     http
       .expectOne({ method: 'DELETE', url: '/api/companies/c1/members/u2' })
-      .flush({ detail }, { status: 403, statusText: 'Forbidden' });
+      .flush(refusalBody('', 'step_up_required'), { status: 403, statusText: 'Forbidden' });
     await expect(removing).rejects.toEqual(new CompanyRefused('step_up_required'));
 
     const saving = api.reviseProfile('c1', {} as never, 1);
     http
       .expectOne({ method: 'PUT', url: '/api/companies/c1/profile' })
-      .flush({ detail }, { status: 403, statusText: 'Forbidden' });
+      .flush(refusalBody('', 'step_up_required'), { status: 403, statusText: 'Forbidden' });
     await expect(saving).rejects.toEqual(new CompanyRefused('step_up_required'));
   });
 });

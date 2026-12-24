@@ -208,6 +208,7 @@ final class SensitiveChangesStepUpTest extends ApiTestCase
     {
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertStringStartsWith('step_up_required:', $this->stringAt($this->json(), 'detail'));
+        self::assertSame(['step_up_required', []], $this->refusalOf(''), 'the reason the screens read');
     }
 
     /**

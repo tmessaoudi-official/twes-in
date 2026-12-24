@@ -8,6 +8,7 @@ import { QuotesApi, QuotesRefused } from './quotes-api';
 import type { QuoteInput } from './quotes-types';
 import { SILENT } from '../shared/feedback/activity-interceptor';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 const input: QuoteInput = {
   customerId: 'k1',
@@ -325,14 +326,14 @@ describe('QuotesApi', () => {
     const deposit = api.deposit('c1', 'q1', { percentage: '99' });
     http
       .expectOne('/api/companies/c1/quotes/q1/deposit-invoices')
-      .flush({ detail: 'depositPercentage: beyond' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(deposit).rejects.toEqual(new QuotesRefused('deposit_refused'));
+      .flush(refusalBody('depositPercentage'), { status: 422, statusText: 'Unprocessable' });
+    await expect(deposit).rejects.toMatchObject({ code: 'deposit_refused' });
 
     const invoiced = api.invoice('c1', 'q1');
     http
       .expectOne('/api/companies/c1/quotes/q1/invoice')
-      .flush({ detail: 'deposits: still a draft' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(invoiced).rejects.toEqual(new QuotesRefused('deposit_pending'));
+      .flush(refusalBody('deposits'), { status: 422, statusText: 'Unprocessable' });
+    await expect(invoiced).rejects.toMatchObject({ code: 'deposit_pending' });
   });
 
   it('reads what notes take and delivered of each line, and what is left of it', async () => {
@@ -409,11 +410,8 @@ describe('QuotesApi', () => {
     const part = api.deliver('c1', 'q1', { ql1: '2.5' });
     const some = http.expectOne('/api/companies/c1/quotes/q1/delivery-notes');
     expect(some.request.body).toEqual({ quantities: { ql1: '2.5' } });
-    some.flush(
-      { detail: 'quantities: Only 1.000 of the line ql1 is left to deliver.' },
-      { status: 422, statusText: 'Unprocessable' },
-    );
-    await expect(part).rejects.toEqual(new QuotesRefused('delivery_refused'));
+    some.flush(refusalBody('quantities'), { status: 422, statusText: 'Unprocessable' });
+    await expect(part).rejects.toMatchObject({ code: 'delivery_refused' });
 
     const beyond = api.deliver('c1', 'q1', { ql1: '9' });
     http.expectOne('/api/companies/c1/quotes/q1/delivery-notes').flush(
@@ -439,8 +437,8 @@ describe('QuotesApi', () => {
       const kept = api.deliver('c1', 'q1', null);
       http
         .expectOne('/api/companies/c1/quotes/q1/delivery-notes')
-        .flush({ detail: `${field}: kept whole` }, { status: 422, statusText: 'Unprocessable' });
-      await expect(kept).rejects.toEqual(new QuotesRefused('delivery_whole'));
+        .flush(refusalBody(field), { status: 422, statusText: 'Unprocessable' });
+      await expect(kept).rejects.toMatchObject({ code: 'delivery_whole' });
     }
 
     const done = api.deliver('c1', 'q1', null);
@@ -554,8 +552,8 @@ describe('QuotesApi', () => {
     const file = api.attach('c1', 'q1', new File(['x'], 'x.exe'));
     http
       .expectOne('/api/companies/c1/quotes/q1/attachments')
-      .flush({ detail: 'file: refused' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(file).rejects.toEqual(new QuotesRefused('file_refused'));
+      .flush(refusalBody('file'), { status: 422, statusText: 'Unprocessable' });
+    await expect(file).rejects.toMatchObject({ code: 'file_refused' });
 
     const full = api.restoreAttachment('c1', 'q1', 'a1');
     const restore = http.expectOne('/api/companies/c1/quotes/q1/attachments/a1/restore');
@@ -579,8 +577,8 @@ describe('QuotesApi', () => {
     const put = http.expectOne('/api/companies/c1/quotes/q1');
     // The version the form stands on, which the API refuses once someone else saved a later one.
     expect(put.request.body).toEqual(expect.objectContaining({ version: 2 }));
-    put.flush({ detail: 'lines: none' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(revised).rejects.toEqual(new QuotesRefused('invalid'));
+    put.flush(refusalBody('lines'), { status: 422, statusText: 'Unprocessable' });
+    await expect(revised).rejects.toMatchObject({ code: 'invalid' });
 
     const changed = api.revise('c1', 'q1', input, 1);
     http
@@ -600,8 +598,8 @@ describe('QuotesApi', () => {
     const customer = api.create('c1', input);
     http
       .expectOne('/api/companies/c1/quotes')
-      .flush({ detail: 'customerId: inactive' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(customer).rejects.toEqual(new QuotesRefused('customer_unavailable'));
+      .flush(refusalBody('customerId'), { status: 422, statusText: 'Unprocessable' });
+    await expect(customer).rejects.toMatchObject({ code: 'customer_unavailable' });
   });
 
   it("asks a line's price where an invoice line asks it", async () => {

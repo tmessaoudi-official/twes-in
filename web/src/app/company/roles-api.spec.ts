@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RolesApi, RolesRefused } from './roles-api';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 describe('RolesApi refusals', () => {
   let api: RolesApi;
@@ -19,11 +20,15 @@ describe('RolesApi refusals', () => {
 
   afterEach(() => http.verify());
 
-  async function refusedBy(status: number, detail: string): Promise<RolesRefused> {
+  async function refusedBy(
+    status: number,
+    detail: string,
+    reason: string | null = null,
+  ): Promise<RolesRefused> {
     const created = api.create('c1', 'payer', ['invoice.issue']);
     http
       .expectOne({ method: 'POST', url: '/api/companies/c1/roles' })
-      .flush({ detail }, { status, statusText: 'refused' });
+      .flush({ ...refusalBody('', reason), detail }, { status, statusText: 'refused' });
     return (await created.then(
       () => {
         throw new Error('expected a refusal');
@@ -32,26 +37,24 @@ describe('RolesApi refusals', () => {
     )) as RolesRefused;
   }
 
-  it('tells a permission the editor does not hold, by its token, from any other refusal', async () => {
-    const refused = await refusedBy(
-      403,
-      'role_permission_not_held: "invoice.issue" cannot be given.',
-    );
+  it.each([
+    [403, 'role_permission_not_held', 'not_held'],
+    [403, 'step_up_required', 'step_up_required'],
+    [422, 'role_built_in', 'built_in'],
+    [422, 'role_unknown_permission', 'unknown_permission'],
+    [422, 'value_required', 'invalid'],
+  ])('tells a %s for %s by its reason, whatever its sentence', async (status, reason, code) => {
+    expect((await refusedBy(status, 'Said in any words.', reason)).code).toBe(code);
+  });
 
-    expect(refused.code).toBe('not_held');
+  it('never reads the sentence for a reason', async () => {
+    expect((await refusedBy(422, 'role_built_in: the owner role is not edited.')).code).toBe(
+      'invalid',
+    );
   });
 
   it('keeps any other 403 by its status, never as a value refused', async () => {
     expect((await refusedBy(403, 'Forbidden')).code).toEqual({ unknown: '403' });
-  });
-
-  it('tells a change that waits for the step-up proof, by its token', async () => {
-    const refused = await refusedBy(
-      403,
-      'step_up_required: confirm the password or a passkey again before this change.',
-    );
-
-    expect(refused.code).toBe('step_up_required');
   });
 
   it('deletes a role naming the version it was read at, and tells one revised since apart', async () => {
@@ -184,13 +187,13 @@ describe('RolesApi refusals', () => {
   });
 
   it.each([
-    ['role_unknown_permission: No such permission.', 'unknown_permission'],
-    ['permissions: This collection should contain 500 elements or less.', 'invalid'],
-  ])('says a right unknown only when the API says so: « %s »', async (detail, code) => {
+    ['', 'role_unknown_permission', 'unknown_permission'],
+    ['permissions', 'too_many_items', 'invalid'],
+  ])('says a right unknown only when the API says so: %s « %s »', async (field, reason, code) => {
     const revised = api.revise('c1', 'r1', 'payer', ['x'], 1);
     http
       .expectOne({ method: 'PUT', url: '/api/companies/c1/roles/r1' })
-      .flush({ detail }, { status: 422, statusText: 'Unprocessable' });
+      .flush(refusalBody(field, reason), { status: 422, statusText: 'Unprocessable' });
 
     await expect(revised).rejects.toMatchObject({ code });
   });

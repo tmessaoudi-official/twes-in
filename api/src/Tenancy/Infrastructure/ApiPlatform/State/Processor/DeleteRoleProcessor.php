@@ -23,7 +23,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\RoleResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /** @implements ProcessorInterface<RoleResource, null> */
 final readonly class DeleteRoleProcessor implements ProcessorInterface
@@ -46,7 +45,7 @@ final readonly class DeleteRoleProcessor implements ProcessorInterface
         } catch (RoleNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
         } catch (RoleNotEditable $refused) {
-            throw new UnprocessableEntityHttpException(self::refusal(RoleResource::BUILT_IN, $refused), $refused); // plain-refusal: a token the roles page reads, not a field
+            throw DomainRule::refused(DomainRule::WHOLE_REQUEST, \sprintf('%s: %s', RoleResource::BUILT_IN, $refused->getMessage()), RoleResource::BUILT_IN, previous: $refused);
         } catch (RoleInUse $refused) {
             // Who holds it is data no translation carries: the screen says its own sentence around these parameters,
             // read from the violation's reason, never from the English detail.
@@ -54,11 +53,5 @@ final readonly class DeleteRoleProcessor implements ProcessorInterface
         }
 
         return null;
-    }
-
-    /** A stable token first, then the sentence: the screen reads the token, a person reads the rest. */
-    private static function refusal(string $code, \Throwable $refused): string
-    {
-        return \sprintf('%s: %s', $code, $refused->getMessage());
     }
 }

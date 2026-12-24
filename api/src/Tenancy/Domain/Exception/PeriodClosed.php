@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Domain\Exception;
 
-/** A document dated on or before the last closed day of the books. Its message starts with « closedPeriod: », which the screens read. */
+/** A document dated on or before the last closed day of the books, whichever document it is: `PeriodClosedListener` answers it. */
 final class PeriodClosed extends \DomainException
 {
 }

@@ -1,6 +1,7 @@
 {
   "import": {
     "rejections": {
+      "period_closed": "Les comptes sont clos à cette date : choisissez un jour après la clôture.",
       "phone_outside_ranges": "Son pays ne donne pas de numéro comme celui-ci : vérifiez-le (exemple : {{example}}). Avec + devant, l’indicatif choisit le pays. S’il est juste, l’opérateur de la plateforme peut choisir de garder ces numéros et de les marquer « À vérifier ».",
       "establishment_code": "Ce code ne s’écrit pas ainsi : il prend la forme de {{example}}.",
       "code_kept": "Des documents numérotés portent ce code : il ne change plus.",

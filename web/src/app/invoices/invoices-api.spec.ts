@@ -7,6 +7,7 @@ import { InvoicesApi, InvoicesRefused } from './invoices-api';
 import type { InvoiceInput, InvoiceRow } from './invoices-types';
 import { SILENT } from '../shared/feedback/activity-interceptor';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 const input: InvoiceInput = {
   customerId: 'k1',
@@ -820,81 +821,57 @@ describe('InvoicesApi', () => {
     const refused = api.duplicate('c1', 'i1');
     http
       .expectOne('/api/companies/c1/invoices/i1/duplicate')
-      .flush(
-        { detail: 'customerId: The customer CLI-0007 is deactivated.' },
-        { status: 422, statusText: 'Unprocessable' },
-      );
-    await expect(refused).rejects.toEqual(new InvoicesRefused('customer_unavailable'));
+      .flush(refusalBody('customerId'), { status: 422, statusText: 'Unprocessable' });
+    await expect(refused).rejects.toMatchObject({ code: 'customer_unavailable' });
   });
 
-  it('names the setting a legal mention lacks, by the word the refusal leads with', async () => {
-    for (const [detail, code] of [
-      [
-        'document.late_payment_rate: The mention fiscal.mention.fr.late_payment cannot be printed without it.',
-        'missing_late_payment_rate',
-      ],
-      [
-        'document.exemption_reference: The mention fiscal.mention.fr.exempt cannot be printed without it.',
-        'missing_exemption_reference',
-      ],
-      [
-        'mention.siren: The mention fiscal.mention.xx.new cannot be printed without it.',
-        'missing_mention',
-      ],
+  it('names the setting a legal mention lacks, by the field the refusal names', async () => {
+    for (const [field, code] of [
+      ['document.late_payment_rate', 'missing_late_payment_rate'],
+      ['document.exemption_reference', 'missing_exemption_reference'],
+      ['mention.siren', 'missing_mention'],
     ] as const) {
       const refused = api.issue('c1', 'i1');
       http
         .expectOne('/api/companies/c1/invoices/i1/issue')
-        .flush({ detail }, { status: 422, statusText: 'Unprocessable' });
-      await expect(refused).rejects.toEqual(new InvoicesRefused(code));
+        .flush(refusalBody(field), { status: 422, statusText: 'Unprocessable' });
+      await expect(refused).rejects.toMatchObject({ code });
     }
   });
 
-  it('names the party an invoice cannot name as the law asks, by the word the refusal leads with', async () => {
-    for (const [detail, code] of [
-      [
-        'seller_identity: An invoice cannot name its seller without legalName, identifiers.matricule_fiscal.',
-        'missing_seller_identity',
-      ],
-      [
-        'customer_identity: An invoice cannot name its customer without billingAddressLine1.',
-        'missing_customer_identity',
-      ],
+  it('names the party an invoice cannot name as the law asks, by the field the refusal names', async () => {
+    for (const [field, code] of [
+      ['seller_identity', 'missing_seller_identity'],
+      ['customer_identity', 'missing_customer_identity'],
     ] as const) {
       const refused = api.issue('c1', 'i1');
       http
         .expectOne('/api/companies/c1/invoices/i1/issue')
-        .flush({ detail }, { status: 422, statusText: 'Unprocessable' });
-      await expect(refused).rejects.toEqual(new InvoicesRefused(code));
+        .flush(refusalBody(field), { status: 422, statusText: 'Unprocessable' });
+      await expect(refused).rejects.toMatchObject({ code });
     }
   });
 
-  it('tells a deposit refused for going beyond its quote, by the word the refusal leads with', async () => {
+  it('tells a deposit refused for going beyond its quote, by the field the refusal names', async () => {
     const refused = api.issue('c1', 'i1');
-    http.expectOne('/api/companies/c1/invoices/i1/issue').flush(
-      {
-        detail: 'deposit: The deposits of a quote never go beyond it: 462.000 net of tax is left.',
-      },
-      { status: 422, statusText: 'Unprocessable' },
-    );
-    await expect(refused).rejects.toEqual(new InvoicesRefused('deposit_beyond_quote'));
+    http
+      .expectOne('/api/companies/c1/invoices/i1/issue')
+      .flush(refusalBody('deposit'), { status: 422, statusText: 'Unprocessable' });
+    await expect(refused).rejects.toMatchObject({ code: 'deposit_beyond_quote' });
   });
 
   it('tells a credit note refused for the money already paid from any other refusal, and sends where it goes', async () => {
     const refused = api.issue('c1', 'i1');
     http
       .expectOne('/api/companies/c1/invoices/i1/issue')
-      .flush(
-        { detail: 'excessTo: 600.000 of this credit note was already paid.' },
-        { status: 422, statusText: 'Unprocessable' },
-      );
-    await expect(refused).rejects.toEqual(new InvoicesRefused('excess_to'));
+      .flush(refusalBody('excessTo', 'excess_to'), { status: 422, statusText: 'Unprocessable' });
+    await expect(refused).rejects.toMatchObject({ code: 'excess_to' });
 
     const elsewhere = api.issue('c1', 'i1');
     http
       .expectOne('/api/companies/c1/invoices/i1/issue')
-      .flush({ detail: 'amount: nope' }, { status: 422, statusText: 'Unprocessable' });
-    await expect(elsewhere).rejects.toEqual(new InvoicesRefused('invalid'));
+      .flush(refusalBody('excessTo', 'not_one_of'), { status: 422, statusText: 'Unprocessable' });
+    await expect(elsewhere).rejects.toMatchObject({ code: 'invalid' });
 
     const issued = api.issue('c1', 'i1', 'refund');
     const request = http.expectOne((req) => req.url === '/api/companies/c1/invoices/i1/issue');

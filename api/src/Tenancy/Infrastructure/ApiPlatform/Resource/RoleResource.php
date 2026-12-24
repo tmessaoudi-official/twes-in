@@ -22,7 +22,6 @@ use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use App\Tenancy\Application\Role\RoleView;
-use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\CreateRoleProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\DeleteRoleProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\ReviseRoleProcessor;
@@ -80,11 +79,10 @@ final class RoleResource
     public const string WRITE = 'role:write';
 
     /**
-     * Why a write was refused, as a stable token the refusal's `detail` begins with — the same shape
-     * `CompanyGuard::SUBSCRIPTION_*` already uses — or, for `IN_USE`, the reason of its violation on `role`, whose
-     * parameters name the holders for the screen's own sentence. Three of these answer one status (422), and the screen
-     * has three different things to say about them; matching on the English sentence instead would break the day it is
-     * reworded, and it says nothing at all once the API is translated.
+     * Why a write was refused, as the reason of its violation: of the request as a whole, or, for `IN_USE`, on `role`,
+     * whose parameters name the holders for the screen's own sentence. Three of these answer one status (422), and the
+     * screen has three different things to say about them; matching on the English sentence instead would break the day
+     * it is reworded, and it says nothing at all once the API is translated.
      */
     public const string BUILT_IN = 'role_built_in';
     public const string IN_USE = 'role_in_use';

@@ -126,18 +126,18 @@ final class ClosedPeriodTest extends ApiTestCase
 
         $this->postJson($this->invoicePath($invoice).'/payments', ['date' => $this->day(-5), 'amount' => '10', 'method' => 'cash']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'the closing day itself is closed');
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
 
         $this->sendJson('DELETE', $this->invoicePath($invoice).'/payments/'.$paymentId, null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'nor is one taken out of a closed period');
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
 
         $this->postJson($this->invoicePath($invoice).'/payments', ['date' => $this->day(-4), 'amount' => '90', 'method' => 'cash']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'the day after is open');
 
         $this->postJson($this->invoicePath($invoice).'/overpayments', ['amount' => '5', 'date' => $this->day(-6)]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'money received beyond the due, on a closed day');
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
     }
 
     public function testAnExpenseIsNeitherEnteredNorPaidOnAClosedDay(): void
@@ -146,14 +146,14 @@ final class ClosedPeriodTest extends ApiTestCase
         $late = $this->expense($this->day(-6));
         $this->postJson($this->expensePath($late).'/record', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a vendor invoice dated in the closed period is not entered');
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
 
         $current = $this->expense($this->day(-1));
         $this->postJson($this->expensePath($current).'/record', null);
         self::assertResponseIsSuccessful();
         $this->postJson($this->expensePath($current).'/pay', ['paymentMethod' => 'cash', 'paidOn' => $this->day(-6)]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'nor paid on a closed day');
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
         $this->postJson($this->expensePath($current).'/pay', ['paymentMethod' => 'cash', 'paidOn' => $this->day(0)]);
         self::assertResponseIsSuccessful();
     }
@@ -201,7 +201,7 @@ final class ClosedPeriodTest extends ApiTestCase
         $this->postJson($this->invoicePath($draft).'/issue', null);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringStartsWith('closedPeriod:', $this->detail());
+        self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
         $this->getJson($this->invoicePath($draft));
         self::assertSame([null, 'draft'], [$this->json()['number'] ?? null, $this->json()['status'] ?? null], 'it takes no number');
     }
@@ -210,14 +210,6 @@ final class ClosedPeriodTest extends ApiTestCase
     {
         $this->sendJson('PUT', $this->closingPath(), ['closedThrough' => $this->day($days)]);
         self::assertResponseIsSuccessful();
-    }
-
-    private function detail(): string
-    {
-        $detail = $this->json()['detail'] ?? null;
-        self::assertIsString($detail);
-
-        return $detail;
     }
 
     /** The company's day, so many days from today. */

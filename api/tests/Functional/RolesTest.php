@@ -598,7 +598,8 @@ final class RolesTest extends ApiTestCase
     {
         $detail = $body['detail'] ?? '';
         self::assertIsString($detail);
-        self::assertStringStartsWith($code.':', $detail, 'the refusal leads with the token the screen reads');
+        self::assertStringStartsWith($code.':', $detail, 'the refusal names itself to whoever reads it in English');
+        self::assertSame([['propertyPath' => '', 'reason' => $code, 'params' => null]], self::violationsOf($body), 'the screen reads its reason, of the request as a whole');
     }
 
     /**

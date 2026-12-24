@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { PlatformApi, PlatformRefused } from './platform-api';
 import { RECORD_CHANGED } from '../shared/errors/record-changed';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 describe('PlatformApi', () => {
   let api: PlatformApi;
@@ -763,10 +764,7 @@ describe('PlatformApi', () => {
     const creating = api.createCompany({ name: 'Acme', countryCode: 'TN' });
     http
       .expectOne('/api/companies')
-      .flush(
-        { detail: 'step_up_required: confirm who you are first.' },
-        { status: 403, statusText: 'Forbidden' },
-      );
+      .flush(refusalBody('', 'step_up_required'), { status: 403, statusText: 'Forbidden' });
     await expect(creating).rejects.toEqual(new PlatformRefused('step_up_required'));
   });
 });

@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CompanySecurityApi, CompanySecurityRefused } from './company-security-api';
+import { refusalBody } from '../shared/testing/refusal-body';
 
 describe('CompanySecurityApi', () => {
   let api: CompanySecurityApi;
@@ -51,10 +52,7 @@ describe('CompanySecurityApi', () => {
     const held = api.requireSecondFactor('c1', false);
     http
       .expectOne('/api/companies/c1/security')
-      .flush(
-        { detail: 'step_up_required: confirm the password or a passkey again before this change.' },
-        { status: 403, statusText: 'Forbidden' },
-      );
+      .flush(refusalBody('', 'step_up_required'), { status: 403, statusText: 'Forbidden' });
     await expect(held).rejects.toEqual(new CompanySecurityRefused('step_up_required'));
 
     const refused = api.requireSecondFactor('c1', false);

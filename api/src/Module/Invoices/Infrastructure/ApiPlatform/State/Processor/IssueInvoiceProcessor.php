@@ -35,7 +35,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\ShortSaleConsents;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Issues a draft. What the company's numbering cannot give (no series, a day before its last month, a number another
@@ -81,11 +80,11 @@ final readonly class IssueInvoiceProcessor implements ProcessorInterface
         } catch (LinesRefused $refused) {
             throw DomainRule::linesRefused($refused);
         } catch (MentionDatumMissing $missing) {
-            // The setting to give leads, as a refused field does: the screen names it from that word alone.
-            throw new UnprocessableEntityHttpException(\sprintf('%s: %s', $missing->datum, $missing->getMessage()), $missing); // plain-refusal: a setting to complete, not a field of the form
+            // On the setting to give, as a refused field is: the screen names it from that path alone.
+            throw DomainRule::refused($missing->datum, $missing->getMessage(), 'missing_mention', previous: $missing);
         } catch (PartyIdentityMissing $unnamed) {
-            // `seller_identity` or `customer_identity` leads: the screen says which form to complete from that word.
-            throw new UnprocessableEntityHttpException(\sprintf('%s_identity: %s', $unnamed->party, $unnamed->getMessage()), $unnamed); // plain-refusal: a party's identity to complete on its own form, not a field of this one
+            // On `seller_identity` or `customer_identity`: the screen says which form to complete from that path.
+            throw DomainRule::refused($unnamed->party.'_identity', $unnamed->getMessage(), \sprintf('missing_%s_identity', $unnamed->party), previous: $unnamed);
         }
 
         return $this->view->of($company, $invoice, $this->guard->may($company, ProductPermission::COST_READ));

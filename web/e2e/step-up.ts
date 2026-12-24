@@ -72,10 +72,13 @@ export interface Answer {
 /** Whether the API held a change back until who is signed in proves it again, in either of its two shapes. */
 function heldBack({ status, body }: Answer): boolean {
   if (status !== 403 || typeof body !== 'object' || body === null) return false;
-  const { error, detail } = body as { error?: unknown; detail?: unknown };
+  const { error, violations } = body as {
+    error?: unknown;
+    violations?: readonly { payload?: { reason?: unknown } | null }[];
+  };
   return (
     error === 'step_up_required' ||
-    (typeof detail === 'string' && detail.startsWith('step_up_required:'))
+    (violations ?? []).some(({ payload }) => payload?.reason === 'step_up_required')
   );
 }
 

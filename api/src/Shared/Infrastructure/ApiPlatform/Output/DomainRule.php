@@ -52,6 +52,20 @@ final class DomainRule extends Constraint
     }
 
     /**
+     * An act this person may not do now (a proof to give again, a permission they do not hold), answered 403 of the
+     * request as a whole and read exactly as a 422's: the screen takes its reason, never a word of its English detail.
+     *
+     * @param array<string, string|int> $params
+     */
+    public static function denied(string $message, string $reason, array $params = [], ?\Throwable $previous = null): ValidationException
+    {
+        $denied = self::refused(self::WHOLE_REQUEST, $message, $reason, $params, $previous);
+        $denied->setStatus(403);
+
+        return $denied;
+    }
+
+    /**
      * A sale refused for the stock it would take, as one violation per short line, on that line's quantity: what it
      * wants, what its places hold and where, so the screen lists them and offers to count or receive there.
      */
