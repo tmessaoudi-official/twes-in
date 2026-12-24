@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Application\CurrencyScales;
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\Repository\SubscriptionRepository;
@@ -161,7 +162,8 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
             // The instant, not its writing: terms read back from the database come in another time zone than those typed.
             'trialEndsAt' => $terms?->trialEndsAt?->getTimestamp(),
             'paidUntil' => $terms?->paidUntil?->getTimestamp(),
-            'price' => $terms?->price,
+            // The amount, not its writing: a price is read back with the decimals the database keeps.
+            'price' => null === $terms?->price ? null : Decimal::format(Decimal::of($terms->price), 3),
             'currency' => $terms?->currency,
             'graceDays' => $terms?->graceDays,
             'holdDays' => $terms?->holdDays,

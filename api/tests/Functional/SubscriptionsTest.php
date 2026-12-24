@@ -142,6 +142,26 @@ final class SubscriptionsTest extends ApiTestCase
         self::assertSame($expected, $told, 'each owner, once per change: terms set again unchanged tell nothing, and the clerk is not told');
     }
 
+    /** A price typed with fewer decimals than it is kept with is the same price: nothing changed, so nobody is told it did. */
+    public function testThePriceTypedWithoutItsDecimalsChangesNothing(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $terms = ['paidThrough' => $this->daysFromToday(30), 'currency' => 'TND'];
+
+        $this->subscribe($company, [...$terms, 'price' => '49']);
+        $this->subscribe($company, [...$terms, 'price' => '49.0']);
+        $this->subscribe($company, [...$terms, 'price' => '49']);
+        $this->subscribe($company, [...$terms, 'price' => '49.001']);
+
+        $connection = $this->em()->getConnection();
+        self::assertSame(
+            ['{"fields": ["period", "paidUntil", "price", "currency"]}', '{"fields": []}', '{"fields": []}', '{"fields": ["price"]}'],
+            $connection->fetchFirstColumn("SELECT changes FROM audit_log WHERE action = 'subscription.set' ORDER BY at, id"),
+        );
+        self::assertSame(2, $connection->fetchOne("SELECT count(*)::int FROM inbox_item WHERE type = 'subscription.set'"));
+    }
+
     /** Stopping erases the terms, so it names the version it was read at, as every delete of an edited record does. */
     public function testStoppingNamesTheVersionItWasReadAt(): void
     {
