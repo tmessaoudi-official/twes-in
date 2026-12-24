@@ -52,14 +52,15 @@ final readonly class DeliveryNoteRoom
     }
 
     /**
-     * Every line taken from a delivery note keeps the note line's product and takes no more than it leaves, read with
-     * the notes held until the transaction ends.
+     * Every line taken from a delivery note keeps the note line's product and takes no more than it leaves. A write relies
+     * on the answer, so it holds the notes until its transaction ends; the figures worked out while a draft is typed run in
+     * none and only read them.
      *
      * @param list<array{source: ?Uuid, product: ?Uuid, quantity: string}> $lines in the invoice's order
      *
      * @throws InvalidInvoice naming the line
      */
-    public function assertWithin(Uuid $companyId, Invoice $invoice, array $lines): void
+    public function assertWithin(Uuid $companyId, Invoice $invoice, array $lines, bool $held): void
     {
         $ids = [];
         foreach ($lines as $line) {
@@ -67,7 +68,7 @@ final readonly class DeliveryNoteRoom
                 $ids[$line['source']->toRfc4122()] = $line['source'];
             }
         }
-        [$sources, $room] = $this->left($companyId, $invoice, array_values($ids), true);
+        [$sources, $room] = $this->left($companyId, $invoice, array_values($ids), $held);
         foreach ($lines as $index => $line) {
             $id = $line['source']?->toRfc4122();
             if (null === $id || !isset($sources[$id], $room[$id])) {

@@ -136,7 +136,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                 $this->stillGivenBack($company, $invoice);
                 // Read again under the notes' lock: a draft put back from « Récemment supprimés » was written before
                 // whatever invoiced or cancelled its notes meanwhile.
-                $this->noteRoom->assertWithin($company->getId(), $invoice, array_map(static fn (InvoiceLine $line): array => ['source' => $line->getSourceDeliveryNoteLineId(), 'product' => $line->getProduct()?->getId(), 'quantity' => $line->getQuantity()], $invoice->getLines()));
+                $this->noteRoom->assertWithin($company->getId(), $invoice, array_map(static fn (InvoiceLine $line): array => ['source' => $line->getSourceDeliveryNoteLineId(), 'product' => $line->getProduct()?->getId(), 'quantity' => $line->getQuantity()], $invoice->getLines()), true);
             }
             if ($invoice->isDeposit()) {
                 $this->withinItsQuote($company, $invoice);

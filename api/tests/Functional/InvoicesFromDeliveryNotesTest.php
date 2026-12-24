@@ -611,6 +611,28 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'its own six are its own, not taken twice');
     }
 
+    /** The figures shown while the draft is typed are asked for outside any save, so its notes are read and never held. */
+    public function testADraftOfNotesIsWorkedOutWhileItIsTypedAndRefusedAsASaveWouldBe(): void
+    {
+        $this->signedIn();
+        $note = $this->validatedNote(['lines' => [['productId' => $this->productId, 'quantity' => '10']]]);
+        $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $draft = $this->json();
+        $line = $this->arrayAt($draft, 'lines')[0];
+        self::assertIsArray($line);
+        $line = array_diff_key($line, ['net' => true]);
+        $preview = fn (string $quantity) => $this->postJson($this->invoicePath($this->stringAt($draft, 'id')).'/preview', [...$this->invoiceBody($draft), 'lines' => [[...$line, 'quantity' => $quantity]]]);
+
+        $preview('10');
+        self::assertResponseIsSuccessful();
+        self::assertSame($draft['subtotalNet'], $this->json()['subtotalNet'] ?? null, 'the figures the draft holds');
+
+        $preview('11');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['left_to_invoice', ['quantity' => '10']], $this->refusalOf('lines[0].quantity'));
+    }
+
     public function testADraftPutBackFromTheBinIsRefusedAtIssueWhenItsNoteWasInvoicedOrCancelledMeanwhile(): void
     {
         $this->signedIn();

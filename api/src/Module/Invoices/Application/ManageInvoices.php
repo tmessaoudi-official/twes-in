@@ -160,7 +160,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     public function create(Company $company, InvoiceInput $input, ?Uuid $actorUserId): Invoice
     {
         return $this->transactions->run(function () use ($company, $input, $actorUserId): Invoice {
-            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, null);
+            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, null, true);
             $header = $this->received($company, $customer, $input, null, $actorUserId);
             $invoice = Invoice::create($company, $establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
             $this->totals->checked($invoice);
@@ -320,7 +320,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             if (null !== $version) {
                 $this->versions->expect($invoice, $version);
             }
-            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, $invoice);
+            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, $invoice, true);
             $header = $this->received($company, $customer, $input, $invoice, $actorUserId);
             $changed = $invoice->revise($establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
             if ([] !== $changed) {
@@ -346,7 +346,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     {
         $current = null === $id ? null : $this->get($company, $id);
         $current?->assertDraft('changes');
-        [$establishment, $customer, $lines, $documentTaxes, $sentAt] = $this->checked($company, $input, $current);
+        [$establishment, $customer, $lines, $documentTaxes, $sentAt] = $this->checked($company, $input, $current, false);
         // Refused as a save would refuse it, without adding the name typed to the customer's contacts.
         $choice = $input->receivedBy;
         $header = $this->received($company, $customer, new InvoiceInput($input->customerId, $input->establishmentId, $input->header, $input->lines, $input->documentTaxComponentIds, null === $choice ? null : new ReceiverChoice($choice->contactId, $choice->name)), $current, null);
@@ -412,9 +412,11 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      * where each line was sent from among the input's: a deposit's lines are written again together where it is first
      * named, each from the row sent in its place, and one the rows sent cannot be tied to from none.
      *
+     * @param bool $held whether the delivery notes it takes from are held, for a write; a preview only reads them
+     *
      * @return array{Establishment, Customer, list<InvoiceLineDetails>, list<TaxComponent>, list<int|null>}
      */
-    private function checked(Company $company, InvoiceInput $input, ?Invoice $current): array
+    private function checked(Company $company, InvoiceInput $input, ?Invoice $current, bool $held): array
     {
         if (null !== $input->header->operationCategory && !$this->presets->get($company->getFiscalPreset())->invoiceFields->operationCategory) {
             throw new InvalidInvoice('operationCategory', 'This company\'s invoices state no category of operations: its country\'s law asks for none.', 'no_operation_category');
@@ -440,7 +442,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         }
 
         if (null !== $current && InvoiceType::Invoice === $current->getType()) {
-            $this->withinTheirNotes($company, $current, $input->lines);
+            $this->withinTheirNotes($company, $current, $input->lines, $held);
         }
 
         $kept = self::named($current);
@@ -547,9 +549,9 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      *
      * @param list<InvoiceLineInput> $lines
      */
-    private function withinTheirNotes(Company $company, Invoice $current, array $lines): void
+    private function withinTheirNotes(Company $company, Invoice $current, array $lines, bool $held): void
     {
-        $this->noteRoom->assertWithin($company->getId(), $current, array_map(static fn (InvoiceLineInput $line): array => ['source' => $line->sourceDeliveryNoteLineId, 'product' => $line->productId, 'quantity' => $line->quantity], $lines));
+        $this->noteRoom->assertWithin($company->getId(), $current, array_map(static fn (InvoiceLineInput $line): array => ['source' => $line->sourceDeliveryNoteLineId, 'product' => $line->productId, 'quantity' => $line->quantity], $lines), $held);
     }
 
     /**
