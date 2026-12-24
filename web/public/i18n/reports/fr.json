@@ -110,11 +110,11 @@
       },
       "expenses-by-category": {
         "title": "Dépenses par catégorie",
-        "description": "Les dépenses enregistrées de la période, catégorie par catégorie."
+        "description": "Les dépenses comptabilisées de la période, catégorie par catégorie."
       },
       "expenses-by-supplier": {
         "title": "Dépenses par fournisseur",
-        "description": "Les dépenses enregistrées de la période, fournisseur par fournisseur."
+        "description": "Les dépenses comptabilisées de la période, fournisseur par fournisseur."
       },
       "activity-by-member": {
         "title": "Activité par membre",

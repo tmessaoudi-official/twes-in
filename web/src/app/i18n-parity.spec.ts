@@ -650,6 +650,21 @@ describe('translation files', () => {
     }
   });
 
+  // An expense saved is a draft; its reports and its « En retard » count only those « Comptabiliser » put in the books.
+  it('says of expenses booked, never saved, what only counts once they are', () => {
+    const booked = { fr: /comptabilisée/, en: /booked|recorded/, ar: /المسجّل/ };
+    for (const lang of ['fr', 'en', 'ar'] as const) {
+      const said = entriesOf(load(lang)).filter(([key]) =>
+        /(expenses-by-(category|supplier)\.description|expense\.late_grace_days_hint)$/.test(key),
+      );
+      expect(said.length, lang).toBe(3);
+      expect(
+        said.filter(([, text]) => !booked[lang].test(text)),
+        lang,
+      ).toEqual([]);
+    }
+  });
+
   it('an invoice with nothing left due reads settled, not paid', () => {
     expect(paidStatus).toEqual(['Soldée', 'Settled', 'مُسوّاة', 'Soldée', 'Settled', 'مُسوّاة']);
   });

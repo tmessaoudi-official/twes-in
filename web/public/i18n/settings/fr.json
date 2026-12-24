@@ -821,7 +821,7 @@
     },
     "expense": {
       "late_grace_days": "Dépenses : jours de grâce avant « En retard »",
-      "late_grace_days_hint": "Une dépense enregistrée et pas encore payée passe « En retard » le lendemain de son échéance, plus ce nombre de jours. À 0, dès le lendemain."
+      "late_grace_days_hint": "Une dépense comptabilisée et pas encore payée passe « En retard » le lendemain de son échéance, plus ce nombre de jours. À 0, dès le lendemain."
     }
   }
 }
