@@ -48,6 +48,13 @@ final class KeptRecordsTest extends TestCase
         );
     }
 
+    public function testDoctrinesLanguageSaysTheSame(): void
+    {
+        self::assertSame('COALESCE(IDENTITY(c.mergedInto), c.id)', KeptRecords::idDql('c'));
+        self::assertSame('(c.id = :customer OR IDENTITY(c.mergedInto) = :customer)', KeptRecords::amongDql('c', ':customer'));
+        self::assertSame('(c.id IN (:customers) OR IDENTITY(c.mergedInto) IN (:customers))', KeptRecords::amongDql('c', ':customers', list: true));
+    }
+
     public function testARecordMergedAwayIsTheOnePointingElsewhere(): void
     {
         self::assertSame('p.merged_into_id IS NOT NULL', KeptRecords::mergedAway('p'));
@@ -62,6 +69,8 @@ final class KeptRecordsTest extends TestCase
         yield 'a record kept neither bound nor a column' => [static fn (): string => KeptRecords::among('i.customer_id', 'customer', 'customer')];
         yield 'a bound parameter with more after it' => [static fn (): string => KeptRecords::among('i.customer_id', 'customer', ':customer OR true')];
         yield 'a list compared with a column' => [static fn (): string => KeptRecords::among('l.product_id', 'product', 'p.id', list: true)];
+        yield 'an alias with a space, in Doctrine\'s language' => [static fn (): string => KeptRecords::idDql('c OR true')];
+        yield 'a record kept that is not bound, in Doctrine\'s language' => [static fn (): string => KeptRecords::amongDql('c', 'p.id')];
         yield 'the same alias twice' => [static fn (): string => KeptRecords::join('customer', 'i.customer_id', 'c', 'c')];
     }
 

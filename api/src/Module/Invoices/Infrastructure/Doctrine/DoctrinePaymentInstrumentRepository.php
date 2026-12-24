@@ -17,6 +17,7 @@ use App\Module\Invoices\Domain\ValueObject\InstrumentStatus;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -86,7 +87,7 @@ final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstr
         }
         if ([] !== $search->customers) {
             // A customer's instruments are also those made out to a customer merged into it.
-            $query->andWhere('(inv.customer IN (:customerIds) OR ck.id IN (:customerIds))')
+            $query->andWhere(KeptRecords::amongDql('c', ':customerIds', list: true))
                 ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'i.dueOn', 'due', $search->dueOn);

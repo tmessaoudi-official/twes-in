@@ -10,10 +10,10 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Doctrine;
 
 /**
- * The SQL that reads a merged record as the one kept. A record merged away stays, switched off and pointing at the one
- * kept through `merged_into_id`, and what a document or a movement names keeps naming it; every figure, list and drill
- * then reads the one kept. Written here once, so a statement cannot fold one subject and forget another:
- * `MergedRecordFoldTest` refuses the column anywhere else a statement is written.
+ * The SQL, and Doctrine's query language, that read a merged record as the one kept. A record merged away stays, switched
+ * off and pointing at the one kept through `merged_into_id`, and what a document or a movement names keeps naming it;
+ * every figure, list and drill then reads the one kept. Written here once, so a statement cannot fold one subject and
+ * forget another: `MergedRecordFoldTest` refuses the column, and the field, anywhere else a statement is written.
  *
  * Every name is checked as an identifier before it is written into a statement, so nothing a request sends can reach
  * one; the values themselves stay bound parameters.
@@ -24,6 +24,8 @@ final class KeptRecords
     private const array MERGED = ['customer', 'product', 'vendor'];
 
     private const string IDENTIFIER = '/^[a-z][a-z0-9_]*$/D';
+
+    private const string PARAMETER = '/^:[a-z][A-Za-z0-9_]*$/D';
 
     private const string COLUMN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/D';
 
@@ -73,6 +75,25 @@ final class KeptRecords
         );
     }
 
+    /** `id` in Doctrine's query language, for the entity `$alias` of a merged record: the text of the id kept. */
+    public static function idDql(string $alias): string
+    {
+        return \sprintf('COALESCE(IDENTITY(%1$s.mergedInto), %1$s.id)', self::identifier($alias));
+    }
+
+    /**
+     * `among` in Doctrine's query language: the entity `$alias` is the record kept, or one merged into it. `$kept` is a
+     * bound parameter; with `$list` one bound to a list of the records kept.
+     */
+    public static function amongDql(string $alias, string $kept, bool $list = false): string
+    {
+        if (1 !== preg_match(self::PARAMETER, $kept)) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not a bound parameter.', $kept));
+        }
+
+        return \sprintf($list ? '(%1$s.id IN (%2$s) OR IDENTITY(%1$s.mergedInto) IN (%2$s))' : '(%1$s.id = %2$s OR IDENTITY(%1$s.mergedInto) = %2$s)', self::identifier($alias), $kept);
+    }
+
     /** A condition: the row `$alias` was merged into another. */
     public static function mergedAway(string $alias): string
     {
@@ -81,7 +102,7 @@ final class KeptRecords
 
     private static function kept(string $kept, bool $list): string
     {
-        if (1 === preg_match('/^:[a-z][a-z0-9_]*$/D', $kept)) {
+        if (1 === preg_match(self::PARAMETER, $kept)) {
             return $kept;
         }
         if (!$list && 1 === preg_match(self::COLUMN, $kept)) {

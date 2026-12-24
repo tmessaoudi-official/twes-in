@@ -15,15 +15,13 @@ use App\Module\Invoices\Application\Credit\CustomerAccountsHeld;
 use App\Module\Invoices\Domain\Model\CustomerCreditEntry;
 use App\Module\Invoices\Domain\Repository\CustomerCreditRepository;
 use App\Module\Invoices\Domain\ValueObject\CreditEntryKind;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineCustomerCreditRepository implements CustomerCreditRepository
 {
-    /** The entries of the customer kept and of every customer merged into it, merges being one level deep. */
-    private const string HELD_BY = '(ec.id = :kept OR IDENTITY(ec.mergedInto) = :kept)';
-
     public function __construct(private EntityManagerInterface $entityManager, private CustomerAccountsHeld $held)
     {
     }
@@ -41,7 +39,7 @@ final readonly class DoctrineCustomerCreditRepository implements CustomerCreditR
             ->from(CustomerCreditEntry::class, 'e')
             ->join('e.customer', 'ec')
             ->where('e.company = :company')
-            ->andWhere(self::HELD_BY)
+            ->andWhere(KeptRecords::amongDql('ec', ':kept'))
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('kept', $this->kept($customerId), 'uuid')
             ->getQuery()
@@ -68,7 +66,7 @@ final readonly class DoctrineCustomerCreditRepository implements CustomerCreditR
             ->from(CustomerCreditEntry::class, 'e')
             ->join('e.customer', 'ec')
             ->where('e.company = :company')
-            ->andWhere(self::HELD_BY)
+            ->andWhere(KeptRecords::amongDql('ec', ':kept'))
             ->orderBy('e.date', \SortDirection::Descending)
             ->addOrderBy('e.createdAt', \SortDirection::Descending)
             ->addOrderBy('e.id', \SortDirection::Descending)

@@ -17,6 +17,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Infrastructure\Fiscal\InvoiceTaxUses;
 use App\Module\Recurring\Application\RecurringModel;
 use App\Module\Recurring\Application\RecurringModels;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
@@ -100,7 +101,7 @@ final readonly class InvoiceRecurringModels implements RecurringModels
             ->select('i.id')->from(Invoice::class, 'i')
             ->join('i.customer', 'c')
             ->where('i.id IN (:ids)')
-            ->andWhere('c.mergedInto = :customer OR (c.id = :customer AND c.mergedInto IS NULL)')
+            ->andWhere(KeptRecords::idDql('c').' = :customer')
             ->setParameter('ids', $ids)
             ->setParameter('customer', $customerId, 'uuid')
             ->orderBy('i.id')

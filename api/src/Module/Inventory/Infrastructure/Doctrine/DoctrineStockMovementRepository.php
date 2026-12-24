@@ -30,6 +30,7 @@ use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
@@ -361,7 +362,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->where('m.company = :company')->setParameter('company', $companyId, 'uuid');
         if ([] !== $search->products) {
             // A product's movements are also those of the products merged into it, each still naming the product it moved.
-            $query->andWhere('m.product IN (:products) OR p.mergedInto IN (:products)')->setParameter('products', self::ids($search->products), ArrayParameterType::STRING);
+            $query->andWhere(KeptRecords::amongDql('p', ':products', list: true))->setParameter('products', self::ids($search->products), ArrayParameterType::STRING);
         }
         if ([] !== $search->locations) {
             $query->andWhere('m.location IN (:locations)')->setParameter('locations', self::ids($search->locations), ArrayParameterType::STRING);

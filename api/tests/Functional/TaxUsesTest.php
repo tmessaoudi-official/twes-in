@@ -204,6 +204,25 @@ final class TaxUsesTest extends ApiTestCase
     }
 
     /**
+     * A recurring invoice drafts its copies for the customer kept once its model's was merged into another, so a change
+     * to the one kept reaches it and a change to the one merged away no longer does.
+     */
+    public function testACustomersRegimeReachesTheRecurringInvoicesOfTheOnesMergedIntoThem(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write', 'invoice.read', 'invoice.write', 'invoice.issue']);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $this->issuedInvoice([['TVA19']], [], $this->otherCustomerId), 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame([], $this->usesAt($this->customerRegimePath($this->customerId, 'exempt')), 'another customer\'s, before the merge');
+
+        // The merge itself is CustomerMergeTest's; here one customer simply stands for the other.
+        $this->em()->getConnection()->executeStatement('UPDATE customer SET merged_into_id = :kept, is_active = false WHERE id = :merged', ['kept' => $this->customerId, 'merged' => $this->otherCustomerId]);
+        $this->em()->clear();
+
+        self::assertSame([['kind' => 'recurring_invoice.model', 'count' => 1]], $this->usesAt($this->customerRegimePath($this->customerId, 'exempt')));
+        self::assertNotContains(['kind' => 'recurring_invoice.model', 'count' => 1], $this->usesAt($this->customerRegimePath($this->otherCustomerId, 'exempt')), 'its copies go to the customer kept');
+    }
+
+    /**
      * A regime allowing a family the one in force leaves out (a customer no longer exempt, the company leaving
      * « forfaitaire ») reaches what carries none of that family's taxes: those drafts and models are issued as they
      * stand, without it, unless changed. A customer's change counts their own; a recurring expense names no customer and

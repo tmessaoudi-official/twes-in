@@ -18,6 +18,7 @@ use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
@@ -163,7 +164,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         }
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
-            $query->andWhere('(q.customer IN (:customerIds) OR ck.id IN (:customerIds))')
+            $query->andWhere(KeptRecords::amongDql('c', ':customerIds', list: true))
                 ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'q.issueDate', 'issued', $search->issueDate);
