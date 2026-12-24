@@ -460,3 +460,66 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-24] ASSUMED (review): goods2-1: a place put back retakes the main role only from the place its delete handed it to; rule: one canon per family, as ContactRemovals does
 - [2026-12-24] ASSUMED (review): whole2-left-out-cause-is-the-unit-only: one sentence naming every possible cause rather than a new notification kind; rule: never silent, no new feature
 - [2026-12-24] ASSUMED (review): returned-on-service: a mark the draft already holds for that product still saves, as the finding asks; any newly set one is refused; rule: a mistake is said, never silent
+
+## Second pass: rB-web
+
+- [2026-12-24] ASSUMED (review): An API refusal that answers after the person moved to another tab brings them back to the record's tab: every outcome is shown at once, never silent (CLAUDE.md § Process).
+- [2026-12-24] ASSUMED (review): A file's refusal is forgotten when its record is opened, not when it is reread, as the legal text's forgetBodyRefusal already did (one canon per family).
+- [2026-12-24] ASSUMED (review): A list's pick source gives either byIds (the API answers) or held (the page keeps the records). Two spec assertions on byIds, expenses and stock movements, now read held and assert the same names.
+
+## Second pass: rB2-int1
+
+- [2026-12-24] ASSUMED (review): rights2-3: refuse the format rather than jump the sequence past the numbers given. Rule: SPEC § 7 2026-09-15, a number the series already gave is refused on the format, and numbering stays gapless
+
+## Second pass: rB2-web1
+
+- [2026-12-24] ASSUMED (review): A scan made while a movement is being saved waits for the answer instead of filling the form at once: kept by value, the same lot scanned again would have been added to the quantity already being recorded (rule: nothing silent, no double record).
+- [2026-12-24] ASSUMED (review): A scan waiting on a save that is then refused is not taken, and a new text says so, inventory.scan.not_recorded in fr, en and ar (rule: every outcome shown). With two scans waiting on the same refused save, only the first is held back; the second fills the form.
+- [2026-12-24] ASSUMED (review): Member invitation: if the address or the role changed during the save, both stay, so the next person is never given another role unseen.
+- [2026-12-24] ASSUMED (review): Expense whose rate is revised elsewhere: a total typed keeps the total (SPEC § 7, 2026-10-14 20:29: a one-line bill takes the receipt's total); a saved net only shown taxes included keeps the net, so nothing becomes unsaved by itself.
+
+## Second pass: rB2-web2
+
+- [2026-12-24] ASSUMED (review): When the companies cannot be read again, a company whose support access has run out is dropped from the kept list. Rule: an ended grant is no longer offered (CompanyFacade's own documented behaviour).
+- [2026-12-24] ASSUMED (review): « TVA à vérifier » left in TODO.md. Rule: the batch says to leave a label that names something of the shop's own files.
+- [2026-12-24] ASSUMED (review): docs/release-26-install-day.md corrected with TODO.md. Rule: a fix is a class, and it quoted the same missing label.
+
+## Second pass: rB-api
+
+- [2026-12-24] ASSUMED (review): Operators are offered the bell alone, no mail, for the kinds also told to owners: today's behaviour kept as the default (parameter rule).
+- [2026-12-24] ASSUMED (review): A rank the application gave again counts as no person's change, so undoing a merge puts the place back; where several merged records compete for one place, the first merge made is put back first (basis: what someone filed elsewhere since stays as they set it).
+- [2026-12-24] ASSUMED (review): Muting a notification kind is said to the person's other tabs too, as reading is (a fix is a class).
+- [2026-12-24] ASSUMED (review): Under notify, a computer already mailed for a marked release is mailed once more when the next release brings the same mend while neither is installed (every outcome is told, once per release).
+- [2026-12-24] ASSUMED (review): A mark on a tag the newest release does not hold is not read, since that release does not bring its mend.
+
+## Second pass: rB3-web
+
+- [24 December 2026, morning] ASSUMED (review): The words moved out of the first page's texts are those of the company setup pages (establishments, numbering, own fields, modules), read only on their four routes. Rule: one texts file per language per feature, and never raise the reserve.
+- [24 December 2026, morning] ASSUMED (review): ShippedTextsTest's floor now counts the main file and every part (over 6350) instead of the main file alone (over 3000), which the move turned red. It is higher in total, and moving words between files no longer trips it. Please review, as it changes an existing test's floor.
+- [24 December 2026, morning] ASSUMED (review): A wrong document accent colour now also says its error under the field. Rule: a wrong field says why, one canon per family.
+- [24 December 2026, morning] ASSUMED (review): A stock move whose undo met no answer, or a code without words, now says that failure instead of « ce qui a été déplacé n'est plus là où il a été posé », which nothing proved; any refusal is now said by the toast alone, not on the page too. Rule: never silent, no unproven claim.
+
+## Second pass: rB2-merge
+
+- [24 December 2026, morning] ASSUMED (review): ASSUMED (review): undoing one of several crossing merges leaves exactly what the others alone would have made. Basis: undo first, each merge is undone alone.
+- [24 December 2026, morning] ASSUMED (review): ASSUMED (review): a supplier link a person removed from the kept product stays removed when another merge is undone, but the product given back gets back what was its own. Basis: the existing test and rule that an undo never restores what a person took off.
+- [24 December 2026, morning] ASSUMED (review): ASSUMED (review): a cancelled draft keeps its figures in a column of its own, not in the issued-figure columns, because other credit notes read those as amounts really credited.
+- [24 December 2026, morning] ASSUMED (review): ASSUMED (review): drafts already cancelled are not backfilled. Basis: never invent a fiscal figure.
+
+## Second pass: rB3-api
+
+- [24 December 2026, morning] ASSUMED (review): When the main contact or photo leaves with an undo, the first pending merge's one takes the role, then the order its records were chosen in. Rule: CustomerMerges' own, the first merged away customer's in the order chosen, so the result is what the remaining merges alone would have given.
+
+## Second pass: rB4-walk
+
+- [24 December 2026, morning] ASSUMED (review): The establishment's main stock place was fixed with the session record: same class, a row written by a first read.
+- [24 December 2026, morning] ASSUMED (review): A 5xx problem keeps its own detail with debug off, because the finding asks for type, title and detail debug on or off. Any other error still says nothing of itself.
+- [24 December 2026, morning] ASSUMED (review): A link the browser follows itself keeps an HTML page rather than problem JSON, in line with the existing unavailable-link convention.
+- [24 December 2026, morning] ASSUMED (review): Lines switch to rows on a measured overflow rather than at a fixed width, since the width needed depends on the language and the figures.
+- [24 December 2026, morning] ASSUMED (review): The list table was not given the new focus stop, as each of its headings already holds a keyboard-focusable handle; a comment the gate requires says so.
+- [24 December 2026, morning] ASSUMED (review): The last commit was amended once before any push, because its spec helper broke the application's type-check.
+
+## Second pass: rB5-web
+
+- [24 December 2026, morning] ASSUMED (review): A sentence about two days is tied to both fields, and a received row's sentence to its fieldset (rule: a fix is a class; every outcome said where its subject appears)
+- [24 December 2026, morning] ASSUMED (review): Exemptions of the new texts gate are listed with their reason in scripts/gates/screen-texts-opened.allowed, mainly the /new pages' saved-record banners, which cannot show there
