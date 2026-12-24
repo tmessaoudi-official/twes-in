@@ -14,17 +14,27 @@ const ASK_AGAIN_EVERY_MS = 30_000;
 /**
  * For a page a member of a shut company waits on: the session is read again while the page is open and whenever the
  * window comes back in front, and the application opens as soon as the company does, at `into`: the page the shell
- * shows for what was waited on, so an outcome said here is still read there. Called in a constructor.
+ * shows for what was waited on, so an outcome said here is still read there. A session that ended meanwhile goes to the
+ * sign-in page (`SessionEnd`) at that same read. Called in a constructor.
  */
 export function leaveOnceOpen(into = '/'): void {
   const auth = inject(AuthFacade);
   const router = inject(Router);
   const document = inject(DOCUMENT);
+  /** The session the page last left for: one it could not leave on is not tried again until the session changes. */
+  let leftFor: unknown = null;
   effect(() => {
-    if (auth.me() !== null && !auth.companyClosed()) void router.navigateByUrl(into);
+    const me = auth.me();
+    if (me === null || auth.companyClosed() || leftFor === me) return;
+    // A page the content itself asked for wins, as « Transmettre » does once it has switched to an open company; were
+    // it refused, the application opens here after all.
+    if (router.currentNavigation() !== null) return;
+    leftFor = me;
+    // Read again even at the address already open: a shut company's « Mon compte » and the shell's own share theirs.
+    void router.navigateByUrl(into, { onSameUrlNavigation: 'reload' });
   });
   const askAgain = () => {
-    if (document.visibilityState !== 'hidden') void auth.refresh();
+    if (document.visibilityState !== 'hidden') void auth.checkSession();
   };
   document.addEventListener('visibilitychange', askAgain);
   const timer = setInterval(askAgain, ASK_AGAIN_EVERY_MS);

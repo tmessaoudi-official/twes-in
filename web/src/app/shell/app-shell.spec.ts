@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -11,7 +10,7 @@ import {
   provideTranslateService,
   TranslateLoader,
 } from '@ngx-translate/core';
-import { BehaviorSubject, firstValueFrom, map, of, Subject } from 'rxjs';
+import { BehaviorSubject, map, of } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { WINDOW_CLASS, windowClassOf } from '../shared/ui/window-class';
 import { AuthFacade } from '../auth/auth-facade';
@@ -31,8 +30,6 @@ import { SESSION_KINDS } from '../shared/session/session-kinds';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import { AppShell } from './app-shell';
-import { SignInAgainDialog } from '../auth/sign-in-again-dialog';
-import { TextsParts } from '../shared/i18n/texts-part';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -256,7 +253,6 @@ describe('AppShell', () => {
     }),
     companyClosedDown: computed(() => me()?.company?.status === 'closed'),
     logout: vi.fn(async () => true),
-    sessionEnded: vi.fn(),
     refresh: vi.fn(async () => undefined),
     checkSession: vi.fn(async () => undefined),
     hasPermission: (permission: string) => permissions().includes(permission),
@@ -284,16 +280,13 @@ describe('AppShell', () => {
     toggleSettingsList: vi.fn(),
   };
   const language = { current: signal('fr'), use: vi.fn(async () => undefined) };
-  const sessionExpired = signal(false);
   const activity = {
     busy: signal(false),
     slow: signal(false),
     unavailable: signal(false),
     retryIn: signal(null),
     offline: signal(false),
-    sessionExpired,
     retryNow: vi.fn(),
-    acknowledgeExpiry: vi.fn(() => sessionExpired.set(false)),
     quietly: <T>(work: () => Promise<T>) => work(),
   };
 
@@ -309,7 +302,6 @@ describe('AppShell', () => {
     theme.showComing.set(true);
     theme.settingsList.set('expanded');
     theme.toggleSettingsList.mockClear();
-    sessionExpired.set(false);
     watchSummary.set(null);
     width.next(1280);
     vi.clearAllMocks();
@@ -1944,152 +1936,6 @@ describe('AppShell', () => {
     await click('command-open');
 
     expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends the person back to sign in, saying why, when their session ends while the page is open', async () => {
-    const { fixture } = await render();
-    const ended = vi.spyOn(TestBed.inject(UnsavedChanges), 'sessionEnded');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-    sessionExpired.set(true);
-    await fixture.whenStable();
-
-    expect(auth.sessionEnded).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith('/login?expired=1');
-    expect(sessionExpired()).toBe(false);
-    // The question that navigation may ask about unsaved work names the session that ended (U8).
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it('keeps the page the session ended on, so signing in again returns to it', async () => {
-    const { fixture } = await render();
-    const router = TestBed.inject(Router);
-    vi.spyOn(router, 'url', 'get').mockReturnValue('/invoices/i1');
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-
-    sessionExpired.set(true);
-    await fixture.whenStable();
-
-    expect(navigate).toHaveBeenCalledWith('/login?expired=1&returnTo=%2Finvoices%2Fi1');
-  });
-
-  describe('when the session ends over unsaved work', () => {
-    const toastKeys = () =>
-      (TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key);
-    /** The page holds one unsaved field, and the dialog asking about it answers as given. */
-    async function lapseOverUnsaved(answer: string | undefined) {
-      const { fixture } = await render();
-      TestBed.runInInjectionContext(() => TestBed.inject(UnsavedChanges).declare(signal(1)));
-      vi.spyOn(TestBed.inject(TextsParts), 'open').mockResolvedValue(undefined);
-      const open = vi
-        .spyOn(TestBed.inject(MatDialog), 'open')
-        .mockReturnValue({ afterClosed: () => of(answer) } as never);
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
-      sessionExpired.set(true);
-      await fixture.whenStable();
-      await vi.waitFor(() => expect(open).toHaveBeenCalled());
-      await fixture.whenStable();
-      return { open, navigate, readAgain };
-    }
-
-    it('asks to sign in again over the page before forgetting anything', async () => {
-      const { open } = await lapseOverUnsaved('resumed');
-
-      expect(open.mock.calls[0]?.[0]).toBe(SignInAgainDialog);
-      expect(TestBed.inject(TextsParts).open).toHaveBeenCalledWith('session-again');
-      expect(sessionExpired()).toBe(false);
-    });
-
-    it('keeps the page and what is typed once signed in again, and reads the page again', async () => {
-      const { navigate, readAgain } = await lapseOverUnsaved('resumed');
-
-      expect(auth.sessionEnded).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
-      expect(readAgain).toHaveBeenCalledOnce();
-      expect(toastKeys()).toContain('session_again.resumed');
-    });
-
-    it('keeps the page as it is when the person stays, or closes the question', async () => {
-      const { navigate } = await lapseOverUnsaved(undefined);
-
-      expect(auth.sessionEnded).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('sends the person to sign in, asking nothing more, when they leave without saving', async () => {
-      const { navigate } = await lapseOverUnsaved('leave');
-
-      expect(auth.sessionEnded).toHaveBeenCalledOnce();
-      expect(navigate).toHaveBeenCalledWith('/login?expired=1');
-      await expect(firstValueFrom(TestBed.inject(UnsavedChanges).confirmLeave())).resolves.toBe(
-        true,
-      );
-    });
-
-    it('goes home, saying why, once signed in as another person or company', async () => {
-      const { navigate } = await lapseOverUnsaved('moved');
-
-      expect(auth.sessionEnded).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith('/');
-      expect(toastKeys()).toContain('session_again.moved');
-    });
-
-    it('falls back to the sign-in page, its leave question naming the session, when the account cannot sign in here', async () => {
-      const ended = vi.spyOn(TestBed.inject(UnsavedChanges), 'sessionEnded');
-      const { navigate } = await lapseOverUnsaved('elsewhere');
-
-      expect(auth.sessionEnded).toHaveBeenCalledOnce();
-      expect(ended).toHaveBeenCalledOnce();
-      expect(navigate).toHaveBeenCalledWith('/login?expired=1');
-    });
-
-    it('asks once while the question is open, however many requests the session refuses', async () => {
-      const { fixture } = await render();
-      TestBed.runInInjectionContext(() => TestBed.inject(UnsavedChanges).declare(signal(1)));
-      const texts = vi.spyOn(TestBed.inject(TextsParts), 'open').mockResolvedValue(undefined);
-      const answer = new Subject<string>();
-      const open = vi
-        .spyOn(TestBed.inject(MatDialog), 'open')
-        .mockReturnValue({ afterClosed: () => answer } as never);
-
-      sessionExpired.set(true);
-      await fixture.whenStable();
-      await vi.waitFor(() => expect(open).toHaveBeenCalled());
-      sessionExpired.set(true);
-      await fixture.whenStable();
-
-      // A second question would open the texts at once, before anything it waits for.
-      expect(texts).toHaveBeenCalledOnce();
-      expect(open).toHaveBeenCalledOnce();
-      expect(sessionExpired()).toBe(false);
-    });
-
-    it('asks nothing of a demo visitor, whose sandbox went with the session', async () => {
-      me.set({ ...owner, user: { ...owner.user, demo: true } });
-      const { fixture } = await render();
-      TestBed.runInInjectionContext(() => TestBed.inject(UnsavedChanges).declare(signal(1)));
-      const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
-      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-      sessionExpired.set(true);
-      await fixture.whenStable();
-
-      expect(open).not.toHaveBeenCalled();
-      expect(auth.sessionEnded).toHaveBeenCalledOnce();
-    });
-  });
-
-  it('forgets a session end that arrived after the last redirect, so a fresh sign-in is not sent straight back', async () => {
-    // Several requests refused at once: the first sends the person away, a later one lands once the shell is gone.
-    sessionExpired.set(true);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
-    await render();
-
-    expect(navigate).not.toHaveBeenCalledWith('/login?expired=1');
-    expect(auth.sessionEnded).not.toHaveBeenCalled();
-    expect(sessionExpired()).toBe(false);
   });
 
   it('names the signed-in user on the account menu', async () => {

@@ -10,8 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
+import { Feedback } from '../shared/feedback/feedback';
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
+import { TextsParts } from '../shared/i18n/texts-part';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { ProofForm } from '../shared/step-up/proof-form';
 import type { StepUpOutcome } from '../shared/step-up/step-up-proof';
 import { AuthFacade } from './auth-facade';
@@ -21,7 +27,7 @@ import { type AgainEnd, SignInAgain } from './sign-in-again';
 export type AgainAnswer = AgainEnd | 'stay' | 'leave';
 
 /**
- * Asked by the shell when the session lapses over unsaved work, before anything is forgotten: sign in again here and
+ * Asked by `SessionEnd` when the session lapses over unsaved work, before anything is forgotten: sign in again here and
  * keep the page, stay on it to copy what was typed, or leave it. Signing in asks what the account's step-up asks, through
  * the one proof form, for the account the page was opened with.
  */
@@ -124,5 +130,41 @@ export class SignInAgainDialog {
     const me = this.auth.me();
     if (me === null) throw new Error('The sign-in again is asked only of a signed-in page.');
     return { userId: me.user.id, email: me.user.email, companyId: me.company?.id ?? null };
+  }
+}
+
+/**
+ * Asks over the page whose session lapsed with something unsaved on it, and does what the answer means for the page:
+ * signed in again it is kept and read again, moved to another account or company it is left for the home page. Says
+ * whether the page stays, or the person still has to sign in.
+ */
+export async function signInAgainOver(injector: Injector): Promise<'settled' | 'sign_in'> {
+  await injector.get(TextsParts).open('session-again');
+  const answer = await firstValueFrom(
+    injector
+      .get(MatDialog)
+      .open<SignInAgainDialog, unknown, AgainAnswer>(SignInAgainDialog, { width: '28rem' })
+      .afterClosed(),
+  );
+  switch (answer) {
+    case 'resumed':
+      injector.get(Feedback).success('session_again.resumed');
+      // What changed while the session was gone is read again; an open editor keeps what is typed.
+      injector.get(LiveChanges).readAgain();
+      return 'settled';
+    case 'moved':
+      // Another account or company now holds the session: the page's work is not theirs to save.
+      injector.get(UnsavedChanges).savedAndLeaving();
+      injector.get(Feedback).notice('session_again.moved');
+      void injector.get(Router).navigateByUrl('/');
+      return 'settled';
+    case 'leave':
+      injector.get(UnsavedChanges).savedAndLeaving();
+      return 'sign_in';
+    case 'elsewhere':
+      return 'sign_in';
+    default:
+      // Stayed: the page keeps what is typed, to copy; the next refused request asks again.
+      return 'settled';
   }
 }

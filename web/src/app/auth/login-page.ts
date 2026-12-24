@@ -79,7 +79,7 @@ export class LoginPage {
   protected readonly codeForm = new FormGroup({
     code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
-  /** `?expired=1`: the shell sent the person here because their session ended while a page was open. */
+  /** `?expired=1`: `SessionEnd` sent the person here because their session ended while a page was open. */
   readonly expired = input<string>();
   /** `?returnTo=`: the page to open once signed in, kept only when it is a page of this app. */
   readonly returnTo = input<string>();

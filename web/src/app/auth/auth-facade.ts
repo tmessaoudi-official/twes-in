@@ -103,7 +103,8 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   /**
    * Reads the session again after another person changed what it holds (its role, the company's modules, the company
    * itself: docs/SPEC.md § 7, 2026-09-17). Unlike load(), a failure keeps the session: a moment without the API is not
-   * a sign-out, and a session that really ended is noticed by the activity interceptor.
+   * a sign-out. Nor is the 401 of a session that ended, which no interceptor takes for one at this address: what asks
+   * whether the session still stands is `checkSession`.
    */
   async refresh(): Promise<void> {
     try {

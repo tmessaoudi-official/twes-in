@@ -179,7 +179,7 @@ export class RequestActivity {
     if (this.signedIn()) this.sessionExpiredSignal.set(true);
   }
 
-  /** The shell has sent the person back to sign in. */
+  /** `SessionEnd` takes it from here: the person is sent back to sign in, or asked first. */
   acknowledgeExpiry(): void {
     this.sessionExpiredSignal.set(false);
   }

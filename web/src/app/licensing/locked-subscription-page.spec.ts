@@ -32,7 +32,7 @@ class StubSubscriptionPage {}
 
 describe('LockedSubscriptionPage', () => {
   const logout = vi.fn().mockResolvedValue(true);
-  const refresh = vi.fn().mockResolvedValue(undefined);
+  const checkSession = vi.fn().mockResolvedValue(undefined);
   // Only what `leaveOnceOpen` reads: whether there is a session, and whether its company is still shut.
   const me = signal<object | null>({ company: { status: 'active', access: 'locked' } });
   const closed = signal(true);
@@ -40,13 +40,13 @@ describe('LockedSubscriptionPage', () => {
 
   beforeEach(async () => {
     logout.mockClear();
-    refresh.mockClear();
+    checkSession.mockClear();
     closed.set(true);
 
     await TestBed.configureTestingModule({
       imports: [LockedSubscriptionPage],
       providers: [
-        { provide: AuthFacade, useValue: { logout, refresh, me, companyClosed: closed } },
+        { provide: AuthFacade, useValue: { logout, checkSession, me, companyClosed: closed } },
         // A real router: the legal line under the page links through it (row 147).
         provideRouter([]),
         {
@@ -94,7 +94,7 @@ describe('LockedSubscriptionPage', () => {
     closed.set(false);
     TestBed.tick();
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/company/subscription');
+    expect(navigateByUrl).toHaveBeenCalledWith('/company/subscription', expect.anything());
   });
 
   it('shows the page at its own width, not squeezed into the sign-in card', async () => {

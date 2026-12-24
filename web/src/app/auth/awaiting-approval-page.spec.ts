@@ -114,7 +114,7 @@ describe('AwaitingApprovalPage', () => {
   const auth = {
     me,
     logout: vi.fn(async () => true),
-    refresh: vi.fn(async () => undefined),
+    checkSession: vi.fn(async () => undefined),
     // The facade's own rule, read off the state the case sets: the role's grants, and paying always open.
     hasPermission: (permission: string) => {
       const held = me()?.permissions ?? [];
@@ -147,7 +147,7 @@ describe('AwaitingApprovalPage', () => {
     me.set(state('pending'));
     listed.set([option('c1', 'Nouvelle Société')]);
     auth.logout.mockReset().mockResolvedValue(true);
-    auth.refresh.mockClear();
+    auth.checkSession.mockClear();
     companies.load.mockClear();
     companies.switchTo.mockReset().mockResolvedValue(true);
     closing.close.mockReset().mockResolvedValue(true);
@@ -357,23 +357,23 @@ describe('AwaitingApprovalPage', () => {
     // The owner stayed on « en attente » after the operator approved, until they signed out and in again.
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const { fixture } = await render();
-    expect(navigate).not.toHaveBeenCalledWith('/');
+    expect(navigate).not.toHaveBeenCalled();
 
     me.set(state('active'));
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(navigate).toHaveBeenCalledWith('/');
+    expect(navigate).toHaveBeenCalledWith('/', expect.anything());
   });
 
   it('reads the session again when the window comes back in front', async () => {
     await render();
-    auth.refresh.mockClear();
+    auth.checkSession.mockClear();
 
     document.dispatchEvent(new Event('visibilitychange'));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(auth.checkSession).toHaveBeenCalledTimes(1);
   });
 
   it('signs out and goes back to the sign-in page', async () => {

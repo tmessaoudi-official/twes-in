@@ -3,6 +3,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterLink } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -33,13 +34,19 @@ class StaticLoader implements TranslateLoader {
 @Component({ selector: 'app-account-page', template: '<p data-testid="account-page"></p>' })
 class AccountPageStub {}
 
+@Component({ selector: 'app-shell-account-page', template: '' })
+class ShellAccountPage {}
+
+@Component({ selector: 'app-members-page', template: '' })
+class MembersPage {}
+
 describe('ClosedAccountPage', () => {
   const closed = signal(true);
   const me = signal<object | null>({ company: { id: 'c1' } });
   const auth = {
     me,
     companyClosed: () => closed(),
-    refresh: vi.fn(async () => undefined),
+    checkSession: vi.fn(async () => undefined),
   };
 
   beforeEach(async () => {
@@ -78,17 +85,66 @@ describe('ClosedAccountPage', () => {
     expect(back?.textContent).toContain('Retour');
   });
 
+  /** The page where the router draws it, at the address the shell's own « Mon compte » has too. */
+  async function open(): Promise<RouterTestingHarness> {
+    TestBed.inject(Router).resetConfig([
+      { path: 'account', canMatch: [() => closed()], component: ClosedAccountPage },
+      { path: 'account', component: ShellAccountPage },
+      {
+        path: 'members',
+        loadComponent: () =>
+          new Promise<typeof MembersPage>((resolve) => setTimeout(() => resolve(MembersPage), 20)),
+      },
+    ]);
+    const harness = await RouterTestingHarness.create('/account');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-CLOSED-ACCOUNT-PAGE');
+    return harness;
+  }
+
+  // Both pages stand at one address, and the router ignores a navigation to the address already open.
   it('goes into the shell’s own « Mon compte » once the company opens', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(ClosedAccountPage);
-    await fixture.whenStable();
-    expect(navigate).not.toHaveBeenCalled();
+    const harness = await open();
 
     closed.set(false);
     me.set({ company: { id: 'c1' } });
-    fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(navigate).toHaveBeenCalledWith('/account');
+    await vi.waitFor(() =>
+      expect(harness.routeNativeElement?.tagName).toBe('APP-SHELL-ACCOUNT-PAGE'),
+    );
+  });
+
+  // « Transmettre » and « Fermer » switch to another company, which opens the session this page waits for: the page
+  // left for the shell's « Mon compte » over the page just asked for.
+  it('lets the page its own content asked for win once the switch opens a company', async () => {
+    const harness = await open();
+    const router = TestBed.inject(Router);
+
+    // As `CompanyFacade.switchTo` does: the session is held, then the page asks for the next one.
+    closed.set(false);
+    me.set({ company: { id: 'c2' } });
+    const arrived = Promise.resolve().then(() => router.navigateByUrl('/members'));
+
+    expect(await arrived).toBe(true);
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/members');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-MEMBERS-PAGE');
+  });
+
+  it('opens the application after all when the page its content asked for is refused', async () => {
+    const harness = await open();
+    const router = TestBed.inject(Router);
+    router.config.push({
+      path: 'refused',
+      canActivate: [() => new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 20))],
+      component: MembersPage,
+    });
+
+    closed.set(false);
+    me.set({ company: { id: 'c2' } });
+    void Promise.resolve().then(() => router.navigateByUrl('/refused'));
+
+    await vi.waitFor(() =>
+      expect(harness.routeNativeElement?.tagName).toBe('APP-SHELL-ACCOUNT-PAGE'),
+    );
   });
 });

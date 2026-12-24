@@ -29,7 +29,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RoleKeyPipe } from '../shared/i18n/role-key';
-import { filter, firstValueFrom, map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { SETTINGS_INDEX } from './settings-area';
 import { ErasureBanner } from '../data-erasure/erasure-banner';
 import { SupportBanner } from '../support-access/support-banner';
@@ -64,9 +64,6 @@ import { WatchFacade } from '../watch/watch-facade';
 import { WATCHED_KINDS } from '../watch/watch-types';
 import { SESSION_KINDS, withSessionKinds } from '../shared/session/session-kinds';
 import { Feedback } from '../shared/feedback/feedback';
-import { TextsParts } from '../shared/i18n/texts-part';
-import type { AgainAnswer } from '../auth/sign-in-again-dialog';
-import { RequestActivity } from '../shared/feedback/request-activity';
 import { LANGUAGE_NAMES, LanguageFacade } from '../shared/i18n/language-facade';
 import { LanguageDialog } from '../shared/i18n/language-dialog';
 import { type SchemePreference, ThemeFacade } from '../shared/theme/theme-facade';
@@ -118,7 +115,6 @@ import {
   withComing,
 } from './nav-manifest';
 import { comingEntries, plannedCommands } from './planned-nav';
-import { signInAddress } from '../shared/session/return-to';
 import { Immersive } from '../shared/ui/immersive';
 import { SETTINGS_BESIDE_WINDOW, WINDOW_CLASS } from '../shared/ui/window-class';
 import { typedText } from '../shared/form/typed-text';
@@ -233,8 +229,6 @@ export class AppShell {
   );
   private readonly scans = inject(ScanBus);
   private readonly feedback = inject(Feedback);
-  private readonly texts = inject(TextsParts);
-  private readonly live = inject(LiveChanges);
   /** Whether this page said a burst was shorter than this browser's shortest scan: once is enough to find why. */
   private saidShort = false;
   /** The product whose page is on view, which the scan card offers a code nobody holds to first. */
@@ -244,7 +238,6 @@ export class AppShell {
   protected readonly scanCount = this.scans.multiplier;
   /** A screen shortcut waiting out the scan gap before it runs; see `onKeydown`. */
   private heldShortcut: ReturnType<typeof setTimeout> | null = null;
-  private readonly activity = inject(RequestActivity);
   protected readonly theme = inject(ThemeFacade);
   private readonly watch = inject(WatchFacade);
   /** The company whose « À surveiller » this person may read, or null: the count is read for no one else. */
@@ -500,10 +493,6 @@ export class AppShell {
     });
     // A scan no screen acts on opens the card of what it names.
     this.scans.fallback((scan) => this.openScan(scan.code));
-    // A session that ended while the page was open (expired, or ended from another device) sends the person back to
-    // sign in with a word of why, instead of leaving every screen failing one request at a time. A refusal that landed
-    // after the last redirect, while no shell was open, belongs to that ended session and must not eject a new one.
-    this.activity.acknowledgeExpiry();
     // What changed about this session (a role, a module switched, the company approved, suspended or its
     // subscription changed) shows at once, whoever changed it: another person's change through the connection, this
     // tab's own through its request's answer (`liveChangesInterceptor`). Not the company's name: nothing writes it,
@@ -545,71 +534,6 @@ export class AppShell {
       if (this.auth.companyClosed())
         untracked(() => void this.router.navigateByUrl('/awaiting-approval'));
     });
-    effect(() => {
-      if (!this.activity.sessionExpired()) return;
-      untracked(() => {
-        this.activity.acknowledgeExpiry();
-        // Every request the lapsed session sends is refused alike: one question at a time.
-        if (this.askingAgain) return;
-        const me = this.auth.me();
-        if (this.unsaved.count() > 0 && me !== null && !me.user.demo) void this.askToSignInAgain();
-        else this.toSignIn();
-      });
-    });
-  }
-
-  /** Whether the question about a lapsed session over unsaved work is on screen. */
-  private askingAgain = false;
-
-  /** The session is forgotten and the sign-in says why; the page's leave question names the session, not a choice. */
-  private toSignIn(): void {
-    this.auth.sessionEnded();
-    this.unsaved.sessionEnded();
-    void this.router.navigateByUrl(signInAddress(this.router.url, true));
-  }
-
-  /**
-   * The session lapsed over unsaved work: before anything is forgotten the person may sign in again over the page and
-   * save it, stay on the page to copy it, or leave it. A demo visitor's sandbox went with the session, so it is not asked.
-   */
-  private async askToSignInAgain(): Promise<void> {
-    this.askingAgain = true;
-    try {
-      await this.texts.open('session-again');
-      const { SignInAgainDialog } = await import('../auth/sign-in-again-dialog');
-      const answer = await firstValueFrom(
-        this.dialog
-          .open<InstanceType<typeof SignInAgainDialog>, unknown, AgainAnswer>(SignInAgainDialog, {
-            width: '28rem',
-          })
-          .afterClosed(),
-      );
-      switch (answer) {
-        case 'resumed':
-          this.feedback.success('session_again.resumed');
-          // What changed while the session was gone is read again; an open editor keeps what is typed.
-          this.live.readAgain();
-          return;
-        case 'moved':
-          // Another account or company now holds the session: the page's work is not theirs to save.
-          this.unsaved.savedAndLeaving();
-          this.feedback.notice('session_again.moved');
-          void this.router.navigateByUrl('/');
-          return;
-        case 'leave':
-          this.unsaved.savedAndLeaving();
-          this.toSignIn();
-          return;
-        case 'elsewhere':
-          this.toSignIn();
-          return;
-        default:
-          // Stayed: the page keeps what is typed, to copy; the next refused request asks again.
-          return;
-      }
-    } finally {
-      this.askingAgain = false;
-    }
   }
 
   /**
