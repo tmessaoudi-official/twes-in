@@ -6,6 +6,7 @@ import type { SaidEffect } from '../effects/effects';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
 import {
+  FOLLOWED_MERGE,
   IMPORT_CHANGES_KEPT,
   IMPORT_CHANGES_NOTED,
   LINKS_CLEARED,
@@ -19,9 +20,9 @@ import { RECORDS_TEXTS } from './records-texts';
 
 /**
  * Says the links a delete emptied, and those its restore left, once the delete's own toast has closed (docs/SPEC.md
- * § 7: never silent), the values a merge's undo left on the record kept, and an import's changes its restore left: one
- * sentence per kind, each table counted in words. Past what a header carries the API folds a kind to its count, said as
- * other records.
+ * § 7: never silent), the values a merge's undo left on the record kept, what came back under the record a merge
+ * kept since, and an import's changes its restore left: one sentence per kind, each table counted in words. Past what a
+ * header carries the API folds a kind to its count, said as other records.
  */
 @Injectable({ providedIn: 'root' })
 export class RecordEffectsSaid {
@@ -36,6 +37,7 @@ export class RecordEffectsSaid {
       LINKS_NOT_RESTORED,
       PLACED_NOT_RESTORED,
       MERGE_VALUES_KEPT,
+      FOLLOWED_MERGE,
     ]) {
       const own = effects.filter((effect) => effect.kind === kind);
       if (own.length === 0) continue;

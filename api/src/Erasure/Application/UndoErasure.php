@@ -17,6 +17,7 @@ use App\Audit\Domain\ValueObject\Recorded;
 use App\Erasure\Domain\Exception\ErasureNoLongerPending;
 use App\Erasure\Domain\Model\DataErasure;
 use App\Erasure\Domain\Repository\DataErasureRepository;
+use App\Records\Application\Merge\FollowMerges;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Transactions;
@@ -28,7 +29,7 @@ use Symfony\Component\Uid\Uuid;
  * « Annuler l'effacement »: everything the erasure took comes back in one go, as it was, until the erasure's end, and
  * not one second after, whether or not the worker has ended it yet. When something made since stands in the way, or a
  * record it names was deleted since, nothing comes back and the erasure still waits, so the owner may clear the way or
- * put that record back, and try again.
+ * put that record back, and try again. What names a record merged into another since comes back under the one kept.
  */
 final readonly class UndoErasure implements DeclaresAuditActions
 {
@@ -38,6 +39,7 @@ final readonly class UndoErasure implements DeclaresAuditActions
         private ErasureGate $gate,
         private ErasureCatalogue $catalogue,
         private ErasureStore $store,
+        private FollowMerges $merges,
         private DataErasureRepository $erasures,
         private AuditTrail $audit,
         private LiveChanges $liveChanges,
@@ -63,6 +65,7 @@ final readonly class UndoErasure implements DeclaresAuditActions
             if (!$erasure->isUndoableAt($now)) {
                 throw new ErasureNoLongerPending('This erasure can no longer be undone.');
             }
+            $this->merges->handle($company->getId(), $erasure->getId());
             $this->store->restore($company->getId(), $erasure->getId(), $this->catalogue->references());
             $erasure->undo($now);
             $this->erasures->save($erasure);

@@ -22,6 +22,8 @@ use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\RecoveryCodeRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Records\Application\DeclaresRecordReferences;
+use App\Records\Application\Merge\CopiedRows;
+use App\Records\Application\Merge\FollowMerges;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordStore;
 use App\Records\Application\RecordSubject;
@@ -116,6 +118,19 @@ final class RestoreRecordsTest extends TestCase
         $removals = $this->createStub(RecordRemovalRepository::class);
         $removals->method('lockedOfId')->willReturn($removal);
 
+        // The subject every removal here names: a merge's undo reads it before the proof.
+        $catalogue = new RecordCatalogue([new readonly class implements DeclaresRecordReferences {
+            public function subjects(): array
+            {
+                return [new RecordSubject('customer', 'customer.write', null, ['name'])];
+            }
+
+            public function references(): array
+            {
+                return [];
+            }
+        }]);
+
         return (new RestoreRecords(
             $this->createStub(RecordStore::class),
             $removals,
@@ -123,20 +138,10 @@ final class RestoreRecordsTest extends TestCase
             new FakeTransactions(),
             $this->clock,
             $this->stepUp(),
-            // The subject every removal here names: a merge's undo reads it before the proof.
-            new RecordCatalogue([new readonly class implements DeclaresRecordReferences {
-                public function subjects(): array
-                {
-                    return [new RecordSubject('customer', 'customer.write', null, ['name'])];
-                }
-
-                public function references(): array
-                {
-                    return [];
-                }
-            }]),
+            $catalogue,
             $this->createStub(LiveChanges::class),
             $this->createStub(Effects::class),
+            new FollowMerges($catalogue, $this->createStub(CopiedRows::class), $this->createStub(Effects::class)),
             onRestore: $onRestore,
         ))->handle($this->company, $removal->getId(), $this->person);
     }

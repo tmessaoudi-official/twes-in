@@ -258,23 +258,16 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame(['Sotumag Sfax', false], [$connection->fetchOne('SELECT name FROM vendor WHERE id = ?', [$merged]), $connection->fetchOne('SELECT is_active FROM vendor WHERE id = ?', [$merged])]);
     }
 
-    public function testADraftPutBackFromTheBinAfterItsVendorWasMergedAwayGoesNowhereUntilItNamesTheVendorKept(): void
+    public function testADraftNamingAVendorMergedAwayGoesNowhereUntilItNamesTheVendorKept(): void
     {
-        // The bin keeps a draft as it was deleted, so a merge made meanwhile never moved it: sent or recorded as it
-        // stands, it would name the duplicate the merge retired, on the vendor's order and in the books.
+        // A merge moves the drafts, those in the bin as they come back: one that names the vendor merged away all the
+        // same, put back by the release before this one, would name the duplicate on the vendor's order and in the books.
         $this->signedIn();
         [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
         $drafts = ['purchase_order' => $this->anOrder($merged), 'expense' => $this->anExpense($merged)];
-        $removals = [];
-        foreach ($drafts as $subject => $id) {
-            $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
-            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-            $removals[$subject] = $this->stringAt($this->json(), 'id');
-        }
         $this->merged($kept, [$merged]);
-        foreach ($removals as $removal) {
-            $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
-            self::assertResponseIsSuccessful();
+        foreach ($drafts as $subject => $id) {
+            $this->em()->getConnection()->update($subject, ['vendor_id' => $merged], ['id' => $id]);
         }
 
         $this->postJson($this->path('purchase-orders/'.$drafts['purchase_order'].'/send'), null);
@@ -310,6 +303,54 @@ final class VendorMergeTest extends ApiTestCase
         }
 
         self::assertSame($merged, $this->vendorOf($subject, $id));
+    }
+
+    /** What was deleted before the merge comes back under the vendor kept, and goes back with the merge's undo. */
+    #[DataProvider('movedAndDeletable')]
+    public function testADraftDeletedBeforeTheMergeComesBackUnderTheVendorKeptAndGoesBackWithTheMergesUndo(string $subject): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $id = 'expense' === $subject ? $this->anExpense($merged) : $this->anOrder($merged);
+        $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+
+        foreach ([[$removal, $kept], [$merge, $merged]] as [$undone, $named]) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            self::assertSame($named, $this->vendorOf($subject, $id));
+        }
+    }
+
+    /**
+     * A product deleted while two vendors supplied it, merged into one since: it comes back bought from the vendor kept
+     * once, and from both again once the merge is undone.
+     */
+    public function testAProductDeletedBeforeItsTwoVendorsWereMergedComesBackSuppliedOnceByTheOneKept(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $this->supplies('BOU-8', $kept);
+        $this->supplies('BOU-8', $merged);
+        $this->aSupplierCode('BOU-8', $merged, 'SFX-88');
+        $before = $this->state();
+        $this->postJson($this->path('record-removals'), ['subject' => 'product', 'ids' => [$this->products['BOU-8']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame([[$this->products['BOU-8'], $kept]], $this->supplied());
+        self::assertSame($kept, $this->em()->getConnection()->fetchOne("SELECT supplier_id::text FROM product_barcode WHERE code = 'SFX-88'"));
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame($before, $this->state());
     }
 
     /** @return iterable<string, array{string}> */
@@ -457,15 +498,11 @@ final class VendorMergeTest extends ApiTestCase
         $this->postJson($this->path('recurring-expenses'), ['modelExpenseId' => $model, 'unit' => 'week', 'every' => 1, 'anchor' => null, 'monthDay' => null, 'ordinal' => null, 'weekday' => null, 'startsOn' => self::dayOf($this->company), 'endsOn' => null, 'variableAmount' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $recurring = $this->stringAt($this->json(), 'id');
-        // In the bin while the vendors are merged, so it comes back under the one merged away.
         $draft = $this->anExpense($merged);
-        $this->em()->getConnection()->executeStatement('UPDATE expense SET amount_to_check = true WHERE id = ?', [$draft]);
-        $this->postJson($this->path('record-removals'), ['subject' => 'expense', 'ids' => [$draft]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $removal = $this->stringAt($this->json(), 'id');
         $this->merged($kept, [$merged]);
-        $this->postJson($this->path("record-removals/$removal/restore"), null);
-        self::assertResponseIsSuccessful();
+        // Written by hand: a merge moves the drafts it finds, those in the bin included, and one still naming the vendor
+        // merged away is named like the rest.
+        $this->em()->getConnection()->executeStatement('UPDATE expense SET amount_to_check = true, vendor_id = ? WHERE id = ?', [$merged, $draft]);
         $named = function () use ($model, $draft, $recurring): array {
             $names = [];
             foreach (["expenses/$model", "expenses/$draft"] as $path) {

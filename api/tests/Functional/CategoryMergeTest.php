@@ -267,6 +267,28 @@ final class CategoryMergeTest extends ApiTestCase
         self::assertSame($screws, $this->parentOf($sub));
     }
 
+    /**
+     * A category merged away is gone, not kept as another name: a product deleted under it before the merge comes back
+     * under the category kept, as those there moved, and goes back with the merge's undo.
+     */
+    public function testAProductDeletedBeforeItsCategoryWasMergedComesBackUnderTheOneKept(): void
+    {
+        $this->signedIn();
+        $kept = $this->aCategory('Visserie');
+        $screws = $this->aCategory('Vis');
+        $product = $this->aProduct('VIS-4', $screws);
+        $this->postJson($this->path('record-removals'), ['subject' => 'product', 'ids' => [$product]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $merge = $this->stringAt($this->merged($kept, [$screws]), 'id');
+
+        foreach ([[$removal, $kept], [$merge, $screws]] as [$undone, $category]) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            self::assertSame($category, $this->categoryOf($product));
+        }
+    }
+
     /** Past its day a merge is final: what it kept for the undo goes, and the rows it moved stay with the record kept. */
     public function testAMergePastItsDayIsFinalAndLetsGoWhatItKept(): void
     {

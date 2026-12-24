@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace App\Module\Customers\Infrastructure\Records;
 
-use App\Records\Application\Merge\HolderMergedSince;
 use App\Records\Application\Merge\MergeChanges;
 use App\Records\Application\RemovalEffects;
 use App\Records\Application\RemovalRestored;
@@ -28,7 +27,7 @@ use Symfony\Component\Uid\Uuid;
  * it; the contact deleted is copied as not the main one, so putting it back never meets the index. Both changes are
  * noted under the removal. Put back, the contact takes the role again where the one it went to still holds it, or where
  * the customer has none; one made the main contact since keeps it, and the answer says how many came back beside it.
- * A contact whose customer was merged into another since is not put back: the merge is undone first.
+ * One whose customer was merged into another since comes back under the customer kept (`FollowMerges`), beside its main one.
  */
 final readonly class ContactRemovals implements RemovalEffects, RemovalRestored
 {
@@ -75,12 +74,6 @@ final readonly class ContactRemovals implements RemovalEffects, RemovalRestored
         }
         $companyId = $company->getId();
         $back = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $removal->recordIds());
-        if (false !== $this->connection->fetchOne(
-            'SELECT 1 FROM contact c JOIN customer u ON u.id = c.customer_id AND u.company_id = c.company_id WHERE c.company_id = :company AND c.id = ANY(CAST(:ids AS uuid[])) AND u.merged_into_id IS NOT NULL LIMIT 1',
-            ['company' => $companyId->toRfc4122(), 'ids' => self::array($back)],
-        )) {
-            throw new HolderMergedSince('customer');
-        }
         $noted = $this->changes->noted($companyId, $removal->getId(), self::TABLE, self::COLUMN);
         $wereMain = array_keys(array_filter($noted, static fn (array $change, string $id): bool => 'true' === $change['from'] && 'false' === $change['to'] && \in_array($id, $back, true), \ARRAY_FILTER_USE_BOTH));
         if ([] === $wereMain) {

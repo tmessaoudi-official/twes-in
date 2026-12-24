@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Records\Infrastructure;
 
 use App\Files\Infrastructure\Doctrine\UnnamedFiles;
+use App\Records\Application\Merge\CopiedRows;
+use App\Records\Application\Merge\FollowedMerge;
 use App\Records\Application\Merge\MergeChanges;
 use App\Records\Application\Merge\MergeConflict;
 use App\Records\Application\MergedAway;
@@ -39,7 +41,7 @@ use Symfony\Component\Uid\Uuid;
  * `jsonb_populate_record` with the columns it was copied with that the table still has, so a column added within the
  * day takes its default.
  */
-final readonly class DbalRecordStore implements RecordStore, MergeChanges
+final readonly class DbalRecordStore implements RecordStore, MergeChanges, CopiedRows
 {
     /** The records a removal takes come back first; what belongs to them, which names them, after; what belongs to that, last. */
     private const int RECORD_STEP = 0;
@@ -56,6 +58,9 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
     private const string ERASED = 'data_erasure_row';
     /** Every table holding whole rows to be put back later, and what tells one of those from a link's old value. */
     private const array COPIES = ['record_removal_row' => 'cleared_column IS NULL', self::ERASED => "kind = 'row'"];
+
+    /** What took the rows each of those tables holds, a delete or an erasure. */
+    private const array TAKEN_BY = ['record_removal_row' => 'removal_id', self::ERASED => 'erasure_id'];
 
     /** Copies the rows a statement named `gone` returns under the removal, at the step given. */
     private const string COPY = 'INSERT INTO record_removal_row (id, removal_id, company_id, table_name, step, snapshot) SELECT gen_random_uuid(), :removal, :company, :table, %d, to_jsonb(gone) FROM gone';
@@ -548,6 +553,135 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
                 $parameters,
             );
         }
+    }
+
+    public function namedBy(Uuid $companyId, Uuid $takenBy, RecordReference $reference): array
+    {
+        $named = [];
+        $id = RecordLink::CompanyPath === $reference->link ? "split_part(r.snapshot->>:column, '/', 2)" : 'r.snapshot->>:column';
+        foreach (self::COPIES as $copies => $ofARow) {
+            [$moving, $parameters] = $this->copiesMoving($companyId, $takenBy, $reference, $copies);
+            $named = [...$named, ...array_map(self::text(...), $this->connection->fetchFirstColumn(
+                \sprintf('SELECT DISTINCT %s FROM %s r WHERE %s AND r.snapshot->>:column IS NOT NULL ORDER BY 1', $id, $copies, $moving),
+                $parameters,
+            ))];
+        }
+
+        return array_map(Uuid::fromString(...), $named);
+    }
+
+    public function mergedInto(Uuid $companyId, RecordSubject $subject, Uuid $id): ?FollowedMerge
+    {
+        $parameters = ['company' => $companyId->toRfc4122(), 'id' => $id->toRfc4122()];
+        $aliased = MergedAway::Aliased === $subject->mergedAway;
+        $standing = $this->connection->fetchAssociative(
+            \sprintf('SELECT %s AS into_id FROM %s WHERE company_id = :company AND id = :id FOR SHARE', $aliased ? 'merged_into_id::text' : 'CAST(NULL AS text)', $this->name($subject->table)),
+            $parameters,
+        );
+        if (false !== $standing && null === $standing['into_id']) {
+            return null;
+        }
+        if (!$aliased) {
+            // One a merge removed has no row to say so: the merge that took it does, until it is undone.
+            $merge = $this->connection->fetchAssociative(
+                "SELECT id::text AS id, kept_id::text AS kept, state FROM record_removal WHERE company_id = :company AND subject = :subject AND kind = :merge AND state <> :restored AND kept_id IS NOT NULL AND items @> jsonb_build_array(jsonb_build_object('id', CAST(:id AS text))) ORDER BY removed_at DESC, id DESC LIMIT 1",
+                [...$parameters, 'subject' => $subject->table, 'merge' => RemovalKind::Merge->value, 'restored' => RemovalState::Restored->value],
+            );
+
+            return false === $merge ? null : new FollowedMerge(Uuid::fromString(self::text($merge['kept'])), RemovalState::Pending->value === $merge['state'] ? Uuid::fromString(self::text($merge['id'])) : null);
+        }
+        if (false === $standing) {
+            return null;
+        }
+        // The alias names the last record kept: the merges still undoable say, between them, by which one it went first.
+        $links = $this->connection->fetchAllAssociative(
+            "SELECT removal_id::text AS merge, from_value, to_value FROM record_merge_move WHERE company_id = :company AND table_name = :subject AND column_name = 'merged_into_id' AND row_id = :id",
+            [...$parameters, 'subject' => $subject->table],
+        );
+        foreach ($links as $link) {
+            if (null === $link['from_value']) {
+                return new FollowedMerge(Uuid::fromString(self::text($link['to_value'])), Uuid::fromString(self::text($link['merge'])));
+            }
+        }
+        // Its own merge is final: it stands where that one left it, before those that moved it on.
+        $after = array_column($links, 'to_value');
+        foreach ($links as $link) {
+            if (!\in_array($link['from_value'], $after, true)) {
+                return new FollowedMerge(Uuid::fromString(self::text($link['from_value'])), null);
+            }
+        }
+
+        return new FollowedMerge(Uuid::fromString(self::text($standing['into_id'])), null);
+    }
+
+    public function follow(Uuid $companyId, Uuid $takenBy, RecordReference $reference, Uuid $id, FollowedMerge $merge): int
+    {
+        $moved = 0;
+        $column = $this->name($reference->column);
+        $kept = $this->value($reference, $companyId, $merge->keptId);
+        foreach (self::COPIES as $copies => $ofARow) {
+            [$moving, $parameters] = $this->copiesMoving($companyId, $takenBy, $reference, $copies);
+            $parameters = [...$parameters, 'from' => $this->value($reference, $companyId, $id), 'kept' => $kept];
+            $moving .= ' AND r.snapshot->>:column = :from';
+            if ([] !== $reference->twinColumns) {
+                $twins = static fn (string $other): string => implode(' AND ', array_map(static fn (string $twin): string => \sprintf("%s->'%s' IS NOT DISTINCT FROM r.snapshot->'%s'", $other, $twin, $twin), $reference->twinColumns));
+                $gone = \sprintf('DELETE FROM %1$s r WHERE %2$s AND (EXISTS (SELECT 1 FROM %1$s o WHERE o.company_id = r.company_id AND o.%3$s = :by AND o.table_name = :table AND o.%4$s AND o.snapshot->>:column = :kept AND %5$s) OR EXISTS (SELECT 1 FROM %6$s k WHERE k.company_id = :company AND k.%7$s::text = :kept AND %8$s))', $copies, $moving, self::TAKEN_BY[$copies], $ofARow, $twins('o.snapshot'), $this->name($reference->table), $column, $twins('to_jsonb(k)'));
+                $this->connection->executeStatement(
+                    null === $merge->mergeId ? $gone : \sprintf('WITH gone AS (%s RETURNING r.snapshot) INSERT INTO record_removal_row (id, removal_id, company_id, table_name, step, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, %d, snapshot FROM gone', $gone, self::OWNED_STEP),
+                    null === $merge->mergeId ? $parameters : [...$parameters, 'merge' => $merge->mergeId->toRfc4122()],
+                );
+            }
+            // The document of a line that moves is another version of it, as one whose lines a merge moves is.
+            if (null !== $reference->parentTable && null !== $reference->parentKey && $this->isVersioned($reference->parentTable)) {
+                $this->connection->executeStatement(
+                    \sprintf("UPDATE %1\$s p SET snapshot = %2\$s WHERE p.company_id = :company AND p.%3\$s = :by AND p.table_name = :parent AND p.%4\$s AND p.snapshot->>'id' IN (SELECT r.snapshot->>:key FROM %1\$s r WHERE %5\$s)", $copies, self::copyAsAnotherVersion('p.snapshot'), self::TAKEN_BY[$copies], $ofARow, $moving),
+                    [...array_diff_key($parameters, ['kept' => true]), 'parent' => $reference->parentTable, 'key' => $reference->parentKey],
+                );
+            }
+            $snapshot = \sprintf('jsonb_set(r.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(:kept AS %s)))', $this->columnType($reference->table, $reference->column));
+            $noted = null === $merge->mergeId ? '' : \sprintf(", noted AS (INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, :column, CAST(snapshot->>'id' AS uuid), :from, :kept, %s FROM moved)", RecordMerge::MovesOrDrops === $reference->onMerge ? 'snapshot' : 'CAST(NULL AS jsonb)');
+            $count = $this->connection->fetchOne(
+                \sprintf('WITH moved AS (UPDATE %s r SET snapshot = %s WHERE %s RETURNING r.snapshot)%s SELECT count(DISTINCT snapshot->>:owner)::int FROM moved', $copies, $this->isVersioned($reference->table) ? self::copyAsAnotherVersion($snapshot) : $snapshot, $moving, $noted),
+                [...$parameters, 'owner' => $reference->parentKey ?? 'id', ...(null === $merge->mergeId ? [] : ['merge' => $merge->mergeId->toRfc4122()])],
+            );
+            $moved += \is_int($count) ? $count : throw new \LogicException('A count reads as an integer.');
+        }
+
+        return $moved;
+    }
+
+    /**
+     * The copies of a reference's rows one delete or erasure took, on those a merge would move: a draft, not an issued
+     * document, a line as its document copied beside it is.
+     *
+     * @return array{string, array<string, string>}
+     */
+    private function copiesMoving(Uuid $companyId, Uuid $takenBy, RecordReference $reference, string $copies): array
+    {
+        $by = self::TAKEN_BY[$copies];
+        $ofARow = self::COPIES[$copies];
+        $condition = \sprintf('r.company_id = :company AND r.%s = :by AND r.table_name = :table AND r.%s', $by, $ofARow);
+        $parameters = ['company' => $companyId->toRfc4122(), 'by' => $takenBy->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column];
+        if (null !== $reference->whereColumn && null !== $reference->whereValue) {
+            $condition .= ' AND r.snapshot->>:where_column = :scope';
+            $parameters = [...$parameters, 'where_column' => $reference->whereColumn, 'scope' => $reference->whereValue];
+        }
+        if (null === $reference->movesWhereColumn) {
+            return [$condition, $parameters];
+        }
+        $of = null === $reference->parentTable ? 'r' : 'd';
+        $moves = \sprintf('%s.snapshot->>:moves_column = ANY(CAST(:moving AS text[]))', $of);
+        $parameters = [...$parameters, 'moves_column' => $reference->movesWhereColumn, 'moving' => self::texts($reference->movesWhereValues)];
+        if (null !== $reference->movesAlsoWhereColumn) {
+            $moves .= \sprintf(' AND %s.snapshot->>:also_column = ANY(CAST(:moving_also AS text[]))', $of);
+            $parameters = [...$parameters, 'also_column' => $reference->movesAlsoWhereColumn, 'moving_also' => self::texts($reference->movesAlsoWhereValues)];
+        }
+        if (null !== $reference->parentTable) {
+            $moves = \sprintf("EXISTS (SELECT 1 FROM %s d WHERE d.company_id = r.company_id AND d.%s = :by AND d.table_name = :document AND d.%s AND d.snapshot->>'id' = r.snapshot->>:document_key AND %s)", $copies, $by, $ofARow, $moves);
+            $parameters = [...$parameters, 'document' => $reference->parentTable, 'document_key' => (string) $reference->parentKey];
+        }
+
+        return [$condition.' AND '.$moves, $parameters];
     }
 
     /** The copy with its version one further; one copied before its table kept versions is left to the column's default. */

@@ -24,6 +24,7 @@ use App\Module\Invoices\Infrastructure\DataHealth\InvoiceDataChecks;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Records\Application\EndDueRemovals;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Domain\Model\PostalAddress;
@@ -203,23 +204,16 @@ final class CustomerMergeTest extends ApiTestCase
         }
     }
 
-    public function testADraftPutBackFromTheBinAfterItsCustomerWasMergedAwayTakesNoNumberUntilItNamesTheCustomerKept(): void
+    public function testADraftNamingACustomerMergedAwayTakesNoNumberUntilItNamesTheCustomerKept(): void
     {
-        // The bin keeps the draft as it was deleted, so a merge made meanwhile never moved it: numbered as it stands, it
-        // would print the duplicate the merge retired.
+        // A merge moves the drafts, those in the bin as they come back: one that names the customer merged away all the
+        // same, put back by the release before this one, would print the duplicate the merge retired.
         $this->signedIn();
         [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
         $drafts = ['invoice' => $this->anInvoice($merged), 'quote' => $this->aQuote($merged), 'delivery_note' => $this->aDeliveryNote($merged)];
-        $removals = [];
-        foreach ($drafts as $subject => $id) {
-            $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
-            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-            $removals[$subject] = $this->stringAt($this->json(), 'id');
-        }
         $this->merged($kept, [$merged]);
-        foreach ($removals as $removal) {
-            $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
-            self::assertResponseIsSuccessful();
+        foreach ($drafts as $subject => $id) {
+            $this->em()->getConnection()->executeStatement(\sprintf('UPDATE %s SET customer_id = ? WHERE id = ?', $subject), [$merged, $id]);
         }
 
         $steps = ['invoice' => 'invoices/%s/issue', 'quote' => 'quotes/%s/send', 'delivery_note' => 'delivery-notes/%s/validate'];
@@ -1049,22 +1043,98 @@ final class CustomerMergeTest extends ApiTestCase
         );
     }
 
-    public function testAContactWhoseCustomerWasMergedSinceIsNotPutBack(): void
+    /**
+     * What was deleted before the merge comes back under the customer kept, as the merge moved the rest, and says so;
+     * undoing the merge takes it back with the others, each time another version for whoever has it open.
+     */
+    #[DataProvider('movedAndDeletable')]
+    public function testWhatWasDeletedBeforeTheMergeComesBackUnderTheCustomerKeptAndGoesBackWithTheMergesUndo(string $subject): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $id = $this->ofCustomer($subject, $merged);
+        $version = $this->storedVersion($subject, $id);
+        $removal = $this->deleted($subject, $id);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+
+        $this->restored($removal);
+
+        self::assertSame([['kind' => 'records.followed_merge', 'id' => $removal, 'params' => ['table' => $subject, 'count' => 1]]], $this->effects('records.followed_merge'));
+        self::assertSame([$kept, $version + 1], [$this->customerOf($subject, $id), $this->storedVersion($subject, $id)]);
+
+        $this->restored($merge);
+
+        self::assertSame([$merged, $version + 2], [$this->customerOf($subject, $id), $this->storedVersion($subject, $id)]);
+    }
+
+    /** Merged twice on, it follows both, and each undo takes it one customer back. */
+    public function testWhatWasDeletedBeforeTwoMergesFollowsBothAndComesBackOneAtATime(): void
+    {
+        $this->signedIn();
+        [$last, $between, $first] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $draft = $this->anInvoice($first);
+        $removal = $this->deleted('invoice', $draft);
+        $merges = [$this->stringAt($this->merged($between, [$first]), 'id'), $this->stringAt($this->merged($last, [$between]), 'id')];
+
+        $this->restored($removal);
+        self::assertSame($last, $this->customerOf('invoice', $draft));
+
+        $this->restored($merges[1]);
+        self::assertSame($between, $this->customerOf('invoice', $draft));
+        $this->restored($merges[0]);
+        self::assertSame($first, $this->customerOf('invoice', $draft));
+    }
+
+    /** Once the first of two merges is final, the second's undo still takes the draft back to the customer between. */
+    public function testWhatWasDeletedBeforeAMergeSinceFinalFollowsItAndTheNextOneStillComesUndone(): void
+    {
+        $this->signedIn();
+        [$last, $between, $first] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $draft = $this->anInvoice($first);
+        $removal = $this->deleted('invoice', $draft);
+        $final = $this->stringAt($this->merged($between, [$first]), 'id');
+        $this->em()->getConnection()->executeStatement("UPDATE record_removal SET effective_at = effective_at - interval '25 hours' WHERE id = ?", [$final]);
+        self::assertSame(1, static::getContainer()->get(EndDueRemovals::class)->handle());
+        $merge = $this->stringAt($this->merged($last, [$between]), 'id');
+
+        $this->restored($removal);
+        self::assertSame($last, $this->customerOf('invoice', $draft));
+
+        $this->restored($merge);
+        self::assertSame($between, $this->customerOf('invoice', $draft));
+    }
+
+    /** A draft credit note corrects its invoice, which stays with the customer it was issued to: so does the note. */
+    public function testADraftCreditNoteDeletedBeforeTheMergeStaysWithTheCustomerOfItsInvoice(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $invoice = $this->anInvoice($merged, issued: true);
+        $this->postJson($this->path("invoices/$invoice/credit-notes"), ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $note = $this->stringAt($this->json(), 'id');
+        $removal = $this->deleted('invoice', $note);
+        $this->merged($kept, [$merged]);
+
+        $this->restored($removal);
+
+        self::assertSame([$merged, []], [$this->customerOf('invoice', $note), $this->effects('records.followed_merge')]);
+    }
+
+    /** The main contact of the customer merged away joins the customer kept beside its main one, which keeps the role. */
+    public function testAMainContactDeletedBeforeTheMergeComesBackBesideTheMainOneOfTheCustomerKept(): void
     {
         $this->signedIn();
         [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
         $this->aContact($kept, 'Amel', primary: true);
         $karim = $this->aContact($merged, 'Karim', primary: true);
-        $this->postJson($this->path('record-removals'), ['subject' => 'contact', 'ids' => [$karim]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
-        $removal = $this->stringAt($this->json(), 'id');
+        $removal = $this->deleted('contact', $karim);
         $this->merged($kept, [$merged]);
 
-        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        $this->restored($removal);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame(['error' => 'restore_merged_holder'], $this->json());
-        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM contact WHERE id = ?', [$karim]));
+        self::assertSame([$kept, ['Amel']], [$this->customerOf('contact', $karim), $this->mainContactsOf($kept)]);
+        self::assertSame([['kind' => 'customers.main_contact_kept', 'id' => $removal, 'params' => ['count' => 1]]], $this->effects('customers.main_contact_kept'));
     }
 
     /**
@@ -1076,13 +1146,7 @@ final class CustomerMergeTest extends ApiTestCase
     {
         $this->signedIn();
         [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
-        $id = match ($subject) {
-            'contact' => $this->aContact($merged, 'Karim', primary: false),
-            'invoice' => $this->anInvoice($merged),
-            'quote' => $this->aQuote($merged),
-            'delivery_note' => $this->aDeliveryNote($merged),
-            default => throw new \LogicException('A subject a customer merge moves.'),
-        };
+        $id = $this->ofCustomer($subject, $merged);
         $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
         $version = $this->storedVersion($subject, $id);
         $removal = $this->deleted($subject, $id);
@@ -1101,6 +1165,19 @@ final class CustomerMergeTest extends ApiTestCase
         yield 'a draft invoice' => ['invoice'];
         yield 'a draft quote' => ['quote'];
         yield 'a draft delivery note' => ['delivery_note'];
+        yield 'a price list' => ['price_list'];
+    }
+
+    private function ofCustomer(string $subject, string $customer): string
+    {
+        return match ($subject) {
+            'contact' => $this->aContact($customer, 'Karim', primary: false),
+            'invoice' => $this->anInvoice($customer),
+            'quote' => $this->aQuote($customer),
+            'delivery_note' => $this->aDeliveryNote($customer),
+            'price_list' => $this->aPriceList($customer),
+            default => throw new \LogicException('A subject a customer merge moves.'),
+        };
     }
 
     /** The main contact a merge made step down, deleted meanwhile, is its own customer's main one again. */

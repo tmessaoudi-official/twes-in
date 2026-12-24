@@ -16,7 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
-use App\Records\Application\Merge\HolderMergedSince;
+use App\Records\Application\Merge\FollowMerges;
 use App\Records\Application\Merge\MergeAlias;
 use App\Records\Application\Merge\MergeEffects;
 use App\Records\Application\Merge\MergeRefused;
@@ -44,7 +44,8 @@ use Symfony\Component\Uid\Uuid;
  * proof merging took, and is refused once the record kept traded since (goods received, an expense in the books). A
  * delete's or an import's restore asks none, since it only puts back what the person's own action took, unless the
  * operator makes every restore ask one (app.step_up.on_restore). A link the delete emptied is written back where it is
- * still empty, and the answer says how many were not.
+ * still empty, and the answer says how many were not. What names a record merged into another since comes back under
+ * the one kept (`FollowMerges`).
  */
 final readonly class RestoreRecords implements DeclaresAuditActions
 {
@@ -65,6 +66,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
         private RecordCatalogue $catalogue,
         private LiveChanges $liveChanges,
         private Effects $saying,
+        private FollowMerges $merges,
         /** Whether every restore asks a proof given again, as a merge's undo always does: an operator's choice. */
         #[Autowire(param: 'app.step_up.on_restore')]
         private bool $onRestore,
@@ -85,7 +87,6 @@ final readonly class RestoreRecords implements DeclaresAuditActions
      * @throws MergeAlias             when the record a merge kept was merged into another since
      * @throws MergeTransacted        when the record a merge kept traded since
      * @throws MergeRefused           when a module refuses to undo what it did for the merge
-     * @throws HolderMergedSince      when what it puts back belongs to a record merged into another since
      */
     public function handle(Company $company, Uuid $removalId, ?Uuid $actorUserId): RecordRemoval
     {
@@ -116,6 +117,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                     }
                 }
             }
+            $this->merges->handle($company->getId(), $removal->getId(), $removal->recordIds());
             // The rows first: a refused restore leaves the removal as it was, in memory too. What a merge moved goes back
             // once the records it names stand again.
             $left = $this->store->restore($company->getId(), $removal->getId());

@@ -392,10 +392,7 @@ final class DataErasureTest extends ApiTestCase
         $this->stepUp(self::PASSWORD);
         $own = 'customer' === $subject ? $this->customerId : $this->productId;
         $kept = $this->aTwinOf($subject);
-        $this->quote();
-        $this->invoice();
-        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customerId, 'establishmentId' => null, 'deliveryDate' => null, 'deliveryAddressLine1' => null, 'deliveryAddressLine2' => null, 'deliveryPostalCode' => null, 'deliveryCity' => null, 'deliveryCountryCode' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $this->productId, 'quantity' => '1']]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->aDraftOfEach();
         $named = fn (): array => array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
         $versions = fn (): array => array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
         self::assertSame([[$own], [$own], [$own]], $named());
@@ -416,6 +413,51 @@ final class DataErasureTest extends ApiTestCase
 
         self::assertSame([[$own], [$own], [$own]], $named());
         self::assertSame(array_map(static fn (int $version): int => $version + 1, $merged), $versions(), 'each another version, for whoever still has it open as the merge left it');
+    }
+
+    /**
+     * Erased before the merge, the drafts are in no table it reads: the erasure's undo brings them back under the record
+     * kept all the same, says so, and the merge's undo takes them back with whatever else it moved.
+     *
+     * @param array<string, string> $naming the tables whose rows name the record, and the column naming it
+     */
+    #[DataProvider('recordsMerged')]
+    public function testDraftsErasedBeforeAMergeComeBackUnderTheRecordKeptAndGoBackWithTheMergesUndo(string $subject, array $naming): void
+    {
+        $this->signedIn('owner@twes.local', 'owner');
+        $this->stepUp(self::PASSWORD);
+        $own = 'customer' === $subject ? $this->customerId : $this->productId;
+        $kept = $this->aTwinOf($subject);
+        $this->aDraftOfEach();
+        $named = fn (): array => array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
+        $versions = fn (): array => array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
+        $before = $versions();
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $erasure = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $kept, 'ids' => [$own]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $merge = $this->stringAt($this->json(), 'id');
+
+        $this->postJson($this->path("data-erasures/$erasure/undo"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame([[$kept], [$kept], [$kept]], $named());
+        self::assertEqualsCanonicalizing(array_map(static fn (string $table): array => ['kind' => 'records.followed_merge', 'id' => $erasure, 'params' => ['table' => $table, 'count' => 1]], ['quote', 'invoice', 'delivery_note']), $this->effects('records.followed_merge'));
+        self::assertSame(array_map(static fn (int $version): int => $version + 1, $before), $versions(), 'each another version, for whoever still has it open');
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame([[$own], [$own], [$own]], $named());
+    }
+
+    private function aDraftOfEach(): void
+    {
+        $this->quote();
+        $this->invoice();
+        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customerId, 'establishmentId' => null, 'deliveryDate' => null, 'deliveryAddressLine1' => null, 'deliveryAddressLine2' => null, 'deliveryPostalCode' => null, 'deliveryCity' => null, 'deliveryCountryCode' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $this->productId, 'quantity' => '1']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
     /** @return iterable<string, array{string, array<string, string>}> */

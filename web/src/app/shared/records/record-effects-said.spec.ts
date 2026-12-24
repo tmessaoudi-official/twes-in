@@ -12,6 +12,7 @@ import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import {
+  FOLLOWED_MERGE,
   IMPORT_CHANGES_KEPT,
   IMPORT_CHANGES_NOTED,
   LINKS_CLEARED,
@@ -109,6 +110,21 @@ describe('RecordEffectsSaid', () => {
         kind: 'notice',
         key: 'records.merge_values_kept',
         params: { links: '1 valeur(s) et 2 prix' },
+      },
+    ]);
+  });
+
+  it('says what came back under the record another was merged into since its delete', async () => {
+    await say([
+      { kind: FOLLOWED_MERGE, id: 'r1', params: { table: 'price_list_item', count: 2 } },
+      { kind: FOLLOWED_MERGE, id: 'r1', params: { table: 'setting', count: 1 } },
+    ]);
+
+    expect(said()).toEqual([
+      {
+        kind: 'notice',
+        key: 'records.followed_merge',
+        params: { links: '2 prix et 1 valeur(s)' },
       },
     ]);
   });
