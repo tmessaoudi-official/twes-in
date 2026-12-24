@@ -164,6 +164,10 @@ export class LoginPage {
    */
   private async offerPasskeys(): Promise<void> {
     if (!this.passkeysSupported()) return;
+    // Held before anything is waited for, so moving on or leaving withdraws an offer still being prepared.
+    this.withdrawOffer();
+    const offer = new AbortController();
+    this.offer = offer;
     const asked = await this.auth.passkeyAloneOptions();
     if (!asked.ok) {
       // Nobody asked for this one: the page says nothing of it, and the password is there.
@@ -171,10 +175,8 @@ export class LoginPage {
       return;
     }
     this.passkeyAlone.set(true);
-    if (this.step() !== 'email' || !(await this.passkeyClient.offersUnderTheField())) return;
-    this.withdrawOffer();
-    const offer = new AbortController();
-    this.offer = offer;
+    const offers = await this.passkeyClient.offersUnderTheField();
+    if (!offers || offer.signal.aborted) return;
     const outcome = await this.auth.signInWithPasskeyAlone(asked.options, {
       mediation: 'conditional',
       signal: offer.signal,

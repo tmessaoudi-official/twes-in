@@ -818,5 +818,27 @@ describe('LoginPage', () => {
       expect(query('login-error')).toBeNull();
       expect(query('password')).not.toBeNull();
     });
+
+    it.each(['goes on to the password', 'leaves'])(
+      'offers nothing under the field when the person %s before the browser said it can',
+      async (moved) => {
+        let can: (offers: boolean) => void = () => undefined;
+        passkeyClient.offersUnderTheField.mockReturnValue(
+          new Promise<boolean>((resolve) => (can = resolve)),
+        );
+        const { fixture, query } = await render(false, undefined, { challenge: 'waiting' });
+
+        if (moved === 'leaves') {
+          fixture.destroy();
+        } else {
+          type(query<HTMLInputElement>('email')!, 'owner@example.test');
+          await next(fixture, query);
+        }
+        can(true);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(passkeyClient.get).not.toHaveBeenCalled();
+      },
+    );
   });
 });
