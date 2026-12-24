@@ -207,6 +207,9 @@ elif [[ "$mode" != --compose ]]; then
   echo "deploy: $tag"
 fi
 
+# Every up removes the containers of services this release does not define (--remove-orphans): the release taken back, or
+# one that dropped a service, would leave its container running other code on the same database, started at every boot and
+# named by no later command. A service a profile keeps off is still defined, and a one-off still running is left alone.
 if [[ "$mode" == --build ]]; then
   set -a
   # shellcheck source=/dev/null
@@ -214,7 +217,7 @@ if [[ "$mode" == --build ]]; then
   set +a
   cd "$root"
   # extra-ca: a server's own build from its tag, never a cloud session's (no deploy from the cloud)
-  exec docker compose --env-file "$values" "${files[@]}" up -d --build --wait
+  exec docker compose --env-file "$values" "${files[@]}" up -d --build --wait --remove-orphans
 fi
 
 # The release is data: read line by line, never sourced, and each of its four values held to the one shape it may take.
@@ -347,7 +350,7 @@ echo "deploy: $revision ($way), by digest"
 cd "$root"
 [[ "$mode" == --again ]] || whole "$records/starting" "$revision" \
   || refuse "$records/starting could not be written (is the disk full?): nothing was started"
-if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait; then
+if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait --remove-orphans; then
   log_line failed || echo "deploy: $records/history could not be written (is the disk full?)" >&2
   echo "deploy: $revision did not start; the last line of $records/history before this one names what ran" >&2
   exit 1

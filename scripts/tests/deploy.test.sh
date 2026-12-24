@@ -79,7 +79,7 @@ echo "deploy"
 # --build: a self-hosted instance, built here from the release it checked out.
 d=$(repo); e=$(envfile)
 out=$(run "$d" --build "$e"); check "a clean release tag deploys" $? 0 "$out" "v2026.10.12.1"
-check "with the five files and the instance's own values" 0 0 "$(called)" "--env-file $e -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml up -d --build --wait"
+check "with the five files and the instance's own values" 0 0 "$(called)" "--env-file $e -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml up -d --build --wait --remove-orphans"
 check "built as the version git says it is" 0 0 "$(called)" "API_BUILD_VERSION=2026."
 
 d=$(repo); e=$(envfile); echo b > "$d/api/b.php"; git -C "$d" add -A; git -C "$d" commit -qm after
@@ -161,7 +161,7 @@ d=$(repo); e=$(envfile); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "twes
 $(release_lines "$head")"
 out=$(run "$d" --release "$e"); check "an annotated release tag deploys its images" $? 0 "$out" "v2026.10.12.1"
 check "  each download showing its own progress, never quiet" 0 0 "$out" "twes-in-web@sha256:$DIGEST: Pull complete"
-check "by their digests, over the release overlay, building nothing" 0 0 "$(called)" "-f compose.deploy.yaml -f compose.release.yaml up -d --no-build --wait"
+check "by their digests, over the release overlay, building nothing" 0 0 "$(called)" "-f compose.deploy.yaml -f compose.release.yaml up -d --no-build --wait --remove-orphans"
 check "the api image is the tag's" 0 0 "$(called)" "TWES_API_IMAGE=ghcr.invalid/o/twes-in-api@sha256:$DIGEST"
 check "the database image is the tag's" 0 0 "$(called)" "TWES_DATABASE_IMAGE=ghcr.invalid/o/twes-in-database@sha256:$DIGEST"
 check "each image is pulled by its digest first" 0 0 "$(tr '\n' ' ' < "$TMPDIR/docker.pulled")" "ghcr.invalid/o/twes-in-web@sha256:$DIGEST"
@@ -218,7 +218,7 @@ out=$(run "$d" --release "$e"); check "a registry named with its port is a regis
 d=$(repo); e=$(staging_values); echo c > "$d/api/c.php"; git -C "$d" add -A; git -C "$d" commit -qm next; head=$(git -C "$d" rev-parse HEAD)
 r="$TMPDIR/release.env"; release_lines "$head" > "$r"
 out=$(run "$d" --staging "$e" "$r"); check "a published commit with no tag deploys on staging" $? 0 "$out" "$head"
-check "  by its digests, building nothing" 0 0 "$(called)" "-f compose.release.yaml up -d --no-build --wait"
+check "  by its digests, building nothing" 0 0 "$(called)" "-f compose.release.yaml up -d --no-build --wait --remove-orphans"
 check "  and is written down" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "deployed $head staging"
 
 d=$(repo); e=$(envfile $'BACKUP_S3_PREFIX=staging/\n'); r="$TMPDIR/release.env"; release_lines "$(git -C "$d" rev-parse HEAD)" > "$r"
@@ -245,7 +245,7 @@ onprem_values() { envfile "TWES_INSTALL=onprem
 ${1:-}"; }
 d=$(repo); e=$(onprem_values); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
 out=$(run "$d" --release "$e"); check "a shop's installation deploys a release" $? 0 "$out" "running"
-check "  with its folder for backups and its own edge, by digest" 0 0 "$(called)" "--env-file $e -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.onprem.yaml -f compose.release.yaml up -d --no-build --wait"
+check "  with its folder for backups and its own edge, by digest" 0 0 "$(called)" "--env-file $e -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.onprem.yaml -f compose.release.yaml up -d --no-build --wait --remove-orphans"
 [[ "$(called)" != *"compose.deploy.yaml"* && "$(called)" != *"compose.backup-bucket.yaml"* ]]; check "  and never a server's edge or bucket" $? 0 "$(called)" ""
 
 d=$(repo); e=$(onprem_values 'BACKUP_OFFSITE=on'); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
@@ -284,7 +284,7 @@ out=$(run "$d" --compose "$e" ps); check "  a shop's values naming none of them 
 
 d=$(repo); e=$(onprem_values)
 out=$(run "$d" --build "$e"); check "a shop's installation may build from its release tag" $? 0 "$out" "v2026.10.12.1"
-check "  over its own layers" 0 0 "$(called)" "-f compose.backup-local.yaml -f compose.onprem.yaml up -d --build --wait"
+check "  over its own layers" 0 0 "$(called)" "-f compose.backup-local.yaml -f compose.onprem.yaml up -d --build --wait --remove-orphans"
 
 d=$(repo); e=$(onprem_values); r="$TMPDIR/release.env"; release_lines "$(git -C "$d" rev-parse HEAD)" > "$r"
 out=$(run "$d" --staging "$e" "$r"); check "a shop's values never deploy staging" $? 1 "$out" "TWES_INSTALL"
@@ -298,7 +298,7 @@ d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d"
 run "$d" --release "$e" >/dev/null
 out=$(run "$d" --again "$e"); check "the release deployed here starts again" $? 0 "$out" "running"
 check "  from the images it recorded, building nothing" 0 0 "$(called)" "TWES_API_IMAGE=ghcr.invalid/o/twes-in-api@sha256:$DIGEST"
-check "  over the installation's layers" 0 0 "$(called)" "-f compose.onprem.yaml -f compose.release.yaml up -d --no-build --wait"
+check "  over the installation's layers" 0 0 "$(called)" "-f compose.onprem.yaml -f compose.release.yaml up -d --no-build --wait --remove-orphans"
 [[ ! -f "$TMPDIR/docker.pulled" ]]; check "  and pulls nothing" $? 0 "" ""
 check "  and is written down" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "started $head again"
 
@@ -384,7 +384,7 @@ check "  nothing counted" 0 0 "[$(steps)]" "[]"
 # DEPLOY_EXTRA_FILES: make staging-check's own layers, taken under its compose project with --staging alone.
 d=$(repo); e=$(staging_values); r="$TMPDIR/release.env"; release_lines "$(git -C "$d" rev-parse HEAD)" > "$r"
 out=$(COMPOSE_PROJECT_NAME=twes-staging-check DEPLOY_EXTRA_FILES=/x/a.yaml:/x/b.yaml run "$d" --staging "$e" "$r"); check "the staging check adds its own layers" $? 0 "$out" "running"
-check "  after the release overlay, in order" 0 0 "$(called)" "-f compose.release.yaml -f /x/a.yaml -f /x/b.yaml up -d --no-build --wait"
+check "  after the release overlay, in order" 0 0 "$(called)" "-f compose.release.yaml -f /x/a.yaml -f /x/b.yaml up -d --no-build --wait --remove-orphans"
 
 d=$(repo); e=$(staging_values); r="$TMPDIR/release.env"; release_lines "$(git -C "$d" rev-parse HEAD)" > "$r"
 out=$(COMPOSE_PROJECT_NAME=twes DEPLOY_EXTRA_FILES=/x/a.yaml run "$d" --staging "$e" "$r"); check "extra layers under any other project are refused" $? 1 "$out" "DEPLOY_EXTRA_FILES"

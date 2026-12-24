@@ -171,6 +171,12 @@ and why, in the application and by mail, when a release that has the words next 
 which this release brings). Untried on a shop; the statement is the one
 `EndNamedGrantsTest` runs and `twes.test.sh` hands to the database.
 
+**A shop taken back to v2026.10.30.1 keeps a container of the release it left.** That release's `deploy.sh` leaves the
+containers of services it does not define, and the release after it adds one, `import-worker`, which then goes on running
+the withdrawn release's code at every start of the computer. On the shop's computer, `docker rm -f $(docker ps -aq
+--filter label=com.docker.compose.project=twes-in --filter label=com.docker.compose.service=import-worker)` removes it; it
+holds no data, and the next update makes it again. Later releases remove such a container themselves.
+
 ## Patch a release
 
 Tried in the scripts' own tests (`scripts/release/tests/tag-release.test.sh`, `publish.test.sh`,
