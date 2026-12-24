@@ -18,6 +18,7 @@ use App\ModuleRegistry\Domain\Model\ModuleInterest;
 use App\ModuleRegistry\Domain\Repository\ModuleInterestRepository;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\MembershipRepository;
@@ -47,6 +48,7 @@ final readonly class ModuleInterests implements DeclaresAuditActions
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private PassFailures $failures,
     ) {
     }
 
@@ -112,39 +114,59 @@ final readonly class ModuleInterests implements DeclaresAuditActions
 
     /**
      * Tells each company waiting for a module that now ships, through the members who may switch it on, and marks the
-     * wait told so a restart tells nobody again. Run at every start of the api, after the migrations.
+     * wait told so a restart tells nobody again. Run at every start of the api, after the migrations. One company that
+     * cannot be told keeps none of the others waiting, and fails the run once they are told.
      *
      * @return int how many companies' waits were told
+     *
+     * @throws \Throwable the first that could not be told, after the others were
      */
     public function announceArrivals(): int
     {
-        return $this->transactions->run(function (): int {
-            $now = $this->clock->now();
-            $told = 0;
-            foreach ($this->rows->waiting() as $row) {
-                $manifest = $this->catalog->get($row->getKey());
-                // Still planned, or dropped from the plan altogether: nothing has arrived.
-                if (null === $manifest || null !== $manifest->planned) {
-                    continue;
-                }
-                $company = $row->getCompany();
-                foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
-                    if ($membership->getRole()->grants(self::PERMISSION)) {
-                        $this->notifications->publish(new Notification(
-                            'user:'.$membership->getUser()->getId()->toRfc4122(),
-                            self::ARRIVED,
-                            ['module' => $manifest->key, 'label_key' => $manifest->labelKey, 'company' => $company->getName()],
-                            $company->getId()->toRfc4122(),
-                        ));
-                    }
-                }
-                $row->announce($now);
-                $this->rows->save($row);
-                ++$told;
+        $told = 0;
+        $failed = null;
+        foreach (array_map(static fn (ModuleInterest $row): array => [$row->getKey(), $row->getCompany()->getId()], $this->rows->waiting()) as [$key, $companyId]) {
+            $manifest = $this->catalog->get($key);
+            // Still planned, or dropped from the plan altogether: nothing has arrived.
+            if (null === $manifest || null !== $manifest->planned) {
+                continue;
             }
+            try {
+                $told += $this->transactions->run(fn (): bool => $this->announce($manifest, $companyId)) ? 1 : 0;
+            } catch (\Throwable $failure) {
+                $failed ??= $failure;
+                $this->failures->letGo($failure, 'The company {company} could not be told the module {module} arrived: {reason}', ['company' => $companyId->toRfc4122(), 'module' => $key]);
+            }
+        }
+        if (null !== $failed) {
+            throw $failed;
+        }
 
-            return $told;
-        });
+        return $told;
+    }
+
+    /** Whether the company was told, its wait read again: it may have been withdrawn meanwhile. */
+    private function announce(ModuleManifest $manifest, Uuid $companyId): bool
+    {
+        $row = $this->rows->ofKeyInCompany($manifest->key, $companyId);
+        if (null === $row || $row->isAnnounced()) {
+            return false;
+        }
+        $company = $row->getCompany();
+        foreach ($this->memberships->ofCompany($companyId) as $membership) {
+            if ($membership->getRole()->grants(self::PERMISSION)) {
+                $this->notifications->publish(new Notification(
+                    'user:'.$membership->getUser()->getId()->toRfc4122(),
+                    self::ARRIVED,
+                    ['module' => $manifest->key, 'label_key' => $manifest->labelKey, 'company' => $company->getName()],
+                    $companyId->toRfc4122(),
+                ));
+            }
+        }
+        $row->announce($this->clock->now());
+        $this->rows->save($row);
+
+        return true;
     }
 
     public function auditActions(): array

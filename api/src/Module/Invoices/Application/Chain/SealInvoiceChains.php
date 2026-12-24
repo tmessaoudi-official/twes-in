@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Application\Chain;
 
 use App\Module\Invoices\Domain\Service\InvoiceChainStore;
 use App\Module\Invoices\Domain\ValueObject\ChainSeries;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 
@@ -29,6 +30,7 @@ final readonly class SealInvoiceChains
         private InvoiceChainStore $chains,
         private AllocateNumber $numbers,
         private Transactions $transactions,
+        private PassFailures $failures,
     ) {
     }
 
@@ -64,23 +66,35 @@ final readonly class SealInvoiceChains
     }
 
     /**
-     * Seals every unsealed issued document, of all companies, holding each series while it is sealed.
+     * Seals every unsealed issued document, of all companies, holding each series while it is sealed. A series that
+     * cannot be sealed keeps none of the others waiting, and fails the run once they are sealed.
      *
      * @return int how many were sealed
+     *
+     * @throws \Throwable the first series' failure, after the others were sealed
      */
     public function all(): int
     {
         $sealed = 0;
+        $failed = null;
         foreach ($this->chains->series(null, unsealedOnly: true) as $series) {
-            do {
-                $slice = $this->transactions->run(function () use ($series): int {
-                    $this->numbers->hold($series->establishmentId, $series->type->value);
+            try {
+                do {
+                    $slice = $this->transactions->run(function () use ($series): int {
+                        $this->numbers->hold($series->establishmentId, $series->type->value);
 
-                    return $this->series($series, self::SLICE);
-                });
-                $this->chains->forget();
-                $sealed += $slice;
-            } while (self::SLICE === $slice);
+                        return $this->series($series, self::SLICE);
+                    });
+                    $this->chains->forget();
+                    $sealed += $slice;
+                } while (self::SLICE === $slice);
+            } catch (\Throwable $failure) {
+                $failed ??= $failure;
+                $this->failures->letGo($failure, 'The {type} documents of the establishment {establishment} could not be chained: {reason}', ['type' => $series->type->value, 'establishment' => $series->establishmentId->toRfc4122()]);
+            }
+        }
+        if (null !== $failed) {
+            throw $failed;
         }
 
         return $sealed;

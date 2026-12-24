@@ -18,6 +18,7 @@ use App\ModuleRegistry\Application\ModuleInterests;
 use App\ModuleRegistry\Application\ModuleManifest;
 use App\ModuleRegistry\Application\PlannedModules;
 use App\ModuleRegistry\Application\UnknownModule;
+use App\Shared\Application\Pass\PassFailures;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
@@ -153,7 +154,7 @@ final class ModuleInterestsTest extends TestCase
             new PlannedModules(array_values(array_filter($planned, static fn (ModuleManifest $m) => null !== $m->planned))),
         );
 
-        return new ModuleInterests($catalog, $this->rows, $this->memberships, $this->notifications, $this->audit, new MockClock('2026-09-26 15:00:00'), $this->transactions);
+        return new ModuleInterests($catalog, $this->rows, $this->memberships, $this->notifications, $this->audit, new MockClock('2026-09-26 15:00:00'), $this->transactions, self::createStub(PassFailures::class));
     }
 
     /** @return list<ModuleManifest> */

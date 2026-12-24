@@ -64,6 +64,7 @@ use App\Settings\Application\SettingCatalog;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\Notification;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Receivers\ChooseReceiver;
 use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Domain\Model\PostalAddress;
@@ -167,7 +168,7 @@ final class InvoiceWorkflowTest extends TestCase
             ShippedFiscalPresets::presets(),
             $this->quotes = new InMemoryDepositQuotes(),
             ShippedFiscalPresets::scales(),
-            new SealInvoiceChains(new InMemoryInvoiceChains($this->invoices), $numbers, $this->transactions),
+            new SealInvoiceChains(new InMemoryInvoiceChains($this->invoices), $numbers, $this->transactions, self::createStub(PassFailures::class)),
             new DocumentNames($this->taxes),
             new ExcludedTaxFamilies(ShippedFiscalPresets::presets()),
             new DeliveryNoteRoom(new InMemorySourceDeliveryNoteLines(), $this->invoices),

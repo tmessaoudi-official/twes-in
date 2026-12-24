@@ -9,11 +9,14 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Doctrine;
 
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Application\Support\ManageSupportAccess;
 use App\Tenancy\Domain\Model\SupportGrant;
 use App\Tenancy\Domain\Repository\SupportGrantRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineSupportGrantRepository implements SupportGrantRepository
@@ -70,12 +73,25 @@ final readonly class DoctrineSupportGrantRepository implements SupportGrantRepos
                    AND EXISTS (SELECT 1 FROM audit_log a
                                 WHERE a.entity_type = :type AND a.entity_id = g.id AND a.action = :ended AND a.actor_user_id IS NULL)
                  ORDER BY g.id
-                   FOR UPDATE OF g
                 SQL,
             ['type' => ManageSupportAccess::ENTITY_TYPE, 'ended' => ManageSupportAccess::ENDED],
         );
 
-        return $this->entityManager->getRepository(SupportGrant::class)->findBy(['id' => $ids], ['id' => 'ASC']);
+        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids);
+    }
+
+    public function lockedEndUntold(Uuid $id): ?SupportGrant
+    {
+        // SELECT … FOR UPDATE; the refresh hint replaces what an earlier read of the row in this process left in memory.
+        $grant = $this->entityManager->createQueryBuilder()
+            ->select('g')->from(SupportGrant::class, 'g')
+            ->where('g.id = :id')->andWhere('g.endToldAt IS NULL')->setParameter('id', $id, 'uuid')
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $grant instanceof SupportGrant ? $grant : null;
     }
 
     public function save(SupportGrant $grant): void

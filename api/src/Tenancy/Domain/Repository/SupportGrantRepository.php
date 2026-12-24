@@ -35,11 +35,14 @@ interface SupportGrantRepository
 
     /**
      * The grants the installation ended, by the journal's own word, whose company is not told yet, in the order they were
-     * made and held until the transaction ends: two containers starting together tell each once.
+     * made.
      *
-     * @return list<SupportGrant>
+     * @return list<Uuid>
      */
     public function endedByTheInstallationUntold(): array;
+
+    /** That ended grant, its row held until the transaction this runs in ends; null once its company was told. */
+    public function lockedEndUntold(Uuid $id): ?SupportGrant;
 
     public function save(SupportGrant $grant): void;
 }

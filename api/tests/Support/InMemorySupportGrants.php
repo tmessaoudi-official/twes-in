@@ -42,6 +42,11 @@ final class InMemorySupportGrants implements SupportGrantRepository
         return [];
     }
 
+    public function lockedEndUntold(Uuid $id): ?SupportGrant
+    {
+        return null;
+    }
+
     public function save(SupportGrant $grant): void
     {
         $this->grants[$grant->getId()->toRfc4122()] = $grant;

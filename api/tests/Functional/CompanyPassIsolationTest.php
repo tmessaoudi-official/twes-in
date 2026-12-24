@@ -15,6 +15,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Inbox\Domain\Model\InboxItem;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Invoices\Infrastructure\Scheduler\RemindLateInvoicesEveryHour;
 use App\Module\Recurring\Infrastructure\Scheduler\RunRecurringInvoicesEveryHour;
@@ -53,7 +54,7 @@ final class CompanyPassIsolationTest extends ApiTestCase
         $first = $this->atWork('Atelier', RemindLateInvoicesEveryHour::class === $task);
         $second = $this->atWork('Boutique', RemindLateInvoicesEveryHour::class === $task);
         Clock::set(new MockClock(self::dayAsDate($first, 'today')->setTime(12, 0)));
-        $refused = new RefusedFlush(static fn (AuditLog|StoredFile $entry): bool => $entry instanceof AuditLog && $action === $entry->getAction() && $entry->getCompanyId()?->equals($first->getId()), $closing);
+        $refused = new RefusedFlush(static fn (AuditLog|StoredFile|InboxItem $entry): bool => $entry instanceof AuditLog && $action === $entry->getAction() && $entry->getCompanyId()?->equals($first->getId()), $closing);
         $this->em()->clear();
 
         $refused->during($this->em(), fn () => $this->pass($task)());
@@ -79,7 +80,7 @@ final class CompanyPassIsolationTest extends ApiTestCase
         $this->withWork($company, RemindLateInvoicesEveryHour::class === $task);
         Clock::set(new MockClock(self::dayAsDate($company, 'today')->setTime(12, 0)));
         $first = null;
-        $refused = new RefusedFlush(static function (AuditLog|StoredFile $entry) use ($action, &$first): bool {
+        $refused = new RefusedFlush(static function (AuditLog|StoredFile|InboxItem $entry) use ($action, &$first): bool {
             if ($entry instanceof AuditLog && $action === $entry->getAction()) {
                 $first ??= $entry->getId();
             }
