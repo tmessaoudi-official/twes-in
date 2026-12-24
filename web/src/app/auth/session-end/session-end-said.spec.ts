@@ -2,10 +2,10 @@
 
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Feedback } from '../shared/feedback/feedback';
-import { FormatFacade } from '../shared/i18n/format-facade';
-import { TextsParts } from '../shared/i18n/texts-part';
-import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { Feedback } from '../../shared/feedback/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { TextsParts } from '../../shared/i18n/texts-part';
+import { provideQuietFeedback, type RecordedFeedback } from '../../shared/testing/feedback';
 import { SessionEndSaid } from './session-end-said';
 
 describe('SessionEndSaid', () => {

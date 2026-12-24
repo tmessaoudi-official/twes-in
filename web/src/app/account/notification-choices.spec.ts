@@ -280,7 +280,7 @@ describe('NotificationChoices', () => {
   );
 
   it('puts the switch back and says so when the choice was not kept', async () => {
-    api.change.mockRejectedValue(new Error('offline'));
+    api.change.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     const root = await render();
     const feedback = TestBed.inject(Feedback) as unknown as RecordedFeedback;
     switchOf(root, 'notification-c1-stock.low-bell')!.click();
@@ -316,7 +316,7 @@ describe('NotificationChoices', () => {
       api.change.mockImplementation(
         () =>
           new Promise<void>((resolve, reject) =>
-            answers.push({ keep: resolve, refuse: () => reject(new Error('offline')) }),
+            answers.push({ keep: resolve, refuse: () => reject(new HttpErrorResponse({ status: 0 })) }),
           ),
       );
       root = await render();
@@ -383,7 +383,7 @@ describe('NotificationChoices', () => {
   });
 
   it('reads the list again from the line saying it could not be read', async () => {
-    api.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(told);
+    api.list.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 })).mockResolvedValue(told);
     const root = await render();
 
     byTestId(root, 'notification-choices-retry')!.click();

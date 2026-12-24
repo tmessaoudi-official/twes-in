@@ -2,11 +2,11 @@
 
 import { effect, inject, Injectable, Injector, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { RequestActivity } from '../shared/feedback/request-activity';
-import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { signInAddress } from '../shared/session/return-to';
-import type { SessionEnd as WhatEndedIt } from '../shared/session/session-end';
-import { AuthFacade } from './auth-facade';
+import { RequestActivity } from '../../shared/feedback/request-activity';
+import { UnsavedChanges } from '../../shared/form/unsaved-changes';
+import { signInAddress } from '../../shared/session/return-to';
+import type { SessionEnd as WhatEndedIt } from '../../shared/session/session-end';
+import { AuthFacade } from '../auth-facade';
 import { SessionEndSaid } from './session-end-said';
 
 /**
@@ -64,7 +64,7 @@ export class SessionEnd {
   private async askToSignInAgain(): Promise<void> {
     this.asking = true;
     try {
-      const { signInAgainOver } = await import('./sign-in-again-dialog');
+      const { signInAgainOver } = await import('../sign-in-again-dialog');
       if ((await signInAgainOver(this.injector)) === 'sign_in') this.toSignIn();
     } finally {
       this.asking = false;

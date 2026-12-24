@@ -157,7 +157,7 @@ describe('ConnectedDevices', () => {
   });
 
   it('reads the list again from the line saying it could not be read', async () => {
-    api.list.mockRejectedValueOnce(new Error('down'));
+    api.list.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     const { fixture, query } = await render();
 
     query<HTMLButtonElement>('devices-retry')!.click();

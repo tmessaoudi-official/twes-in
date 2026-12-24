@@ -290,7 +290,7 @@ describe('AddToDialog', () => {
     TestBed.resetTestingModule();
     const failing: AddToTarget = {
       ...target('invoice', []),
-      drafts: vi.fn(async () => Promise.reject(new Error('down'))),
+      drafts: vi.fn(async () => Promise.reject(new HttpErrorResponse({ status: 0 }))),
     };
     await open({ ...asked, targets: [failing], count: 1, scale: 3, customerId: null });
     expect(q('add-to-unreadable')).not.toBeNull();
@@ -305,7 +305,7 @@ describe('AddToDialog', () => {
       ...target('invoice', []),
       drafts: vi
         .fn()
-        .mockRejectedValueOnce(new Error('down'))
+        .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }))
         .mockResolvedValue({ rows: [], total: 0 }),
     };
     await open({ ...asked, targets: [recovering], count: 1, scale: 3, customerId: null });

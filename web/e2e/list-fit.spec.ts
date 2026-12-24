@@ -151,6 +151,7 @@ async function noValueCut(page: Page, paths: readonly string[]): Promise<number>
     // An empty list has nothing to cut; the count below makes sure most lists were read with rows.
     const rows = page.locator(RECORD_ROW);
     await listAnswered(page, path);
+    // settled-read: the list has answered, with rows or with the line saying there are none
     if ((await rows.count()) === 0) continue;
     await expect.poll(async () => (await cutValues(page)).cut, { message: path }).toEqual([]);
     // Two frames later it still holds: the widths settled rather than passed through a moment that fits.

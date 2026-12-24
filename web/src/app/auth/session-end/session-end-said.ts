@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { Feedback } from '../shared/feedback/feedback';
-import { FormatFacade } from '../shared/i18n/format-facade';
-import { TextsParts } from '../shared/i18n/texts-part';
-import type { SessionEnd } from '../shared/session/session-end';
+import { Feedback } from '../../shared/feedback/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { TextsParts } from '../../shared/i18n/texts-part';
+import type { SessionEnd } from '../../shared/session/session-end';
 
 /**
  * Says on the sign-in page what ended the session, in the words the act itself is said in: a new password and the

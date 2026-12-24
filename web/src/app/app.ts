@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { SessionEnd } from './auth/session-end';
+import { SessionEnd } from './auth/session-end/session-end';
 import { NewVersionBanner } from './shared/build/new-version-banner';
 
 /**

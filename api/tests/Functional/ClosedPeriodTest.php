@@ -180,7 +180,7 @@ final class ClosedPeriodTest extends ApiTestCase
         foreach ([$closed, $datedBefore] as $id) {
             $this->postJson($this->expensePath($id).'/vendor', ['vendorId' => $other->getId()->toRfc4122()]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-            self::assertStringStartsWith('closedPeriod:', $this->detail());
+            self::assertSame(['period_closed', []], $this->refusalOf('closedPeriod'));
             $this->getJson($this->expensePath($id));
             self::assertSame('Sotumag', $this->json()['vendorName'] ?? null);
         }

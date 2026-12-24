@@ -5,17 +5,17 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom, type Observable, of, Subject } from 'rxjs';
-import { Feedback } from '../shared/feedback/feedback';
-import { RequestActivity } from '../shared/feedback/request-activity';
-import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { TextsParts } from '../shared/i18n/texts-part';
-import { LiveChanges } from '../shared/realtime/live-changes';
-import { RecordedFeedback } from '../shared/testing/feedback';
-import { AuthFacade } from './auth-facade';
-import type { SessionEnd as WhatEndedIt } from '../shared/session/session-end';
+import { Feedback } from '../../shared/feedback/feedback';
+import { RequestActivity } from '../../shared/feedback/request-activity';
+import { UnsavedChanges } from '../../shared/form/unsaved-changes';
+import { TextsParts } from '../../shared/i18n/texts-part';
+import { LiveChanges } from '../../shared/realtime/live-changes';
+import { RecordedFeedback } from '../../shared/testing/feedback';
+import { AuthFacade } from '../auth-facade';
+import type { SessionEnd as WhatEndedIt } from '../../shared/session/session-end';
 import { SessionEnd } from './session-end';
 import { SessionEndSaid } from './session-end-said';
-import { SignInAgainDialog } from './sign-in-again-dialog';
+import { SignInAgainDialog } from '../sign-in-again-dialog';
 
 describe('SessionEnd', () => {
   const me = signal<{ user: { demo: boolean } } | null>(null);
