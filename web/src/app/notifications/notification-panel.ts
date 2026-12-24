@@ -65,6 +65,8 @@ export class NotificationPanel {
   protected readonly unread = this.facade.unread;
   /** The last read failed: what shows is the list read before, or nothing. */
   protected readonly failed = this.facade.error;
+  /** « Aucune notification » is said of a list that was read, never of one still on its way. */
+  protected readonly answered = this.facade.answered;
   /** The last mark as read failed: said apart, since reading again would not undo it. */
   protected readonly markFailed = this.facade.markFailed;
   protected readonly filters: readonly Filter[] = ['all', 'unread'];

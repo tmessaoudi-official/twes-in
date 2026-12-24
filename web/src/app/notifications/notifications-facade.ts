@@ -36,6 +36,7 @@ export class NotificationsFacade {
     'person',
   );
   private readonly errorSignal = sessionSignal(false);
+  private readonly answeredSignal = sessionSignal(false);
   private readonly markFailedSignal = sessionSignal(false);
   private readonly lists = new LatestRequest();
   private readonly counts = new LatestRequest();
@@ -47,6 +48,8 @@ export class NotificationsFacade {
   readonly unreadByCompany = this.unreadByCompanySignal.asReadonly();
   /** The last read of the list failed; what is shown is the last list that loaded. */
   readonly error = this.errorSignal.asReadonly();
+  /** Whether the list was read at all: until then an empty one is not « no notification ». */
+  readonly answered = this.answeredSignal.asReadonly();
   /** The last mark as read failed, which reading the list again would not undo; a mark or a read that goes through ends it. */
   readonly markFailed = this.markFailedSignal.asReadonly();
 
@@ -56,6 +59,7 @@ export class NotificationsFacade {
         () => this.api.list(),
         (page) => {
           this.itemsSignal.set(page.items);
+          this.answeredSignal.set(true);
           this.unreadSignal.set(page.unread);
           this.errorSignal.set(false);
           this.markFailedSignal.set(false);

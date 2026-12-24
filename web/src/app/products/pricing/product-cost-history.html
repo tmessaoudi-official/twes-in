@@ -61,7 +61,7 @@
         }
       </li>
     } @empty {
-      @if (!busy()) {
+      @if (!busy() && error() === null) {
         <li class="text-sm opacity-80" data-testid="product-cost-history-none">
           {{ 'products.costs.none' | translate }}
         </li>

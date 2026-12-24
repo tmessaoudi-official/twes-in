@@ -40,7 +40,7 @@
           }
         </li>
       } @empty {
-        @if (!busy()) {
+        @if (!busy() && error() === null) {
           <li class="text-sm opacity-80" data-testid="product-substitutes-none">
             {{ 'products.substitutes.none' | translate }}
           </li>

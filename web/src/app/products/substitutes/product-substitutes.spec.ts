@@ -89,8 +89,11 @@ describe('ProductSubstitutesSection', () => {
 
   it('says the substitutes could not be read, and reads them again on « Réessayer »', async () => {
     error.set('network');
+    rows.set([]);
     await open('G1');
     expect(q('product-substitutes-error')).not.toBeNull();
+    // What could not be read is not known to be empty.
+    expect(q('product-substitutes-none')).toBeNull();
 
     q('product-substitutes-retry')!.click();
 

@@ -128,8 +128,11 @@ describe('ProductCostHistorySection', () => {
 
   it('says the history could not be read, and reads it again on « Réessayer »', async () => {
     error.set('network');
+    rows.set([]);
     await open();
     expect(q('product-cost-history-error')).not.toBeNull();
+    // What could not be read is not known to be empty.
+    expect(q('product-cost-history-none')).toBeNull();
 
     q('product-cost-history-retry')!.click();
 

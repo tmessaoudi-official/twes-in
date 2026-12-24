@@ -126,12 +126,14 @@ describe('NotificationBell', () => {
   const permitted = signal(true);
   const failed = signal(false);
   const markFailed = signal(false);
+  const answered = signal(true);
   const texts = { open: vi.fn<(name: string) => Promise<void>>() };
   const facade = {
     items: items.asReadonly(),
     unread: unread.asReadonly(),
     error: failed.asReadonly(),
     markFailed: markFailed.asReadonly(),
+    answered: answered.asReadonly(),
     connect: vi.fn(),
     disconnect: vi.fn(),
     refresh: vi.fn(async () => undefined),
@@ -148,6 +150,7 @@ describe('NotificationBell', () => {
     permitted.set(true);
     failed.set(false);
     markFailed.set(false);
+    answered.set(true);
     vi.clearAllMocks();
     texts.open.mockReset().mockResolvedValue();
     await TestBed.configureTestingModule({
@@ -767,5 +770,17 @@ describe('NotificationBell', () => {
       'Aucune notification',
     );
     expect(document.querySelector('[data-testid="notifications-read-all"]')).toBeNull();
+  });
+
+  it('says there is nothing only once the centre was read', async () => {
+    answered.set(false);
+    const fixture = render();
+    await open(fixture);
+    expect(document.querySelector('[data-testid="notifications-title"], h2')).not.toBeNull();
+    expect(document.querySelector('[data-testid="notifications-empty"]')).toBeNull();
+
+    answered.set(true);
+    await settle(fixture);
+    expect(document.querySelector('[data-testid="notifications-empty"]')).not.toBeNull();
   });
 });

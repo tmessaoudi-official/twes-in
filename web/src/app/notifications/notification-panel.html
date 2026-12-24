@@ -101,7 +101,7 @@
       </ul>
     </section>
   } @empty {
-    @if (!failed()) {
+    @if (answered() && !failed()) {
       <p class="px-6 py-8 text-center text-on-surface-variant" data-testid="notifications-empty">
         {{
           (filter() === 'unread' ? 'notifications.empty_unread' : 'notifications.empty') | translate

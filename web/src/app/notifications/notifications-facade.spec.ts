@@ -122,6 +122,18 @@ describe('NotificationsFacade', () => {
     expect(facade.markFailed()).toBe(false);
   });
 
+  it('says the centre was read only once it answered, never while asked nor after a failure', async () => {
+    api.list.mockRejectedValueOnce(new Error('offline'));
+    const asked = facade.refresh();
+    expect(facade.answered()).toBe(false);
+    await asked;
+    expect(facade.answered()).toBe(false);
+
+    api.list.mockResolvedValue(page([], 0));
+    await facade.refresh();
+    expect(facade.answered()).toBe(true);
+  });
+
   it('connects to the websocket on this origin and takes its token from the API', async () => {
     api.realtimeToken.mockResolvedValue('a-token');
     const location = TestBed.inject(DOCUMENT).location;
