@@ -39,6 +39,7 @@ export const PASSKEYS_MOVED_TEXTS = 'passkeys-moved';
         <a
           class="ms-auto whitespace-nowrap"
           routerLink="/two-factor"
+          [queryParams]="{ to: 'passkey' }"
           data-testid="passkeys-moved-open"
           >{{ 'passkeys_moved.open' | translate }}</a
         >

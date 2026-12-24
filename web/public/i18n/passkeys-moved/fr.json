@@ -1,6 +1,6 @@
 {
   "passkeys_moved": {
-    "banner": "Vos clés d’accès ont été faites pour une autre adresse et ne fonctionnent plus : ajoutez-en une nouvelle dans « Mon compte ».",
+    "banner": "Vos clés d’accès ont été faites pour une autre adresse et ne fonctionnent plus : ajoutez-en une nouvelle sur la page « Vérification en deux étapes ».",
     "open": "Ajouter une clé d’accès"
   }
 }

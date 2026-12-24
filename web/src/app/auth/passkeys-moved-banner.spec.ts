@@ -61,7 +61,7 @@ describe('PasskeysMovedBanner', () => {
     expect(banner?.getAttribute('role')).toBe('status');
     expect(banner?.textContent).toContain('Vos clés d’accès ne fonctionnent plus.');
     expect(el.querySelector('[data-testid="passkeys-moved-open"]')?.getAttribute('href')).toBe(
-      '/two-factor',
+      '/two-factor?to=passkey',
     );
   });
 
