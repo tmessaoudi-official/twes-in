@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { defineConfig } from '@playwright/test';
 
-// The G2b design checkpoint: screenshots of the fixture screens at desktop and phone width in both schemes,
-// against `ng serve` (a development build, the only one with /design) with every /api call answered by fixtures,
-// so no stack is needed. Not part of CI. Its axe and overflow checks are soft, so every screen is still captured;
-// read the report for them. Run: npx playwright test -c playwright.design.config.ts
+// The design checkpoint: screenshots of screens fixtures can answer whole, at desktop and phone width in both schemes,
+// against `ng serve` with every /api call answered by those fixtures, so no stack is needed; the gallery
+// (playwright.gallery.config.ts) draws every other screen on a real one. Not part of CI. Its axe and overflow checks are
+// soft, so every screen is still captured; read the report for them. Run: npx playwright test -c playwright.design.config.ts
 export default defineConfig({
   testDir: './e2e-design',
   fullyParallel: false,

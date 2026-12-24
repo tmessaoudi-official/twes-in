@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { wcagViolations } from '../e2e/axe';
 
 // Screenshots for the G2b design checkpoint (see playwright.design.config.ts). The signed-in state, the company,
 // its members and the notification centre are fixtures served in place of the API; the scheme is preset through
@@ -105,18 +105,7 @@ async function capture(page: Page, name: string): Promise<void> {
   // Finished animations: a message still fading in would otherwise be captured half transparent.
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true, animations: 'disabled' });
 
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect
-    .soft(
-      results.violations.map(
-        (violation) =>
-          `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-      ),
-      `axe: ${name}`,
-    )
-    .toEqual([]);
+  expect.soft(await wcagViolations(page), `axe: ${name}`).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -125,7 +114,7 @@ async function capture(page: Page, name: string): Promise<void> {
 
 const SCREENS = [
   { key: 'members', path: '/members', ready: 'members-table' },
-  { key: 'invoice', path: '/design/invoice', ready: 'design-invoice-lines' },
+  { key: 'not-allowed', path: '/not-allowed', ready: 'not-allowed-page' },
 ] as const;
 
 const VIEWPORTS = [
