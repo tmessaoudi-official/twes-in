@@ -165,25 +165,37 @@ describe('SupportBanner', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('blames no owner for a company the operator left by themselves', async () => {
+  it.each<[string, () => Promise<void>]>([
+    [
+      // Another company's grant, which every operator hears, then « Quitter » or another company chosen here.
+      'left here just as another company’s grant moved',
+      async () => {
+        await announceSaved('support_grant', 'g9', null, 'support_access.ended');
+        companies.switching.set(true);
+        sessionRead(closed);
+      },
+    ],
+    [
+      // The sign-in page says it, and no company is named.
+      'closed by signing out just as a grant moved',
+      async () => {
+        await announceSaved('support_grant', 'g9', null, 'support_access.ended');
+        sessionRead(null);
+      },
+    ],
+    [
+      // The session read again on some other change says so.
+      'left from another tab',
+      async () => {
+        TestBed.tick();
+        sessionRead(closed);
+      },
+    ],
+  ])('blames no owner for a company %s', async (_how, leave) => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('support', '2026-10-13T09:00:00+00:00');
 
-    // Another company's grant, which every operator hears, then « Quitter » or another company chosen here.
-    await announceSaved('support_grant', 'g9', null, 'support_access.ended');
-    companies.switching.set(true);
-    sessionRead(closed);
-
-    // Signed out just as a grant moved: the sign-in page says it, and no company is named.
-    companies.switching.set(false);
-    shown('support', '2026-10-13T09:00:00+00:00');
-    await announceSaved('support_grant', 'g9', null, 'support_access.ended');
-    sessionRead(null);
-
-    // Left from another tab: the session read again on some other change says so.
-    shown('support', '2026-10-13T09:00:00+00:00');
-    TestBed.tick();
-    sessionRead(closed);
+    await leave();
 
     expect(noticeToasts()).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
