@@ -497,15 +497,15 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
     await expectFacetCount(page, 'list-facet-status-paid', /^[1-9]\d*$/);
 
     // Filters combine (docs/SPEC.md § 7, 2026-10-06): « Soldée » or « Brouillon » keeps this settled invoice, a chip names
-    // each, and an interval of the issue day that begins tomorrow takes it out again until its chip is removed.
+    // each, and an interval of the issue day that begins in two days takes it out again until its chip is removed.
     await choose(page, 'list-facet-status', /Soldée|Settled/);
     await choose(page, 'list-facet-status', /Brouillon|Draft/);
     await expect(page.getByTestId('list-chip-status:paid')).toBeVisible();
     await expect(page.getByTestId('list-chip-status:draft')).toBeVisible();
     await expect(page.getByTestId('invoices-table')).toContainText(invoiceNumber);
     await page.getByTestId('list-filters').click();
-    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-    await page.getByTestId('invoices-table-filter-panel-issueDate-from').fill(tomorrow);
+    const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await page.getByTestId('invoices-table-filter-panel-issueDate-from').fill(inTwoDays);
     await expect(page.getByTestId('list-chip-issueDate:range')).toBeVisible();
     await expect(page.getByTestId('invoices-table')).not.toContainText(invoiceNumber);
     expect(await wcagViolations(page)).toEqual([]);
@@ -1074,6 +1074,101 @@ test('who received an issued invoice’s goods is put right, and « Annuler » p
     await expect(page.getByTestId('invoice-received-by')).not.toContainText(right);
   } finally {
     await forget(page, [productId]);
+    await retireCustomer(page, customerId);
+  }
+});
+
+test('money paid beyond an invoice, then what its credit note gives back, are kept to the customer’s credit', async ({
+  page,
+}) => {
+  // Two documents issued, two dialogs and their scans: more than the default 30 s.
+  test.setTimeout(60_000);
+  const run = runToken();
+  const customerNumber = `E2E-INVX-${run}`;
+  await signIn(page);
+  await inACompany(page, CSRF);
+  const customerId = await aCustomer(page, customerNumber, BILLED_IN_TUNIS);
+  try {
+    // A hundred, with no tax, issued and paid in full.
+    const invoiceId = await page.evaluate(
+      async ([csrf, customer]) => {
+        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+        const base = `/api/companies/${me.company.id}`;
+        const send = async (path: string, body: unknown): Promise<unknown> => {
+          const response = await fetch(`${base}${path}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+            body: JSON.stringify(body),
+          });
+          if (!response.ok) throw new Error(`POST ${path} answered ${response.status}`);
+          return response.json();
+        };
+        const options = (await (await fetch(`${base}/invoice-options`)).json()) as {
+          units: { id: string; code: string }[];
+        };
+        const unit = options.units.find((each) => each.code === 'C62') ?? options.units[0];
+        const { id } = (await send('/invoices', {
+          customerId: customer,
+          establishmentId: null,
+          documentTaxComponentIds: [],
+          lines: [
+            {
+              description: 'Conseil',
+              quantity: '1',
+              unitId: unit?.id,
+              unitPriceNet: '100',
+              taxComponentIds: [],
+            },
+          ],
+        })) as { id: string };
+        const issued = (await send(`/invoices/${id}/issue`, null)) as {
+          issueDate: string;
+          amountDue: string;
+        };
+        await send(`/invoices/${id}/payments`, {
+          date: issued.issueDate,
+          amount: issued.amountDue,
+          method: 'transfer',
+        });
+        return id;
+      },
+      [CSRF, customerId] as const,
+    );
+
+    // Twenty-five more arrive: rare, so behind « ⋮ », and offered only once nothing is due.
+    await page.goto(`/invoices/${invoiceId}`);
+    await expect(page.getByTestId('invoice-status')).toContainText('Soldée');
+    await page.getByTestId('document-more').click();
+    await page.getByTestId('document-menu-record-overpayment').click();
+    await expect(page.getByTestId('overpayment-title')).toBeVisible();
+    // The dialog puts the cursor in its first field once it has finished opening.
+    await expect(page.getByTestId('field-date')).toBeFocused();
+    await page.getByTestId('field-amount').fill('25');
+    expect(await wcagViolations(page)).toEqual([]);
+    await page.getByTestId('overpayment-record').click();
+    await expect(toast(page)).toContainText('Le trop-perçu est gardé au crédit du client.');
+
+    // The whole invoice credited gives back the hundred it had received: issuing asks where that goes first.
+    await page.getByTestId('document-more').click();
+    await page.getByTestId('document-menu-credit-note').click();
+    await page.getByTestId('field-reason').fill('Prestation annulée');
+    await page.getByTestId('credit-note-create').click();
+    await expect(page.getByTestId('invoice-title')).toContainText('Avoir en brouillon');
+    await page.getByTestId('document-action-issue').click();
+    await page.getByTestId('confirm-run').click();
+    await expect(page.getByTestId('credit-excess-title')).toBeVisible();
+    await expect(page.getByTestId('credit-excess-balance').locator('input')).toBeChecked();
+    expect(await wcagViolations(page)).toEqual([]);
+    await page.getByTestId('credit-excess-issue').click();
+    await expect(page.getByTestId('credit-excess-title')).toHaveCount(0);
+    await expect(page.getByTestId('document-action-issue')).toHaveCount(0);
+    await expect(page.getByTestId('invoice-status')).toContainText('Émise');
+
+    // Both are the customer's, to take off a later invoice.
+    await page.goto(`/customers/${customerId}`);
+    await page.getByRole('tab', { name: 'Relevé' }).click();
+    await expect(page.getByTestId('statement-credit')).toContainText(/125,000\s+TND/);
+  } finally {
     await retireCustomer(page, customerId);
   }
 });

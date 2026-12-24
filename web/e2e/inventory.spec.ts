@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
+import { aPlace, aProduct, forget, receivedAt, stockKept } from './catalogue';
 import { rowAction } from './rows';
 import { runDigits, runToken } from './run';
 
@@ -324,6 +325,59 @@ test('a delivery shared over two places lands whole at both', async ({ page }) =
   } finally {
     // The shelf is not deleted: a location that has seen a movement is kept (409), and this one has seen one.
     await retire(page, reference, customerNumber, '');
+  }
+});
+
+// The valuation follows the goods: moved to another place, they are worth what they were received at.
+test('goods moved to another place leave the first, and the valuation counts them at their cost', async ({
+  page,
+}) => {
+  const run = runDigits();
+  const reference = `E2E-MOV-${run}`;
+  const shelf = `MOV-${run}`;
+  await signIn(page);
+  await inACompany(page, CSRF);
+  const ids: string[] = [];
+  try {
+    ids.push(await aProduct(page, reference));
+    await stockKept(page, ids[0], true);
+    // Where `receivedAt` receives: the company's first place.
+    const first = await page.evaluate(async () => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const listed = await fetch(`/api/companies/${me.company.id}/stock-locations`);
+      if (!listed.ok) throw new Error(`listing the places answered ${listed.status}`);
+      return ((await listed.json()) as { code: string; name: string }[])[0];
+    });
+    // Kept after the run, as every place a movement names.
+    await aPlace(page, shelf, 'Réserve déplacée');
+    await receivedAt(page, ids[0], '2.5');
+
+    await page.goto('/stock');
+    await page.getByTestId('stock-move').click();
+    await page.getByTestId('field-productId').fill(reference);
+    await page.getByRole('option', { name: `${reference} · Vis ${reference}` }).click();
+    await page.getByTestId('field-locationId').click();
+    await page.getByRole('option', { name: `${first.code} — ${first.name}` }).click();
+    await page.getByTestId('field-toLocationId').click();
+    await page.getByRole('option', { name: `${shelf} — Réserve déplacée` }).click();
+    await page.getByTestId('field-quantity').fill('1');
+    expect(await wcagViolations(page)).toEqual([]);
+    await page.getByTestId('stock-movement-save').click();
+    await expect(toast(page)).toContainText('Le mouvement a été enregistré.');
+
+    await page.goto(`/stock?product=${ids[0]}`);
+    await expect(quantity(page.getByTestId(`stock-${reference}-${shelf}`))).toHaveText('1');
+    await expect(quantity(page.getByTestId(`stock-${reference}-${first.code}`))).toHaveText('0');
+
+    await page.goto('/stock/valuation');
+    await page.getByTestId('list-filter').fill(reference);
+    const valued = page.getByTestId(`stock-valuation-${reference}`);
+    await expect(valued.locator('[data-column="quantity"]')).toHaveText(/^\s*1\s/);
+    await expect(valued.locator('[data-column="value"]')).toHaveText('2,500');
+    expect(await wcagViolations(page)).toEqual([]);
+  } finally {
+    if (ids[0] !== undefined) await stockKept(page, ids[0], false);
+    await forget(page, ids);
   }
 });
 
