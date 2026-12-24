@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Infrastructure\Session;
 
+use App\Shared\Infrastructure\Session\SessionUse;
 use Doctrine\DBAL\Tools\DsnParser;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -23,7 +24,9 @@ use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
  * A request that can change the session (sign-in, a company switch, a second factor) takes the session's advisory
  * lock, so two such requests cannot overwrite each other. A request that only reads (GET, HEAD, OPTIONS) changes
  * nothing the session holds, so it neither waits for that lock nor writes the session back: one slow page no longer
- * queues everything else the same person asks for, and a read is not a write.
+ * queues everything else the same person asks for, and a read is not a write. One thing a read does keep: the moment
+ * it used a proof held for as long as it is used (SessionUse), written only over the very session it read, so it never
+ * undoes a change made meanwhile.
  *
  * The row's expiry is the idle limit: every write sets it to now plus the idle time, a read pushes it forward at most
  * once a minute, and PdoSessionHandler reads a row past its expiry as no session at all. A session may carry an idle
@@ -51,6 +54,8 @@ final class PostgresSessionHandler implements \SessionHandlerInterface, \Session
     private ?PdoSessionHandler $reading = null;
     private ?PdoSessionHandler $current = null;
     private bool $onlyReads = false;
+    /** What a request that only reads found, none before it has read. */
+    private ?string $found = null;
     private int $lastUsed = 0;
 
     public function __construct(
@@ -68,6 +73,7 @@ final class PostgresSessionHandler implements \SessionHandlerInterface, \Session
         $this->dropIdleConnection();
         $request = $this->requests->getMainRequest();
         $this->onlyReads = null !== $request && $request->isMethodSafe();
+        $this->found = null;
         $this->current = $this->onlyReads ? $this->reading() : $this->locking();
 
         return $this->current->open($path, $name);
@@ -83,7 +89,10 @@ final class PostgresSessionHandler implements \SessionHandlerInterface, \Session
 
     public function read(#[\SensitiveParameter] string $id): string|false
     {
-        return $this->current()->read($id);
+        $data = $this->current()->read($id);
+        $this->found = $this->onlyReads && false !== $data ? $data : null;
+
+        return $data;
     }
 
     /**
@@ -102,7 +111,12 @@ final class PostgresSessionHandler implements \SessionHandlerInterface, \Session
 
     public function write(#[\SensitiveParameter] string $id, string $data): bool
     {
-        return $this->onlyReads ? $this->refresh($id) : $this->current()->write($id, $data);
+        if (!$this->onlyReads) {
+            return $this->current()->write($id, $data);
+        }
+        $this->keepUse($id, $data);
+
+        return $this->refresh($id);
     }
 
     public function updateTimestamp(#[\SensitiveParameter] string $id, string $data): bool
@@ -119,6 +133,22 @@ final class PostgresSessionHandler implements \SessionHandlerInterface, \Session
     public function gc(int $max_lifetime): int|false
     {
         return $this->current()->gc($max_lifetime);
+    }
+
+    /**
+     * Keeps the use a request that only reads noted, unless the session changed since it was read: the next read notes
+     * its own. It waits for no lock but the row's, held for the time of one write.
+     */
+    private function keepUse(string $id, string $data): void
+    {
+        if (null === $this->found || '' === $this->found || !SessionUse::isNoted($this->requests)) {
+            return;
+        }
+        $statement = $this->pdo()->prepare('UPDATE sessions SET sess_data = :data WHERE sess_id = :id AND sess_data = :found');
+        $statement->bindValue('data', $data, \PDO::PARAM_LOB);
+        $statement->bindValue('id', $id);
+        $statement->bindValue('found', $this->found, \PDO::PARAM_LOB);
+        $statement->execute();
     }
 
     /** Pushes the expiry forward, writing nothing when the last push is less than a minute old. */

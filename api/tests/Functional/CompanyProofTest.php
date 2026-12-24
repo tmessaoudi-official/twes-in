@@ -208,6 +208,25 @@ final class CompanyProofTest extends ApiTestCase
         self::assertSame(Response::HTTP_FORBIDDEN, $this->act($this->second));
     }
 
+    /** An open page renews its live connection, reads the bell and says who is signed in by itself: nobody works there. */
+    public function testAnOpenPageLeftAloneKeepsNoProof(): void
+    {
+        $this->memberOfBoth();
+        $this->postJson($this->proof($this->second), ['password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->enter($this->second);
+
+        foreach ([20, 40] as $minutes) {
+            $this->moveClock("+$minutes minutes");
+            foreach (['/api/me/realtime-token', '/api/me/notifications', '/api/auth/me'] as $path) {
+                $this->getJson($path);
+                self::assertResponseIsSuccessful();
+            }
+        }
+
+        self::assertSame(Response::HTTP_FORBIDDEN, $this->act($this->second));
+    }
+
     public function testSigningOutForgetsIt(): void
     {
         $this->memberOfBoth();

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Identity;
 
 use App\Identity\Infrastructure\Session\PostgresSessionHandler;
+use App\Tenancy\Infrastructure\Session\SessionCompanyProofs;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The session table against the real PostgreSQL (the other tests run on a mock session storage). A request that only
@@ -90,6 +92,46 @@ final class PostgresSessionHandlerTest extends KernelTestCase
         $this->save($id, 'company|s:1:"B";', 'GET');
 
         self::assertSame('company|s:1:"A";', $this->row($id)[0]);
+    }
+
+    /**
+     * Someone who only reads is working: a request that uses what the session proves keeps that use, or a proof would end
+     * thirty minutes after the last change however much is read meanwhile. The use is kept once a minute at most.
+     */
+    public function testAReadKeepsTheUseOfACompanysProof(): void
+    {
+        $id = $this->id();
+        $company = Uuid::v7();
+        $proved = new \DateTimeImmutable('@1800000000');
+        $this->request('POST', $id, static fn (SessionCompanyProofs $proofs) => $proofs->proved($company, $proved));
+
+        $this->request('GET', $id, static fn (SessionCompanyProofs $proofs) => $proofs->used($company, $proved->modify('+29 minutes')));
+        $version = $this->version($id);
+        $held = $this->request('GET', $id, static fn (SessionCompanyProofs $proofs): ?array => $proofs->of($company));
+
+        self::assertEquals(['proved' => $proved, 'used' => $proved->modify('+29 minutes')], $held);
+        self::assertSame($version, $this->version($id), 'a read using nothing new writes nothing');
+    }
+
+    /** A read that began before a change ended never puts back what the change replaced: its use is let go instead. */
+    public function testAReadsUseNeverUndoesAChangeMadeMeanwhile(): void
+    {
+        $id = $this->id();
+        $company = Uuid::v7();
+        $other = Uuid::v7();
+        $at = new \DateTimeImmutable('@1800000000');
+        $this->request('POST', $id, static fn (SessionCompanyProofs $proofs) => $proofs->proved($company, $at));
+
+        $this->request('GET', $id, function (SessionCompanyProofs $proofs) use ($id, $company, $other, $at): void {
+            $this->request('POST', $id, static function (SessionCompanyProofs $proofs) use ($company, $other, $at): void {
+                $proofs->forget($company);
+                $proofs->proved($other, $at);
+            });
+            $proofs->used($company, $at->modify('+5 minutes'));
+        });
+
+        $held = $this->request('GET', $id, static fn (SessionCompanyProofs $proofs): array => $proofs->companies());
+        self::assertEquals([$other], $held);
     }
 
     public function testAReadPushesTheExpiryForwardAtMostOnceAMinute(): void
@@ -263,6 +305,38 @@ final class PostgresSessionHandlerTest extends KernelTestCase
         $requests->push($request);
 
         return $requests;
+    }
+
+    /**
+     * One request through the handler as PHP runs it: the session read from its row, then written back when it changed.
+     *
+     * @template T
+     *
+     * @param \Closure(SessionCompanyProofs): T $work
+     *
+     * @return T
+     */
+    private function request(string $method, string $id, \Closure $work): mixed
+    {
+        $requests = $this->requests($method);
+        $handler = new PostgresSessionHandler($this->connection(), $requests, self::IDLE, new MockClock());
+        $handler->open('', 'twes_session');
+        $read = (string) $handler->read($id);
+        $attributes = '' === $read ? [] : unserialize($read, ['allowed_classes' => false]);
+        self::assertIsArray($attributes);
+        $session = new Session(new MockArraySessionStorage());
+        foreach ($attributes as $name => $value) {
+            $session->set((string) $name, $value);
+        }
+        $requests->getMainRequest()?->setSession($session);
+
+        $answer = $work(new SessionCompanyProofs($requests));
+
+        $written = serialize($session->all());
+        $written === $read ? $handler->updateTimestamp($id, $written) : $handler->write($id, $written);
+        $handler->close();
+
+        return $answer;
     }
 
     private function save(string $id, string $data, string $method, string $how = 'write', ?int $limit = null): void

@@ -20,7 +20,7 @@ framework:
     # Cookie: HttpOnly, Secure everywhere (Chromium accepts Secure cookies on http://localhost and 127.0.0.1),
     # SameSite=Strict, session-scoped (no cookie_lifetime). The idle limit is the session row's expiry, kept by the
     # handler; the absolute limit is enforced per request by App\Identity\Infrastructure\Session\SessionTimeoutListener.
-    # A request that only reads never writes the session back, so the last-use date it records is left to go stale
+    # A request that only reads never writes the session back, a proof's use aside (SessionUse), so the last-use date it records is left to go stale
     # (metadata_update_threshold): nothing reads it.
     session:
         handler_id: App\Identity\Infrastructure\Session\PostgresSessionHandler

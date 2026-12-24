@@ -65,6 +65,20 @@ final class CompanyEntryTest extends TestCase
         self::assertEquals([$this->first->getId(), $this->second->getId()], $entry->awaitingProof($this->user->getId()));
     }
 
+    public function testSayingWhichCompaniesAwaitAProofUsesNone(): void
+    {
+        $clock = new MockClock('2026-10-29 08:00:00');
+        $entry = SupportDoubles::entry($this->memberships, new InMemoryCompanyProofs(), $clock);
+        $entry->proved($this->second->getId());
+
+        $clock->modify('+20 minutes');
+        self::assertEquals([$this->first->getId()], $entry->awaitingProof($this->user->getId()));
+        self::assertFalse($entry->wouldAwaitProof($this->user->getId(), $this->second->getId()));
+        $clock->modify('+20 minutes');
+        self::assertTrue($entry->wouldAwaitProof($this->user->getId(), $this->second->getId()), 'the live connection renews itself');
+        self::assertTrue($entry->awaitsProof($this->user->getId(), $this->second->getId()), 'the bell reads every company, which is work in none');
+    }
+
     public function testANewSignInStartsWithNothingProved(): void
     {
         $entry = SupportDoubles::entry($this->memberships);

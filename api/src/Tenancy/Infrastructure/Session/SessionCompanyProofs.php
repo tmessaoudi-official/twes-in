@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Session;
 
+use App\Shared\Infrastructure\Session\SessionUse;
 use App\Tenancy\Application\Session\CompanyProofs;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -48,6 +49,7 @@ final readonly class SessionCompanyProofs implements CompanyProofs
         }
         $proofs[$companyId->toRfc4122()]['used'] = $at->getTimestamp();
         $this->session()?->set(self::KEY, $proofs);
+        SessionUse::note($this->requestStack);
     }
 
     public function forget(Uuid $companyId): void

@@ -98,7 +98,7 @@ final readonly class NotificationsController
         $context = $this->workingContext->for($userId);
         // Nor is a company heard before this sign-in has proved itself for it.
         $heard = null !== $context && \in_array($context->status, [Company::STATUS_ACTIVE, Company::STATUS_CLOSED], true)
-            && !$this->entry->awaitsProof($userId, Uuid::fromString($context->companyId));
+            && !$this->entry->wouldAwaitProof($userId, Uuid::fromString($context->companyId));
         $companyId = $heard ? Uuid::fromString($context->companyId) : null;
         // An operator works in no company of their own, and hears what /platform shows on the platform's channel.
         // Bound to the session asking, so its sign-out or its end closes this connection and nobody else's. Read from the

@@ -41,9 +41,28 @@ final readonly class CompanyEntry
     public function awaitsProof(Uuid $userId, Uuid $companyId): bool
     {
         $now = $this->clock->now();
-        if ($this->holds($companyId, $now)) {
-            return false;
+        $proof = $this->standing($companyId, $now);
+        // A minute's use is written once, so a burst of requests does not rewrite the session each time.
+        if (null !== $proof && $now->getTimestamp() - $proof['used']->getTimestamp() >= 60) {
+            $this->proofs->used($companyId, $now);
         }
+
+        return null === $proof && $this->asks($userId, $companyId, $now);
+    }
+
+    /**
+     * The same, asked without using the proof: by the session's own description and by the live connection, which an open
+     * page renews by itself every two minutes, whoever is in front of it.
+     */
+    public function wouldAwaitProof(Uuid $userId, Uuid $companyId): bool
+    {
+        $now = $this->clock->now();
+
+        return null === $this->standing($companyId, $now) && $this->asks($userId, $companyId, $now);
+    }
+
+    private function asks(Uuid $userId, Uuid $companyId, \DateTimeImmutable $now): bool
+    {
         if (null === $this->memberships->ofUserInCompany($userId, $companyId)) {
             return false;
         }
@@ -58,7 +77,8 @@ final readonly class CompanyEntry
     }
 
     /**
-     * The member companies this sign-in has not proved yet, which the bell and the live changes leave out.
+     * The member companies this sign-in has not proved yet, which the bell and the live changes leave out. Asking uses no
+     * proof: the bell reads every company at once.
      *
      * @return list<Uuid>
      */
@@ -72,7 +92,7 @@ final readonly class CompanyEntry
         $awaiting = [];
         foreach ($memberships as $membership) {
             $companyId = $membership->getCompany()->getId();
-            if (!$this->holds($companyId, $now)) {
+            if (null === $this->standing($companyId, $now)) {
                 $awaiting[] = $companyId;
             }
         }
@@ -91,22 +111,19 @@ final readonly class CompanyEntry
         $this->proofs->proved($companyId, $this->clock->now());
     }
 
-    private function holds(Uuid $companyId, \DateTimeImmutable $now): bool
+    /** @return array{proved: \DateTimeImmutable, used: \DateTimeImmutable}|null the proof held for the company, one that ended forgotten */
+    private function standing(Uuid $companyId, \DateTimeImmutable $now): ?array
     {
         $proof = $this->proofs->of($companyId);
         if (null === $proof) {
-            return false;
+            return null;
         }
         if ($now > $proof['used']->add(new \DateInterval($this->idle)) || $now > $proof['proved']->add(new \DateInterval($this->lifetime))) {
             $this->proofs->forget($companyId);
 
-            return false;
-        }
-        // A minute's use is written once, so a burst of requests does not rewrite the session each time.
-        if ($now->getTimestamp() - $proof['used']->getTimestamp() >= 60) {
-            $this->proofs->used($companyId, $now);
+            return null;
         }
 
-        return true;
+        return $proof;
     }
 }

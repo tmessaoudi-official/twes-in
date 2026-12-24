@@ -118,7 +118,7 @@ final readonly class MeFactory
 
     private function proofAsked(User $user, ?WorkingContext $context): ?EntryProof
     {
-        if (null === $context || !$this->entry->awaitsProof($user->getId(), Uuid::fromString($context->companyId))) {
+        if (null === $context || !$this->entry->wouldAwaitProof($user->getId(), Uuid::fromString($context->companyId))) {
             return null;
         }
         $company = $this->companies->ofId(Uuid::fromString($context->companyId));
