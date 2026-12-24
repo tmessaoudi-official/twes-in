@@ -53,7 +53,8 @@
     "documents": {
       "title": "Documents: {{row}}",
       "none": "No documents.",
-      "more": "Only the first documents are shown; the export holds them all.",
+      "more": "Only the first documents are shown.",
+      "more_period": "Only the first documents are shown; choose a shorter period to see the others.",
       "failed": "The documents could not be read. Try again.",
       "close": "Close",
       "number": "Number",

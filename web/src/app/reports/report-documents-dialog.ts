@@ -18,6 +18,8 @@ export interface ReportDocumentsData {
   readonly row: string;
   /** The row's name as the report shows it, for the title. */
   readonly label: string;
+  /** Whether the report reads a period: a shorter one is how the documents past the first are reached. */
+  readonly periodic: boolean;
 }
 
 /**
@@ -109,7 +111,10 @@ export interface ReportDocumentsData {
             </table>
             @if (answer.more) {
               <p class="text-sm text-on-surface-variant" data-testid="report-documents-more">
-                {{ 'reports.documents.more' | translate }}
+                {{
+                  (data.periodic ? 'reports.documents.more_period' : 'reports.documents.more')
+                    | translate
+                }}
               </p>
             }
           }

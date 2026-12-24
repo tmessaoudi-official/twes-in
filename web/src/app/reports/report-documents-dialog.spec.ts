@@ -22,6 +22,7 @@ class StaticLoader implements TranslateLoader {
           title: 'Documents : {{row}}',
           none: 'Aucun document.',
           more: 'Les premiers seulement.',
+          more_period: 'Les premiers ; une période plus courte.',
           failed: 'Illisibles.',
           kinds: { expense: 'Dépense' },
         },
@@ -36,6 +37,7 @@ const DATA: ReportDocumentsData = {
   query: { from: '2026-09-01', to: '2026-09-30', compare: 'none', establishment: null },
   row: 'payee:abc',
   label: 'Société X',
+  periodic: true,
 };
 
 describe('ReportDocumentsDialog', () => {
@@ -44,7 +46,7 @@ describe('ReportDocumentsDialog', () => {
 
   let fixture: ComponentFixture<ReportDocumentsDialog>;
 
-  async function open(): Promise<HTMLElement> {
+  async function open(data: ReportDocumentsData = DATA): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [ReportDocumentsDialog],
       providers: [
@@ -54,7 +56,7 @@ describe('ReportDocumentsDialog', () => {
           fallbackLang: 'fr',
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
-        { provide: MAT_DIALOG_DATA, useValue: DATA },
+        { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close } },
         { provide: ReportsFacade, useValue: { documents } },
         {
@@ -113,6 +115,27 @@ describe('ReportDocumentsDialog', () => {
       '/expenses/x2',
     ]);
     expect(el.querySelector('[data-testid="report-documents-more"]')?.textContent).toContain(
+      'Les premiers ; une période plus courte.',
+    );
+  });
+
+  // The export holds the report's rows, never their documents: only a shorter period shows the others.
+  it('offers no shorter period for a report of today, which has none', async () => {
+    documents.mockResolvedValue({
+      documents: [
+        {
+          kind: 'invoice',
+          id: 'i1',
+          number: 'F-1',
+          party: 'X',
+          day: '2026-09-12',
+          amount: '1.000',
+        },
+      ],
+      more: true,
+    });
+    const el = await open({ ...DATA, periodic: false });
+    expect(el.querySelector('[data-testid="report-documents-more"]')?.textContent?.trim()).toBe(
       'Les premiers seulement.',
     );
   });

@@ -70,8 +70,8 @@ interface DeclaresReport
     /**
      * The documents behind one row's figures, for a row whose drill-down says so, in the order they are read: what
      * makes the figure checkable, at most `$shown` + 1 of them: the row lists `$shown` (the operator's
-     * app.reports.documents_shown), and the one more read lets the screen say there are more than it shows and send the
-     * person to the list or the export. Empty for a key it does not know.
+     * app.reports.documents_shown), and the one more read lets the screen say there are more than it shows, which a
+     * shorter period reaches: the export holds the rows, never their documents. Empty for a key it does not know.
      *
      * @return list<ReportDocument>
      */

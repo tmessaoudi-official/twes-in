@@ -334,6 +334,7 @@ export class ReportPage implements OnInit {
         : query,
       row: row.key,
       label: this.shown(first, row.cells[first.key] ?? null),
+      periodic: this.entry()?.periodic === true,
     };
     this.dialog.open<ReportDocumentsDialog, ReportDocumentsData>(ReportDocumentsDialog, {
       data,
