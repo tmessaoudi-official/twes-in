@@ -63,7 +63,7 @@ final readonly class UndoErasure implements DeclaresAuditActions
             $erasure = $this->erasures->lockedOfIdInCompany($erasureId, $company->getId()) ?? throw new ErasureNotFound('No erasure of this company has this id.');
             $now = $this->clock->now();
             if (!$erasure->isUndoableAt($now)) {
-                throw new ErasureNoLongerPending('This erasure can no longer be undone.');
+                throw $erasure->noLongerPending();
             }
             $this->merges->handle($company->getId(), $erasure->getId());
             $this->store->restore($company->getId(), $erasure->getId(), $this->catalogue->references());

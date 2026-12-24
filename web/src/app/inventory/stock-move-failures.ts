@@ -22,6 +22,7 @@ import { MomentPipe } from '../shared/i18n/format-pipes';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
+import { InventoryRefused } from './inventory-api';
 import { InventoryFacade } from './inventory-facade';
 import type { StockMoveFailureRow } from './inventory-types';
 import { STOCK_MOVE_TEXTS } from './stock-move-texts';
@@ -116,7 +117,10 @@ export class StockMoveFailures implements OnInit {
       if (moved) this.feedback.success('stock_moves.replayed', { number: failure.number });
       else this.feedback.failure('stock_moves.failed_again', { number: failure.number });
     } catch (error) {
-      this.refused(error);
+      // Moved or said settled since, often by this person's own press whose answer was lost: nothing is left to try.
+      if (!saidAlready(error) && error instanceof InventoryRefused && error.code === 'not_found')
+        this.feedback.notice('stock_moves.gone', { number: failure.number });
+      else this.refused(error);
     } finally {
       this.busy.set(false);
     }

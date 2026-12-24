@@ -15,6 +15,7 @@ use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
 use App\Erasure\Application\ErasureCatalogue;
+use App\Erasure\Domain\Exception\ErasureNoLongerPending;
 use App\Erasure\Domain\ValueObject\ErasureState;
 use App\Shared\Infrastructure\ApiPlatform\OpenApi\Described;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
@@ -110,7 +111,7 @@ final readonly class ErasureOpenApi implements OpenApiFactoryInterface
                 '401' => Described::notSignedIn(),
                 '403' => $ownerOnly,
                 '404' => new Response('No such company, no company.settings, or no such erasure in it'),
-                '409' => Described::refused('Why it stays erased: its time is over, something written since stands in its way, or a record it names was deleted since', ['erasure_final', 'erasure_conflict', 'erasure_names_deleted'], [
+                '409' => Described::refused('Why it does not come back: its time is over, it was undone already, something written since stands in its way, or a record it names was deleted since', [ErasureNoLongerPending::FINAL, ErasureNoLongerPending::UNDONE, 'erasure_conflict', 'erasure_names_deleted'], [
                     'table' => ['type' => 'string', 'description' => 'Where the undo stopped: with erasure_conflict and erasure_names_deleted.'],
                     'names' => ['type' => ['string', 'null'], 'description' => 'Where the record deleted since was, null when it could not be told: with erasure_names_deleted.'],
                 ]),

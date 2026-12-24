@@ -85,6 +85,7 @@
     "errors": {
       "network": "The server is not answering. Try again in a moment.",
       "not_found": "This delete no longer exists, or you may not put it back.",
+      "record_gone": "Nothing changed: one of the records chosen is no longer there, or can no longer be deleted or merged. The list was just read again.",
       "no_record": "Choose at least one record to delete.",
       "record_used": "Nothing is deleted, because a record is still in use.",
       "restore_conflict": "Nothing is put back, because a record made since takes its place (the same number, for instance), or a record it names has been deleted or merged since.",

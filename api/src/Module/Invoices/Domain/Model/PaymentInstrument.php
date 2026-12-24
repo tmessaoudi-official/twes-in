@@ -98,7 +98,7 @@ class PaymentInstrument implements CompanyOwned
     public function deposit(\DateTimeImmutable $now): void
     {
         if (InstrumentStatus::Held !== $this->status) {
-            throw new InvoiceTransitionRefused(\sprintf('The %s is %s: only one held in the portfolio is deposited.', $this->kind->value, $this->status->value), 'instrument_not_held');
+            throw new InvoiceTransitionRefused(\sprintf('The %s is %s: only one held in the portfolio is deposited.', $this->kind->value, $this->status->value), InstrumentStatus::Deposited === $this->status ? 'instrument_deposited_already' : 'instrument_not_held');
         }
         $this->status = InstrumentStatus::Deposited;
         $this->updatedAt = $now;

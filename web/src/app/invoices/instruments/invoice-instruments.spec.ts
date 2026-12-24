@@ -202,6 +202,8 @@ describe('InvoiceInstruments', () => {
       new InvoicesRefused('conflict', [{ field: '', reason: 'instrument_not_held', params: {} }]),
     );
 
+    api.list.mockClear();
+    api.list.mockResolvedValueOnce([{ ...held, status: 'unpaid' }]);
     q('instrument-i1-deposit')!.click();
     await settle();
     await answer('confirm-run');
@@ -211,6 +213,11 @@ describe('InvoiceInstruments', () => {
         'Seul un chèque en portefeuille se remet.',
       ),
     );
+    await settle();
+    expect(q('instrument-i1-deposit'), 'shown as it is now').toBeNull();
+    api.list.mockResolvedValueOnce([held]);
+    await live.reloadOn.mock.calls[0]![1]();
+    await settle();
     api.receive.mockRejectedValueOnce(new InvoicesRefused('invalid'));
     q('instrument-receive')!.click();
     await settle();
@@ -237,6 +244,20 @@ describe('InvoiceInstruments', () => {
     await vi.waitFor(() => expect(api.advance).toHaveBeenLastCalledWith('c1', 'f1', 'i1', 'cash'));
     expect(changes).toEqual([true]);
     expect(effectToasts()).toEqual(['invoices.instruments.done.cash:definitif']);
+  });
+
+  it('tells the page the invoice changed when one is found cashed already', async () => {
+    await show([held]);
+    api.advance.mockRejectedValueOnce(
+      new InvoicesRefused('conflict', [{ field: '', reason: 'instrument_settled', params: {} }]),
+    );
+
+    q('instrument-i1-cash')!.click();
+    await settle();
+    await answer('confirm-run');
+
+    await vi.waitFor(() => expect(changes).toEqual([true]));
+    expect(effectToasts()).toEqual([]);
   });
 
   it('marks unpaid only once confirmed, and deletes a held one without asking, as a record is', async () => {

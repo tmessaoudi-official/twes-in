@@ -359,9 +359,14 @@ final class DeliveryNoteTest extends TestCase
         $number = ['reference' => $note->getNumber() ?? self::fail('a validated note is numbered')];
         $abandoned = DeliveryNote::create($this->company, $this->establishment(), $this->customer, new DeliveryNoteHeader(), [], $this->now);
         $abandoned->cancel($this->now);
+        $cancelled = $this->validated($this->customer, new DeliveryNoteHeader());
+        $cancelled->cancel($later);
+        $cancelledNumber = ['reference' => $cancelled->getNumber() ?? self::fail('a validated note is numbered')];
         foreach ([
-            'deliver again' => [static fn () => $note->deliver($later, $later, ReceiverRule::Optional), 'note_not_validated', $number],
+            'deliver again' => [static fn () => $note->deliver($later, $later, ReceiverRule::Optional), 'note_delivered_already', $number],
             'cancel' => [static fn () => $note->cancel($later), 'note_not_cancellable', $number],
+            'deliver a cancelled note' => [static fn () => $cancelled->deliver($later, $later, ReceiverRule::Optional), 'note_not_validated', $cancelledNumber],
+            'cancel again' => [static fn () => $cancelled->cancel($later), 'note_cancelled_already', $cancelledNumber],
             'deliver a draft, which has no number to be named by' => [static fn () => $draft->deliver($later, $later, ReceiverRule::Optional), 'note_draft_not_validated', []],
             'invoice a draft' => [static fn () => $draft->markInvoiced(Uuid::v7(), $later), 'note_draft_not_invoiceable', []],
             'deliver an abandoned draft' => [static fn () => $abandoned->deliver($later, $later, ReceiverRule::Optional), 'note_draft_cancelled', []],
@@ -560,7 +565,7 @@ final class DeliveryNoteTest extends TestCase
             $note->deliver($later, $later, ReceiverRule::Optional);
             self::fail('delivered twice');
         } catch (DeliveryNoteTransitionRefused $refused) {
-            self::assertSame('note_not_validated', $refused->reason);
+            self::assertSame('note_delivered_already', $refused->reason);
         }
     }
 

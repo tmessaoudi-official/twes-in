@@ -404,6 +404,7 @@ class PurchaseOrder implements CompanyOwned
             throw match (true) {
                 null === $this->number => new PurchaseOrderTransitionRefused($refused, 'order_draft_cancelled'),
                 PurchaseOrderStatus::PartlyReceived === $this->status => new PurchaseOrderTransitionRefused($refused, 'order_partly_received_closed', ['reference' => $this->number]),
+                PurchaseOrderStatus::Cancelled === $this->status => new PurchaseOrderTransitionRefused($refused, 'order_cancelled_already', ['reference' => $this->number]),
                 default => new PurchaseOrderTransitionRefused($refused, 'order_not_cancellable', ['reference' => $this->number]),
             };
         }
@@ -423,6 +424,7 @@ class PurchaseOrder implements CompanyOwned
             throw match (true) {
                 null === $this->number => new PurchaseOrderTransitionRefused($refused, PurchaseOrderStatus::Cancelled === $this->status ? 'order_draft_cancelled' : 'order_draft_not_closed'),
                 PurchaseOrderStatus::Sent === $this->status => new PurchaseOrderTransitionRefused($refused, 'order_nothing_arrived', ['reference' => $this->number]),
+                PurchaseOrderStatus::Closed === $this->status => new PurchaseOrderTransitionRefused($refused, 'order_closed_already', ['reference' => $this->number]),
                 default => new PurchaseOrderTransitionRefused($refused, 'order_not_closable', ['reference' => $this->number]),
             };
         }

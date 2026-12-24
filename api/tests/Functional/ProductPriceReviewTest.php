@@ -80,8 +80,9 @@ final class ProductPriceReviewTest extends ApiTestCase
         $this->signedIn(['company.read', 'product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
         $this->receive('1000');
         $this->receive('1100');
+        $read = $this->storedVersion('product', $this->productId);
 
-        $this->settle('adjust', $this->storedVersion('product', $this->productId));
+        $this->settle('adjust', $read);
 
         self::assertResponseIsSuccessful();
         self::assertSame(['1375.0000', null], [$this->json()['unitPriceNet'] ?? null, $this->review()]);
@@ -89,6 +90,10 @@ final class ProductPriceReviewTest extends ApiTestCase
         self::assertContains(['unitPriceNet'], $this->revisedFields());
         $this->getJson($this->path('watch/product.margin_moved'));
         self::assertSame([], $this->jsonList(), 'handled, so no longer watched');
+
+        $this->settle('adjust', $read);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'sent again after its answer was lost');
+        self::assertStringNotContainsString('record-changed', (string) $this->client->getResponse()->getContent(), 'settled already, not changed by another');
 
         $this->receive('1210');
         $this->settle('keep', $this->storedVersion('product', $this->productId));

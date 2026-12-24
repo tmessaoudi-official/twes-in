@@ -63,6 +63,8 @@ class StaticLoader implements TranslateLoader {
           discount_rate_or_amount: 'Un pourcentage ou un montant, pas les deux.',
           customer_deactivated: 'Le client « {{number}} » est désactivé.',
           quote_sent_already: 'Le devis « {{reference}} » est déjà envoyé.',
+          quote_cancelled: 'Le devis « {{reference}} » est classé sans suite.',
+          quote_answered_already: 'Le devis « {{reference}} » a déjà sa réponse.',
         },
       },
       quotes: {
@@ -2120,6 +2122,50 @@ describe('QuotePage', () => {
       const entry = await menuEntry('cancel');
       expect(entry).not.toBeNull();
       expect(entry?.getAttribute('data-kind')).toBe('definitif');
+    });
+
+    // The first press's answer was lost, or a colleague did it since: the page stood on a state that is gone.
+    it('reads a quote filed already again, and says so, rather than keep the state it showed', async () => {
+      quote.set(sent);
+      await open('q1');
+      facade.cancel.mockImplementationOnce(async () => {
+        error.set('conflict');
+        refusals.set([{ field: '', reason: 'quote_cancelled', params: { reference: 'DEV-1' } }]);
+        return null;
+      });
+      facade.loadQuote.mockImplementationOnce(async () =>
+        quote.set({ ...sent, status: 'cancelled' }),
+      );
+
+      (await menuEntry('cancel'))!.click();
+      await settle();
+      over('confirm-run')!.click();
+      await settle();
+
+      await vi.waitFor(() =>
+        expect(failureToasts()).toEqual(['import.rejections.quote_cancelled']),
+      );
+      expect(facade.clearError).toHaveBeenCalled();
+      expect(q('document-action-accept')).toBeNull();
+    });
+
+    it('reads a quote answered already again once its answer is refused as such, the dialog left', async () => {
+      quote.set(sent);
+      await open('q1');
+      facade.accept.mockResolvedValueOnce({
+        refused: [{ field: '', reason: 'quote_answered_already', params: { reference: 'DEV-1' } }],
+      });
+      facade.loadQuote.mockImplementationOnce(async () => quote.set(accepted));
+
+      q('document-action-accept')!.click();
+      await settle();
+      over('quote-answer-confirm')!.click();
+      await settle();
+      over('quote-answer-keep')!.click();
+      await settle();
+
+      await vi.waitFor(() => expect(q('document-action-accept')).toBeNull());
+      expect(failureToasts(), 'the dialog said it').toEqual([]);
     });
 
     it('offers no « Classer sans suite » once the customer answered', async () => {

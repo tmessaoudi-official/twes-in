@@ -45,6 +45,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import {
   effectToasts,
   offeredNext,
+  failureToasts,
   provideQuietFeedback,
   RecordedFeedback,
   successToasts,
@@ -1269,8 +1270,12 @@ describe('ExpensePage', () => {
     q('expense-pay')!.click();
     await settle();
 
-    expect(q('expense-error')?.textContent).toContain('Cette dépense est déjà payée.');
-    expect(q('expense-error')?.textContent).not.toContain('brouillon');
+    // The page stood on a state that is gone: it is read again, and the refusal outlives the payment's form.
+    await vi.waitFor(() =>
+      expect(failureToasts()).toEqual(['import.rejections.expense_paid_already']),
+    );
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(facade.loadExpense).toHaveBeenCalledTimes(2);
   });
 
   it('shows a reader the expense and its receipts without a way to change them', async () => {

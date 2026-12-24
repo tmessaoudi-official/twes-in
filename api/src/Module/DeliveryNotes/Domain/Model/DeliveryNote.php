@@ -350,7 +350,11 @@ class DeliveryNote implements CompanyOwned
         $invoicedFirst = DeliveryNoteStatus::Invoiced === $this->status && !$this->delivered;
         if (DeliveryNoteStatus::Validated !== $this->status && !$invoicedFirst) {
             $refused = \sprintf('The delivery note %s is %s: only a validated note, or one invoiced before its delivery, is delivered.', $this->reference(), $this->status->value);
-            throw null === $this->number ? new DeliveryNoteTransitionRefused($refused, DeliveryNoteStatus::Cancelled === $this->status ? 'note_draft_cancelled' : 'note_draft_not_validated') : new DeliveryNoteTransitionRefused($refused, 'note_not_validated', ['reference' => $this->number]);
+            throw match (true) {
+                null === $this->number => new DeliveryNoteTransitionRefused($refused, DeliveryNoteStatus::Cancelled === $this->status ? 'note_draft_cancelled' : 'note_draft_not_validated'),
+                $this->delivered => new DeliveryNoteTransitionRefused($refused, 'note_delivered_already', ['reference' => $this->number]),
+                default => new DeliveryNoteTransitionRefused($refused, 'note_not_validated', ['reference' => $this->number]),
+            };
         }
         $issued = $this->issueDate ?? throw new \LogicException('A validated delivery note has an issue day.');
         if ($this->localDay($deliveredAt) < $issued) {
@@ -452,7 +456,11 @@ class DeliveryNote implements CompanyOwned
         $was = $this->status;
         if (DeliveryNoteStatus::Draft !== $was && DeliveryNoteStatus::Validated !== $was) {
             $refused = \sprintf('The delivery note %s is %s: only a draft or a validated note is cancelled.', $this->reference(), $was->value);
-            throw null === $this->number ? new DeliveryNoteTransitionRefused($refused, 'note_draft_cancelled') : new DeliveryNoteTransitionRefused($refused, 'note_not_cancellable', ['reference' => $this->number]);
+            throw match (true) {
+                null === $this->number => new DeliveryNoteTransitionRefused($refused, 'note_draft_cancelled'),
+                DeliveryNoteStatus::Cancelled === $was => new DeliveryNoteTransitionRefused($refused, 'note_cancelled_already', ['reference' => $this->number]),
+                default => new DeliveryNoteTransitionRefused($refused, 'note_not_cancellable', ['reference' => $this->number]),
+            };
         }
 
         $this->status = DeliveryNoteStatus::Cancelled;

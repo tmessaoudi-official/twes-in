@@ -174,8 +174,16 @@ final class ManageInstrumentsTest extends TestCase
             $this->manage->deposit($this->company, $invoice->getId(), $deposited->getId(), null);
             self::fail('a deposited one deposited again was accepted');
         } catch (InvoiceTransitionRefused $refused) {
-            self::assertSame(['instrument_not_held', []], [$refused->reason, $refused->params]);
+            self::assertSame(['instrument_deposited_already', []], [$refused->reason, $refused->params], 'the state asked for, reached');
             self::assertSame(InstrumentStatus::Deposited, $deposited->getStatus());
+        }
+
+        $deposited->refuse(new \DateTimeImmutable('2026-10-01'), new \DateTimeImmutable('2026-10-01'));
+        try {
+            $deposited->deposit(new \DateTimeImmutable('2026-10-02'));
+            self::fail('one that came back unpaid was deposited');
+        } catch (InvoiceTransitionRefused $refused) {
+            self::assertSame(['instrument_not_held', []], [$refused->reason, $refused->params]);
         }
     }
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { FieldRefusal } from '../form/field-refusals';
 import type { RefusalFigures } from '../form/refusal-figures';
 import { UNKNOWN_REFUSAL } from '../errors/unknown-refusal';
-import { movedOnRefusal, RefusalLine } from './refusal-line';
+import { movedOnRefusal, refusedAsWhole, RefusalLine } from './refusal-line';
 
 describe('RefusalLine', () => {
   const translate = {
@@ -108,5 +108,17 @@ describe('movedOnRefusal', () => {
     expect(movedOnRefusal('conflict', [quantity])).toBeNull();
     expect(movedOnRefusal('record_changed', [])).toBeNull();
     expect(movedOnRefusal(null, [issued])).toBeNull();
+  });
+});
+
+describe('refusedAsWhole', () => {
+  const whole: FieldRefusal = { field: '', reason: 'note_delivered_already', params: {} };
+  const day: FieldRefusal = { field: 'delivered', reason: 'after_today', params: {} };
+
+  it('tells a dialog’s step refused for the record’s state from one refused on a field, kept or failed', () => {
+    expect(refusedAsWhole({ refused: [day, whole] })).toBe(true);
+    expect(refusedAsWhole({ refused: [day] })).toBe(false);
+    expect(refusedAsWhole({ kept: {} })).toBe(false);
+    expect(refusedAsWhole(null)).toBe(false);
   });
 });

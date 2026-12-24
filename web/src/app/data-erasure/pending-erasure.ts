@@ -2,6 +2,7 @@
 
 import { inject, Injectable } from '@angular/core';
 import { sessionLeft } from '../shared/errors/said-already';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { sessionSignal } from '../shared/session/session-data';
 import { DataErasureApi, ErasureRefused, type Erasure } from './data-erasure-api';
 import { LatestRequest } from '../shared/feedback/request-state';
@@ -13,6 +14,7 @@ import { LatestRequest } from '../shared/feedback/request-state';
 @Injectable({ providedIn: 'root' })
 export class PendingErasure {
   private readonly api = inject(DataErasureApi);
+  private readonly live = inject(LiveChanges);
   private readonly erasureSignal = sessionSignal<Erasure | null>(null);
   readonly erasure = this.erasureSignal.asReadonly();
   /** What is written or read elsewhere overtakes a read on its way, which would bring back an erasure undone. */
@@ -60,8 +62,16 @@ export class PendingErasure {
       this.reads.next();
       this.erasureSignal.set(null);
       return undone;
-      // session-left: only the API's own erasure_final takes the banner down, which a dropped answer never carries.
+      // session-left: only the API's own codes take the banner down, which a dropped answer never carries.
     } catch (error) {
+      if (error instanceof ErasureRefused && error.code === 'erasure_undone') {
+        // Undone already, by an earlier sending whose answer was lost or by another owner: what was asked is so, and no
+        // answer named to this tab what came back.
+        this.reads.next();
+        this.erasureSignal.set(null);
+        this.live.readAgain();
+        return erasure;
+      }
       if (error instanceof ErasureRefused && error.code === 'erasure_final') {
         this.erasureSignal.set(null);
       }

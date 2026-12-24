@@ -5,6 +5,7 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import {
@@ -21,11 +22,13 @@ import type { RecordAction } from '../shared/actions/record-action';
 import { Feedback } from '../shared/feedback/feedback';
 import { FileSaver } from '../shared/files/save-file';
 import { buildFormGroup } from '../shared/form/form-builder';
+import { sayRefusal } from '../shared/form/refusal-words';
 import { todayIn } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { scheduleNotKept } from '../shared/schedule/schedule-ask';
 import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
+import { movedOnRefusal } from '../shared/documents/refusal-line';
 import { DELIVERIES_TEXTS } from '../shared/documents/deliveries-texts';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
 import { DELIVERY_NOTES_MODULE } from '../delivery-notes/delivery-notes-nav';
@@ -186,6 +189,7 @@ export class InvoiceActions {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly feedback = inject(Feedback);
+  private readonly translate = inject(TranslateService);
   private readonly saver = inject(FileSaver);
   private readonly recurring = inject(RecurringApi);
   private readonly opening = new OneAtATime();
@@ -668,6 +672,13 @@ export class InvoiceActions {
     if (abandoned !== null) {
       this.feedback.effect('invoices.cancelled', {}, 'definitif');
       changed(invoice);
+      return;
     }
+    // Refused for the state it has moved to: the screen reads it again, which takes its own line away.
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return;
+    this.facade.clearError();
+    changed(invoice);
+    sayRefusal(this.feedback, this.translate, moved);
   }
 }

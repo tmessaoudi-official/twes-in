@@ -29,6 +29,7 @@ import { refusalKey } from '../errors/unknown-refusal';
 import { loaded } from '../errors/load-failed';
 import { failureOf } from '../errors/unknown-refusal-api';
 import { ImportJobs } from '../import/import-jobs';
+import { LiveChanges } from '../realtime/live-changes';
 import { SayEffects } from '../effects/effects-interceptor';
 
 /** The subjects the API lets a person delete, each also the kind its live changes carry. */
@@ -93,6 +94,7 @@ export class RecordDeletes {
   private readonly texts = inject(TextsParts);
   private readonly jobs = inject(ImportJobs);
   private readonly effects = inject(SayEffects);
+  private readonly live = inject(LiveChanges);
 
   /** Deletes the records, all of them or none; answers whether they went. */
   async remove(
@@ -352,6 +354,10 @@ export class RecordDeletes {
       this.feedback.failure('records.traded_since', { uses: this.counted(refusal.uses) });
     } else if (refusal.code === 'merge_alias' && undoing) {
       this.feedback.failure('records.errors.merge_alias_undo');
+    } else if (refusal.code === 'not_found' && !undoing) {
+      // Sent again after its answer was lost, or dealt with by someone else since: the screen shows what is no longer so.
+      this.feedback.failure('records.errors.record_gone');
+      this.live.readAgain();
     } else if (
       refusal.code === 'merge_refused' &&
       MERGE_REFUSALS.some((known) => known === refusal.reason)

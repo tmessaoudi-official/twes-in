@@ -718,17 +718,21 @@ export class ExpensePage {
     }
   }
 
+  /** Reads the expense again when a step was refused for the state it has moved to, and says so; null otherwise. */
+  private movedOn(): Promise<void> | null {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return null;
+    this.facade.clearError();
+    return this.sync.movedOn(refusedError(this.translate, moved));
+  }
+
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
   private async refused(showed: Shown): Promise<void> {
-    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
-    if (moved !== null) {
-      this.facade.clearError();
-      await this.sync.movedOn(refusedError(this.translate, moved));
-      return;
-    }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       if ((await this.sync.savedElsewhere(showed)) === 'mine')
@@ -777,7 +781,7 @@ export class ExpensePage {
       await this.record();
       return;
     }
-    if ((await this.facade.recordExpense(companyId, id)) === null) this.showRefused();
+    if ((await this.facade.recordExpense(companyId, id)) === null) await this.refused(showed);
   }
 
   protected async pay(values: FormValues): Promise<void> {
@@ -796,6 +800,8 @@ export class ExpensePage {
       return;
     }
     if ((await this.facade.payExpense(companyId, id, payment)) === null) {
+      const moved = this.movedOn();
+      if (moved !== null) return moved;
       // What names no field of the payment stays on the line above the form.
       const refused = this.facade.refusals();
       const form = this.paymentView();
@@ -814,6 +820,8 @@ export class ExpensePage {
       this.feedback.success('expenses.tej.classified');
       return;
     }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     const refused = this.facade.refusals();
     this.refusalLine.placed(refused, this.classifyView()?.showRefused(refused) ?? refused);
   }

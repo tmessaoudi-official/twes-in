@@ -235,7 +235,7 @@ final class DataErasureTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->postJson($this->path("data-erasures/$erasureId/undo"), null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame('erasure_final', $this->stringAt($this->json(), 'error'));
+        self::assertSame('erasure_undone', $this->stringAt($this->json(), 'error'), 'undone already, never called final');
     }
 
     public function testWhatIsMadeAfterThePageOpenedGoesWithTheRestAndComesBackWithIt(): void
@@ -540,7 +540,8 @@ final class DataErasureTest extends ApiTestCase
             try {
                 static::getContainer()->get(UndoErasure::class)->handle($company, $owner->getId(), Uuid::fromString($erasureId));
                 self::fail('the end is its time, not the purge passing');
-            } catch (ErasureNoLongerPending) {
+            } catch (ErasureNoLongerPending $over) {
+                self::assertSame(ErasureNoLongerPending::FINAL, $over->reason);
             }
 
             static::getContainer()->get(EndDueErasures::class)->handle();

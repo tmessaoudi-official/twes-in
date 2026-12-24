@@ -137,6 +137,17 @@ describe('CompanyClosingActions', () => {
     await vi.waitFor(() => expect(feedback.said.at(-1)?.key).toBe('company.closing.reopened'));
   });
 
+  it('says a company open already as reopened, and follows the session there', async () => {
+    api.reopen.mockRejectedValue(new CompanyClosingRefused('not_closed_down'));
+
+    expect(await actions.reopen(company)).toBe(true);
+
+    expect(auth.refresh).toHaveBeenCalled();
+    expect(feedback.said.map((each) => [each.kind, each.key])).toEqual([
+      ['success', 'company.closing.reopened'],
+    ]);
+  });
+
   it('says nothing more when the person gives up the proof: its dialog was the answer', async () => {
     proves = false;
     api.closeDown.mockRejectedValue(new CompanyClosingRefused('step_up_required'));

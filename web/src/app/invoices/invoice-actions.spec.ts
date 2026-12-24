@@ -22,6 +22,7 @@ import {
   offeredNext,
   provideQuietFeedback,
 } from '../shared/testing/feedback';
+import type { FieldRefusal } from '../shared/form/field-refusals';
 import { InvoiceActions, type InvoiceActionsOptions } from './invoice-actions';
 import { InvoicesFacade } from './invoices-facade';
 import type { InvoiceLine, InvoiceRow } from './invoices-types';
@@ -103,6 +104,8 @@ describe('InvoiceActions', () => {
   const modules = new Set<string>();
   let country = 'TN';
   let formats: string[] = [];
+  const error = signal<string | null>(null);
+  const refusals = signal<readonly FieldRefusal[]>([]);
   const facade = {
     busy: signal(false).asReadonly(),
     pdfUrl: (companyId: string, id: string) => `/api/companies/${companyId}/invoices/${id}/pdf`,
@@ -110,6 +113,9 @@ describe('InvoiceActions', () => {
       `/api/companies/${companyId}/invoices/${id}/pdf?copy=${kind}`,
     recordPayment: vi.fn().mockResolvedValue({ kept: true }),
     cancel: vi.fn(),
+    error: error.asReadonly(),
+    refusals: refusals.asReadonly(),
+    clearError: vi.fn(),
   };
   const dialog = { open: vi.fn() };
   const deletes = { remove: vi.fn() };
@@ -384,6 +390,41 @@ describe('InvoiceActions', () => {
       keepLabel: 'invoices.actions.keep',
     });
     expect(abandon?.icon).toBe('delete_forever');
+  });
+
+  // The first press's answer was lost, or a colleague issued it since: the row stood on a state that is gone.
+  it('reads the screen again when an abandon is refused for the state reached, and says that state', async () => {
+    const changed = vi.fn();
+    error.set('conflict');
+    refusals.set([{ field: '', reason: 'invoice_cancelled_already', params: {} }]);
+    facade.cancel.mockResolvedValue(null);
+
+    onRows(actions().declare({ changed }))
+      .find((action) => action.id === 'cancel')!
+      .run?.(draft);
+
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(draft));
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(failureToasts()).toHaveLength(1);
+    expect(effectToasts()).toEqual([]);
+  });
+
+  it('leaves the screen, and its own line, an abandon refused for anything else', async () => {
+    const changed = vi.fn();
+    error.set('network');
+    refusals.set([]);
+    facade.clearError.mockClear();
+    facade.cancel.mockClear().mockResolvedValue(null);
+
+    onRows(actions().declare({ changed }))
+      .find((action) => action.id === 'cancel')!
+      .run?.(draft);
+
+    await vi.waitFor(() => expect(facade.cancel).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(changed).not.toHaveBeenCalled();
+    expect(facade.clearError).not.toHaveBeenCalled();
+    expect(failureToasts()).toEqual([]);
   });
 
   it('deletes a draft without asking, then tells the screen it is gone, or that it changed when it says nothing', async () => {

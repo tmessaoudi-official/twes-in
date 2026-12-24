@@ -6,7 +6,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
@@ -59,6 +59,8 @@ class StaticLoader implements TranslateLoader {
           lines_required: 'Ajoutez au moins une ligne.',
           quantity_above_zero: 'Attendu : une quantité au-dessus de zéro.',
           vendor_deactivated: 'Le fournisseur « {{number}} » est désactivé.',
+          order_cancelled_already: 'La commande « {{reference}} » est déjà annulée.',
+          order_closed_already: 'La commande « {{reference}} » est déjà clôturée.',
         },
       },
       purchases: {
@@ -557,6 +559,38 @@ describe('PurchaseOrderPage', () => {
     expect(await offered()).toEqual(['cancel', 'duplicate', 'pdf', 'receive']);
   });
 
+  // The first press's answer was lost, or a colleague did it since: the page stood on a state that is gone.
+  it.each([
+    ['cancelled', 'cancel', 'sent', 'order_cancelled_already'],
+    ['closed', 'close', 'partly_received', 'order_closed_already'],
+  ] as const)(
+    'reads an order %s already again, and says so, rather than keep the state it showed',
+    async (reached, step, showed, reason) => {
+      order.set(orderIn(showed));
+      await open('o1');
+      facade[step].mockImplementationOnce(async () => {
+        error.set('conflict');
+        refusals.set([{ field: '', reason, params: { reference: 'BCF-1' } }]);
+        return null;
+      });
+      facade.loadOrder.mockImplementationOnce(async () => order.set(orderIn(reached)));
+
+      if (step === 'cancel') {
+        q('document-more')!.click();
+        await settle();
+      }
+      (q(`document-action-${step}`) ?? over(`document-menu-${step}`))!.click();
+      await settle();
+      over('confirm-run')!.click();
+      await settle();
+
+      await vi.waitFor(() => expect(failureToasts()).toEqual([`import.rejections.${reason}`]));
+      expect(facade.clearError).toHaveBeenCalled();
+      expect(await offered()).toEqual(['duplicate', 'pdf']);
+      expect(effectToasts()).toEqual([]);
+    },
+  );
+
   it('writes a price at the currency’s scale, as the printed order does, finer only when the price is', async () => {
     const sent = orderIn('sent');
     sent.lines = [
@@ -872,6 +906,23 @@ describe('PurchaseOrderPage', () => {
     expect(await data!.receive(input)).toEqual({ code: null, field: null, refusal: null });
     expect(facade.clearError).toHaveBeenCalled();
     expect(successToasts()).toEqual([]);
+  });
+
+  it('reads an order closed since again, once the receipt’s dialog that said so is left', async () => {
+    order.set(orderIn('partly_received'));
+    await open('o1');
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(() => {
+      error.set('conflict');
+      refusals.set([{ field: '', reason: 'order_not_open', params: { reference: 'BCF-1' } }]);
+      return { afterClosed: () => of(false) } as unknown as MatDialogRef<unknown>;
+    });
+    facade.loadOrder.mockImplementationOnce(async () => order.set(orderIn('closed')));
+
+    q('document-action-receive')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(q('document-action-receive')).toBeNull());
+    expect(failureToasts(), 'the dialog said it').toEqual([]);
   });
 
   describe('« Reçu par »', () => {

@@ -428,6 +428,11 @@ final class PurchaseOrderTest extends TestCase
         $received = $this->sent();
         [$screws, $wire] = $received->getLines();
         $received->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '10'), new ReceivedGoods($wire->getId(), $this->shelf, '2.5')], null, $this->now);
+        $closed = $this->sent();
+        $closed->receive($this->now, $this->now, null, [new ReceivedGoods($closed->getLines()[0]->getId(), $this->shelf, '1')], null, $this->now);
+        $closed->close($this->now);
+        $cancelled = $this->sent();
+        $cancelled->cancel($this->now);
         $reference = ['reference' => 'BCF-2026-0001'];
         $receive = fn (PurchaseOrder $order) => $order->receive($this->now, $this->now, null, [new ReceivedGoods($order->getLines()[0]->getId(), $this->shelf, '1')], null, $this->now);
         $send = fn (PurchaseOrder $order) => $order->send('BCF-2026-0002', $this->now, $this->vendorSnapshot(), new PurchaseOrderPrint('fr', new PrintSettings('', 'auto', 'auto')), new PrintedNames([], []), $this->now);
@@ -439,6 +444,10 @@ final class PurchaseOrderTest extends TestCase
             'an abandoned draft cancelled again' => [fn () => $abandoned->cancel($this->now), 'order_draft_cancelled', []],
             'an order partly received cancelled' => [fn () => $partly->cancel($this->now), 'order_partly_received_closed', $reference],
             'a received order cancelled' => [fn () => $received->cancel($this->now), 'order_not_cancellable', $reference],
+            'a cancelled order cancelled again' => [fn () => $cancelled->cancel($this->now), 'order_cancelled_already', $reference],
+            'a closed order cancelled' => [fn () => $closed->cancel($this->now), 'order_not_cancellable', $reference],
+            'a closed order closed again' => [fn () => $closed->close($this->now), 'order_closed_already', $reference],
+            'a cancelled order closed' => [fn () => $cancelled->close($this->now), 'order_not_closable', $reference],
             'a draft closed' => [fn () => $draft->close($this->now), 'order_draft_not_closed', []],
             'an abandoned draft closed' => [fn () => $abandoned->close($this->now), 'order_draft_cancelled', []],
             'a sent order nothing arrived against closed' => [fn () => $sent->close($this->now), 'order_nothing_arrived', $reference],

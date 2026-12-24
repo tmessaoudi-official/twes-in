@@ -12,6 +12,7 @@
     "replayed": "Stock de {{number}} remis à jour.",
     "failed_again": "Le stock de {{number}} n’a toujours pas pu bouger. Réessayez plus tard, ou corrigez-le par un ajustement de stock puis choisissez « C’est réglé ».",
     "settled": "{{number}} : stock dit réglé.",
+    "gone": "Rien ne reste à remettre à jour pour {{number}} : son stock a déjà été mis à jour, ou dit réglé.",
     "refused": "Le stock n’a pas pu être remis à jour. Réessayez.",
     "ask": {
       "title": "Le stock est-il réglé ?",

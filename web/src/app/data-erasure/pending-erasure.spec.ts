@@ -4,16 +4,19 @@ import { TestBed } from '@angular/core/testing';
 import { DataErasureApi, ErasureRefused, type Erasure } from './data-erasure-api';
 import { PendingErasure } from './pending-erasure';
 import { refusedFor } from '../shared/errors/said-already';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { SessionLeft } from '../shared/session/session-left';
 
 describe('PendingErasure', () => {
   const pending = vi.fn<(companyId: string) => Promise<Erasure | null>>();
+  const undo = vi.fn<(companyId: string, id: string) => Promise<Erasure>>();
   const shown = { id: 'e1' } as Erasure;
 
   beforeEach(() => {
     pending.mockReset();
+    undo.mockReset();
     TestBed.configureTestingModule({
-      providers: [{ provide: DataErasureApi, useValue: { pending } }],
+      providers: [{ provide: DataErasureApi, useValue: { pending, undo } }],
     });
   });
 
@@ -59,5 +62,28 @@ describe('PendingErasure', () => {
     pending.mockRejectedValue(left);
     await banner.load('c1');
     expect(banner.erasure()).toBe(shown);
+  });
+
+  // The first undo's answer was lost, or another owner undid it: what was asked is already so.
+  it('takes an erasure undone already as undone, and reads every screen of the tab again', async () => {
+    const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
+    const banner = TestBed.inject(PendingErasure);
+    banner.shown(shown);
+    undo.mockRejectedValue(new ErasureRefused('erasure_undone'));
+
+    expect(await banner.undo('c1')).toBe(shown);
+
+    expect(banner.erasure()).toBeNull();
+    expect(readAgain).toHaveBeenCalledOnce();
+  });
+
+  it('takes the banner down on an erasure become final, and says it never came back', async () => {
+    const banner = TestBed.inject(PendingErasure);
+    banner.shown(shown);
+    undo.mockRejectedValue(new ErasureRefused('erasure_final'));
+
+    await expect(banner.undo('c1')).rejects.toMatchObject({ code: 'erasure_final' });
+
+    expect(banner.erasure()).toBeNull();
   });
 });

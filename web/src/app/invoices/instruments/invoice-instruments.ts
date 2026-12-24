@@ -22,7 +22,7 @@ import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { buildFormGroup, type DescriptorFormGroup } from '../../shared/form/form-builder';
 import { FormStep } from '../../shared/form/form-step';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
-import { RefusalLine } from '../../shared/documents/refusal-line';
+import { movedOnRefusal, RefusalLine } from '../../shared/documents/refusal-line';
 import { unsavedChanges } from '../../shared/form/dirty-count';
 import { Feedback } from '../../shared/feedback/feedback';
 import { AmountPipe, DayPipe } from '../../shared/i18n/format-pipes';
@@ -200,6 +200,12 @@ export class InvoiceInstruments {
     if (await this.facade.advance(this.companyId(), this.invoiceId(), row.id, step)) {
       this.feedback.effect(`invoices.instruments.done.${step}`, {}, 'definitif');
       if (step === 'cash') this.changed.emit();
+    } else if (
+      step === 'cash' &&
+      movedOnRefusal(this.facade.error(), this.facade.refusals()) !== null
+    ) {
+      // Settled already, often by this person's own press whose answer was lost: its payment is on the invoice.
+      this.changed.emit();
     }
   }
 

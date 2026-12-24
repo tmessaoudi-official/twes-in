@@ -58,13 +58,19 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $decision, $version, $actorUserId): Product {
             $product = $this->products->lockedOfIdInCompany($id, $company->getId()) ?? throw new ProductNotFound();
+            // A review settled since says so before the version, which settling it moved: sent again after its answer was
+            // lost, it reads « already settled » rather than as another person's change. A price to put back says the
+            // version first: it cannot tell its own restore from a price changed since.
+            if (PriceReviewDecision::Restore !== $decision && !$product->isMergedAway() && null === $product->priceReview()) {
+                throw new NothingToReview(self::NOTHING_TO_REVIEW);
+            }
             $this->versions->expect($product, $version);
             if ($product->isMergedAway()) {
                 throw new ProductMergedAway(\sprintf('The product %s was merged away: its price is no longer reviewed.', $product->getReference()));
             }
             $restore = PriceReviewDecision::Restore === $decision;
-            if ($restore ? !$product->mayRestoreFollowedPrice() : null === $product->priceReview()) {
-                throw new NothingToReview($restore ? self::NOTHING_TO_RESTORE : self::NOTHING_TO_REVIEW);
+            if ($restore && !$product->mayRestoreFollowedPrice()) {
+                throw new NothingToReview(self::NOTHING_TO_RESTORE);
             }
             $now = $this->clock->now();
             match ($decision) {

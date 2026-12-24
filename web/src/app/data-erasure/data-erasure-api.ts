@@ -43,6 +43,7 @@ export type ErasureError =
   | 'step_up_required'
   | 'erasure_pending'
   | 'erasure_final'
+  | 'erasure_undone'
   | 'erasure_conflict'
   | 'erasure_names_deleted'
   | 'no_part'
@@ -110,6 +111,7 @@ const CODES: readonly ErasureError[] = [
   'step_up_required',
   'erasure_pending',
   'erasure_final',
+  'erasure_undone',
   'erasure_conflict',
   'erasure_names_deleted',
   'no_part',

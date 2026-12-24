@@ -718,6 +718,10 @@ export class ProductPage {
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       await this.sync.changedMeanwhile();
+    } else if (this.facade.error() === 'settled') {
+      // Settled since, often by this person's own step whose answer was lost: said as such over the product as it is.
+      this.facade.clearError();
+      await this.sync.movedOn({ key: 'products.errors.settled', params: {} });
     }
   }
 

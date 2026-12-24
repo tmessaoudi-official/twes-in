@@ -134,7 +134,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseIsSuccessful('its delivered copy prints');
         $this->postJson($this->notePath($second).'/deliver', []);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor is it delivered twice');
-        self::assertSame(['note_not_validated', ['reference']], $this->refusedWholeAs());
+        self::assertSame(['note_delivered_already', ['reference']], $this->refusedWholeAs());
         $this->postJson($this->notePath($first).'/cancel', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an invoiced note is not cancelled');
         self::assertSame(['note_on_invoice', ['reference', 'invoice']], $this->refusedWholeAs(), 'the issued invoice that carries it, never « a draft »');

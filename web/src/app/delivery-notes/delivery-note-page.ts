@@ -28,7 +28,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
 import { liveRecord, type Shown } from '../shared/form/live-record';
@@ -1114,19 +1114,23 @@ export class DeliveryNotePage {
     if (this.receiverText() === this.savedReceiverText()) this.showSavedReceiver();
   }
 
+  /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
+  private movedOn(): Promise<void> | null {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return null;
+    this.facade.clearError();
+    return this.sync.movedOn(
+      refusedError(this.translate, moved, moved.params, this.refusalFigures),
+    );
+  }
+
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
   private async refused(showed: Shown): Promise<void> {
-    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
-    if (moved !== null) {
-      this.facade.clearError();
-      await this.sync.movedOn(
-        refusedError(this.translate, moved, moved.params, this.refusalFigures),
-      );
-      return;
-    }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       if ((await this.sync.savedElsewhere(showed)) === 'mine') {
@@ -1296,6 +1300,7 @@ export class DeliveryNotePage {
     // The page is drawn only once the options are read, so a note on screen has them.
     const options = this.options();
     if (!companyId || id === null || !current || options === null || this.busy()) return;
+    let stale = false;
     const delivered = await firstValueFrom(
       this.dialog
         .open<DeliverDialog, DeliverDialogData, boolean>(DeliverDialog, {
@@ -1305,13 +1310,18 @@ export class DeliveryNotePage {
             receiver: this.deliverReceiver(current),
             dropped:
               current.receiverRule === 'off' ? (current.receivedBy?.name ?? undefined) : undefined,
-            deliver: (at, receivedBy) =>
-              this.facade.deliver(companyId, id, at === '' ? null : at, receivedBy),
+            deliver: (at, receivedBy) => {
+              const day = at === '' ? null : at;
+              const answer = this.facade.deliver(companyId, id, day, receivedBy);
+              void answer.then((said) => (stale = refusedAsWhole(said)));
+              return answer;
+            },
           },
           autoFocus: 'first-tabbable',
         })
         .afterClosed(),
     );
+    if (delivered !== true && stale) await this.sync.savedBeside();
     const note = this.current();
     if (delivered !== true || !note) return;
     this.feedback.effect(
@@ -1451,6 +1461,7 @@ export class DeliveryNotePage {
     if (cancelled !== null && kind !== undefined) {
       this.feedback.effect('delivery_notes.cancelled', {}, kind);
     }
+    if (cancelled === null) await this.movedOn();
   }
 
   /** The header and the lines as the API takes them, or null after showing what is wrong with them. */

@@ -58,7 +58,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
@@ -911,19 +911,23 @@ export class QuotePage {
     if (form !== null) this.sync.savedHere(form, showed);
   }
 
+  /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
+  private movedOn(): Promise<void> | null {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return null;
+    this.facade.clearError();
+    return this.sync.movedOn(
+      refusedError(this.translate, moved, moved.params, this.refusalFigures),
+    );
+  }
+
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
   private async refused(showed: Shown): Promise<void> {
-    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
-    if (moved !== null) {
-      this.facade.clearError();
-      await this.sync.movedOn(
-        refusedError(this.translate, moved, moved.params, this.refusalFigures),
-      );
-      return;
-    }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       if ((await this.sync.savedElsewhere(showed)) === 'mine') {
@@ -987,19 +991,24 @@ export class QuotePage {
     const id = this.id();
     const current = this.current();
     if (!companyId || id === null || !current || this.busy()) return;
-    const answer = (answered: QuoteAnswered) =>
-      kind === 'accept'
-        ? this.facade.accept(
-            companyId,
-            id,
-            { answeredOn: answered.answeredOn, receivedBy: answered.receivedBy },
-            answered.signed,
-          )
-        : this.facade.refuse(companyId, id, {
-            answeredOn: answered.answeredOn,
-            refusalReason: answered.refusalReason,
-            receivedBy: answered.receivedBy,
-          });
+    let stale = false;
+    const answer = (answered: QuoteAnswered) => {
+      const kept =
+        kind === 'accept'
+          ? this.facade.accept(
+              companyId,
+              id,
+              { answeredOn: answered.answeredOn, receivedBy: answered.receivedBy },
+              answered.signed,
+            )
+          : this.facade.refuse(companyId, id, {
+              answeredOn: answered.answeredOn,
+              refusalReason: answered.refusalReason,
+              receivedBy: answered.receivedBy,
+            });
+      void kept.then((said) => (stale = refusedAsWhole(said)));
+      return kept;
+    };
     const answered = await firstValueFrom(
       this.dialog
         .open<QuoteAnswerDialog, QuoteAnswerDialogData, boolean>(QuoteAnswerDialog, {
@@ -1008,7 +1017,10 @@ export class QuotePage {
         })
         .afterClosed(),
     );
-    if (!answered) return;
+    if (!answered) {
+      if (stale) await this.sync.savedBeside();
+      return;
+    }
     if (kind === 'accept') {
       const next = this.mayInvoice()
         ? { key: 'quotes.suggest.invoice', run: () => void this.invoice() }
@@ -1192,6 +1204,7 @@ export class QuotePage {
     const cancelled = await this.facade.cancel(companyId, id);
     if (cancelled !== null && kind !== undefined)
       this.feedback.effect('quotes.cancelled', {}, kind);
+    if (cancelled === null) await this.movedOn();
   }
 
   /** Keeps a file on the quote open when the files were chosen, whatever is open once the last one is sent. */

@@ -2,6 +2,7 @@
 
 import { type Signal, signal } from '@angular/core';
 import type { TranslateService } from '@ngx-translate/core';
+import type { FormAnswer } from '../feedback/request-state';
 import type { FieldRefusal } from '../form/field-refusals';
 import type { FieldError } from '../form/form-builder';
 import type { RefusalFigures } from '../form/refusal-figures';
@@ -62,4 +63,13 @@ export function movedOnRefusal(
   refusals: readonly FieldRefusal[],
 ): FieldRefusal | null {
   return code === 'conflict' ? (refusals.find((each) => each.field === '') ?? null) : null;
+}
+
+/**
+ * Whether a dialog's step was refused as a whole rather than on one of its fields: the state the page behind it stood
+ * on is likely gone (delivered, answered already), so the page reads the record again once the dialog, which said why,
+ * is left (`LiveRecord.savedBeside`).
+ */
+export function refusedAsWhole(answer: FormAnswer<unknown>): boolean {
+  return answer !== null && 'refused' in answer && answer.refused.some((each) => each.field === '');
 }

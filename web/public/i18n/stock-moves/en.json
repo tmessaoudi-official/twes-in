@@ -12,6 +12,7 @@
     "replayed": "Stock of {{number}} updated.",
     "failed_again": "The stock of {{number}} still could not move. Try again later, or correct it with a stock adjustment, then choose “Settled”.",
     "settled": "{{number}}: stock marked settled.",
+    "gone": "Nothing is left to update for {{number}}: its stock was updated already, or said settled.",
     "refused": "The stock could not be updated. Try again.",
     "ask": {
       "title": "Is the stock settled?",

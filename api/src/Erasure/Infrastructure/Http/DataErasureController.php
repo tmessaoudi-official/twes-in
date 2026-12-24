@@ -122,8 +122,9 @@ final readonly class DataErasureController
             throw DomainRule::refused('parts', \sprintf('No part is named %s.', $unknown->part), 'unknown_part', ['part' => $unknown->part], $unknown);
         } catch (ErasurePending $pending) {
             return new JsonResponse(['error' => 'erasure_pending', 'id' => $pending->erasureId->toRfc4122()], Response::HTTP_CONFLICT);
-        } catch (ErasureNoLongerPending) {
-            return new JsonResponse(['error' => 'erasure_final'], Response::HTTP_CONFLICT);
+        } catch (ErasureNoLongerPending $over) {
+            // error-codes: ErasureNoLongerPending
+            return new JsonResponse(['error' => $over->reason], Response::HTTP_CONFLICT);
         } catch (ErasureConflict $conflict) {
             return new JsonResponse(['error' => 'erasure_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
         } catch (ErasureNamesDeleted $deleted) {

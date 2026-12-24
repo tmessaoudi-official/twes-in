@@ -93,10 +93,18 @@ class DataErasure implements CompanyOwned
     public function undo(\DateTimeImmutable $now): void
     {
         if (!$this->isUndoableAt($now)) {
-            throw new ErasureNoLongerPending('This erasure can no longer be undone.');
+            throw $this->noLongerPending();
         }
         $this->state = ErasureState::Undone;
         $this->endedAt = $now;
+    }
+
+    /** Why it can no longer be undone: undone already, or its time over, even before the worker ended it. */
+    public function noLongerPending(): ErasureNoLongerPending
+    {
+        return ErasureState::Undone === $this->state
+            ? new ErasureNoLongerPending(ErasureNoLongerPending::UNDONE, 'This erasure was undone already.')
+            : new ErasureNoLongerPending(ErasureNoLongerPending::FINAL, 'This erasure can no longer be undone.');
     }
 
     /** Makes it final once its end has come, and says whether it did: its copy is then to be deleted. */

@@ -70,11 +70,18 @@ export class CompanyClosingActions {
   async reopen(company: ClosedCompany): Promise<boolean> {
     await this.texts.open(COMPANY_CLOSING_TEXTS);
     try {
-      await this.stepUp.retrying(
-        () => this.api.reopen(company.id),
-        askedForProof,
-        'company.closing.step_up_reopen',
-      );
+      await this.stepUp
+        .retrying(
+          () => this.api.reopen(company.id),
+          askedForProof,
+          'company.closing.step_up_reopen',
+        )
+        .catch((error: unknown) => {
+          // Open already, by an earlier sending whose answer was lost or by another owner: what was asked is so.
+          if (!(error instanceof CompanyClosingRefused && error.code === 'not_closed_down')) {
+            throw error;
+          }
+        });
       await this.auth.refresh();
       this.feedback.effect('company.closing.reopened', { company: company.name }, 'corrigeable');
       return true;

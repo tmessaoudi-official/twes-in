@@ -1310,7 +1310,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame('deposited', $this->json()['status']);
         $this->postJson($instruments.'/'.$chequeId.'/deposit', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'deposited once');
-        self::assertSame(['instrument_not_held', []], $this->refusedWholeAs(), 'the reason it is said with');
+        self::assertSame(['instrument_deposited_already', []], $this->refusedWholeAs(), 'the reason it is said with');
         $this->postJson($this->companyPath().'/record-removals', ['subject' => 'payment_instrument', 'ids' => [$chequeId]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a deposited one stays as the record, as a stranger\'s would');
 

@@ -16,6 +16,7 @@ import {
   provideQuietFeedback,
   successToasts,
 } from '../testing/feedback';
+import { LiveChanges } from '../realtime/live-changes';
 import type { RecordedFeedback } from '../testing/feedback';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -488,12 +489,35 @@ describe('RecordDeletes', () => {
     ).toBe(false);
 
     expect(dialog.open).not.toHaveBeenCalled();
+    expect(failureToasts()).toEqual(['records.errors.record_gone']);
+  });
+
+  // The first sending's answer was lost, or someone else dealt with one of them: the screen shows what is no longer so.
+  it('says a delete or a merge finding a record no longer there as such, and reads the screens again', async () => {
+    const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
+    api.remove.mockRejectedValue(new RemovalRefused('not_found'));
+    api.merge.mockRejectedValue(new RemovalRefused('not_found'));
+
+    expect(await deletes.remove('c1', 'vendor', REMOVAL.items)).toBe(false);
+    expect(await deletes.merge('c1', 'vendor', KEPT, MERGE.items)).toBe(false);
+
+    expect(failureToasts()).toEqual(['records.errors.record_gone', 'records.errors.record_gone']);
+    expect(readAgain).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a removal that is not there to put back in its own words', async () => {
+    const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
+    api.restore.mockRejectedValue(new RemovalRefused('not_found'));
+
+    expect(await deletes.restore('c1', REMOVAL)).toBe(false);
+
     expect(failureToasts()).toEqual(['records.errors.not_found']);
     // What says why is opened before the API is asked, or a screen without those texts would show their key.
     expect(texts.open).toHaveBeenCalled();
     expect(texts.open.mock.invocationCallOrder[0]).toBeLessThan(
       api.previewMerge.mock.invocationCallOrder.at(-1)!,
     );
+    expect(readAgain).not.toHaveBeenCalled();
   });
 
   describe('a file put back from « Récemment supprimés »', () => {

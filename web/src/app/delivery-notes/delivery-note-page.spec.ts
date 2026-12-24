@@ -69,6 +69,8 @@ class StaticLoader implements TranslateLoader {
           invalid_text: 'Texte refusé : {{max}} caractères au plus.',
           stock_short: '{{name}} : il en faut {{wanted}}, le stock en compte {{on_hand}}.',
           note_not_cancellable: 'Le bon « {{reference}} » ne s’annule plus.',
+          note_cancelled_already: 'Le bon « {{reference}} » est déjà annulé.',
+          note_delivered_already: 'Le bon « {{reference}} » est déjà livré.',
         },
       },
       delivery_notes: {
@@ -2284,6 +2286,61 @@ describe('DeliveryNotePage', () => {
     await vi.waitFor(() =>
       expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, undefined),
     );
+  });
+
+  // The first press's answer was lost, or a colleague did it since: the page stood on a state that is gone.
+  it('reads a note cancelled already again, and says so, rather than keep the state it showed', async () => {
+    note.set(validated);
+    await open('n1');
+    facade.cancel.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refusals.set([
+        { field: '', reason: 'note_cancelled_already', params: { reference: 'BL-7' } },
+      ]);
+      return null;
+    });
+    facade.loadNote.mockImplementationOnce(async () =>
+      note.set({ ...validated, status: 'cancelled' }),
+    );
+
+    q('document-more')!.click();
+    await settle();
+    over('document-menu-cancel')!.click();
+    await settle();
+    over('confirm-run')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(failureToasts()).toEqual(['import.rejections.note_cancelled_already']),
+    );
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(q('document-action-deliver')).toBeNull();
+    expect(effectToasts()).toEqual([]);
+  });
+
+  it('reads a note delivered already again once the dialog that said so is left', async () => {
+    note.set(validated);
+    await open('n1');
+    facade.deliver.mockResolvedValueOnce({
+      refused: [{ field: '', reason: 'note_delivered_already', params: { reference: 'BL-7' } }],
+    });
+    facade.loadNote.mockImplementationOnce(async () =>
+      note.set({ ...validated, status: 'delivered' }),
+    );
+
+    q('document-action-deliver')!.click();
+    await settle();
+    over('delivery-note-deliver')!.click();
+    await settle();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(over('deliver-refused')?.textContent?.trim()).toBe('Le bon « BL-7 » est déjà livré.');
+    });
+    over('deliver-cancel')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(q('document-action-deliver')).toBeNull());
+    expect(failureToasts(), 'the dialog said it').toEqual([]);
   });
 
   it('says no delivery when the dialog is left without recording one', async () => {

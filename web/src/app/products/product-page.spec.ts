@@ -341,6 +341,34 @@ describe('ProductPage', () => {
     );
   });
 
+  // The first press's answer was lost: the review it settled is gone, and nobody else saved the product.
+  it('says a margin settled already as such, over the product read again', async () => {
+    const review = {
+      previousCost: '1000.0000',
+      cost: '1100.0000',
+      price: '1250.0000',
+      suggestedPrice: '1375.000',
+      previousMargin: '20.0',
+      margin: '12.0',
+      previousMarkup: '25.0',
+      markup: '13.6',
+    };
+    product.set({ ...laptop, priceReview: review });
+    await open(laptop.id);
+    facade.settlePriceReview.mockImplementation(async () => {
+      error.set('settled');
+      return null;
+    });
+    facade.loadProduct.mockClear();
+
+    q('product-price-review-adjust')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['products.errors.settled']));
+    expect(facade.loadProduct).toHaveBeenCalled();
+    expect(facade.clearError).toHaveBeenCalled();
+  });
+
   it('names who a product is bought from, finds another in the vendor book, and saves exactly those', async () => {
     product.set({
       ...laptop,

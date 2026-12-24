@@ -32,7 +32,7 @@
       "pay_total": "Total encaissé",
       "pay_skipped": "{count, plural, one {Une facture n’est pas encaissée} other {{{count}} factures ne sont pas encaissées}}",
       "pay_go": "{count, plural, =0 {Encaisser} one {Encaisser la facture} other {Encaisser les {{count}} factures}}",
-      "pay_changed": "Une facture a changé depuis l’aperçu : rien n’a été encaissé. Voici l’aperçu à jour.",
+      "pay_changed": "Une facture a changé ou s’est réglée depuis l’aperçu : cet envoi n’a rien encaissé. Voici l’aperçu à jour.",
       "paid": "{count, plural, one {{{count}} facture encaissée : {{total}}} other {{{count}} factures encaissées : {{total}}}}."
     }
   }

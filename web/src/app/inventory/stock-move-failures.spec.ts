@@ -179,7 +179,7 @@ describe('StockMoveFailures', () => {
   });
 
   it('says a refusal once, unless it was said already', async () => {
-    facade.replayMove.mockRejectedValueOnce(new InventoryRefused('not_found'));
+    facade.replayMove.mockRejectedValueOnce(new InventoryRefused('invalid'));
     await open();
     q('stock-move-replay')?.click();
     await settled();
@@ -189,6 +189,20 @@ describe('StockMoveFailures', () => {
     q('stock-move-replay')?.click();
     await settled();
     expect(said().map((toast) => toast.key)).toEqual(['stock_moves.refused']);
+  });
+
+  it('says a failure already dealt with as such, never as one to try again, and reads what is left', async () => {
+    facade.replayMove.mockRejectedValueOnce(new InventoryRefused('not_found'));
+    await open();
+    facade.failedMoves.mockResolvedValue([]);
+
+    q('stock-move-replay')?.click();
+    await settled();
+
+    expect(said()).toEqual([
+      { kind: 'notice', key: 'stock_moves.gone', params: { number: 'BL-0007' } },
+    ]);
+    expect(q('stock-move-failures')).toBeNull();
   });
 
   it('asks before forgetting a failure, as correctable, and forgets it only on yes', async () => {

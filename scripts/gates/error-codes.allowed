@@ -69,6 +69,7 @@ merge_refused act the survivor or the merged-away record is refused, its reason 
 merge_transacted act the record merged away carries documents and stays
 erasure_pending act an erasure already waits
 erasure_final act the erasure's day is over
+erasure_undone act the erasure was already undone
 erasure_conflict act the erasure collides with a change made since
 erasure_names_deleted act a record the erased rows name was deleted since and is put back first
 

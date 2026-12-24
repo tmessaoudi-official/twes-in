@@ -2,6 +2,7 @@
 
 import { inject, Injectable, signal } from '@angular/core';
 import { type FormAnswer, requestState } from '../../shared/feedback/request-state';
+import { movedOnRefusal } from '../../shared/documents/refusal-line';
 import { OpenSubject } from '../../shared/feedback/open-subject';
 import { InstrumentsApi } from './instruments-api';
 import type { InstrumentInput, InstrumentRow, InstrumentStep } from './instruments-types';
@@ -62,9 +63,15 @@ export class InstrumentsFacade {
     instrumentId: string,
     step: InstrumentStep,
   ): Promise<boolean> {
-    return this.state.write(() => this.api.advance(companyId, invoiceId, instrumentId, step), {
-      reread: () => this.reload(companyId, invoiceId),
-    });
+    const kept = await this.state.write(
+      () => this.api.advance(companyId, invoiceId, instrumentId, step),
+      { reread: () => this.reload(companyId, invoiceId) },
+    );
+    // Refused for the state it has moved to: shown as it is, beside the refusal that says so.
+    if (!kept && movedOnRefusal(this.error(), this.refusals()) !== null) {
+      await this.state.readAfter(() => this.reload(companyId, invoiceId));
+    }
+    return kept;
   }
 
   clearError(): void {

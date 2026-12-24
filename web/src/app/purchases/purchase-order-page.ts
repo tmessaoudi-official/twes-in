@@ -679,19 +679,23 @@ export class PurchaseOrderPage {
     if (form !== null) this.sync.savedHere(form, showed);
   }
 
+  /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
+  private movedOn(): Promise<void> | null {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved === null) return null;
+    this.facade.clearError();
+    return this.sync.movedOn(
+      refusedError(this.translate, moved, moved.params, this.refusalFigures),
+    );
+  }
+
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
   private async refused(showed: Shown): Promise<void> {
-    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
-    if (moved !== null) {
-      this.facade.clearError();
-      await this.sync.movedOn(
-        refusedError(this.translate, moved, moved.params, this.refusalFigures),
-      );
-      return;
-    }
+    const moved = this.movedOn();
+    if (moved !== null) return moved;
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       if ((await this.sync.savedElsewhere(showed)) === 'mine') {
@@ -799,8 +803,11 @@ export class PurchaseOrderPage {
         status === 'received' ? 'purchases.received_all' : 'purchases.received_part',
       );
     } else {
-      // The dialog said why; the page behind it keeps nothing of a receipt left unrecorded.
+      // The dialog said why; the page behind it keeps nothing of a receipt left unrecorded, and reads again an order
+      // refused for the state it has moved to.
+      const moved = movedOnRefusal(this.facade.error(), this.facade.refusals()) !== null;
       this.facade.clearError();
+      if (moved) await this.sync.savedBeside();
     }
   }
 
@@ -861,6 +868,7 @@ export class PurchaseOrderPage {
     const kind = kindAmong(this.actions(), 'close');
     const closed = await this.facade.close(companyId, id);
     if (closed !== null && kind !== undefined) this.feedback.effect('purchases.closed', {}, kind);
+    if (closed === null) await this.movedOn();
   }
 
   protected async cancel(): Promise<void> {
@@ -872,6 +880,7 @@ export class PurchaseOrderPage {
     if (cancelled !== null && kind !== undefined) {
       this.feedback.effect('purchases.cancelled', {}, kind);
     }
+    if (cancelled === null) await this.movedOn();
   }
 
   /**
