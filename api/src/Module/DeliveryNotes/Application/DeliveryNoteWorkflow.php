@@ -198,7 +198,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             }
             // Read as it stands: once cancelled, a draft takes no share of its quote's discount any more.
             $discounts = $this->discounts->of($company, [$note]);
-            $note->cancel($this->clock->now(), $actorUserId);
+            $note->cancel($this->clock->now(), $actorUserId, $this->totals->pointOf($note));
             $note->keepDiscounts($discounts);
             $this->notes->save($note);
             $this->record($company, $note, self::CANCELLED, [], $actorUserId);

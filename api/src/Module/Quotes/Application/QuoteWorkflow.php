@@ -194,7 +194,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $actorUserId): Quote {
             $quote = $this->locked($company, $id);
-            $quote->cancel($this->clock->now());
+            $quote->cancel($this->clock->now(), $this->totals->pointOf($quote));
             $this->quotes->save($quote);
             $this->record($company, $quote, self::CANCELLED, [], $actorUserId);
 

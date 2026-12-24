@@ -14,8 +14,8 @@ use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Tenancy\Domain\Model\Company;
 
 /**
- * Where a document's VAT is rounded: the point it kept when issued, sent or validated; once per rate for one made
- * before documents kept theirs, the only point there was; else, for a draft, the company's choice today. A class of
+ * Where a document's VAT is rounded: the point it kept when issued, sent, validated or given up; once per rate for one
+ * made before documents kept theirs, the only point there was; else, for a draft, the company's choice today. A class of
  * its own, as a settings declaration cannot read the catalogue it is part of.
  */
 final readonly class VatRoundingPoints

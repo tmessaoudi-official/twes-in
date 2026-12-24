@@ -108,7 +108,7 @@ final readonly class DeliveryNoteTotals
         $this->points->ofCompany($company);
     }
 
-    /** Where the note's VAT is rounded: where it was when validated, else, for a draft, the company's choice today. */
+    /** Where the note's VAT is rounded: where it was when validated or given up, else, for a draft, the company's choice today. */
     public function pointOf(DeliveryNote $note): RoundingPoint
     {
         return $this->points->ofDocument($note->getCompany(), $note->getVatRoundingPoint(), DeliveryNoteStatus::Draft === $note->getStatus());

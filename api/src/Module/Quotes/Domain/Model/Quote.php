@@ -104,7 +104,7 @@ class Quote implements CompanyOwned
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $sellerSnapshot = null;
 
-    /** Where its VAT was rounded, kept when it was sent; null on a draft and on one sent before documents kept it. */
+    /** Where its VAT was rounded, kept when it was sent or given up; null on a draft and on one sent or given up before documents kept it. */
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
 
@@ -361,15 +361,17 @@ class Quote implements CompanyOwned
 
     /**
      * A draft that will not be sent, or a sent quote no longer pursued before the customer answered, as a validated
-     * delivery note is cancelled: a sent one keeps its number, which is never given again. An answer is kept.
+     * delivery note is cancelled: a sent one keeps its number, which is never given again. An answer is kept, and so is
+     * where its VAT was rounded, so it goes on reading what it came to.
      *
      * @throws QuoteNotDraft
      */
-    public function cancel(\DateTimeImmutable $now): void
+    public function cancel(\DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null): void
     {
         if (QuoteStatus::Sent !== $this->status) {
             $this->assertDraft('or a sent quote is classed without follow-up', cancelling: true);
         }
+        $this->vatRoundingPoint ??= $vatRoundingPoint;
         $this->status = QuoteStatus::Cancelled;
         $this->updatedAt = $now;
     }

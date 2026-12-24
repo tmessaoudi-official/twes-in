@@ -136,7 +136,7 @@ class DeliveryNote implements CompanyOwned
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $sellerSnapshot = null;
 
-    /** Where its VAT was rounded, kept when it was validated; null on a draft and on one validated before documents kept it. */
+    /** Where its VAT was rounded, kept when it was validated or given up; null on a draft and on one validated or given up before documents kept it. */
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
 
@@ -447,11 +447,12 @@ class DeliveryNote implements CompanyOwned
 
     /**
      * A draft or a validated note that will not be delivered. A validated note keeps its number, which is never given
-     * again, and records `delivery_note.cancelled`.
+     * again, and records `delivery_note.cancelled`. Either keeps where its VAT was rounded, so it goes on reading what it
+     * came to.
      *
      * @throws DeliveryNoteTransitionRefused
      */
-    public function cancel(\DateTimeImmutable $now, ?Uuid $actorId = null): void
+    public function cancel(\DateTimeImmutable $now, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null): void
     {
         $was = $this->status;
         if (DeliveryNoteStatus::Draft !== $was && DeliveryNoteStatus::Validated !== $was) {
@@ -463,6 +464,7 @@ class DeliveryNote implements CompanyOwned
             };
         }
 
+        $this->vatRoundingPoint ??= $vatRoundingPoint;
         $this->status = DeliveryNoteStatus::Cancelled;
         $this->updatedAt = $now;
         if (DeliveryNoteStatus::Validated === $was) {

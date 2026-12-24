@@ -579,7 +579,7 @@ final readonly class InvoiceTotals
     }
 
     /**
-     * Where the document's VAT is rounded: where it was when issued; for a credit note, where its invoice's was, so it
+     * Where the document's VAT is rounded: where it was when issued or given up; for a credit note, where its invoice's was, so it
      * gives back what that invoice charged; for a draft invoice, the company's choice today.
      */
     public function pointOf(Invoice $invoice): RoundingPoint

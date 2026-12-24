@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Tunisian and French presets do, or line by line. Four lines of 0.013 at 19 % tell them apart by two millimes, more
  * than a completing credit note's one-millime remainder absorbs (pricing vector vat-rounding-order-diverges, doubled).
  * A document keeps the point it was issued, sent or validated under, so changing the setting moves only what is
- * drafted after, and a credit note gives back its invoice's VAT exactly.
+ * drafted after, and a credit note gives back its invoice's VAT exactly. A draft given up keeps the one it was read under.
  */
 final class VatRoundingPointTest extends ApiTestCase
 {
@@ -95,6 +95,29 @@ final class VatRoundingPointTest extends ApiTestCase
         self::assertSame('-0.008', $this->totalTax('invoices', $creditNoteDraftedBefore));
     }
 
+    /** Cancelling a draft edits nothing on it: it goes on reading what it came to, whatever the company chooses since. */
+    public function testADraftGivenUpKeepsWhatItCameTo(): void
+    {
+        $issuedPerRate = $this->issuedInvoice();
+        $this->companyChooses($this->company, self::KEY, 'per_line');
+        $drafts = [
+            ['quotes', $this->stringAt($this->draftQuote(), 'id'), '0.008'],
+            ['delivery-notes', $this->draftNote(), '0.008'],
+            ['invoices', $this->draftInvoice(), '0.008'],
+            ['invoices', $this->draftCreditNote($issuedPerRate), '-0.010'],
+        ];
+        foreach ($drafts as [$documents, $id, $vat]) {
+            self::assertSame($vat, $this->totalTax($documents, $id), $documents);
+            $this->postJson($this->companyPath().'/'.$documents.'/'.$id.'/cancel', null);
+            self::assertResponseIsSuccessful();
+        }
+
+        $read = fn (): array => array_map(fn (array $draft): string => $this->totalTax($draft[0], $draft[1]), $drafts);
+        self::assertSame(array_column($drafts, 2), $read());
+        $this->companyChooses($this->company, self::KEY, 'per_rate_group');
+        self::assertSame(array_column($drafts, 2), $read(), 'a choice made since moves only what is still drafted');
+    }
+
     public function testACountryWhoseInvoicesFollowEn16931AllowsOnlyOncePerRate(): void
     {
         $lyon = new Company('Lyon', 'FR', 'EUR', 'fr', 'Europe/Paris', self::heldNow());
@@ -152,6 +175,15 @@ final class VatRoundingPointTest extends ApiTestCase
 
     private function issuedInvoice(): string
     {
+        $id = $this->draftInvoice();
+        $this->postJson($this->companyPath().'/invoices/'.$id.'/issue', []);
+        self::assertResponseIsSuccessful();
+
+        return $id;
+    }
+
+    private function draftInvoice(): string
+    {
         $this->postJson($this->companyPath().'/invoices', [
             'customerId' => $this->customerId,
             'establishmentId' => null,
@@ -165,11 +197,8 @@ final class VatRoundingPointTest extends ApiTestCase
             'lines' => $this->lines(),
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $id = $this->stringAt($this->json(), 'id');
-        $this->postJson($this->companyPath().'/invoices/'.$id.'/issue', []);
-        self::assertResponseIsSuccessful();
 
-        return $id;
+        return $this->stringAt($this->json(), 'id');
     }
 
     private function draftCreditNote(string $invoice): string

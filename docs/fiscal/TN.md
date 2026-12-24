@@ -296,8 +296,8 @@ No official rounding rule was found. The preset uses half-up to the millime and 
 (`per_rate_group`), the order EN 16931 BR-CO-17 prescribes for a VAT category [14]. Since no Tunisian text decides
 it, the preset allows both points (`rounding.vat_points`) and a company may choose `per_line` in its settings (« Arrondi
 de la TVA », `document.vat_rounding_point`); the preset's point is where it starts. An invoice, a quote and a delivery
-note keep the point they were issued, sent or validated under, and a credit note rounds as its invoice did, so a change
-moves only what is drafted afterwards. FODEC follows the same point (§ 3). Unvalidated (accountant packet Q16).
+note keep the point they were issued, sent, validated or cancelled under, and a credit note rounds as its invoice did, so
+a change moves only what is still a draft. FODEC follows the same point (§ 3). Unvalidated (accountant packet Q16).
 
 ## 11. Numbering and languages
 

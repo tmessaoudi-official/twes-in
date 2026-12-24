@@ -220,7 +220,7 @@ class Invoice implements CompanyOwned
     #[ORM\Column(nullable: true)]
     private ?bool $vatOnDebits = null;
 
-    /** Where its VAT was rounded, kept when it was issued; null on a draft and on one issued before documents kept it. */
+    /** Where its VAT was rounded, kept when it was issued or given up; null on a draft and on one issued or given up before documents kept it. */
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
 
@@ -939,16 +939,18 @@ class Invoice implements CompanyOwned
     }
 
     /**
-     * A draft that will not be issued. An issued document is never cancelled: a credit note corrects it.
+     * A draft that will not be issued. An issued document is never cancelled: a credit note corrects it. It keeps where
+     * its VAT was rounded, so it goes on reading what it came to.
      *
      * @throws InvoiceTransitionRefused
      */
-    public function cancel(\DateTimeImmutable $now): void
+    public function cancel(\DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null): void
     {
         if (InvoiceStatus::Draft !== $this->status) {
             // A cancelled draft was never numbered, so only an issued document is named.
             throw null === $this->number ? new InvoiceTransitionRefused(\sprintf('The invoice %s is already cancelled.', $this->reference()), 'invoice_cancelled_already') : new InvoiceTransitionRefused(\sprintf('The invoice %s is %s: only a draft is cancelled, and an issued invoice is corrected by a credit note.', $this->reference(), $this->status->value), 'invoice_not_cancellable', ['reference' => $this->number]);
         }
+        $this->vatRoundingPoint ??= $vatRoundingPoint;
         $this->status = InvoiceStatus::Cancelled;
         $this->updatedAt = $now;
     }
