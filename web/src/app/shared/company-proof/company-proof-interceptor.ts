@@ -2,7 +2,8 @@
 
 import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, from, switchMap, throwError } from 'rxjs';
+import { catchError, from, mergeMap, of, switchMap, throwError } from 'rxjs';
+import { refusalRead } from '../errors/json-body-api';
 import { CompanyEntry } from './company-entry';
 
 /** What the API answers to a request in a company this sign-in has not proved itself for yet. */
@@ -30,11 +31,10 @@ export const companyProofInterceptor: HttpInterceptorFn = (request, next) => {
   const entry = inject(CompanyEntry);
   return next(request).pipe(
     catchError((error: unknown) =>
-      companyProofRequired(error)
-        ? from(entry.prove()).pipe(
-            switchMap((given) => (given ? next(request) : throwError(() => error))),
-          )
-        : throwError(() => error),
+      refusalRead(error).pipe(
+        mergeMap((read) => (companyProofRequired(read) ? from(entry.prove()) : of(false))),
+        switchMap((given) => (given ? next(request) : throwError(() => error))),
+      ),
     ),
   );
 };

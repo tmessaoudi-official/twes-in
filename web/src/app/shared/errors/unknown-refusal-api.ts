@@ -3,6 +3,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { refusalsIn } from '../form/field-refusals';
 import { SessionLeft } from '../session/session-left';
+import { withJsonBody } from './json-body-api';
 import { LoadFailed } from './load-failed';
 import { answersUnder } from './said-already';
 import { PAGE_FAULT, type UnknownRefusal } from './unknown-refusal';
@@ -14,6 +15,7 @@ import { PAGE_FAULT, type UnknownRefusal } from './unknown-refusal';
  */
 export const UNREACHABLE_STATUSES: ReadonlySet<number> = new Set([0, 502, 503, 504]);
 
+export { withJsonBody } from './json-body-api';
 export { LoadFailed, loaded } from './load-failed';
 
 /** Nothing answered, a gateway answered for a restarting API, or a part of the page could not be fetched. */
@@ -33,27 +35,6 @@ export function isUnreachable(error: unknown): boolean {
  */
 export async function unreachableAnswer(error: unknown): Promise<boolean> {
   return isUnreachable(await withJsonBody(error));
-}
-
-/**
- * An answer with its body read: a file is asked for as bytes, so its refusal arrives as a Blob of JSON. A body that
- * is not JSON (a gateway's page) is left as it came, and names nothing.
- */
-export async function withJsonBody(error: unknown): Promise<unknown> {
-  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
-  try {
-    const body: unknown = JSON.parse(await error.error.text());
-    return new HttpErrorResponse({
-      error: body,
-      headers: error.headers,
-      status: error.status,
-      statusText: error.statusText,
-      url: error.url ?? undefined,
-    });
-  } catch {
-    // failure-kept: a body that is not JSON names no refusal; the answer stays as it came, said by its status.
-    return error;
-  }
 }
 
 /** Whether a body is the API's own answer naming why: an `{error}` code, or a refusal carrying its reason. */

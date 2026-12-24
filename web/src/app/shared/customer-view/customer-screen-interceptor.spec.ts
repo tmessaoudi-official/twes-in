@@ -43,6 +43,21 @@ describe('customerScreenInterceptor', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/customer-screen');
   });
 
+  it('sends the tab back when a file is what the screen refused, its refusal come as a Blob', async () => {
+    const failed = vi.fn();
+    http().get('/api/companies/c1/file', { responseType: 'blob' }).subscribe({ error: failed });
+    const body = new Blob([JSON.stringify({ error: 'customer_screen_locked' })]);
+
+    backend()
+      .expectOne('/api/companies/c1/file')
+      .flush(body, { status: 403, statusText: 'Forbidden' });
+
+    await vi.waitFor(() =>
+      expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/customer-screen'),
+    );
+    expect(failed.mock.calls[0]?.[0]).toMatchObject({ error: body });
+  });
+
   it('leaves every other refusal to whoever asked', async () => {
     http()
       .get('/api/companies/c1/customers')

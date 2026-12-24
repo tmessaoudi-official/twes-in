@@ -36,6 +36,20 @@ describe('supportReadOnlyInterceptor', () => {
     expect(failed).toHaveBeenCalledOnce();
   });
 
+  it('says it of an export too, whose refusal comes as a Blob', async () => {
+    const failed = vi.fn();
+    http().get('/api/companies/c1/file', { responseType: 'blob' }).subscribe({ error: failed });
+    const body = new Blob([JSON.stringify({ error: 'support_read_only' })]);
+
+    backend()
+      .expectOne('/api/companies/c1/file')
+      .flush(body, { status: 403, statusText: 'Forbidden' });
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+
+    expect(feedback.failure).toHaveBeenCalledExactlyOnceWith('support_access.read_only');
+    expect(failed.mock.calls[0]?.[0]).toMatchObject({ error: body });
+  });
+
   it('leaves every other refusal to whoever asked', () => {
     http()
       .post('/api/companies/c1/customers', {})

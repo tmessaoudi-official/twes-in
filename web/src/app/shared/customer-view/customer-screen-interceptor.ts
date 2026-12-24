@@ -3,7 +3,8 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { tap } from 'rxjs';
+import { catchError, mergeMap, throwError } from 'rxjs';
+import { refusalRead } from '../errors/json-body-api';
 import { CustomerScreenHold } from './customer-screen-hold';
 
 /** What the API answers to anything the customer screen does not reach while it holds the sign-in. */
@@ -19,19 +20,20 @@ export const customerScreenInterceptor: HttpInterceptorFn = (request, next) => {
   const hold = inject(CustomerScreenHold);
   const router = inject(Router);
   return next(request).pipe(
-    tap({
-      error: (error: unknown) => {
-        if (!(error instanceof HttpErrorResponse) || error.status !== 403) return;
-        const body: unknown = error.error;
-        if (
-          typeof body !== 'object' ||
-          body === null ||
-          !('error' in body) ||
-          body.error !== LOCKED
-        )
-          return;
-        void hold.reread().then(() => router.navigateByUrl('/customer-screen'));
-      },
-    }),
+    catchError((error: unknown) =>
+      refusalRead(error).pipe(
+        mergeMap((read) => {
+          if (screenLocked(read))
+            void hold.reread().then(() => router.navigateByUrl('/customer-screen'));
+          return throwError(() => error);
+        }),
+      ),
+    ),
   );
 };
+
+function screenLocked(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 403) return false;
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null && 'error' in body && body.error === LOCKED;
+}

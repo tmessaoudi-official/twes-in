@@ -2,7 +2,8 @@
 
 import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { tap } from 'rxjs';
+import { catchError, mergeMap, throwError } from 'rxjs';
+import { refusalRead } from '../errors/json-body-api';
 import { Feedback } from '../feedback/feedback';
 
 /** What the API answers to a write or an export asked under the owner's « Accès du support ». */
@@ -17,20 +18,22 @@ export const supportReadOnlyInterceptor: HttpInterceptorFn = (request, next) => 
   if (!request.url.startsWith('/api/')) return next(request);
   const feedback = inject(Feedback);
   return next(request).pipe(
-    tap({
-      error: (error: unknown) => {
-        if (!(error instanceof HttpErrorResponse) || error.status !== 403) return;
-        const body: unknown = error.error;
-        if (
-          typeof body === 'object' &&
-          body !== null &&
-          'error' in body &&
-          body.error === SUPPORT_READ_ONLY
-        ) {
+    catchError((error: unknown) =>
+      refusalRead(error).pipe(
+        mergeMap((read) => {
           // said-once: said here first, by the interceptor itself
-          feedback.failure('support_access.read_only');
-        }
-      },
-    }),
+          if (onlyReads(read)) feedback.failure('support_access.read_only');
+          return throwError(() => error);
+        }),
+      ),
+    ),
   );
 };
+
+function onlyReads(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 403) return false;
+  const body: unknown = error.error;
+  return (
+    typeof body === 'object' && body !== null && 'error' in body && body.error === SUPPORT_READ_ONLY
+  );
+}
