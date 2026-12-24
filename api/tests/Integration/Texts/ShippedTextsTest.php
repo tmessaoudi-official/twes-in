@@ -42,7 +42,9 @@ final class ShippedTextsTest extends KernelTestCase
         foreach (['screen', 'screen:two-factor', 'screen:records', 'pdf', 'emails', 'imports', 'fiscal'] as $domain) {
             self::assertContains($domain, $domains);
         }
-        self::assertGreaterThan(3000, \count($texts->texts('fr', 'screen')));
+        // Over the language's file and its parts together: a page's texts moved into a part leave the file, never the count.
+        $screens = array_filter($domains, static fn (string $domain): bool => 'screen' === $domain || str_starts_with($domain, 'screen:'));
+        self::assertGreaterThan(6350, array_sum(array_map(static fn (string $domain): int => \count($texts->texts('fr', $domain)), $screens)));
     }
 
     public function testEveryPrintedLabelIsClassedLockedOrOpenAndTheFiscalTextsAreLocked(): void

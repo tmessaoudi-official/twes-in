@@ -104,6 +104,9 @@ import frStorageFull from '../../public/i18n/storage-full/fr.json';
 import arCompanyClosing from '../../public/i18n/company-closing/ar.json';
 import enCompanyClosing from '../../public/i18n/company-closing/en.json';
 import frCompanyClosing from '../../public/i18n/company-closing/fr.json';
+import arCompanySetup from '../../public/i18n/company-setup/ar.json';
+import enCompanySetup from '../../public/i18n/company-setup/en.json';
+import frCompanySetup from '../../public/i18n/company-setup/fr.json';
 import arSchedule from '../../public/i18n/schedule/ar.json';
 import enSchedule from '../../public/i18n/schedule/en.json';
 import frSchedule from '../../public/i18n/schedule/fr.json';
@@ -212,6 +215,7 @@ const parts: Record<string, Record<string, unknown>> = {
   'not-allowed': { fr: frNotAllowed, en: enNotAllowed, ar: arNotAllowed },
   schedule: { fr: frSchedule, en: enSchedule, ar: arSchedule },
   'company-closing': { fr: frCompanyClosing, en: enCompanyClosing, ar: arCompanyClosing },
+  'company-setup': { fr: frCompanySetup, en: enCompanySetup, ar: arCompanySetup },
   'form-refusals': { fr: frFormRefusals, en: enFormRefusals, ar: arFormRefusals },
   settings: { fr: frSettings, en: enSettings, ar: arSettings },
   // Declared before their first texts, so the screens that write them next find their part ready.
@@ -806,6 +810,19 @@ describe('the texts a page alone says', () => {
       }
     },
   );
+  it('keeps of the company’s setup only its fields, which the journal names, and the kinds of document', () => {
+    const setup = { establishments: ['fields'], numbering: ['fields', 'document_types'] };
+    for (const main of [fr, en, ar] as unknown as Record<string, Record<string, object>>[]) {
+      const company = main['company'] ?? {};
+      for (const [section, kept] of Object.entries({ ...setup, custom_fields: ['fields'] })) {
+        expect(Object.keys(company[section] ?? {}), section).toEqual(kept);
+        const fields = (company[section] as { fields?: object } | undefined)?.fields ?? {};
+        expect(Object.keys(fields).filter((name) => name.endsWith('_hint'))).toEqual([]);
+        expect(Object.keys(fields).length, section).toBeGreaterThan(2);
+      }
+      expect(company['modules']).toBeUndefined();
+    }
+  });
   it('keeps of the subscription payment only its methods, which the platform page names', () => {
     for (const main of [fr, en, ar] as unknown as Record<string, Record<string, object>>[]) {
       expect(Object.keys(main['licensing']?.['payment'] ?? {})).toEqual(['methods']);

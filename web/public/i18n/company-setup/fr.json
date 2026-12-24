@@ -1,0 +1,132 @@
+{
+  "company": {
+    "establishments": {
+      "title": "Établissements",
+      "intro": "Les lieux d’où l’entreprise émet ses documents. Chacun numérote ses documents à part ; l’un d’eux est l’établissement par défaut.",
+      "add": "Ajouter un établissement",
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "cancel": "Fermer",
+      "saved": "L’établissement a été enregistré.",
+      "none": "Aucun établissement pour l’instant.",
+      "no_company": "Choisissez d’abord une entreprise.",
+      "yes": "Oui",
+      "no": "Non",
+      "section": "Établissement",
+      "address_section": "Adresse",
+      "copy_company_address": "Reprendre l’adresse de l’entreprise",
+      "fields": {
+        "code_hint": "La forme que lui donnent les numéros d’immatriculation du pays de l’entreprise.",
+        "code_locked_hint": "Des documents numérotés portent ce code : il ne change plus.",
+        "isDefault_hint": "L’établissement par défaut le reste tant qu’un autre ne prend pas sa place."
+      },
+      "errors": {
+        "code_taken": "Un autre établissement porte déjà ce code.",
+        "invalid": "L’établissement a été refusé. Vérifiez son code et son e-mail.",
+        "not_found": "Établissement introuvable.",
+        "network": "Le serveur est injoignable.",
+        "forbidden": "Votre rôle dans cette entreprise ne le permet pas."
+      }
+    },
+    "numbering": {
+      "title": "Numérotation des documents",
+      "intro": "Comment chaque établissement numérote chaque type de document. Les numéros sont attribués à l’émission d’un document ; d’ici là, une série peut reprendre à n’importe quel numéro.",
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "cancel": "Fermer",
+      "saved": "La numérotation a été enregistrée.",
+      "none": "Aucune série de numérotation pour l’instant.",
+      "no_company": "Choisissez d’abord une entreprise.",
+      "section": "Numérotation",
+      "preview": "Prochain numéro : {{number}}",
+      "preview_invalid": "Ce format ne peut pas encore numéroter un document.",
+      "columns": {
+        "establishment": "Établissement",
+        "documentType": "Document",
+        "format": "Format",
+        "nextNumber": "Prochaine séquence",
+        "resetPeriod": "Redémarre",
+        "preview": "Prochain numéro"
+      },
+      "fields": {
+        "format_hint": "Du texte autour de {YYYY}, {YY}, {MM}, {EST} (le code de l’établissement) et d’une séquence, {SEQ} ou {SEQ:5} sur cinq chiffres.",
+        "nextNumber_hint": "Une entreprise venant d’un autre outil continue là où elle s’était arrêtée.",
+        "nextNumber_frozen_hint": "Des documents portent déjà des numéros de cette série : elle continue d’ici, sans sauter ni répéter un numéro."
+      },
+      "reset": {
+        "yearly": "Chaque année",
+        "monthly": "Chaque mois",
+        "never": "Jamais"
+      },
+      "errors": {
+        "invalid": "La numérotation a été refusée. Vérifiez le format et le numéro de reprise.",
+        "not_found": "Série de numérotation introuvable.",
+        "network": "Le serveur est injoignable.",
+        "forbidden": "Votre rôle dans cette entreprise ne le permet pas.",
+        "code_taken": "Une autre série de ce document pourrait imprimer les mêmes numéros : ajoutez {EST} au format, ou un texte que l’autre n’imprime pas."
+      }
+    },
+    "custom_fields": {
+      "title": "Champs personnalisés",
+      "intro": "Les champs que votre entreprise ajoute à ses clients et à ses produits. La clé et le type d’un champ sont fixés une fois déclarés ; retirez un champ plutôt que de le supprimer, les valeurs sont conservées.",
+      "add": "Ajouter un champ",
+      "section": "Champ",
+      "save": "Enregistrer",
+      "cancel": "Fermer",
+      "edit": "Modifier",
+      "saved": "Le champ a été enregistré.",
+      "none": "Aucun champ personnalisé pour l’instant.",
+      "no_company": "Choisissez une entreprise pour gérer ses champs personnalisés.",
+      "statuses": {
+        "active": "Actif",
+        "retired": "Retiré"
+      },
+      "yes": "Oui",
+      "no": "Non",
+      "types": {
+        "text": "Texte",
+        "number": "Nombre",
+        "date": "Date",
+        "bool": "Oui ou non",
+        "choice": "Choix"
+      },
+      "fields": {
+        "key_hint": "Minuscules, chiffres et tirets bas, en commençant par une lettre. Elle ne pourra plus changer.",
+        "choices_hint": "Un choix par ligne.",
+        "isActive_hint": "Un champ retiré n’est plus affiché ; les valeurs sont conservées."
+      },
+      "errors": {
+        "network": "Le serveur est injoignable. Réessayez.",
+        "not_found": "Ce champ n’existe plus.",
+        "key_taken": "Un autre champ porte déjà cette clé.",
+        "invalid": "Le champ a été refusé. Vérifiez son libellé, ses choix et sa position."
+      },
+      "entity_label": "Type de fiche",
+      "entities": {
+        "customer": "Clients",
+        "product": "Produits"
+      }
+    },
+    "modules": {
+      "title": "Modules",
+      "intro": "Les modules que votre entreprise utilise. Un module désactivé quitte le menu et ses pages ne s’ouvrent plus ; ses données sont conservées et reviennent quand vous le réactivez.",
+      "planned": "Ce qui arrive",
+      "depends_on": "Nécessite :",
+      "no_company": "Choisissez une entreprise pour gérer ses modules.",
+      "errors": {
+        "network": "Le serveur est injoignable. Réessayez.",
+        "not_found": "Ce module n’existe pas.",
+        "needs_modules": "Activez d’abord :",
+        "not_available": "Ce module n’est pas encore disponible.",
+        "still_needed": "Ces modules en ont encore besoin :",
+        "invalid": "Le changement a été refusé.",
+        "already_available": "Ce module est déjà là : activez-le."
+      },
+      "notify": "Me prévenir",
+      "notified": "Vous serez prévenu",
+      "unnotify": "Ne plus me prévenir",
+      "notify_saved": "Vous serez prévenu quand « {{label}} » arrivera.",
+      "unnotify_saved": "Vous ne serez plus prévenu pour « {{label}} »."
+    }
+  }
+}

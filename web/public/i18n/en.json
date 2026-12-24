@@ -288,24 +288,8 @@
       }
     },
     "establishments": {
-      "title": "Establishments",
-      "intro": "The places the company issues documents from. Each numbers its documents on its own; one of them is the default.",
-      "add": "Add an establishment",
-      "edit": "Edit",
-      "save": "Save",
-      "cancel": "Close",
-      "saved": "The establishment was saved.",
-      "none": "No establishment yet.",
-      "no_company": "Choose a company first.",
-      "yes": "Yes",
-      "no": "No",
-      "section": "Establishment",
-      "address_section": "Address",
-      "copy_company_address": "Use the company's address",
       "fields": {
         "code": "Code",
-        "code_hint": "The shape the registration numbers of the company's country give it.",
-        "code_locked_hint": "Numbered documents carry this code, so it no longer changes.",
         "name": "Name",
         "addressLine1": "Address",
         "addressLine2": "Address line 2",
@@ -313,43 +297,13 @@
         "city": "City",
         "phone": "Phone",
         "email": "Email",
-        "isDefault": "Default establishment",
-        "isDefault_hint": "The default stays the default until another establishment takes its place."
-      },
-      "errors": {
-        "code_taken": "Another establishment already has this code.",
-        "invalid": "The establishment was refused. Check its code and its email.",
-        "not_found": "Establishment not found.",
-        "network": "The server could not be reached.",
-        "forbidden": "Your role in this company does not allow that."
+        "isDefault": "Default establishment"
       }
     },
     "numbering": {
-      "title": "Document numbering",
-      "intro": "How each establishment numbers each kind of document. Numbers are given when a document is issued; until then a series may resume at any number.",
-      "edit": "Edit",
-      "save": "Save",
-      "cancel": "Close",
-      "saved": "The numbering was saved.",
-      "none": "No numbering series yet.",
-      "no_company": "Choose a company first.",
-      "section": "Numbering",
-      "preview": "Next number: {{number}}",
-      "preview_invalid": "This format cannot number a document yet.",
-      "columns": {
-        "establishment": "Establishment",
-        "documentType": "Document",
-        "format": "Format",
-        "nextNumber": "Next sequence",
-        "resetPeriod": "Starts again",
-        "preview": "Next number"
-      },
       "fields": {
         "format": "Format",
-        "format_hint": "Text around {YYYY}, {YY}, {MM}, {EST} (the establishment's code) and one sequence, {SEQ} or {SEQ:5} padded to five digits.",
         "nextNumber": "Resume at",
-        "nextNumber_hint": "A company moving from another tool continues where it stopped.",
-        "nextNumber_frozen_hint": "Documents already carry numbers from this series: it continues from here, so no number is skipped or used twice.",
         "resetPeriod": "Starts again"
       },
       "document_types": {
@@ -358,88 +312,18 @@
         "delivery_note": "Delivery note",
         "quote": "Quote",
         "purchase_order": "Purchase order"
-      },
-      "reset": {
-        "yearly": "Every year",
-        "monthly": "Every month",
-        "never": "Never"
-      },
-      "errors": {
-        "invalid": "The numbering was refused. Check the format and the number it resumes at.",
-        "not_found": "Numbering series not found.",
-        "network": "The server could not be reached.",
-        "forbidden": "Your role in this company does not allow that.",
-        "code_taken": "Another series of this document could print the same numbers: add {EST} to the format, or text the other never prints."
       }
     },
     "custom_fields": {
-      "title": "Custom fields",
-      "intro": "The fields your company adds to its customers and products. A field's key and type are fixed once declared; retire a field rather than delete it, and the values are kept.",
-      "add": "Add a field",
-      "section": "Field",
-      "save": "Save",
-      "cancel": "Close",
-      "edit": "Edit",
-      "saved": "The field was saved.",
-      "none": "No custom field yet.",
-      "no_company": "Choose a company to manage its custom fields.",
-      "statuses": {
-        "active": "Active",
-        "retired": "Retired"
-      },
-      "yes": "Yes",
-      "no": "No",
-      "types": {
-        "text": "Text",
-        "number": "Number",
-        "date": "Date",
-        "bool": "Yes or no",
-        "choice": "Choice"
-      },
       "fields": {
         "key": "Key",
-        "key_hint": "Lowercase letters, digits and underscores, starting with a letter. It cannot change later.",
         "label": "Label",
         "type": "Type",
         "choices": "Choices",
-        "choices_hint": "One choice per line.",
         "required": "Required",
         "sortOrder": "Position",
-        "isActive": "Active",
-        "isActive_hint": "A retired field is no longer shown; the values are kept."
-      },
-      "errors": {
-        "network": "The server could not be reached. Try again.",
-        "not_found": "This field no longer exists.",
-        "key_taken": "Another field already has this key.",
-        "invalid": "The field was refused. Check its label, choices and position."
-      },
-      "entity_label": "Kind of record",
-      "entities": {
-        "customer": "Customers",
-        "product": "Products"
+        "isActive": "Active"
       }
-    },
-    "modules": {
-      "title": "Modules",
-      "intro": "The modules your company uses. A module switched off leaves the menu and its pages no longer open; its data is kept and comes back when you switch it on again.",
-      "planned": "Coming",
-      "depends_on": "Needs:",
-      "no_company": "Choose a company to manage its modules.",
-      "errors": {
-        "network": "The server could not be reached. Try again.",
-        "not_found": "This module does not exist.",
-        "needs_modules": "Switch these on first:",
-        "not_available": "This module is not available yet.",
-        "still_needed": "These modules still need it:",
-        "invalid": "The change was refused.",
-        "already_available": "This module is already here: switch it on."
-      },
-      "notify": "Notify me",
-      "notified": "You will be notified",
-      "unnotify": "Stop notifying me",
-      "notify_saved": "You will be told when “{{label}}” arrives.",
-      "unnotify_saved": "You will no longer be told about “{{label}}”."
     },
     "security": {
       "title": "Security",

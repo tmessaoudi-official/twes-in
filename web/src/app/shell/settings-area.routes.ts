@@ -7,6 +7,7 @@ import { permissionGuard } from './permission-guard';
 import { SETTINGS_NAV } from './settings-nav';
 import { ACTIVITY_TEXTS } from '../activity/activity-texts';
 import { COMPANY_CLOSING_TEXTS } from '../company/closing/company-closing-texts';
+import { COMPANY_SETUP_TEXTS } from '../company/setup/company-setup-texts';
 import { MEMBERS_TEXTS } from '../company/members-texts';
 import { ROLES_TEXTS } from '../company/roles-texts';
 import { CHECK_TEXTS } from '../shared/check/check-texts';
@@ -129,6 +130,7 @@ export const SETTINGS_AREA_ROUTES: Routes = guardUnsaved([
     title: 'nav.establishments',
     canActivate: [
       permissionGuard(SETTINGS_NAV, '/company/establishments'),
+      textsOpened(COMPANY_SETUP_TEXTS),
       textsOpened(CHECK_TEXTS),
       textsOpened(SETTINGS_TEXTS),
     ],
@@ -137,7 +139,10 @@ export const SETTINGS_AREA_ROUTES: Routes = guardUnsaved([
   {
     path: 'company/numbering',
     title: 'nav.numbering',
-    canActivate: [permissionGuard(SETTINGS_NAV, '/company/numbering')],
+    canActivate: [
+      permissionGuard(SETTINGS_NAV, '/company/numbering'),
+      textsOpened(COMPANY_SETUP_TEXTS),
+    ],
     loadComponent: () => import('../company/numbering-page').then((m) => m.NumberingPage),
   },
   {
@@ -150,13 +155,19 @@ export const SETTINGS_AREA_ROUTES: Routes = guardUnsaved([
   {
     path: 'company/custom-fields',
     title: 'nav.custom_fields',
-    canActivate: [permissionGuard(SETTINGS_NAV, '/company/custom-fields')],
+    canActivate: [
+      permissionGuard(SETTINGS_NAV, '/company/custom-fields'),
+      textsOpened(COMPANY_SETUP_TEXTS),
+    ],
     loadComponent: () => import('../company/custom-fields-page').then((m) => m.CustomFieldsPage),
   },
   {
     path: 'company/modules',
     title: 'nav.modules',
-    canActivate: [permissionGuard(SETTINGS_NAV, '/company/modules')],
+    canActivate: [
+      permissionGuard(SETTINGS_NAV, '/company/modules'),
+      textsOpened(COMPANY_SETUP_TEXTS),
+    ],
     loadComponent: () => import('../company/modules-page').then((m) => m.ModulesPage),
   },
   {

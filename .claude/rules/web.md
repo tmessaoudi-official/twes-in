@@ -34,7 +34,7 @@ the end of § Lessons here.
   `public/i18n/{fr,en,ar}.json` with a parity test, whose « one word for one thing » table refuses the spellings a word lost
   to (a word changed there changes in `ApiTranslationParityTest` too, which reads the mails and documents); the texts only one page reads in `public/i18n/<page>/<lang>.json`,
   fetched when it first opens (`textsPart('<page>')` on its route, `shared/i18n/texts-part.ts`; `ls web/public/i18n` lists
-  them: « Mon compte », the expense pages, the platform's, the stock plan's, the erasure page and more; texts that could not be fetched are asked for once more, then the page is refused with `feedback.page_failed`, never opened on its keys), added to the parity spec's `parts` and measured on their own by the budget gate; texts several screens
+  them: « Mon compte », the expense pages, the platform's, the stock plan's, the erasure page, the company's setup pages and more; texts that could not be fetched are asked for once more, then the page is refused with `feedback.page_failed`, never opened on its keys), added to the parity spec's `parts` and measured on their own by the budget gate; texts several screens
   and dialogs read (the schedule's, `public/i18n/schedule/`) are opened into the root instead, by `textsOpened(name)` on
   a route or `await TextsParts.open(name)` before a dialog, and a screen that says them without opening them shows keys.
 
