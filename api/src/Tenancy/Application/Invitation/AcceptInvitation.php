@@ -81,6 +81,15 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
             $invitation = $this->usable($this->invitations->lockedOfTokenHash($tokenHash));
             $company = $invitation->getCompany();
             $role = self::roleOf($invitation);
+            if (Role::OWNER === $role->getName()) {
+                // Written over whatever was saved since the invitation was read: the row is held, never an earlier read.
+                $company = $this->companies->lockedOfId($company->getId()) ?? throw new InvitationNotUsable('The company of that invitation is gone.');
+                // A company still waiting that has an owner signed up by itself: only its approval opens it, and only
+                // its owner's own invitations, once it is open, give it another.
+                if (Company::STATUS_PENDING === $company->getStatus() && [] !== $this->memberships->ownersOfCompanies([$company->getId()])) {
+                    throw new InvitationNotUsable('That invitation cannot be used.');
+                }
+            }
 
             $now = $this->clock->now();
             $user = $this->users->ofEmail($invitation->getEmail());
@@ -109,15 +118,11 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
                 $this->memberships->save(new Membership($user, $company, $role, $now));
             }
 
-            if (Role::OWNER === $role->getName()) {
-                // Written over whatever was saved since the invitation was read: the row is held, never an earlier read.
-                $company = $this->companies->lockedOfId($company->getId()) ?? throw new InvitationNotUsable('The company of that invitation is gone.');
-                // Opens a company still waiting for its owner, never one an operator refused or suspended since the
-                // invitation went out: that decision stands, and the new owner reads it at sign-in.
-                if (Company::STATUS_PENDING === $company->getStatus()) {
-                    $company->activate($now);
-                    $this->companies->save($company);
-                }
+            // Opens a company still waiting for its owner, never one an operator refused or suspended since the
+            // invitation went out: that decision stands, and the new owner reads it at sign-in.
+            if (Role::OWNER === $role->getName() && Company::STATUS_PENDING === $company->getStatus()) {
+                $company->activate($now);
+                $this->companies->save($company);
             }
 
             $invitation->accept($now);

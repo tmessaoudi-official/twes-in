@@ -147,6 +147,44 @@ final class PlatformOwnersTest extends ApiTestCase
         self::assertSame([], $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM invitation'));
     }
 
+    /** Signed up and waiting for its approval, a company has the owner who opened it: the platform approves it and gives it no other. */
+    public function testASignupWaitingForApprovalIsNotGivenAnotherOwnerFromThePlatform(): void
+    {
+        $company = $this->pendingCompany();
+        $this->createUser('nadia@example.test', self::PASSWORD, $company, ['*'], Role::OWNER);
+        $this->signedInAsOperator();
+
+        $this->postJson($this->ownersOf($company), ['email' => 'someone@example.test']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => '', 'reason' => 'company_has_owners', 'params' => []]], $this->refusals());
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM invitation'));
+    }
+
+    /** An invitation still out when that is judged again: it neither joins the company nor opens it without its approval. */
+    public function testAnInvitationToASignupThatHasItsOwnerNoLongerWorks(): void
+    {
+        $company = $this->pendingCompany();
+        $this->signedInAsOperator();
+        $this->postJson($this->ownersOf($company), ['email' => 'someone@example.test']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $token = $this->tokenOfTheLastMail();
+        $this->createUser('nadia@example.test', self::PASSWORD, $this->em()->find(Company::class, $company->getId()), ['*'], Role::OWNER);
+        $this->client->getCookieJar()->clear();
+
+        $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => 'Someone', 'password' => self::PASSWORD]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame(
+            [['email' => 'nadia@example.test', 'status' => 'pending']],
+            $this->em()->getConnection()->fetchAllAssociative(
+                'SELECT u.email, c.status FROM membership m JOIN "user" u ON u.id = m.user_id JOIN company c ON c.id = m.company_id WHERE c.id = ?',
+                [$company->getId()->toRfc4122()],
+            ),
+        );
+        self::assertFalse($this->em()->getConnection()->fetchOne('SELECT 1 FROM "user" WHERE email = ?', ['someone@example.test']), 'nor is an account made');
+    }
+
     public function testAWorkingCompanyWhoseOwnersAreGoneIsGivenOne(): void
     {
         $company = $this->createCompany('Acme');

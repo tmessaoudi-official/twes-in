@@ -119,12 +119,14 @@ final class CompanyHeldWritesTest extends ApiTestCase
     public function testAnOwnerJoiningActivatesTheRowItHolds(): void
     {
         $role = $this->em()->getRepository(Role::class)->findOneBy(['company' => $this->company, 'name' => Role::OWNER]) ?? throw new \LogicException('no owner role');
+        // The company an operator opened, which waits for its first owner.
+        $this->em()->getConnection()->executeStatement('DELETE FROM membership WHERE company_id = ?', [$this->id()]);
         $token = InvitationToken::generate();
-        $this->em()->persist(new Invitation($this->company, Email::fromString('second@twes.local'), $role, $token, self::heldNow(), new \DateInterval('P7D'), $this->owner));
+        $this->em()->persist(new Invitation($this->company, Email::fromString('first@twes.local'), $role, $token, self::heldNow(), new \DateInterval('P7D'), $this->owner));
         $this->em()->flush();
         $version = $this->savedSinceRead("status = 'pending'");
 
-        static::getContainer()->get(AcceptInvitation::class)->handle(new AcceptRequest($token->raw, 'Second Owner', 'a-long-password-5678'));
+        static::getContainer()->get(AcceptInvitation::class)->handle(new AcceptRequest($token->raw, 'First Owner', 'a-long-password-5678'));
 
         self::assertSame([Company::STATUS_ACTIVE, $version + 2], [$this->stored('status'), $this->storedVersion('company', $this->id())]);
     }
