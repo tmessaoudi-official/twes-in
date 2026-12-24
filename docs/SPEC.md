@@ -553,7 +553,7 @@ no common `created_by`: the tables that record who acted carry their own column 
 | file, attachment | storage_key, original_name, mime, size, sha256, uploaded_by; attachment: entity_type, entity_id, file_id |
 | stock_movement | product_id, location_id, lot_id, kind (in, out, adjustment), quantity, unit_cost, reason, note, source_type, source_id, reverses_movement_id, reverses_source_id (the imported movement an import's undo or redo is about), vendor_id, recorded_by, at |
 | audit_log | entity_type, entity_id, action, actor_user_id, changes jsonb, at, ip |
-| quote | establishment_id, number, status, customer_id, snapshots, issue_date, valid_until, answered_on, refusal_reason, invoice_id; `quote_line` and `quote_line_tax` as the invoice's |
+| quote | establishment_id, number, status, customer_id, snapshots, issue_date, valid_until, answered_on, refusal_reason, invoice_id, earlier_invoice_ids (the invoices it was given before that one); `quote_line` and `quote_line_tax` as the invoice's |
 | purchase_order, goods_receipt | the order to a vendor and its lines (ordered, received), then each receipt of its goods and its lines (location, quantity, lot, unit cost) |
 | price_list | name, customer_group_id or customer_id, valid_from, valid_to, is_active; `price_list_item`: product, minimum quantity, unit price net |
 | recurring_invoice, recurring_expense | the model it repeats, its schedule, starts_on, ends_on, next_on, paused |

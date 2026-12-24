@@ -235,6 +235,11 @@ final class QuoteTest extends TestCase
         $invoice = Uuid::v7();
         $sent->markInvoiced($invoice, $this->now);
         self::assertSame($invoice, $sent->getInvoiceId());
+
+        $again = Uuid::v7();
+        $sent->markInvoiced($again, $this->now);
+        self::assertSame($again, $sent->getInvoiceId());
+        self::assertEquals([$invoice, $again], $sent->getInvoiceIds(), 'every invoice it was given, the first one first');
     }
 
     public function testWhoAnsweredIsNamedAsTheRuleSaysAndARefusedAnswerChangesNothing(): void

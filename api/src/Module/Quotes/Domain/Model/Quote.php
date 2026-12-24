@@ -149,6 +149,15 @@ class Quote implements CompanyOwned
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $invoiceId = null;
 
+    /**
+     * The invoices it was given before that one, given up or credited whole since, the first one first: an invoice it was
+     * added to does not name it back, and its goods may have left with it. The id of a draft erased since names nothing.
+     *
+     * @var list<string>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true, 'default' => '[]'])]
+    private array $earlierInvoiceIds = [];
+
     /** @var Collection<int, QuoteLine> */
     #[ORM\OneToMany(targetEntity: QuoteLine::class, mappedBy: 'quote', cascade: ['persist'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
@@ -385,6 +394,9 @@ class Quote implements CompanyOwned
     public function markInvoiced(Uuid $invoiceId, \DateTimeImmutable $now): void
     {
         $this->assertInvoiceable();
+        if (null !== $this->invoiceId) {
+            $this->earlierInvoiceIds[] = $this->invoiceId->toRfc4122();
+        }
         $this->invoiceId = $invoiceId;
         $this->updatedAt = $now;
     }
@@ -646,6 +658,12 @@ class Quote implements CompanyOwned
     public function getInvoiceId(): ?Uuid
     {
         return $this->invoiceId;
+    }
+
+    /** @return list<Uuid> every invoice it was given, the first one first */
+    public function getInvoiceIds(): array
+    {
+        return [...array_map(Uuid::fromString(...), $this->earlierInvoiceIds), ...(null === $this->invoiceId ? [] : [$this->invoiceId])];
     }
 
     public function getCreatedAt(): \DateTimeImmutable

@@ -205,6 +205,10 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   document type, held by `NumbersGivenTest`): a series is refused a format under which it would give one of them again.
 - An import's undo and redo each name the imported movement they are about (`reverses_source_id`): a figure over stock movements
   leaves out what was taken back through `Inventory/Infrastructure/Reports/GoodsTakenBack`, never by pairing opposite rows.
+- A merge giving one row of several a role (main contact, main photo) gives it, when the first of two merges is undone, to the
+  one the other made step down (`MergeChanges::takenByOthers`), and only where the role leaves with the undo.
+- What left with a quote's invoices is read from every invoice the quote was given (`Quote::getInvoiceIds()`), never from the
+  invoice's own `quoteId`: an invoice a quote was added to names another origin, or none.
 - `doctrine:fixtures:load` (`make fixtures`; or `make tools CMD='cd api && bin/console doctrine:fixtures:load --append'`, on the
   host's network) needs Mailpit (`docker compose up -d --wait mailpit`, SMTP on :8093), or it dies
   mid-load with a connection refused; Centrifugo being down only warns (2026-09-29).

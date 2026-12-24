@@ -145,7 +145,7 @@ interface InvoiceRepository
 
     /**
      * The issued invoices drafted from any of these quotes as a whole, deposits and credit notes left out, with what
-     * their credit notes gave back, the oldest first. One a quote was added to is its other origin's, and not among them.
+     * their credit notes gave back, the oldest first. One a quote was added to is its other origin's, and not among them: the quote names it.
      *
      * @param list<Uuid> $quoteIds
      *

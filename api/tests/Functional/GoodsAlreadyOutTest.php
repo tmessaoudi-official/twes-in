@@ -23,8 +23,12 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
+use Doctrine\DBAL\Schema\Schema;
+use DoctrineMigrations\Version20261224054000;
 use PHPUnit\Framework\Attributes\TestWith;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -260,14 +264,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
 
                 return $again;
             },
-            'added to an open draft' => function (string $quote): string {
-                $this->postJson($this->path('invoices'), $this->invoice([['description' => 'Port', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '10', 'taxComponentIds' => []]]));
-                $open = $this->stringAt($this->json(), 'id');
-                $this->postJson($quote.'/invoices/'.$open, null);
-                self::assertResponseIsSuccessful();
-
-                return $open;
-            },
+            'added to an open draft' => fn (string $quote): string => $this->addedTo($quote, $this->handwritten()),
         ];
         foreach ($ways as $way => $drafted) {
             $quote = $this->acceptedQuote();
@@ -326,6 +323,136 @@ final class GoodsAlreadyOutTest extends ApiTestCase
             $this->issued($next);
             self::assertSame($out, [$this->onHand(), $this->onHand($other)], $way);
         }
+    }
+
+    /**
+     * A quote's goods leave with an invoice drafted from it, or with one it was added to, whatever that one was drafted
+     * from: the invoice in between may say nothing of them, and they are said out all the same.
+     *
+     * @param 'handwritten'|'quote'|'another quote'|'delivery note'|'copy' $origin
+     */
+    #[TestWith(['quote'])]
+    #[TestWith(['handwritten'])]
+    #[TestWith(['another quote'])]
+    #[TestWith(['delivery note'])]
+    #[TestWith(['copy'])]
+    public function testAQuotesGoodsAreFoundOutWhateverInvoiceTheyLeftWith(string $origin): void
+    {
+        $this->received('200');
+        $left = function (string $quote) use ($origin): string {
+            if ('quote' === $origin) {
+                return $this->invoiced($quote);
+            }
+
+            return $this->addedTo($quote, match ($origin) {
+                'handwritten' => $this->handwritten(),
+                'another quote' => $this->invoiced($this->acceptedQuote()),
+                'delivery note' => $this->invoiceOfNote($this->deliveredNote()),
+                'copy' => $this->duplicate($this->issued($this->draft('6'))),
+            });
+        };
+        $service = fn (string $draft): string => $this->keeping($draft, \count($this->lines($draft)) - 1);
+        $ways = [
+            'a draft of the service alone, given up' => function (string $quote) use ($service): void {
+                $this->cancelled($service($this->invoiced($quote)));
+            },
+            'added to another draft, its goods taken off, given up' => function (string $quote) use ($service): void {
+                $this->cancelled($service($this->addedTo($quote, $this->handwritten())));
+            },
+            'an invoice of the service alone, credited' => function (string $quote) use ($service): void {
+                $this->creditedUnreturned($this->issued($service($this->invoiced($quote))));
+            },
+            'a copy of it credited, then a draft of the service alone, given up' => function (string $quote, string $first) use ($service): void {
+                $this->creditedUnreturned($this->issued($this->duplicate($first)));
+                $this->cancelled($service($this->invoiced($quote)));
+            },
+            'a draft given up, then erased' => function (string $quote): void {
+                $this->cancelled($this->invoiced($quote));
+                // What erasing the drafts leaves of the link: the quote names no invoice.
+                $this->em()->getConnection()->executeStatement('UPDATE quote SET invoice_id = NULL WHERE id = ?', [basename($quote)]);
+                $this->em()->clear();
+            },
+        ];
+        foreach ($ways as $way => $inBetween) {
+            $quote = $this->acceptedQuote();
+            $first = $this->issued($left($quote));
+            $this->creditedUnreturned($first);
+            $out = $this->onHand();
+            $inBetween($quote, $first);
+
+            $this->getJson($quote);
+            self::assertSame(['6.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'), $way);
+            $next = $this->invoiced($quote);
+            self::assertSame([true, false], array_column($this->lines($next), 'alreadyOut'), $way);
+            self::assertSame(['invoiceId' => $first, 'number' => $this->numberOf($first)], $this->line($next)['leftWithInvoice'], $way);
+            $this->issued($next);
+            self::assertSame($out, $this->onHand(), $way);
+        }
+    }
+
+    /** A quote added to an invoice and invoiced again before quotes kept their invoices is given back the one it lost. */
+    public function testAQuoteInvoicedAgainBeforeFindsTheInvoicesItsJournalNames(): void
+    {
+        $this->received('20');
+        $quote = $this->acceptedQuote();
+        $first = $this->issued($this->addedTo($quote, $this->handwritten()));
+        $this->creditedUnreturned($first);
+        $second = $this->cancelled($this->invoiced($quote));
+        $third = $this->invoiced($quote);
+        $once = $this->acceptedQuote();
+        $this->invoiced($once);
+        $connection = $this->em()->getConnection();
+        $earlier = static fn (): array => $connection->fetchAllKeyValue('SELECT id::text, earlier_invoice_ids::text FROM quote ORDER BY id');
+        $kept = $earlier();
+        self::assertEqualsCanonicalizing([basename($quote) => json_encode([$first, $second], \JSON_THROW_ON_ERROR), basename($once) => '[]'], array_map(static fn (mixed $ids): string => str_replace(' ', '', Rows::text($ids)), $kept));
+        self::assertSame($third, $connection->fetchOne('SELECT invoice_id::text FROM quote WHERE id = ?', [basename($quote)]));
+        $connection->executeStatement("UPDATE quote SET earlier_invoice_ids = '[]'");
+
+        // Doctrine loads migrations from their directory, not the autoloader.
+        require_once \dirname(__DIR__, 2).'/migrations/Version20261224054000.php';
+        $migration = new Version20261224054000($connection, new NullLogger());
+        $migration->up(new Schema());
+        // The column is there already.
+        foreach (\array_slice($migration->getSql(), 1) as $query) {
+            $connection->executeStatement($query->getStatement());
+        }
+
+        self::assertSame($kept, $earlier());
+    }
+
+    /** Drafts given up one after the other handed nothing over: the goods leave with the invoice that is issued at last. */
+    public function testDraftsGivenUpHandNothingOver(): void
+    {
+        $this->received('10');
+        $quote = $this->acceptedQuote();
+        foreach ([$this->invoiced(...), fn (string $quote): string => $this->addedTo($quote, $this->handwritten()), $this->invoiced(...)] as $drafted) {
+            $this->cancelled($drafted($quote));
+        }
+
+        $this->getJson($quote);
+        self::assertSame(['0.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'));
+        $next = $this->invoiced($quote);
+        self::assertSame([false, false], array_column($this->lines($next), 'alreadyOut'));
+        $this->issued($next);
+        self::assertSame('4', $this->onHand());
+    }
+
+    /** What a note of the quote handed over is the note's, whatever became of its invoice: nothing is left to hand over. */
+    public function testAQuotesGoodsHandedOverByANoteAreTheNotesOnceItsInvoiceIsCredited(): void
+    {
+        $this->received('10');
+        $quote = $this->acceptedQuote();
+        $this->postJson($quote.'/delivery-notes', []);
+        self::assertResponseIsSuccessful();
+        $note = $this->validated($this->stringAt($this->json(), 'id'));
+        $this->creditedUnreturned($this->issued($this->invoiceOfNote($note)));
+
+        $this->getJson($quote.'/left');
+        self::assertSame(['0.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'left'));
+        $this->postJson($quote.'/invoice', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->issued($this->invoiceOfNote($note));
+        self::assertSame('4', $this->onHand());
     }
 
     public function testACopyOfADraftGivenUpFindsTheGoodsBeforeItOut(): void
@@ -606,6 +733,24 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     private function revised(string $id, array $lines): void
     {
         $this->sendJson('PUT', $this->path('invoices', $id), ['version' => $this->storedVersion('invoice', $id), ...$this->invoice(array_map(static fn (array $line): array => array_intersect_key($line, array_flip(self::SENT_BACK)), $lines))]);
+    }
+
+    /** An open draft of a service, drafted from nothing. */
+    private function handwritten(): string
+    {
+        $this->postJson($this->path('invoices'), $this->invoice([['description' => 'Port', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '10', 'taxComponentIds' => []]]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /** The draft, the quote's lines added after its own. */
+    private function addedTo(string $quote, string $draft): string
+    {
+        $this->postJson($quote.'/invoices/'.$draft, null);
+        self::assertResponseIsSuccessful();
+
+        return $draft;
     }
 
     /** The draft, only these of its lines kept. */

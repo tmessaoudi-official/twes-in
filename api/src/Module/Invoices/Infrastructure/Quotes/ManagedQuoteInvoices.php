@@ -304,8 +304,8 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
 
     /**
      * The invoice each quote had before the one it may be given now, by the quote's id: the one it names, issued or a draft
-     * given up; or, when that draft was erased, the last issued one drafted from the quote. With it, every issued invoice
-     * drafted from the quote: what one of them no longer sold, nothing on it says it left with the one before.
+     * given up; or, when that draft was erased, the last issued one. With it, every issued invoice the quote was drafted into
+     * or added to: what one of them no longer sold, nothing on it says it left with the one before.
      *
      * @param list<Quote> $quotes
      *
@@ -313,21 +313,29 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
      */
     private function goneBefore(Company $company, array $quotes): array
     {
-        $ids = array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes)));
-        $named = [];
+        $ids = array_merge(...array_map(static fn (Quote $quote): array => $quote->getInvoiceIds(), $quotes));
+        $given = [];
         foreach ([] === $ids ? [] : $this->invoices->withCorrectionsOfIdsInCompany($ids, $company->getId()) as $invoice) {
-            $named[$invoice->getId()->toRfc4122()] = $invoice;
+            $given[$invoice->getId()->toRfc4122()] = $invoice;
         }
         $issued = [];
         foreach ($this->invoices->issuedOfQuotes($company->getId(), array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes)) as $invoice) {
-            $issued[$invoice->getQuoteId()?->toRfc4122() ?? throw new \LogicException('An invoice drafted from a quote names it.')][] = $invoice;
+            $issued[$invoice->getQuoteId()?->toRfc4122() ?? throw new \LogicException('An invoice drafted from a quote names it.')][$invoice->getId()->toRfc4122()] = $invoice;
         }
         $before = [];
         foreach ($quotes as $quote) {
+            // In the order the quote was given them; one it does not say it was given, an older one, goes first.
             $ofQuote = $issued[$quote->getId()->toRfc4122()] ?? [];
-            $invoice = $named[$quote->getInvoiceId()?->toRfc4122() ?? ''] ?? array_last($ofQuote);
+            foreach ($quote->getInvoiceIds() as $id) {
+                $own = $given[$id->toRfc4122()] ?? null;
+                if (true === $own?->getStatus()->isIssued()) {
+                    unset($ofQuote[$id->toRfc4122()]);
+                    $ofQuote[$id->toRfc4122()] = $own;
+                }
+            }
+            $invoice = $given[$quote->getInvoiceId()?->toRfc4122() ?? ''] ?? array_last($ofQuote);
             if (null !== $invoice) {
-                $before[$quote->getId()->toRfc4122()] = [$invoice, $ofQuote];
+                $before[$quote->getId()->toRfc4122()] = [$invoice, array_values($ofQuote)];
             }
         }
 

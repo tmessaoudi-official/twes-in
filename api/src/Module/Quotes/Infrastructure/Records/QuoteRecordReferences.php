@@ -32,6 +32,7 @@ final readonly class QuoteRecordReferences implements DeclaresRecordReferences
     {
         return [
             RecordReference::uses('quote', 'invoice_id', 'invoice', RecordMerge::Ignored, 'A quote names the invoice it went into; that invoice is kept.'),
+            RecordReference::ignored('quote', 'earlier_invoice_ids', 'invoice', 'The invoices a quote was given before were issued or given up since, and neither is deleted from the lists; one erased since names nothing.'),
             RecordReference::owned('quote_line', 'quote_id', 'quote', RecordMerge::Ignored, 'A line is part of its draft: it goes with it and comes back with it.'),
             RecordReference::owned('quote_line_tax', 'line_id', 'quote', RecordMerge::Ignored, 'A line\'s tax is part of its line: it goes before it and comes back after it.')
                 ->below('quote_line', 'quote_id'),
