@@ -91,6 +91,7 @@ describe('ReceiveDialog', () => {
     serials: ReceiveSerials = 'column',
   ): Promise<void> {
     const data: ReceiveDialogData = {
+      subject: ['BC-2026-0007', 'Sotumag'],
       lines: [line('a'), line('s', { productTracking: 'serial', outstanding: '2.000' })],
       receiving,
       seesCost: true,

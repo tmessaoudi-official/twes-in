@@ -22,9 +22,11 @@ import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { buildFormGroup, type DescriptorFormGroup } from '../../shared/form/form-builder';
 import { FormStep } from '../../shared/form/form-step';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
+import { wordsOf } from '../../shared/documents/dialog-subject';
 import { movedOnRefusal, RefusalLine } from '../../shared/documents/refusal-line';
 import { unsavedChanges } from '../../shared/form/dirty-count';
 import { Feedback } from '../../shared/feedback/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../../shared/i18n/format-pipes';
 import { LiveChanges } from '../../shared/realtime/live-changes';
 import { RecordDeletes } from '../../shared/records/record-deletes';
@@ -81,6 +83,7 @@ export class InvoiceInstruments {
   private readonly feedback = inject(Feedback);
   private readonly dialog = inject(MatDialog);
   private readonly deletes = inject(RecordDeletes);
+  private readonly format = inject(FormatFacade);
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -186,6 +189,8 @@ export class InvoiceInstruments {
           kind: 'definitif',
           title: `invoices.instruments.ask.${step}.title`,
           message: `invoices.instruments.ask.${step}.message`,
+          // One of several on the invoice, which its number and its amount tell apart.
+          subject: wordsOf(row.number, this.format.amount(row.amount, this.scale())),
           confirmLabel: `invoices.instruments.confirm_${step}`,
           keepLabel: 'invoices.instruments.keep',
         },

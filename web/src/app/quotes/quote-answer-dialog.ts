@@ -14,6 +14,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
@@ -36,6 +37,8 @@ import { REFUSAL_REASON_MAX } from './quote-forms';
 import { typedText } from '../shared/form/typed-text';
 
 export interface QuoteAnswerDialogData {
+  /** The quote answered. */
+  subject: DialogSubject;
   kind: 'accept' | 'refuse';
   /**
    * « Reçu par », asked unless the customer's quotes name nobody: whether they must name someone, and the customer's
@@ -68,6 +71,7 @@ export interface QuoteAnswered {
 @Component({
   selector: 'app-quote-answer-dialog',
   imports: [
+    DialogSubjectLine,
     FormsModule,
     ReactiveFormsModule,
     DayInput,
@@ -85,6 +89,7 @@ export interface QuoteAnswered {
   template: `
     <h2 mat-dialog-title data-testid="quote-answer-title">
       {{ 'quotes.answer.' + data.kind + '_title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <!-- Material's own display beats a layout class on mat-dialog-content: the layout goes on a div inside it. -->

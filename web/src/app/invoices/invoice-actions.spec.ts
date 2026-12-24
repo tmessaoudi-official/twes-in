@@ -315,6 +315,7 @@ describe('InvoiceActions', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/delivery-notes', 'n2']));
     const data = dialog.open.mock.calls[0]?.[1].data;
     expect(data.lines).toEqual(goods.deliveries);
+    expect(data.subject).toEqual(['FAC-2026-00045', 'Leïla Gharbi']);
     await data.deliver({ l1: '2' });
     expect(part.deliverPart).toHaveBeenCalledWith('c1', 'i1', { l1: '2' });
     expect(deliver.deliver, 'the part is drafted by the dialog').not.toHaveBeenCalled();
@@ -384,12 +385,20 @@ describe('InvoiceActions', () => {
 
     expect(abandon?.confirm).toEqual({
       kind: 'definitif',
+      subject: ['Leïla Gharbi'],
       title: 'invoices.actions.cancel_title',
       message: 'invoices.actions.cancel_message',
       confirmLabel: 'invoices.actions.confirm_cancel',
       keepLabel: 'invoices.actions.keep',
     });
     expect(abandon?.icon).toBe('delete_forever');
+  });
+
+  // Pressed on one row among others that look alike, a draft having no number: the question names whose it is.
+  it('names the draft it asks to abandon', () => {
+    const ask = onRows(actions().declare()).find((action) => action.id === 'cancel')!.confirm!;
+
+    expect(ask(draft).subject).toEqual(['Leïla Gharbi']);
   });
 
   // The first press's answer was lost, or a colleague issued it since: the row stood on a state that is gone.
@@ -582,6 +591,7 @@ describe('InvoiceActions', () => {
       );
       const data = dialog.open.mock.calls[0]![1].data;
       expect(dialog.open.mock.calls[0]![0]).toBe(ReceiverDialog);
+      expect(data.subject).toEqual(['FAC-2026-00045', 'Leïla Gharbi']);
       expect([data.title, data.current, data.required]).toEqual([
         'invoices.actions.correct_receiver',
         wrong,

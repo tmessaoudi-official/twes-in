@@ -39,7 +39,7 @@ describe('QuoteAnswerDialog', () => {
   const ref = { close: vi.fn() };
   const answer = vi.fn<QuoteAnswerDialogData['answer']>();
 
-  async function open(data: Omit<QuoteAnswerDialogData, 'answer'>) {
+  async function open(data: Omit<QuoteAnswerDialogData, 'answer' | 'subject'>) {
     ref.close.mockReset();
     answer.mockReset().mockResolvedValue({ kept: true });
     TestBed.configureTestingModule({
@@ -59,7 +59,7 @@ describe('QuoteAnswerDialog', () => {
             hasModule: () => true,
           },
         },
-        { provide: MAT_DIALOG_DATA, useValue: { ...data, answer } },
+        { provide: MAT_DIALOG_DATA, useValue: { subject: ['DEV-2026-00001'], ...data, answer } },
         { provide: MatDialogRef, useValue: ref },
         {
           provide: FormatFacade,

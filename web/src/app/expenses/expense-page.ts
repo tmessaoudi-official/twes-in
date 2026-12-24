@@ -87,6 +87,7 @@ import { FileDrop } from '../shared/form/file-drop';
 import { WebParameters } from '../shared/build/web-parameters';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { wordsOf } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
@@ -578,6 +579,7 @@ export class ExpensePage {
           ExpenseVendorDialog,
           {
             data: {
+              subject: wordsOf(current.reference, current.description),
               current: { id: before, code: '', name: current.vendorName ?? '' },
               withheld: current.withholdingAmount !== null,
               search: this.searchVendors,
@@ -609,6 +611,7 @@ export class ExpensePage {
     await this.texts.open(SCHEDULE_TEXTS);
     const descriptor = recurringExpenseForm(this.format.locale(), todayIn(company.timezone));
     const data: RecurringExpenseDialogData = {
+      subject: wordsOf(current.reference, current.description),
       descriptor,
       group: buildFormGroup(descriptor, {}),
       title: 'expenses.recurring.make.action',

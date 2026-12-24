@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { DialogSubject } from '../documents/dialog-subject';
 import type { IconName } from '../icons/icons';
 import type { ActionGroup } from './record-action';
 
@@ -126,6 +127,8 @@ export interface ActionConfirm {
    * Zone 1 ?" says which one where a bare "Supprimer ?" leaves a person counting rows (row 106).
    */
   messageParams?: Record<string, string>;
+  /** What the action is taken on, named under the title, where the message does not name it. */
+  subject?: DialogSubject;
   /** What the person may want to put right first, said apart from the question, which it never refuses. */
   warning?: { readonly message: string; readonly params?: Record<string, string> };
   confirmLabel: string;

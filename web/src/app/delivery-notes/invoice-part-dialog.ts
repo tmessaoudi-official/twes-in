@@ -7,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import { quantityRefusals } from '../shared/documents/deliver-part-dialog';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DecimalInput } from '../shared/form/decimal-input';
@@ -26,6 +27,8 @@ export interface InvoicePartLine {
 }
 
 export interface InvoicePartData {
+  /** The note invoiced. */
+  subject: DialogSubject;
   lines: readonly InvoicePartLine[];
   /**
    * Drafts the invoice of the quantities by line, asking where first, and answers its id; the dialog stays open on a
@@ -42,6 +45,7 @@ export interface InvoicePartData {
 @Component({
   selector: 'app-invoice-part-dialog',
   imports: [
+    DialogSubjectLine,
     DecimalInput,
     FormsModule,
     MatButtonModule,
@@ -55,6 +59,7 @@ export interface InvoicePartData {
   template: `
     <h2 mat-dialog-title data-testid="invoice-part-title">
       {{ 'delivery_notes.invoice_part.title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <p class="text-sm text-on-surface-variant">

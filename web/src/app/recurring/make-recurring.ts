@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import type { DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
@@ -109,6 +110,8 @@ export function recurringFailure(error: unknown): FieldError {
 }
 
 export interface MakeRecurringData {
+  /** The invoice copied at each occurrence. */
+  subject: DialogSubject;
   descriptor: FormDescriptor;
   group: DescriptorFormGroup;
   /** The title and the confirming word: « Rendre récurrente » or « Enregistrer ». */
@@ -125,11 +128,12 @@ export interface MakeRecurringData {
  */
 @Component({
   selector: 'app-make-recurring-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title data-testid="make-recurring-title">
       {{ data.title | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <app-descriptor-form

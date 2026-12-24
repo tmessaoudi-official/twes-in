@@ -1046,6 +1046,7 @@ describe('QuotePage', () => {
     q('document-action-accept')!.click();
     await settle();
     typeIn(over('quote-answered-on') as HTMLInputElement, '2026-10-05');
+    expect(over('dialog-subject')?.textContent).toContain('DEV-2026-10-00001');
     const file = new File(['%PDF'], 'signé.pdf', { type: 'application/pdf' });
     const input = over('quote-signed') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: [file] });
@@ -1194,6 +1195,7 @@ describe('QuotePage', () => {
       await settle();
       const name = over('receiver-dialog-name') as HTMLInputElement;
       expect(name.value).toBe('Sami');
+      expect(over('dialog-subject')?.textContent).toContain('DEV-2026-10-00001');
       typeIn(name, 'Sami Trabelsi');
       await settle();
       over('receiver-dialog-save')!.click();
@@ -1440,6 +1442,8 @@ describe('QuotePage', () => {
       q('document-action-invoice')!.click();
       await settle();
       expect(over('add-to-title')?.textContent).toContain('quotes.invoice_target.title');
+      expect(over('dialog-subject')?.textContent).toContain('DEV-2026-10-00001');
+      expect(over('dialog-subject')?.textContent).toContain('Carthage Conseil');
       await vi.waitFor(() => expect(over('add-to-draft-d2')).not.toBeNull());
       expect(over('add-to-customer')).toBeNull();
       over('add-to-draft-d1')!.click();
@@ -1600,6 +1604,7 @@ describe('QuotePage', () => {
 
     await vi.waitFor(() => expect(over('quote-deposit-value-error')).not.toBeNull());
     expect(over('quote-deposit-title')).not.toBeNull();
+    expect(over('dialog-subject')?.textContent).toContain('DEV-2026-10-00001');
     expect(navigate).not.toHaveBeenCalled();
     typeIn(over('quote-deposit-value') as HTMLInputElement, '30');
     await settle();
@@ -1788,6 +1793,7 @@ describe('QuotePage', () => {
 
       await vi.waitFor(() => expect(over('deliver-part-error-0')).not.toBeNull());
       expect(over('deliver-part-title')).not.toBeNull();
+      expect(over('dialog-subject')?.textContent).toContain('DEV-2026-10-00001');
       expect(navigate).not.toHaveBeenCalled();
       typeIn(over('deliver-part-quantity-0') as HTMLInputElement, '2');
       await settle();

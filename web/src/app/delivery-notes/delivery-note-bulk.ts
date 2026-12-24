@@ -165,6 +165,14 @@ export class DeliveryNoteBulk {
   ): Promise<InvoiceTarget | null> {
     const drafts = await this.facade.draftsToAddTo(companyId, customerId, establishmentId);
     if (drafts.length === 0) return { draftId: null };
-    return askInvoiceTarget(this.dialog, NOTE_INVOICE_TARGET, drafts, customerId, this.scale());
+    return askInvoiceTarget(
+      this.dialog,
+      NOTE_INVOICE_TARGET,
+      // Several notes at once: their customer is whose drafts are offered.
+      [],
+      drafts,
+      customerId,
+      this.scale(),
+    );
   }
 }

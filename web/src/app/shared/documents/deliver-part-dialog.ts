@@ -7,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from './dialog-subject';
 import type { FormAnswer } from '../feedback/request-state';
 import type { FieldRefusal } from '../form/field-refusals';
 import type { FieldError } from '../form/form-builder';
@@ -25,6 +26,8 @@ export interface DeliverableLine {
 }
 
 export interface DeliverPartData {
+  /** The quote or the invoice delivered. */
+  subject: DialogSubject;
   lines: readonly DeliverableLine[];
   /** Drafts the note of the quantities by line; the dialog stays open on a refusal and says it on its line. */
   deliver: (quantities: Record<string, string>) => Promise<FormAnswer<string>>;
@@ -39,6 +42,7 @@ export interface DeliverPartData {
 @Component({
   selector: 'app-deliver-part-dialog',
   imports: [
+    DialogSubjectLine,
     DecimalInput,
     FormsModule,
     MatButtonModule,
@@ -52,6 +56,7 @@ export interface DeliverPartData {
   template: `
     <h2 mat-dialog-title data-testid="deliver-part-title">
       {{ 'deliveries.part.title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <p class="text-sm text-on-surface-variant">

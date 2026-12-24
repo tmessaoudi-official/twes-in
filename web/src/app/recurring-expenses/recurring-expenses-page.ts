@@ -46,6 +46,7 @@ import {
   type RecurringExpenseRow,
 } from './recurring-expenses-types';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { wordsOf } from '../shared/documents/dialog-subject';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -305,6 +306,7 @@ export class RecurringExpensesPage implements OnInit {
     // The version the form stands on: a later one, saved meanwhile, takes its place once merged into it.
     let base = row;
     const data: RecurringExpenseDialogData = {
+      subject: wordsOf(row.description, row.payee),
       descriptor,
       group,
       title: `${TEXTS}.revise.title`,

@@ -45,6 +45,7 @@ import {
   type RecurringInvoiceRow,
 } from './recurring-types';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { wordsOf } from '../shared/documents/dialog-subject';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -283,6 +284,7 @@ export class RecurringPage implements OnInit {
     // The version the form stands on: a later one, saved meanwhile, takes its place once merged into it.
     let base = row;
     const data: MakeRecurringData = {
+      subject: wordsOf(row.modelNumber, row.customerName),
       descriptor,
       group,
       title: 'recurring.revise.title',

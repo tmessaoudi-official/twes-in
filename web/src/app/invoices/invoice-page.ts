@@ -28,6 +28,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import { refusedError } from '../shared/form/refusal-words';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
@@ -100,7 +101,7 @@ import { runAction } from '../shared/actions/run-action';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { InvoiceActions, invoiceMay, isOpen, isZero } from './invoice-actions';
 import { ScreenActions } from '../shared/actions/screen-actions';
-import { CreditExcessDialog } from './credits/credit-excess-dialog';
+import { CreditExcessDialog, type CreditExcessDialogData } from './credits/credit-excess-dialog';
 import { InvoiceInstruments } from './instruments/invoice-instruments';
 import { InvoiceReminders } from './reminders/invoice-reminders';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
@@ -1406,9 +1407,13 @@ export class InvoicePage {
       this.facade.clearError();
       const excessTo = await firstValueFrom(
         this.dialog
-          .open<CreditExcessDialog, void, CreditExcessTo | null>(CreditExcessDialog, {
-            autoFocus: 'first-tabbable',
-          })
+          .open<CreditExcessDialog, CreditExcessDialogData, CreditExcessTo | null>(
+            CreditExcessDialog,
+            {
+              data: { subject: documentSubject(this.current()) },
+              autoFocus: 'first-tabbable',
+            },
+          )
           .afterClosed(),
       );
       if (!excessTo) return;
@@ -1509,6 +1514,7 @@ export class InvoicePage {
           title: 'invoices.payments.ask_delete.title',
           message: 'invoices.payments.ask_delete.message',
           messageParams: { amount },
+          subject: documentSubject(this.current()),
           confirmLabel: 'invoices.payments.confirm_delete',
           keepLabel: 'invoices.payments.keep',
         },

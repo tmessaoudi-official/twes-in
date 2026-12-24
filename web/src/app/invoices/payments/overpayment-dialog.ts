@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../../shared/documents/dialog-subject';
 import type { FormAnswer } from '../../shared/feedback/request-state';
 import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { FormStep } from '../../shared/form/form-step';
@@ -12,6 +13,8 @@ import type { FormDescriptor, FormValues } from '../../shared/form/form-types';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
 
 export interface OverpaymentDialogData {
+  /** The invoice paid beyond what it asked. */
+  subject: DialogSubject;
   descriptor: FormDescriptor;
   group: DescriptorFormGroup;
   /** Records it; the dialog stays open on a refusal and says it under its field. */
@@ -24,11 +27,12 @@ export interface OverpaymentDialogData {
  */
 @Component({
   selector: 'app-overpayment-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title data-testid="overpayment-title">
       {{ 'invoices.overpayment.title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <p class="text-sm">{{ 'invoices.overpayment.hint' | translate }}</p>

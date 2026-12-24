@@ -28,6 +28,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { scheduleNotKept } from '../shared/schedule/schedule-ask';
 import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
+import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal } from '../shared/documents/refusal-line';
 import { DELIVERIES_TEXTS } from '../shared/documents/deliveries-texts';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
@@ -36,7 +37,7 @@ import { versus } from '../shared/ui/versus';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
 import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import { CreditNoteDialog, type CreditNoteDialogData } from './credits/credit-note-dialog';
-import { FacturXRefusalDialog, type FacturXRefusal } from './factur-x-refusal-dialog';
+import { FacturXRefusalDialog, type FacturXRefusalDialogData } from './factur-x-refusal-dialog';
 import {
   creditNoteForm,
   handsGoods,
@@ -382,7 +383,8 @@ export class InvoiceActions {
         frequency: 'rare',
         effect: {
           kind: 'definitif',
-          preview: () => ({
+          preview: (invoice) => ({
+            subject: documentSubject(invoice),
             title: 'invoices.actions.cancel_title',
             message: 'invoices.actions.cancel_message',
             confirmLabel: 'invoices.actions.confirm_cancel',
@@ -434,6 +436,7 @@ export class InvoiceActions {
     const companyId = this.companyId();
     if (!companyId || this.facade.busy()) return;
     const data: PaymentDialogData = {
+      subject: documentSubject(invoice),
       descriptor: paymentForm(),
       group: buildFormGroup(paymentForm(), paymentValues(this.today(), invoice.amountDue)),
       record: (values) => this.facade.recordPayment(companyId, invoice.id, paymentInput(values)),
@@ -477,6 +480,7 @@ export class InvoiceActions {
       this.dialog
         .open<OverpaymentDialog, OverpaymentDialogData, boolean>(OverpaymentDialog, {
           data: {
+            subject: documentSubject(invoice),
             descriptor,
             group: buildFormGroup(descriptor, overpaymentValues(this.today())),
             record: (values) =>
@@ -502,8 +506,8 @@ export class InvoiceActions {
       this.saver.save(answer.file, answer.filename);
       return;
     }
-    this.dialog.open<FacturXRefusalDialog, FacturXRefusal>(FacturXRefusalDialog, {
-      data: answer,
+    this.dialog.open<FacturXRefusalDialog, FacturXRefusalDialogData>(FacturXRefusalDialog, {
+      data: { subject: documentSubject(invoice), refusal: answer },
       autoFocus: 'first-tabbable',
     });
   }
@@ -536,6 +540,7 @@ export class InvoiceActions {
           this.dialog
             .open<DeliverPartDialog, DeliverPartData, string | null>(DeliverPartDialog, {
               data: {
+                subject: documentSubject(invoice),
                 lines: invoice.deliveries,
                 deliver: (quantities) => this.facade.deliverPart(companyId, invoice.id, quantities),
               },
@@ -557,6 +562,7 @@ export class InvoiceActions {
     await this.texts.open(SCHEDULE_TEXTS);
     const descriptor = makeRecurringForm(this.format.locale(), this.today());
     const data: MakeRecurringData = {
+      subject: documentSubject(invoice),
       descriptor,
       group: buildFormGroup(descriptor, {}),
       title: 'recurring.make.action',
@@ -597,6 +603,7 @@ export class InvoiceActions {
       this.dialog
         .open<ReceiverDialog, ReceiverDialogData, boolean>(ReceiverDialog, {
           data: {
+            subject: documentSubject(invoice),
             title: 'invoices.actions.correct_receiver',
             current: invoice.receivedBy,
             required: invoice.receiverRule === 'required' && goodsLeft(invoice.lines),
@@ -631,6 +638,7 @@ export class InvoiceActions {
     const companyId = this.companyId();
     if (!companyId || this.facade.busy()) return;
     const data: CreditNoteDialogData = {
+      subject: documentSubject(invoice),
       descriptor: creditNoteForm(),
       group: buildFormGroup(creditNoteForm(), { reason: '' }),
       draft: (reason) => this.facade.creditNote(companyId, invoice.id, reason),

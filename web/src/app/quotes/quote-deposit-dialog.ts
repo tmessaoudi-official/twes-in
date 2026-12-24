@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldRefusal } from '../shared/form/field-refusals';
@@ -22,6 +23,8 @@ import { typedText } from '../shared/form/typed-text';
 const SHARE_FIELDS = new Set(['percentage', 'amount', 'depositPercentage', 'depositAmount']);
 
 export interface QuoteDepositDialogData {
+  /** The quote the deposit is asked of. */
+  subject: DialogSubject;
   /** What the quote comes to, tax included, as the API answered it. */
   total: string;
   /** The currency's number of decimals: an amount finer than that is not money. */
@@ -38,6 +41,7 @@ export interface QuoteDepositDialogData {
 @Component({
   selector: 'app-quote-deposit-dialog',
   imports: [
+    DialogSubjectLine,
     AmountPipe,
     DecimalInput,
     FormsModule,
@@ -52,6 +56,7 @@ export interface QuoteDepositDialogData {
   template: `
     <h2 mat-dialog-title data-testid="quote-deposit-title">
       {{ 'quotes.deposit.title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <!-- Material's own display beats a layout class on mat-dialog-content: the layout goes on a div inside it. -->

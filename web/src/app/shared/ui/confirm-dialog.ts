@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ACTION_KIND_ICONS, isDanger, type ActionConfirm } from '../actions/screen-action';
+import { DialogSubjectLine } from '../documents/dialog-subject';
 import { RefusedField } from '../form/refused-field';
 import { typedText } from '../form/typed-text';
 
@@ -36,6 +37,7 @@ export function sameTyped(typed: string, expected: string): boolean {
 @Component({
   selector: 'app-confirm-dialog',
   imports: [
+    DialogSubjectLine,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -46,7 +48,10 @@ export function sameTyped(typed: string, expected: string): boolean {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title data-testid="confirm-title">{{ data.title | translate }}</h2>
+    <h2 mat-dialog-title data-testid="confirm-title">
+      {{ data.title | translate }}
+      <app-dialog-subject [of]="data.subject ?? []" />
+    </h2>
     <mat-dialog-content>
       <p data-testid="confirm-message">{{ data.message | translate: data.messageParams }}</p>
       @if (data.warning; as warning) {

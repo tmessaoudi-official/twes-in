@@ -21,6 +21,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
@@ -43,6 +44,8 @@ import { typedText } from '../shared/form/typed-text';
 const WALL_CLOCK = 'en-GB'; // language-literal: its 24-hour HH:MM is the API's format, not a language
 
 export interface DeliverDialogData {
+  /** The note delivered. */
+  subject: DialogSubject;
   /** The company's clock, whose today and now the fields open on. */
   zone: string | null;
   /**
@@ -75,6 +78,7 @@ export interface DeliverDialogData {
 @Component({
   selector: 'app-deliver-dialog',
   imports: [
+    DialogSubjectLine,
     ReactiveFormsModule,
     DayInput,
     DayCalendarButton,
@@ -89,6 +93,7 @@ export interface DeliverDialogData {
   template: `
     <h2 mat-dialog-title data-testid="deliver-dialog-title">
       {{ 'delivery_notes.actions.deliver' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <div class="flex flex-wrap gap-3 pt-2">

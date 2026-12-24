@@ -35,6 +35,7 @@ import { DescriptorForm } from '../shared/form/descriptor-form';
 import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { wordsOf } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
@@ -432,6 +433,7 @@ export class PurchaseOrderPage {
           kind: 'definitif',
           title: 'purchases.actions.close_title',
           message: 'purchases.actions.close_message',
+          subject: wordsOf(this.current()?.number, this.current()?.vendorName),
           confirmLabel: 'purchases.actions.close',
           keepLabel: 'purchases.actions.keep',
         },
@@ -457,6 +459,7 @@ export class PurchaseOrderPage {
           kind: 'definitif',
           title: 'purchases.actions.cancel_title',
           message: 'purchases.actions.cancel_message',
+          subject: wordsOf(this.current()?.number, this.current()?.vendorName),
           confirmLabel: 'purchases.actions.confirm_cancel',
           keepLabel: 'purchases.actions.keep',
         },
@@ -781,6 +784,7 @@ export class PurchaseOrderPage {
               members: this.facade.receivers(companyId),
             },
           }),
+      subject: wordsOf(current.number, current.vendorName),
       lines: current.lines,
       receiving,
       seesCost: this.seesCost(),
@@ -848,6 +852,7 @@ export class PurchaseOrderPage {
       this.dialog
         .open<ReceiverDialog, ReceiverDialogData, boolean>(ReceiverDialog, {
           data: {
+            subject: wordsOf(current.number, current.vendorName),
             title: 'purchases.receipts.correct_receiver',
             current: receipt.receivedBy,
             required: current.receiverRule === 'required',

@@ -855,6 +855,7 @@ describe('PurchaseOrderPage', () => {
 
     await vi.waitFor(() => expect(dialog).toHaveBeenCalled());
     const data = dialog.mock.calls[0]?.[1]?.data as ReceiveDialogData;
+    expect(data.subject).toEqual(['BC-2026-0007', 'Sotumag']);
     expect(facade.receiving).toHaveBeenCalledWith('c1', 'o1');
     expect(data).toMatchObject({
       receiving,
@@ -1061,6 +1062,7 @@ describe('PurchaseOrderPage', () => {
       await vi.waitFor(() => expect(data).toBeDefined());
       expect(data).toMatchObject({
         title: 'purchases.receipts.correct_receiver',
+        subject: ['BC-2026-0007', 'Sotumag'],
         current: { name: 'Sami Ben Ali', contactId: 'u7' },
         required: true,
         offersAdding: false,

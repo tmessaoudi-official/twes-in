@@ -17,6 +17,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { locationLabels } from '../inventory/inventory-forms';
 import { LOT_CODE_LENGTH } from '../products/products-types';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
 import { DecimalInput } from '../shared/form/decimal-input';
@@ -54,6 +55,8 @@ import {
 import { typedText } from '../shared/form/typed-text';
 
 export interface ReceiveDialogData {
+  /** The order received. */
+  readonly subject: DialogSubject;
   readonly lines: readonly PurchaseOrderLine[];
   readonly receiving: Receiving;
   /** Whether a cost is asked: a receipt's cost is a cost, read and written only by whoever may read costs. */
@@ -100,6 +103,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-receive-dialog',
   imports: [
+    DialogSubjectLine,
     FormsModule,
     DayInput,
     DayCalendarButton,

@@ -1720,6 +1720,8 @@ describe('InvoicePage', () => {
     await settle();
 
     await vi.waitFor(() => expect(over('credit-excess-title')).not.toBeNull());
+    await settle();
+    expect(over('dialog-subject')?.textContent).toContain('Carthage');
     const refund = over('credit-excess-refund')!.querySelector('input')!;
     refund.checked = true;
     refund.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1956,6 +1958,9 @@ describe('InvoicePage', () => {
     fixture.componentRef.setInput('pay', '1');
     await settle();
     await vi.waitFor(() => expect(over('payment-dialog-title')).not.toBeNull());
+    // The dialog covers the page on a phone, and opens from the list too: it says which invoice is paid.
+    expect(over('dialog-subject')?.textContent).toContain('FAC-2026-00045');
+    expect(over('dialog-subject')?.textContent).toContain('Carthage SA');
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({ queryParams: { pay: null } }),
@@ -2790,6 +2795,7 @@ describe('InvoicePage', () => {
     over('document-menu-record-overpayment')!.click();
     await settle();
     expect(over('overpayment-title')).not.toBeNull();
+    expect(over('dialog-subject')?.textContent).toContain('FAC-2026-00045');
     typeIn(over('field-amount') as HTMLInputElement, '');
     (document.activeElement as HTMLElement | null)?.blur();
     over('overpayment-record')!.click();
@@ -2848,6 +2854,7 @@ describe('InvoicePage', () => {
     expect(facade.deletePayment).not.toHaveBeenCalled();
     expect(document.querySelectorAll('[data-testid="confirm-title"]')).toHaveLength(1);
     expect(over('confirm-title')?.textContent).toContain('invoices.payments.ask_delete.title');
+    expect(over('dialog-subject')?.textContent).toContain('FAC-2026-00045');
     expect(over('confirm-kind')?.getAttribute('data-kind')).toBe('corrigeable');
     over('confirm-run')!.click();
     await settle();
@@ -3263,6 +3270,7 @@ describe('InvoicePage', () => {
       expect(over('field-error-reason')?.textContent).toContain('Valeur refusée.'),
     );
     expect(over('credit-note-dialog-title')).not.toBeNull();
+    expect(over('dialog-subject')?.textContent).toContain('FAC-2026-00045');
     expect(navigate).not.toHaveBeenCalledWith(['/invoices', expect.anything()]);
   });
 

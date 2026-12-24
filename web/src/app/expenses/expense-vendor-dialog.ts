@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { buildFormGroup } from '../shared/form/form-builder';
@@ -14,6 +15,8 @@ import { paidVendorForm } from './expense-forms';
 import type { ExpenseRow } from './expenses-types';
 
 export interface ExpenseVendorDialogData {
+  /** The expense put right. */
+  readonly subject: DialogSubject;
   /** The vendor the expense names now, as the box reads it. */
   readonly current: PickOption;
   /** Whether the payment withheld something: its declaration, if already sent, is put right elsewhere. */
@@ -26,11 +29,12 @@ export interface ExpenseVendorDialogData {
 /** « Corriger le fournisseur » of a paid expense: closes on the expense the API kept, or null for one left as it was. */
 @Component({
   selector: 'app-expense-vendor-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title data-testid="expense-vendor-dialog-title">
       {{ 'expenses.vendor_correction.title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <div class="flex flex-col gap-4">

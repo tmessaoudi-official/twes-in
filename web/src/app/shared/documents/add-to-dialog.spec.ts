@@ -18,7 +18,7 @@ import {
 } from './add-to-dialog';
 
 /** What every case shares: the products' question, no help. */
-const asked = { title: 'documents.add_to.title', help: null } as const;
+const asked = { subject: [], title: 'documents.add_to.title', help: null } as const;
 
 const carthage: AddToDraft = {
   id: 'i1',
@@ -181,6 +181,7 @@ describe('AddToDialog', () => {
       count: 1,
       scale: 3,
       customerId: 'k1',
+      subject: ['BL-2026-00001', 'Carthage'],
       title: 'delivery_notes.invoice_target.title',
       help: 'delivery_notes.invoice_target.help',
     });
@@ -190,6 +191,7 @@ describe('AddToDialog', () => {
     expect(q('add-to-draft-i1')?.textContent).not.toContain('Carthage');
     expect(q('add-to-draft-i1')?.textContent).toContain('~119.000');
     expect(q('add-to-title')?.textContent).toContain('delivery_notes.invoice_target.title');
+    expect(q('dialog-subject')?.textContent).toContain('BL-2026-00001');
     expect(fixture.nativeElement.textContent).toContain('Une facture émise n’est jamais modifiée');
   });
 

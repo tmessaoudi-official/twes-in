@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../../shared/documents/dialog-subject';
 import type { FormAnswer } from '../../shared/feedback/request-state';
 import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { FormStep } from '../../shared/form/form-step';
@@ -13,6 +14,8 @@ import { RefusalFigures } from '../../shared/form/refusal-figures';
 import { typedText } from '../../shared/form/typed-text';
 
 export interface CreditNoteDialogData {
+  /** The invoice the credit note corrects. */
+  subject: DialogSubject;
   descriptor: FormDescriptor;
   group: DescriptorFormGroup;
   /** Drafts the credit note stating why; the dialog stays open on a refusal and says it under its field. */
@@ -26,11 +29,12 @@ export interface CreditNoteDialogData {
  */
 @Component({
   selector: 'app-credit-note-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title data-testid="credit-note-dialog-title">
       {{ 'invoices.actions.credit_note' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <app-descriptor-form

@@ -28,6 +28,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
@@ -699,6 +700,7 @@ export class DeliveryNotePage {
           kind: 'definitif',
           title: 'delivery_notes.actions.cancel_title',
           message: 'delivery_notes.actions.cancel_message',
+          subject: documentSubject(this.current()),
           confirmLabel: 'delivery_notes.actions.confirm_cancel',
           keepLabel: 'delivery_notes.actions.keep',
         },
@@ -1317,6 +1319,7 @@ export class DeliveryNotePage {
       this.dialog
         .open<DeliverDialog, DeliverDialogData, boolean>(DeliverDialog, {
           data: {
+            subject: documentSubject(current),
             zone: this.company()?.timezone ?? null,
             // At the moment written on the company's clock, or now for ''.
             receiver: this.deliverReceiver(current),
@@ -1372,6 +1375,7 @@ export class DeliveryNotePage {
       this.dialog
         .open<ReceiverDialog, ReceiverDialogData, boolean>(ReceiverDialog, {
           data: {
+            subject: documentSubject(current),
             title: 'delivery_notes.actions.correct_receiver',
             current: current.receivedBy,
             required: current.receiverRule === 'required',
@@ -1428,6 +1432,7 @@ export class DeliveryNotePage {
     return askInvoiceTarget(
       this.dialog,
       NOTE_INVOICE_TARGET,
+      documentSubject(note),
       drafts,
       note.customerId,
       this.scale(),
@@ -1463,7 +1468,7 @@ export class DeliveryNotePage {
     const invoiceId = await firstValueFrom(
       this.dialog
         .open<InvoicePartDialog, InvoicePartData, string | null>(InvoicePartDialog, {
-          data: { lines, invoice },
+          data: { subject: documentSubject(current), lines, invoice },
           autoFocus: 'first-tabbable',
         })
         .afterClosed(),

@@ -295,6 +295,7 @@ describe('RecurringExpensesPage', () => {
 
     await rowAction('revise', 'r2');
     const endsOn = anywhere('field-endsOn') as HTMLInputElement;
+    expect(anywhere('dialog-subject')?.textContent).toContain('Électricité');
     endsOn.value = '';
     endsOn.dispatchEvent(new Event('input'));
     anywhere('recurring-expense-dialog-confirm')!.click();

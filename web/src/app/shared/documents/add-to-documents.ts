@@ -46,6 +46,7 @@ export class AddToDocuments {
       this.dialog
         .open<AddToDialog, AddToData, AddToChoice | null>(AddToDialog, {
           data: {
+            subject: [],
             title: 'documents.add_to.title',
             help: null,
             targets,

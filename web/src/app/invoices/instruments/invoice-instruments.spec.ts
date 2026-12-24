@@ -197,6 +197,8 @@ describe('InvoiceInstruments', () => {
     await vi.waitFor(() =>
       expect(dialog('confirm-kind')?.getAttribute('data-kind')).toBe('definitif'),
     );
+    // One of several cheques on the invoice: the question says which.
+    expect(dialog('dialog-subject')?.textContent).toContain('CHQ-77');
     await answer('confirm-keep');
     expect(api.advance).not.toHaveBeenCalled();
 

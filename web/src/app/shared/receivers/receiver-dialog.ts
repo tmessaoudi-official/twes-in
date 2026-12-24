@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../documents/dialog-subject';
 import type { FormAnswer } from '../feedback/request-state';
 import { FormStep } from '../form/form-step';
 import { RefusalFigures } from '../form/refusal-figures';
@@ -18,6 +19,8 @@ import {
 import { ReceiverField } from './receiver-field';
 
 export interface ReceiverDialogData {
+  /** The document received. */
+  subject: DialogSubject;
   /** The dialog's title and its save button, as text keys. */
   title: string;
   /** Who the document names now. */
@@ -37,10 +40,13 @@ export interface ReceiverDialogData {
 /** « Reçu par » put right on a document already recorded, which closes on `true` once saved. */
 @Component({
   selector: 'app-receiver-dialog',
-  imports: [MatButtonModule, MatDialogModule, ReceiverField, TranslatePipe],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, ReceiverField, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title data-testid="receiver-dialog-title">{{ data.title | translate }}</h2>
+    <h2 mat-dialog-title data-testid="receiver-dialog-title">
+      {{ data.title | translate }}
+      <app-dialog-subject [of]="data.subject" />
+    </h2>
     <mat-dialog-content>
       <div class="pt-2">
         <app-receiver-field

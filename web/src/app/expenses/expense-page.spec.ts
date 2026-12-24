@@ -886,6 +886,9 @@ describe('ExpensePage', () => {
     }
 
     async function choose(dialog: HTMLElement): Promise<void> {
+      expect(dialog.querySelector('[data-testid="dialog-subject"]')?.textContent).toContain(
+        'Gasoil',
+      );
       const box = dialog.querySelector<HTMLInputElement>('[data-testid="field-vendorId"]')!;
       expect(box.value).toContain('Somatug');
       box.dispatchEvent(new Event('focusin'));
@@ -1698,6 +1701,10 @@ describe('ExpensePage', () => {
       expect(button).not.toBeNull();
       return button!;
     });
+    expect(
+      document.body.querySelector('app-recurring-expense-dialog [data-testid="dialog-subject"]')
+        ?.textContent,
+    ).toContain('Gasoil');
     confirm.click();
     await settle();
 

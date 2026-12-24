@@ -65,7 +65,13 @@ describe('DeliverDialog', () => {
         },
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { zone: 'Africa/Tunis', deliver: delivered, receiver, dropped },
+          useValue: {
+            subject: ['BL-2026-00001'],
+            zone: 'Africa/Tunis',
+            deliver: delivered,
+            receiver,
+            dropped,
+          },
         },
         { provide: MatDialogRef, useValue: ref },
         {

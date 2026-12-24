@@ -2224,6 +2224,7 @@ describe('DeliveryNotePage', () => {
       typeIn(over('invoice-part-quantity-0') as HTMLInputElement, '3');
       over('invoice-part-confirm')!.click();
       await vi.waitFor(() => expect(over('add-to-title')).not.toBeNull());
+      expect(over('dialog-subject')?.textContent).toContain('BL-2026-00001');
       (document.activeElement as HTMLElement | null)?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
       );
@@ -2281,6 +2282,8 @@ describe('DeliveryNotePage', () => {
 
     await vi.waitFor(() => expect(over('invoice-part-error-0')).not.toBeNull());
     expect(over('invoice-part-title')).not.toBeNull();
+    expect(over('dialog-subject')?.textContent).toContain('BL-2026-00001');
+    expect(over('dialog-subject')?.textContent).toContain('Carthage Conseil');
     expect(navigate).not.toHaveBeenCalled();
   });
 

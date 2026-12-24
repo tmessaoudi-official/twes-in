@@ -60,6 +60,7 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
@@ -653,6 +654,7 @@ export class QuotePage {
           kind: 'definitif',
           title: 'quotes.actions.cancel_title',
           message: 'quotes.actions.cancel_message',
+          subject: documentSubject(this.current()),
           confirmLabel: 'quotes.actions.confirm_cancel',
           keepLabel: 'quotes.actions.keep',
         },
@@ -1024,7 +1026,12 @@ export class QuotePage {
     const answered = await firstValueFrom(
       this.dialog
         .open<QuoteAnswerDialog, QuoteAnswerDialogData, boolean>(QuoteAnswerDialog, {
-          data: { kind, receiver: this.answerReceiver(companyId, current), answer },
+          data: {
+            subject: documentSubject(current),
+            kind,
+            receiver: this.answerReceiver(companyId, current),
+            answer,
+          },
           autoFocus: 'first-tabbable',
         })
         .afterClosed(),
@@ -1063,6 +1070,7 @@ export class QuotePage {
       this.dialog
         .open<ReceiverDialog, ReceiverDialogData, boolean>(ReceiverDialog, {
           data: {
+            subject: documentSubject(current),
             title: 'quotes.actions.correct_receiver',
             current: current.receivedBy,
             required: current.receiverRule === 'required',
@@ -1121,6 +1129,7 @@ export class QuotePage {
     return askInvoiceTarget(
       this.dialog,
       QUOTE_INVOICE_TARGET,
+      documentSubject(quote),
       drafts,
       quote.customerId,
       this.scale(),
@@ -1138,6 +1147,7 @@ export class QuotePage {
       this.dialog
         .open<QuoteDepositDialog, QuoteDepositDialogData, QuoteRow | null>(QuoteDepositDialog, {
           data: {
+            subject: documentSubject(quote),
             total: quote.total,
             scale,
             draw: (share) => {
@@ -1204,6 +1214,7 @@ export class QuotePage {
           this.dialog
             .open<DeliverPartDialog, DeliverPartData, string | null>(DeliverPartDialog, {
               data: {
+                subject: documentSubject(quote),
                 lines: quote.deliveries,
                 deliver: (quantities) => {
                   const answer = this.facade.deliverPart(companyId, quote.id, quantities);

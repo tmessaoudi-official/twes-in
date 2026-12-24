@@ -3,6 +3,7 @@
 import type { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { type AddToChoice, type AddToData, type AddToDraft, AddToDialog } from './add-to-dialog';
+import type { DialogSubject } from './dialog-subject';
 
 /** Where a document is invoiced: a new invoice, or the draft its lines are added to. */
 export interface InvoiceTarget {
@@ -30,11 +31,12 @@ export const QUOTE_INVOICE_TARGET: InvoiceTargetTexts = {
 /**
  * Asks where a document is invoiced, through the same picker as « Ajouter à… »: a new invoice, or one of the customer's
  * drafts in the document's establishment, read beforehand. An issued invoice is never offered, since a credit note
- * corrects it. Null when the person left the question.
+ * corrects it. `subject` names the document. Null when the person left the question.
  */
 export async function askInvoiceTarget(
   dialog: MatDialog,
   texts: InvoiceTargetTexts,
+  subject: DialogSubject,
   drafts: readonly Omit<AddToDraft, 'customerName'>[],
   customerId: string,
   scale: number | null,
@@ -43,6 +45,7 @@ export async function askInvoiceTarget(
     dialog
       .open<AddToDialog, AddToData, AddToChoice | null>(AddToDialog, {
         data: {
+          subject,
           title: texts.title,
           help: texts.help,
           targets: [

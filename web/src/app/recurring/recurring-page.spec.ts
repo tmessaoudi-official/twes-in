@@ -260,6 +260,7 @@ describe('RecurringPage', () => {
       input.dispatchEvent(new Event('input'));
     }
     async function confirm(): Promise<void> {
+      expect(inMenu('dialog-subject')?.textContent).toContain('F-2026-0007');
       inMenu('make-recurring-confirm')!.click();
       await settle();
     }

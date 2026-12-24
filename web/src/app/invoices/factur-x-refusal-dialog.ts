@@ -4,10 +4,17 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import type { FacturXAnswer, FacturXGap } from './invoices-types';
 
 export type FacturXRefusal = Extract<FacturXAnswer, { kind: 'refused' }>;
+
+export interface FacturXRefusalDialogData {
+  /** The document whose file was asked. */
+  readonly subject: DialogSubject;
+  readonly refusal: FacturXRefusal;
+}
 
 /**
  * Why an issued document has no Factur-X: each datum EN 16931 asks for and the document lacks, named so that it can be
@@ -16,10 +23,13 @@ export type FacturXRefusal = Extract<FacturXAnswer, { kind: 'refused' }>;
  */
 @Component({
   selector: 'app-factur-x-refusal-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>{{ 'invoices.factur_x.refused_title' | translate }}</h2>
+    <h2 mat-dialog-title>
+      {{ 'invoices.factur_x.refused_title' | translate }}
+      <app-dialog-subject [of]="data.subject" />
+    </h2>
     <mat-dialog-content>
       <div role="alert" class="flex flex-col gap-2" data-testid="factur-x-refusal">
         <p>{{ 'invoices.factur_x.refused.' + refusal.code | translate: refusal.params }}</p>
@@ -42,7 +52,8 @@ export type FacturXRefusal = Extract<FacturXAnswer, { kind: 'refused' }>;
   `,
 })
 export class FacturXRefusalDialog {
-  protected readonly refusal = inject<FacturXRefusal>(MAT_DIALOG_DATA);
+  protected readonly data = inject<FacturXRefusalDialogData>(MAT_DIALOG_DATA);
+  protected readonly refusal = this.data.refusal;
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatFacade);
 

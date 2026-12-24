@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from './dialog-subject';
 import type { ReadFailure } from '../errors/unknown-refusal';
 import { failureOf } from '../errors/unknown-refusal-api';
 import { ReadFailed } from '../feedback/read-failed';
@@ -47,6 +48,8 @@ export interface AddToTarget {
 }
 
 export interface AddToData {
+  /** The document whose lines are added, or none for products, which the question counts. */
+  readonly subject: DialogSubject;
   /** The question asked, a text key given the count. */
   readonly title: string;
   /** A text key saying more under the question, or null. */
@@ -78,6 +81,7 @@ export interface AddToChoice {
 @Component({
   selector: 'app-add-to-dialog',
   imports: [
+    DialogSubjectLine,
     AmountPipe,
     FormsModule,
     MatButtonModule,
@@ -91,6 +95,7 @@ export interface AddToChoice {
   template: `
     <h2 mat-dialog-title data-testid="add-to-title">
       {{ data.title | translate: { count: data.count } }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <div class="flex flex-col gap-4">

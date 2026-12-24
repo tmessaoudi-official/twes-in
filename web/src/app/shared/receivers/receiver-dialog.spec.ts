@@ -48,6 +48,7 @@ describe('ReceiverDialog', () => {
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
+            subject: ['BL-2026-00001'],
             title: 'delivery_notes.actions.correct_receiver',
             current: { name: 'Karim Jaziri', contactId: null },
             required: false,

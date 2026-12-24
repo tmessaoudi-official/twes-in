@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type DialogSubject, DialogSubjectLine } from '../../shared/documents/dialog-subject';
 import type { FormAnswer } from '../../shared/feedback/request-state';
 import { DescriptorForm } from '../../shared/form/descriptor-form';
 import { FormStep } from '../../shared/form/form-step';
@@ -12,6 +13,8 @@ import type { FormDescriptor, FormValues } from '../../shared/form/form-types';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
 
 export interface PaymentDialogData {
+  /** The invoice paid: the dialog opens from its page, a list and a toast. */
+  subject: DialogSubject;
   descriptor: FormDescriptor;
   group: DescriptorFormGroup;
   /** Records the payment; the dialog stays open on a refusal and says it under its field. */
@@ -25,11 +28,12 @@ export interface PaymentDialogData {
  */
 @Component({
   selector: 'app-payment-dialog',
-  imports: [MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
+  imports: [DialogSubjectLine, MatButtonModule, MatDialogModule, TranslatePipe, DescriptorForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title data-testid="payment-dialog-title">
       {{ 'invoices.payments.record' | translate }}
+      <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
       <app-descriptor-form
