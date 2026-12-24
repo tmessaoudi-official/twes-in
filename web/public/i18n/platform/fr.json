@@ -52,6 +52,7 @@
       "new": "Nouvelle entreprise",
       "close": "Fermer",
       "no_owner": "Aucun propriétaire.",
+      "owners_invite": "Ses propriétaires invitent les suivants.",
       "owner_invitation_open": "Invitation de propriétaire envoyée à {{email}}, valable jusqu’au {{day}}.",
       "owner_invitation_expired": "L’invitation de propriétaire envoyée à {{email}} a expiré le {{day}} : invitez de nouveau.",
       "owner_invitation_unsent": "L’invitation de propriétaire à {{email}} n’a pas pu être envoyée : envoyez-la de nouveau.",

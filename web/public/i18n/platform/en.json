@@ -52,6 +52,7 @@
       "new": "New company",
       "close": "Close",
       "no_owner": "No owner yet.",
+      "owners_invite": "Its owners invite the next ones.",
       "owner_invitation_open": "Owner invitation sent to {{email}}, valid until {{day}}.",
       "owner_invitation_expired": "The owner invitation sent to {{email}} ran out on {{day}}: invite again.",
       "owner_invitation_unsent": "The owner invitation to {{email}} could not be sent: send it again.",

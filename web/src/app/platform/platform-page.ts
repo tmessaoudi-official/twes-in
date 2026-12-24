@@ -1000,6 +1000,14 @@ export class PlatformPage implements OnInit {
     });
   }
 
+  /**
+   * Whether the sheet asks for an owner's address: only a company with no owner is given one from here, as its owners
+   * invite the next ones. An address being typed when an owner arrives stays, sent or cleared by the one who typed it.
+   */
+  protected invitesOwner(company: { readonly id: string; readonly owners: readonly string[] }) {
+    return company.owners.length === 0 || (this.ownerEmails()[company.id] ?? '') !== '';
+  }
+
   /** As opening does: an address the screen knows to be wrong is said under it before any proof is asked. */
   protected async invite(company: { readonly id: string; readonly name: string }): Promise<void> {
     const email = typedText(this.ownerEmails()[company.id] ?? '');
@@ -1020,7 +1028,7 @@ export class PlatformPage implements OnInit {
    * one, with a new link and a new expiry, so it is offered as « Inviter de nouveau », never as an undo, and says it.
    */
   protected async withdrawOwner(
-    company: { readonly id: string },
+    company: { readonly id: string; readonly owners: readonly string[] },
     invitation: { readonly id: string; readonly email: string },
   ): Promise<void> {
     if (await this.platform.withdrawOwnerInvitation(company.id, invitation.id)) {
@@ -1028,10 +1036,13 @@ export class PlatformPage implements OnInit {
         'platform.companies.owner_withdrawn',
         { email: invitation.email },
         'corrigeable',
-        {
-          key: 'platform.companies.invite_again',
-          run: () => void this.inviteAgain(company.id, invitation.email),
-        },
+        // Its owners invite the next ones, so the platform could not send it again.
+        company.owners.length > 0
+          ? undefined
+          : {
+              key: 'platform.companies.invite_again',
+              run: () => void this.inviteAgain(company.id, invitation.email),
+            },
       );
     }
   }

@@ -742,6 +742,13 @@
                         {{ 'platform.companies.no_owner' | translate }}
                       }
                     </span>
+                    @if (company.owners.length > 0) {
+                      <span
+                        class="text-sm text-on-surface-variant"
+                        data-testid="platform-owners-invite"
+                        >{{ 'platform.companies.owners_invite' | translate }}</span
+                      >
+                    }
                     @for (invitation of company.ownerInvitations; track invitation.id) {
                       <div class="flex flex-wrap items-center gap-2">
                         <span
@@ -761,7 +768,10 @@
                           }}
                         </span>
                         <!-- Never received or run out: a new invitation replaces it, with a new link and a new expiry. -->
-                        @if (invitation.expired || invitation.mailFailed) {
+                        @if (
+                          company.owners.length === 0 &&
+                          (invitation.expired || invitation.mailFailed)
+                        ) {
                           <button
                             mat-button
                             type="button"
@@ -819,41 +829,43 @@
                 </div>
 
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                  <mat-form-field subscriptSizing="dynamic">
-                    <mat-label>{{ 'platform.companies.owner' | translate }}</mat-label>
-                    <input
-                      matInput
-                      type="email"
-                      [value]="ownerEmails()[company.id] ?? ''"
-                      (input)="typedOwner(company.id, $event)"
-                      [appRefused]="
-                        (lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
-                          refusalOf('owner:' + company.id, 'email')) !== null
-                      "
-                      [attr.data-testid]="'owner-email-' + company.name"
-                    />
-                    @if (
-                      lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
-                        refusalOf('owner:' + company.id, 'email');
-                      as said
-                    ) {
-                      <mat-error [attr.data-testid]="'owner-email-' + company.name + '-error'"
-                        >{{ said.key | translate: said.params }}
-                        @if (said.count) {
-                          <bdi>{{ said.count }}</bdi>
-                        }
-                      </mat-error>
-                    }
-                  </mat-form-field>
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    (click)="invite(company)"
-                    [disabled]="busy()"
-                    [attr.data-testid]="'invite-owner-' + company.name"
-                  >
-                    {{ 'platform.companies.invite' | translate }}
-                  </button>
+                  @if (invitesOwner(company)) {
+                    <mat-form-field subscriptSizing="dynamic">
+                      <mat-label>{{ 'platform.companies.owner' | translate }}</mat-label>
+                      <input
+                        matInput
+                        type="email"
+                        [value]="ownerEmails()[company.id] ?? ''"
+                        (input)="typedOwner(company.id, $event)"
+                        [appRefused]="
+                          (lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
+                            refusalOf('owner:' + company.id, 'email')) !== null
+                        "
+                        [attr.data-testid]="'owner-email-' + company.name"
+                      />
+                      @if (
+                        lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
+                          refusalOf('owner:' + company.id, 'email');
+                        as said
+                      ) {
+                        <mat-error [attr.data-testid]="'owner-email-' + company.name + '-error'"
+                          >{{ said.key | translate: said.params }}
+                          @if (said.count) {
+                            <bdi>{{ said.count }}</bdi>
+                          }
+                        </mat-error>
+                      }
+                    </mat-form-field>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      (click)="invite(company)"
+                      [disabled]="busy()"
+                      [attr.data-testid]="'invite-owner-' + company.name"
+                    >
+                      {{ 'platform.companies.invite' | translate }}
+                    </button>
+                  }
                   <button
                     mat-stroked-button
                     type="button"

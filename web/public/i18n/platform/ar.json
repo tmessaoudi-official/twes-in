@@ -52,6 +52,7 @@
       "new": "شركة جديدة",
       "close": "إغلاق",
       "no_owner": "لا مالك.",
+      "owners_invite": "مالكوها هم من يدعون المالكين التاليين.",
       "owner_invitation_open": "دعوة مالك أُرسلت إلى {{email}}، صالحة حتى {{day}}.",
       "owner_invitation_expired": "انتهت صلاحية دعوة المالك المرسلة إلى {{email}} في {{day}}: أعد الدعوة.",
       "owner_invitation_unsent": "تعذّر إرسال دعوة المالك إلى {{email}}: أعد إرسالها.",

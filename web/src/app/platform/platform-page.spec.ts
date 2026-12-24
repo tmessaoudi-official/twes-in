@@ -193,6 +193,7 @@ class StaticLoader implements TranslateLoader {
           new: 'Nouvelle entreprise',
           close: 'Fermer',
           no_owner: 'Aucun propriétaire.',
+          owners_invite: 'Ses propriétaires invitent les suivants.',
           owner_invitation_open:
             'Invitation de propriétaire envoyée à {{email}}, valable jusqu’au {{day}}.',
           withdraw_owner: 'Retirer',
@@ -2246,7 +2247,56 @@ describe('PlatformPage', () => {
     );
   });
 
+  // The API answers that its owners invite the next ones, so asking for an address there ended in a refusal every time.
+  it('asks for no owner on the sheet of a company that has one, and says who invites the next', async () => {
+    companies.set([
+      {
+        ...row,
+        status: 'active',
+        ownerInvitations: [
+          {
+            id: 'i1',
+            email: 'late@example.test',
+            expiresAt: '2026-10-01T10:00:00+00:00',
+            expired: true,
+            mailFailed: false,
+          },
+        ],
+      },
+    ]);
+    facade.withdrawOwnerInvitation.mockResolvedValue(true);
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+
+    expect(query('owner-email-Nouvelle Société')).toBeNull();
+    expect(query('invite-owner-Nouvelle Société')).toBeNull();
+    expect(query('platform-owners-invite')?.textContent).toContain('Ses propriétaires');
+    // An invitation left over is taken back, never sent again.
+    expect(query('send-owner-invitation-again-late@example.test')).toBeNull();
+    query<HTMLButtonElement>('withdraw-owner-invitation-late@example.test')!.click();
+    await fixture.whenStable();
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
+    expect(said.map((one) => [one.key, one.action])).toEqual([
+      ['platform.companies.owner_withdrawn', undefined],
+    ]);
+  });
+
+  it('keeps an address being typed for an owner when another one arrives meanwhile', async () => {
+    companies.set([{ ...row, owners: [] }]);
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    const address = query<HTMLInputElement>('owner-email-Nouvelle Société')!;
+    address.value = 'karim@example.test';
+    address.dispatchEvent(new Event('input'));
+    companies.set([row]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(query<HTMLInputElement>('owner-email-Nouvelle Société')?.value).toBe(
+      'karim@example.test',
+    );
+  });
+
   it("says a wrong owner address on a company's sheet under it, and sends nothing", async () => {
+    companies.set([{ ...row, owners: [] }]);
     const { fixture, query } = await render('/?tab=companies&company=c1');
     const address = query<HTMLInputElement>('owner-email-Nouvelle Société')!;
     address.value = 'karim@';
@@ -2263,6 +2313,7 @@ describe('PlatformPage', () => {
   });
 
   it('opens the sheet of the company the address names and invites an owner from it', async () => {
+    companies.set([{ ...row, owners: [] }]);
     const { fixture, query } = await render('/?tab=companies&company=c1');
 
     expect(query('company-sheet-Nouvelle Société')).not.toBeNull();
