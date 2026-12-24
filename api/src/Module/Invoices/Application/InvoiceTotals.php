@@ -338,8 +338,9 @@ final readonly class InvoiceTotals
 
     /**
      * What a credit note gives back of its invoice's document discount, spread over the lines by their base as the
-     * calculator spreads it: its share by its base, never more than what the credit notes already issued left, and
-     * all that is left from the credit note completing the invoice (docs/fiscal/TN.md § 4a). Null when there is none.
+     * calculator spreads it: its share by its base of what the invoice sold, never more than what the credit notes
+     * already issued left, and all that is left from the credit note completing the invoice (docs/fiscal/TN.md § 4a).
+     * Null when there is none.
      *
      * @param list<Invoice> $siblings
      */
@@ -355,7 +356,7 @@ final readonly class InvoiceTotals
             $left = $left->sub(Decimal::absolute(Decimal::of($sibling->getIssuedFigures()->documentDiscount ?? '0')));
         }
         $base = Decimal::absolute(Decimal::of($base));
-        $invoiceBase = Decimal::absolute(Decimal::of($figures->subtotalNet ?? '0'));
+        $invoiceBase = Decimal::absolute(self::soldBy($corrected));
         if ($left->compare(0) <= 0 || $invoiceBase->compare(0) <= 0) {
             return null;
         }
@@ -364,6 +365,15 @@ final readonly class InvoiceTotals
         $share = self::least($share, $base);
 
         return $share->compare(0) > 0 ? Decimal::format($share, $scale) : null;
+    }
+
+    /** What an issued invoice's lines came to but those giving a deposit back, which take no share of its discount. */
+    private static function soldBy(Invoice $invoice): Number
+    {
+        $figures = $invoice->getIssuedFigures()->lines ?? [];
+        $sold = array_filter($invoice->getLines(), static fn (InvoiceLine $line): bool => null === $line->getDeduction());
+
+        return Decimal::sum(array_map(static fn (int $index): Number => Decimal::of($figures[$index]['net'] ?? '0'), array_keys($sold)));
     }
 
     private static function least(Number $one, Number $other): Number

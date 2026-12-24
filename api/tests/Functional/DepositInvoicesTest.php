@@ -605,6 +605,26 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
+     * A document discount is shared over the lines sold, never over the deposits given back, so a credit note of some of
+     * them gives back their share of what those lines came to: 200 off 2000 is 10 %, whatever the deposit took off.
+     */
+    public function testACreditNoteOfPartGivesBackItsLinesShareOfADiscountADepositWasTakenFrom(): void
+    {
+        $this->signedIn(self::WRITER);
+        $line = ['quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '1000', 'taxComponentIds' => [$this->taxId('TVA19')]];
+        $quoteId = $this->accepted(['discountAmount' => '200', 'lines' => [['description' => 'Étude', ...$line], ['description' => 'Montage', ...$line]]]);
+        $this->issue($this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]));
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $this->issue($finalId);
+        $final = $this->invoice($finalId);
+        self::assertSame(['1460.000', '200.000', '1260.000'], [$final['subtotalNet'], $final['documentDiscount'], $final['totalNet']]);
+
+        $note = $this->invoice($this->creditLines($finalId, 1));
+        self::assertSame(['-1000.000', '-100.000', '-900.000', '-171.000'], [$note['subtotalNet'], $note['documentDiscount'], $note['totalNet'], $note['totalTax']]);
+    }
+
+    /**
      * A credit note's preview says where each line it answers was sent from, so the screen places the figures by it: a
      * part leaves the deposit lines out, a whole note keeps them where they were sent or adds them, sent from nowhere.
      */
@@ -982,9 +1002,10 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame([$first, '3927.000'], [$final['quoteId'], $final['subtotalNet']], 'both quotes, less what the deposit charged');
     }
 
-    private function accepted(): string
+    /** @param array<string, mixed> $changes what the quote says instead */
+    private function accepted(array $changes = []): string
     {
-        $id = $this->draft();
+        $id = $this->draft($changes);
         $this->postJson($this->quotePath($id).'/send', null);
         self::assertResponseIsSuccessful();
         $this->postJson($this->quotePath($id).'/accept', ['answeredOn' => null]);
@@ -993,7 +1014,8 @@ final class DepositInvoicesTest extends ApiTestCase
         return $id;
     }
 
-    private function draft(): string
+    /** @param array<string, mixed> $changes what the quote says instead */
+    private function draft(array $changes = []): string
     {
         $this->postJson($this->companyPath().'/quotes', [
             'customerId' => $this->customer->getId()->toRfc4122(),
@@ -1006,6 +1028,7 @@ final class DepositInvoicesTest extends ApiTestCase
                 ['productId' => $this->productId, 'quantity' => '2', 'discountRate' => '10'],
                 ['description' => 'Pose', 'quantity' => '1.5', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId($this->labourTax)]],
             ],
+            ...$changes,
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
@@ -1029,11 +1052,12 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
-     * An issued credit note of so many of an invoice's lines alone, the first ones unless told, each changed as given.
+     * An issued credit note of so many of an invoice's lines alone, the first ones unless told, each changed as given;
+     * its id.
      *
      * @param array<string, mixed> $changes
      */
-    private function creditLines(string $invoiceId, int $count, array $changes = [], int $from = 0): void
+    private function creditLines(string $invoiceId, int $count, array $changes = [], int $from = 0): string
     {
         $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/credit-notes', ['creditNoteReason' => 'Retour']);
         self::assertResponseIsSuccessful();
@@ -1042,6 +1066,8 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$this->stringAt($note, 'id'), [...$this->editable($note), 'lines' => $lines]);
         self::assertResponseIsSuccessful();
         $this->issue($this->stringAt($note, 'id'));
+
+        return $this->stringAt($note, 'id');
     }
 
     /**
