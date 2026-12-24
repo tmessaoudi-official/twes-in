@@ -955,11 +955,25 @@ describe('invoice forms', () => {
         line.controls.quantity.setValue('5.5');
         expect(quantityLeaving(line)).toBe('2.5');
         expect(lineStock(new FormArray([line]), onHand)[0]?.left).toBe('7.500');
+        // What leaves with this invoice leaves under a lot or a number of its own, which the line asks and sends.
+        expect(namesALot(line)).toBe(true);
+        line.controls.lotCode.setValue('SN-2');
+        expect(sent(line)).toMatchObject({ alreadyOut: true, lotCode: 'SN-2' });
         line.controls.alreadyOut.setValue(false);
         expect(quantityLeaving(line)).toBe('5.5');
         expect(lineStock(new FormArray([line]), onHand)[0]?.left).toBe('4.500');
         expect(namesALot(line)).toBe(true);
         expect(sent(line)).toMatchObject({ leftWithLineId: 'l1', alreadyOut: false });
+      });
+
+      it('asks the lot of the whole line where nothing is left to count as out', () => {
+        const line = lineGroup(
+          { ...read, alreadyOutQuantity: '0.000', lotCode: null },
+          options,
+          null,
+        );
+        expect(quantityLeaving(line)).toBe('3');
+        expect(namesALot(line)).toBe(true);
       });
 
       it('sells other goods once it names another product or another unit', () => {

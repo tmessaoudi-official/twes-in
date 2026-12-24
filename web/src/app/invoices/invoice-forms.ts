@@ -578,11 +578,10 @@ export function figuresReady(line: LineGroup): boolean {
   );
 }
 
-/** Whether a line asks which lot or serial it sells: nothing already out is asked again. */
+/** Whether a line asks which lot or serial it sells: goods already out left under their own, what leaves now has one to name. */
 export function namesALot(line: LineGroup): boolean {
   const tracking = line.controls.productTracking.value;
-  // Goods already out left under their own lot or number: the line hands none over.
-  if (countsAlreadyOut(line)) return false;
+  if (countsAlreadyOut(line) && quantityLeaving(line) === '0') return false;
   return tracking === 'lot' || tracking === 'serial';
 }
 
