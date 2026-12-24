@@ -1528,6 +1528,24 @@ describe('ExpensePage', () => {
     expect(facade.loadExpense).toHaveBeenCalledTimes(before + 1);
   });
 
+  it('takes what « Réessayer » read of the open expense into its form, and counts nothing nobody typed', async () => {
+    expense.set(draft);
+    await open('e1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadExpense.mockImplementationOnce(async () =>
+      expense.set({ ...draft, version: 2, reference: 'FA-77' }),
+    );
+
+    q('expense-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-reference') as HTMLInputElement).value).toBe('FA-77');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
     const asked = vi
       .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')

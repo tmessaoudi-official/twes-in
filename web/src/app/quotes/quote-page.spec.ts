@@ -800,6 +800,24 @@ describe('QuotePage', () => {
     expect(facade.loadQuote).toHaveBeenCalledExactlyOnceWith('c1', 'q1');
   });
 
+  it('takes what « Réessayer » read of the open quote into its form, and counts nothing nobody typed', async () => {
+    quote.set(draft);
+    await open('q1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadQuote.mockImplementationOnce(async () =>
+      quote.set({ ...draft, version: 2, customerReference: 'BC-7' }),
+    );
+
+    q('quote-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('says why a send the quote’s state refuses was refused, naming the quote by its number', async () => {
     quote.set(draft);
     await open('q1');

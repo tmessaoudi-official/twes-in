@@ -688,4 +688,23 @@ describe('RolesPage', () => {
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
   });
+
+  it('takes what « Réessayer » read of the open role into its form, and counts nothing nobody typed', async () => {
+    await open();
+    q('role-open-barista')!.click();
+    await settle();
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.load.mockImplementationOnce(async () =>
+      roles.set([owner, member, { ...barista, permissions: [], version: 2 }]),
+    );
+
+    q('roles-retry')!.click();
+    await settle();
+    await settle();
+
+    expect(tickOf('stock.read').checked).toBe(false);
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
 });

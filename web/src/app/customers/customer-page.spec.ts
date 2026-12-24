@@ -1480,6 +1480,24 @@ describe('CustomerPage', () => {
     expect(facade.loadCustomer).toHaveBeenCalledTimes(before + 1);
   });
 
+  it('takes what « Réessayer » read of the open customer into its form, and counts nothing nobody typed', async () => {
+    customer.set(carthage);
+    await open('k1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadCustomer.mockImplementationOnce(async () =>
+      customer.set({ ...carthage, version: 2, name: 'Carthage Distribution' }),
+    );
+
+    q('customer-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('Carthage Distribution');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('does not read the customer’s defaults again when its own record is read again, so what is typed there stays', async () => {
     customer.set(carthage);
     await open('k1');

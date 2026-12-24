@@ -627,13 +627,14 @@ export class PurchaseOrderPage {
   }
 
   /**
-   * « Réessayer », offered only after a read failed: read again as on opening, the vendor the form names too, whose
-   * own read may be the one that failed. The products are read with the order.
+   * « Réessayer », offered only after a read failed: read again as on opening, an open order merged into its form, the
+   * vendor the form names too, whose own read may be the one that failed. The products are read with the order.
    */
   protected readAgain(): void {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    void this.facade.loadOrder(companyId, this.id());
+    if (this.current() !== null) void this.sync.readAgain();
+    else void this.facade.loadOrder(companyId, this.id());
     this.vendorAsked.update((asked) => asked + 1);
   }
 

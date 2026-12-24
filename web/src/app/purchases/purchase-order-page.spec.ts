@@ -697,6 +697,24 @@ describe('PurchaseOrderPage', () => {
     expect(facade.loadOrder).toHaveBeenCalledExactlyOnceWith('c1', 'o1');
   });
 
+  it('takes what « Réessayer » read of the open order into its form, and counts nothing nobody typed', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadOrder.mockImplementationOnce(async () =>
+      order.set({ ...orderIn('draft'), version: 5, notesInternal: 'Livrer au quai 2' }),
+    );
+
+    q('purchase-order-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-notesInternal') as HTMLInputElement).value).toBe('Livrer au quai 2');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('names each line by the vendor’s own code for its product, in a draft as on a sent order', async () => {
     order.set(orderIn('draft'));
     await open('o1');

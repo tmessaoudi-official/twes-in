@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { CompanyClosingActions } from './closing/company-closing-actions';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -572,5 +573,22 @@ describe('CompanyProfilePage', () => {
     q('profile-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('takes what « Réessayer » read of the open profile into its form, and counts nothing nobody typed', async () => {
+    await open();
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.load.mockImplementationOnce(async () =>
+      profileSignal.set({ ...profile, version: 2, city: 'Sfax' }),
+    );
+
+    q('profile-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-city') as HTMLInputElement).value).toBe('Sfax');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 });

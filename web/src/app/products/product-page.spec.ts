@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, DOCUMENT, signal } from '@angular/core';
@@ -1583,6 +1584,24 @@ describe('ProductPage', () => {
     q('product-retry')!.click();
 
     expect(facade.loadProduct).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('takes what « Réessayer » read of the open product into its form, and counts nothing nobody typed', async () => {
+    product.set(laptop);
+    await open('p1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadProduct.mockImplementationOnce(async () =>
+      product.set({ ...laptop, version: 2, name: 'Portable 15"' }),
+    );
+
+    q('product-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('Portable 15"');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 
   it('keeps what is typed when a unit is renamed elsewhere, its new name offered', async () => {

@@ -287,6 +287,19 @@ describe('liveRecord', () => {
       expect(page.feedback.said).toEqual([]);
     });
 
+    it('on « Réessayer » after a read that failed, takes what the record became, keeps what is typed and says nothing', async () => {
+      const page = setUp();
+      page.form()?.controls['name'].setValue('Durand & fils');
+      version.set(2);
+      page.nowSaved({ ...saved, phone: '0698' });
+
+      await page.sync.readAgain();
+
+      expect(page.form()?.value).toEqual({ name: 'Durand & fils', phone: '0698' });
+      expect(page.sync.version()).toBe(2);
+      expect(page.feedback.said).toEqual([]);
+    });
+
     it('after a save refused as made over a version saved since, reads it again, merges it and says nothing was saved', async () => {
       const page = setUp();
       page.form()?.controls['name'].setValue('Durand & fils');

@@ -141,10 +141,9 @@ export class CompanyProfilePage implements OnInit {
     );
   }
 
-  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  /** « Réessayer », offered only after a read failed: read again as on opening, merged into the open form. */
   protected readAgain(): void {
-    const companyId = this.company()?.id;
-    if (companyId && this.mayManage()) void this.facade.load(companyId);
+    if (this.mayManage()) void this.sync.readAgain();
   }
 
   async ngOnInit(): Promise<void> {

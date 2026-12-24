@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -644,6 +645,24 @@ describe('VendorPage', () => {
     q('vendor-retry')!.click();
 
     expect(facade.loadVendor).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('takes what « Réessayer » read of the open vendor into its form, and counts nothing nobody typed', async () => {
+    vendor.set(sotumag);
+    await open('v1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadVendor.mockImplementationOnce(async () =>
+      vendor.set({ ...sotumag, version: 2, phone: '+21671000000' }),
+    );
+
+    q('vendor-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-phone') as HTMLInputElement).value).toBe('71 000 000');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 
   it('puts a new vendor back to what its form opened on', async () => {

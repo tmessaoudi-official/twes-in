@@ -103,6 +103,12 @@ export class LiveRecord<V = number | null> extends RecordSync {
   savedBeside: () => Promise<void> = async () => undefined;
 
   /**
+   * « Réessayer », after a read that failed: reads the record again, shown at work as on opening, and merges it into the
+   * open form. Read without being merged, what someone else saved since would count as typed here and unsaved.
+   */
+  readAgain: () => Promise<void> = async () => undefined;
+
+  /**
    * Reads the record again and merges it after a step was refused for the state it has moved to (issued, sent,
    * recorded), often by this person's own step whose answer was lost: the screen stood on a state that is gone, so it
    * takes the record as it is and says the refusal in its own words, never a save made since or a step done.
@@ -357,6 +363,13 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     const incoming = options.saved();
     if (form !== null && incoming !== null) sync.merge(form, incoming, null);
     feedback.failure(said.key, said.params);
+  };
+
+  sync.readAgain = async () => {
+    await options.reload();
+    const form = options.form();
+    const incoming = options.saved();
+    if (form !== null && incoming !== null) sync.merge(form, incoming, null);
   };
 
   sync.savedBeside = async () => {

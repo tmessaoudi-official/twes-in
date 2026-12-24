@@ -256,10 +256,9 @@ export class RolesPage implements OnInit {
     });
   }
 
-  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  /** « Réessayer », offered only after a read failed: read again as on opening, an open role merged into its editor. */
   protected readAgain(): void {
-    const companyId = this.company()?.id;
-    if (companyId) void this.facade.load(companyId);
+    void this.sync.readAgain();
   }
 
   async ngOnInit(): Promise<void> {

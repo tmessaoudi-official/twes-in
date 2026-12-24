@@ -1987,6 +1987,24 @@ describe('DeliveryNotePage', () => {
     expect(facade.loadNote).toHaveBeenCalledExactlyOnceWith('c1', 'n1');
   });
 
+  it('takes what « Réessayer » read of the open note into its form, and counts nothing nobody typed', async () => {
+    note.set(draft);
+    await open('n1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadNote.mockImplementationOnce(async () =>
+      note.set({ ...draft, version: 2, customerReference: 'BC-7' }),
+    );
+
+    q('delivery-note-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('says why the API refused', async () => {
     error.set('conflict');
     note.set(draft);

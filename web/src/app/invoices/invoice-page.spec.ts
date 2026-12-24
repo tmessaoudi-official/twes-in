@@ -3216,6 +3216,24 @@ describe('InvoicePage', () => {
     expect(facade.loadInvoice).toHaveBeenCalledExactlyOnceWith('c1', 'i1');
   });
 
+  it('takes what « Réessayer » read of the open invoice into its form, and counts nothing nobody typed', async () => {
+    invoice.set(draft);
+    await open('i1');
+    readFailed.set(true);
+    error.set('network');
+    await settle();
+    facade.loadInvoice.mockImplementationOnce(async () =>
+      invoice.set({ ...draft, version: 2, customerReference: 'BC-7' }),
+    );
+
+    q('invoice-retry')!.click();
+    await settle();
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('says why the API refused', async () => {
     error.set('invalid');
     invoice.set(draft);

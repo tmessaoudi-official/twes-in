@@ -574,8 +574,12 @@ export class CustomerPage {
     }
   }
 
-  /** « Réessayer », offered only after a read failed: read again as on opening. */
+  /** « Réessayer », offered only after a read failed: read again as on opening, an open record merged into its form. */
   protected readAgain(): void {
+    if (this.current() !== null) {
+      void this.sync.readAgain();
+      return;
+    }
     const companyId = this.company()?.id;
     if (companyId) void this.facade.loadCustomer(companyId, this.id());
   }
