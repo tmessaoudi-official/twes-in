@@ -330,6 +330,15 @@ describe('StockLocationsPage', () => {
     expect((q('field-name') as HTMLInputElement).value).toBe('Zone sèche');
   });
 
+  it('offers an establishment opened or renamed elsewhere without a reload', async () => {
+    const before = facade.loadLocations.mock.calls.length;
+
+    await announceSaved('establishment', 'e2');
+    await settle();
+
+    expect(facade.loadLocations.mock.calls.slice(before)).toEqual([['c1']]);
+  });
+
   it('says a location in use cannot go', async () => {
     error.set('in_use');
     await settle();

@@ -135,14 +135,25 @@ export class InvoiceSheet {
         await this.read(companyId, id);
       });
     });
+    const live = inject(LiveChanges);
+    const destroyRef = inject(DestroyRef);
     // A payment taken elsewhere leaves nothing to collect here: the same kinds the list behind reads its rows again on.
-    inject(LiveChanges).reloadOn(
+    live.reloadOn(
       ['invoice', 'customer', 'delivery_note'],
       async () => {
         const companyId = this.company()?.id;
         if (companyId) await this.read(companyId, this.invoiceId());
       },
-      inject(DestroyRef),
+      destroyRef,
+    );
+    // The establishment it names is read with what the list offers, not with the document.
+    live.reloadOn(
+      ['establishment'],
+      async () => {
+        const companyId = this.company()?.id;
+        if (companyId) await this.facade.loadListContext(companyId);
+      },
+      destroyRef,
     );
   }
 

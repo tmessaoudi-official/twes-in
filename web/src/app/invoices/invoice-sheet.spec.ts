@@ -132,6 +132,7 @@ describe('InvoiceSheet', () => {
     busy: signal(false).asReadonly(),
     peek: vi.fn(),
     peekAgain: vi.fn(),
+    loadListContext: vi.fn(),
     pdfUrl: (companyId: string, id: string) => `/api/companies/${companyId}/invoices/${id}/pdf`,
     pdfCopyUrl: (companyId: string, id: string, kind: string) =>
       `/api/companies/${companyId}/invoices/${id}/pdf/${kind}`,
@@ -270,6 +271,15 @@ describe('InvoiceSheet', () => {
     await open();
     expect(text('invoice-sheet-customer')).toContain('Groupe Carthage Médias');
     expect(q('invoice-sheet-customer')?.getAttribute('href')).toBeNull();
+  });
+
+  it('names its establishment as it is called today once it is renamed elsewhere', async () => {
+    await open();
+    facade.loadListContext.mockClear();
+
+    await announceSaved('establishment', 'e1');
+
+    expect(facade.loadListContext).toHaveBeenCalledWith('c1');
   });
 
   it('lays out when it was issued, its terms, its establishment and its payments', async () => {

@@ -4183,6 +4183,15 @@ describe('StockMapPage', () => {
     expect(facade.loadPlanContext.mock.calls.slice(before)).toEqual([['c1']]);
   });
 
+  it('offers an establishment opened or renamed elsewhere to a floor without a reload', async () => {
+    const before = facade.loadPlanContext.mock.calls.length;
+
+    await announceSaved('establishment', 'e2');
+    await settle();
+
+    expect(facade.loadPlanContext.mock.calls.slice(before)).toEqual([['c1']]);
+  });
+
   it('reads what each place holds and where the goods searched are again after any movement', async () => {
     const holdings = facade.reloadHoldings.mock.calls.length;
     const whereabouts = facade.reloadWhereabouts.mock.calls.length;

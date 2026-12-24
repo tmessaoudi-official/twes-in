@@ -1603,6 +1603,14 @@ describe('StockPage', () => {
     },
   );
 
+  it('offers an establishment opened or renamed elsewhere in its filter without a reload', async () => {
+    facade.loadStockContext.mockClear();
+
+    await announceSaved('establishment', 'e2');
+
+    expect(facade.loadStockContext).toHaveBeenCalledWith('c1');
+  });
+
   it('offers no movement to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);
     fixture = TestBed.createComponent(StockPage);

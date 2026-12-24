@@ -800,9 +800,10 @@ export class StockPage implements OnInit {
         () => this.reload(companyId),
         this.destroyRef,
       );
-      // What a shared location code names is the company's choice, read again when it changes.
+      // What a shared location code names is the company's choice, read again when it changes, as the establishments its
+      // filter offers are.
       this.live.reloadOn(
-        ['setting'],
+        ['setting', 'establishment'],
         () => this.facade.loadStockContext(companyId),
         this.destroyRef,
       );

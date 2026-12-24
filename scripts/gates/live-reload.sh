@@ -165,6 +165,18 @@ OPTIONS = {
     'groups': ('customer_group',),
     'categories': ('product_category', 'expense_category'),
     'expenseCategories': ('expense_category',),
+    'units': ('unit',),
+    'retiredUnits': ('unit',),
+    'establishments': ('establishment',),
+    'taxes': ('tax_component',),
+    'retiredTaxes': ('tax_component',),
+    'charges': ('tax_component',),
+    'withholdings': ('tax_component',),
+}
+# Places and establishments a screen reads by a call of their own, which a part of it offers too: the one calling hears.
+READ = {
+    r'facade\.locations\(\)': (r'\bfacade\.load(?:Locations|StockContext|PlanContext)\(', ('stock_location',)),
+    r'establishmentsFacade\.establishments\(\)': (r'\bestablishmentsFacade\.loadEstablishments\(', ('establishment',)),
 }
 columns = 0
 for file in sys.argv[2:]:
@@ -179,6 +191,9 @@ for file in sys.argv[2:]:
     text = re.sub(r'(?m)^\s*//.*$', '', text)  # a comment may stand before the kinds or among them
     for named in re.findall(r'(?:reloadOn\(\s*(?:withSessionKinds\(\s*)?|\breadsAgainOn:\s*)\[([^\]]*)\]', text):
         kinds.update(re.findall(r"'([a-z_]+)'", named))
+    for constant in re.findall(r'\breloadOn\(\s*(?:withSessionKinds\(\s*)?([A-Z][A-Z_]*)\b', text):
+        for named in re.findall(r'\bconst ' + constant + r'\b[^=]*=\s*\[([^\]]*)\]', text):
+            kinds.update(re.findall(r"'([a-z_]+)'", named))
     # Where each field is drawn: the component's own columns, its lists' descriptors, then its template, named by the file
     # or inline.
     shown = {}
@@ -214,8 +229,19 @@ for file in sys.argv[2:]:
             continue
         print(f'live-reload: FAIL — {file} offers {m.group(0).removesuffix("(")} and never names {" or ".join(of)} '
               f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
-    # The same choices read with the options the form is built from, which only the feature's form function names.
-    for beside in re.findall(r"from\s+'(\./[\w/-]+-forms)'", text):
+    for offer, (read, of) in READ.items():
+        m = re.search(r'\b' + offer, text)
+        if m is None or not re.search(read, text) or not kinds.isdisjoint(of):
+            continue
+        print(f'live-reload: FAIL — {file} offers {m.group(0)} and never names {" or ".join(of)} '
+              f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
+    # The same choices read with the options, by the component itself or by the feature's form function it builds from.
+    drawn = {} if handed else {m.group(0): m.group(1) for m in re.finditer(r'\boptions\(\)[?!]?\.(' + '|'.join(OPTIONS) + r')\b', text)}
+    for expression, offered in drawn.items():
+        if kinds.isdisjoint(OPTIONS[offered]):
+            print(f'live-reload: FAIL — {file} offers {expression} and never names {" or ".join(OPTIONS[offered])} '
+                  f'in a reloadOn (or a liveRecord\'s readsAgainOn): changed elsewhere, it is offered as first read')
+    for beside in [] if handed else re.findall(r"from\s+'(\./[\w/-]+-forms)'", text):
         path = os.path.normpath(os.path.join(os.path.dirname(file), beside + '.ts'))
         try:
             with open(path, encoding='utf-8') as handle:

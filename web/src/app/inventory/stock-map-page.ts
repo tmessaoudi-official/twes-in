@@ -1187,8 +1187,13 @@ export class StockMapPage implements OnInit {
       },
       this.destroyRef,
     );
-    // The palette's walls, doors, posts and docks are drawn at the sizes the company's settings say.
-    this.live.reloadOn(['setting'], () => this.facade.loadPlanContext(companyId), this.destroyRef);
+    // The palette's walls, doors, posts and docks are drawn at the sizes the company's settings say, and a floor is put
+    // in one of the establishments as they are today.
+    this.live.reloadOn(
+      ['setting', 'establishment'],
+      () => this.facade.loadPlanContext(companyId),
+      this.destroyRef,
+    );
     await this.readPlan();
   }
 

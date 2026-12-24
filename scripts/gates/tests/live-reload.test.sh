@@ -145,6 +145,31 @@ sed -i "s/\['unit'\]/['unit', 'tax_component']/" "$d/web/src/app/x/a-page.ts"; g
 out=$(run "$d"); check "  and one hearing both passes" $? 0 "$out" "live-reload: OK"
 d=$(repo); printf "@Component({}) export class APage { sync = liveRecord({ kind: 'setting', reload: () => this.settings.load(id) }); form = f(this.fiscal.units()); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a settings form offering the units it never hears change is named" $? 1 "$out" "x/a-page.ts offers fiscal.units() and never names unit"
+# A screen of its own offers its options' units, taxes and establishments, through its form function or by itself; the
+# lines a document hands them to build a line through the same function, and their page is the one that hears.
+d=$(repo); printf "import { aForm } from './a-forms';\n@Component({}) export class APage { init() { this.live.reloadOn(['stock'], () => this.facade.loadStock(id), d); } form = aForm(this.facade.options()); }\n" > "$d/web/src/app/x/a-page.ts"
+printf "import { aForm } from './a-forms';\n@Component({}) export class ALines { readonly options = input.required<Options>(); line = aForm(this.options()); init() { this.live.reloadOn(['stock'], () => this.facade.loadStock(id), d); } }\n" > "$d/web/src/app/x/a-lines.ts"
+printf "export function aForm(options: AOptions) {\n  return [options.units, options.taxes, options.establishments];\n}\n" > "$d/web/src/app/x/a-forms.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a form offering the units its options hold is named" $? 1 "$out" "x/a-page.ts offers options.units through aForm() and never names unit"
+check "  the taxes too" 1 1 "$out" "x/a-page.ts offers options.taxes through aForm() and never names tax_component"
+check "  and the establishments" 1 1 "$out" "x/a-page.ts offers options.establishments through aForm() and never names establishment"
+if [[ "$out" == *a-lines.ts* ]]; then said=1; else said=0; fi
+check "  while the lines a page hands them to are not" "$said" 0 "$out" ""
+printf "@Component({}) export class APage { init() { this.live.reloadOn(['stock'], () => this.facade.loadStock(id), d); } list = aList(this.facade.options()?.establishments ?? []); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a filter reading them by itself is named" $? 1 "$out" "x/a-page.ts offers options()?.establishments and never names establishment"
+sed -i "s/\['stock'\], () => this.facade.loadStock(id), d); } list/['stock', 'establishment'], () => this.facade.loadStock(id), d); } list/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and one hearing them passes" $? 0 "$out" "live-reload: OK"
+# Places and establishments are read by a facade call of their own: the screen that reads them is the one that hears.
+printf "@Component({}) export class APage { init() { this.live.reloadOn(['stock'], () => this.facade.loadLocations(id), d); } form = f(this.facade.locations()); }\n" > "$d/web/src/app/x/a-page.ts"
+printf "@Component({}) export class APart { init() { this.live.reloadOn(['stock'], () => this.facade.loadStock(id), d); } form = f(this.facade.locations()); }\n" > "$d/web/src/app/x/a-part.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a screen offering the places it reads and never hears change is named" $? 1 "$out" "x/a-page.ts offers facade.locations() and never names stock_location"
+if [[ "$out" == *a-part.ts* ]]; then said=1; else said=0; fi
+check "  while a part of it, offering what the screen read, is not" "$said" 0 "$out" ""
+rm "$d/web/src/app/x/a-part.ts"
+printf "export const A_KINDS = ['stock', 'customer'] as const;\n@Component({}) export class APage { init() { this.live.reloadOn(withSessionKinds(A_KINDS), () => this.establishmentsFacade.loadEstablishments(id), d); } some = this.establishmentsFacade.establishments(); }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "a screen offering the establishments it reads and never hears change is named" $? 1 "$out" "x/a-page.ts offers establishmentsFacade.establishments() and never names establishment"
+sed -i "s/'customer'\]/'establishment']/" "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(run "$d"); check "  and one naming them in a list of its own passes" $? 0 "$out" "live-reload: OK"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
 out=$(run "$d"); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A
