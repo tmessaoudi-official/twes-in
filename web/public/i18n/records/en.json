@@ -18,6 +18,8 @@
       "action": "Merge…",
       "title": "Merge {{what}}",
       "keep": "The record kept",
+      "refused": "This merge is refused:",
+      "main_contacts_lift": "Leave one primary contact among these records, or change “Merging customers that each have a primary contact” in the company’s settings, then merge.",
       "goes": "“{{name}}” goes; what names it moves to the record kept: {{moves}}.",
       "goes_empty": "“{{name}}” goes; nothing names it.",
       "settings": "Defaults move too, except those the record kept already sets.",

@@ -52,6 +52,26 @@ export interface RecordMergeDialogData {
     </h2>
     <mat-dialog-content>
       <div class="flex flex-col gap-4">
+        <!-- First, since nothing else here will happen until it is lifted; heard again when another pick changes it. -->
+        <div aria-live="polite">
+          @if (refusals(); as lines) {
+            <div
+              class="flex flex-col gap-1 rounded-card border border-error p-3"
+              data-testid="record-merge-refused"
+            >
+              <p class="m-0 font-medium">{{ 'records.merge.refused' | translate }}</p>
+              <ul class="m-0 flex list-none flex-col gap-1 p-0">
+                @for (line of lines; track line.id) {
+                  <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
+                  <li>{{ line.text }}</li>
+                }
+              </ul>
+              @if (mainContacts()) {
+                <p class="m-0">{{ 'records.merge.main_contacts_lift' | translate }}</p>
+              }
+            </div>
+          }
+        </div>
         <mat-radio-group
           [value]="keptId()"
           (change)="keptId.set($event.value)"
@@ -69,21 +89,23 @@ export interface RecordMergeDialogData {
             </mat-radio-button>
           }
         </mat-radio-group>
-        <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="record-merge-preview">
-          @for (line of preview(); track line.id) {
-            <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
-            <li>{{ line.text }}</li>
+        @if (refusals() === null) {
+          <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="record-merge-preview">
+            @for (line of preview(); track line.id) {
+              <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
+              <li>{{ line.text }}</li>
+            }
+          </ul>
+          @if (data.settings) {
+            <p class="m-0">{{ 'records.merge.settings' | translate }}</p>
           }
-        </ul>
-        @if (data.settings) {
-          <p class="m-0">{{ 'records.merge.settings' | translate }}</p>
+          <p class="m-0 text-sm text-on-surface-variant">
+            {{
+              (data.aliased ? 'records.merge.undo_hint_alias' : 'records.merge.undo_hint')
+                | translate: { duration: durations.recordsUndoableSeconds() | duration }
+            }}
+          </p>
         }
-        <p class="m-0 text-sm text-on-surface-variant">
-          {{
-            (data.aliased ? 'records.merge.undo_hint_alias' : 'records.merge.undo_hint')
-              | translate: { duration: durations.recordsUndoableSeconds() | duration }
-          }}
-        </p>
       </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -91,7 +113,7 @@ export interface RecordMergeDialogData {
         {{ 'records.merge.cancel' | translate }}
       </button>
       <!-- A merge the preview already says is refused is not offered: it would only be refused once proved. -->
-      @if (!refused()) {
+      @if (refusals() === null) {
         <button
           mat-flat-button
           type="button"
@@ -123,30 +145,41 @@ export class RecordMergeDialog {
     return kept === undefined ? null : { id: kept.id, label: kept.label };
   });
 
-  /** Whether what the records carry refuses this merge, with the record kept as picked. */
-  protected readonly refused = computed(() =>
+  /** Why each record refuses this merge, in words, with the record kept as picked; null when none does. */
+  protected readonly refusals = computed(() => {
+    const lines = this.data.candidates.flatMap((candidate) => {
+      const said = this.refusing(candidate).map((carry) => this.carried(candidate.label, carry));
+      return said.length === 0 ? [] : [{ id: candidate.id, text: said.join(' ') }];
+    });
+    return lines.length === 0 ? null : lines;
+  });
+
+  /** Whether the refusal is the main contacts', which neither its line nor another pick says how to lift. */
+  protected readonly mainContacts = computed(() =>
     this.data.candidates.some((candidate) =>
-      (candidate.carries ?? []).some(
-        (carry) =>
-          REFUSED_WHICHEVER_KEPT.has(carry.kind) ||
-          (candidate.id !== this.keptId() && REFUSED_WHEN_MERGED_AWAY.has(carry.kind)),
-      ),
+      this.refusing(candidate).some((carry) => carry.kind === 'main_contacts'),
     ),
   );
 
-  /**
-   * What happens to each record but the one kept, in words, with what its module carries beyond the rows; of the one
-   * kept, only what refuses the merge whichever is kept.
-   */
+  private refusing(candidate: MergeCandidate): readonly MergeCarry[] {
+    return (candidate.carries ?? []).filter(
+      (carry) =>
+        REFUSED_WHICHEVER_KEPT.has(carry.kind) ||
+        (candidate.id !== this.keptId() && REFUSED_WHEN_MERGED_AWAY.has(carry.kind)),
+    );
+  }
+
+  /** What happens to each record but the one kept, in words, with what its module carries beyond the rows. */
   protected readonly preview = computed(() =>
-    this.data.candidates.flatMap((candidate) => {
-      const kept = candidate.id === this.keptId();
-      const carried = (candidate.carries ?? [])
-        .filter((carry) => !kept || REFUSED_WHICHEVER_KEPT.has(carry.kind))
-        .map((carry) => this.carried(candidate.label, carry));
-      const said = kept ? carried : [this.said(candidate), ...carried];
-      return said.length === 0 ? [] : [{ id: candidate.id, text: said.join(' ') }];
-    }),
+    this.data.candidates
+      .filter((candidate) => candidate.id !== this.keptId())
+      .map((candidate) => ({
+        id: candidate.id,
+        text: [
+          this.said(candidate),
+          ...(candidate.carries ?? []).map((carry) => this.carried(candidate.label, carry)),
+        ].join(' '),
+      })),
   );
 
   /**

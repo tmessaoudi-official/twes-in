@@ -242,7 +242,7 @@ describe('RecordMergeDialog, products carrying their stock', () => {
         label: 'VIS-6',
         moves: [],
         stays: [],
-        carries: [{ kind: 'cost_pending', params: {} }],
+        carries: [{ kind: 'stock', params: { quantity: '1.000', places: 1 } }],
       },
       {
         id: 'p2',
@@ -264,10 +264,7 @@ describe('RecordMergeDialog, products carrying their stock', () => {
         label: 'VIS-6E',
         moves: [],
         stays: [],
-        carries: [
-          { kind: 'stock_unseen', params: { quantity: '4.000', places: 1 } },
-          { kind: 'lots_renamed', params: {} },
-        ],
+        carries: [{ kind: 'lots_renamed', params: {} }],
       },
     ],
     settings: false,
@@ -285,10 +282,6 @@ describe('RecordMergeDialog, products carrying their stock', () => {
           stock_units:
             'Le stock de « {{name}} » passe : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}.',
           stock_held: 'Le stock de « {{name}} » passe.',
-          stock_unseen:
-            '« {{name}} » détient {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}} : seule une personne qui voit les coûts peut la fusionner.',
-          stock_unseen_held: '« {{name}} » détient du stock.',
-          cost_pending: 'Une réception de « {{name}} » attend son coût.',
           other: 'La fusion fera aussi passer d’autres éléments de « {{name}} ».',
         },
       },
@@ -331,11 +324,10 @@ describe('RecordMergeDialog, products carrying their stock', () => {
 
   it('says before the merge runs the stock each product merged away carries, its worth only where the API gave it', () => {
     expect(preview()).toEqual([
-      'Une réception de « VIS-6 » attend son coût.',
       '« VIS-6B » reste. Le stock de « VIS-6B » passe : 5 sur 1 emplacement, d’une valeur de ~10.0000.',
       '« VIS-6C » reste. Le stock de « VIS-6C » passe : 2,5 sur 2 emplacements.',
       '« VIS-6D » reste. Le stock de « VIS-6D » passe.',
-      '« VIS-6E » reste. « VIS-6E » détient 4 sur 1 emplacement : seule une personne qui voit les coûts peut la fusionner. La fusion fera aussi passer d’autres éléments de « VIS-6E ».',
+      '« VIS-6E » reste. La fusion fera aussi passer d’autres éléments de « VIS-6E ».',
     ]);
   });
 
@@ -343,7 +335,9 @@ describe('RecordMergeDialog, products carrying their stock', () => {
     root.querySelector<HTMLInputElement>('[data-testid="record-merge-keep-p2"] input')?.click();
     detect();
 
-    expect(preview()[0]).toBe('« VIS-6 » reste. Une réception de « VIS-6 » attend son coût.');
+    expect(preview()[0]).toBe(
+      '« VIS-6 » reste. Le stock de « VIS-6 » passe : 1 sur 1 emplacement.',
+    );
     expect(preview().join(' ')).not.toContain('VIS-6B');
   });
 });
@@ -356,7 +350,10 @@ describe('RecordMergeDialog over a refusal it already knows', () => {
     carries,
   });
 
-  function open(candidates: readonly MergeCandidate[]): {
+  function open(
+    candidates: readonly MergeCandidate[],
+    settings = false,
+  ): {
     root: HTMLElement;
     keep: (id: string) => void;
   } {
@@ -372,7 +369,7 @@ describe('RecordMergeDialog over a refusal it already knows', () => {
           useValue: {
             subject: 'customer',
             candidates,
-            settings: false,
+            settings,
           } satisfies RecordMergeDialogData,
         },
         {
@@ -389,9 +386,15 @@ describe('RecordMergeDialog over a refusal it already knows', () => {
         merge: {
           ...FR.records.merge,
           carries: {
+            stock_held: 'Le stock de « {{name}} » passe.',
+            stock_unseen:
+              '« {{name}} » détient {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}.',
             stock_unseen_held: '« {{name}} » détient du stock.',
+            cost_pending: 'Une réception de « {{name}} » attend son coût.',
             main_contacts: '« {{name}} » a un contact principal.',
           },
+          refused: 'Rien ne peut être fusionné ainsi :',
+          main_contacts_lift: 'Laissez un seul contact principal.',
         },
       },
     });
@@ -428,6 +431,61 @@ describe('RecordMergeDialog over a refusal it already knows', () => {
     keep('c2');
     expect(confirm(root)).toBeNull();
     expect(root.textContent).toContain('« C2 » a un contact principal.');
+  });
+
+  it('leads with the refusal and how to lift it, and says nothing a merge that will not run would do', () => {
+    const contact = { kind: 'main_contacts', params: {} };
+    const { root } = open(
+      [candidate('c1', [contact]), candidate('c2', [{ kind: 'stock', params: {} }, contact])],
+      true,
+    );
+
+    const refused = root.querySelector('[data-testid="record-merge-refused"]');
+    expect([...refused!.querySelectorAll('p, li')].map((one) => one.textContent?.trim())).toEqual([
+      'Rien ne peut être fusionné ainsi :',
+      '« C1 » a un contact principal.',
+      '« C2 » a un contact principal.',
+      'Laissez un seul contact principal.',
+    ]);
+    const kept = root.querySelector('[data-testid="record-merge-kept"]')!;
+    expect(refused!.compareDocumentPosition(kept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(root.querySelector('[data-testid="record-merge-preview"]')).toBeNull();
+    expect(root.textContent).not.toContain('disparaît');
+    expect(root.textContent).not.toContain('Les réglages par défaut passent aussi.');
+    expect(root.textContent).not.toContain('peut être annulée');
+  });
+
+  it('says of the record kept too what refuses the merge whichever is kept, and nothing of what they carry', () => {
+    const { root } = open([
+      candidate('p1', [{ kind: 'cost_pending', params: {} }]),
+      candidate('p2', [{ kind: 'stock', params: {} }]),
+      candidate('p3', [{ kind: 'stock_unseen', params: { quantity: '4.000', places: 1 } }]),
+    ]);
+
+    expect(
+      [...root.querySelectorAll('[data-testid="record-merge-refused"] li')].map((line) =>
+        line.textContent?.trim(),
+      ),
+    ).toEqual(['Une réception de « P1 » attend son coût.', '« P3 » détient 4 sur 1 emplacement.']);
+    expect(root.textContent).not.toContain('Le stock de');
+  });
+
+  it('says only the refusal another pick lifts, and the whole preview once it is lifted', () => {
+    const { root, keep } = open([
+      candidate('c1', []),
+      candidate('c2', [{ kind: 'stock_unseen', params: {} }]),
+    ]);
+
+    expect(root.querySelector('[data-testid="record-merge-refused"]')?.textContent).toContain(
+      '« C2 » détient du stock.',
+    );
+    expect(root.textContent).not.toContain('Laissez un seul contact principal.');
+    keep('c2');
+    expect(root.querySelector('[data-testid="record-merge-refused"]')).toBeNull();
+    expect(root.querySelector('[data-testid="record-merge-preview"]')?.textContent).toContain(
+      'rien ne nomme cette fiche.',
+    );
+    expect(root.textContent).toContain('peut être annulée');
   });
 
   it('offers the merge again once the record whose stock only a cost reader may carry is the one kept', () => {
