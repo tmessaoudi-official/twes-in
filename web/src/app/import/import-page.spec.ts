@@ -1741,6 +1741,24 @@ describe('ImportPage', () => {
       expect(facade.follow).toHaveBeenCalledWith('c1', 'customers', 'j9');
     });
 
+    it('follows the same job again on « Réessayer », whose reading of the guide forgets it', async () => {
+      facade.load.mockImplementationOnce(async () => jobId.set(null));
+      jobId.set('j9');
+      fixture.componentRef.setInput('job', 'j9');
+      error.set('network');
+      readFailed.set(true);
+      await settle();
+      expect(facade.follow).not.toHaveBeenCalled();
+
+      q('import-retry')!.click();
+      await settle();
+
+      expect(facade.follow).toHaveBeenCalledExactlyOnceWith('c1', 'opening-stock', 'j9');
+      expect(facade.load.mock.invocationCallOrder.at(-1)).toBeLessThan(
+        facade.follow.mock.invocationCallOrder[0]!,
+      );
+    });
+
     it('follows nothing when the address names no job', () => {
       expect(facade.follow).not.toHaveBeenCalled();
     });

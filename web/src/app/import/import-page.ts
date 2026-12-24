@@ -724,7 +724,10 @@ export class ImportPage {
   protected readAgain(): void {
     const companyId = this.company()?.id;
     if (companyId === undefined) return;
+    // Reading the guide forgets the job sent or followed, whose outcome the person still waits for.
+    const job = this.facade.jobId();
     void this.facade.load(companyId, this.subject());
     void this.facade.loadRecent(companyId);
+    if (job !== null) void this.facade.follow(companyId, this.subject(), job);
   }
 }
