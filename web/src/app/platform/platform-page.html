@@ -131,6 +131,19 @@
             <mat-card-content>
               <div class="flex flex-col gap-3 pt-2">
                 <p class="max-w-prose text-sm">{{ 'platform.grants.intro' | translate }}</p>
+                @if (grantsUnread()) {
+                  <app-read-failed
+                    testId="platform-grants-error"
+                    [failure]="grantsFailure()"
+                    retryTestId="platform-grants-retry"
+                    (retry)="readGrantsAgain()"
+                  >
+                    {{
+                      'feedback.panel_failed'
+                        | translate: { panel: ('platform.grants.title' | translate) }
+                    }}
+                  </app-read-failed>
+                }
                 @for (grant of grants(); track grant.id) {
                   <div
                     class="flex flex-wrap items-center justify-between gap-2"
@@ -161,19 +174,7 @@
                     </button>
                   </div>
                 } @empty {
-                  @if (grantsUnread()) {
-                    <app-read-failed
-                      testId="platform-grants-error"
-                      [failure]="grantsFailure()"
-                      retryTestId="platform-grants-retry"
-                      (retry)="readGrantsAgain()"
-                    >
-                      {{
-                        'feedback.panel_failed'
-                          | translate: { panel: ('platform.grants.title' | translate) }
-                      }}
-                    </app-read-failed>
-                  } @else {
+                  @if (!grantsUnread()) {
                     <p class="text-sm text-on-surface-variant" data-testid="platform-grants-none">
                       {{ 'platform.grants.none' | translate }}
                     </p>

@@ -181,6 +181,18 @@ describe('CompanyFacade', () => {
       expect(auth.refresh).toHaveBeenCalledTimes(1);
     });
 
+    it('still ends a later grant kept over a read that failed', async () => {
+      const later = { ...atlas, id: 'c4', supportAccessUntil: '2026-10-26T13:00:00+01:00' };
+      api.companies.mockResolvedValueOnce([acme, atlas, later]);
+      await facade.load();
+      api.companies.mockRejectedValue(new CompanyRefused('network'));
+
+      await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+      expect(facade.companies()).toEqual([acme, later]);
+      await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+      expect(facade.companies()).toEqual([acme]);
+    });
+
     it('reads nothing once the person has signed out', async () => {
       api.companies.mockResolvedValue([atlas]);
       await facade.load();
@@ -272,6 +284,31 @@ describe('CompanyFacade', () => {
     expect(facade.readFailed()).toBe(false);
   });
 
+  it('keeps the companies last read when a reread fails, so the switcher stays, and says the read failed', async () => {
+    api.companies.mockResolvedValue([acme, globex]);
+    await facade.load();
+    api.companies.mockRejectedValue(new CompanyRefused('network'));
+
+    expect(await facade.load()).toEqual([acme, globex]);
+
+    expect(facade.companies()).toEqual([acme, globex]);
+    expect(facade.canSwitch()).toBe(true);
+    expect(facade.error()).toBe('network');
+    expect(facade.readFailed()).toBe(true);
+  });
+
+  it('offers no company whose support access is over, though the list could not be read again', async () => {
+    const lent = { ...globex, supportAccessUntil: '2020-01-01T10:00:00+01:00' };
+    const open = { ...globex, id: 'c3', supportAccessUntil: '2999-01-01T10:00:00+01:00' };
+    api.companies.mockResolvedValue([acme, lent, open]);
+    await facade.load();
+    api.companies.mockRejectedValue(new CompanyRefused('network'));
+
+    await facade.load();
+
+    expect(facade.companies()).toEqual([acme, open]);
+  });
+
   it('pins the company a sign-in opens, then reads the list again to show it', async () => {
     api.pinAtSignIn.mockResolvedValue(undefined);
     api.companies.mockResolvedValue([{ ...acme, pinned: true }, globex]);
@@ -280,6 +317,20 @@ describe('CompanyFacade', () => {
 
     expect(api.pinAtSignIn).toHaveBeenCalledWith('c1');
     expect(facade.companies()[0]?.pinned).toBe(true);
+  });
+
+  it('shows the company just pinned though the list could not be read again', async () => {
+    api.companies.mockResolvedValue([{ ...acme, pinned: true }, globex]);
+    await facade.load();
+    api.pinAtSignIn.mockResolvedValue(undefined);
+    api.companies.mockRejectedValue(new CompanyRefused('network'));
+
+    expect(await facade.pinAtSignIn('c2')).toBe(true);
+
+    expect(facade.companies().map(({ id, pinned }) => [id, pinned])).toEqual([
+      ['c1', false],
+      ['c2', true],
+    ]);
   });
 
   it('says a refused pin, and leaves the list as it was', async () => {

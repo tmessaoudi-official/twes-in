@@ -2431,6 +2431,27 @@ describe('PlatformPage', () => {
     expect(query('platform-grants-error')).toBeNull();
   });
 
+  it('says the support grants could not be read again above those it still shows', async () => {
+    grantsUnread.set(true);
+    grantsError.set({ unknown: 'quota_spent' });
+    offered.set([
+      {
+        id: 'c9',
+        name: 'Globex',
+        status: 'active',
+        role: 'member',
+        pinned: false,
+        logoVersion: null,
+        supportAccessUntil: '2026-09-17T12:00:00+00:00',
+        supportAccessReason: null,
+      },
+    ]);
+    const { query } = await render('/');
+
+    expect(query('platform-grant-Globex')).not.toBeNull();
+    expect(query('platform-grants-error')?.textContent).toContain('code : quota_spent');
+  });
+
   it('lists the payments waiting for a decision and answers one', async () => {
     const { fixture, query } = await render('/?tab=payments');
 

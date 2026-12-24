@@ -19,6 +19,11 @@ const AFTER_GRANT_ENDS_MS = 5_000;
 /** The longest wait a browser's timer keeps: past it, `setTimeout` fires at once, and the list would be read in a loop. */
 const LONGEST_TIMER_MS = 2_147_483_647;
 
+/** Whether a company was offered for the time of a support grant which has run out. */
+function grantIsOver({ supportAccessUntil }: CompanyOption): boolean {
+  return supportAccessUntil !== null && Date.parse(supportAccessUntil) <= Date.now();
+}
+
 /**
  * What the switcher shows and does. Switching changes the session on the server, so the signed-in state is
  * re-read from the API afterwards rather than patched here: the session is the truth, not this signal.
@@ -42,7 +47,10 @@ export class CompanyFacade {
   readonly companies = this.companiesSignal.asReadonly();
   readonly switching = this.switchingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
-  /** Whether the list itself could not be read, which leaves it empty; `error` also says a pin or a switch refused. */
+  /**
+   * Whether the list itself could not be read, the companies last read being kept; `error` also says a pin or a switch
+   * refused.
+   */
   readonly readFailed = this.readFailedSignal.asReadonly();
 
   /** The company the session is working in, as the auth state last reported it. */
@@ -82,12 +90,16 @@ export class CompanyFacade {
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
       if (sessionLeft(error)) return this.companiesSignal();
-      this.companiesSignal.set([]);
+      // Kept, or a read lost in the background would take the switcher away with nothing said; but for a company whose
+      // support access is over, which the read would have left out.
       // answer-order: `take` lets only the latest question's failure through.
+      this.companiesSignal.update((held) => held.filter((company) => !grantIsOver(company)));
+      this.readAgainWhenAGrantEnds(this.companiesSignal());
+      // answer-order: as above.
       this.readFailedSignal.set(true);
       // answer-order: as above.
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
-      return [];
+      return this.companiesSignal();
     }
   }
 
@@ -110,12 +122,7 @@ export class CompanyFacade {
         this.grantEnds = null;
         if (this.auth.me() === null) return;
         const open = this.current()?.id;
-        const ended = companies.some(
-          (company) =>
-            company.id === open &&
-            company.supportAccessUntil !== null &&
-            Date.parse(company.supportAccessUntil) <= Date.now(),
-        );
+        const ended = companies.some((company) => company.id === open && grantIsOver(company));
         void this.load();
         if (ended) void this.auth.refresh();
       },
@@ -126,7 +133,8 @@ export class CompanyFacade {
   /**
    * Pins the company every sign-in opens (null: the one last worked in), then reads the list that says so.
    *
-   * answer-order: a refusal is the pin's own, set as it is refused; the list is read in order by `load`.
+   * answer-order: a refusal and the pin shown are the pin's own, set as it is answered; the list is read in order by
+   * `load`.
    */
   async pinAtSignIn(companyId: string | null): Promise<boolean> {
     this.errorSignal.set(null);
@@ -138,6 +146,10 @@ export class CompanyFacade {
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return false;
     }
+    // Shown now: the list read next may not come, and the one held would go on naming the company pinned before.
+    this.companiesSignal.update((held) =>
+      held.map((company) => ({ ...company, pinned: company.id === companyId })),
+    );
     await this.load();
     return true;
   }
