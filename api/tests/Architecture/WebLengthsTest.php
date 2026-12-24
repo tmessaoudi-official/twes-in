@@ -11,6 +11,7 @@ namespace App\Tests\Architecture;
 
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Module\PriceLists\Domain\Model\PriceList;
+use App\Module\Products\Domain\Service\LotCode;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -28,6 +29,11 @@ final class WebLengthsTest extends TestCase
     public function testAPaymentsReferenceIsSaidAtTheApisLimit(): void
     {
         self::assertSame(PaymentDetails::REFERENCE_MAX, self::constantIn('invoices/invoice-forms.ts', 'PAYMENT_REFERENCE_MAX'));
+    }
+
+    public function testALotsOrSerialNumbersCodeIsSaidAtTheApisLimit(): void
+    {
+        self::assertSame(LotCode::MAX, self::constantIn('products/products-types.ts', 'LOT_CODE_LENGTH'));
     }
 
     public function testATextsWordingIsSaidAtTheApisLimit(): void

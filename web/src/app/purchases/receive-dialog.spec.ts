@@ -247,6 +247,25 @@ describe('ReceiveDialog', () => {
     expect(q('receive-row-1-refused')).toBeNull();
   });
 
+  it.each([
+    ['column', 'receive-row-1-serials', `SN1\n${'S'.repeat(41)}`],
+    ['fields', 'receive-row-1-serial-1', 'S'.repeat(41)],
+  ] as const)(
+    'says a serial number past its limit under where it is typed, its length beside it: %s',
+    async (entry, field, typed) => {
+      await open({}, entry);
+      type(field, typed);
+      await settle();
+
+      expect(q(`${field}-too-long`)?.textContent).toContain('41 / 40');
+      expect(q(field)?.getAttribute('aria-invalid')).toBe('true');
+      expect(q('receive-row-1-problem')).toBeNull();
+      expect(confirm().disabled).toBe(true);
+      if (entry === 'fields')
+        expect(q('receive-row-1-serial-0')?.getAttribute('aria-invalid')).toBe('false');
+    },
+  );
+
   it('stays open with no line of its own on a refusal already said elsewhere', async () => {
     receive.mockResolvedValue({ code: null, field: null, refusal: null });
     await open();

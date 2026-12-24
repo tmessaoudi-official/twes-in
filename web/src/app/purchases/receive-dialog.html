@@ -75,7 +75,6 @@
               </legend>
               <div class="grid gap-3 sm:grid-cols-2">
                 @for (piece of pieces(row); track piece) {
-                  <!-- length-said: a serial follows the lot code's rule, said with its limit in the row's refusal line -->
                   <mat-form-field subscriptSizing="dynamic">
                     <mat-label>{{
                       'purchases.receive.serial_piece' | translate: { piece: piece + 1 }
@@ -83,11 +82,19 @@
                     <input
                       matInput
                       autocomplete="off"
+                      [appRefused]="lengthSaid(typedText(serialAt(row, piece)), lotMax) !== null"
                       [ngModel]="serialAt(row, piece)"
                       (ngModelChange)="setSerial(i, piece, $event)"
                       (keydown.enter)="nextPiece($event, i, piece)"
                       [attr.data-testid]="'receive-row-' + i + '-serial-' + piece"
                     />
+                    @if (lengthSaid(typedText(serialAt(row, piece)), lotMax); as error) {
+                      <mat-error
+                        [attr.data-testid]="'receive-row-' + i + '-serial-' + piece + '-too-long'"
+                        >{{ error.key | translate: error.params }}
+                        <bdi>{{ error.count }}</bdi></mat-error
+                      >
+                    }
                   </mat-form-field>
                 }
               </div>
@@ -103,17 +110,22 @@
               </p>
             </fieldset>
           } @else if (row.line.productTracking === 'serial') {
-            <!-- length-said: a serial follows the lot code's rule, said with its limit in the row's refusal line -->
             <mat-form-field subscriptSizing="dynamic" class="sm:col-span-2">
               <mat-label>{{ 'purchases.receive.serials' | translate }}</mat-label>
               <textarea
                 matInput
                 rows="3"
                 autocomplete="off"
+                [appRefused]="serialTooLong(row) !== null"
                 [ngModel]="row.serials"
                 (ngModelChange)="update(i, { serials: $event })"
                 [attr.data-testid]="'receive-row-' + i + '-serials'"
               ></textarea>
+              @if (serialTooLong(row); as error) {
+                <mat-error [attr.data-testid]="'receive-row-' + i + '-serials-too-long'"
+                  >{{ error.key | translate: error.params }} <bdi>{{ error.count }}</bdi></mat-error
+                >
+              }
               <mat-hint>{{
                 'purchases.receive.serials_hint'
                   | translate
@@ -198,9 +210,9 @@
             </mat-form-field>
           }
         </div>
-        <!-- A lot too long is said under its own field, with its count. -->
+        <!-- A lot or a serial number too long is said under its own field, with its count. -->
         @if (problems()[i]; as problem) {
-          @if (problem !== 'lot_length') {
+          @if (problem !== 'lot_length' && problem !== 'serial_length') {
             <p
               role="alert"
               class="text-xs text-error"

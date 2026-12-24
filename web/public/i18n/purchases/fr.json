@@ -140,12 +140,10 @@
         "over_tolerance": "Au plus {{expected}} {{unit}} : ce qui reste attendu, plus ce que la tolérance de l’entreprise accepte au-delà de la commande.",
         "place": "Choisissez où ranger les marchandises.",
         "lot": "Ce produit est suivi par lot : écrivez le lot.",
-        "lot_length": "Un lot tient en 40 caractères au plus.",
         "expires": "Une date du calendrier, ou rien si le lot n’en a pas.",
         "serials_over": "Plus de numéros que de pièces attendues ({{expected}}).",
         "serials_over_tolerance": "Plus de numéros que de pièces acceptées, tolérance de l’entreprise comprise ({{expected}}).",
         "serials_repeated": "Un même numéro de série est écrit deux fois.",
-        "serial_length": "Un numéro de série tient en 40 caractères au plus.",
         "unit_cost": "Un coût, quatre décimales au plus."
       }
     }

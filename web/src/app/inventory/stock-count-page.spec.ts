@@ -705,6 +705,35 @@ describe('StockCountPage', () => {
     expect(facade.loadStockContext).toHaveBeenCalledExactlyOnceWith('c1');
   });
 
+  it('says a lot past its limit as it is typed, its length beside it, and sends nothing until it fits', async () => {
+    scans.named.mockResolvedValue(scanOf('p3'));
+    await scanned('5449000000996');
+    await settle();
+    type('stock-count-0-lot', 'L'.repeat(41));
+    await settle();
+
+    expect(q('stock-count-0-lot-error')?.textContent).toContain('form.errors.max_length');
+    expect(q('stock-count-0-lot-error')?.textContent).toContain('41 / 40');
+    expect(q('stock-count-0-lot')?.getAttribute('aria-invalid')).toBe('true');
+
+    q('stock-count-record')!.click();
+    await settle();
+    expect(facade.record).not.toHaveBeenCalled();
+    expect(said().at(-1)).toMatchObject({
+      kind: 'failure',
+      key: 'form.errors.max_length',
+      params: { max: 40 },
+    });
+    expect(document.activeElement).toBe(q('stock-count-0-lot'));
+
+    // The spaces a paste brings around it are not the lot's.
+    type('stock-count-0-lot', ` ${'L'.repeat(40)} `);
+    await settle();
+    expect(q('stock-count-0-lot-error')).toBeNull();
+    q('stock-count-record')!.click();
+    await vi.waitFor(() => expect(facade.record).toHaveBeenCalledTimes(1));
+  });
+
   it('records nothing while one lot sits on two lines of a place, and says so on both', async () => {
     scans.named.mockResolvedValue(scanOf('p3'));
     await scanned('5449000000996');

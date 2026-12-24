@@ -21,6 +21,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { LOT_CODE_LENGTH } from '../products/products-types';
 import { ProductScans } from '../products/scan/product-scans';
 import { Label } from '../shared/a11y/label';
 import { Feedback } from '../shared/feedback/feedback';
@@ -28,8 +29,10 @@ import { RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
+import { lengthSaid } from '../shared/form/length-said';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { refusedError } from '../shared/form/refusal-words';
+import { RefusedField } from '../shared/form/refused-field';
 import { Select } from '../shared/form/select';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
@@ -74,6 +77,7 @@ import { typedText } from '../shared/form/typed-text';
     MatInputModule,
     Select,
     DecimalInput,
+    RefusedField,
     Label,
     PageTabs,
     TranslatePipe,
@@ -319,6 +323,11 @@ export class StockCountPage implements OnInit {
     );
   }
 
+  /** A lot past what a lot may hold, kept whole as pasted and said under its field. */
+  protected lotTooLong(line: CountLine): FieldError | null {
+    return lengthSaid(typedText(line.lotCode), LOT_CODE_LENGTH);
+  }
+
   protected setLot(index: number, lotCode: string): void {
     this.lines.update((lines) =>
       lines.map((line, at) => (at === index ? this.corrected(line, { ...line, lotCode }) : line)),
@@ -371,6 +380,13 @@ export class StockCountPage implements OnInit {
       for (const field of this.lineFields()) field.control.markAsTouched();
       this.host.querySelector<HTMLElement>('input.ng-invalid')?.focus();
       this.feedback.failure('inventory.count.incomplete');
+      return;
+    }
+    const long = lines.findIndex((line) => this.lotTooLong(line) !== null);
+    if (long !== -1) {
+      const said = this.lotTooLong(lines[long])!;
+      this.host.querySelector<HTMLElement>(`[data-testid="stock-count-${long}-lot"]`)?.focus();
+      this.feedback.failure(said.key, said.params);
       return;
     }
     const twice = this.repeated().indexOf(true);

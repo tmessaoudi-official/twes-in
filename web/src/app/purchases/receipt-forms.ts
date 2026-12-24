@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LOT_CODE_LENGTH } from '../products/products-types';
 import { PRICE_PATTERN, QUANTITY_PATTERN } from './purchase-order-forms';
 import type {
   CostBasis,
@@ -11,9 +12,8 @@ import type {
 import { typedText } from '../shared/form/typed-text';
 import { isIsoDay, plainDecimal } from '../shared/i18n/format';
 
-/** A supplier reference as the API keeps it, and a lot code. */
+/** A supplier reference as the API keeps it. */
 export const SUPPLIER_REFERENCE_MAX = 60;
-export const LOT_CODE_MAX = 40;
 
 /**
  * One order line as the receipt dialog holds it: how much came, where it goes, and the lot it came in. A product kept
@@ -94,7 +94,7 @@ export function rowProblem(row: ReceiveRow, seesCost: boolean): RowProblem | nul
   if (row.line.productTracking === 'serial') {
     const serials = serialsOf(row);
     if (new Set(serials).size !== serials.length) return 'serials_repeated';
-    if (serials.some((serial) => serial.length > LOT_CODE_MAX)) return 'serial_length';
+    if (serials.some((serial) => serial.length > LOT_CODE_LENGTH)) return 'serial_length';
     if (BigInt(serials.length) * 1000n > thousandths(row.line.receivable)) {
       return tolerated(row.line) ? 'serials_over_tolerance' : 'serials_over';
     }
@@ -105,7 +105,7 @@ export function rowProblem(row: ReceiveRow, seesCost: boolean): RowProblem | nul
     }
     if (row.line.productTracking === 'lot') {
       if (typedText(row.lotCode) === '') return 'lot';
-      if (typedText(row.lotCode).length > LOT_CODE_MAX) return 'lot_length';
+      if (typedText(row.lotCode).length > LOT_CODE_LENGTH) return 'lot_length';
       if (row.lotExpiresOn !== '' && !isIsoDay(row.lotExpiresOn)) return 'expires';
     }
   }

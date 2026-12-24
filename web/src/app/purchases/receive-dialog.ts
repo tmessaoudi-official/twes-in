@@ -16,6 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { locationLabels } from '../inventory/inventory-forms';
+import { LOT_CODE_LENGTH } from '../products/products-types';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
 import { DecimalInput } from '../shared/form/decimal-input';
@@ -42,7 +43,6 @@ import type {
   Receiving,
 } from './purchases-types';
 import {
-  LOT_CODE_MAX,
   type ReceiveRow,
   receiptInput,
   receiptRefusal,
@@ -130,7 +130,7 @@ export class ReceiveDialog {
   protected readonly referenceTooLong = computed(() =>
     lengthSaid(typedText(this.supplierReference()), SUPPLIER_REFERENCE_MAX),
   );
-  protected readonly lotMax = LOT_CODE_MAX;
+  protected readonly lotMax = LOT_CODE_LENGTH;
   private readonly today = todayIn(this.data.timeZone);
   protected readonly receivedOn = signal(this.today);
   protected readonly supplierReference = signal('');
@@ -192,6 +192,15 @@ export class ReceiveDialog {
   protected update(index: number, patch: Partial<Omit<ReceiveRow, 'line'>>): void {
     this.rows.update((rows) => rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
     if (this.refused()?.row === index) this.refused.set(null);
+  }
+
+  /** The first serial number of the column past what one may hold. */
+  protected serialTooLong(row: ReceiveRow): FieldError | null {
+    return (
+      serialsOf(row)
+        .map((serial) => lengthSaid(serial, LOT_CODE_LENGTH))
+        .find((said) => said !== null) ?? null
+    );
   }
 
   protected serialCount(row: ReceiveRow): number {

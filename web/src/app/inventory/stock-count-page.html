@@ -104,7 +104,6 @@
                     }
                   </div>
                   @if (line.tracking !== 'none') {
-                    <!-- length-said: a lot code's limit is said with its rule once the count is sent, not yet as it is typed -->
                     <mat-form-field>
                       <mat-label>{{
                         'inventory.stock.fields.' + line.tracking | translate
@@ -114,13 +113,22 @@
                         autocomplete="off"
                         required
                         #lineField="ngModel"
+                        #lot="ngModel"
+                        [appRefused]="
+                          lotTooLong(line) !== null ||
+                          (lot.invalid === true && lot.touched === true)
+                        "
                         [attr.data-testid]="'stock-count-' + i + '-lot'"
                         [ngModel]="line.lotCode"
                         (ngModelChange)="setLot(i, $event)"
                       />
-                      <mat-error [attr.data-testid]="'stock-count-' + i + '-lot-error'">{{
-                        'form.errors.required' | translate
-                      }}</mat-error>
+                      <mat-error [attr.data-testid]="'stock-count-' + i + '-lot-error'">
+                        @if (lotTooLong(line); as said) {
+                          {{ said.key | translate: said.params }} <bdi>{{ said.count }}</bdi>
+                        } @else {
+                          {{ 'form.errors.required' | translate }}
+                        }
+                      </mat-error>
                     </mat-form-field>
                   }
                   <mat-form-field class="w-36">
