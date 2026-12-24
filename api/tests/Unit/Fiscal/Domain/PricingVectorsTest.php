@@ -34,16 +34,21 @@ final class PricingVectorsTest extends TestCase
 {
     private const string VECTORS = __DIR__.'/../../../../../docs/spec/pricing-vectors.json';
 
-    /** @var array<string, class-string<\Throwable>> */
+    /**
+     * Each error a case expects: its class and what it says, as one class says several refusals and a document one guard
+     * lets by is often refused by a later one.
+     *
+     * @var array<string, array{class-string<\Throwable>, string}>
+     */
     private const array ERRORS = [
-        'compound_inclusive_unsupported' => UnsupportedTaxCombination::class,
-        'amount_scale_exceeds_currency' => AmountTooPrecise::class,
-        'deduction_unsupported_inclusive' => UnsupportedTaxCombination::class,
-        'deduction_exceeds_document' => InvalidDocument::class,
-        'deduction_without_its_tax_amounts' => InvalidDocument::class,
-        'line_discount_exceeds_line' => InvalidDocument::class,
-        'line_discount_twice' => InvalidDocument::class,
-        'line_discount_negative' => InvalidDocument::class,
+        'compound_inclusive_unsupported' => [UnsupportedTaxCombination::class, 'tax-inclusive prices cannot carry a tax entering the VAT base'],
+        'amount_scale_exceeds_currency' => [AmountTooPrecise::class, 'has more decimals than the currency'],
+        'deduction_unsupported_inclusive' => [UnsupportedTaxCombination::class, 'a deduction of a deposit invoice is net of tax'],
+        'deduction_exceeds_document' => [InvalidDocument::class, 'The deductions of deposit invoices cannot exceed what the document charges'],
+        'deduction_without_its_tax_amounts' => [InvalidDocument::class, 'a deduction states what its deposit charged of each of its taxes'],
+        'line_discount_exceeds_line' => [InvalidDocument::class, 'a discount of 150.001 is more than the line, 150.000'],
+        'line_discount_twice' => [InvalidDocument::class, 'a discount is a rate or an amount, not both'],
+        'line_discount_negative' => [InvalidDocument::class, 'a discount amount is never negative'],
     ];
 
     public function testTheFileHoldsItsCasesAndNoSectionNothingReads(): void
@@ -69,7 +74,9 @@ final class PricingVectorsTest extends TestCase
         $document = \array_key_exists('components', $case) ? self::componentDocument($case, $scale) : self::rateDocument($case, $scale);
 
         if (\array_key_exists('error', $expected)) {
-            $this->expectException(self::ERRORS[self::string($expected, 'error')]);
+            [$class, $says] = self::ERRORS[self::string($expected, 'error')];
+            $this->expectException($class);
+            $this->expectExceptionMessage($says);
             (new DocumentCalculator())->calculate($document);
 
             return;

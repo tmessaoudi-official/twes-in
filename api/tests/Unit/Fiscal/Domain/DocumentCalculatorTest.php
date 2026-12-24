@@ -21,36 +21,44 @@ use App\Fiscal\Domain\Calculation\TaxInput;
 use BcMath\Number;
 use PHPUnit\Framework\TestCase;
 
-/** What the calculator refuses, which no pricing vector can express as a total. */
+/**
+ * What the calculator refuses, which no pricing vector can express as a total. Each refusal is read by its message: the
+ * calculator throws one class for them all, and a document refused by one guard is often refused by a later one too.
+ */
 final class DocumentCalculatorTest extends TestCase
 {
     public function testANegativeQuantityIsRefusedBecauseTheSignBelongsToTheDocument(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('Line 1: a quantity or a unit price is never negative');
         $this->calculate([new LineInput('-1', '10.000', null, [$this->vat('19')])]);
     }
 
     public function testADiscountRateAboveAHundredIsRefused(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('Line 1: a discount rate lies between 0 and 100');
         $this->calculate([new LineInput('1', '10.000', '101', [$this->vat('19')])]);
     }
 
     public function testAFixedChargeIsRefusedOnALine(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('Line 1: TIMBRE is not a percentage tax');
         $this->calculate([new LineInput('1', '10.000', null, [TaxInput::fixed('TIMBRE', '1.000')])]);
     }
 
     public function testAPercentageTaxIsRefusedAtDocumentLevel(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('TVA is a percentage tax, which belongs to lines');
         $this->calculate([new LineInput('1', '10.000')], documentTaxes: [$this->vat('19')]);
     }
 
     public function testOneCodeNamingTwoRatesIsRefused(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('TVA names two different taxes on one document');
         $this->calculate([
             new LineInput('1', '10.000', null, [$this->vat('19')]),
             new LineInput('1', '10.000', null, [$this->vat('7')]),
@@ -60,13 +68,14 @@ final class DocumentCalculatorTest extends TestCase
     public function testADocumentDiscountLargerThanTheDocumentIsRefused(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('A document discount cannot exceed the amount it discounts');
         $this->calculate([new LineInput('1', '10.000', null, [$this->vat('19')])], '10.001');
     }
 
     public function testADeductionTakesNoLineDiscountBecauseTheDepositAlreadyDid(): void
     {
         $this->expectException(InvalidDocument::class);
-        $this->expectExceptionMessageMatches('/deduction/');
+        $this->expectExceptionMessage('Line 2: a deduction takes no discount');
         $this->calculate([
             new LineInput('1', '100.000', null, [$this->vat('19')]),
             new LineInput('1', '30.000', '10', [$this->vat('19')], deduction: true, deductedTaxes: ['TVA' => '5.700']),
@@ -76,7 +85,7 @@ final class DocumentCalculatorTest extends TestCase
     public function testDeductionsBeyondTheDocumentAreRefusedByName(): void
     {
         $this->expectException(InvalidDocument::class);
-        $this->expectExceptionMessageMatches('/deduction/');
+        $this->expectExceptionMessage('The deductions of deposit invoices cannot exceed what the document charges');
         $this->calculate([
             new LineInput('1', '100.000', null, [$this->vat('19')]),
             new LineInput('1', '100.001', null, [$this->vat('19')], deduction: true, deductedTaxes: ['TVA' => '19.000']),
@@ -112,6 +121,7 @@ final class DocumentCalculatorTest extends TestCase
     public function testWhatADepositChargedIsNeverFinerThanTheCurrency(): void
     {
         $this->expectException(InvalidDocument::class);
+        $this->expectExceptionMessage('Line 2: the TVA its deposit charged (5.7001) has more decimals than the currency');
         $this->calculate([
             new LineInput('1', '100.000', null, [$this->vat('19')]),
             new LineInput('1', '30.000', null, [$this->vat('19')], deduction: true, deductedTaxes: ['TVA' => '5.7001']),

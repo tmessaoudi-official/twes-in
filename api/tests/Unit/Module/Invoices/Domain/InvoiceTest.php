@@ -694,7 +694,7 @@ final class InvoiceTest extends TestCase
         self::assertSame([], $event->directLines);
     }
 
-    public function testLinesAddedToADraftNeverLandOnADepositAndGiveBackOnlyItsCustomersDeposits(): void
+    public function testADraftGivesBackOnlyItsCustomersDepositsAndADepositTakesNoLinesAndGivesNoneBack(): void
     {
         $customer = $this->customer($this->company);
         $deposit = Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), [$this->pieceLine()], [], $this->now, deposit: true);
@@ -717,6 +717,16 @@ final class InvoiceTest extends TestCase
 
         $draft->addLines([$givingBack($deposit)], $this->now);
         self::assertSame([null, $deposit], array_map(static fn ($line): ?Invoice => $line->getDeduction()?->deposit, $draft->getLines()));
+
+        // A second deposit giving the first back would take it from the final invoice, which alone gives deposits back.
+        $second = Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), [$this->pieceLine()], [], $this->now, deposit: true);
+        try {
+            $second->revise($second->getEstablishment(), $second->getCustomer(), $second->getHeader(), [$this->pieceLine(), $givingBack($deposit)], [], $this->now);
+            self::fail('a deposit invoice gave another deposit back');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['lines[1].deductsInvoiceId', 'deposit_gives_no_deposit'], [$refused->field, $refused->reason]);
+        }
+        self::assertCount(1, $second->getLines());
     }
 
     public function testWhoReceivedTheGoodsIsNamedOnADraftHandingGoodsOfItsOwnAndKeptAsCopied(): void
