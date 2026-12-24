@@ -25,7 +25,7 @@ final class AudienceTest extends TestCase
     private const array AUDIENCE = [
         'user' => 'a person\'s own account (factors, password, sessions, proofs, their deletion asked or cancelled), said to their own tabs; a sign-in that failed names nobody; its lock, the lift and the operator\'s deactivation are said again by AccountChanges to its companies\' members lists and to the platform; the worker\'s deletion and the operator\'s ending of sessions reach no other screen, the accounts list read again when opened',
         'legal_text' => 'written by the operators, and said besides to every signed-in screen by kind and action alone (`ManageLegalTexts::moved`), the public pages reading their versions again',
-        'company' => 'a company removed by the worker, its sandbox or its retention over: no member is left, the operators\' list read again when opened',
+        'company' => 'a company removed by the worker, its sandbox or its retention over: said by CompanyChanges to those who were its members when its retention ends, a sandbox having none but its visitor; the operators\' list read again when opened',
     ];
 
     public function testEveryAuditEntryWithNoCompanySaysWhoHearsIt(): void

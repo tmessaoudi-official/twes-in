@@ -22,6 +22,7 @@ use App\Settings\Application\SettingContext;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Company\CompanyChanges;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Company\CreateCompany;
 use App\Tenancy\Application\Member\OwnerOnly;
@@ -61,6 +62,7 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
         private ClockInterface $clock,
         private Notifications $notifications,
         private ReadSetting $settings,
+        private CompanyChanges $changes,
     ) {
     }
 
@@ -91,6 +93,7 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
                 $this->supportGrants->save($grant);
             }
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CLOSED_DOWN, $owner->getUser()->getId(), ['retainUntil' => $retainUntil->format('Y-m-d')], $company->getId()));
+            $this->changes->said($company, self::CLOSED_DOWN);
             // Everyone else working there would otherwise find out from a refused save.
             $this->tellTheOthers($company, self::CLOSED_DOWN, $owner, [
                 'reopen_until' => $reopenUntil->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d H:i'),
@@ -117,6 +120,7 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
             $company->reopen($now);
             $this->companies->save($company);
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REOPENED, $owner->getUser()->getId(), [], $company->getId()));
+            $this->changes->said($company, self::REOPENED);
             $this->tellTheOthers($company, self::REOPENED, $owner, []);
         });
     }

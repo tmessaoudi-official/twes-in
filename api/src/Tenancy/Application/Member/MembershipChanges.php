@@ -14,7 +14,7 @@ use App\Shared\Application\LiveChanges;
 use App\Tenancy\Domain\Model\Membership;
 
 /**
- * Says a membership gained, lost or given another role to the person it is of. The audit says it to that company's
+ * Says a membership gained, lost or given another role, or its role another name, to the person it is of. The audit says it to that company's
  * screens; the person may be working in another of their companies, or in none, and hears only that one and their own
  * channel: the switcher went on offering a company they had been taken out of, and never the one they had joined.
  */

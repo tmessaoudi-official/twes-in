@@ -12,6 +12,7 @@ namespace App\Tests\Support;
 use App\Files\Application\Attachments;
 use App\Files\Application\Files;
 use App\Files\Infrastructure\Gd\GdPictures;
+use App\Tenancy\Application\Company\CompanyChanges;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Clock\MockClock;
@@ -31,6 +32,7 @@ final class InMemoryCompanyLogos
             $files,
             new GdPictures(82),
             InMemoryCompanies::holding(...$companies),
+            new CompanyChanges(new InMemoryMemberships(), new RecordingLiveChanges()),
         );
     }
 }

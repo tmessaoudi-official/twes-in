@@ -18,6 +18,7 @@ use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
 use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Company\CompanyChanges;
 use App\Tenancy\Application\Company\CreateCompany;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use Psr\Clock\ClockInterface;
@@ -40,6 +41,7 @@ final readonly class RemoveClosedCompanies implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private CompanyChanges $companyChanges,
     ) {
     }
 
@@ -53,6 +55,8 @@ final readonly class RemoveClosedCompanies implements DeclaresAuditActions
             try {
                 $keys = $this->transactions->run(function () use ($company, $companyId, $today): array {
                     $keys = $this->files->storageKeysOf($companyId);
+                    // Said while its members are still known: their memberships go with it.
+                    $this->companyChanges->said($company, self::REMOVED);
                     $this->companies->removeWhole($company, $today);
                     $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $companyId, self::REMOVED, null));
 

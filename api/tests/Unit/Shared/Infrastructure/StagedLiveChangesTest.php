@@ -186,6 +186,22 @@ final class StagedLiveChangesTest extends TestCase
         self::assertSame([], array_filter(array_column(array_column($this->publisher->pushed, 'data'), 'bulk')));
     }
 
+    /** A company's change said to its screens and to each of its members is one change to the operators. */
+    public function testThePlatformHearsOnceWhatIsSaidToManyPeople(): void
+    {
+        $this->changes->begin();
+        $this->changes->stage(new LiveChange('company', $this->company, 'company.suspended', $this->nadia->getId(), $this->company));
+        for ($i = 0; $i < 3; ++$i) {
+            $this->changes->stage(new LiveChange('company', $this->company, 'company.suspended', null, null, forUserId: Uuid::v7()));
+        }
+        $this->changes->stage(new LiveChange('company', Uuid::v7(), 'company.suspended', null, null, forUserId: Uuid::v7()));
+        $this->changes->commit();
+
+        $channels = array_column($this->publisher->pushed, 'channel');
+        self::assertCount(2, array_keys($channels, 'platform', true), 'one for each company');
+        self::assertCount(5, array_diff($channels, ['platform']), 'the company and each person still hear theirs');
+    }
+
     public function testWhatThePlatformShowsAlsoReachesItsOperatorsByKindAloneAndNothingElseDoes(): void
     {
         // Operators hold no standing access: the platform hears that a grant or a company changed, never who did it,

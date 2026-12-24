@@ -82,8 +82,9 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
             return;
         }
         $names = [];
+        $onThePlatform = [];
         foreach ($level->said() as [$change, $count]) {
-            $this->publish($change, $names, $count);
+            $this->publish($change, $names, $onThePlatform, $count);
         }
     }
 
@@ -110,10 +111,12 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
     }
 
     /**
-     * @param array<string, ?string> $names the actors' names read so far in this commit
-     * @param ?int                   $count how many records a bulk change stands for, null for one record
+     * @param array<string, ?string> $names         the actors' names read so far in this commit
+     * @param array<string, true>    $onThePlatform what this commit said on the platform's channel so far: a change said
+     *                                              to each member of a company, or to each company of a person, is one there
+     * @param ?int                   $count         how many records a bulk change stands for, null for one record
      */
-    private function publish(LiveChange $change, array &$names, ?int $count = null): void
+    private function publish(LiveChange $change, array &$names, array &$onThePlatform, ?int $count = null): void
     {
         $channel = match (true) {
             $change->toEveryone => RealtimeTokens::INSTALLATION,
@@ -133,7 +136,11 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
         ];
         $origin = $this->origin();
         if ((null !== $change->companyId || null !== $change->forUserId) && \in_array($change->kind, $this->platformKinds, true)) {
-            $this->publisher->push(RealtimeTokens::PLATFORM, ['type' => 'changed', ...$said, 'actor' => null, 'origin' => null]);
+            $once = implode('|', [$change->kind, $said['id'], $change->action]);
+            if (null !== $count || !isset($onThePlatform[$once])) {
+                $this->publisher->push(RealtimeTokens::PLATFORM, ['type' => 'changed', ...$said, 'actor' => null, 'origin' => null]);
+            }
+            $onThePlatform[$once] = true;
         }
         $this->publisher->push($channel, [
             'type' => 'changed',

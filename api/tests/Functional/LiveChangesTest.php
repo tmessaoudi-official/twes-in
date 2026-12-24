@@ -39,6 +39,24 @@ final class LiveChangesTest extends ApiTestCase
         $this->publisher->pushed = [];
     }
 
+    /** The switcher of a member working in another of their companies offers this one as closed, then as open again. */
+    public function testEachMemberHearsTheClosingAndTheReopeningWhereverTheyWork(): void
+    {
+        $owner = $this->createUser('owner@twes.local', 'password-1234', $this->company);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+
+        foreach (['close-down', 'reopen'] as $act) {
+            $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/'.$act, []);
+            self::assertResponseIsSuccessful();
+        }
+
+        foreach ([$this->salesId, $owner->getId()->toRfc4122()] as $member) {
+            $said = array_filter($this->publisher->pushed, static fn (array $push): bool => "user:$member" === $push['channel'] && 'company' === ($push['data']['kind'] ?? null));
+            self::assertSame(['company.closed_down', 'company.reopened'], array_column(array_column($said, 'data'), 'action'));
+        }
+    }
+
     public function testACreatedGroupIsSaidToTheCompanyAfterItsRowIsStored(): void
     {
         $stored = null;

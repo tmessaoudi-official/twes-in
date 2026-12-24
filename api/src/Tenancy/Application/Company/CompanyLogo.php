@@ -56,6 +56,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         private Files $files,
         private Pictures $pictures,
         private CompanyRepository $companies,
+        private CompanyChanges $changes,
     ) {
     }
 
@@ -73,6 +74,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
             $this->takeOff($company);
             $attachment = $this->attachments->attach($company, self::SUBJECT, $company->getId(), $originalName, $contents, $actorUserId);
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CHANGED, $actorUserId, [], $company->getId()));
+            $this->changes->said($company, self::CHANGED);
 
             return $attachment;
         });
@@ -163,6 +165,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
             $removed = $this->takeOff($company);
             if (null !== $removed) {
                 $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REMOVED, $actorUserId, [], $company->getId()));
+                $this->changes->said($company, self::REMOVED);
             }
 
             return $removed;
@@ -194,6 +197,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
                 }
             }
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::RESTORED, $actorUserId, [], $company->getId()));
+            $this->changes->said($company, self::RESTORED);
 
             return $restored;
         });

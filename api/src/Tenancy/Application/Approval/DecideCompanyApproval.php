@@ -19,6 +19,7 @@ use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
+use App\Tenancy\Application\Company\CompanyChanges;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Company\CreateCompany;
 use App\Tenancy\Domain\Exception\SuspensionReasonUnchanged;
@@ -55,6 +56,7 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private ReadSetting $settings,
+        private CompanyChanges $changes,
     ) {
     }
 
@@ -150,6 +152,7 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
             ['from' => $from, 'status' => $company->getStatus()],
             $company->getId(),
         ));
+        $this->changes->said($company, $action);
     }
 
     public function auditActions(): array

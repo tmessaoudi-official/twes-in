@@ -18,6 +18,7 @@ use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
+use App\Tenancy\Application\Member\MembershipChanges;
 use App\Tenancy\Application\Member\RoleBounds;
 use App\Tenancy\Application\Permission\KnownPermissions;
 use App\Tenancy\Domain\Model\Company;
@@ -66,6 +67,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
         private ClockInterface $clock,
         private RecordVersions $versions,
         private RoleBounds $bounds,
+        private MembershipChanges $changes,
         private int $namedHolders,
     ) {
     }
@@ -134,6 +136,9 @@ final readonly class ManageRoles implements DeclaresAuditActions
             if ($role->redefine($permissions) || $renamed) {
                 $this->roles->save($role);
                 $this->record($company, $role, self::REVISED, $actorUserId);
+                if ($renamed) {
+                    $this->sayToItsHolders($company, $role);
+                }
             }
 
             return new RoleView(
@@ -306,6 +311,16 @@ final readonly class ManageRoles implements DeclaresAuditActions
         }
 
         return $invited;
+    }
+
+    /** The switcher names each of a person's companies with their role there, whichever company they work in. */
+    private function sayToItsHolders(Company $company, Role $role): void
+    {
+        foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
+            if ($membership->getRole()->getId()->equals($role->getId())) {
+                $this->changes->said($membership, self::REVISED);
+            }
+        }
     }
 
     private function record(Company $company, Role $role, string $action, ?Uuid $actorUserId): void

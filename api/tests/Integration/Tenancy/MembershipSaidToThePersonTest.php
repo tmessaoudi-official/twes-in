@@ -17,6 +17,7 @@ use App\Tenancy\Application\Invitation\AcceptInvitation;
 use App\Tenancy\Application\Invitation\AcceptRequest;
 use App\Tenancy\Application\Member\ChangeMemberRole;
 use App\Tenancy\Application\Member\RemoveMember;
+use App\Tenancy\Application\Role\ManageRoles;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Membership;
@@ -75,6 +76,19 @@ final class MembershipSaidToThePersonTest extends KernelTestCase
         self::getContainer()->get(ChangeMemberRole::class)->handle($this->company->getId(), $this->person->getId(), 'atelier', null);
 
         self::assertSame(['membership.role_changed'], $this->saidToThePerson());
+    }
+
+    /** The switcher names each company with the person's role there. */
+    public function testThePersonWhoseRoleIsRenamedHearsIt(): void
+    {
+        $this->join();
+        $roles = self::getContainer()->get(ManageRoles::class);
+
+        $roles->revise($this->company, $this->counter->getId(), 'comptoir', ['company.read', 'customer.read'], null, static fn (): bool => true);
+        self::assertSame([], $this->saidToThePerson(), 'what a role may do is no part of its name');
+
+        $roles->revise($this->company, $this->counter->getId(), 'caisse', ['company.read', 'customer.read'], null, static fn (): bool => true);
+        self::assertSame(['role.revised'], $this->saidToThePerson());
     }
 
     public function testThePersonJoiningHearsItOnTheirOtherScreens(): void
