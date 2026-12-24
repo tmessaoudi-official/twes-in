@@ -9,8 +9,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Audit\Domain\Model\AuditLog;
+use App\Files\Domain\Model\StoredFile;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Inbox\Domain\Model\InboxItem;
 use App\Licensing\Application\ManageSubscriptions;
 use App\Licensing\Application\TellLapsingSubscriptions;
 use App\Licensing\Domain\ValueObject\BillingPeriod;
@@ -56,6 +59,22 @@ final class TellPassIsolationTest extends ApiTestCase
         $this->em()->flush();
 
         $this->tellsAllButTheFirst(TellRunOutInvitations::EXPIRED, static fn (): int => static::getContainer()->get(TellRunOutInvitations::class)->handle());
+    }
+
+    /** More that cannot be told than one run tells stay at the head of the list, and the run reads on past them. */
+    public function testAFullRunOfInvitationsThatCannotBeToldKeepsNoLaterOneWaiting(): void
+    {
+        [$company] = $this->threeCompanies();
+        $role = $this->em()->getRepository(Role::class)->findOneBy(['company' => $company, 'name' => Role::OWNER]) ?? self::fail('no role');
+        foreach (range(0, 200) as $i) {
+            $this->em()->persist(new Invitation($company, Email::fromString('late'.$i.'@twes.local'), $role, InvitationToken::generate(), self::heldNow()->modify('-20 days')->modify("+$i minutes"), new \DateInterval('P7D'), $this->ownerOf($company)));
+        }
+        $this->em()->flush();
+        $this->em()->clear();
+        $refused = new RefusedFlush(static fn (AuditLog|StoredFile|InboxItem $written): bool => $written instanceof InboxItem && 'late200@twes.local' !== ($written->getPayload()['email'] ?? null));
+
+        self::assertSame(1, $refused->during($this->em(), static fn (): int => static::getContainer()->get(TellRunOutInvitations::class)->handle()));
+        self::assertSame(1, $this->told(TellRunOutInvitations::EXPIRED), 'the latest, behind two hundred refused');
     }
 
     public function testClosedCompaniesSoonRemoved(): void

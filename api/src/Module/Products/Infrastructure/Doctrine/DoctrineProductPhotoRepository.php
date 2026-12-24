@@ -89,7 +89,7 @@ final readonly class DoctrineProductPhotoRepository implements ProductPhotoRepos
         return $photos;
     }
 
-    public function removedBefore(\DateTimeImmutable $before, int $limit): array
+    public function removedBefore(\DateTimeImmutable $before, int $limit, int $past = 0): array
     {
         /** @var list<array{company: string|Uuid, product: string|Uuid, id: Uuid}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
@@ -97,7 +97,7 @@ final readonly class DoctrineProductPhotoRepository implements ProductPhotoRepos
             ->where('p.removedAt IS NOT NULL')->andWhere('p.removedAt < :before')
             ->orderBy('p.removedAt', \SortDirection::Ascending)->addOrderBy('p.id', \SortDirection::Ascending)
             ->setParameter('before', $before, 'datetime_immutable')
-            ->setMaxResults($limit)
+            ->setFirstResult($past)->setMaxResults($limit)
             ->getQuery()->getResult();
 
         return array_map(static fn (array $row): array => [

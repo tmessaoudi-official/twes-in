@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\Pass\OldestFirst;
 use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Invitation;
@@ -36,7 +37,7 @@ final readonly class TellRunOutInvitations implements DeclaresAuditActions
 {
     public const string EXPIRED = 'invitation.expired';
 
-    /** The invitations one run reads, so a backlog is told over a few runs rather than in a long one. */
+    /** The invitations one run tells, those that fail aside, so a backlog is told over a few runs rather than in a long one. */
     private const int BATCH = 200;
 
     public function __construct(
@@ -55,13 +56,21 @@ final readonly class TellRunOutInvitations implements DeclaresAuditActions
     {
         $now = $this->clock->now();
         $told = 0;
-        foreach (array_map(static fn (Invitation $invitation): Uuid => $invitation->getId(), $this->invitations->runOutUntold($now, self::BATCH)) as $id) {
-            try {
-                $told += $this->transactions->run(fn (): bool => $this->tell($id, $now)) ? 1 : 0;
-            } catch (\Throwable $failure) {
-                $this->failures->letGo($failure, 'The invitation {invitation} could not be told to have run out: {reason}', ['invitation' => $id->toRfc4122()]);
-            }
-        }
+        OldestFirst::upTo(
+            self::BATCH,
+            fn (int $limit, int $past): array => array_map(static fn (Invitation $invitation): Uuid => $invitation->getId(), $this->invitations->runOutUntold($now, $limit, $past)),
+            function (Uuid $id) use ($now, &$told): bool {
+                try {
+                    $told += $this->transactions->run(fn (): bool => $this->tell($id, $now)) ? 1 : 0;
+
+                    return true;
+                } catch (\Throwable $failure) {
+                    $this->failures->letGo($failure, 'The invitation {invitation} could not be told to have run out: {reason}', ['invitation' => $id->toRfc4122()]);
+
+                    return false;
+                }
+            },
+        );
 
         return $told;
     }

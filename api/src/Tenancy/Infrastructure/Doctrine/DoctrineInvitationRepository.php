@@ -136,7 +136,7 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
         return $unused;
     }
 
-    public function runOutUntold(\DateTimeImmutable $now, int $limit): array
+    public function runOutUntold(\DateTimeImmutable $now, int $limit, int $past = 0): array
     {
         /** @var list<Invitation> $runOut */
         $runOut = $this->entityManager->createQueryBuilder()
@@ -148,6 +148,7 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
             ->orderBy('i.expiresAt', \SortDirection::Ascending)
             ->addOrderBy('i.id', \SortDirection::Ascending)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->setFirstResult($past)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();

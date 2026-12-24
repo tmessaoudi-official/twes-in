@@ -46,11 +46,11 @@ interface ProductPhotoRepository
     public function save(ProductPhoto $photo): void;
 
     /**
-     * Photos removed before that moment, of every company, oldest first, at most so many.
+     * Photos removed before that moment, of every company, oldest first, at most so many past the first `$past`.
      *
      * @return list<array{company: Uuid, product: Uuid, id: Uuid}>
      */
-    public function removedBefore(\DateTimeImmutable $before, int $limit): array;
+    public function removedBefore(\DateTimeImmutable $before, int $limit, int $past = 0): array;
 
     /** One removed photo, its row held until the transaction ends; null once it is back in the gallery or gone. */
     public function lockedRemoved(Uuid $companyId, Uuid $id): ?ProductPhoto;

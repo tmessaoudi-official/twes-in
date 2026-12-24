@@ -52,9 +52,9 @@ interface InvitationRepository
 
     /**
      * @return list<Invitation> of every company, the invitations nobody used that ran out by $now and whose sender was not
-     *                          yet told, the earliest run out first, at most $limit
+     *                          yet told, the earliest run out first, at most $limit past the first $past
      */
-    public function runOutUntold(\DateTimeImmutable $now, int $limit): array;
+    public function runOutUntold(\DateTimeImmutable $now, int $limit, int $past = 0): array;
 
     public function save(Invitation $invitation): void;
 

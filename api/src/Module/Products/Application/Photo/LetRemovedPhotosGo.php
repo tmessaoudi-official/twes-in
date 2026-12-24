@@ -19,6 +19,7 @@ use App\Files\Application\Files;
 use App\Module\Products\Application\ManageProducts;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
 use App\Module\Products\Domain\ValueObject\PhotoSize;
+use App\Shared\Application\Pass\OldestFirst;
 use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
@@ -35,7 +36,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class LetRemovedPhotosGo implements DeclaresAuditActions
 {
     public const string LET_GO = 'product.photo_let_go';
-    /** Photos read per pass: the next pass, an hour later, takes the rest. */
+    /** Photos let go per pass, those that fail aside: the next pass, an hour later, takes the rest. */
     private const int BATCH = 200;
 
     public function __construct(
@@ -59,20 +60,28 @@ final readonly class LetRemovedPhotosGo implements DeclaresAuditActions
         }
         $before = $this->clock->now()->sub(new \DateInterval($this->keptFor));
         $letGo = 0;
-        foreach ($this->photos->removedBefore($before, self::BATCH) as ['company' => $company, 'product' => $product, 'id' => $id]) {
-            try {
-                $keys = $this->letGo($company, $product, $id, $before);
-            } catch (\Throwable $failure) {
-                $this->failures->letGo($failure, 'The removed photo {photo} of {company} could not go: {reason}', ['photo' => $id->toRfc4122(), 'company' => $company->toRfc4122()]);
+        OldestFirst::upTo(
+            self::BATCH,
+            fn (int $limit, int $past): array => $this->photos->removedBefore($before, $limit, $past),
+            /** @param array{company: Uuid, product: Uuid, id: Uuid} $photo */
+            function (array $photo) use ($before, &$letGo): bool {
+                ['company' => $company, 'product' => $product, 'id' => $id] = $photo;
+                try {
+                    $keys = $this->letGo($company, $product, $id, $before);
+                } catch (\Throwable $failure) {
+                    $this->failures->letGo($failure, 'The removed photo {photo} of {company} could not go: {reason}', ['photo' => $id->toRfc4122(), 'company' => $company->toRfc4122()]);
 
-                continue;
-            }
-            if (null !== $keys) {
-                // The bytes once their records are gone for good: bytes without a record are only unused.
-                $this->bytes->under($keys);
-                ++$letGo;
-            }
-        }
+                    return false;
+                }
+                if (null !== $keys) {
+                    // The bytes once their records are gone for good: bytes without a record are only unused.
+                    $this->bytes->under($keys);
+                    ++$letGo;
+                }
+
+                return true;
+            },
+        );
 
         return $letGo;
     }

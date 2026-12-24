@@ -424,6 +424,8 @@ final class ProductPhotosTest extends ApiTestCase
         $letGo = $this->letGoAfterADay();
         $this->moveClock('+25 hours');
 
+        $waiting = static::getContainer()->get(ProductPhotoRepository::class);
+        self::assertEquals(\array_slice($waiting->removedBefore(self::heldNow(), 3), 1), $waiting->removedBefore(self::heldNow(), 3, past: 1), 'read past the one refused');
         self::assertSame(2, RefusedFlush::ofTheFirst(LetRemovedPhotosGo::LET_GO)->during($this->em(), static fn (): int => $letGo->handle()));
         self::assertCount(6, $storage->asked, 'three files each, tried after their rows had gone');
         self::assertSame(1, $letGo->handle(), 'the one refused goes at the next pass');

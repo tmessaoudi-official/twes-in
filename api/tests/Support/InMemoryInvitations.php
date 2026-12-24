@@ -92,7 +92,7 @@ final class InMemoryInvitations implements InvitationRepository
         ));
     }
 
-    public function runOutUntold(\DateTimeImmutable $now, int $limit): array
+    public function runOutUntold(\DateTimeImmutable $now, int $limit, int $past = 0): array
     {
         $runOut = array_values(array_filter(
             $this->invitations,
@@ -100,7 +100,7 @@ final class InMemoryInvitations implements InvitationRepository
         ));
         usort($runOut, static fn (Invitation $a, Invitation $b): int => $a->getExpiresAt() <=> $b->getExpiresAt());
 
-        return \array_slice($runOut, 0, $limit);
+        return \array_slice($runOut, $past, $limit);
     }
 
     public function save(Invitation $invitation): void
