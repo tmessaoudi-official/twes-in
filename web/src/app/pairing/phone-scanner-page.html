@@ -13,9 +13,14 @@
       {{ 'scan.phone.page.ended' | translate }}
     </p>
   } @else if (refusal(); as reason) {
-    <p class="m-0 text-error" role="alert" data-testid="phone-refused">
+    <app-read-failed
+      testId="phone-refused"
+      retryTestId="phone-claim-again"
+      [retryable]="claimable()"
+      (retry)="claim()"
+    >
       {{ reason | refusal: 'scan.phone.refused' }}
-    </p>
+    </app-read-failed>
   } @else {
     @if (cameraAvailable) {
       <app-camera-view (read)="send($event)" />

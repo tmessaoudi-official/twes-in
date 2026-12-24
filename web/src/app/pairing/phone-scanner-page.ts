@@ -30,8 +30,11 @@ import {
 import { PageMemoryStorage, type SettingsStorage } from '../shared/settings/settings-facade';
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { Feedback } from '../shared/feedback/feedback';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { saidAlready } from '../shared/errors/said-already';
+import { refusalKey } from '../shared/errors/unknown-refusal';
 import { reportedFault } from '../shared/errors/unknown-refusal-api';
 
 /** Where this phone keeps its pairing for a reload of this tab: the tab's own session storage, never shared. */
@@ -68,6 +71,12 @@ export class PairingAddress {
     return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/connection/websocket`;
   }
 }
+
+/** The refusals that name the pairing itself; any other is about the one thing sent. */
+const ENDINGS: readonly PairingRefusal[] = ['unknown', 'claimed', 'expired', 'ended'];
+
+/** What a claim met without the API judging its link; a failure it names by its code alone is none either. */
+const NO_VERDICT: readonly PairingRefusal[] = ['network', 'too_fast'];
 
 /** How many answers the phone keeps on screen, newest first. */
 const ECHOES_KEPT = 10;
@@ -108,6 +117,7 @@ interface Outgoing {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    ReadFailed,
     TranslatePipe,
     RefusalPipe,
     CameraView,
@@ -123,6 +133,8 @@ export class PhoneScannerPage implements OnInit {
   private readonly shrinker = inject(PhotoShrinker);
   private readonly feedback = inject(Feedback);
   protected readonly cameraAvailable = inject(Camera).available();
+  /** The link the page was opened with, off the address already: kept here until it is claimed. */
+  private link: string | null = null;
   private held: Held | null = null;
   private connection: RealtimeConnection | null = null;
 
@@ -130,6 +142,11 @@ export class PhoneScannerPage implements OnInit {
   protected readonly refusal = computed(() => {
     const stage = this.stage();
     return typeof stage === 'object' ? stage.refused : null;
+  });
+  /** A link the API gave no verdict on may still do; one it refused never will. */
+  protected readonly claimable = computed(() => {
+    const reason = this.refusal();
+    return reason !== null && (NO_VERDICT.includes(reason) || typeof reason === 'object');
   });
   protected readonly echoes = signal<readonly PairingEcho[]>([]);
   protected readonly sent = signal<string | null>(null);
@@ -153,16 +170,23 @@ export class PhoneScannerPage implements OnInit {
     });
   }
 
-  async ngOnInit(): Promise<void> {
-    const link = this.address.takeLink();
+  ngOnInit(): void {
+    this.link = this.address.takeLink();
+    void this.claim();
+  }
+
+  /** Takes the link, or the pairing this tab kept; asked again by « Réessayer », since only a claim that held spends it. */
+  protected async claim(): Promise<void> {
+    this.stage.set('loading');
     try {
-      this.held = link === null ? this.stored() : await this.api.claim(link);
+      this.held = this.link === null ? this.stored() : await this.api.claim(this.link);
     } catch (error) {
       if (!(error instanceof PairingRefused)) reportedFault(error);
-      // network-kept: a claim that is no refusal is tried again, as for a lost network; a fault of the page is reported.
+      // network-kept: a claim that is no refusal may be tried again, as after a lost network; a fault of the page is reported.
       this.stage.set({ refused: error instanceof PairingRefused ? error.reason : 'network' });
       return;
     }
+    this.link = null;
     if (this.held === null) {
       this.stage.set({ refused: 'unknown' });
       return;
@@ -270,18 +294,11 @@ export class PhoneScannerPage implements OnInit {
         return false;
       }
       this.drop(entry.id);
-      if (entry.kind !== 'photo') {
-        this.refused(error);
-      } else {
-        this.photo.set('refused');
-        // A photo the API found invalid, or failed on, leaves the pairing as it was.
-        if (
-          error instanceof PairingRefused &&
-          error.reason !== 'invalid' &&
-          typeof error.reason === 'string'
-        ) {
-          this.refused(error);
-        }
+      if (entry.kind === 'photo') this.photo.set('refused');
+      if (error instanceof PairingRefused && endsPairing(error.reason)) {
+        this.stop();
+      } else if (entry.kind !== 'photo') {
+        this.notTaken(error);
       }
       return true;
     }
@@ -333,9 +350,15 @@ export class PhoneScannerPage implements OnInit {
     }
   }
 
-  /** Anything but a lost network means this pairing is over: the computer let it go, or the key is not this one. */
-  private refused(error: unknown): void {
-    if (error instanceof PairingRefused && error.reason !== 'network') this.stop();
+  /** One scan or choice the API found invalid, or failed on, is lost and said; the pairing goes on, on both sides. */
+  private notTaken(error: unknown): void {
+    if (saidAlready(error)) return;
+    if (error instanceof PairingRefused && typeof error.reason === 'object') {
+      const said = refusalKey('scan.phone.refused', error.reason);
+      this.feedback.failure(said.key, said.params);
+    } else {
+      this.feedback.failure('scan.phone.page.not_taken');
+    }
   }
 
   private stop(): void {
@@ -369,4 +392,9 @@ export class PhoneScannerPage implements OnInit {
       // failure-kept: storage refused: a reload of this tab will need a new link.
     }
   }
+}
+
+/** Whether the API says this pairing is over: the computer let it go, or the key is not this one. */
+function endsPairing(reason: PairingRefusal): boolean {
+  return ENDINGS.includes(reason);
 }

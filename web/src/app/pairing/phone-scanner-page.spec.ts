@@ -12,7 +12,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REALTIME_CONNECTOR, type RealtimeConnector } from '../shared/realtime/realtime-connector';
 import { Camera } from '../shared/scan/camera';
-import { PairingApi, PairingRefused } from '../shared/scan/pairing-api';
+import { PairingApi, type PairingRefusal, PairingRefused } from '../shared/scan/pairing-api';
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { PageMemoryStorage } from '../shared/settings/settings-facade';
 import {
@@ -21,7 +21,12 @@ import {
   PairingAddress,
   PhoneScannerPage,
 } from './phone-scanner-page';
-import { noticeToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import {
+  failureToasts,
+  noticeToasts,
+  provideQuietFeedback,
+  successToasts,
+} from '../shared/testing/feedback';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -323,6 +328,67 @@ describe('PhoneScannerPage', () => {
 
     expect(q('phone-refused')?.textContent).toContain('scan.phone.refused.too_fast');
   });
+
+  // The link is off the address by then, so a reload would only say that it does not exist.
+  it.each<[string, PairingRefusal]>([
+    ['no answer', 'network'],
+    ['too many tries', 'too_fast'],
+    ['a server failing', { unknown: '500' }],
+  ])('claims the same link again when asked, once a claim ended on %s', async (_case, reason) => {
+    api.claim.mockRejectedValueOnce(new PairingRefused(reason));
+    await open();
+    expect(q('phone-refused')).not.toBeNull();
+
+    (q('phone-claim-again') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(q('phone-code')).not.toBeNull();
+    });
+
+    expect(api.claim.mock.calls).toEqual([[LINK], [LINK]]);
+    expect(storage.getItem(PAIRING_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it.each<PairingRefusal>(['claimed', 'expired', 'ended', 'unknown', 'invalid'])(
+    'offers no second try of a link that will never do (%s)',
+    async (reason) => {
+      api.claim.mockRejectedValueOnce(new PairingRefused(reason));
+
+      await open();
+
+      expect(q('phone-refused')).not.toBeNull();
+      expect(q('phone-claim-again')).toBeNull();
+    },
+  );
+
+  it.each<[string, PairingRefusal, string]>([
+    ['a code the API does not take', 'invalid', 'scan.phone.page.not_taken'],
+    ['a server failing', { unknown: '500' }, 'feedback.unknown_refusal'],
+  ])('keeps the pairing, and says so, when one scan meets %s', async (_case, reason, said) => {
+    await open();
+    api.scan.mockRejectedValueOnce(new PairingRefused(reason));
+
+    await type('111');
+
+    expect(q('phone-ended')).toBeNull();
+    expect(storage.getItem(PAIRING_STORAGE_KEY)).not.toBeNull();
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(failureToasts()).toEqual([said]);
+    await type('222');
+    expect(q('phone-sent')?.textContent).toContain('222');
+  });
+
+  it.each<PairingRefusal>(['ended', 'unknown', 'expired', 'claimed'])(
+    'stops when the pairing itself refuses a photo (%s)',
+    async (reason) => {
+      await open();
+      api.photo.mockRejectedValueOnce(new PairingRefused(reason));
+
+      await takePhoto(new File(['big'], 'IMG_0001.jpg', { type: 'image/jpeg' }));
+
+      expect(q('phone-ended')).not.toBeNull();
+    },
+  );
 
   it('stops when the pairing refuses a scan', async () => {
     await open();
