@@ -610,7 +610,7 @@ export class StockPage implements OnInit {
     const located = locationScanned(
       scan.code,
       this.facade.locations(),
-      String(form.get('locationId')?.value ?? ''),
+      String(form.get('locationId')?.value ?? this.parts()[0]?.locationId ?? ''),
       this.facade.options()?.sharedLocationCode ?? null,
     );
     if (located?.kind === 'ambiguous') {
@@ -643,6 +643,17 @@ export class StockPage implements OnInit {
     if (same && product.tracking === 'serial' && lotCode !== '') {
       return { kind: 'refused', key: 'scan.serial_present', params: { name: product.name } };
     }
+    // What was typed for each place is of the goods named until now: other goods scanned are shared out, or counted, anew.
+    const partsBefore = this.parts();
+    const lotBefore = String(before['lotCode'] ?? '');
+    const otherGoods =
+      before['productId'] === product.id
+        ? lotBefore !== '' && lotBefore !== lotCode
+        : before['productId'] !== '';
+    if (this.split() && otherGoods) {
+      this.parts.set(partsBefore.map((part) => ({ ...part, quantity: '' })));
+    }
+    const partsLeft = this.parts();
     this.known.set(product.id, product);
     this.product.set(product);
     // Read again: a tracked product's lot has its field once the form is.
@@ -663,7 +674,8 @@ export class StockPage implements OnInit {
     const left = filled.getRawValue();
     return {
       kind: 'done',
-      key: 'inventory.scan.filled',
+      // A count shared over several places has no quantity of its own to fill: each place still says what it holds.
+      key: filled.contains('quantity') ? 'inventory.scan.filled' : 'inventory.scan.filled_to_count',
       params: { name: product.name },
       product: { name: named.name, unitPrice: named.unitPriceGross },
       undo: () => {
@@ -671,6 +683,11 @@ export class StockPage implements OnInit {
         // The product, its lot or the quantity named since is the person's.
         const kept = ['productId', 'lotCode', 'quantity'];
         if (now === undefined || kept.some((field) => now[field] !== left[field])) return false;
+        // Nor is what was typed for a place since, where the scan had emptied them.
+        if (partsLeft !== partsBefore) {
+          if (this.parts() !== partsLeft) return false;
+          this.parts.set(partsBefore);
+        }
         this.product.set(chosenBefore);
         // What was typed beside it since, a note or another place, stays.
         const filledIn = Object.entries(before).filter(([field]) => now[field] === left[field]);
@@ -682,10 +699,11 @@ export class StockPage implements OnInit {
 
   /**
    * A printed location label names where the goods go on a move, and where they are everywhere else, as count mode
-   * reads one (audit 2026-10-06, A-11). Marked as the person's choice, so a product's home proposed after it never
-   * replaces it.
+   * reads one (A-11). Marked as the person's choice, so a product's home proposed after it never
+   * replaces it. A delivery or a count shared over several places takes it as one of them.
    */
   private located(form: DescriptorFormGroup, locationId: string, code: string): ScanOutcome {
+    if (this.split()) return this.locatedAmong(locationId, code);
     const field = this.operation() === 'move' ? 'toLocationId' : 'locationId';
     const control = form.get(field);
     if (control === null) return { kind: 'unclaimed' };
@@ -701,6 +719,27 @@ export class StockPage implements OnInit {
         // Another place chosen since is the person's.
         if (!now || now.value !== locationId) return false;
         now.setValue(before);
+        return true;
+      },
+    };
+  }
+
+  /** A label scanned while the goods are shared over several places: a row for that place, unless it has one. */
+  private locatedAmong(locationId: string, code: string): ScanOutcome {
+    const said = {
+      kind: 'done',
+      key: 'inventory.scan.location_set',
+      params: { name: this.placeNames().get(locationId) ?? code },
+    } as const;
+    if (this.parts().some((part) => part.locationId === locationId)) return said;
+    const added: Part = { locationId, quantity: '' };
+    this.setParts([...this.parts(), added]);
+    return {
+      ...said,
+      undo: () => {
+        // A quantity typed for it, or another place named on its row, is the person's.
+        if (!this.parts().includes(added)) return false;
+        this.setParts(this.parts().filter((part) => part !== added));
         return true;
       },
     };

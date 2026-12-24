@@ -1060,6 +1060,139 @@ describe('StockPage', () => {
       expect(noticeToasts()).toEqual([]);
     });
 
+    describe('while the movement is shared over several places', () => {
+      const place = (row: number) => q(`placement-${row}-quantity`) as HTMLInputElement | null;
+      const places = () =>
+        (fixture.componentInstance as unknown as { parts: () => readonly unknown[] }).parts();
+
+      async function shared(operation: 'count' | 'receive', first: string, second: string) {
+        q(`stock-${operation}`)!.click();
+        await settle();
+        await pick('field-productId', 'ART-1 · Portable');
+        q('stock-split')!.click();
+        await settle();
+        type('placement-0-quantity', first);
+        await settle();
+        type('placement-1-quantity', second);
+        await settle();
+      }
+
+      it('leaves no count of the former product under the one scanned, and says each place is to count', async () => {
+        await shared('count', '5', '3');
+        scans.named.mockResolvedValue({ ...glue, lot: null });
+
+        const outcome = await scanned(glue.code);
+        await settle();
+
+        expect(outcome).toMatchObject({
+          kind: 'done',
+          key: 'inventory.scan.filled_to_count',
+          params: { name: 'Colle' },
+        });
+        expect(values()['productId']).toBe('p3');
+        expect([place(0)!.value, place(1)!.value]).toEqual(['', '']);
+        q('stock-movement-save')!.click();
+        await settle();
+        expect(facade.countSplit).not.toHaveBeenCalled();
+
+        // Taken back, the counts typed for the former product are there again with it.
+        TestBed.inject(ScanBus).undoLast();
+        await settle();
+        expect(values()['productId']).toBe('p1');
+        expect([place(0)!.value, place(1)!.value]).toEqual(['5', '3']);
+      });
+
+      it('keeps what was counted when the scan names the lot of the product being counted, and no other lot’s', async () => {
+        q('stock-count')!.click();
+        await settle();
+        await pick('field-productId', 'ART-3 · Colle');
+        q('stock-split')!.click();
+        await settle();
+        type('placement-0-quantity', '5');
+        await settle();
+        scans.named.mockResolvedValue(glue);
+        await scanned(glue.code);
+        await settle();
+        expect(values()['lotCode']).toBe('L-09');
+        expect(place(0)!.value).toBe('5');
+
+        scans.named.mockResolvedValue({ ...glue, lot: 'L-10' });
+        await scanned(glue.code);
+        await settle();
+        expect(values()['lotCode']).toBe('L-10');
+        expect(place(0)!.value).toBe('');
+      });
+
+      it('leaves a count typed since the scan, and says nothing was taken back', async () => {
+        await shared('count', '5', '3');
+        scans.named.mockResolvedValue({ ...glue, lot: null });
+        await scanned(glue.code);
+        await settle();
+        type('placement-0-quantity', '7');
+        await settle();
+
+        TestBed.inject(ScanBus).undoLast();
+        await settle();
+
+        expect(values()['productId']).toBe('p3');
+        expect(place(0)!.value).toBe('7');
+        expect(noticeToasts()).toEqual([{ key: 'scan.undo_kept', params: { code: glue.code } }]);
+      });
+
+      it('shares nothing of another delivery out on the product scanned', async () => {
+        await shared('receive', '8', '4');
+        scans.named.mockResolvedValue(glue);
+
+        const outcome = await scanned(glue.code);
+        await settle();
+
+        expect(outcome).toMatchObject({ kind: 'done', key: 'inventory.scan.filled' });
+        expect(values()).toMatchObject({ productId: 'p3', quantity: '12' });
+        expect([place(0)!.value, place(1)!.value]).toEqual(['', '']);
+      });
+
+      it('takes a location label as one more place, once, and takes it back', async () => {
+        locationsSignal.set([site, rack, { ...rack, id: 'l3', code: 'R2', name: 'Rayonnage 2' }]);
+        await shared('count', '5', '3');
+
+        const outcome = await scanned('R2');
+        await settle();
+
+        expect(outcome).toMatchObject({
+          kind: 'done',
+          key: 'inventory.scan.location_set',
+          params: { name: expect.stringContaining('R2') },
+        });
+        expect(scans.named).not.toHaveBeenCalled();
+        const typed = [
+          { locationId: 'l2', quantity: '5' },
+          { locationId: 'l1', quantity: '3' },
+        ];
+        expect(places()).toEqual([...typed, { locationId: 'l3', quantity: '' }]);
+
+        // Its row is there already: the label scanned again adds no second one.
+        expect(await scanned('R2')).toMatchObject({ kind: 'done' });
+        expect(places()).toHaveLength(3);
+
+        TestBed.inject(ScanBus).undoLast();
+        expect(places()).toEqual(typed);
+      });
+
+      it('leaves a place counted since its label was scanned', async () => {
+        locationsSignal.set([site, rack, { ...rack, id: 'l3', code: 'R2', name: 'Rayonnage 2' }]);
+        await shared('receive', '5', '3');
+        await scanned('R2');
+        await settle();
+        type('placement-2-quantity', '2');
+        await settle();
+
+        TestBed.inject(ScanBus).undoLast();
+
+        expect(places()).toHaveLength(3);
+        expect(noticeToasts()).toEqual([{ key: 'scan.undo_kept', params: { code: 'R2' } }]);
+      });
+    });
+
     // Audit 2026-10-06, A-12: one serial number is one piece, so the same one scanned again is not one more.
     it('refuses the same serial number scanned twice, and leaves the line as it was', async () => {
       q('stock-receive')!.click();
