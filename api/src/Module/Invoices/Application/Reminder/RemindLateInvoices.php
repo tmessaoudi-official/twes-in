@@ -22,8 +22,10 @@ use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -36,7 +38,8 @@ use Symfony\Component\Uid\Uuid;
  * off, is recorded by the next day's first pass. Where the company charges a late fee at the stage, its draft is
  * written with the stage and the notice says so, or what stopped it; a late fee's own lateness is reminded, never
  * charged. The stage, the fee and the notice are one unit for each invoice: the stage is what stops the next pass, so
- * recorded alone it would lose the fee and the notice for good.
+ * recorded alone it would lose the fee and the notice for good. One that fails is said and left to the next pass, and
+ * the others still have theirs.
  * Nothing reaches the customer here: sending comes with the channels that will read these same stages.
  */
 final readonly class RemindLateInvoices
@@ -59,6 +62,8 @@ final readonly class RemindLateInvoices
         private ClockInterface $clock,
         private DraftLateFee $lateFees,
         private Transactions $transactions,
+        private CompanyRepository $companies,
+        private PassFailures $failures,
         private LiveChanges $liveChanges,
     ) {
     }
@@ -90,6 +95,7 @@ final readonly class RemindLateInvoices
         $reached = $this->reminders->highestStages($company->getId(), $ids);
         $fees = array_flip($this->reminders->lateFeesAmong($company->getId(), $ids));
         $scale = $this->scales->of($company->getCurrency());
+        $companyId = $company->getId();
         $reminded = [];
         $recorded = 0;
         foreach ($late as $row) {
@@ -97,6 +103,11 @@ final readonly class RemindLateInvoices
             $stage = self::stageFor($stages, $daysLate - $daysBack);
             if (0 === $stage || $stage <= ($reached[$row['invoiceId']->toRfc4122()] ?? 0)) {
                 continue;
+            }
+            // Read again on each invoice's turn: what a failing one lets go takes every record read before with it.
+            $company = $this->companies->ofId($companyId);
+            if (null === $company) {
+                break;
             }
             $customer = $row['customerId']->toRfc4122();
             $reminded[$customer] ??= $this->remindsCustomer($company, $row['customerId']);
@@ -117,8 +128,12 @@ final readonly class RemindLateInvoices
                 'company' => $company->getName(),
             ];
             $charged = !isset($fees[$row['invoiceId']->toRfc4122()]);
-            if ($this->transactions->run(fn (): bool => $this->remind($company, $reminder, $charged, $row['amountDue'], $payload))) {
-                ++$recorded;
+            try {
+                if ($this->transactions->run(fn (): bool => $this->remind($company, $reminder, $charged, $row['amountDue'], $payload))) {
+                    ++$recorded;
+                }
+            } catch (\Throwable $failure) {
+                $this->failures->letGo($failure, 'The reminder of invoice {invoice} at {company} did not run; the next pass tries again: {reason}', ['invoice' => $row['invoiceId']->toRfc4122(), 'company' => $companyId->toRfc4122()]);
             }
         }
 

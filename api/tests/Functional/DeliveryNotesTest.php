@@ -29,11 +29,13 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Application\MissingPdfsStored;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\FakePdfRenderer;
+use App\Tests\Support\RefusedFlush;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -397,6 +399,31 @@ final class DeliveryNotesTest extends ApiTestCase
 
         self::assertSame(1, $done->stored);
         self::assertNotNull($stored($first), 'the note keeping its PDF does not spend the batch');
+    }
+
+    /** What one note's storing left unsaved goes with it: the next note's own write neither saves it nor is refused for it. */
+    public function testANoteWhosePdfCannotBeRecordedLeavesTheNextOneItsOwn(): void
+    {
+        $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->client->disableReboot();
+        $renderer = static::getContainer()->get(FakePdfRenderer::class);
+        $renderer->failing = true;
+        $ids = [];
+        foreach ([$this->draftWithALine(), $this->draftWithALine()] as $id) {
+            $this->postJson($this->path($id).'/validate', null);
+            self::assertResponseIsSuccessful();
+            $ids[] = $id;
+        }
+        $renderer->failing = false;
+        $print = static::getContainer()->get(PrintDeliveryNote::class);
+
+        $pass = RefusedFlush::ofTheFirstFile()->during($this->em(), fn (): MissingPdfsStored => $print->storeMissing($this->company->getId(), 5));
+
+        self::assertSame([1, [RefusedFlush::SAID]], [$pass->stored, array_values($pass->failed)]);
+        $stored = fn (): mixed => $this->em()->getConnection()->fetchOne('SELECT count(*) FROM delivery_note WHERE pdf_file_id IS NOT NULL AND id IN (?, ?)', $ids);
+        self::assertSame(1, $stored());
+        self::assertSame([1, []], [($again = $print->storeMissing($this->company->getId(), 5))->stored, $again->failed], 'the one refused waits for the next pass alone');
+        self::assertSame(2, $stored());
     }
 
     public function testAValidatorNumbersANoteWithoutGapsAndItThenOnlyMovesForward(): void

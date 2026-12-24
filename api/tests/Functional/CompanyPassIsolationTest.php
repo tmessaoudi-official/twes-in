@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Audit\Domain\Model\AuditLog;
+use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
@@ -52,7 +53,7 @@ final class CompanyPassIsolationTest extends ApiTestCase
         $first = $this->atWork('Atelier', RemindLateInvoicesEveryHour::class === $task);
         $second = $this->atWork('Boutique', RemindLateInvoicesEveryHour::class === $task);
         Clock::set(new MockClock(self::dayAsDate($first, 'today')->setTime(12, 0)));
-        $refused = new RefusedFlush(static fn (AuditLog $entry): bool => $action === $entry->getAction() && $entry->getCompanyId()?->equals($first->getId()), $closing);
+        $refused = new RefusedFlush(static fn (AuditLog|StoredFile $entry): bool => $entry instanceof AuditLog && $action === $entry->getAction() && $entry->getCompanyId()?->equals($first->getId()), $closing);
         $this->em()->clear();
 
         $refused->during($this->em(), fn () => $this->pass($task)());
@@ -62,6 +63,39 @@ final class CompanyPassIsolationTest extends ApiTestCase
         $this->pass($task)();
 
         self::assertSame([1, 1], [$this->made($made, $first), $this->made($made, $second)], 'and the first one its own at the next pass');
+    }
+
+    /**
+     * One that keeps failing is tried first at every pass, as the oldest due: the ones after it, of the same company, have
+     * theirs all the same.
+     *
+     * @param class-string<RunRecurringInvoicesEveryHour|RunRecurringExpensesEveryHour|RemindLateInvoicesEveryHour> $task
+     */
+    #[DataProvider('passes')]
+    public function testAnItemThatFailsLeavesTheOnesAfterItAtItsCompanyTheirPass(string $task, string $action, string $made, bool $closing): void
+    {
+        static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
+        $company = $this->atWork('Atelier', RemindLateInvoicesEveryHour::class === $task);
+        $this->withWork($company, RemindLateInvoicesEveryHour::class === $task);
+        Clock::set(new MockClock(self::dayAsDate($company, 'today')->setTime(12, 0)));
+        $first = null;
+        $refused = new RefusedFlush(static function (AuditLog|StoredFile $entry) use ($action, &$first): bool {
+            if ($entry instanceof AuditLog && $action === $entry->getAction()) {
+                $first ??= $entry->getId();
+            }
+
+            return $entry->getId() === $first;
+        }, $closing);
+        $this->em()->clear();
+
+        $refused->during($this->em(), fn () => $this->pass($task)());
+
+        self::assertNotNull($first, 'one was refused');
+        self::assertSame(1, $this->made($made, $company), 'the one after it has its own');
+
+        $this->pass($task)();
+
+        self::assertSame(2, $this->made($made, $company), 'and the one refused its own at the next pass');
     }
 
     private function pass(string $task): callable
@@ -97,11 +131,19 @@ final class CompanyPassIsolationTest extends ApiTestCase
         $this->createUser($email, 'password-1234', $company);
         $this->login($email, 'password-1234');
         self::assertResponseIsSuccessful();
+
+        return $this->withWork($company, $late);
+    }
+
+    /** Something more for each pass to do today, at the same company. */
+    private function withWork(Company $company, bool $late): Company
+    {
         $path = '/api/companies/'.$company->getId()->toRfc4122();
+        $customerId = $this->em()->getConnection()->fetchOne('SELECT id::text FROM customer WHERE company_id = ?', [$company->getId()->toRfc4122()]);
         $weekly = ['unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($company), 'endsOn' => null];
 
         $this->postJson("$path/invoices", [
-            'customerId' => $customer->getId()->toRfc4122(), 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null,
+            'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null,
             'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => [],
             'lines' => [['description' => 'Prestation', 'quantity' => '1', 'unitId' => $this->unitId($company), 'unitPriceNet' => '100', 'taxComponentIds' => []]],
         ]);

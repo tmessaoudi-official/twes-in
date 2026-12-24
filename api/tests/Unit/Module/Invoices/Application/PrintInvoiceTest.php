@@ -125,6 +125,7 @@ final class PrintInvoiceTest extends TestCase
             ShippedFiscalPresets::presets(),
             new FakeTransactions(),
             new DocumentNames($this->taxes),
+            self::createStub(PassFailures::class),
         );
     }
 

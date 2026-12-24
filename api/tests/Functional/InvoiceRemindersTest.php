@@ -410,7 +410,9 @@ final class InvoiceRemindersTest extends ApiTestCase
         $invoice = $this->issue('100');
         $this->dueDaysAgo($invoice, 8);
 
-        $this->failsToTell(fn () => $this->runAt('09:00'));
+        $this->inboxDown();
+        $this->runAt('09:00');
+        $this->inboxBack();
 
         self::assertSame([[], [], []], [$this->reminders(), $this->drafts(), $this->toldTo($this->userId)]);
 

@@ -10,12 +10,13 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Audit\Domain\Model\AuditLog;
+use App\Files\Domain\Model\StoredFile;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
 
 /**
- * Refuses every flush writing a journal entry the case names, as a check made at the flush refuses a record changed
+ * Refuses every flush writing a journal entry, or a file's record, the case names, as a check made at the flush refuses a record changed
  * since it was read: the work stays in the entity manager, which stays open, unless the case has it closed, as a
  * statement the database refused leaves it.
  */
@@ -23,7 +24,7 @@ final class RefusedFlush
 {
     public const string SAID = 'This flush is refused.';
 
-    /** @param \Closure(AuditLog): bool $refused */
+    /** @param \Closure(AuditLog|StoredFile): bool $refused */
     public function __construct(private readonly \Closure $refused, private readonly bool $closing = false)
     {
     }
@@ -33,8 +34,8 @@ final class RefusedFlush
     {
         $first = null;
 
-        return new self(static function (AuditLog $entry) use ($action, &$first): bool {
-            if ($action === $entry->getAction()) {
+        return new self(static function (AuditLog|StoredFile $entry) use ($action, &$first): bool {
+            if ($entry instanceof AuditLog && $action === $entry->getAction()) {
                 $first ??= $entry->getId();
             }
 
@@ -42,7 +43,29 @@ final class RefusedFlush
         });
     }
 
-    /** Refuses while the work runs, and no longer. */
+    /** Refuses the first file recorded, each time it is written, and no other. */
+    public static function ofTheFirstFile(): self
+    {
+        $first = null;
+
+        return new self(static function (AuditLog|StoredFile $file) use (&$first): bool {
+            if ($file instanceof StoredFile) {
+                $first ??= $file->getId();
+            }
+
+            return $file->getId() === $first;
+        });
+    }
+
+    /**
+     * Refuses while the work runs, and no longer.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
     public function during(EntityManagerInterface $entityManager, callable $work): mixed
     {
         $events = $entityManager->getEventManager();
@@ -57,7 +80,7 @@ final class RefusedFlush
     public function onFlush(OnFlushEventArgs $flush): void
     {
         foreach ($flush->getObjectManager()->getUnitOfWork()->getScheduledEntityInsertions() as $entity) {
-            if ($entity instanceof AuditLog && ($this->refused)($entity)) {
+            if (($entity instanceof AuditLog || $entity instanceof StoredFile) && ($this->refused)($entity)) {
                 if ($this->closing) {
                     $flush->getObjectManager()->close();
                 }

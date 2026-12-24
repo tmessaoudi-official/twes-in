@@ -1158,19 +1158,6 @@ abstract class ApiTestCase extends WebTestCase
         $this->client->getKernel()->boot();
     }
 
-    /** A scheduled run that cannot tell anyone fails, as its task then says; what it left stored is the case's to read. */
-    protected function failsToTell(callable $run): void
-    {
-        $this->inboxDown();
-        try {
-            $run();
-            self::fail('the run told someone');
-        } catch (\RuntimeException $down) {
-            self::assertSame('The inbox cannot be written.', $down->getMessage());
-        }
-        $this->inboxBack();
-    }
-
     /** @return list<RawMessage> the mails sent since the mark, in the order they went */
     protected static function mailsSince(int $mark): array
     {

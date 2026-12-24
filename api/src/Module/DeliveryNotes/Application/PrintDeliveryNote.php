@@ -28,6 +28,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
 use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Shared\Application\MissingPdfsStored;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Pdf\PdfRendererSilent;
 use App\Shared\Application\Pdf\RendererPatience;
 use App\Shared\Application\PdfRenderer;
@@ -56,6 +57,7 @@ final readonly class PrintDeliveryNote
         private Transactions $transactions,
         private DeliverableQuotes $quotes,
         private DeliverableInvoices $invoices,
+        private PassFailures $failures,
     ) {
     }
 
@@ -130,8 +132,12 @@ final readonly class PrintDeliveryNote
             } catch (PdfRendererSilent $failure) {
                 $failed[$number] = $failure->getMessage();
                 $patience->unanswered($this->renderer);
+            } catch (PdfRenderingFailed $failure) {
+                $failed[$number] = $failure->getMessage();
             } catch (\Exception $failure) {
                 $failed[$number] = $failure->getMessage();
+                // It may have failed as it was saved: what it left unsaved would be refused again with the next one's.
+                $this->failures->letGo($failure, 'The PDF of delivery note {number} at {company} could not be recorded: {reason}', ['number' => $number, 'company' => $companyId->toRfc4122()]);
             }
         }
 

@@ -95,7 +95,9 @@ final class RecurringInvoicesTest extends ApiTestCase
     {
         $recurring = $this->recurring($this->issued('100'), $this->monthly($this->day(0)), $this->day(0));
 
-        $this->failsToTell(fn () => $this->passEachDay());
+        $this->inboxDown();
+        $this->passEachDay();
+        $this->inboxBack();
 
         self::assertSame([[], []], [$this->draftsOf($recurring), $this->told()]);
 

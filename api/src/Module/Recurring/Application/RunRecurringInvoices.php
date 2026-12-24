@@ -18,8 +18,10 @@ use App\Module\Recurring\Domain\Repository\RecurringInvoiceRepository;
 use App\Module\Recurring\Domain\ValueObject\StopCause;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -29,7 +31,7 @@ use Symfony\Component\Uid\Uuid;
  * copied from its model, and whoever writes invoices is told it waits for them; nothing is issued. Drafting an
  * occurrence and moving to the next happen in one transaction, on the schedule locked and read again, so a pass run
  * twice, or two at once, drafts each occurrence once. A schedule whose model can no longer be copied is paused and
- * said so, with why. Occurrences missed while the worker was down are drafted on the next pass, a bounded number at a time.
+ * said so, with why; one that fails is said and left to the next pass, and the others still run. Occurrences missed while the worker was down are drafted on the next pass, a bounded number at a time.
  * Drafts are free of a closed period: issuing one dated in it is what `AllocateNumber` refuses.
  */
 final readonly class RunRecurringInvoices implements DeclaresAuditActions
@@ -52,6 +54,8 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
         private Notifications $notifications,
         private AuditTrail $audit,
         private Transactions $transactions,
+        private CompanyRepository $companies,
+        private PassFailures $failures,
         private ClockInterface $clock,
         /** What one pass drafts for one schedule at most, the operator's: the rest waits for the next pass. */
         private int $mostPerPass,
@@ -63,24 +67,28 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
     {
         $today = $this->manage->today($company);
         $made = 0;
-        foreach ($this->recurring->dueOn($company->getId(), $today) as $id) {
-            for ($pass = 0; $pass < $this->mostPerPass; ++$pass) {
-                // Told in the draft's own unit: an occurrence drafted and told to nobody is never told again.
-                $outcome = $this->transactions->run(function () use ($company, $id, $today): ?string {
-                    $outcome = $this->draftNext($company, $id, $today);
-                    if (null !== $outcome) {
-                        $this->tell($company, $outcome['type'], $outcome['payload']);
-                    }
+        $companyId = $company->getId();
+        foreach ($this->recurring->dueOn($companyId, $today) as $id) {
+            try {
+                // Read again on each schedule's turn: what a failing one lets go takes every record read before with it.
+                $company = $this->companies->ofId($companyId);
+                for ($pass = 0; null !== $company && $pass < $this->mostPerPass; ++$pass) {
+                    // Told in the draft's own unit: an occurrence drafted and told to nobody is never told again.
+                    $outcome = $this->transactions->run(function () use ($company, $id, $today): ?string {
+                        $outcome = $this->draftNext($company, $id, $today);
+                        if (null !== $outcome) {
+                            $this->tell($company, $outcome['type'], $outcome['payload']);
+                        }
 
-                    return $outcome['type'] ?? null;
-                });
-                if (null === $outcome) {
-                    break;
+                        return $outcome['type'] ?? null;
+                    });
+                    if (null === $outcome || self::STOPPED === $outcome) {
+                        break;
+                    }
+                    ++$made;
                 }
-                if (self::STOPPED === $outcome) {
-                    break;
-                }
-                ++$made;
+            } catch (\Throwable $failure) {
+                $this->failures->letGo($failure, 'The recurring invoice {schedule} of {company} did not run; the next pass tries again: {reason}', ['schedule' => $id->toRfc4122(), 'company' => $companyId->toRfc4122()]);
             }
         }
 

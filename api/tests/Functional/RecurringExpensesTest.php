@@ -110,7 +110,9 @@ final class RecurringExpensesTest extends ApiTestCase
     {
         $recurring = $this->recurring($this->expense(), ['unit' => 'day', 'every' => 3]);
 
-        $this->failsToTell(fn () => $this->passEachDay());
+        $this->inboxDown();
+        $this->passEachDay();
+        $this->inboxBack();
 
         self::assertSame([[], []], [$this->draftsOf($recurring), $this->told()]);
 

@@ -22,6 +22,7 @@ use App\Module\Invoices\Infrastructure\Scheduler\StoreMissingInvoicePdfsEveryQua
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Application\MissingPdfsStored;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Pdf\GotenbergFacturXPdf;
@@ -30,6 +31,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\FakeFacturXPdf;
 use App\Tests\Support\FakePdfRenderer;
+use App\Tests\Support\RefusedFlush;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Part\DataPart;
@@ -304,6 +306,26 @@ final class FacturXTest extends ApiTestCase
         self::assertSame([1, []], [$done->stored, $done->failed]);
         self::assertNotNull($column('pdf_file_id', $first), 'the invoice keeping its PDF does not spend the batch');
         self::assertNull($column('pdf_file_id', $second), 'the batch is spent');
+    }
+
+    /** What one invoice's storing left unsaved goes with it, as a delivery note's does. */
+    public function testAnInvoiceWhosePdfCannotBeRecordedLeavesTheNextOneItsOwn(): void
+    {
+        $this->signedIn();
+        $this->client->disableReboot();
+        $renderer = static::getContainer()->get(FakePdfRenderer::class);
+        $renderer->failing = true;
+        $ids = [$this->issued(['lines' => [$this->line('Réglage', '1', 'C62', '10', 'TVA20')]]), $this->issued(['lines' => [$this->line('Réglage', '1', 'C62', '10', 'TVA20')]])];
+        $renderer->failing = false;
+        $print = static::getContainer()->get(PrintInvoice::class);
+
+        $pass = RefusedFlush::ofTheFirstFile()->during($this->em(), fn (): MissingPdfsStored => $print->storeMissing($this->company->getId(), 5));
+
+        self::assertSame([1, [RefusedFlush::SAID]], [$pass->stored, array_values($pass->failed)]);
+        $stored = fn (): mixed => $this->em()->getConnection()->fetchOne('SELECT count(*) FROM invoice WHERE pdf_file_id IS NOT NULL AND id IN (?, ?)', $ids);
+        self::assertSame(1, $stored());
+        self::assertSame([1, []], [($again = $print->storeMissing($this->company->getId(), 5))->stored, $again->failed], 'the one refused waits for the next pass alone');
+        self::assertSame(2, $stored());
     }
 
     public function testAnInvoiceIssuedBeforeTheCompanyMovedAnswersTheSellerItWasIssuedBy(): void

@@ -30,6 +30,7 @@ use App\Settings\Application\PresentationSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
+use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakePdfRenderer;
@@ -75,6 +76,7 @@ final class StoreIssuedDeliveryNotePdfTest extends TestCase
             new FakeTransactions(),
             new NoQuotesToDeliver(),
             new NoInvoicesToDeliver(),
+            self::createStub(PassFailures::class),
         );
         $logger = new class extends AbstractLogger {
             /** @var list<array{string, string, array<array-key, mixed>}> */
