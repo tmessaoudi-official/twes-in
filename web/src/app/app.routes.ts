@@ -378,6 +378,7 @@ export const routes: Routes = [
           moduleGuard(INVOICES_MODULE),
           permissionGuard(INVOICES_NAV, '/invoices'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(RECORDS_TEXTS),
         ],
         loadComponent: () => import('./invoices/invoices-page').then((m) => m.InvoicesPage),
       },
@@ -388,6 +389,7 @@ export const routes: Routes = [
         canActivate: [
           moduleGuard(INVOICES_MODULE),
           permissionGuard(INVOICES_COMMANDS, '/invoices/new'),
+          textsOpened(DELIVERIES_TEXTS),
         ],
         loadComponent: () => import('./invoices/invoice-page').then((m) => m.InvoicePage),
       },
@@ -409,6 +411,7 @@ export const routes: Routes = [
           moduleGuard(INVOICES_MODULE),
           permissionGuard(INVOICES_NAV, '/invoices'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(RECORDS_TEXTS),
         ],
         loadComponent: () => import('./invoices/invoice-page').then((m) => m.InvoicePage),
       },
@@ -429,7 +432,11 @@ export const routes: Routes = [
         // Before ':quoteId', which would otherwise take "new" for an identifier.
         path: 'quotes/new',
         title: 'titles.new_quote',
-        canActivate: [moduleGuard(QUOTES_MODULE), permissionGuard(QUOTES_COMMANDS, '/quotes/new')],
+        canActivate: [
+          moduleGuard(QUOTES_MODULE),
+          permissionGuard(QUOTES_COMMANDS, '/quotes/new'),
+          textsOpened(DELIVERIES_TEXTS),
+        ],
         loadComponent: () => import('./quotes/quote-page').then((m) => m.QuotePage),
       },
       {
@@ -439,6 +446,7 @@ export const routes: Routes = [
           moduleGuard(QUOTES_MODULE),
           permissionGuard(QUOTES_NAV, '/quotes'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(RECORDS_TEXTS),
         ],
         loadComponent: () => import('./quotes/quote-page').then((m) => m.QuotePage),
       },
@@ -459,6 +467,7 @@ export const routes: Routes = [
         canActivate: [
           moduleGuard(DELIVERY_NOTES_MODULE),
           permissionGuard(DELIVERY_NOTES_COMMANDS, '/delivery-notes/new'),
+          textsOpened(DELIVERIES_TEXTS),
         ],
         loadComponent: () =>
           import('./delivery-notes/delivery-note-page').then((m) => m.DeliveryNotePage),
@@ -470,6 +479,7 @@ export const routes: Routes = [
           moduleGuard(DELIVERY_NOTES_MODULE),
           permissionGuard(DELIVERY_NOTES_NAV, '/delivery-notes'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(RECORDS_TEXTS),
         ],
         loadComponent: () =>
           import('./delivery-notes/delivery-note-page').then((m) => m.DeliveryNotePage),
@@ -626,6 +636,7 @@ export const routes: Routes = [
           'purchases',
           moduleGuard(PURCHASES_MODULE),
           permissionGuard(PURCHASES_NAV, '/purchases'),
+          textsOpened(RECORDS_TEXTS),
         ),
         loadComponent: () =>
           import('./purchases/purchase-order-page').then((m) => m.PurchaseOrderPage),
@@ -683,6 +694,7 @@ export const routes: Routes = [
           'expense',
           moduleGuard(EXPENSES_MODULE),
           permissionGuard(EXPENSES_NAV, '/expenses'),
+          textsOpened(RECORDS_TEXTS),
         ),
         loadComponent: () => import('./expenses/expense-page').then((m) => m.ExpensePage),
       },

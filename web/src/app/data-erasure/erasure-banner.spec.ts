@@ -6,9 +6,12 @@ import {
   provideTranslateLoader,
   provideTranslateService,
   TranslateLoader,
+  TranslateService,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { Feedback } from '../shared/feedback/feedback';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -44,6 +47,8 @@ describe('ErasureBanner', () => {
     undo: vi.fn<(companyId: string, id: string) => Promise<Erasure>>(),
   };
 
+  const texts = { open: vi.fn<(name: string) => Promise<void>>() };
+
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
 
@@ -57,6 +62,7 @@ describe('ErasureBanner', () => {
   beforeEach(() => {
     api.pending.mockReset();
     api.undo.mockReset();
+    texts.open.mockReset().mockResolvedValue();
     TestBed.configureTestingModule({
       imports: [ErasureBanner],
       providers: [
@@ -68,6 +74,7 @@ describe('ErasureBanner', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: DataErasureApi, useValue: api },
+        { provide: TextsParts, useValue: texts },
         {
           provide: AuthFacade,
           useValue: { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', role: 'owner' } }) },
@@ -127,5 +134,43 @@ describe('ErasureBanner', () => {
 
     expect(q('erasure-banner')).not.toBeNull();
     expect(successToasts()).toEqual([]);
+  });
+
+  it('opens the words of a refusal, which its own page alone would hold, before it says one', async () => {
+    api.pending.mockResolvedValue(ERASURE);
+    fixture = TestBed.createComponent(ErasureBanner);
+    await settle();
+    expect(texts.open).not.toHaveBeenCalled();
+    const said = vi.spyOn(TestBed.inject(Feedback), 'failure');
+    texts.open.mockImplementation(() => {
+      TestBed.inject(TranslateService).setTranslation(
+        'fr',
+        { data_erasure: { tables: { venue_area: 'un étage' } } },
+        true,
+      );
+      return Promise.resolve();
+    });
+    api.undo.mockRejectedValue(new ErasureRefused('erasure_conflict', 'venue_area'));
+
+    q('erasure-undo')!.click();
+    await settle();
+
+    expect(texts.open.mock.calls).toEqual([['data-erasure']]);
+    expect(said.mock.calls).toEqual([
+      ['data_erasure.errors.erasure_conflict', { table: 'un étage' }],
+    ]);
+  });
+
+  it('says the refusal all the same when its words cannot be fetched', async () => {
+    api.pending.mockResolvedValue(ERASURE);
+    fixture = TestBed.createComponent(ErasureBanner);
+    await settle();
+    texts.open.mockRejectedValue(new Error('offline'));
+    api.undo.mockRejectedValue(new ErasureRefused('erasure_final'));
+
+    q('erasure-undo')!.click();
+    await settle();
+
+    expect(failureToasts()).toEqual(['data_erasure.errors.erasure_final']);
   });
 });

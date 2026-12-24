@@ -19,6 +19,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { refusalToast } from './erasure-texts';
 import { PendingErasure } from './pending-erasure';
@@ -64,6 +65,7 @@ export class ErasureBanner {
   private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
   private readonly translate = inject(TranslateService);
+  private readonly texts = inject(TextsParts);
   protected readonly undoing = signal(false);
   private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly company = computed(() => this.auth.me()?.company ?? null);
@@ -123,6 +125,10 @@ export class ErasureBanner {
       this.feedback.success('data_erasure.undone');
     } catch (error) {
       if (saidAlready(error)) return;
+      // The refusals' words are the erasure page's own; this banner stands on every other page.
+      await this.texts.open('data-erasure').catch(() => {
+        // failure-kept: a read of words, not a write: the refusal is said all the same.
+      });
       const toast = refusalToast(error, this.translate);
       this.feedback.failure(toast.key, toast.params);
     } finally {

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# What screen-texts-opened.sh cannot read in the code, one a line; the verbs are explained at its top.
+
+skip shared/errors/unknown-refusal.ts#refusalKey unread. only for a part another feature could not read, which unreadPart below names
+read shared/errors/unknown-refusal.ts#unreadPart unread the part it names is said by refusalKey, under « unread. »
+skip shared/form/phone-numbers.ts#phoneRefusal import.rejections.phone_outside_ranges said under a phone field alone, which opens it as it is drawn
+skip shared/settings/setting-refusal-lines.ts#SettingRefusalLines settings.refused_line drawn once a setting was refused, whose words the settings' own reader opened with the refusal
+skip shared/scan/phone-pairing.ts#PhonePairing scan.phone.* sent to the phone, whose page opens them; what this screen says of it is in the language's own file
+skip products/scan/product-scan-card.ts#ProductScanCard scan.phone.* sent to the phone, whose page opens them
+skip products/articles/article-defaults.ts#ArticleDefaults company.roles.defaults_intro said over a role's defaults alone, on the roles' page, which opens them
+skip shared/records/record-effects.ts#* records.* the kinds the API sends, each said by RecordEffectsSaid, which opens them first
+route /customers/new records « Supprimer » and the merge's banner are of a saved customer, at its own address
+route /products/new records « Supprimer » and the merge's banner are of a saved product, at its own address
+route /vendors/new records « Supprimer » and the merge's banner are of a saved vendor, at its own address
+route /vendors/new purchase-history the tab of what was bought is of a saved vendor, at its own address
+route /invoices/new records « Supprimer » is of a saved draft, at its own address
+route /quotes/new records « Supprimer » is of a saved quote, at its own address
+route /delivery-notes/new records « Supprimer » is of a saved note, at its own address
+route /purchases/new records « Supprimer » is of a saved order, at its own address
+route /expenses/new records « Supprimer » is of a saved draft, at its own address
