@@ -103,6 +103,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             if (!$vendor->active && PartyAtIssueSettings::REFUSED === $this->settings->text(new SettingContext($company), PartyAtIssueSettings::INACTIVE_PARTY)) {
                 throw new InvalidPurchaseOrder('vendorId', \sprintf('The vendor %s is retired.', $vendor->number), 'vendor_deactivated', ['number' => $vendor->number]);
             }
+            $this->refuseMergedProducts($company, $order);
             $allocated = $this->numbers->allocate($company, $order->getEstablishment(), self::DOCUMENT_TYPE);
             if ($this->orders->numberTaken($company->getId(), $allocated->number)) {
                 throw new PurchaseOrderNumberTaken(\sprintf('The number %s is already on another purchase order of this company: give the purchase order series of establishment %s a format with {EST}, so that establishments number apart.', $allocated->number, $order->getEstablishment()->getCode()), $allocated->number, $order->getEstablishment()->getCode(), self::DOCUMENT_TYPE);
@@ -117,6 +118,26 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
 
             return $order;
         });
+    }
+
+    /**
+     * Such a draft names a product merged away as it may name such a vendor: the vendor would be asked for a reference
+     * the shop no longer keeps, without its own code for it, which went to the product kept.
+     *
+     * @throws InvalidPurchaseOrder
+     */
+    private function refuseMergedProducts(Company $company, PurchaseOrder $order): void
+    {
+        $products = [];
+        foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())) as $product) {
+            $products[$product->id->toRfc4122()] = $product;
+        }
+        foreach ($order->getLines() as $index => $line) {
+            $product = $products[$line->getProductId()->toRfc4122()] ?? null;
+            if (null !== $product?->keptReference) {
+                throw new InvalidPurchaseOrder(\sprintf('lines[%d].productId', $index), \sprintf('The product %s was merged into %s: an order sent names the product kept.', $product->reference, $product->keptReference), 'product_merged_choose', ['reference' => $product->reference, 'kept' => $product->keptReference]);
+            }
+        }
     }
 
     /**

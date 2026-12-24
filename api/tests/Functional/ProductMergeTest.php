@@ -1144,6 +1144,35 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM product WHERE merged_into_id IS NOT NULL'));
     }
 
+    /**
+     * The bin keeps a draft as it was deleted, so a merge made meanwhile never moved it: sent as it stands, the vendor
+     * would be asked for a reference the shop no longer keeps, without its own code for the product.
+     */
+    public function testAnOrderNamingAProductMergedAwayIsNotSentUntilItNamesTheProductKept(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $order = $this->anOrder($merged);
+        $this->postJson($this->path('record-removals'), ['subject' => 'purchase_order', 'ids' => [$order]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->merged($kept, [$merged]);
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($merged, $this->productOf('purchase_order_line', 'purchase_order_id', $order));
+
+        $this->postJson($this->path("purchase-orders/$order/send"), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'lines[0].productId', 'reason' => 'product_merged_choose', 'params' => ['reference' => 'VIS-6B', 'kept' => 'VIS-6']]], $this->refusals());
+        self::assertSame(['status' => 'draft', 'number' => null], $this->em()->getConnection()->fetchAssociative('SELECT status, number FROM purchase_order WHERE id = ?', [$order]));
+
+        $this->sendJson('PUT', $this->path("purchase-orders/$order"), ['vendorId' => $this->vendorId, 'version' => $this->versionOf('purchase_order', $order), 'lines' => [['productId' => $kept, 'quantity' => '10']]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path("purchase-orders/$order/send"), null);
+        self::assertResponseIsSuccessful();
+    }
+
     private function aProduct(string $reference, string $unit, ProductKind $kind, ProductTracking $tracking, \DateTimeImmutable $now): void
     {
         $found = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany($unit, $this->company->getId());
