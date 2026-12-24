@@ -87,6 +87,11 @@ use Symfony\Component\Uid\Uuid;
  * |   (both FOR KEY SHARE)                                                     |                                                             |                                                         |
  * | Shared HeldTree::hold (advisory, table and company), first of a move's,    | testTwoRecordsMovedUnderEachOtherAtOnceKeepTheTree          | no two categories or places under each other            |
  * |   a merge's and a restore's locks                                          |                                                             |                                                         |
+ * | Invoices GoodsAlreadyOut::settle (FOR UPDATE, each other invoice of the    | GoodsAlreadyOutRaceTest, two copies issued                  | goods counted out once by two invoices of one sale      |
+ * |   same goods), first of what an issue reads of them                        |                                                             |                                                         |
+ * | Invoices ManageInvoices::duplicate (FOR UPDATE, the delivery notes a copy  | GoodsAlreadyOutRaceTest, two copies made                    | a delivery note billed once                             |
+ * |   bills again)                                                             |                                                             |                                                         |
+ * | Tenancy AcceptInvitation (FOR UPDATE, the company a first owner opens)     | InvitationRaceTest, two first owners                        | a waiting company opened once, by one owner             |
  */
 final class LockSitesRaceTest extends SaleRaceTestCase
 {

@@ -71,7 +71,7 @@ final class InvitationRaceTest extends ApiTestCase
     {
         $outcomes = Race::run(AnswerAnInvitation::class, 2, [
             'company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'acts' => [$first, $second], 'owner' => $this->ownerId,
-            'invitation' => $this->invitationId, 'token' => $this->token->raw, 'email' => $this->email, 'password' => 'a-long-enough-password-'.bin2hex(random_bytes(6)),
+            'invitation' => $this->invitationId, 'tokens' => [$this->token->raw, $this->token->raw], 'email' => $this->email, 'password' => 'a-long-enough-password-'.bin2hex(random_bytes(6)),
         ]);
 
         $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
@@ -81,5 +81,46 @@ final class InvitationRaceTest extends ApiTestCase
         $company = $this->company->getId()->toRfc4122();
         self::assertSame($joined, $connection->fetchFirstColumn('SELECT r.name FROM membership m JOIN role r ON r.id = m.role_id WHERE m.company_id = ? AND r.name <> ?', [$company, Role::OWNER]), 'who joined, and as what');
         self::assertSame('replace' === $first ? 1 : 0, Rows::int($connection->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ? AND accepted_at IS NULL', [$company])), 'the invitations still open');
+    }
+
+    /** @return iterable<string, array{bool}> whether the two hold the same link */
+    public static function ownerLinks(): iterable
+    {
+        yield 'the same link, opened twice' => [true];
+        yield 'two links, sent to two addresses' => [false];
+    }
+
+    /** A company waiting for its first owner, whose row the join holds: it opens once, for one owner. */
+    #[DataProvider('ownerLinks')]
+    public function testAWaitingCompanyJoinedByTwoFirstOwnersAtOnceGetsOne(bool $sameLink): void
+    {
+        $company = Company::pending('Waiting '.bin2hex(random_bytes(6)), 'TN', 'TND', 'fr', 'Africa/Tunis', self::heldNow());
+        $this->em()->persist($company);
+        $role = new Role(Role::OWNER, ['*'], $company, self::heldNow());
+        $this->em()->persist($role);
+        $operator = $this->createUser('op-'.bin2hex(random_bytes(6)).'@twes.local', 'password-1234', operator: true);
+        $tokens = $sent = [];
+        foreach ($sameLink ? [0] : [0, 1] as $ignored) {
+            $token = InvitationToken::generate();
+            $invitation = new Invitation($company, Email::fromString('first-'.bin2hex(random_bytes(6)).'@twes.local'), $role, $token, self::heldNow(), new \DateInterval('P7D'), $operator);
+            $this->em()->persist($invitation);
+            $tokens[] = $token->raw;
+            $sent[] = $invitation->getId()->toRfc4122();
+        }
+        $this->em()->flush();
+
+        $outcomes = Race::run(AnswerAnInvitation::class, 2, [
+            'company' => $company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'acts' => ['accept', 'accept'], 'owner' => $operator->getId()->toRfc4122(),
+            'invitation' => $sent[0], 'tokens' => [$tokens[0], $tokens[1] ?? $tokens[0]], 'email' => '', 'password' => 'a-long-enough-password-'.bin2hex(random_bytes(6)),
+        ]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertStringContainsString('InvitationNotUsable', $outcomes[1]->message, $said);
+        $connection = $this->em()->getConnection();
+        $id = $company->getId()->toRfc4122();
+        self::assertSame([Role::OWNER], $connection->fetchFirstColumn('SELECT r.name FROM membership m JOIN role r ON r.id = m.role_id WHERE m.company_id = ?', [$id]), 'one owner joined');
+        self::assertSame(Company::STATUS_ACTIVE, $connection->fetchOne('SELECT status FROM company WHERE id = ?', [$id]), 'and the company is open');
+        self::assertSame(1, Rows::int($connection->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'invitation.accepted' AND company_id = ?", [$id])), 'joined once');
     }
 }

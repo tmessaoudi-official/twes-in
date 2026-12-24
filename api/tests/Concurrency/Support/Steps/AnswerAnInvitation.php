@@ -23,8 +23,8 @@ use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * One open invitation met by two people at once, each by their own act of `acts`: `accept`, by the person `email` it was
- * sent to, who makes an account; `withdraw` or `replace`, by the company's owner `owner`, who takes it back or invites
+ * One open invitation, or two of one company, met by two people at once, each by their own act of `acts`: `accept`, by
+ * whoever holds the link `tokens[i]`, who makes an account; `withdraw` or `replace`, by the company's owner `owner`, who takes it back or invites
  * the same address again as a plain member.
  */
 final class AnswerAnInvitation implements RaceStep
@@ -34,7 +34,7 @@ final class AnswerAnInvitation implements RaceStep
         $text = static fn (string $key): string => Rows::text($arguments[$key] ?? null);
         [$company, $owner] = [Uuid::fromString($text('company')), Uuid::fromString($text('owner'))];
         $act = static fn (): ?string => match (RacerContext::mine($arguments, 'acts', $index)) {
-            'accept' => $container->get(AcceptInvitation::class)->handle(new AcceptRequest($text('token'), 'Sonia', $text('password')))->roleName,
+            'accept' => $container->get(AcceptInvitation::class)->handle(new AcceptRequest(RacerContext::mine($arguments, 'tokens', $index), 'Sonia', $text('password')))->roleName,
             'withdraw' => self::withdrawn($container, $company, Uuid::fromString($text('invitation')), $owner),
             'replace' => $container->get(InviteToCompany::class)->handle(new InviteRequest($company, $text('email'), Role::MEMBER), $owner)->roleName,
             default => throw new \LogicException('The race names no act on the invitation.'),
