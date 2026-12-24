@@ -50,7 +50,7 @@ describe('activityInterceptor', () => {
       .expectOne('/api/customers')
       .error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
 
-    expect(activity.failed).toHaveBeenCalledWith(0, '/api/customers');
+    expect(activity.failed).toHaveBeenCalledWith(0, '/api/customers', null);
     expect(done).toHaveBeenCalledOnce();
   });
 
@@ -60,7 +60,7 @@ describe('activityInterceptor', () => {
       .subscribe({ error: () => undefined });
     backend().expectOne('/api/customers').flush({}, { status: 422, statusText: 'Unprocessable' });
 
-    expect(activity.failed).toHaveBeenCalledWith(422, '/api/customers');
+    expect(activity.failed).toHaveBeenCalledWith(422, '/api/customers', null);
   });
 
   it('counts a 503 naming its reason as the API answering, never as the server out of reach', async () => {
@@ -87,7 +87,9 @@ describe('activityInterceptor', () => {
     backend()
       .expectOne('/api/customers')
       .flush('Bad gateway', { status: 503, statusText: 'Service Unavailable' });
-    await vi.waitFor(() => expect(activity.failed).toHaveBeenCalledWith(503, '/api/customers'));
+    await vi.waitFor(() =>
+      expect(activity.failed).toHaveBeenCalledWith(503, '/api/customers', null),
+    );
     expect(activity.reached).not.toHaveBeenCalled();
   });
 
@@ -99,8 +101,12 @@ describe('activityInterceptor', () => {
       .subscribe({ error: (error: unknown) => (caught = error) });
     backend()
       .expectOne('/api/companies/c1/customers')
-      .flush({}, { status: 401, statusText: 'Unauthorized' });
-    expect(activity.failed).toHaveBeenCalledWith(401, '/api/companies/c1/customers');
+      .flush({ error: 'authentication_required' }, { status: 401, statusText: 'Unauthorized' });
+    expect(activity.failed).toHaveBeenCalledWith(
+      401,
+      '/api/companies/c1/customers',
+      'authentication_required',
+    );
     expect(saidAlready(caught)).toBe(true);
   });
 
@@ -147,7 +153,7 @@ describe('activityInterceptor', () => {
     backend()
       .expectOne('/api/settings/x')
       .error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
-    expect(activity.failed).toHaveBeenCalledWith(0, '/api/settings/x');
+    expect(activity.failed).toHaveBeenCalledWith(0, '/api/settings/x', null);
   });
 
   it('leaves out a request started while a quiet reload runs', () => {

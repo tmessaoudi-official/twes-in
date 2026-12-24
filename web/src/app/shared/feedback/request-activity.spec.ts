@@ -205,6 +205,22 @@ describe('RequestActivity', () => {
     expect(activity().sessionExpired()).toBe(false);
   });
 
+  // The two-step page, the connected devices and « Mon compte » ask the same address the sign-in does.
+  it('takes an act of the signed-in person refused for want of a session for its end, whatever its address', () => {
+    expect(activity().failed(401, '/api/auth/mfa/verify', 'invalid_code')).toBe(false);
+    expect(activity().failed(401, '/api/auth/step-up', 'step_up_exhausted')).toBe(false);
+    // The session read again says it through `sessionEnded`, by whoever asked whether it still stands.
+    expect(activity().failed(401, '/api/auth/me', 'authentication_required')).toBe(false);
+    expect(activity().sessionExpired()).toBe(false);
+
+    expect(activity().failed(401, '/api/auth/mfa/passkeys', 'authentication_required')).toBe(true);
+    expect(activity().sessionExpired()).toBe(true);
+    activity().acknowledgeExpiry();
+
+    me.set(null);
+    expect(activity().failed(401, '/api/auth/mfa/passkeys', 'authentication_required')).toBe(false);
+  });
+
   // The API said a session of the person ended, and this tab's own was refused when asked: the same way out as an
   // expiry noticed on any request, but not once the person has signed themselves out.
   it('takes a session the API says was ended for an expiry, while someone is signed in', () => {

@@ -34,13 +34,13 @@ export const activityInterceptor: HttpInterceptorFn = (request, next) => {
         if (!(error instanceof HttpErrorResponse)) return;
         if (error.status === 401) activity.heardEnd(sessionEndOf(error));
         if (error.status !== 503) {
-          if (activity.failed(error.status, request.url)) markLapsed(error);
+          if (activity.failed(error.status, request.url, refusedAs(error))) markLapsed(error);
           return;
         }
         // Only a 503 may be the API naming a part that did not do its work, its body read first (a file's is bytes):
         // no answer, a 502 or a 504 is said at once.
         void unreachableAnswer(error).then((unreachable) => {
-          if (unreachable) activity.failed(error.status, request.url);
+          if (unreachable) activity.failed(error.status, request.url, null);
           else activity.reached();
         });
       },
@@ -48,3 +48,9 @@ export const activityInterceptor: HttpInterceptorFn = (request, next) => {
     finalize(done),
   );
 };
+
+/** The code the API's security layer answers a refusal with, null for any other answer. */
+function refusedAs(refusal: HttpErrorResponse): string | null {
+  const body = refusal.error as { error?: unknown } | null;
+  return typeof body?.error === 'string' ? body.error : null;
+}

@@ -24,8 +24,12 @@ export const SLOW_AFTER_MS = 8_000;
 /** How long to wait before each new health check while the API cannot be reached, the last one repeating. */
 export const RETRY_DELAYS_S = [2, 4, 8, 16, 30] as const;
 
-/** A 401 here is a refused sign-in or nobody signed in yet, not a session that ended. */
+/** A 401 here may be a sign-in, a code or a passkey refused: only `NOBODY_SIGNED_IN` is a session that ended. */
 const AUTH_PATHS = /^\/api\/auth\//;
+/** Who is signed in, asked: nobody yet, or the session's end for whoever asked to say (`sessionEnded`). */
+const WHO_IS_SIGNED_IN = '/api/auth/me';
+/** What the API answers any request that asks for a session and has none. */
+const NOBODY_SIGNED_IN = 'authentication_required';
 
 /**
  * What the application is doing with the API, for the activity bar to show (docs/SPEC.md § 8 row 48): whether it
@@ -134,9 +138,10 @@ export class RequestActivity {
 
   /**
    * A request failed with this status: the API out of reach starts the health checks, anything else proves it is
-   * there. Says whether the failure was taken for the session ending, which the sign-in page then says.
+   * there. Says whether the failure was taken for the session ending, which the sign-in page then says. `code` is what
+   * the API said of a refusal, null when it said none.
    */
-  failed(status: number, url: string): boolean {
+  failed(status: number, url: string, code: string | null = null): boolean {
     // The interceptor has read the body: a 503 naming its reason reached here as `reached()`.
     if (UNREACHABLE_STATUSES.has(status)) {
       if (!this.unavailable()) {
@@ -146,7 +151,8 @@ export class RequestActivity {
       return false;
     }
     this.reached();
-    if (status !== 401 || AUTH_PATHS.test(url) || !this.signedIn()) return false;
+    if (status !== 401 || url === WHO_IS_SIGNED_IN || !this.signedIn()) return false;
+    if (AUTH_PATHS.test(url) && code !== NOBODY_SIGNED_IN) return false;
     this.sessionExpiredSignal.set(true);
     return true;
   }
