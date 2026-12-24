@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Texts;
 
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Functional\ApiTestCase;
@@ -36,7 +37,7 @@ final class TextCatalogueTest extends ApiTestCase
             'original' => 'Facture',
             'installation' => 'Facture de vente',
             'company' => 'Facture client',
-            'version' => 1,
+            'version' => $this->titleVersion($shop),
             'originalChanged' => false,
             'counted' => false,
             'formsMissing' => false,
@@ -99,13 +100,14 @@ final class TextCatalogueTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->found(), 'the installation\'s own was written over today\'s original');
         $this->getJson('/api/platform/texts/fr/catalogue?domain=pdf&q=invoice.title');
-        self::assertSame(['domain' => 'pdf', 'key' => 'invoice.title', 'original' => 'Facture', 'installation' => 'Facture de vente', 'company' => null, 'version' => 1, 'originalChanged' => false, 'counted' => false, 'formsMissing' => false], $this->firstItem());
+        self::assertSame(['domain' => 'pdf', 'key' => 'invoice.title', 'original' => 'Facture', 'installation' => 'Facture de vente', 'company' => null, 'version' => $this->titleVersion(null), 'originalChanged' => false, 'counted' => false, 'formsMissing' => false], $this->firstItem());
 
         // « Garder le mien »: the same words written again over today's original.
         $this->login('owner@shop.tn', self::PASSWORD);
-        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts/fr/pdf/invoice.title", ['value' => 'Facture client', 'version' => 1]);
+        $read = $this->titleVersion($shop);
+        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts/fr/pdf/invoice.title", ['value' => 'Facture client', 'version' => $read]);
         self::assertResponseIsSuccessful();
-        self::assertSame(['value' => 'Facture client', 'original' => 'Facture', 'version' => 2], $this->json());
+        self::assertSame(['value' => 'Facture client', 'original' => 'Facture', 'version' => $read + 1], $this->json());
         $this->getJson("/api/companies/{$shop->getId()}/texts/fr/catalogue?changed=1");
         self::assertSame([], $this->found());
     }
@@ -115,6 +117,7 @@ final class TextCatalogueTest extends ApiTestCase
         $shop = $this->worded();
         $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts/fr/pdf/invoice.payment_terms", ['value' => 'À %days% jour|À %days% jours', 'version' => 0]);
         self::assertResponseIsSuccessful();
+        $read = $this->json()['version'] ?? null;
         // Saved before « Textes » checked, or written by hand: from 2 days on the invoice fails to print.
         $this->em()->getConnection()->executeStatement("UPDATE text_override SET value = '[0,1] À %days% jour' WHERE company_id = ? AND text_key = 'invoice.payment_terms'", [$shop->getId()->toRfc4122()]);
 
@@ -133,7 +136,7 @@ final class TextCatalogueTest extends ApiTestCase
 
         // Worded again with a form for every count, the flag goes.
         $this->login('owner@shop.tn', self::PASSWORD);
-        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts/fr/pdf/invoice.payment_terms", ['value' => 'Sous %days% jour|Sous %days% jours', 'version' => 1]);
+        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts/fr/pdf/invoice.payment_terms", ['value' => 'Sous %days% jour|Sous %days% jours', 'version' => $read]);
         self::assertResponseIsSuccessful();
         $this->getJson("/api/companies/{$shop->getId()}/texts/fr/catalogue?forms=1");
         self::assertSame([], $this->found());
@@ -194,5 +197,11 @@ final class TextCatalogueTest extends ApiTestCase
         }
 
         return $items;
+    }
+
+    /** The version « invoice.title » is stored at in French, at one level. */
+    private function titleVersion(?Company $company): int
+    {
+        return Rows::int($this->em()->getConnection()->fetchOne("SELECT version FROM text_override WHERE company_id IS NOT DISTINCT FROM ? AND language = 'fr' AND text_key = 'invoice.title'", [$company?->getId()->toRfc4122()]));
     }
 }

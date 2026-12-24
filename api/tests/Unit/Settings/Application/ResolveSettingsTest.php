@@ -85,14 +85,14 @@ final class ResolveSettingsTest extends TestCase
 
     public function testAStoredValueTheSettingNoLongerAcceptsIsIgnored(): void
     {
-        $this->store(SettingAddress::company($this->company), 'presentation.density', 'compact');
-        $this->store(SettingAddress::user($this->userId), 'presentation.density', 'cosy');
+        $companys = $this->store(SettingAddress::company($this->company), 'presentation.density', 'compact');
+        $users = $this->store(SettingAddress::user($this->userId), 'presentation.density', 'cosy');
 
         $density = $this->find('presentation.density');
         self::assertSame('compact', $density->value);
         self::assertSame(['company' => 'compact'], $density->explicit);
         // A save at the user level meets that row all the same, so the version it must name is read.
-        self::assertSame(['company' => 1, 'user' => 1], $density->versions);
+        self::assertSame(['company' => $companys->getVersion(), 'user' => $users->getVersion()], $density->versions);
     }
 
     public function testEveryListLayoutOfTheUserIsResolvedUnderItsOwnKey(): void
@@ -132,8 +132,11 @@ final class ResolveSettingsTest extends TestCase
         return $this->resolve->one($context ?? $this->context(), $key);
     }
 
-    private function store(SettingAddress $address, string $key, mixed $value): void
+    private function store(SettingAddress $address, string $key, mixed $value): Setting
     {
-        $this->settings->save(new Setting($address, $key, $value, new \DateTimeImmutable('2026-09-14 09:00:00')));
+        $setting = new Setting($address, $key, $value, new \DateTimeImmutable('2026-09-14 09:00:00'));
+        $this->settings->save($setting);
+
+        return $setting;
     }
 }

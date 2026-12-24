@@ -39,13 +39,13 @@ final class OverrideTextTest extends KernelTestCase
         $address = new TextAddress('fr', 'screen', self::PASSKEY);
         $original = (string) $this->shipped()->original($address);
 
-        $this->overrideText()->override(null, $address, 'Pour l’installation, à {{address}}.', 0, null);
-        $this->overrideText()->override($company, $address, 'Pour la boutique, à {{address}}.', 0, null);
+        $installations = $this->overrideText()->override(null, $address, 'Pour l’installation, à {{address}}.', 0, null);
+        $companys = $this->overrideText()->override($company, $address, 'Pour la boutique, à {{address}}.', 0, null);
 
         self::assertEquals(
             [
-                ['company_id' => null, 'value' => 'Pour l’installation, à {{address}}.', 'original' => $original, 'version' => 1],
-                ['company_id' => $company->getId()->toRfc4122(), 'value' => 'Pour la boutique, à {{address}}.', 'original' => $original, 'version' => 1],
+                ['company_id' => null, 'value' => 'Pour l’installation, à {{address}}.', 'original' => $original, 'version' => $installations->getVersion()],
+                ['company_id' => $company->getId()->toRfc4122(), 'value' => 'Pour la boutique, à {{address}}.', 'original' => $original, 'version' => $companys->getVersion()],
             ],
             $this->db()->fetchAllAssociative('SELECT company_id, value, original, version FROM text_override WHERE text_key = ? ORDER BY company_id NULLS FIRST', [self::PASSKEY]),
         );
@@ -127,12 +127,12 @@ final class OverrideTextTest extends KernelTestCase
         $company = $this->company('Versions');
         $address = new TextAddress('fr', 'pdf', 'invoice.title');
 
-        $this->overrideText()->override($company, $address, 'Facture de vente', 0, null);
-        $this->overrideText()->override($company, $address, 'Facture client', 1, null);
-        self::assertSame(['value' => 'Facture client', 'version' => 2], $this->row($company));
+        $first = $this->overrideText()->override($company, $address, 'Facture de vente', 0, null)->getVersion();
+        $this->overrideText()->override($company, $address, 'Facture client', $first, null);
+        self::assertSame(['value' => 'Facture client', 'version' => $first + 1], $this->row($company));
 
         try {
-            $this->overrideText()->override($company, $address, 'Facture de service', 1, null);
+            $this->overrideText()->override($company, $address, 'Facture de service', $first, null);
             self::fail('wrote over a change it never read');
         } catch (RecordChanged) {
         }
@@ -141,7 +141,36 @@ final class OverrideTextTest extends KernelTestCase
             self::fail('wrote a first text over one already there');
         } catch (RecordChanged) {
         }
-        self::assertSame(['value' => 'Facture client', 'version' => 2], $this->row($company));
+        self::assertSame(['value' => 'Facture client', 'version' => $first + 1], $this->row($company));
+
+        // The same words again change nothing, the version included.
+        $this->overrideText()->override($company, $address, 'Facture client', $first + 1, null);
+        self::assertSame(['value' => 'Facture client', 'version' => $first + 1], $this->row($company));
+    }
+
+    /**
+     * A wording taken back and written anew is another one: an « Annuler » or a page still holding the version of the
+     * first neither takes the second back nor writes over it, as it would were every first wording at one version.
+     */
+    public function testAWordingWrittenAnewAfterAResetIsNotTheOneReadBefore(): void
+    {
+        $company = $this->company('Deux fois');
+        $address = new TextAddress('fr', 'pdf', 'invoice.title');
+        $first = $this->overrideText()->override($company, $address, 'Facture de vente', 0, null)->getVersion();
+        self::assertTrue($this->overrideText()->reset($company, $address, $first, null));
+        $anew = $this->overrideText()->override($company, $address, 'Facture client', 0, null)->getVersion();
+
+        try {
+            $this->overrideText()->reset($company, $address, $first, null);
+            self::fail('took back a wording it never read');
+        } catch (RecordChanged) {
+        }
+        try {
+            $this->overrideText()->override($company, $address, 'Facture de service', $first, null);
+            self::fail('wrote over a wording it never read');
+        } catch (RecordChanged) {
+        }
+        self::assertSame(['value' => 'Facture client', 'version' => $anew], $this->row($company));
     }
 
     /**
@@ -164,10 +193,10 @@ final class OverrideTextTest extends KernelTestCase
         $company = $this->company('Rétablir');
         $address = new TextAddress('en', 'pdf', 'invoice.title');
         $this->overrideText()->override(null, $address, 'Sales invoice', 0, null);
-        $this->overrideText()->override($company, $address, 'Our invoice', 0, null);
+        $read = $this->overrideText()->override($company, $address, 'Our invoice', 0, null)->getVersion();
 
-        self::assertTrue($this->overrideText()->reset($company, $address, 1, null));
-        self::assertFalse($this->overrideText()->reset($company, $address, 1, null), 'nothing left to take back');
+        self::assertTrue($this->overrideText()->reset($company, $address, $read, null));
+        self::assertFalse($this->overrideText()->reset($company, $address, $read, null), 'nothing left to take back');
 
         self::assertNull($this->row($company));
         self::assertSame('Sales invoice', $this->db()->fetchOne("SELECT value FROM text_override WHERE company_id IS NULL AND language = 'en' AND domain = 'pdf' AND text_key = 'invoice.title'"));
@@ -181,17 +210,17 @@ final class OverrideTextTest extends KernelTestCase
     {
         $company = $this->company('Rétablir');
         $address = new TextAddress('fr', 'pdf', 'invoice.title');
-        $this->overrideText()->override($company, $address, 'Facture de vente', 0, null);
-        $this->overrideText()->override($company, $address, 'Facture client', 1, null);
+        $first = $this->overrideText()->override($company, $address, 'Facture de vente', 0, null)->getVersion();
+        $this->overrideText()->override($company, $address, 'Facture client', $first, null);
 
         try {
-            $this->overrideText()->reset($company, $address, 1, null);
+            $this->overrideText()->reset($company, $address, $first, null);
             self::fail('took back a wording it never read');
         } catch (RecordChanged) {
         }
-        self::assertSame(['value' => 'Facture client', 'version' => 2], $this->row($company));
+        self::assertSame(['value' => 'Facture client', 'version' => $first + 1], $this->row($company));
 
-        self::assertTrue($this->overrideText()->reset($company, $address, 2, null));
+        self::assertTrue($this->overrideText()->reset($company, $address, $first + 1, null));
         self::assertNull($this->row($company));
     }
 

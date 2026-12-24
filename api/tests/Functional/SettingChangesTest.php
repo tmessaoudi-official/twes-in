@@ -40,12 +40,13 @@ final class SettingChangesTest extends ApiTestCase
         $this->save([[self::TERMS, 45, 0], [self::VALIDITY, 20, 0]]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        self::assertSame([45, ['company' => 1]], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
-        self::assertSame([20, ['company' => 1]], [$this->valueOf(self::VALIDITY), $this->versionsOf(self::VALIDITY)]);
+        $read = $this->companyVersion(self::TERMS);
+        self::assertSame([45, ['company' => $read]], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
+        self::assertSame([20, ['company' => $this->companyVersion(self::VALIDITY)]], [$this->valueOf(self::VALIDITY), $this->versionsOf(self::VALIDITY)]);
 
-        $this->save([[self::TERMS, 60, 1]]);
+        $this->save([[self::TERMS, 60, $read]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        self::assertSame([60, ['company' => 2]], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
+        self::assertSame([60, ['company' => $read + 1]], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
     }
 
     public function testAKeyLongerThanOneIsKeptUnderIsUnknownInASaveOfSeveralToo(): void
@@ -70,9 +71,10 @@ final class SettingChangesTest extends ApiTestCase
     public function testAKeyChangedSinceItWasReadRefusesTheSave(): void
     {
         $this->save([[self::TERMS, 45, 0]]);
-        $this->save([[self::TERMS, 50, 1]]);
+        $read = $this->companyVersion(self::TERMS);
+        $this->save([[self::TERMS, 50, $read]]);
 
-        $this->save([[self::TERMS, 60, 1]]);
+        $this->save([[self::TERMS, 60, $read]]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(50, $this->valueOf(self::TERMS));
@@ -81,13 +83,28 @@ final class SettingChangesTest extends ApiTestCase
     public function testAKeyResetSinceItWasReadRefusesTheSave(): void
     {
         $this->save([[self::TERMS, 45, 0]]);
+        $read = $this->companyVersion(self::TERMS);
         $this->sendJson('DELETE', $this->path().'/'.self::TERMS.'?level=company');
         self::assertResponseIsSuccessful();
 
-        $this->save([[self::TERMS, 60, 1]]);
+        $this->save([[self::TERMS, 60, $read]]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame([30, []], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
+    }
+
+    /** A value set anew after a reset is another one: a page holding the first one's version does not write over it. */
+    public function testAKeySetAnewAfterAResetIsNotTheOneReadBefore(): void
+    {
+        $this->save([[self::TERMS, 45, 0]]);
+        $read = $this->companyVersion(self::TERMS);
+        $this->sendJson('DELETE', $this->path().'/'.self::TERMS.'?level=company');
+        $this->save([[self::TERMS, 50, 0]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->save([[self::TERMS, 60, $read]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(50, $this->valueOf(self::TERMS));
     }
 
     public function testAValueRefusedRefusesTheWholeSave(): void
@@ -166,6 +183,14 @@ final class SettingChangesTest extends ApiTestCase
             'level' => $level,
             'changes' => array_map(static fn (array $change): array => ['key' => $change[0], 'value' => $change[1], 'version' => $change[2]], $changes),
         ]);
+    }
+
+    private function companyVersion(string $key): int
+    {
+        $version = $this->versionsOf($key)['company'] ?? null;
+        self::assertIsInt($version);
+
+        return $version;
     }
 
     private function valueOf(string $key): mixed

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Shared\Infrastructure\Doctrine\Rows;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -122,7 +123,7 @@ final class SupportContactTest extends ApiTestCase
         }
 
         $this->em()->getConnection()->executeStatement("UPDATE setting SET value = '\"71.900.868\"' WHERE key = 'legal.host.phone'");
-        $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => 'legal.host.phone', 'value' => '71.900.868', 'version' => 1], ['key' => 'support.email', 'value' => 'support@exemple.tn', 'version' => 0]]]);
+        $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => 'legal.host.phone', 'value' => '71.900.868', 'version' => $this->settingVersion('legal.host.phone')], ['key' => 'support.email', 'value' => 'support@exemple.tn', 'version' => 0]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'a value kept before the rule is sent back with the page');
     }
 
@@ -194,7 +195,7 @@ final class SupportContactTest extends ApiTestCase
         $this->em()->getConnection()->executeStatement("UPDATE setting SET value = '\"sur demande\"' WHERE key = 'legal.source.url'");
         $this->getJson('/api/platform/settings');
         self::assertSame('sur demande', array_column($this->jsonList(), null, 'key')['legal.source.url']['value'], 'a value kept before the rule still reads');
-        $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => 'legal.source.url', 'value' => 'sur demande', 'version' => 2]]]);
+        $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => 'legal.source.url', 'value' => 'sur demande', 'version' => $this->settingVersion('legal.source.url')]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'sent back unchanged with the page');
         $this->sendJson('PUT', '/api/platform/settings/legal.source.url', ['value' => 'sur demande, par courriel']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'judged once it changes');
@@ -206,5 +207,10 @@ final class SupportContactTest extends ApiTestCase
         $this->login('op@twes.local', 'password-1234');
         $this->stepUp('password-1234');
         self::assertResponseIsSuccessful();
+    }
+
+    private function settingVersion(string $key): int
+    {
+        return Rows::int($this->em()->getConnection()->fetchOne('SELECT version FROM setting WHERE key = ?', [$key]));
     }
 }

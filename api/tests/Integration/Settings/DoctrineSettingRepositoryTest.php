@@ -58,14 +58,16 @@ final class DoctrineSettingRepositoryTest extends KernelTestCase
         $entityManager->persist($company);
         $entityManager->flush();
         $address = SettingAddress::company($company);
-        $settings->save(new Setting($address, 'document.payment_terms_days', 45, new \DateTimeImmutable()));
+        $first = new Setting($address, 'document.payment_terms_days', 45, new \DateTimeImmutable());
+        $settings->save($first);
+        $read = $first->getVersion();
         // The row stays in this request's memory at its first version while another saves it.
         $entityManager->getConnection()->executeStatement("UPDATE setting SET version = version + 1, value = '50' WHERE key = 'document.payment_terms_days' AND company_id = ?", [$company->getId()->toRfc4122()]);
 
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), 'document.payment_terms_days', SettingLevel::Company, 60, null);
 
         self::assertSame(
-            ['value' => '60', 'version' => 3],
+            ['value' => '60', 'version' => $read + 2],
             $entityManager->getConnection()->fetchAssociative("SELECT value, version FROM setting WHERE key = 'document.payment_terms_days' AND company_id = ?", [$company->getId()->toRfc4122()]),
         );
     }

@@ -12,6 +12,7 @@ namespace App\Settings\Domain\Model;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingDefinition;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Domain\ValueObject\DrawnVersion;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -46,10 +47,13 @@ class Setting
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
 
-    /** Moved by every change: a page of settings sends back the one it read for each key, and a later one refuses the save. */
-    #[ORM\Version]
+    /**
+     * Moved by every change: a page of settings sends back the one it read for each key, and a later one refuses the save.
+     * Counted here rather than by Doctrine, whose own starts every row at 1; every writer holds the row first
+     * (`lockedFind`), so none is lost.
+     */
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
-    private int $version = 1;
+    private int $version;
 
     public function __construct(SettingAddress $address, string $key, mixed $value, \DateTimeImmutable $now)
     {
@@ -60,6 +64,7 @@ class Setting
         $this->key = $key;
         $this->value = $value;
         $this->updatedAt = $now;
+        $this->version = DrawnVersion::first();
     }
 
     public function getId(): Uuid
@@ -106,6 +111,7 @@ class Setting
         }
         $this->value = $value;
         $this->updatedAt = $now;
+        ++$this->version;
 
         return true;
     }

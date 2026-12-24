@@ -41,7 +41,9 @@ final class TextOverridesTest extends ApiTestCase
         $this->stepUp(self::PASSWORD);
         $this->sendJson('PUT', '/api/platform/texts'.self::PART, ['value' => 'Double vérification', 'version' => 0]);
         self::assertResponseIsSuccessful();
-        self::assertSame(['value' => 'Double vérification', 'original' => 'Vérification en deux étapes', 'version' => 1], $this->json());
+        $kept = $this->json();
+        self::assertSame(['value' => 'Double vérification', 'original' => 'Vérification en deux étapes'], array_diff_key($kept, ['version' => true]));
+        self::assertGreaterThan(0, $kept['version'] ?? null, '0 is said of a text never worded');
 
         $this->sendJson('PUT', '/api/platform/texts/fr/pdf/invoice.title', ['value' => 'Facture de vente', 'version' => 0]);
         self::assertResponseIsSuccessful();
@@ -84,7 +86,7 @@ final class TextOverridesTest extends ApiTestCase
         $this->sendJson('PUT', '/api/platform/texts'.self::PART, ['value' => 'Double vérification', 'version' => 0]);
         self::assertResponseIsSuccessful();
         self::assertSame([['text', 'text.changed', null]], $everyone());
-        $this->sendJson('DELETE', '/api/platform/texts'.self::PART.'?version=1');
+        $this->sendJson('DELETE', '/api/platform/texts'.self::PART.'?version='.$this->versionSaid());
         self::assertResponseIsSuccessful();
         self::assertSame([['text', 'text.changed', null], ['text', 'text.changed', null]], $everyone());
 
@@ -114,7 +116,7 @@ final class TextOverridesTest extends ApiTestCase
         $this->login('owner@shop.tn', self::PASSWORD);
         $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts".self::PART, ['value' => 'Code de la boutique', 'version' => 0]);
         self::assertResponseIsSuccessful();
-        self::assertSame(1, $this->json()['version'] ?? null);
+        $read = $this->versionSaid();
 
         $this->login('clerk@shop.tn', self::PASSWORD);
         $this->getJson("/api/companies/{$shop->getId()}/texts/fr");
@@ -123,7 +125,7 @@ final class TextOverridesTest extends ApiTestCase
             'screen' => ['auth.mfa.passkey_elsewhere' => 'Votre clé marche à {{address}}.'],
             'screen:two-factor' => ['auth.two_factor.title' => 'Code de la boutique'],
         ], $this->json());
-        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts".self::PART, ['value' => 'Autre', 'version' => 1]);
+        $this->sendJson('PUT', "/api/companies/{$shop->getId()}/texts".self::PART, ['value' => 'Autre', 'version' => $read]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a member without company.texts writes none, and meets the 404 a stranger does');
         $this->sendJson('DELETE', "/api/companies/{$shop->getId()}/texts".self::PART);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor takes one back');
@@ -170,6 +172,7 @@ final class TextOverridesTest extends ApiTestCase
 
         $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture de vente', 'version' => 0]);
         self::assertResponseIsSuccessful();
+        $first = $this->versionSaid();
         $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => 0]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type'] ?? null);
@@ -178,17 +181,18 @@ final class TextOverridesTest extends ApiTestCase
         $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['value_required', []], $this->refusalOf('version'));
-        $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => 1]);
+        $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => $first]);
         self::assertResponseIsSuccessful();
-        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=1');
+        self::assertSame($first + 1, $this->versionSaid());
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version='.$first);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type'] ?? null);
         self::assertStringStartsWith('application/problem+json', (string) $this->client->getResponse()->headers->get('Content-Type'));
 
-        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=2');
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version='.($first + 1));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         // Sent again after its answer was lost: already done, never a conflict.
-        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version=2');
+        $this->sendJson('DELETE', $texts.'/fr/pdf/invoice.title?version='.($first + 1));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->sendJson('PUT', $texts.'/fr/pdf/invoice.title', ['value' => 'Facture client', 'version' => 0]);
         self::assertResponseIsSuccessful('the reset took the text back: a first one is written again');
@@ -205,5 +209,14 @@ final class TextOverridesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         $this->sendJson('DELETE', '/api/platform/texts/fr/pdf/invoice.title');
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    /** The version the last write answered. */
+    private function versionSaid(): int
+    {
+        $version = $this->json()['version'] ?? null;
+        self::assertIsInt($version);
+
+        return $version;
     }
 }

@@ -71,7 +71,8 @@ final class FollowMovedTextsTest extends KernelTestCase
         $this->stored(null, 'screen', self::MOVED, 'Pour toute l’installation', '2026-10-25 09:00:00');
         $this->follow()->follow();
 
-        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), 1, null));
+        $brought = Rows::int($this->db()->fetchOne("SELECT version FROM text_override WHERE company_id = ? AND domain = 'screen:labels'", [$company->getId()->toRfc4122()]));
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), $brought, null));
 
         self::assertSame(0, $this->follow()->follow());
         $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');

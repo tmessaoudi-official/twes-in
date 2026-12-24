@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Texts\Domain\Model;
 
+use App\Shared\Domain\ValueObject\DrawnVersion;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Domain\Service\MovedTexts;
 use App\Texts\Domain\ValueObject\TextAddress;
@@ -60,10 +61,12 @@ class TextOverride
     #[ORM\Column(length: TextAddress::NAME_MAX, nullable: true)]
     private ?string $copiedFrom = null;
 
-    /** Moved by every change: a page sends back the one it read, and a later one refuses the save. */
-    #[ORM\Version]
+    /**
+     * Moved by every change: a page sends back the one it read, and a later one refuses the save. Counted here rather than
+     * by Doctrine, whose own starts every row at 1; every writer holds the row first (`lockedFind`), so none is lost.
+     */
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
-    private int $version = 1;
+    private int $version;
 
     public function __construct(?Company $company, TextAddress $address, string $value, string $original, \DateTimeImmutable $now)
     {
@@ -75,6 +78,7 @@ class TextOverride
         $this->value = $value;
         $this->original = $original;
         $this->updatedAt = $now;
+        $this->version = DrawnVersion::first();
     }
 
     /**
@@ -90,6 +94,7 @@ class TextOverride
         $this->value = $value;
         $this->original = $original;
         $this->updatedAt = $now;
+        ++$this->version;
 
         return true;
     }

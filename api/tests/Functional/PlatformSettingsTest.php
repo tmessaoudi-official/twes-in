@@ -167,7 +167,7 @@ final class PlatformSettingsTest extends ApiTestCase
         $this->getJson(self::PATH);
         self::assertSame([1200, 'platform'], (static fn (array $row): array => [$row['value'], $row['source']])(array_column($this->jsonList(), null, 'key')['import.max_rows']));
 
-        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=1');
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version='.$this->platformVersion('import.max_rows'));
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->getJson(self::PATH);
@@ -191,23 +191,31 @@ final class PlatformSettingsTest extends ApiTestCase
         $this->signedInAsOperator();
         $this->sendJson('PUT', self::PATH.'/import.max_rows', ['value' => 1200]);
         self::assertResponseIsSuccessful();
-        // Another operator's save since: the row now stands at version 2.
-        $this->sendJson('PUT', self::PATH, ['changes' => [['key' => 'import.max_rows', 'value' => 1500, 'version' => 1]]]);
+        $read = $this->platformVersion('import.max_rows');
+        // Another operator's save since: the row now stands at the version after.
+        $this->sendJson('PUT', self::PATH, ['changes' => [['key' => 'import.max_rows', 'value' => 1500, 'version' => $read]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
-        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=1');
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version='.$read);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame([1500, ['platform' => 2]], [$this->platformRows()['import.max_rows']['value'], $this->platformRows()['import.max_rows']['versions']]);
+        self::assertSame([1500, ['platform' => $read + 1]], [$this->platformRows()['import.max_rows']['value'], $this->platformRows()['import.max_rows']['versions']]);
 
         $this->sendJson('DELETE', self::PATH.'/import.max_rows');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(1500, $this->platformRows()['import.max_rows']['value']);
 
-        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=2');
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version='.($read + 1));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         // Forgotten already: a second reset on the version read meets no row and is refused as changed too.
-        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=2');
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version='.($read + 1));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        // Set anew since, it is another value: the version read of the first one forgets nothing.
+        $this->sendJson('PUT', self::PATH.'/import.max_rows', ['value' => 1800]);
+        self::assertResponseIsSuccessful();
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version='.$read);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(1800, $this->platformRows()['import.max_rows']['value']);
     }
 
     /** A platform page saves every key it changed in one go, as a company's does (docs/SPEC.md § 7, 2026-10-17 03:44). */
@@ -222,7 +230,7 @@ final class PlatformSettingsTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $rows = $this->platformRows();
-        self::assertSame(['help@twes.tn', ['platform' => 1]], [$rows['support.email']['value'], $rows['support.email']['versions']]);
+        self::assertSame(['help@twes.tn', ['platform' => $this->platformVersion('support.email')]], [$rows['support.email']['value'], $rows['support.email']['versions']]);
         self::assertSame(10, $rows['licensing.grace_days']['value']);
 
         // The grace days were saved since this page read them: the phone is not kept either.
@@ -367,6 +375,15 @@ final class PlatformSettingsTest extends ApiTestCase
         self::assertSame($companyLevels, $this->refusalOf('level'));
 
         self::assertSame([], $this->em()->getConnection()->fetchFirstColumn("SELECT key FROM setting WHERE level = 'platform'"));
+    }
+
+    private function platformVersion(string $key): int
+    {
+        $versions = $this->platformRows()[$key]['versions'] ?? null;
+        self::assertIsArray($versions);
+        self::assertIsInt($versions['platform'] ?? null);
+
+        return $versions['platform'];
     }
 
     /** @return array<string, array<string, mixed>> the platform's settings, by key */
