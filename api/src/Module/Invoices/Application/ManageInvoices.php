@@ -368,7 +368,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $actorUserId): Invoice {
             $invoice = $this->locked($company, $id);
-            $invoice->cancel($this->clock->now(), $this->totals->pointOf($invoice));
+            $invoice->cancel($this->clock->now(), $this->totals->pointOf($invoice), $this->totals->figures($invoice));
             $this->invoices->save($invoice);
             $this->record($company, $invoice->getId(), self::CANCELLED, [], $actorUserId);
 

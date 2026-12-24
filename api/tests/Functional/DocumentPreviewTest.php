@@ -217,6 +217,43 @@ final class DocumentPreviewTest extends ApiTestCase
         self::assertSame(['TIMBRE'], array_column($this->rows($this->json(), 'fixedTaxes'), 'code'), 'issued while the stamp was given back, it still gives it back');
     }
 
+    /**
+     * A credit note's draft given up goes on reading what it came to: neither the company's choice about the stamp nor
+     * another credit note of its invoice issued since moves what it gave back.
+     */
+    public function testACreditNotesDraftGivenUpKeepsWhatItGaveBack(): void
+    {
+        $this->signedIn([...self::WRITER, 'company.read', 'company.settings']);
+        $line = ['description' => 'Pose', 'quantity' => '40', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '50', 'taxComponentIds' => [$this->taxId('TVA19')]];
+        $body = ['discountAmount' => '10', 'documentTaxComponentIds' => [$this->taxId('TIMBRE'), $this->taxId('RS1')]] + $this->invoiceBody([$line]);
+        $givenUp = $this->creditNoteOf($body);
+        $this->getJson($this->companyPath().'/invoices/'.$givenUp);
+        $invoice = $this->stringAt($this->json(), 'correctsInvoiceId');
+        $figures = fn (string $id): array => array_map(function (string $key) use ($id): mixed {
+            $this->getJson($this->companyPath().'/invoices/'.$id);
+
+            return $this->json()[$key];
+        }, ['subtotalNet', 'documentDiscount', 'totalNet', 'totalTax', 'fixedTaxes', 'withholdings', 'total', 'netToPay', 'amountDue']);
+        $cameTo = $figures($givenUp);
+        self::assertSame(['-10.000', [['code' => 'TIMBRE', 'amount' => '-1.000']]], [$cameTo[1], $cameTo[4]]);
+
+        $this->postJson($this->companyPath().'/invoices/'.$givenUp.'/cancel', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($cameTo, $figures($givenUp));
+
+        $this->companyChooses($this->company, 'credit_note.stamp', 'kept');
+        self::assertSame($cameTo, $figures($givenUp), 'the stamp given back does not follow the company\'s choice');
+
+        $this->companyChooses($this->company, 'credit_note.stamp', 'given_back_once');
+        $this->postJson($this->companyPath().'/invoices/'.$invoice.'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $issued = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->companyPath().'/invoices/'.$issued.'/issue', []);
+        self::assertResponseIsSuccessful();
+        self::assertSame($cameTo, $figures($issued), 'one given up took nothing of what the invoice has to give back');
+        self::assertSame($cameTo, $figures($givenUp), 'nor does it follow the other credit notes');
+    }
+
     public function testWhatASaveWouldRefuseIsRefusedWithItsField(): void
     {
         $this->signedIn(self::WRITER);

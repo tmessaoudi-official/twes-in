@@ -224,6 +224,15 @@ class Invoice implements CompanyOwned
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
 
+    /**
+     * What a draft given up came to, which its columns of figures never say, as those are an issued document's; null on
+     * any other, and on one given up before drafts kept it.
+     *
+     * @var array<string, mixed>|null InvoiceFigures::toArray()
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
+    private ?array $givenUpFigures = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $issuedAt = null;
 
@@ -940,17 +949,18 @@ class Invoice implements CompanyOwned
 
     /**
      * A draft that will not be issued. An issued document is never cancelled: a credit note corrects it. It keeps where
-     * its VAT was rounded, so it goes on reading what it came to.
+     * its VAT was rounded and what it came to, so neither a choice made since nor another credit note of its invoice moves it.
      *
      * @throws InvoiceTransitionRefused
      */
-    public function cancel(\DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null): void
+    public function cancel(\DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null, ?InvoiceFigures $cameTo = null): void
     {
         if (InvoiceStatus::Draft !== $this->status) {
             // A cancelled draft was never numbered, so only an issued document is named.
             throw null === $this->number ? new InvoiceTransitionRefused(\sprintf('The invoice %s is already cancelled.', $this->reference()), 'invoice_cancelled_already') : new InvoiceTransitionRefused(\sprintf('The invoice %s is %s: only a draft is cancelled, and an issued invoice is corrected by a credit note.', $this->reference(), $this->status->value), 'invoice_not_cancellable', ['reference' => $this->number]);
         }
         $this->vatRoundingPoint ??= $vatRoundingPoint;
+        $this->givenUpFigures = $cameTo?->toArray();
         $this->status = InvoiceStatus::Cancelled;
         $this->updatedAt = $now;
     }
@@ -1250,6 +1260,12 @@ class Invoice implements CompanyOwned
         }
 
         return array_keys($ids);
+    }
+
+    /** What a draft came to when it was given up; null on any other, and where it was not kept. */
+    public function getGivenUpFigures(): ?InvoiceFigures
+    {
+        return null === $this->givenUpFigures ? null : InvoiceFigures::ofStored($this->givenUpFigures);
     }
 
     /** What issuing wrote, as the columns hold it; null while the document is a draft or was cancelled as one. */

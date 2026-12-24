@@ -138,8 +138,8 @@ final readonly class InvoiceTotals
     }
 
     /**
-     * What a document prints: a draft's figures worked out now, an issued document's as issuing wrote them, never
-     * recomputed (docs/SPEC.md § 7, 2026-09-14). Amounts at the currency's scale.
+     * What a document prints: a draft's figures worked out now, an issued document's as issuing wrote them and a draft
+     * given up's as cancelling kept them, never recomputed (docs/SPEC.md § 7, 2026-09-14). Amounts at the currency's scale.
      *
      * @throws InvalidDocument           when a draft cannot be totalled
      * @throws UnsupportedTaxCombination when a draft's lines combine taxes the calculator does not
@@ -148,7 +148,7 @@ final readonly class InvoiceTotals
     {
         $scale = $this->scales->of($invoice->getCompany()->getCurrency());
 
-        return $invoice->getIssuedFigures()?->atScale($scale) ?? InvoiceFigures::of($this->of($invoice), $scale);
+        return ($invoice->getIssuedFigures() ?? $invoice->getGivenUpFigures())?->atScale($scale) ?? InvoiceFigures::of($this->of($invoice), $scale);
     }
 
     /**
@@ -593,8 +593,8 @@ final readonly class InvoiceTotals
     }
 
     /**
-     * What a credit note does with its invoice's stamp: the company's choice. Only a draft is worked out again; an issued
-     * credit note reads the figures it was issued with, so changing the choice never moves one.
+     * What a credit note does with its invoice's stamp: the company's choice. Only a draft is worked out again; one issued
+     * or given up reads the figures it had then, so changing the choice never moves one.
      */
     public function stampRuleOf(Invoice $creditNote): StampOnCorrection
     {

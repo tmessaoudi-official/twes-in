@@ -117,8 +117,8 @@ paid on an invoice later credited was not found. Nothing is built on either.
 
 **What twes-in does, until an accountant reads this section.** The preset says `corrections.stamp: given_back_once`,
 the starting value of the company setting « Timbre de la facture sur un avoir » (`credit_note.stamp`), which a company
-may set to `kept` after asking its accountant (Q2); a change reaches only the credit notes drafted afterwards, since an
-issued one keeps the figures it was issued with. Under `given_back_once`, a credit note gives the invoice's stamp back
+may set to `kept` after asking its accountant (Q2); a change reaches only the credit notes still in draft or drafted
+afterwards, since one issued or cancelled keeps the figures it had then. Under `given_back_once`, a credit note gives the invoice's stamp back
 once at most, all of it on the credit note completing the invoice (the one
 crediting at least what the invoice's lines came to, less what its credit notes already issued credited), and none on a
 partial one, whose editor says under the charges that the completing credit note gives it back (the preview names

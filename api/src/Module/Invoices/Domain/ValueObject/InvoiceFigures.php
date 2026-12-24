@@ -18,7 +18,8 @@ use App\Fiscal\Domain\Calculation\TaxTotal;
 
 /**
  * Every figure an invoice or a credit note prints (docs/SPEC.md § 7, 2026-09-14): a draft's worked out on every read,
- * an issued document's as issuing wrote them. Amounts are decimal strings, rates percentages with three decimals.
+ * an issued document's as issuing wrote them, a draft given up's as cancelling kept them. Amounts are decimal strings,
+ * rates percentages with three decimals.
  */
 final readonly class InvoiceFigures
 {
@@ -70,6 +71,66 @@ final readonly class InvoiceFigures
             }, $totals->lines),
             savings: $totals->savings(),
         )->atScale($scale);
+    }
+
+    /** @return array<string, mixed> as a draft given up keeps them, nothing paid or credited */
+    public function toArray(): array
+    {
+        return [
+            'subtotalNet' => $this->subtotalNet,
+            'documentDiscount' => $this->documentDiscount,
+            'totalNet' => $this->totalNet,
+            'taxes' => $this->taxes,
+            'totalTax' => $this->totalTax,
+            'fixedTaxes' => $this->fixedTaxes,
+            'total' => $this->total,
+            'withholdings' => $this->withholdings,
+            'withholdingAmount' => $this->withholdingAmount,
+            'amountDue' => $this->amountDue,
+            'lines' => $this->lines,
+            'savings' => $this->savings,
+        ];
+    }
+
+    /** @param array<string, mixed> $stored what `toArray` gave */
+    public static function ofStored(array $stored): self
+    {
+        $rated = static fn (array $each): array => ['code' => self::text($each, 'code'), 'rate' => self::text($each, 'rate'), 'base' => self::text($each, 'base'), 'amount' => self::text($each, 'amount')];
+
+        return new self(
+            self::text($stored, 'subtotalNet'),
+            self::text($stored, 'documentDiscount'),
+            self::text($stored, 'totalNet'),
+            array_map($rated, self::rows($stored, 'taxes')),
+            self::text($stored, 'totalTax'),
+            array_map(static fn (array $each): array => ['code' => self::text($each, 'code'), 'amount' => self::text($each, 'amount')], self::rows($stored, 'fixedTaxes')),
+            self::text($stored, 'total'),
+            array_map($rated, self::rows($stored, 'withholdings')),
+            self::text($stored, 'withholdingAmount'),
+            self::text($stored, 'amountDue'),
+            array_map(static fn (array $each): array => ['net' => self::text($each, 'net'), 'tax' => self::text($each, 'tax'), 'gross' => self::text($each, 'gross')], self::rows($stored, 'lines')),
+            savings: isset($stored['savings']) ? self::text($stored, 'savings') : null,
+        );
+    }
+
+    /** @param array<array-key, mixed> $stored */
+    private static function text(array $stored, string $key): string
+    {
+        $value = $stored[$key] ?? null;
+
+        return \is_string($value) ? $value : throw new \LogicException(\sprintf('A stored figure has no %s.', $key));
+    }
+
+    /**
+     * @param array<array-key, mixed> $stored
+     *
+     * @return list<array<array-key, mixed>>
+     */
+    private static function rows(array $stored, string $key): array
+    {
+        $rows = $stored[$key] ?? null;
+
+        return \is_array($rows) ? array_values(array_filter($rows, \is_array(...))) : throw new \LogicException(\sprintf('Stored figures have no %s.', $key));
     }
 
     /** Whether the document took a discount off its lines: a credit note gives one back without typing any. */
