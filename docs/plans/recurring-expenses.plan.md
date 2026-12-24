@@ -1,7 +1,7 @@
 # recurring-expenses Plan
 
 SPEC § 8 row 179 (size L). Rulings: SPEC § 7 2026-10-11 01:24, 2026-10-15 17:39 and 17:46. Wiring map:
-`var/claude/recurring-expenses/map.md` (HEAD 0dfc63a1).
+`var/claude/recurring-expenses/map.md` (HEAD 0a7c269a).
 
 ## Decisions Log
 - [2026-10-15 18:08] ASSUMED (review): a schedule stores its anchor with its own parameters (a day of the month 1–31 kept and clamped to shorter months, the month's last day, the nth weekday 1–4, the last weekday), so revising from a clamped day keeps the 31st — because deriving it from the first day lost month-end after a revise from the 28th of February. Alternatives: derive the anchor from the first day (today's behaviour, loses the 31st).
@@ -56,7 +56,7 @@ SPEC § 8 row 179 (size L). Rulings: SPEC § 7 2026-10-11 01:24, 2026-10-15 17:3
 - Copy rules, anchor set and wording (slice 3 batch).
 ### Needs research
 ### Fragile
-- fr.json screen texts: 340 B left of 61,440 B gzipped (61,100 B at 6fe36b37); first page 999.35 kB of 1 MB (6fe36b37):
+- fr.json screen texts: 340 B left of 61,440 B gzipped (61,100 B at 4eb87373); first page 999.35 kB of 1 MB (4eb87373):
   a route importing a feature's module, not a constant file, puts it there (`shared/schedule/schedule-texts.ts`).
 - The schedule's words (`schedule.*`) are a shared texts part (`web/public/i18n/schedule/`), opened into the root by
   `TextsParts.open`: a screen or dialog that says a schedule outside the two recurring lists opens it first, or shows keys.

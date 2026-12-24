@@ -21,7 +21,7 @@
 
 ## Formal Plan
 
-**Measured before planning (2026-10-16, at 02abdb53).** 1,776 PHP files in `api/src`. The 26 `Infrastructure/ApiPlatform/`
+**Measured before planning (2026-10-16, at 9a1f7299).** 1,776 PHP files in `api/src`. The 26 `Infrastructure/ApiPlatform/`
 folders are flat: 131 processors, 118 providers, 122 resources and 75 others (12 `*Permission`, 11 `*SearchReader`,
 11 OpenAPI decorators, 10 `*Option`, 33 views, rows and answers). Largest flat folders: Inventory ApiPlatform 76, Tenancy
 ApiPlatform 54, Invoices ApiPlatform 53, `Invoices/Application` 63. `Infrastructure/` mixes technologies, the extension

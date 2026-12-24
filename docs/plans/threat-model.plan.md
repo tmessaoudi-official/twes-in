@@ -100,12 +100,12 @@ real publish workflow.
   move to the shared dialog with `definitif_a_terme` and the company's name typed (the 17:01 entry already asks a typed word for it).
   Budget: about 1.5 kB left on the first page, and the `company_closed` interceptor sits in `app.config`: measure before and after
   with the stats walk, lazy-load what it pulls in.
-- 3e landed 5fc6584c (the unsaved-changes guard now fetches `ConfirmDialog` lazily: the first page was 1.12 kB over 1 MB, now
+- 3e landed 2bdc0380 (the unsaved-changes guard now fetches `ConfirmDialog` lazily: the first page was 1.12 kB over 1 MB, now
   998.47 kB, about 1.5 kB left). That commit is the review's frozen one (ruling 16:59).
-- NEXT: `/compact`, then round 0 of the screens-maturity review on 5fc6584c (ledger seeded: `var/claude/maturity/ledger.md`).
+- NEXT: `/compact`, then round 0 of the screens-maturity review on 2bdc0380 (ledger seeded: `var/claude/maturity/ledger.md`).
 ### Blocked
 ### Needs input
 ### Needs research
 ### Fragile
 ### Known issues
-- (no longer reproduced) On the live stack (`make up`), the logout e2e landed on `/login?expired=1`, at `1cb8cf78` too, while CI passed it on the image stack. On 2026-11-06, at 0d8e0af33 on `make up`, it passed 5 runs of 5 (`make e2e E2E_ARGS="e2e/auth.spec.ts --grep logout --repeat-each 4"`, var/claude/s51-logout.log); the fix that ended it is not identified [Inferred: the sign-out path that stopped asking the API once nobody is signed in, web.md's lesson on `NotificationBell` and `RequestActivity`].
+- (no longer reproduced) On the live stack (`make up`), the logout e2e landed on `/login?expired=1`, at `93fd3a2f` too, while CI passed it on the image stack. On 2026-11-06, at 0d8e0af33 on `make up`, it passed 5 runs of 5 (`make e2e E2E_ARGS="e2e/auth.spec.ts --grep logout --repeat-each 4"`, var/claude/s51-logout.log); the fix that ended it is not identified [Inferred: the sign-out path that stopped asking the API once nobody is signed in, web.md's lesson on `NotificationBell` and `RequestActivity`].

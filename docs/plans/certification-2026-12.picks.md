@@ -397,3 +397,20 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-24] ASSUMED (review): Ruling 2: the missing vendor can be chosen with the payment; the refusal stands with the Vendors module off, said on the rate; a 0 % rate with no vendor stays allowed
 - [2026-12-24] ASSUMED (review): Ruling 3: the days of the expense and of its payment must both be in an open period; a vendor switched off since is accepted so that undo always works; an expense naming no vendor is refused
 - [2026-12-24] ASSUMED (review): Ruling 4: every VAT at 0 % whose tax words no mention is named, on credit notes too; a line with no VAT at all is outside the ruling; the preview is read again at each issue click
+
+## Second pass: w5-web
+
+- [2026-12-24] ASSUMED (review): A document refused for its state is read again and says why in a toast: the canon its cancel, validate and issue already follow.
+- [2026-12-24] ASSUMED (review): A changed bulk selection names the first invoice that moved, in the order sent; the preview read again under it shows the others (every outcome shown at once).
+- [2026-12-24] ASSUMED (review): A price review refused with no known reason is said by its code, no longer guessed as « already settled » (a refusal is told by its reason).
+- [2026-12-24] ASSUMED (review): The empty-catches floor goes from 105 to 90, with the tree at 103: silent catches are meant to go down, and the gate went red when two of them were replaced by words.
+
+## Second pass: w4-last
+
+- [2026-12-24] ASSUMED (review): A note drafted from a quote hands over only what is not already out with its credited invoice family (docs/SPEC.md § 7, 2026-12-23 22:37)
+- [2026-12-24] ASSUMED (review): A copy of an invoice credited whole bills its delivery notes again, up to what is left on them, and what came back is billed apart (docs/SPEC.md § 7, 2026-12-23 21:35); one expectation of testGoodsADeliveryNoteHandedOverAreFoundOutToo changed with it
+- [2026-12-24] ASSUMED (review): The three start steps go on past a failing company, then still fail the start (never silent)
+- [2026-12-24] ASSUMED (review): Subscription versions use DrawnVersion, the canon settings and texts already follow; tests naming literal versions 1, 2 and 3 now use the version read
+- [2026-12-24] ASSUMED (review): A credit note's service line already marked as returned keeps its box, so the mark can be taken off (every input has a way back)
+- [2026-12-24] ASSUMED (review): A place whose layer was hidden during a movement is let go when the movement closes, as hiding a layer already does
+- [2026-12-24] ASSUMED (review): With no tree recorded green and no branch on the remote, a documents change gets the whole gate (the stricter side)

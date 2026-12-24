@@ -180,10 +180,10 @@ Stop rule: a round that adds no new category and under about 5 % new findings; a
   timed on `make scale-data`; axe on every screen; a route × role matrix. Coverage = cells answered with evidence.
 - **Rounds** judge that evidence cell by cell (screen × role × device × lens), each given every finding so far with a
   stable id and asked for new ones only; data loss, security and wrong money are fixed on master at once and marked.
-- **Round 1** (product frozen at 68f607f3): 173 new findings, 1,076 of 4,323 cells assessed, so coverage is partial;
-  `var/claude/maturity/round1/round-1.md`. Fix-now L-200, L-400 and L-600 are fixed on master (d1efa0e6, 4d677106 and ead9f589, 155cae41 and 2a10c0bf);
+- **Round 1** (product frozen at 0042de5c): 173 new findings, 1,076 of 4,323 cells assessed, so coverage is partial;
+  `var/claude/maturity/round1/round-1.md`. Fix-now L-200, L-400 and L-600 are fixed on master (0d894318, 6d22d304 and 65ee23d7, cab79d9f and 829b538d);
   L-401 has its own plan. Found while fixing: L-1088 (a select's hint never drawn), L-1089 (« rubrique » against « catégorie »), L-1090 (the import's refusal says whether a category name exists).
-  Round 2 judges the commit that carries those fixes, not 68f607f3.
+  Round 2 judges the commit that carries those fixes, not 0042de5c.
   After round 1 the developer rules the feelings' looks and wordings and the rubric; at apparent saturation one blind
   round without the list (over 5 % new: continue). Then the developer rules, and fixes go by kind: a shared component,
   a gate, a lint rule or a test, and the lesson in the expertise pack. A finding is closed when its kind is.
@@ -220,7 +220,7 @@ stop was reached and on what criteria.
 **B. Build.** Screen by screen to the agreed level, from the ruled proposals only, test first; then the maturity checker
 in the form decided after the audit, so every future screen meets the level automatically.
 
-**Round 1** (go 2026-10-14 12:00), on the product frozen at 68f607f3 (`web/src` and `api/src` unchanged after it):
+**Round 1** (go 2026-10-14 12:00), on the product frozen at 0042de5c (`web/src` and `api/src` unchanged after it):
 1. Lens 53's instrument: the gallery's focus pass (`web/e2e-gallery/`, `GALLERY_FOCUS=1`), facts only and no
    pictures: what holds the focus and the first typeable field on every route, arrived at by a fresh load and from
    inside the app; the sign-in's code step (`codes@twes.local`, never submitted) and its refusal of an empty form; the
@@ -242,7 +242,7 @@ Known before round 1:
   kind across them).
 - « Textes »: editable screen texts, as ruled below.
 
-**Fix-now L-820** (done, 70e48091, SPEC § 8 row 280; its e2e also found and fixed L-1091, a sign-out told as an
+**Fix-now L-820** (done, 34eba586, SPEC § 8 row 280; its e2e also found and fixed L-1091, a sign-out told as an
 expired session): turning the company's
 two-factor requirement off waits for a recent proof; turning it on, or saying what is already so, asks nothing.
 - API: `RequireSecondFactorProcessor` calls `RecentProof::demand` after the company and permission checks, only when
@@ -256,7 +256,7 @@ two-factor requirement off waits for a recent proof; turning it on, or saying wh
   proves, and reads the switch off.
 - Gates in turn, the licence gate for fr.json's budget, the touched e2e; one commit; a new SPEC § 8 row.
 
-**Fix-now L-1000** (done, 1a6fb8b0, SPEC § 8 row 281; with it L-1094, the leave question's kind, ccd809a5, row 282):
+**Fix-now L-1000** (done, 6da1cc85, SPEC § 8 row 281; with it L-1094, the leave question's kind, 6572f7b0, row 282):
 « Se déconnecter » asks the leave question first when something typed
 is unsaved, as switching company does; nothing unsaved, nothing asked.
 - Web: `AuthFacade.logout()` asks `UnsavedChanges.confirmLeave()` before it ends the session and answers whether it did
@@ -269,7 +269,7 @@ is unsaved, as switching company does; nothing unsaved, nothing asked.
   An e2e: a customer form typed, « Se déconnecter », « Rester » keeps the value, then « Quitter » reaches `/login`.
 - Gates (api untouched: web and licences), the touched e2e, one commit; a SPEC § 8 row; L-1000 closed in the ledger.
 
-**Fix-now L-425** (done, 0043cd2c, SPEC § 8 row 283): the lent phone says a send went only once the API answered, and keeps
+**Fix-now L-425** (done, 99d58fde, SPEC § 8 row 283): the lent phone says a send went only once the API answered, and keeps
 what a short drop did not send (the bad-network standard, § 7 2026-10-13 16:52). The class is the phone's three sends.
 - Web, `phone-scanner-page`: each scan, photo and choice is kept with the id it was first sent with, shown « Envoi… »
   until the API answers, then « Envoyé : <code> »; on a lost network it stays listed « Non envoyé » with « Renvoyer »,
@@ -342,7 +342,7 @@ what a short drop did not send (the bad-network standard, § 7 2026-10-13 16:52)
   read-only line (`quote-fixed`) was not seen in the capture right after classing it (`var/claude/annuler/
   quote-classed.png`; it may sit under the toast). Not caused by the wording change; no spec renders the line for a
   voided quote. « Classé sans suite » on a phone card is not checked either.
-- ~~The first page is at 999.79 kB of its 1 MB budget after 4bd347ed (`auth-facade.ts` is on it; the two-factor page's
+- ~~The first page is at 999.79 kB of its 1 MB budget after 82d70ef1 (`auth-facade.ts` is on it; the two-factor page's
   texts moved into a part and `textsPart` takes a route's guards, which bought 150 B): the next change to anything the
   first page loads must measure first (`--stats-json`, Lessons) and move a constant or a call out.~~ Superseded (truth pass 2026-12-10): the ceiling is now 986 kB (`web/angular.json`), and 45989e756 brought the first page to 958.12 kB under it; the measure-first rule stands in `.claude/rules/web.md`.
 - D1 finding L57 (the import row cap as a platform setting, § 7 2026-09-21 18:05) was WITHDRAWN as superseded: § 7

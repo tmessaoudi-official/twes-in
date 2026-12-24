@@ -115,7 +115,7 @@ the same eight extensions as FrankenPHP's, Symfony 8.2.0-BETA1):
 
 ## Completion note
 - Certified by CI only, never run locally: the full e2e (`stock-map.spec.ts:429` included), the production images, the
-  deploy check and the staging check, all green on 3d0767f9 (six workflows of six).
+  deploy check and the staging check, all green on 9f62df7c (six workflows of six).
 - Certified locally: `make gate` (API 3,256 tests, web 3,495, licences, budgets), the six Label in Name mutants killed,
   the before and after captures identical to the pixel.
 - Step 5 confirmed currency only: `actions/checkout@v7` and `actions/upload-artifact@v7` are the majors of the latest
