@@ -379,6 +379,69 @@ final class DataErasureTest extends ApiTestCase
         self::assertSame('01:00:00', $this->text("SELECT (effective_at - removed_at)::text FROM record_removal WHERE subject = 'product_category'"));
     }
 
+    /**
+     * A merge points the drafts at the record kept, and an erasure copies them so: undoing the merge first takes its
+     * copies back too, or the erasure's undo would bring the drafts back under the wrong customer or product.
+     *
+     * @param array<string, string> $naming the tables whose rows name the record, and the column naming it
+     */
+    #[DataProvider('recordsMerged')]
+    public function testUndoingAMergeThenTheErasurePutsTheDraftsBackUnderTheirOwnRecord(string $subject, array $naming): void
+    {
+        $this->signedIn('owner@twes.local', 'owner');
+        $this->stepUp(self::PASSWORD);
+        $own = 'customer' === $subject ? $this->customerId : $this->productId;
+        $kept = $this->aTwinOf($subject);
+        $this->quote();
+        $this->invoice();
+        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customerId, 'establishmentId' => null, 'deliveryDate' => null, 'deliveryAddressLine1' => null, 'deliveryAddressLine2' => null, 'deliveryPostalCode' => null, 'deliveryCity' => null, 'deliveryCountryCode' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $this->productId, 'quantity' => '1']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $named = fn (): array => array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
+        $versions = fn (): array => array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
+        self::assertSame([[$own], [$own], [$own]], $named());
+
+        $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $kept, 'ids' => [$own]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $merge = $this->stringAt($this->json(), 'id');
+        self::assertSame([[$kept], [$kept], [$kept]], $named());
+        $merged = $versions();
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $erasure = $this->stringAt($this->json(), 'id');
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path("data-erasures/$erasure/undo"), null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([[$own], [$own], [$own]], $named());
+        self::assertSame(array_map(static fn (int $version): int => $version + 1, $merged), $versions(), 'each another version, for whoever still has it open as the merge left it');
+    }
+
+    /** @return iterable<string, array{string, array<string, string>}> */
+    public static function recordsMerged(): iterable
+    {
+        yield 'their customer' => ['customer', ['quote' => 'customer_id', 'invoice' => 'customer_id', 'delivery_note' => 'customer_id']];
+        yield 'the product of their lines' => ['product', ['quote_line' => 'product_id', 'invoice_line' => 'product_id', 'delivery_note_line' => 'product_id']];
+    }
+
+    /** Another record the first one is merged into, alike in all a merge compares. */
+    private function aTwinOf(string $subject): string
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
+        if ('customer' === $subject) {
+            $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', 'standard') ?? self::fail('no standard regime');
+            $twin = Customer::create($company, 'CLI-0002', self::aTunisianBusiness('Carthage Conseil'), null, $regime, [], self::heldNow());
+        } else {
+            $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $company->getId()) ?? self::fail('no unit');
+            $twin = Product::create($company, 'ART-002', new ProductDetails('Perceuse', null, ProductKind::Goods, '120'), $unit, null, [], self::heldNow());
+        }
+        $this->em()->persist($twin);
+        $this->em()->flush();
+
+        return $twin->getId()->toRfc4122();
+    }
+
     private function aCategory(): string
     {
         $this->postJson($this->path('product-categories'), ['name' => 'Quincaillerie']);

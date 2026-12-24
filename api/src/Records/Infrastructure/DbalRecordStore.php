@@ -52,6 +52,11 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
      */
     private const int CLEARED_STEP = 3;
 
+    /** The table an erasure copies what it takes into (`Erasure`), whose undo puts it back as the bin's does. */
+    private const string ERASED = 'data_erasure_row';
+    /** Every table holding whole rows to be put back later, and what tells one of those from a link's old value. */
+    private const array COPIES = ['record_removal_row' => 'cleared_column IS NULL', self::ERASED => "kind = 'row'"];
+
     /** Copies the rows a statement named `gone` returns under the removal, at the step given. */
     private const string COPY = 'INSERT INTO record_removal_row (id, removal_id, company_id, table_name, step, snapshot) SELECT gen_random_uuid(), :removal, :company, :table, %d, to_jsonb(gone) FROM gone';
 
@@ -511,25 +516,31 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
             $parameters = [...$scope, 'table' => $table, 'column' => $column];
             $noted = 'm.removal_id = CAST(:merge AS uuid) AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column';
             // A copy still holding what the merge wrote: one changed between the merge and its delete stays as it was set.
-            $copied = "r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value AND (m.snapshot IS NULL OR NOT ".self::changed('m.snapshot', 'r.snapshot').')';
+            $copied = "r.company_id = :company AND r.table_name = :table AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value AND (m.snapshot IS NULL OR NOT ".self::changed('m.snapshot', 'r.snapshot').')';
+            $binned = "r.cleared_column IS NULL AND $copied";
             $links = array_values(array_filter($naming, static fn (RecordReference $reference): bool => $reference->table === $table && $reference->column === $column));
             if ([] === $links) {
-                $this->connection->executeStatement(\sprintf('UPDATE record_merge_move m SET removal_id = r.removal_id FROM record_removal_row r WHERE %s AND %s', $noted, $copied), $parameters);
+                $this->connection->executeStatement(\sprintf('UPDATE record_merge_move m SET removal_id = r.removal_id FROM record_removal_row r WHERE %s AND %s', $noted, $binned), $parameters);
                 continue;
             }
             // The document of a line copied with it is another version too, as one whose lines move back is.
             foreach ($links as $reference) {
                 if (null !== $reference->parentTable && null !== $reference->parentKey && $this->isVersioned($reference->parentTable)) {
-                    $this->connection->executeStatement(
-                        \sprintf("UPDATE record_removal_row p SET snapshot = %s WHERE p.company_id = :company AND p.table_name = :parent AND p.cleared_column IS NULL AND p.snapshot->>'id' IN (SELECT r.snapshot->>:key FROM record_removal_row r JOIN record_merge_move m ON %s WHERE %s)", self::copyAsAnotherVersion('p.snapshot'), $noted, $copied),
-                        [...$parameters, 'parent' => $reference->parentTable, 'key' => $reference->parentKey],
-                    );
+                    foreach (self::COPIES as $copies => $ofARow) {
+                        $this->connection->executeStatement(
+                            \sprintf("UPDATE %1\$s p SET snapshot = %2\$s WHERE p.company_id = :company AND p.table_name = :parent AND p.%3\$s AND p.snapshot->>'id' IN (SELECT r.snapshot->>:key FROM %1\$s r JOIN record_merge_move m ON %4\$s WHERE r.%3\$s AND %5\$s)", $copies, self::copyAsAnotherVersion('p.snapshot'), $ofARow, $noted, $copied),
+                            [...$parameters, 'parent' => $reference->parentTable, 'key' => $reference->parentKey],
+                        );
+                    }
                 }
             }
             $value = \sprintf("COALESCE(to_jsonb(CAST(m.from_value AS %s)), 'null'::jsonb)", $this->columnType($table, $column));
             $snapshot = \sprintf('jsonb_set(r.snapshot, ARRAY[CAST(:column AS text)], %s)', $value);
+            $snapshot = $this->isVersioned($table) ? self::copyAsAnotherVersion($snapshot) : $snapshot;
+            // An erasure copies the drafts as the merge left them; undone, it writes those copies as they stand.
+            $this->connection->executeStatement(\sprintf('UPDATE %s r SET snapshot = %s FROM record_merge_move m WHERE %s AND r.%s AND %s', self::ERASED, $snapshot, $noted, self::COPIES[self::ERASED], $copied), $parameters);
             $this->connection->executeStatement(
-                \sprintf("UPDATE record_removal_row r SET snapshot = %s, removal_id = CASE WHEN r.step > %d AND EXISTS (SELECT 1 FROM record_removal_row k WHERE k.removal_id = r.removal_id AND k.company_id = r.company_id AND k.table_name = :subject AND k.step = %d AND k.snapshot->>'id' = :kept) THEN CAST(:merge AS uuid) ELSE r.removal_id END FROM record_merge_move m WHERE %s AND %s", $this->isVersioned($table) ? self::copyAsAnotherVersion($snapshot) : $snapshot, self::RECORD_STEP, self::RECORD_STEP, $noted, $copied),
+                \sprintf("UPDATE record_removal_row r SET snapshot = %s, removal_id = CASE WHEN r.step > %d AND EXISTS (SELECT 1 FROM record_removal_row k WHERE k.removal_id = r.removal_id AND k.company_id = r.company_id AND k.table_name = :subject AND k.step = %d AND k.snapshot->>'id' = :kept) THEN CAST(:merge AS uuid) ELSE r.removal_id END FROM record_merge_move m WHERE %s AND %s", $snapshot, self::RECORD_STEP, self::RECORD_STEP, $noted, $binned),
                 [...$parameters, 'subject' => $subject, 'kept' => $keptId->toRfc4122()],
             );
             $this->connection->executeStatement(
