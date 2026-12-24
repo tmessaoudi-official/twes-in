@@ -155,13 +155,16 @@ export interface DeliveryNoteLine {
    * so the line moves no stock and is never invoiced. Absent or null otherwise; sent back as read on a revision.
    */
   sourceInvoiceLineId?: string | null;
+  /** The discount its quote's or its invoice's line gives, which its net counts: a rate, or this line's part of an amount. */
+  discountRate: string | null;
+  discountAmount: string | null;
   /** The line's net amount at the currency's scale, computed by the API on every read. */
   net: string;
 }
 
 export type DeliveryNoteLineInput = Omit<
   DeliveryNoteLine,
-  'net' | 'productReference' | 'productName' | 'productTracking'
+  'discountRate' | 'discountAmount' | 'net' | 'productReference' | 'productName' | 'productTracking'
 >;
 
 export interface TaxTotal {

@@ -385,6 +385,8 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
         foreach ([
             'SELECT i, l, lt, p, u FROM '.Invoice::class.' i LEFT JOIN i.lines l LEFT JOIN l.taxes lt LEFT JOIN l.product p LEFT JOIN l.unit u WHERE i.id IN (:ids)',
+            // A discount on the whole is shared by totalling the invoice, which reads its document taxes.
+            'SELECT i, t FROM '.Invoice::class.' i LEFT JOIN i.documentTaxes t WHERE i.id IN (:ids)',
             'SELECT i, c, cl FROM '.Invoice::class.' i LEFT JOIN i.corrections c LEFT JOIN c.lines cl WHERE i.id IN (:ids)',
         ] as $dql) {
             $this->entityManager->createQuery($dql)->setParameter('ids', $ids, ArrayParameterType::STRING)->getResult();

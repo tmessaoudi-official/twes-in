@@ -594,6 +594,8 @@ function toNote(
       lotCode: line.lotCode ?? null,
       sourceQuoteLineId: line.sourceQuoteLineId ?? null,
       sourceInvoiceLineId: line.sourceInvoiceLineId ?? null,
+      discountRate: line.discountRate ?? null,
+      discountAmount: line.discountAmount ?? null,
       net: line.net ?? '',
     })),
     subtotalNet: raw.subtotalNet ?? '0',

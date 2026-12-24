@@ -348,12 +348,60 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         }
     }
 
+    /**
+     * What a note handing over an invoice's goods comes to is what the invoice billed for them: its line's discount and
+     * its part of one on the whole are said on the line, an amount shared by quantity between the notes.
+     */
+    public function testANotesFiguresAreNetOfTheDiscountItsInvoiceGave(): void
+    {
+        $this->signedIn(self::SELLER);
+        $cases = [
+            'a rate on its line' => [['lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountRate' => '10']]], ['10.000', null, '2250.000'], ['10.000', null, '4500.000']],
+            'an amount on its line' => [['lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountAmount' => '30']]], [null, '10.000', '2490.000'], [null, '20.000', '4980.000']],
+            // 100 off 7560, 7500 of it goods: 99.206 is theirs.
+            'on the whole' => [['discountAmount' => '100'], [null, '33.069', '2466.931'], [null, '66.137', '4933.863']],
+            'a rate on its line and an amount on the whole' => [['discountAmount' => '50', 'lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountRate' => '10']]], [null, '266.667', '2233.333'], [null, '533.333', '4466.667']],
+        ];
+        foreach ($cases as $where => [$changes, $first, $second]) {
+            $invoiceId = $this->draft($changes);
+            $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+            self::assertResponseIsSuccessful($where);
+            $this->getJson($this->path('invoices', $invoiceId));
+            $lineId = $this->stringAt($this->rows($this->json(), 'lines')[0], 'id');
+            $notes = [];
+            foreach ([[$lineId => '2'], null] as $quantities) {
+                $this->postJson($this->deliver($invoiceId), ['quantities' => $quantities]);
+                self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $where);
+                $notes[] = $this->stringAt($this->json(), 'id');
+            }
+            $said = function () use ($notes): array {
+                return array_map(function (string $id): array {
+                    $this->getJson($this->path('delivery-notes', $id));
+                    $note = $this->json();
+                    $line = $this->rows($note, 'lines')[0];
+                    self::assertSame($line['net'] ?? null, $note['subtotalNet'] ?? null);
+
+                    return [$line['discountRate'] ?? null, $line['discountAmount'] ?? null, $line['net'] ?? null];
+                }, $notes);
+            };
+            self::assertSame([$first, $second], $said(), $where);
+
+            $this->postJson($this->path('delivery-notes', $notes[1]).'/validate', null);
+            self::assertResponseIsSuccessful($where);
+            $this->postJson($this->path('delivery-notes', $notes[0]).'/cancel', null);
+            self::assertResponseIsSuccessful($where);
+            self::assertSame([$first, $second], $said(), $where.': a note validated or cancelled reads what it read');
+        }
+    }
+
     /** Each note of the page hands over an invoice of its own: read invoice by invoice, six rows would cost more than one. */
     public function testAPageOfNotesDeliveringInvoicesCostsTheSameForOneRowOrSix(): void
     {
         $this->signedIn(self::SELLER);
         foreach (range(1, 6) as $n) {
-            $invoiceId = $this->issued();
+            $invoiceId = $this->draft(['discountAmount' => '100']);
+            $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+            self::assertResponseIsSuccessful();
             if ($n > 3) {
                 $this->credited($invoiceId, '1');
             }
@@ -441,6 +489,24 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return $this->listOf($this->json(), 'lines');
+    }
+
+    /**
+     * A list of objects of a JSON body, each asserted to be one.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function rows(array $body, string $key): array
+    {
+        $rows = [];
+        foreach ($this->arrayAt($body, $key) as $row) {
+            self::assertIsArray($row, "$key holds objects");
+            $rows[] = array_combine(array_map(strval(...), array_keys($row)), array_values($row));
+        }
+
+        return $rows;
     }
 
     private function invoiceNumber(string $invoiceId): string

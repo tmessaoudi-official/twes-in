@@ -112,6 +112,8 @@ const validated: DeliveryNoteRow = {
       productName: null,
       productTracking: null,
       lotCode: null,
+      discountRate: null,
+      discountAmount: null,
       net: '20.000',
     },
   ],

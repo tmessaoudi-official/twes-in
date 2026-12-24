@@ -153,7 +153,7 @@ class DeliveryNoteLine implements CompanyOwned
         return $this->discountRate;
     }
 
-    /** The share of the quote line's amount it was validated with; null when it kept a rate or nothing. */
+    /** The share of its source line's amount it was validated with; null when it kept a rate or nothing. */
     public function getDiscountAmount(): ?string
     {
         return $this->discountAmount;

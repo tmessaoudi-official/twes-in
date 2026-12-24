@@ -184,6 +184,8 @@ const draft: DeliveryNoteRow = {
       productName: 'Portable 14"',
       productTracking: 'none',
       lotCode: null,
+      discountRate: null,
+      discountAmount: null,
       net: '2500.000',
     },
   ],
@@ -1433,6 +1435,25 @@ describe('DeliveryNotePage', () => {
     q('document-action-save')!.click();
     await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
     expect(facade.revise.mock.calls[0]![2]).toMatchObject({ lines: [{ taxComponentIds: ['t1'] }] });
+  });
+
+  // Its totals count the discount: a line that named none would not add up to them.
+  it("says on each line of a note the discount its quote's or its invoice's line gives", async () => {
+    const line = validated.lines[0]!;
+    note.set({
+      ...validated,
+      lines: [
+        { ...line, discountRate: '10.000', net: '2250.000' },
+        { ...line, discountAmount: '33.069', net: '2466.931' },
+        line,
+      ],
+    });
+    await open('n1');
+    await settle();
+
+    expect(text('line-0-discount')).toMatch(/10/);
+    expect(text('line-1-discount')).toMatch(/33[.,]069/);
+    expect(text('line-2-discount')).not.toMatch(/[1-9]/);
   });
 
   it('shows a validated note with the taxes it was validated with, and nothing to save', async () => {

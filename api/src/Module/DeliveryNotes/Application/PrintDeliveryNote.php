@@ -232,7 +232,7 @@ final readonly class PrintDeliveryNote
         }
         $invoiceLines = [];
         foreach ($invoice->lines ?? [] as $line) {
-            $invoiceLines[$line->id->toRfc4122()] = $line->discounted;
+            $invoiceLines[$line->id->toRfc4122()] = self::lowers($line->discountRate) || self::lowers($line->discountAmount);
         }
         foreach ($note->getLines() as $line) {
             // Its quote erased since, a line still says what was taken off it.

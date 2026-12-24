@@ -346,6 +346,7 @@
               [savedCustomerId]="current()?.customerId ?? null"
               [priceLists]="auth.hasModule('price_lists')"
               [figures]="lineFigures()"
+              [saved]="current()?.lines ?? []"
               [stock]="showsStock()"
               [establishmentId]="typedEstablishment()"
               [readOnly]="!editable()"

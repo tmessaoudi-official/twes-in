@@ -33,8 +33,8 @@ use App\Tenancy\Domain\Model\Company;
 /**
  * What a delivery note's lines come to, worked out by the calculator every document shares: prices net of tax, the
  * line taxes at the rates the note keeps, rounded where the company's fiscal preset rounds VAT and at its currency's
- * scale. A note carries no document tax and no discount of its own: one delivering a discounted quote line is totalled with
- * the discount `Quotes/NoteDiscounts` gives that line, which saving never checks, since the quote's was checked already.
+ * scale. A note carries no document tax and no discount of its own: one delivering a discounted line of a quote or an invoice is totalled with
+ * the discount `Quotes/NoteDiscounts` gives that line, which saving never checks, since that document's was checked already.
  */
 final readonly class DeliveryNoteTotals
 {

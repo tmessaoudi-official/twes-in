@@ -34,6 +34,7 @@ import { atScale } from '../shared/i18n/format';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import type {
   CustomerOption,
+  DeliveryNoteLine,
   DeliveryNoteOptions,
   LineTaxOption,
   ProductOption,
@@ -128,6 +129,8 @@ export class DeliveryNoteLines {
   readonly stock = input(false);
   /** The establishment the note is made at, whose shelves the stock is read from; null for the main one. */
   readonly establishmentId = input<string | null>(null);
+  /** The note's lines as the API last read them, by position: the discount each takes is no field of the note's own. */
+  readonly saved = input<readonly DeliveryNoteLine[]>([]);
   /** Each line's figures as the note stands typed, by position, or null where none could be worked out yet. */
   readonly figures = input<readonly (LineFigures | null)[] | null>(null);
   /** A tax's name by its code, for the taxes a line charges, kept while they stay the same so a fold stays open. */
@@ -173,8 +176,9 @@ export class DeliveryNoteLines {
     this.revision();
     const units = new Map(everyUnit(this.options()).map((unit) => [unit.id, unit]));
     const taxes = new Map(everyTax(this.options()).map((tax) => [tax.id, tax.name]));
-    return this.lines().controls.map((line) => {
+    return this.lines().controls.map((line, i) => {
       const value = line.getRawValue();
+      const saved = this.saved()[i];
       const unit = units.get(value.unitId);
       return {
         description: value.description,
@@ -185,8 +189,8 @@ export class DeliveryNoteLines {
         quantityScale: unit?.decimals ?? null,
         unit: unit?.name ?? '',
         unitPrice: value.unitPriceNet,
-        discountRate: null,
-        discountAmount: null,
+        discountRate: saved?.discountRate ?? null,
+        discountAmount: saved?.discountAmount ?? null,
         taxes: value.taxComponentIds
           .map((id) => taxes.get(id) ?? '')
           .filter((name) => name !== '')

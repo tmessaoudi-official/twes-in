@@ -74,7 +74,7 @@ final readonly class DeliveryNoteView
         $discounts = $this->discounts->of($company, $notes);
 
         return array_map(function (DeliveryNote $note) use ($carrying, $quoteOfLine, $invoiceOfLine, $withReceiverRule, $deleteAlone, $discounts): DeliveryNoteResource {
-            $resource = DeliveryNoteResource::of($note, $this->totals->of($note, [], $discounts), self::carryingNote($note, $carrying), self::quoteOf($note, $quoteOfLine), self::invoiceOf($note, $invoiceOfLine), $withReceiverRule ? DeliveryNoteSettings::receiverRule($this->settings, $note) : null);
+            $resource = DeliveryNoteResource::of($note, $this->totals->of($note, [], $discounts), self::carryingNote($note, $carrying), self::quoteOf($note, $quoteOfLine), self::invoiceOf($note, $invoiceOfLine), $withReceiverRule ? DeliveryNoteSettings::receiverRule($this->settings, $note) : null, $discounts);
             $resource->offersCancel = !isset($deleteAlone[$note->getId()->toRfc4122()]);
 
             return $resource;

@@ -454,6 +454,8 @@ final class DeliveryNoteResource
                 'lotCode' => ['type' => ['string', 'null'], 'maxLength' => DeliveryNoteLineDetails::LOT_CODE_MAX, 'description' => 'The lot or serial handed over, for a product tracked by one.'],
                 'sourceQuoteLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The accepted quote\'s line the line delivers, whose product, unit, price and taxes it keeps; sent back as read when the note is revised.'],
                 'sourceInvoiceLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The issued invoice\'s line whose goods the line hands over, which that invoice billed and took out of stock: the line moves no stock and is never invoiced; sent back as read when the note is revised.'],
+                'discountRate' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'The discount its quote\'s or its invoice\'s line gives, as a rate, which `net` counts; null when that is an amount or none. A note gives no discount of its own.'],
+                'discountAmount' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'This line\'s part, by quantity, of the amount its quote\'s or its invoice\'s line takes off, which `net` counts; null when that is a rate or none.'],
                 'net' => ['type' => 'string', 'readOnly' => true],
             ],
         ],
@@ -513,10 +515,11 @@ final class DeliveryNoteResource
 
     /**
      * @param list<CarryingInvoice>                              $invoices
+     * @param array<string, array{?string, ?string}>             $discounts the rate or the amount by line id
      * @param array{quoteId: string, number: string|null}|null   $quote
      * @param array{invoiceId: string, number: string|null}|null $invoice
      */
-    public static function of(DeliveryNote $note, DocumentTotals $totals, array $invoices = [], ?array $quote = null, ?array $invoice = null, ?ReceiverRule $receiverRule = null): self
+    public static function of(DeliveryNote $note, DocumentTotals $totals, array $invoices = [], ?array $quote = null, ?array $invoice = null, ?ReceiverRule $receiverRule = null, array $discounts = []): self
     {
         $header = $note->getHeader();
         $resource = new self();
@@ -555,6 +558,8 @@ final class DeliveryNoteResource
             'lotCode' => $line->getLotCode(),
             'sourceQuoteLineId' => $line->getSourceQuoteLineId()?->toRfc4122(),
             'sourceInvoiceLineId' => $line->getSourceInvoiceLineId()?->toRfc4122(),
+            'discountRate' => $discounts[$line->getId()->toRfc4122()][0] ?? null,
+            'discountAmount' => $discounts[$line->getId()->toRfc4122()][1] ?? null,
             'net' => $figures->net,
         ], $note->getLines(), $totals->lines);
         $resource->subtotalNet = $totals->subtotalNet;

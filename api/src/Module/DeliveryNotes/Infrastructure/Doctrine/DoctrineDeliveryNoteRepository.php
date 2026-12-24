@@ -282,28 +282,28 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         return Rows::entities($notes, DeliveryNote::class);
     }
 
-    public function quantitiesDelivering(Uuid $companyId, array $quoteLineIds): array
+    public function quantitiesDelivering(Uuid $companyId, array $sourceLineIds): array
     {
-        if ([] === $quoteLineIds) {
+        if ([] === $sourceLineIds) {
             return [];
         }
         $rows = $this->entityManager->createQueryBuilder()
-            ->select('l.id AS id', 'IDENTITY(l.deliveryNote) AS note', 'l.quantity AS quantity', 'l.unitPriceNet AS price', 'l.discountAmount AS discount', 'l.sourceQuoteLineId AS line')
+            ->select('l.id AS id', 'IDENTITY(l.deliveryNote) AS note', 'l.quantity AS quantity', 'l.unitPriceNet AS price', 'l.discountAmount AS discount', 'l.sourceQuoteLineId AS quoteLine', 'l.sourceInvoiceLineId AS invoiceLine')
             ->from(DeliveryNoteLine::class, 'l')
             ->join('l.deliveryNote', 'n')
             ->where('l.company = :company')
-            ->andWhere('l.sourceQuoteLineId IN (:lines)')
+            ->andWhere('l.sourceQuoteLineId IN (:lines) OR l.sourceInvoiceLineId IN (:lines)')
             ->andWhere('n.status <> :cancelled')
             ->orderBy('l.id')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('lines', self::ids($quoteLineIds), ArrayParameterType::STRING)
+            ->setParameter('lines', self::ids($sourceLineIds), ArrayParameterType::STRING)
             ->setParameter('cancelled', DeliveryNoteStatus::Cancelled->value)
             ->getQuery()
             ->getArrayResult();
         $lines = [];
         foreach (Rows::row($rows) as $row) {
             $row = Rows::row($row);
-            [$id, $line] = [$row['id'] ?? null, $row['line'] ?? null];
+            [$id, $line] = [$row['id'] ?? null, $row['quoteLine'] ?? $row['invoiceLine'] ?? null];
             if (!$id instanceof Uuid || !$line instanceof Uuid) {
                 throw new \UnexpectedValueException('A delivery note line the query names came back empty.');
             }

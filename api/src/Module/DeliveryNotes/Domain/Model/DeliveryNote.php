@@ -463,7 +463,7 @@ class DeliveryNote implements CompanyOwned
     }
 
     /**
-     * Keeps what each line gives of its quote line's discount, as the note says it when it is validated or cancelled:
+     * Keeps what each line gives of its quote's or its invoice's line's discount, as the note says it when it is validated or cancelled:
      * from then on nothing beside it, another note, a draft put back or the quote erased, changes what it reads. What a
      * line already keeps stays.
      *

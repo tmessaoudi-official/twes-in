@@ -263,6 +263,7 @@ describe('DeliveryNotesApi', () => {
           unitId: 'u1',
           unitPriceNet: '10.0000',
           net: '20.000',
+          discountAmount: '33.069',
           sourceInvoiceLineId: 'il1',
         },
       ],
@@ -275,6 +276,7 @@ describe('DeliveryNotesApi', () => {
     const note = await pending;
     expect(note.invoice).toEqual({ invoiceId: 'i7', number: 'FAC-2026-00007' });
     expect(note.lines[0]?.sourceInvoiceLineId).toBe('il1');
+    expect([note.lines[0]?.discountRate, note.lines[0]?.discountAmount]).toEqual([null, '33.069']);
     expect(note.lines[0]?.sourceQuoteLineId).toBeNull();
   });
 
@@ -346,6 +348,8 @@ describe('DeliveryNotesApi', () => {
           lotCode: null,
           sourceQuoteLineId: 'ql1',
           sourceInvoiceLineId: null,
+          discountRate: null,
+          discountAmount: null,
           net: '2500.000',
         },
       ],

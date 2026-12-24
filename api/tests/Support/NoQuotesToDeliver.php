@@ -45,6 +45,6 @@ final readonly class NoQuotesToDeliver implements DeliverableQuotes
 
     public static function noteDiscounts(DeliveryNoteRepository $notes): NoteDiscounts
     {
-        return new NoteDiscounts(new self(), $notes, new IntlCurrencyScales());
+        return new NoteDiscounts(new self(), new NoInvoicesToDeliver(), $notes, new IntlCurrencyScales());
     }
 }
