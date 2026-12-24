@@ -316,7 +316,10 @@ describe('NotificationChoices', () => {
       api.change.mockImplementation(
         () =>
           new Promise<void>((resolve, reject) =>
-            answers.push({ keep: resolve, refuse: () => reject(new HttpErrorResponse({ status: 0 })) }),
+            answers.push({
+              keep: resolve,
+              refuse: () => reject(new HttpErrorResponse({ status: 0 })),
+            }),
           ),
       );
       root = await render();

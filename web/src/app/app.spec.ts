@@ -18,6 +18,8 @@ import { BuildInfo } from './shared/build/build-info';
 import { Feedback } from './shared/feedback/feedback';
 import { HealthApi } from './shared/health/health-api';
 import { Session } from './shared/session/session';
+import { BrowserStorageSettings } from './shared/settings/browser-storage-settings';
+import { SettingsFacade } from './shared/settings/settings-facade';
 import { RecordedFeedback } from './shared/testing/feedback';
 
 class StaticLoader implements TranslateLoader {
@@ -90,6 +92,7 @@ describe('App', () => {
         { provide: Session, useExisting: AuthFacade },
         { provide: HealthApi, useValue: { status: () => of('ok') } },
         { provide: Feedback, useClass: RecordedFeedback },
+        { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: BuildInfo, useValue: { newWeb: signal(false), start: () => undefined } },
         provideTranslateService({
           lang: 'fr',

@@ -344,3 +344,56 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-23 23:24] ASSUMED (review): An unpaid company is « bloquée » / locked on its members' waiting page too, not only on the operators' page (rule: a fix is a class).
 - [2026-12-23 23:24] ASSUMED (review): The parity rule « chooses over the French plurals » changed: Arabic must still choose wherever French does, and may now also choose where the French word does not change, as with « mois ». A new, stricter case refuses an Arabic count set bare before a noun.
 - [2026-12-23 23:24] ASSUMED (review): The dated entries of docs/SPEC.md § 7 and docs/release-26-install-day.md keep the old name « société ». These picks are not logged in § 7.
+
+## Second pass: w3-web-forms
+
+- [2026-12-24 00:38] ASSUMED (review): Schedule dialogs stay open and send themselves. Rule: one canon per family, the form dialogs' existing one.
+- [2026-12-24 00:38] ASSUMED (review): The vendor page's tab goes in the address with the customer's. Rule: a fix is a class.
+- [2026-12-24 00:38] ASSUMED (review): Replacing one open contact with another asks first. Rule: the list editors' existing canon.
+- [2026-12-24 00:38] ASSUMED (review): The stock plan's forms use the liveRecord merge; a change made over an older version is still refused by the server. Rule: one canon per family.
+- [2026-12-24 00:38] ASSUMED (review): A refused merge hides its preview but keeps the choice of record, since another choice can lift the refusal. Rule: guide, never choose.
+- [2026-12-24 00:38] ASSUMED (review): Status counts answer filter_refused as their list does; other reads take the default reasons. Rule: one canon per family.
+- [2026-12-24 00:38] ASSUMED (review): A withholding among an expense's taxes is said to be entered when the expense is paid, as the expense screen already does; no fiscal rule added. Rule: a refusal says what to change.
+- [2026-12-24 00:38] ASSUMED (review): An owner's address being typed when an owner arrives stays on screen. Rule: nothing typed is lost.
+- [2026-12-24 00:38] ASSUMED (review): Scanning several pieces with no serial number makes one line a piece, and a label naming a number counts one whatever multiplier was typed. Rule: the stock movement form already counts a serial number as one piece.
+- [2026-12-24 00:38] ASSUMED (review): A bare markAllAsTouched() is refused by ESLint rather than by a new shell gate, and web.md says so. Rule: a gate where the class can be found mechanically.
+
+## Second pass: w3-records
+
+- [2026-12-24 00:38] ASSUMED (review): A contact put back follows its merge instead of being refused, reversing the 2026-12-11 00:58 entry; logged ASSUMED (review) in stable-release.plan.md (rule: one canon per family).
+- [2026-12-24 00:38] ASSUMED (review): Once a company has an owner, an owner invitation from a platform operator who is no member, or from a deleted account, no longer works, and its link says so before the form (rules: only its owners invite the next; every outcome shown at once).
+- [2026-12-24 00:38] ASSUMED (review): Customer and vendor numbers keep text order (an existing test holds it).
+- [2026-12-24 00:38] ASSUMED (review): An item a pass could not do is logged and left to the next pass (the existing PassFailures canon).
+- [2026-12-24 00:38] ASSUMED (review): A note of an invoice discounted on the whole says its line's part of that discount as an amount, taken from the invoice's own totals (rule: a note reads what the customer was billed).
+
+## Second pass: w3-web-canon
+
+- [2026-12-24] ASSUMED (review): The typing pause is 300 ms on every screen: SPEC § 7, 2026-09-17 ruling 3, and one canon per family
+- [2026-12-24] ASSUMED (review): A price review waits for the options instead of showing a figure from a guess: guide, never guess
+- [2026-12-24] ASSUMED (review): ReadFailed adds the API's answer with the existing feedback.unknown_refusal sentence and nothing for a lost connection: the canon the row states, no new text
+- [2026-12-24] ASSUMED (review): The customer screen names no code, because a customer reads it
+- [2026-12-24] ASSUMED (review): Row 13: no shared cache was built; each holder hears the kinds it shows instead (a fix is a class; stale screen), since a cache would trade one request for a freshness risk
+- [2026-12-24] ASSUMED (review): A new product, customer or expense form also reads its choices again when they change elsewhere, keeping what is typed: every outcome shown at once in every tab
+- [2026-12-24] ASSUMED (review): A support access that ends by its own time says nothing about the owner: unchanged behaviour
+
+## Second pass: w3-states
+
+- [2026-12-24] ASSUMED (review): An undo already undone is said as success (the ALREADY_UNDONE canon)
+- [2026-12-24] ASSUMED (review): The price review's state is told before its version (S1.8k ruling)
+- [2026-12-24] ASSUMED (review): A 404 on a delete or a merge reads the record again (S1.8k7's canon)
+- [2026-12-24] ASSUMED (review): A photo is handed over once, then once more, then let go (the row's own words). This supersedes the 2026-10-09 ASSUMED 'deleted as taken'; I did not edit that entry in SPEC section 7
+- [2026-12-24] ASSUMED (review): Every request still holding the ended session gets the 401 that names its end; a changed password offers to sign in again, a deletion never does
+- [2026-12-24] ASSUMED (review): The old computer's marks are dropped at import, not at export, so archives already made are covered
+- [2026-12-24] ASSUMED (review): A wording goes back to the release before only when the original is the same (never choose the words of a text that differs)
+- [2026-12-24] ASSUMED (review): A bucket is waited for 10 s, an upload 60 s as before: with a 1 s bound a 24 MB upload still moving was cut, because only received bytes count as activity
+
+## Second pass: w3-rulings
+
+- [2026-12-24] ASSUMED (review): Ruling 1: goods are marked only when the earlier invoice is credited whole; one still standing bills its own sale, so its copy is another
+- [2026-12-24] ASSUMED (review): Ruling 1: what is still out is counted over every invoice of the same goods, and only the remainder leaves stock
+- [2026-12-24] ASSUMED (review): Ruling 1: a returned tick on a credit note of goods already out brings them back against the original sale; without the tick nothing moves
+- [2026-12-24] ASSUMED (review): Ruling 1: goods already out ask for no lot and no receiver, and leave nothing to deliver
+- [2026-12-24] ASSUMED (review): Ruling 1: PDF, exports and recurring drafts deliberately leave the mark; a list says the mark but not the quantity or the earlier invoice
+- [2026-12-24] ASSUMED (review): Ruling 2: the missing vendor can be chosen with the payment; the refusal stands with the Vendors module off, said on the rate; a 0 % rate with no vendor stays allowed
+- [2026-12-24] ASSUMED (review): Ruling 3: the days of the expense and of its payment must both be in an open period; a vendor switched off since is accepted so that undo always works; an expense naming no vendor is refused
+- [2026-12-24] ASSUMED (review): Ruling 4: every VAT at 0 % whose tax words no mention is named, on credit notes too; a line with no VAT at all is outside the ruling; the preview is read again at each issue click
