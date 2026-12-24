@@ -459,6 +459,21 @@ export function steppedBy(fit: PlanFrame, view: PlanView, dx: number, dy: number
   };
 }
 
+/** The view moved onto a shape it does not show whole, its scale kept; the view as it is when the shape is seen. */
+export function shownWithin(fit: PlanFrame, view: PlanView, rect: PlanRectangle): PlanView {
+  const shown = shownFrame(fit, view);
+  const body = planBounds([rect]);
+  const seen =
+    body.minX >= shown.x &&
+    body.minY >= shown.y &&
+    body.maxX <= shown.x + shown.width &&
+    body.maxY <= shown.y + shown.height;
+
+  return seen
+    ? view
+    : { scale: view.scale, cx: rect.x + rect.width / 2, cy: rect.y + rect.depth / 2 };
+}
+
 /** The lengths a scale bar may say: the ones a person reads at a glance and can count on the grid. */
 const SCALE_BAR_LENGTHS = [0.5, 1, 2, 5, 10, 20, 50, 100] as const;
 

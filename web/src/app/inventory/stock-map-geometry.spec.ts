@@ -20,6 +20,7 @@ import {
   scaleBarMetres,
   steppedBy,
   shownFrame,
+  shownWithin,
   zoomedAt,
   PLAN_ZOOM_MAX,
   type PlanFrame,
@@ -760,6 +761,34 @@ describe('zoom and pan', () => {
 
     expect(shownFrame(floor, view).x).toBe(12);
     expect(shownFrame(floor, steppedBy(floor, view, -4, 0)).x).toBe(8);
+  });
+});
+
+describe('shownWithin', () => {
+  const fit = { x: 0, y: 0, width: 40, height: 20 };
+  const view = { scale: 4, cx: 5, cy: 2.5 };
+
+  it('leaves the view where it is for a shape it already shows whole', () => {
+    expect(shownWithin(fit, view, rect({ x: 1, y: 1, width: 4, depth: 1 }))).toBe(view);
+  });
+
+  it('moves onto a shape out of sight, or shown in part, without coming nearer or going back', () => {
+    expect(shownWithin(fit, view, rect({ x: 30, y: 15, width: 4, depth: 1 }))).toEqual({
+      scale: 4,
+      cx: 32,
+      cy: 15.5,
+    });
+    expect(shownWithin(fit, view, rect({ x: 8, y: 1, width: 4, depth: 1 }))).toEqual({
+      scale: 4,
+      cx: 10,
+      cy: 1.5,
+    });
+    // Its body and not its box: turned upright, this one reaches out of sight below.
+    expect(shownWithin(fit, view, rect({ x: 3, y: 3, width: 4, depth: 1, rotation: 90 }))).toEqual({
+      scale: 4,
+      cx: 5,
+      cy: 3.5,
+    });
   });
 });
 

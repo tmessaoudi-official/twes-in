@@ -798,7 +798,7 @@
                 type="button"
                 class="flex items-baseline gap-2 rounded-lg border border-outline-variant p-2 text-start"
                 [class.bg-secondary-container]="chosen().has(shape.drawing.id)"
-                (click)="choose($event, shape.drawing)"
+                (click)="chooseListed($event, shape.drawing)"
                 [attr.aria-pressed]="chosen().has(shape.drawing.id)"
                 [attr.data-testid]="'stock-drawing-' + shape.drawing.locationCode"
               >
@@ -828,7 +828,7 @@
                     type="button"
                     class="flex items-baseline gap-2 rounded-lg border border-outline-variant p-2 text-start"
                     [class.bg-secondary-container]="built.piece.id === selectedStructureId()"
-                    (click)="pressStructure(built.piece)"
+                    (click)="pressListed(built.piece)"
                     [attr.aria-pressed]="built.piece.id === selectedStructureId()"
                     [attr.data-testid]="'stock-structure-row-' + built.piece.id"
                   >
@@ -1025,6 +1025,7 @@
               arrows move what is shown. Its buttons keep their own Enter and Space.
             -->
             <div
+              #board
               class="twes-map-board-area flex flex-col focus-visible:outline-2 focus-visible:outline-accent-text lg:h-[max(20rem,calc(100dvh-24rem-var(--twes-cookie-notice-height,0px)))]"
               tabindex="0"
               role="group"
@@ -1057,6 +1058,8 @@
                   [class.cursor-grab]="!tracing() && zoom() > 1 && spaceHeld()"
                   [class.touch-none]="tracing() || zoom() > 1"
                   (wheel)="wheel($event)"
+                  (pointerenter)="overPlan = true"
+                  (pointerleave)="overPlan = false"
                   (pointerdown)="press($event)"
                   (document:pointermove)="drags($event)"
                   (document:pointerup)="drops($event)"

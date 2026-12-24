@@ -4786,4 +4786,157 @@ describe('StockMapPage', () => {
     expect(q('place-movement')).not.toBeNull();
     expect(chosenCodes()).toEqual(['R1']);
   });
+
+  // ——— a nearer view follows what it is asked to show ———
+
+  /** A long floor, a rack at its near end and one at its far end, seen four times nearer on the near end. */
+  async function nearTheEntrance(url?: string): Promise<void> {
+    floors.set([upstairs, { ...ground, widthMetres: '40.000', depthMetres: '20.000' }]);
+    drawings.set([drawn, { ...rackTwo, x: '34.000', y: '17.000' }]);
+    structures.set([wall, { ...wall, id: 's2', name: 'Mur sud', x: '33.000', y: '19.000' }]);
+    if (url !== undefined) await TestBed.inject(Router).navigateByUrl(url);
+    await settle();
+    const svg = surface();
+    for (let turn = 0; turn < 4; turn += 1) {
+      svg.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -1, clientX: 1, clientY: 101, cancelable: true }),
+      );
+      await settle();
+    }
+    expect(seen(drawings()[0]!)).toBe(true);
+    expect(seen(drawings()[1]!)).toBe(false);
+  }
+  /** Whether the whole of an unturned shape is within what the plan shows. */
+  const seen = (row: { x: string; y: string; width: string; depth: string }): boolean => {
+    const [x, y, width, depth] = viewBox().split(' ').map(Number) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return (
+      Number(row.x) >= x &&
+      Number(row.y) >= y &&
+      Number(row.x) + Number(row.width) <= x + width &&
+      Number(row.y) + Number(row.depth) <= y + depth
+    );
+  };
+
+  it('brings a place chosen in the lists or with Tab into a nearer view, at the same scale, and leaves one seen where it is', async () => {
+    await nearTheEntrance();
+    const scale = partOf(viewBox(), 2);
+    const entrance = viewBox();
+    press('stock-drawing-R1');
+    await settle();
+    expect(viewBox()).toBe(entrance);
+
+    boardKey('Tab');
+    await settle();
+    expect(chosenCodes()).toEqual(['R2']);
+    expect(seen(drawings()[1]!)).toBe(true);
+    expect(partOf(viewBox(), 2)).toBe(scale);
+
+    press('stock-drawing-R1');
+    await settle();
+    expect(seen(drawings()[0]!)).toBe(true);
+    press('stock-structure-row-s2');
+    await settle();
+    expect(seen(structures()[1]!)).toBe(true);
+    expect(partOf(viewBox(), 2)).toBe(scale);
+  });
+
+  it('brings the place a search’s card goes to into a nearer view', async () => {
+    drawings.set([drawn]);
+    const far = {
+      ...vis,
+      rows: vis.rows.map((row) =>
+        row.locationId === 'l1' ? { ...row, locationId: 'l5', locationCode: 'R2' } : row,
+      ),
+    };
+    await search('/?product=p1', far);
+    await nearTheEntrance();
+
+    press('stock-map-where-l5');
+    await settle();
+    expect(q('stock-map-selection')?.textContent).toContain('R2');
+    expect(seen(drawings()[1]!)).toBe(true);
+  });
+
+  it('brings the shape a refusal names into a nearer view, its form open beside it', async () => {
+    drawings.set([drawn]);
+    await nearTheEntrance();
+    press('stock-drawing-R2');
+    await settle();
+    boardKey('ArrowLeft');
+    await settle();
+    press('stock-drawing-R1');
+    await settle();
+    facade.changePlan.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusedEntry.set('moves[0].x');
+      return null;
+    });
+    press('stock-plan-save');
+    await settle();
+    await settle();
+
+    expect(q('stock-drawing-form')).not.toBeNull();
+    expect(chosenCodes()).toEqual(['R2']);
+    expect(seen({ ...drawings()[1]!, x: '33.750' })).toBe(true);
+  });
+
+  it('opens another floor whole, whatever part of the last one was looked at', async () => {
+    press('stock-map-zoom-in');
+    await settle();
+    expect((q('stock-map-fit') as HTMLButtonElement).disabled).toBe(false);
+    // The same floor read again keeps what is looked at.
+    floors.set([upstairs, { ...ground, version: 2 }]);
+    await settle();
+    expect((q('stock-map-fit') as HTMLButtonElement).disabled).toBe(false);
+
+    press('stock-floor-f2');
+    await settle();
+    expect((q('stock-map-fit') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('stock-map-zoom')?.textContent?.trim()).toMatch(/^100\s%$/);
+  });
+
+  it('keeps Space from scrolling the page while it holds a nearer plan, and leaves it alone elsewhere', async () => {
+    const space = (target: EventTarget = document.body): boolean => {
+      const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const svg = surface();
+    const board = q('stock-map-board') as HTMLElement;
+    svg.dispatchEvent(new MouseEvent('pointerenter'));
+    // The whole floor shown leaves nowhere to move to, so Space is still the page's.
+    expect(space()).toBe(false);
+    expect(space(board)).toBe(false);
+
+    press('stock-map-zoom-in');
+    await settle();
+    expect(space()).toBe(true);
+    expect(space(q('stock-map-zoom-in') as HTMLElement)).toBe(false);
+
+    // Carried past the board's edge, the plan is still held.
+    fire(svg, 'pointerdown', 200, 200);
+    svg.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(space()).toBe(true);
+    fire(document, 'pointerup', 260, 200);
+    expect(space()).toBe(false);
+    expect(space(board)).toBe(true);
+  });
+
+  it('shows on a nearer plan the place chosen in the volume, once back on it', async () => {
+    await nearTheEntrance('/');
+    press('stock-map-view-volume');
+    await settle();
+    fixture.debugElement.query(By.directive(StockMapVolume)).triggerEventHandler('pick', 'd3');
+    await settle();
+    press('stock-map-view-plan');
+    await settle();
+
+    expect(chosenCodes()).toEqual(['R2']);
+    expect(seen(drawings()[1]!)).toBe(true);
+  });
 });

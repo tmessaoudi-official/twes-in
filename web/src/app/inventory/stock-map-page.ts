@@ -97,6 +97,7 @@ import {
   pointerMetres,
   scaleBarMetres,
   shownFrame,
+  shownWithin,
   steppedBy,
   zoomedAt,
   repeatedFrom,
@@ -385,6 +386,8 @@ export class StockMapPage implements OnInit {
    */
   private readonly surfaceElement = viewChild<ElementRef<SVGSVGElement>>('surface');
   private readonly surface = signal<{ width: number; height: number } | null>(null);
+  /** What holds the drawing and its controls, and takes the focus for the plan's keys. */
+  private readonly board = viewChild<ElementRef<HTMLElement>>('board');
 
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
@@ -419,6 +422,8 @@ export class StockMapPage implements OnInit {
 
     return floors.find((one) => one.id === chosen) ?? floors[0] ?? null;
   });
+  /** Which floor that is, unmoved when the same one is read again. */
+  private readonly shownFloorId = computed(() => this.floor()?.id ?? null);
 
   // ——— the floor's draft: what is arranged and not saved yet ———
 
@@ -512,9 +517,13 @@ export class StockMapPage implements OnInit {
 
   /**
    * What part of the floor is being looked at: nothing while the whole of it is shown, which is where the plan
-   * starts and what the "fit" button goes back to (docs/SPEC.md § 7, 2026-09-22).
+   * starts and what the "fit" button goes back to (docs/SPEC.md § 7, 2026-09-22). Another floor starts whole too:
+   * the corner looked at was the last one's.
    */
-  protected readonly view = signal<PlanView | null>(null);
+  protected readonly view = linkedSignal<string | null, PlanView | null>({
+    source: this.shownFloorId,
+    computation: () => null,
+  });
 
   /** The frame actually drawn — the floor's own until someone comes nearer. */
   protected readonly viewed = computed(() => {
@@ -1054,7 +1063,9 @@ export class StockMapPage implements OnInit {
     if (row.floorId === null || row.locationId === null) return;
     if (row.floorId !== this.floor()?.id) await this.showFloor(row.floorId);
     const drawing = this.drawnRows().find((one) => one.locationId === row.locationId);
-    if (drawing) this.select(drawing);
+    if (!drawing) return;
+    this.select(drawing);
+    this.bringIntoView(drawing);
   }
 
   /** A code scanned while reading the plan: the stocked product it names, looked for, its whole code offered first. */
@@ -1454,12 +1465,14 @@ export class StockMapPage implements OnInit {
     const refused = this.facade.refusals();
     const id = entry === null || this.floor()?.id !== floorId ? null : sourceOf(sources, entry);
     const piece = id === null ? undefined : this.builtRows().find((one) => one.id === id);
-    if (piece !== undefined) this.openStructure(piece);
-    else if (id !== null && this.drawnRows().some((one) => one.id === id)) this.openDrawing(id);
-    else {
+    const refusedShape = piece ?? this.drawnRows().find((one) => one.id === id);
+    if (refusedShape === undefined) {
       this.refusalLine.placed(refused, refused);
       return;
     }
+    if (piece !== undefined) this.openStructure(piece);
+    else this.openDrawing(refusedShape.id);
+    this.bringIntoView(refusedShape);
     // Said under its field once the shape's editor is drawn; what is not that shape's, or no field there takes, is
     // said on the line above the board.
     const shaped = shapeRefusals(refused, entry);
@@ -1612,7 +1625,9 @@ export class StockMapPage implements OnInit {
   /** A place clicked in the 3D is chosen as a click on the plan chooses it. */
   protected pickInVolume(drawingId: string): void {
     const drawing = this.drawnRows().find((one) => one.id === drawingId);
-    if (drawing !== undefined) this.select(drawing);
+    if (drawing === undefined) return;
+    this.select(drawing);
+    this.bringIntoView(drawing);
   }
 
   private chooseOnly(id: string | null): void {
@@ -1636,6 +1651,12 @@ export class StockMapPage implements OnInit {
     if (chosen.has(drawing.id)) chosen.delete(drawing.id);
     else chosen.add(drawing.id);
     this.chooseGroup(chosen);
+  }
+
+  /** A rectangle chosen in « Dessiné sur cet étage », as a click on the plan chooses it, and shown there. */
+  protected chooseListed(event: MouseEvent, drawing: StockDrawingRow): void {
+    this.choose(event, drawing);
+    this.bringIntoView(drawing);
   }
 
   /**
@@ -1758,10 +1779,16 @@ export class StockMapPage implements OnInit {
     this.editingStructure.set(null);
   }
 
-  /** A piece pressed on the plan or in the list: read in Consulter, opened in Aménager. */
+  /** A piece pressed on the plan: read in Consulter, opened in Aménager. */
   protected pressStructure(piece: StockStructureRow): void {
     if (this.arranging()) this.openStructure(piece);
     else this.selectStructure(piece);
+  }
+
+  /** A piece pressed in the list, as on the plan, and shown there. */
+  protected pressListed(piece: StockStructureRow): void {
+    this.pressStructure(piece);
+    this.bringIntoView(piece);
   }
 
   /** A rectangle's form opened beside the board: the rectangle chosen, everything else's form closed. */
@@ -2184,7 +2211,14 @@ export class StockMapPage implements OnInit {
   protected spaceDown(event: KeyboardEvent): void {
     if (event.key !== ' ' || typed(event.target)) return;
     this.spaceHeld.set(true);
+    // Over a nearer plan the key holds the plan, and would else scroll the page away under the hand; it stays the
+    // page's anywhere else, and while the whole floor is shown.
+    const held = this.pan !== null || this.overPlan || event.target === this.board()?.nativeElement;
+    if (this.view() !== null && held) event.preventDefault();
   }
+
+  /** The pointer is over the drawing. */
+  protected overPlan = false;
 
   protected spaceUp(event: KeyboardEvent): void {
     if (event.key === ' ') this.spaceHeld.set(false);
@@ -2398,6 +2432,7 @@ export class StockMapPage implements OnInit {
     const next = ahead.find((one) => this.shown(layerOf(one)));
     if (next === undefined) return false;
     this.select(next);
+    this.bringIntoView(next);
 
     return true;
   }
@@ -2419,6 +2454,12 @@ export class StockMapPage implements OnInit {
   /** Showing the whole floor is held as "no view at all", so the two ways of saying it cannot disagree. */
   private look(view: PlanView): void {
     this.view.set(view.scale <= PLAN_ZOOM_MIN ? null : view);
+  }
+
+  /** A nearer view moved onto a shape chosen elsewhere than on the plan, which else would look not found there. */
+  private bringIntoView(row: StockDrawingRow | StockStructureRow): void {
+    const view = this.view();
+    if (view !== null) this.look(shownWithin(this.frame(), view, rectOf(row)));
   }
 
   /** What every gesture starts with: the frame and the viewport frozen, and the metre the pointer began on. */
