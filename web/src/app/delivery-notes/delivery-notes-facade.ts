@@ -274,11 +274,14 @@ export class DeliveryNotesFacade {
     return this.step(id, () => this.api.duplicate(companyId, id));
   }
 
-  /** What of the note is still to invoice, or null with the reason in `error`. */
+  /**
+   * What of the note is still to invoice, or null with the reason in `error`. The screen is busy meanwhile, or a second
+   * press would ask how much to invoice twice.
+   */
   async left(companyId: string, id: string): Promise<DeliveryNoteLeft | null> {
     this.state.clearError();
     try {
-      return await this.api.left(companyId, id);
+      return await this.state.marked(() => this.api.left(companyId, id));
     } catch (error) {
       this.state.fail(error);
       return null;

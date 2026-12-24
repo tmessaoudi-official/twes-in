@@ -104,6 +104,8 @@ export class StockMovementsPage {
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
 
+  /** Whether a receipt's cost is about to be asked, its dialog not open yet. */
+  private preparingCost = false;
   /** A receipt left « à compléter » takes its cost here, from whoever may read costs (audit 2026-10-06, C challenge 9). */
   private readonly enterCostAction: RowAction<StockMovementListRow> = {
     id: 'enter-cost',
@@ -236,9 +238,12 @@ export class StockMovementsPage {
    */
   private async enterCost(receipt: StockMovementListRow): Promise<void> {
     const companyId = this.company()?.id;
-    if (!companyId) return;
+    if (!companyId || this.preparingCost) return;
+    // The read marks nothing busy, being a hint elsewhere: a second press meanwhile would ask the cost twice.
+    this.preparingCost = true;
     const mode =
       (await this.facade.receiptCost(companyId, receipt.productId, '1', '0'))?.mode ?? null;
+    this.preparingCost = false;
     const descriptor = receiptCostForm(mode);
     const group = buildFormGroup(descriptor, receiptCostValues());
     const enter = (values: FormValues): Promise<FormAnswer<unknown>> => {

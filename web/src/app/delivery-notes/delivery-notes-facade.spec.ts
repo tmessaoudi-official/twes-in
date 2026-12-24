@@ -320,6 +320,18 @@ describe('DeliveryNotesFacade', () => {
     expect(facade.error()).toBeNull();
   });
 
+  it('holds the screen while what is left of a note is read, so a second press asks nothing twice', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.left.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+    const read = facade.left('c1', 'n1');
+    expect(facade.busy()).toBe(true);
+    answer({ lines: [] });
+    await read;
+
+    expect(facade.busy()).toBe(false);
+  });
+
   it('answers what is left of a note, or null with the reason in `error`', async () => {
     const left = { lines: [{ lineId: 'l1', quantity: '2.000', invoiced: '0.000', left: '2.000' }] };
     api.left.mockResolvedValue(left);

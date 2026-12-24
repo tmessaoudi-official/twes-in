@@ -170,12 +170,12 @@ export class PurchasesFacade {
 
   /**
    * Where the order's goods are offered to go, or null with the reason in `error`: the receipt cannot be offered
-   * without the places it puts goods in.
+   * without the places it puts goods in. The screen is busy meanwhile, or a second press would open a second receipt.
    */
   async receiving(companyId: string, id: string): Promise<Receiving | null> {
     this.state.clearError();
     try {
-      return await this.api.receiving(companyId, id);
+      return await this.state.marked(() => this.api.receiving(companyId, id));
     } catch (error) {
       this.state.fail(error);
       return null;

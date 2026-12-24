@@ -383,6 +383,27 @@ describe('StockMovementsPage', () => {
     expect(effectToasts()).toEqual(['inventory.receipt_cost.entered:definitif']);
   });
 
+  it('asks a receipt’s cost once for two presses made while what the company leaves open is read', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    facade.receiptCost.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    shown.set([uncosted]);
+    await settle();
+
+    q('row-action-enter-cost-m2')!.click();
+    q('row-action-enter-cost-m2')!.click();
+    answer({ mode: 'average' });
+    await settle();
+
+    expect(facade.receiptCost).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+
+    document.body.querySelector<HTMLElement>('[data-testid="receipt-cost-keep"]')!.click();
+    await settle();
+    q('row-action-enter-cost-m2')!.click();
+    await settle();
+    expect(facade.receiptCost).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the cost asked when the API refuses it, saying why under the cost', async () => {
     facade.enterReceiptCost.mockResolvedValue({
       refused: [{ field: 'unitCost', reason: 'invalid_price', params: {} }],
