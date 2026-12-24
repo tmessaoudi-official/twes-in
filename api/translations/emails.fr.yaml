@@ -249,6 +249,12 @@ security_notice:
     factors_replaced:
         heading: 'Facteurs de connexion réinitialisés'
         body: 'La personne qui gère votre installation a retiré les seconds facteurs de votre compte (application d’authentification, codes de secours et, le cas échéant, clés d’accès) et fermé toutes vos sessions. À votre prochaine connexion avec votre mot de passe, vous en configurerez un nouveau.'
+    factors_replaced_passkeys_kept:
+        heading: 'Facteurs de connexion réinitialisés, clés d’accès conservées'
+        body: 'La personne qui gère votre installation a retiré l’application d’authentification et les codes de secours de votre compte et fermé toutes vos sessions. Vos clés d’accès restent : à votre prochaine connexion, l’une d’elles vous sera demandée après votre mot de passe.'
+    factors_replaced_second_step_off:
+        heading: 'Facteurs de connexion réinitialisés, vérification en deux étapes désactivée'
+        body: 'La personne qui gère votre installation a retiré les seconds facteurs de votre compte (application d’authentification, codes de secours et, le cas échéant, clés d’accès) et fermé toutes vos sessions. La vérification en deux étapes est désormais désactivée : votre mot de passe suffit pour vous connecter. Vous pouvez la réactiver dans « Mon compte ».'
     operator_deactivated:
         heading: 'Compte désactivé'
         body: 'La personne qui gère votre installation a désactivé votre compte et fermé toutes vos sessions : il ne permet plus de se connecter. Si vous pensez que c’est une erreur, adressez-vous à elle.'

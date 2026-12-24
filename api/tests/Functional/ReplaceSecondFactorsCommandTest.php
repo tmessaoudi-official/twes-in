@@ -28,7 +28,7 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
 {
     private const string PASSWORD = 'correct horse battery staple';
 
-    public function testTheAuthenticatorAndRecoveryCodesGoEverySessionEndsAndTheNextSignInEnrolsAgain(): void
+    public function testTheAuthenticatorAndRecoveryCodesGoEverySessionEndsAndAKeptPasskeyIsStillAsked(): void
     {
         $this->createUser('lost@twes.local', self::PASSWORD, operator: true);
         $this->withRecoveryCodes('lost@twes.local', 3);
@@ -41,7 +41,10 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertStringContainsString('authenticator app and 3 recovery codes', $tester->getDisplay());
-        self::assertSame(['factors_replaced'], $this->securityNotices(), 'its owner is told by mail');
+        self::assertStringContainsString('keeps 1 passkey', self::display($tester), 'whoever runs it is told the next sign-in still asks one');
+        self::assertStringContainsString('--with-passkeys', self::display($tester));
+        self::assertStringNotContainsString('sets up a new factor', self::display($tester));
+        self::assertSame(['factors_replaced_passkeys_kept'], $this->securityNotices(), 'its owner is told by mail');
         $user = $this->userOf('lost@twes.local');
         self::assertFalse($user->hasTotp());
         self::assertSame(0, $this->rowsFor('recovery_code', $user));
@@ -55,7 +58,7 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
         self::assertSame([true], $sessions, 'and its record says so, so no list of devices shows it as signed in');
 
         $this->postJson('/api/auth/login', ['email' => 'lost@twes.local', 'password' => self::PASSWORD]);
-        self::assertResponseIsSuccessful();
+        self::assertTrue($this->json()['mfaRequired'] ?? null, 'the passkey kept is asked for');
 
         $actions = $this->em()->getConnection()->fetchAllAssociative(
             'SELECT action, changes, actor_user_id FROM audit_log WHERE entity_type = ? AND entity_id = ?',
@@ -72,7 +75,10 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
     public function testTheAccountIsHeldAtTheEnrolmentAfterSigningInWithItsPasswordAlone(): void
     {
         $this->createUser('lost@twes.local', self::PASSWORD, operator: true);
-        self::assertSame(Command::SUCCESS, $this->replace(['email' => 'lost@twes.local', '--force' => true])->getStatusCode());
+        $tester = $this->replace(['email' => 'lost@twes.local', '--force' => true]);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('sets up a new factor', self::display($tester));
+        self::assertSame(['factors_replaced'], $this->securityNotices());
 
         $this->postJson('/api/auth/login', ['email' => 'lost@twes.local', 'password' => self::PASSWORD]);
         self::assertResponseIsSuccessful();
@@ -80,6 +86,57 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
         $this->client->request('GET', '/api/platform/companies');
         self::assertResponseStatusCodeSame(403);
         self::assertSame('mfa_enrolment_required', $this->json()['error'] ?? null);
+    }
+
+    /** Nothing asks a second factor of this account: told that it will set one up, its owner would look for a page that never comes. */
+    public function testAnAccountNothingRequiresAFactorOfIsToldItsSecondStepIsOff(): void
+    {
+        $this->createUser('lost@twes.local', self::PASSWORD, $this->createCompany('Acme'), ['customer.read'], 'Clerk', authenticator: true);
+
+        $tester = $this->replace(['email' => 'lost@twes.local', '--force' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('its password alone signs it in', self::display($tester));
+        self::assertStringNotContainsString('sets up a new factor', self::display($tester));
+        self::assertSame(['factors_replaced_second_step_off'], $this->securityNotices());
+
+        $this->postJson('/api/auth/login', ['email' => 'lost@twes.local', 'password' => self::PASSWORD]);
+        self::assertResponseIsSuccessful();
+        self::assertNotTrue($this->json()['mfaRequired'] ?? null);
+        $this->client->request('GET', '/api/auth/me');
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->section($this->json(), 'mfa')['required'] ?? null);
+    }
+
+    /** With a passkey alone and no word of taking it, nothing goes: saying the account had no factor would send its holder to a sign-in that asks one. */
+    public function testAPasskeyOnlyAccountIsLeftAsItIsAndSaidSo(): void
+    {
+        $this->createUser('lost@twes.local', self::PASSWORD, $this->createCompany('Acme'), ['customer.read'], 'Clerk');
+        $this->withPasskey('lost@twes.local');
+
+        $tester = $this->replace(['email' => 'lost@twes.local', '--force' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertStringContainsString('keeps 1 passkey', self::display($tester));
+        self::assertStringContainsString('Nothing was changed', self::display($tester));
+        self::assertStringContainsString('--with-passkeys', self::display($tester));
+        self::assertStringNotContainsString('no second factor', self::display($tester));
+        self::assertSame([], $this->securityNotices());
+        self::assertSame(1, $this->rowsFor('passkey', $this->userOf('lost@twes.local')));
+    }
+
+    /** A passkey made on another name is asked for and cannot answer: kept, it leaves the account shut out. */
+    public function testAKeptPasskeyThatWorksOnlyElsewhereIsSaidToShutTheAccountOut(): void
+    {
+        $this->createUser('lost@twes.local', self::PASSWORD, operator: true);
+        $this->withPasskey('lost@twes.local');
+        $this->em()->getConnection()->executeStatement("UPDATE passkey SET host = 'elsewhere.example'");
+        $this->em()->clear();
+
+        $tester = $this->replace(['email' => 'lost@twes.local', '--force' => true]);
+
+        self::assertStringContainsString('none works at the installation\'s current address', self::display($tester));
+        self::assertStringContainsString('--with-passkeys', self::display($tester));
     }
 
     public function testPasskeysGoTooWhenAsked(): void
@@ -134,6 +191,12 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
         self::assertStringContainsString('has no second factor to replace', $tester->getDisplay());
         $audited = $this->em()->getConnection()->fetchOne('SELECT count(*) FROM audit_log WHERE action = ?', [ReplaceSecondFactors::REPLACED]);
         self::assertSame(0, $audited);
+    }
+
+    /** What the command wrote, its boxes' line breaks folded: a sentence is read whole whatever the terminal's width. */
+    private static function display(CommandTester $tester): string
+    {
+        return preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '';
     }
 
     private function withRecoveryCodes(string $email, int $count): void

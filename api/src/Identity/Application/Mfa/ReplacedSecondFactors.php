@@ -9,13 +9,19 @@ declare(strict_types=1);
 
 namespace App\Identity\Application\Mfa;
 
-/** What a replacement took away from an account, for the person running it to read. */
+/** What a replacement took away from an account and what its next sign-in then asks, for the person running it to read. */
 final readonly class ReplacedSecondFactors
 {
     public function __construct(
         public bool $authenticator,
         public int $recoveryCodes,
         public int $passkeys,
+        /** Left in place, and asked for at the next sign-in. */
+        public int $passkeysKept,
+        /** Of those kept, the ones made on the name passkeys are bound to now: the others cannot answer. */
+        public int $passkeysThatWork,
+        /** Whether the account must carry a second factor, so sets one up where none is left. */
+        public bool $required,
     ) {
     }
 

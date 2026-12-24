@@ -27,7 +27,13 @@ enum SecurityChange: string
     case PasswordChanged = 'password_changed';
     case PasswordReset = 'password_reset';
     case RecoveryCodesRenewed = 'recovery_codes_renewed';
+    /**
+     * Whoever runs the installation removed its second factors. Three words for what its next sign-in then does: a new
+     * factor to set up, a passkey kept and still asked, or no second step at all where nothing requires one of it.
+     */
     case FactorsReplaced = 'factors_replaced';
+    case FactorsReplacedPasskeysKept = 'factors_replaced_passkeys_kept';
+    case FactorsReplacedSecondStepOff = 'factors_replaced_second_step_off';
     /** Wrong passwords or codes locked the account for a while: told once, when the lock is set, with when it ends. */
     case AccountLocked = 'account_locked';
     /**
@@ -69,6 +75,6 @@ enum SecurityChange: string
      */
     public function byTheInstallation(): bool
     {
-        return \in_array($this, [self::FactorsReplaced, self::PasskeysMoved, self::OperatorDeactivated, self::OperatorReactivated, self::OperatorEndedSessions, self::SessionsEndedByOwner, self::LockLiftedByOwner, self::LockLiftedByOperator], true);
+        return \in_array($this, [self::FactorsReplaced, self::FactorsReplacedPasskeysKept, self::FactorsReplacedSecondStepOff, self::PasskeysMoved, self::OperatorDeactivated, self::OperatorReactivated, self::OperatorEndedSessions, self::SessionsEndedByOwner, self::LockLiftedByOwner, self::LockLiftedByOperator], true);
     }
 }

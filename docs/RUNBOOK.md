@@ -500,8 +500,9 @@ operator can reset another's, so whoever runs the installation does it from the 
 
 1. Make sure it is the person: call them on a number you already had, never one the request gives.
 2. `docker compose … exec -T api bin/console app:mfa:replace <their e-mail> --force` (without `--force`, from a terminal,
-   it asks first). Add `--with-passkeys` when a passkey may have lived on the lost phone. It answers what it removed,
-   ends every session of the account and records `auth.second_factors_replaced` in the audit, with no one as its author.
+   it asks first). Add `--with-passkeys` when a passkey may have lived on the lost phone. It answers what it removed and
+   what the next sign-in asks: a passkey it kept is still asked there, so when the person has none at hand, or the answer
+   says none works at the installation's current address, run it again with `--with-passkeys`. It ends every session of the account and records `auth.second_factors_replaced` in the audit, with no one as its author.
    The account is told by mail that its factors were reset, once the worker runs: if the worker is down, the mail
    leaves when it comes back (`docker compose … ps worker`).
 3. They sign in with their password and are held at the set-up until they enrol a new authenticator or passkey; the new

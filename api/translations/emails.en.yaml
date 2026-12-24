@@ -232,6 +232,12 @@ security_notice:
     factors_replaced:
         heading: 'Sign-in factors reset'
         body: 'Whoever runs your installation removed your account’s second factors (authenticator app, recovery codes and, where asked, passkeys) and ended all your sessions. At your next sign-in with your password, you will set up a new one.'
+    factors_replaced_passkeys_kept:
+        heading: 'Sign-in factors reset, passkeys kept'
+        body: 'Whoever runs your installation removed your account’s authenticator app and recovery codes and ended all your sessions. Your passkeys stay: at your next sign-in, one of them will be asked for after your password.'
+    factors_replaced_second_step_off:
+        heading: 'Sign-in factors reset, two-step verification off'
+        body: 'Whoever runs your installation removed your account’s second factors (authenticator app, recovery codes and, where asked, passkeys) and ended all your sessions. Two-step verification is now off: your password alone signs you in. You can turn it on again in “My account”.'
     account_locked:
         heading: 'Password locked'
         body: 'Your password was locked after several wrong passwords or codes: nobody can sign in with it for now, not even when it is the right one.'
