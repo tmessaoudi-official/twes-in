@@ -63,11 +63,14 @@ final class InMemoryInbox implements InboxRepository
         return null;
     }
 
-    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): void
+    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): int
     {
-        foreach ($this->of($recipientId, $outside) as $item) {
+        $unread = array_filter($this->of($recipientId, $outside), static fn (InboxItem $item): bool => !$item->isRead());
+        foreach ($unread as $item) {
             $item->markRead($at);
         }
+
+        return \count($unread);
     }
 
     public function save(InboxItem $item): void

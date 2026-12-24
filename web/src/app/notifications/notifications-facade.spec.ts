@@ -9,6 +9,7 @@ import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry, InboxPage } from './notifications-types';
 import { notificationKey } from './notifications-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { tabId } from '../shared/realtime/tab-interceptor';
 import { PhonePairing } from '../shared/scan/phone-pairing';
 import { REALTIME_CONNECTOR, type RealtimeConnector } from '../shared/realtime/realtime-connector';
 
@@ -221,6 +222,25 @@ describe('NotificationsFacade', () => {
     expect(live.receive).toHaveBeenCalledWith(change);
     expect(api.list).not.toHaveBeenCalled();
   });
+
+  // Another tab or device of the person read one, or silenced a kind: what this one's bell and switcher count moved.
+  it.each(['inbox_item', 'notification_preference'])(
+    'reads the centre again when another tab of the person moved what is unread (%s)',
+    async (kind) => {
+      api.list.mockResolvedValue(page([added], 1));
+      facade.connect();
+      const change = { type: 'changed', kind, id: null, action: `${kind}.moved`, actor: null };
+
+      opened[0].onPublication({ ...change, origin: 'another-tab' });
+      await vi.waitFor(() => expect(facade.unread()).toBe(1));
+      expect(live.receive).toHaveBeenCalledOnce();
+
+      opened[0].onPublication({ ...change, origin: tabId() });
+      facade.connect({ centre: false });
+      opened[1].onPublication({ ...change, origin: 'another-tab' });
+      expect(api.list, "this tab's own echo, or a screen showing no centre").toHaveBeenCalledOnce();
+    },
+  );
 
   it("hands a paired phone's publication to the pairing, and neither reads the centre nor tells the screens", () => {
     facade.connect();

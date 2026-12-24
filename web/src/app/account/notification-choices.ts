@@ -84,8 +84,12 @@ export class NotificationChoices implements OnInit {
 
   ngOnInit(): void {
     // What each company tells is filtered by the person's role and modules there: a member raised, lowered or a module
-    // switched sees the kinds follow at once.
-    this.live.reloadOn(SESSION_KINDS, () => this.load(), this.destroyRef);
+    // switched sees the kinds follow at once, as does another tab of theirs a choice made here.
+    this.live.reloadOn(
+      [...SESSION_KINDS, 'notification_preference'],
+      () => this.load(),
+      this.destroyRef,
+    );
     void this.load();
   }
 

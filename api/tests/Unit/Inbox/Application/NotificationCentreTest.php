@@ -14,7 +14,9 @@ use App\Identity\Domain\ValueObject\Email;
 use App\Inbox\Application\InboxItemNotFound;
 use App\Inbox\Application\NotificationCentre;
 use App\Inbox\Domain\Model\InboxItem;
+use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryInbox;
+use App\Tests\Support\RecordingLiveChanges;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -105,7 +107,9 @@ final class NotificationCentreTest extends TestCase
 
     private function centre(int $pageSize = 50): NotificationCentre
     {
-        return new NotificationCentre($this->inbox, $this->clock, $pageSize);
+        $transactions = new FakeTransactions();
+
+        return new NotificationCentre($this->inbox, $this->clock, $transactions, new RecordingLiveChanges($transactions), $pageSize);
     }
 
     private function item(User $recipient, string $at): InboxItem

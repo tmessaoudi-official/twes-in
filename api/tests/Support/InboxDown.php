@@ -48,9 +48,9 @@ final readonly class InboxDown implements InboxRepository
         return $this->inbox->ofRecipient($recipientId, $itemId, $outside);
     }
 
-    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): void
+    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): int
     {
-        $this->inbox->markAllReadFor($recipientId, $at, $outside);
+        return $this->inbox->markAllReadFor($recipientId, $at, $outside);
     }
 
     public function save(InboxItem $item): void

@@ -93,15 +93,17 @@ final readonly class DoctrineInboxRepository implements InboxRepository
         return $item instanceof InboxItem ? $item : null;
     }
 
-    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): void
+    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): int
     {
         // One statement rather than a load-and-flush: a busy inbox should not be read into memory to be stamped.
-        self::leavingOut($this->entityManager->createQuery(
+        $read = self::leavingOut($this->entityManager->createQuery(
             'UPDATE '.InboxItem::class.' i SET i.readAt = :at WHERE i.recipient = :recipient AND i.readAt IS NULL AND '.self::STILL_A_MEMBER.' AND '.self::inside($outside),
         ), $outside)
             ->setParameter('at', $at, 'datetime_immutable')
             ->setParameter('recipient', $recipientId, 'uuid')
             ->execute();
+
+        return \is_int($read) ? $read : throw new \LogicException('An update answers how many rows it wrote.');
     }
 
     public function save(InboxItem $item): void

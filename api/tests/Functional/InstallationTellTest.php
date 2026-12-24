@@ -237,7 +237,8 @@ final class InstallationTellTest extends ApiTestCase
         foreach ($this->arrayAt($this->json(), 'preferences') as $choice) {
             self::assertIsArray($choice);
             self::assertNull($choice['companyId']);
-            $offered[$this->stringAt($choice, 'type')] = [$choice['bell'], $choice['mailed'], $choice['mailedApart']];
+            self::assertIsString($choice['type']);
+            $offered[$choice['type']] = [$choice['bell'], $choice['mailed'], $choice['mailedApart']];
         }
         self::assertSame([true, false, 'none'], $offered['installation.security_updated'] ?? null, 'the bell alone');
         self::assertSame([true, false, 'none'], $offered['installation.address_moved'] ?? null);

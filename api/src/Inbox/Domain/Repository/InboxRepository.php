@@ -48,8 +48,12 @@ interface InboxRepository
      */
     public function ofRecipient(Uuid $recipientId, Uuid $itemId, array $outside = []): ?InboxItem;
 
-    /** @param list<Uuid> $outside */
-    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): void;
+    /**
+     * @param list<Uuid> $outside
+     *
+     * @return int how many were unread
+     */
+    public function markAllReadFor(Uuid $recipientId, \DateTimeImmutable $at, array $outside = []): int;
 
     public function save(InboxItem $item): void;
 }

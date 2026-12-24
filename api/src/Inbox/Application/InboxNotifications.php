@@ -65,7 +65,6 @@ final readonly class InboxNotifications implements Notifications
         $id = Uuid::fromString($match[2]);
         $now = $this->clock->now();
 
-        $reach = null;
         if ('user' === $match[1]) {
             if (null !== $kind->reach && null !== $notification->companyId) {
                 throw new \LogicException(\sprintf('The notification kind %s is told to whom its company chose: publish it to the company, not to its members one by one.', $notification->type));
@@ -97,13 +96,10 @@ final readonly class InboxNotifications implements Notifications
         $this->inbox->add(...$items);
 
         $ring = ['type' => $notification->type, 'payload' => $notification->payload];
-        if (null !== $reach && NotificationReach::Everyone !== $reach) {
-            // The company's channel reaches every member with the company open: only those told hear it.
-            foreach ($items as $item) {
-                $this->signals->ring('user:'.$item->getRecipient()->getId()->toRfc4122(), $ring);
-            }
-        } else {
-            $this->signals->ring($notification->channel, $ring);
+        // Each on their own channel, which every tab of theirs hears: the company's reaches those working in it alone, told
+        // or not, while the switcher of one working elsewhere counts what waits here.
+        foreach ($items as $item) {
+            $this->signals->ring('user:'.$item->getRecipient()->getId()->toRfc4122(), $ring);
         }
 
         if ($kind->mailed) {

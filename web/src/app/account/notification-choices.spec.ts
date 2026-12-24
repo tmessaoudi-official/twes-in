@@ -150,7 +150,9 @@ describe('NotificationChoices', () => {
   it('reads again on every change of the session', async () => {
     await render();
     expect(live.reloadOn).toHaveBeenCalledTimes(1);
-    expect(live.reloadOn.mock.calls[0]![0]).toEqual(expect.arrayContaining([...SESSION_KINDS]));
+    expect(live.reloadOn.mock.calls[0]![0]).toEqual(
+      expect.arrayContaining([...SESSION_KINDS, 'notification_preference']),
+    );
     api.list.mockResolvedValue(told.slice(0, 1).map((choice) => ({ ...choice })));
     await (live.reloadOn.mock.calls[0]![1] as () => Promise<unknown>)();
     fixture.detectChanges();

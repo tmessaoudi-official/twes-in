@@ -79,8 +79,6 @@ final class CommandsAndQueriesTest extends TestCase
         ProvisionCompany::class => 'a part of creating a company and of the seed, inside their transaction',
         SyncCustomerTaxRegimes::class => 'release data converged at every start, which no person changes',
         PasskeyAssertions::class => "a passkey's signature counter, kept by the sign-in or step-up that audits it",
-        NotificationCentre::class => 'whether a person has read their own notifications',
-        NotificationPreferences::class => 'how a person chooses to be told their own notifications, as reading them is',
         ForgetSettings::class => 'a part of deleting the subject, whose own use case records the deletion',
         CarryMergedStock::class => 'a part of merging products and of undoing it, inside the merge\'s transaction, which records it',
         SeedPlatform::class => 'the seed and the convergence at start, which no person changes',
@@ -92,6 +90,8 @@ final class CommandsAndQueriesTest extends TestCase
 
     /** Commands whose change is on record otherwise than by an audit entry of their own, and how. */
     private const array RECORDED_OTHERWISE = [
+        NotificationCentre::class => 'whether a person has read their own notifications, said to their other tabs',
+        NotificationPreferences::class => 'how a person chooses to be told their own notifications, as reading them is',
         BeginTotpEnrolment::class => 'a pending secret that changes nothing about the account; confirming it is audited',
         BeginTotpReplacement::class => 'a new app\'s secret waiting beside the one in force, which changes nothing about signing in; confirming it is audited',
         PasswordAttempts::class => 'a count of wrong guesses toward the lockout, not a change to the account',

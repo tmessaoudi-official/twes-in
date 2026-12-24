@@ -14,6 +14,9 @@ use App\Identity\Domain\Repository\UserRepository;
 use App\Inbox\Domain\Model\NotificationPreference;
 use App\Inbox\Domain\Repository\NotificationPreferenceRepository;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Application\LiveChange;
+use App\Shared\Application\LiveChanges;
+use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;
@@ -24,6 +27,9 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class NotificationPreferences
 {
+    /** What a person's other tabs and devices hear once a choice moved: a kind silenced is counted no more. */
+    public const string KIND = 'notification_preference';
+
     /**
      * @param int $companiesRead how many of a person's companies are read (app.companies.per_person): more than one
      *                           person plausibly works in, as the switcher reads them
@@ -36,6 +42,8 @@ final readonly class NotificationPreferences
         private NotificationKinds $kinds,
         private ModuleStates $modules,
         private NotificationReaches $reaches,
+        private Transactions $transactions,
+        private LiveChanges $changes,
         private int $companiesRead,
     ) {
     }
@@ -97,7 +105,10 @@ final readonly class NotificationPreferences
         } else {
             $preference->change($bell, $email);
         }
-        $this->preferences->save($preference);
+        $this->transactions->run(function () use ($userId, $preference): void {
+            $this->preferences->save($preference);
+            $this->changes->stage(new LiveChange(self::KIND, null, self::KIND.'.changed', null, null, forUserId: $userId));
+        });
     }
 
     /** Where a person is told a kind, and how they chose it; null when it is not told to them there (any more). */

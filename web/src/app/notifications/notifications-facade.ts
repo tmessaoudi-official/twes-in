@@ -4,7 +4,8 @@ import { LatestRequest } from '../shared/feedback/request-state';
 import { DOCUMENT } from '@angular/common';
 import { sessionLeft } from '../shared/errors/said-already';
 import { inject, Injectable } from '@angular/core';
-import { LiveChanges } from '../shared/realtime/live-changes';
+import { LiveChanges, readLiveChange } from '../shared/realtime/live-changes';
+import { tabId } from '../shared/realtime/tab-interceptor';
 import {
   REALTIME_CONNECTOR,
   SESSION_ENDED_CLOSE,
@@ -103,6 +104,10 @@ export class NotificationsFacade {
         if (centre && this.pairing.receive(data)) return;
         if (isChange(data)) {
           this.live.receive(data);
+          // Read by another tab or device of the person, or a kind silenced there: this one's counts are not theirs.
+          if (centre && MOVES_THE_COUNT.has(readLiveChange(data, tabId())?.kind ?? '')) {
+            void this.refresh();
+          }
         } else if (centre) {
           void this.refresh();
         }
@@ -147,6 +152,9 @@ export class NotificationsFacade {
     await this.refresh();
   }
 }
+
+/** What the API says to the person alone, whichever tab they acted in, once their unread moved. */
+const MOVES_THE_COUNT: ReadonlySet<string> = new Set(['inbox_item', 'notification_preference']);
 
 const SESSION_ENDED = {
   type: 'changed',

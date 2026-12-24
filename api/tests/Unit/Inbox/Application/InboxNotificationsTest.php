@@ -100,6 +100,7 @@ final class InboxNotificationsTest extends TestCase
 
         $recipients = array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items);
         self::assertSame([$amel, $sami], $recipients);
+        self::assertSame(array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$amel, $sami]), array_column($this->realtime->pushed, 'channel'), 'each member told, wherever they work');
         foreach ($this->inbox->items as $item) {
             self::assertSame($acme, $item->getCompany());
         }
@@ -135,7 +136,8 @@ final class InboxNotificationsTest extends TestCase
         $this->realtime->pushed = [];
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
         self::assertSame([$owner, $admin, $clerk], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
-        self::assertSame(['company:'.$acme->getId()->toRfc4122()], array_column($this->realtime->pushed, 'channel'), 'told to everyone, the company channel rings once');
+        // A member working in another company hears no channel of this one, and their switcher counts it all the same.
+        self::assertSame(array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$owner, $admin, $clerk]), array_column($this->realtime->pushed, 'channel'));
     }
 
     public function testTheCompanyNarrowsAKindToldToEveryone(): void
