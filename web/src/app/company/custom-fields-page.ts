@@ -41,7 +41,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { editorOnAddress } from '../shared/list/editor-address';
 
-/** The fields the company adds to its customers: declared here, retired here, never deleted. */
+/** The fields the company adds to its customers and its products: declared here, retired here, never deleted. */
 @Component({
   selector: 'app-custom-fields-page',
   imports: [

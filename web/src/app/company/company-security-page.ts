@@ -19,8 +19,9 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
 
 /**
- * The company's sign-in requirements: one switch, whether every member needs a second factor. Turning it on while
- * this very account has none sends it to set one up, since nothing else will work for it until then.
+ * The company's sign-in requirements, two switches: whether every member needs a second factor, and whether a passkey
+ * is offered to enter the company. Turning the first on while this very account has none sends it to set one up, since
+ * nothing else will work for it until then.
  */
 @Component({
   selector: 'app-company-security-page',
