@@ -35,6 +35,7 @@ import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
+import { heldPicks } from '../shared/list/held-picks';
 import { ListExport } from '../shared/list/list-export';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { PageTabs } from '../shared/ui/page-tabs';
@@ -752,15 +753,7 @@ export class StockPage implements OnInit {
       byIds: (ids) => this.pickProducts({ ids }),
       explainNone: (words) => this.explainProducts(words),
     },
-    location: {
-      search: async (words) => {
-        const wanted = typedText(words).toLocaleLowerCase();
-        return this.locationChoices().filter((each) =>
-          `${each.code} ${each.name}`.toLocaleLowerCase().includes(wanted),
-        );
-      },
-      byIds: async (ids) => this.locationChoices().filter((each) => ids.includes(each.id)),
-    },
+    location: heldPicks(() => this.locationChoices()),
   };
   private async pickProducts(asked: PickAsked) {
     const companyId = this.company()?.id;

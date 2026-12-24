@@ -104,7 +104,7 @@ import {
 import { Label } from '../a11y/label';
 import { FormsModule } from '@angular/forms';
 import { Select, type SelectOption } from '../form/select';
-import type { PickOption } from '../form/pick-field';
+import { type PickOption, pickText } from '../form/pick-field';
 import { lengthSaid } from '../form/length-said';
 import { RefusedField } from '../form/refused-field';
 import { ListFilterPanel } from './list-filter-panel';
@@ -454,8 +454,21 @@ export class DataList<Row> implements OnInit {
   );
   protected readonly viewsOpen = signal(false);
   protected readonly panelOpen = signal(false);
-  /** What each picked record is called, by id, for its chip. */
-  protected readonly pickNames = signal<Readonly<Record<string, string>>>({});
+  /** What each picked record is called, by id, as it was picked or as the API answered it. */
+  private readonly pickNames = signal<Readonly<Record<string, string>>>({});
+  /** What each chip calls its record: one the page holds is named from there, so it is named once they are read. */
+  private readonly namedPicks = computed(() => {
+    const names: Record<string, string> = { ...this.pickNames() };
+    for (const pick of this.descriptor().picks ?? []) {
+      const held = this.pickSources()[pick.id]?.held;
+      const chosen = filterValues(this.chosenFilters()[pick.id]);
+      if (held === undefined || chosen.length === 0) continue;
+      for (const record of held()) {
+        if (chosen.includes(record.id)) names[record.id] = pickText(record);
+      }
+    }
+    return names;
+  });
   protected readonly viewName = signal('');
   protected readonly typedText = typedText;
   /** A view's name past its limit, kept whole as pasted and said under the field; saving waits until it fits. */
@@ -851,7 +864,7 @@ export class DataList<Row> implements OnInit {
     });
   });
   protected readonly chips = computed(() =>
-    activeFilterChips(this.descriptor(), this.chosenFilters(), this.pickNames()),
+    activeFilterChips(this.descriptor(), this.chosenFilters(), this.namedPicks()),
   );
   protected readonly hasPanel = computed(
     () => (this.descriptor().ranges ?? []).length + (this.descriptor().picks ?? []).length > 0,
@@ -1052,8 +1065,8 @@ export class DataList<Row> implements OnInit {
       const sources = this.pickSources();
       for (const pick of this.descriptor().picks ?? []) {
         const missing = filterValues(this.chosenFilters()[pick.id]).filter((id) => !(id in names));
-        const source = sources[pick.id];
-        if (missing.length > 0 && source) untracked(() => void this.nameRecords(source, missing));
+        const byIds = sources[pick.id]?.byIds;
+        if (missing.length > 0 && byIds) untracked(() => void this.nameRecords(byIds, missing));
       }
     });
     effect(() => {
@@ -1225,19 +1238,20 @@ export class DataList<Row> implements OnInit {
     ];
   }
 
-  private async nameRecords(source: ListPickSource, ids: readonly string[]): Promise<void> {
+  private async nameRecords(
+    byIds: NonNullable<ListPickSource['byIds']>,
+    ids: readonly string[],
+  ): Promise<void> {
     // Marked as asked first, so a failing lookup is not repeated on every change; the chip then shows the id.
     this.pickNames.update((names) => ({
       ...Object.fromEntries(ids.map((id) => [id, id])),
       ...names,
     }));
     try {
-      const records = await source.byIds(ids);
+      const records = await byIds(ids);
       this.pickNames.update((names) => ({
         ...names,
-        ...Object.fromEntries(
-          records.map((record) => [record.id, `${record.code} · ${record.name}`]),
-        ),
+        ...Object.fromEntries(records.map((record) => [record.id, pickText(record)])),
       }));
     } catch {
       // failure-kept: the id stays as the chip's text; the filter itself still applies.
@@ -1616,7 +1630,7 @@ export class DataList<Row> implements OnInit {
   protected onNamed(option: PickOption): void {
     this.pickNames.update((names) => ({
       ...names,
-      [option.id]: `${option.code} · ${option.name}`,
+      [option.id]: pickText(option),
     }));
   }
 

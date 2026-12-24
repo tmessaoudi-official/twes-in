@@ -194,15 +194,34 @@ export interface ListSelection<Row> {
   labelOf?: (row: Row) => { key: string; params: Record<string, string> } | null;
 }
 
+/** A record a list may be narrowed by, as its picker offers it; its code is empty where such records carry none. */
+export interface ListPickRecord {
+  id: string;
+  code: string;
+  name: string;
+}
+
 /** What a list asks a screen for, to let a person pick records by searching and to name the ones an address holds. */
-export interface ListPickSource {
+export type ListPickSource = {
   /** The few records matching these words. */
-  search: (words: string) => Promise<readonly { id: string; code: string; name: string }[]>;
-  /** Exactly these records, whether or not they are still offered by `search`. */
-  byIds: (ids: readonly string[]) => Promise<readonly { id: string; code: string; name: string }[]>;
+  search: (words: string) => Promise<readonly ListPickRecord[]>;
   /** Why `search` found nothing, where the screen can tell (a product filter, `UnofferedProducts`). */
   explainNone?: ExplainNone;
-}
+} & (
+  | {
+      /** Exactly these records, whether or not they are still offered by `search`. */
+      byIds: (ids: readonly string[]) => Promise<readonly ListPickRecord[]>;
+      held?: undefined;
+    }
+  | {
+      /**
+       * Every record, which the page keeps itself (`heldPicks`), read as the list is drawn: an address opened before
+       * they are read names its own once they are, and a name changed since follows.
+       */
+      held: () => readonly ListPickRecord[];
+      byIds?: undefined;
+    }
+);
 
 export interface ListFilterOption {
   value: string;

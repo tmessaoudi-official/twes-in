@@ -42,6 +42,11 @@ export interface PickOption {
   picture?: string | null;
 }
 
+/** A pick as its field, its chip and its filter say it: its code and name, or its name alone where it carries no code. */
+export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
+  return pick.code === '' ? pick.name : `${pick.code} · ${pick.name}`;
+}
+
 /**
  * A field that asks the API for the few things a person means, instead of being handed every one of them
  * (docs/SPEC.md § 7, 2026-09-17, ruling 3: a 300 ms pause, 20 results).
@@ -124,7 +129,10 @@ export interface PickOption {
                 }
               </span>
             }
-            <bdi>{{ option.code }}</bdi> · <bdi>{{ option.name }}</bdi>
+            @if (option.code !== '') {
+              <bdi>{{ option.code }}</bdi> ·
+            }
+            <bdi>{{ option.name }}</bdi>
           </mat-option>
         }
         @if (clearable() && !scanning()) {
@@ -379,7 +387,7 @@ export class PickField {
 
   /** What the box reads once something is picked: the same two words the list showed. */
   protected readonly shown = (value: string | PickOption | null): string =>
-    value === null || typeof value === 'string' ? (value ?? '') : `${value.code} · ${value.name}`;
+    value === null || typeof value === 'string' ? (value ?? '') : pickText(value);
 
   protected take(event: MatAutocompleteSelectedEvent): void {
     const option = event.option.value as PickOption | null;

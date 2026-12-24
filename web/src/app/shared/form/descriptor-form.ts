@@ -32,7 +32,7 @@ import { Session } from '../session/session';
 import { DayCalendarButton } from './day-calendar-button';
 import { DayInput } from './day-input';
 import { emailTypo } from './email-rule';
-import { PickField, type PickOption } from './pick-field';
+import { PickField, type PickOption, pickText } from './pick-field';
 import type { ExplainNone } from '../unoffered/unoffered-products';
 import { Select } from './select';
 import { RefusalPipe } from '../errors/refusal-pipe';
@@ -253,9 +253,7 @@ export class DescriptorForm {
   }
 
   /** How a held record reads: its code and name, as the list offered it. */
-  protected pickText(option: PickOption): string {
-    return option.code === '' ? option.name : `${option.code} · ${option.name}`;
-  }
+  protected readonly pickText = pickText;
 
   protected applies(field: FormField): boolean {
     this.revision();
@@ -387,7 +385,7 @@ export class DescriptorForm {
     if (record == null) {
       return this.injector.get(TranslateService).instant('live.another_record') as string;
     }
-    return record.code === '' ? record.name : `${record.code} · ${record.name}`;
+    return pickText(record);
   }
 
   /** Unique per form on the page, so two forms with the same field ids never share a label. */

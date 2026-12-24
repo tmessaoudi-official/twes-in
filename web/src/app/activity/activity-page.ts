@@ -17,6 +17,7 @@ import { MembersFacade } from '../company/members-facade';
 import { MomentPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
+import { heldPicks } from '../shared/list/held-picks';
 import { ListExport } from '../shared/list/list-export';
 import type { EmptyState, ListPickSource, ListQuery } from '../shared/list/list-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -31,7 +32,6 @@ import {
   recordLink,
 } from './activity-list';
 import { unnamedActorKey, type ActivitySearch } from './activity-types';
-import { typedText } from '../shared/form/typed-text';
 import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -83,15 +83,7 @@ export class ActivityPage implements OnInit {
 
   /** Who did it is picked among the members, for a reader allowed to see them. */
   protected readonly pickSources: Readonly<Record<string, ListPickSource>> = {
-    actor: {
-      search: async (words) => {
-        const wanted = typedText(words).toLocaleLowerCase();
-        return this.people().filter((person) =>
-          `${person.name} ${person.code}`.toLocaleLowerCase().includes(wanted),
-        );
-      },
-      byIds: async (ids) => this.people().filter((person) => ids.includes(person.id)),
-    },
+    actor: heldPicks(() => this.people()),
   };
 
   /** Why the members could not be read: the « who » filter would find nobody, as if nobody bore the name. */

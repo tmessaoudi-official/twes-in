@@ -276,10 +276,11 @@ describe('ExpensesPage', () => {
     expect(await sources['category'].search('carbu')).toEqual([
       { id: 'k2', code: '', name: 'Véhicule › Carburant' },
     ]);
-    expect((await sources['category'].byIds(['k3', 'k1'])).map((each) => each.name)).toEqual([
-      'Véhicule',
-      'Loyer',
-    ]);
+    expect(
+      sources['category'].held!()
+        .filter((each) => each.id !== 'k2')
+        .map((each) => each.name),
+    ).toEqual(['Véhicule', 'Loyer']);
   });
 
   it('reads the categories the filter offers again when one changes elsewhere', async () => {

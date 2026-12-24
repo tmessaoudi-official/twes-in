@@ -21,6 +21,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell, DataListSelection } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
+import { heldPicks } from '../shared/list/held-picks';
 import { ListExport } from '../shared/list/list-export';
 import { filterValues } from '../shared/list/list-filters';
 import { StatusBadge } from '../shared/ui/status-badge';
@@ -40,7 +41,6 @@ import { PageTabs } from '../shared/ui/page-tabs';
 import { PRODUCTS_TABS } from './products-nav';
 import type { ProductSearch } from './products-types';
 import { FormatFacade } from '../shared/i18n/format-facade';
-import { typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { UnreadParts } from '../shared/feedback/unread-parts';
 import { keyName } from '../shared/actions/shortcuts-sheet';
@@ -137,15 +137,7 @@ export class ProductsPage implements OnInit {
   protected readonly rowTestId = (row: ProductListRow): string => `product-${row.reference}`;
   /** Where the list's category filter searches: the categories already read, each named by its path. */
   protected readonly pickSources: Readonly<Record<string, ListPickSource>> = {
-    category: {
-      search: async (words) => {
-        const wanted = typedText(words).toLocaleLowerCase();
-        return this.categoryChoices().filter((each) =>
-          each.name.toLocaleLowerCase().includes(wanted),
-        );
-      },
-      byIds: async (ids) => this.categoryChoices().filter((each) => ids.includes(each.id)),
-    },
+    category: heldPicks(() => this.categoryChoices()),
   };
   private categoryChoices() {
     return [...categoryLabels(this.facade.categories())].map(([id, name]) => ({

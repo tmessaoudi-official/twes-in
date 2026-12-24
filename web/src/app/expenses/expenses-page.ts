@@ -22,6 +22,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
+import { heldPicks } from '../shared/list/held-picks';
 import { ListExport } from '../shared/list/list-export';
 import type {
   EmptyState,
@@ -46,7 +47,6 @@ import {
   type ExpenseSearch,
   type ExpenseShownStatus,
 } from './expenses-types';
-import { typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
 /** The expenses of the company being worked in, the latest first. */
@@ -120,15 +120,7 @@ export class ExpensesPage implements OnInit {
       search: (words) => this.pickVendors({ words }),
       byIds: (ids) => this.pickVendors({ ids }),
     },
-    category: {
-      search: async (words) => {
-        const wanted = typedText(words).toLocaleLowerCase();
-        return this.categoryChoices().filter((each) =>
-          each.name.toLocaleLowerCase().includes(wanted),
-        );
-      },
-      byIds: async (ids) => this.categoryChoices().filter((each) => ids.includes(each.id)),
-    },
+    category: heldPicks(() => this.categoryChoices()),
   };
   private async pickVendors(asked: PickAsked) {
     const companyId = this.company()?.id;

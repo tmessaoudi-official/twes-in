@@ -316,9 +316,11 @@ describe('StockMovementsPage', () => {
     expect(await sources['location'].search('rayon')).toEqual([
       { id: 'l2', code: '', name: '000 › R1 — Rayon 1' },
     ]);
-    expect((await sources['location'].byIds(['l1'])).map((each) => each.name)).toEqual([
-      '000 — Siège',
-    ]);
+    expect(
+      sources['location'].held!()
+        .filter((each) => each.id === 'l1')
+        .map((each) => each.name),
+    ).toEqual(['000 — Siège']);
   });
 
   it("reads the company's latest movements when no product is named, and again when one is", async () => {

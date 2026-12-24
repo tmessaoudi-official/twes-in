@@ -186,6 +186,20 @@ describe('PickField', () => {
     expect(input.value).toBe('BOU-001 · Boulon inox');
   });
 
+  it('says the name alone of a row that carries no code, in the list and in the box', async () => {
+    host.answer = [{ id: 'c1', code: '', name: 'Boissons › Jus' }];
+    await type('jus');
+    const input = fixture.nativeElement.querySelector('[data-testid="pick"]') as HTMLInputElement;
+    input.dispatchEvent(new Event('focusin'));
+    await settle();
+
+    const row = document.querySelector('[data-testid="pick-option-c1"]') as HTMLElement;
+    expect(row.textContent?.trim()).toBe('Boissons › Jus');
+    row.click();
+    await settle();
+    expect(input.value).toBe('Boissons › Jus');
+  });
+
   it('draws the picture a row brings beside its words, a plain mark where it has none, and nothing where the page sends none', async () => {
     host.answer = [
       { ...SCREW, picture: '/photos/screw?size=small' },

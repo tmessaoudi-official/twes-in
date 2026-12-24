@@ -10,6 +10,7 @@ import {
   type TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { heldPicks } from './held-picks';
 import { Session } from '../session/session';
 import { BrowserStorageSettings } from '../settings/browser-storage-settings';
 import { PageMemoryStorage, SETTINGS_STORAGE, SettingsFacade } from '../settings/settings-facade';
@@ -18,6 +19,7 @@ import { DataList } from './data-list';
 import {
   type EmptyState,
   type ListDescriptor,
+  type ListPickRecord,
   type ListPickSource,
   type ListQuery,
   type ListView,
@@ -104,7 +106,10 @@ class PagedHost {
   readonly total = signal<number | null>(5);
   readonly queries: ListQuery[] = [];
   readonly asked: string[][] = [];
+  /** The places the page keeps itself, read beside the list. */
+  readonly places = signal<readonly ListPickRecord[]>([]);
   readonly sources: Record<string, ListPickSource> = {
+    place: heldPicks(() => this.places()),
     customer: {
       search: async () => [{ id: CARTHAGE, code: 'C-1', name: 'Carthage SARL' }],
       byIds: async (ids) => {
@@ -259,6 +264,22 @@ describe('DataList filters that combine', () => {
 
   afterEach(() => {
     document.body.querySelectorAll('.cdk-overlay-container').forEach((overlay) => overlay.remove());
+  });
+
+  it('names the record an address holds once the page has read it, and follows its new name', async () => {
+    const listed = { ...descriptor, picks: [{ id: 'place', label: 'd.customer' }] };
+    await mount({ place: CARTHAGE }, true, listed);
+    const chip = (): string | undefined =>
+      q(`list-chip-place:${CARTHAGE}`)?.querySelector('bdi')?.textContent?.trim();
+
+    fixture.componentInstance.places.set([{ id: CARTHAGE, code: '', name: 'Dépôt › Rayon 1' }]);
+    await settle();
+    // Its records carry no code, so nothing stands for a missing one.
+    expect(chip()).toBe('Dépôt › Rayon 1');
+
+    fixture.componentInstance.places.set([{ id: CARTHAGE, code: '', name: 'Dépôt › Rayon 2' }]);
+    await settle();
+    expect(chip()).toBe('Dépôt › Rayon 2');
   });
 
   it('lists the rows holding ANY of several options of one filter, and narrows by every filter together', async () => {
