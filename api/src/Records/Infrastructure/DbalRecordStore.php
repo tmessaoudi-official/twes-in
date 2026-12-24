@@ -316,6 +316,9 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
                     \sprintf('WITH moved AS (UPDATE %1$s SET %2$s = CAST(:kept AS %3$s)%4$s WHERE %5$s RETURNING id, %6$s AS snapshot) INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, :column, id, :from, :kept, snapshot FROM moved', $name, $column, $type, $this->versioned($reference->table, ''), $naming, RecordMerge::MovesOrDrops === $reference->onMerge ? \sprintf('to_jsonb(%s)', $name) : 'CAST(NULL AS jsonb)'),
                     [...$parameters, 'kept' => $kept, 'merge' => $mergeId->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column, 'from' => $this->value($reference, $companyId, $mergedId)],
                 );
+                if (RecordMerge::MovesOrDrops === $reference->onMerge) {
+                    $this->rememberedElsewhere($companyId, $mergeId, $reference->table, $reference->column, false);
+                }
                 $this->documentsChanged($companyId, $mergeId, $reference->table, $reference->column, $reference, $this->value($reference, $companyId, $mergedId));
             }
             $this->connection->commit();
@@ -713,6 +716,19 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         }
     }
 
+    /**
+     * Once a merge, or its undo, has moved rows that another merge moved too, by another column: what that one remembers of
+     * them follows, or its own undo would give back one a person took away since naming a record merged into another.
+     */
+    private function rememberedElsewhere(Uuid $companyId, Uuid $mergeId, string $table, string $column, bool $undone): void
+    {
+        [$was, $is] = $undone ? ['to_value', 'from_value'] : ['from_value', 'to_value'];
+        $this->connection->executeStatement(
+            \sprintf('UPDATE record_merge_move o SET snapshot = jsonb_set(o.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(m.%1$s AS %2$s))) FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND m.%1$s IS NOT NULL AND o.company_id = m.company_id AND o.table_name = m.table_name AND o.row_id = m.row_id AND o.removal_id <> m.removal_id AND o.column_name <> m.column_name AND o.snapshot->>:column = m.%3$s', $is, $this->columnType($table, $column), $was),
+            ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122(), 'table' => $table, 'column' => $column],
+        );
+    }
+
     /** Whether a row, given as jsonb, says of its other record what the copy `r` does. */
     private static function twins(RecordReference $reference, string $row): string
     {
@@ -853,6 +869,9 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
                     \sprintf('UPDATE %1$s AS t SET %2$s = CAST(m.from_value AS %3$s)%4$s FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND t.id = m.row_id AND t.company_id = :company AND t.%2$s::text = m.to_value', $this->name($table), $this->name($column), $this->columnType($table, $column), $this->versioned($table, 't.')),
                     [...$parameters, 'table' => $table, 'column' => $column],
                 );
+                if (array_any($references, static fn (RecordReference $reference): bool => RecordMerge::MovesOrDrops === $reference->onMerge)) {
+                    $this->rememberedElsewhere($companyId, $mergeId, $table, $column, true);
+                }
             }
             $this->connection->executeStatement('DELETE FROM record_merge_move WHERE removal_id = :merge AND company_id = :company', $parameters);
             $this->connection->commit();

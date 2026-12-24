@@ -108,6 +108,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             }
             $this->refuse($company, $removal, $actorUserId);
             if ($merge && null !== $kept) {
+                $this->merges->replayWithout($company->getId(), $removal->getId(), $removal->getSubject());
                 // What the merge moved and was deleted since is the merged record's again, in the bin or, when it went
                 // with the record kept, among what is put back here.
                 $this->store->takeCopiesBack($company->getId(), $removal->getId(), $removal->getSubject(), Uuid::fromString($kept['id']), $naming);

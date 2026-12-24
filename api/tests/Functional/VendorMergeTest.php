@@ -420,6 +420,121 @@ final class VendorMergeTest extends ApiTestCase
         yield 'the products first, undone last' => [false, true];
     }
 
+    /**
+     * Two vendors merged, and two products, whatever each product was bought from: undoing one of the two merges leaves
+     * the products bought as the other alone would have made them, and undoing both, as before either.
+     */
+    #[DataProvider('crossingMerges')]
+    public function testUndoingOneOfTwoCrossingMergesLeavesWhatTheOtherAloneMakes(bool $vendorFirst, bool $undoneVendorFirst): void
+    {
+        $this->signedIn();
+        $vendors = ['kept' => $this->vendorId('F-002'), 'gone' => $this->vendorId('F-001')];
+        $links = [];
+        for ($bought = 1; $bought < 16; ++$bought) {
+            foreach ([["K$bought", 'kept'], ["K$bought", 'gone'], ["X$bought", 'kept'], ["X$bought", 'gone']] as $bit => $link) {
+                if (1 === ($bought >> $bit & 1)) {
+                    $links[] = $link;
+                }
+            }
+        }
+        $this->aProductEach(array_merge(...array_map(static fn (int $bought): array => ["K$bought", "X$bought"], range(1, 15))));
+        $vendorsMerged = [['vendor', 'kept', 'gone']];
+        $productsMerged = array_map(static fn (int $bought): array => ['product', "K$bought", "X$bought"], range(1, 15));
+
+        $this->assertEachUndoLeavesTheOthersAlone($vendors, $links, $vendorFirst ? [...$vendorsMerged, ...$productsMerged] : [...$productsMerged, ...$vendorsMerged], match (true) {
+            $undoneVendorFirst => $vendorFirst ? range(0, 15) : [15, ...range(0, 14)],
+            default => $vendorFirst ? [...range(1, 15), 0] : range(0, 15),
+        });
+    }
+
+    /**
+     * The same of merges made one onto another: what each drops as a twin comes back where the merges still standing put
+     * it, and to its own record once they are undone in their turn.
+     *
+     * @param list<array{string, string}>         $links
+     * @param list<array{string, string, string}> $merges
+     * @param list<int>                           $undone
+     */
+    #[DataProvider('chainsOfCrossingMerges')]
+    public function testUndoingMergesMadeOneOntoAnotherLeavesWhatTheOthersMake(array $links, array $merges, array $undone): void
+    {
+        $this->signedIn();
+        $this->aProductEach(['A', 'B', 'C']);
+
+        $this->assertEachUndoLeavesTheOthersAlone(['1' => $this->vendorId('F-001'), '2' => $this->vendorId('F-002'), '3' => $this->vendorId('F-003')], $links, $merges, $undone);
+    }
+
+    /** @return iterable<string, array{list<array{string, string}>, list<array{string, string, string}>, list<int>}> */
+    public static function chainsOfCrossingMerges(): iterable
+    {
+        yield 'the product given back, its vendor merged twice since' => [
+            [['B', '1'], ['A', '3']],
+            [['product', 'A', 'B'], ['vendor', '2', '1'], ['vendor', '3', '2']],
+            [0, 2, 1],
+        ];
+        yield 'a vendor given back, its product merged twice since' => [
+            [['A', '1'], ['A', '2'], ['B', '1']],
+            [['vendor', '2', '1'], ['product', 'B', 'A'], ['product', 'C', 'B']],
+            [0, 2, 1],
+        ];
+        yield 'two twins that would stand at one place, the last dropped first' => [
+            [['A', '1'], ['B', '1'], ['C', '2'], ['B', '2']],
+            [['vendor', '3', '2'], ['vendor', '3', '1'], ['product', 'A', 'B'], ['product', 'C', 'A']],
+            [0, 1, 3, 2],
+        ];
+        yield 'a twin of a row given back, then a twin of another' => [
+            [['A', '3'], ['C', '2'], ['A', '1'], ['B', '1'], ['C', '3']],
+            [['product', 'B', 'A'], ['product', 'B', 'C'], ['vendor', '2', '3']],
+            [0, 2, 1],
+        ];
+        yield 'one row moved by each of four merges' => [
+            [['A', '1']],
+            [['vendor', '2', '1'], ['product', 'B', 'A'], ['vendor', '3', '2'], ['product', 'C', 'B']],
+            [2, 0, 3, 1],
+        ];
+    }
+
+    /**
+     * A vendor a person took off the product kept since stays off it, whichever merge is undone; the product merged into
+     * it, given back, has what was its own.
+     */
+    #[DataProvider('eitherMergeFirst')]
+    public function testAVendorTakenOffSinceStaysOffTheProductKeptAndGoesBackToTheOther(bool $vendorFirst, bool $boughtFromBoth): void
+    {
+        $this->signedIn();
+        [$vendorKept, $vendorGone] = [$this->vendorId('F-002'), $this->vendorId('F-001')];
+        [$productKept, $productGone] = [$this->products['BOU-8'], $this->products['VIS-6']];
+        $this->supplies('VIS-6', $vendorGone);
+        if ($boughtFromBoth) {
+            $this->supplies('BOU-8', $vendorKept);
+        }
+        $merges = [];
+        foreach ($vendorFirst ? ['vendor', 'product'] : ['product', 'vendor'] as $subject) {
+            $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => 'vendor' === $subject ? $vendorKept : $productKept, 'ids' => ['vendor' === $subject ? $vendorGone : $productGone]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $merges[] = $this->stringAt($this->json(), 'id');
+        }
+        self::assertSame(1, $this->em()->getConnection()->delete('product_vendor', ['product_id' => $productKept, 'vendor_id' => $vendorKept]));
+
+        $supplied = [];
+        foreach ($merges as $merge) {
+            $this->postJson($this->path("record-removals/$merge/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            $supplied[] = $this->supplied();
+        }
+
+        self::assertSame([$vendorFirst ? [] : [[$productGone, $vendorKept]], [[$productGone, $vendorGone]]], $supplied);
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function eitherMergeFirst(): iterable
+    {
+        yield 'the vendors merged first' => [true, false];
+        yield 'the vendors merged first, the product kept bought from the vendor kept' => [true, true];
+        yield 'the products merged first' => [false, false];
+        yield 'the products merged first, the product kept bought from the vendor kept' => [false, true];
+    }
+
     /** A vendor a person took off the product kept since the merges is not put back on it by the undo of either. */
     public function testAVendorTakenOffTheProductKeptSinceStaysOff(): void
     {
@@ -937,6 +1052,62 @@ final class VendorMergeTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->json();
+    }
+
+    /**
+     * Makes the merges, then undoes them in the order given: after each, the products are bought as the merges still
+     * standing alone would have made them, nothing said changed since, and after the last as they were, row for row.
+     *
+     * @param array<array-key, string>            $vendors by name
+     * @param list<array{string, string}>         $links   a product's reference and a vendor's name each
+     * @param list<array{string, string, string}> $merges  the subject, the one kept and the one merged into it
+     * @param list<int>                           $undone  the merges' places
+     */
+    private function assertEachUndoLeavesTheOthersAlone(array $vendors, array $links, array $merges, array $undone): void
+    {
+        foreach ($links as [$product, $vendor]) {
+            $this->supplies($product, $vendors[$vendor]);
+        }
+        $before = $this->state();
+        $ids = [];
+        foreach ($merges as [$subject, $kept, $gone]) {
+            $of = 'vendor' === $subject ? $vendors : $this->products;
+            $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $of[$kept], 'ids' => [$of[$gone]]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $ids[] = $this->stringAt($this->json(), 'id');
+        }
+        foreach ($undone as $place) {
+            $this->postJson($this->path("record-removals/$ids[$place]/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            $said = $this->effects('records.merge_values_kept');
+            unset($merges[$place]);
+            $bought = [];
+            foreach ($links as [$product, $vendor]) {
+                foreach ($merges as [$subject, $kept, $gone]) {
+                    $product = 'product' === $subject && $product === $gone ? $kept : $product;
+                    $vendor = 'vendor' === $subject && $vendor === $gone ? $kept : $vendor;
+                }
+                $bought["$product/$vendor"] = [$this->products[$product], $vendors[$vendor]];
+            }
+            self::assertEqualsCanonicalizing(array_values($bought), $this->supplied(), "after undoing the merge $place");
+            self::assertSame([], $said, 'nobody changed anything since');
+        }
+        self::assertSame($before, $this->state());
+    }
+
+    /** @param list<string> $references */
+    private function aProductEach(array $references): void
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
+        self::assertNotNull($company);
+        self::assertNotNull($piece);
+        foreach ($references as $reference) {
+            $product = Product::create($company, $reference, new ProductDetails($reference, null, ProductKind::Goods, '0.500'), $piece, null, [], self::heldNow());
+            $this->em()->persist($product);
+            $this->products[$reference] = $product->getId()->toRfc4122();
+        }
+        $this->em()->flush();
     }
 
     private function supplies(string $reference, string $vendor): void

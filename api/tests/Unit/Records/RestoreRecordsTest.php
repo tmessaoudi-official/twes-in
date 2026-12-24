@@ -23,6 +23,7 @@ use App\Identity\Domain\Repository\RecoveryCodeRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Records\Application\DeclaresRecordReferences;
 use App\Records\Application\Merge\CopiedRows;
+use App\Records\Application\Merge\CrossedRows;
 use App\Records\Application\Merge\FollowMerges;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordStore;
@@ -141,7 +142,7 @@ final class RestoreRecordsTest extends TestCase
             $catalogue,
             $this->createStub(LiveChanges::class),
             $this->createStub(Effects::class),
-            new FollowMerges($catalogue, $this->createStub(CopiedRows::class), $this->createStub(Effects::class)),
+            new FollowMerges($catalogue, $this->createStub(CopiedRows::class), $this->createStub(CrossedRows::class), $this->createStub(Effects::class)),
             onRestore: $onRestore,
         ))->handle($this->company, $removal->getId(), $this->person);
     }
