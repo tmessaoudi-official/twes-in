@@ -17,7 +17,9 @@
   }
 
   @if (photos().length === 0) {
-    <p data-testid="product-photos-none">{{ 'products.photos.none' | translate }}</p>
+    @if (photosRead()) {
+      <p data-testid="product-photos-none">{{ 'products.photos.none' | translate }}</p>
+    }
   } @else {
     <ol
       class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"

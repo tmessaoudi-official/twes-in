@@ -71,11 +71,13 @@ const second: ProductHomeRow = {
 describe('ProductHomesSection', () => {
   const homes = signal<readonly ProductHomeRow[]>([]);
   const locations = signal<readonly StockLocationRow[]>([location('l1', 'A-12')]);
+  const homesRead = signal(true);
   const readFailed = signal(false);
   const shownError = signal<string | null>(null);
   const unreadParts = signal<readonly UnreadPart[]>([]);
   const facade = {
     homes: homes.asReadonly(),
+    homesRead: homesRead.asReadonly(),
     groups: computed(() => groupByEstablishment(homes())),
     locations: locations.asReadonly(),
     busy: signal(false).asReadonly(),
@@ -109,6 +111,7 @@ describe('ProductHomesSection', () => {
   }
 
   beforeEach(() => {
+    homesRead.set(true);
     readFailed.set(false);
     shownError.set(null);
     unreadParts.set([]);
@@ -159,6 +162,24 @@ describe('ProductHomesSection', () => {
 
     expect(q('product-homes-none')).not.toBeNull();
     expect(q('product-homes-list')).toBeNull();
+  });
+
+  it('says nothing of homes nobody read, and adds none over them', async () => {
+    homesRead.set(false);
+    readFailed.set(true);
+    shownError.set('network');
+
+    await open();
+    fixture.componentInstance['chosen'].set('l1');
+    fixture.detectChanges();
+
+    expect(q('product-homes-error')).not.toBeNull();
+    expect(q('product-homes-none')).toBeNull();
+    expect((q('product-home-add') as HTMLButtonElement).disabled).toBe(true);
+
+    homesRead.set(true);
+    fixture.detectChanges();
+    expect((q('product-home-add') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('shows each home by its establishment and the location a person reads', async () => {

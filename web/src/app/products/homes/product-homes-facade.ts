@@ -35,7 +35,8 @@ export class ProductHomes {
   private readonly api = inject(ProductsApi);
   private readonly stock = inject(InventoryApi);
   private readonly products = inject(ProductsFacade);
-  private readonly homesSignal = signal<readonly ProductHomeRow[]>([]);
+  /** The homes read, null until they are: homes never read are not none, and a write replaces a whole list. */
+  private readonly homesSignal = signal<readonly ProductHomeRow[] | null>(null);
   private readonly locationsSignal = signal<readonly StockLocationRow[]>([]);
   private readonly unreadPartsSignal = signal<readonly UnreadPart[]>([]);
   // The stock locations a home is chosen from are the stock's to read: their refusal names them, never the product.
@@ -47,9 +48,11 @@ export class ProductHomes {
         : failureOf(error),
   );
   /** The product whose homes are held, one after the other on the same page. */
-  private readonly product = new OpenSubject(() => this.homesSignal.set([]));
+  private readonly product = new OpenSubject(() => this.homesSignal.set(null));
 
-  readonly homes = this.homesSignal.asReadonly();
+  readonly homes = computed(() => this.homesSignal() ?? []);
+  /** Whether the open product's homes were read: until then nothing is said of them and none is added. */
+  readonly homesRead = computed(() => this.homesSignal() !== null);
   readonly locations = this.locationsSignal.asReadonly();
   readonly busy = this.state.busy;
   readonly error = this.state.error;
@@ -82,7 +85,7 @@ export class ProductHomes {
   }
 
   /** Where it lives, establishment by establishment, each in its order: the first of each is the main home. */
-  readonly groups = computed(() => groupByEstablishment(this.homesSignal()));
+  readonly groups = computed(() => groupByEstablishment(this.homes()));
 
   /**
    * A home added after the others of its establishment, which a location knows; its first one is the main one. Every
@@ -100,8 +103,15 @@ export class ProductHomes {
       this.state.fail(new ProductsRefused('invalid'));
       return 'refused';
     }
-    return this.write(companyId, productId, place.establishmentId, version, (ids) =>
-      appended(ids, locationId),
+    const homes = await this.homesOf(companyId, productId);
+    if (homes === null) return 'refused';
+    return this.write(
+      companyId,
+      productId,
+      place.establishmentId,
+      version,
+      (ids) => appended(ids, locationId),
+      homes,
     );
   }
 
@@ -131,9 +141,7 @@ export class ProductHomes {
   }
 
   /**
-   * A home taken off, put back where it stood in its establishment's order: the main one is the main one again. Its
-   * toast outlives the tab, so with another product open the list is that home's own product's, read from the API: the
-   * places held are the other's.
+   * A home taken off, put back where it stood in its establishment's order: the main one is the main one again.
    */
   async putBack(
     companyId: string,
@@ -141,15 +149,8 @@ export class ProductHomes {
     home: ProductHomeRow,
     version: number,
   ): Promise<HomesWrite> {
-    let homes = this.homesSignal();
-    if (!this.product.isOpen(productId)) {
-      try {
-        homes = await this.api.homes(companyId, productId);
-      } catch (error) {
-        this.state.fail(error);
-        return 'refused';
-      }
-    }
+    const homes = await this.homesOf(companyId, productId);
+    if (homes === null) return 'refused';
     return this.write(
       companyId,
       productId,
@@ -161,6 +162,25 @@ export class ProductHomes {
           : [...ids.slice(0, home.position), home.locationId, ...ids.slice(home.position)],
       homes,
     );
+  }
+
+  /**
+   * The product's own homes, which a write replaces whole: read from the API where they are not held, another product
+   * being open (a toast outlives the tab) or its read having failed, as a list written over homes nobody read would drop
+   * them. Null, the failure said, when they cannot be read.
+   */
+  private async homesOf(
+    companyId: string,
+    productId: string,
+  ): Promise<readonly ProductHomeRow[] | null> {
+    const held = this.product.isOpen(productId) ? this.homesSignal() : null;
+    if (held !== null) return held;
+    try {
+      return await this.api.homes(companyId, productId);
+    } catch (error) {
+      this.state.fail(error);
+      return null;
+    }
   }
 
   clearError(): void {
@@ -179,7 +199,7 @@ export class ProductHomes {
     establishmentId: string,
     version: number,
     change: (ids: readonly string[]) => readonly string[],
-    homes: readonly ProductHomeRow[] = this.homesSignal(),
+    homes: readonly ProductHomeRow[] = this.homes(),
   ): Promise<HomesWrite> {
     const ids = change(placesOf(homes, establishmentId));
     const read = () =>
@@ -203,7 +223,7 @@ export class ProductHomes {
     const answered = await this.state.read(read);
     // Sent again after its answer was lost, the list met the version its own first send moved on: the establishment's
     // homes being the list sent, in its order, it is this write, which the product page takes as saved beside its form.
-    const now = placesOf(this.homesSignal(), establishmentId);
+    const now = placesOf(this.homes(), establishmentId);
     if (answered && now.length === ids.length && now.every((id, at) => id === ids[at]))
       return 'saved';
     return 'changed';

@@ -75,6 +75,8 @@ export class ProductPhotosSection implements OnInit {
 
   protected readonly accept = PHOTO_TYPES;
   protected readonly photos = this.gallery.photos;
+  /** An empty gallery is said only of one that was read. */
+  protected readonly photosRead = computed(() => this.gallery.loadedFor() === this.productId());
   protected readonly busy = this.gallery.busy;
   protected readonly refusal = this.gallery.refusal;
   protected readonly readFailed = this.gallery.readFailed;

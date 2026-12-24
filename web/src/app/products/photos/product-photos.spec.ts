@@ -50,10 +50,12 @@ const photo = (id: string, main = false): ProductPhotoRow => ({
 
 describe('ProductPhotosSection', () => {
   const photos = signal<readonly ProductPhotoRow[]>([]);
+  const loadedFor = signal<string | null>('p1');
   const refusal = signal<ProductPhotoRefusal | null>(null);
   const readFailed = signal(false);
   const facade = {
     photos: photos.asReadonly(),
+    loadedFor: loadedFor.asReadonly(),
     main: computed(() => photos().find((each) => each.main) ?? null),
     busy: signal(false).asReadonly(),
     refusal: refusal.asReadonly(),
@@ -95,6 +97,7 @@ describe('ProductPhotosSection', () => {
   }
 
   beforeEach(() => {
+    loadedFor.set('p1');
     readFailed.set(false);
     photos.set([]);
     refusal.set(null);
@@ -124,6 +127,20 @@ describe('ProductPhotosSection', () => {
         { provide: Session, useExisting: AuthFacade },
       ],
     });
+  });
+
+  it('says there is no photo only once the gallery was read', async () => {
+    loadedFor.set(null);
+    readFailed.set(true);
+    refusal.set({ code: 'network', params: {} });
+
+    await open();
+    expect(q('product-photos-error')).not.toBeNull();
+    expect(q('product-photos-none')).toBeNull();
+
+    loadedFor.set('p1');
+    fixture.detectChanges();
+    expect(q('product-photos-none')).not.toBeNull();
   });
 
   it('names no limit, and closes no door, until the one the API holds is read', async () => {

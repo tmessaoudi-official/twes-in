@@ -72,6 +72,7 @@ export class ProductHomesSection implements OnInit {
   readonly moved = output<'saved' | 'changed'>();
 
   protected readonly groups = this.homes.groups;
+  protected readonly homesRead = this.homes.homesRead;
   protected readonly busy = this.homes.busy;
   protected readonly error = this.homes.error;
   protected readonly readFailed = this.homes.readFailed;

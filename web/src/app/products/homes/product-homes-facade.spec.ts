@@ -114,6 +114,24 @@ describe('ProductHomes', () => {
    * « Monter » then « Retirer » in a breath: the second write must send the version the first left, so it is the
    * product's before the first says it is done, not once the product page has read the product again.
    */
+  it('says no product’s homes before they are read, and never writes over homes it could not read', async () => {
+    await facade.load('c1', 'p1');
+    expect(facade.homesRead()).toBe(true);
+
+    // Another product on the same page: the places are held from the first, its own homes did not come.
+    api.homes.mockRejectedValue(new ProductsRefused('network'));
+    await facade.load('c1', 'p2');
+    expect(facade.homesRead()).toBe(false);
+    expect(await facade.add('c1', 'p2', 'l2', 3)).toBe('refused');
+    expect(api.replaceHomes).not.toHaveBeenCalled();
+
+    // Once they can be read, the place joins the homes the product has.
+    api.homes.mockResolvedValue([home('l1')]);
+    expect(await facade.add('c1', 'p2', 'l2', 3)).toBe('saved');
+    expect(api.replaceHomes).toHaveBeenCalledWith('c1', 'p2', 'e1', ['l1', 'l2'], 3);
+    expect(facade.homesRead()).toBe(true);
+  });
+
   it('hands the version a write left to the product before reading the homes again', async () => {
     api.homes.mockResolvedValue([home('l1'), home('l2', 'e1', 1)]);
     await facade.load('c1', 'p1');

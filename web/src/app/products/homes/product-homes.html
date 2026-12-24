@@ -14,7 +14,9 @@
   <app-unread-parts [parts]="unreadParts()" testId="product-homes-unread" />
 
   @if (groups().length === 0) {
-    <p data-testid="product-homes-none">{{ 'products.homes.none' | translate }}</p>
+    @if (homesRead()) {
+      <p data-testid="product-homes-none">{{ 'products.homes.none' | translate }}</p>
+    }
   } @else {
     <div class="flex flex-col gap-4" data-testid="product-homes-list-area">
       @for (group of groups(); track group.establishmentId) {
@@ -105,7 +107,7 @@
       <button
         mat-flat-button
         type="button"
-        [disabled]="busy() || chosen() === ''"
+        [disabled]="busy() || !homesRead() || chosen() === ''"
         data-testid="product-home-add"
         (click)="add()"
       >
