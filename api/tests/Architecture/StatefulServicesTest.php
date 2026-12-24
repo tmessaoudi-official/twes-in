@@ -16,6 +16,7 @@ use App\Kernel;
 use App\Module\Invoices\Application\FacturX\CiiInvoiceXml;
 use App\Shared\Infrastructure\Intl\CatalogueLanguages;
 use App\Shared\Infrastructure\Logging\ChannelStreams;
+use App\Shared\Infrastructure\Scheduler\ClockPutBack;
 use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\FailingAnswers;
 use App\Tests\Support\FakeFacturXPdf;
@@ -48,6 +49,7 @@ final class StatefulServicesTest extends TestCase
         AuditVocabulary::class => 'a memo of the audit actions every class declares, the same for every request',
         CatalogueLanguages::class => 'a memo of config/languages.json, the same for every request',
         YamlFiscalPresets::class => 'a memo of the fiscal presets under config/fiscal, the same for every request',
+        ClockPutBack::class => 'the moment a consumer last looked at the clock, kept across its messages on purpose: forgotten between two, a clock put back while the first ran would go unseen',
         ShippedTextFiles::class => 'a memo of the shipped text files, the same for every request; what a company worded is OverridingTranslator\'s, which resets',
         PostgresSessionHandler::class => 'its connection outlives requests on purpose and is checked at each open(); which handler a session runs on is chosen at open() and dropped at close(), both called once per session cycle',
         ChannelStreams::class => 'a Monolog handler keeping one open file per channel and day, for every request alike; the logger it serves resets it through Monolog\'s own reset()',

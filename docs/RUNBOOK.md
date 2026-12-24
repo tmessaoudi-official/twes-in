@@ -579,6 +579,9 @@ again there (`before_last_period`). Nothing is lost; nothing new is numbered unt
    that first read its last word dated ahead, and alerts after an hour and a half of it as usual. What `twes` itself
    wrote on the wrong clock (its last start, its last wake) is counted from now at the next tick, said in
    `state/twes.log`, so its repairs, alerts and updates go on.
+7. The worker's tasks (reminders, recurring drafts, the nightly checks) need nothing either: a consumer that sees the
+   clock put back leaves and is started again, and a schedule whose last run is dated ahead is counted from now, both
+   said in the worker's log (« the clock was put back »).
 
 ## The database does not answer
 
