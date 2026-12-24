@@ -302,7 +302,10 @@ describe('AddToDialog', () => {
   it('reads the drafts again from the line saying they could not be read', async () => {
     const recovering: AddToTarget = {
       ...target('invoice', []),
-      drafts: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue([]),
+      drafts: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValue({ rows: [], total: 0 }),
     };
     await open({ ...asked, targets: [recovering], count: 1, scale: 3, customerId: null });
 

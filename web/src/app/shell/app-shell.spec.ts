@@ -10,7 +10,7 @@ import {
   provideTranslateService,
   TranslateLoader,
 } from '@ngx-translate/core';
-import { BehaviorSubject, map, of } from 'rxjs';
+import { BehaviorSubject, Subject, map, of } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { WINDOW_CLASS, windowClassOf } from '../shared/ui/window-class';
 import { AuthFacade } from '../auth/auth-facade';

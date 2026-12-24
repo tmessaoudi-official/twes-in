@@ -2415,11 +2415,13 @@ describe('StockMapPage', () => {
       firstCode: 'R2',
     });
     // The toast counts the copies: one shape repeated once is not several.
-    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual({
-      kind: 'success',
-      key: 'inventory.plan.repeated',
-      params: { count: 3 },
-    });
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+      expect.objectContaining({
+        kind: 'success',
+        key: 'inventory.plan.repeated',
+        params: { count: 3 },
+      }),
+    );
     expect(q('stock-repeat-panel')).toBeNull();
   });
 

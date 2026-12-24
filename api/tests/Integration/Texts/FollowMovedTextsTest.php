@@ -71,8 +71,7 @@ final class FollowMovedTextsTest extends KernelTestCase
         $this->stored(null, 'screen', self::MOVED, 'Pour toute l’installation', '2026-10-25 09:00:00');
         $this->follow()->follow();
 
-        $brought = Rows::int($this->db()->fetchOne("SELECT version FROM text_override WHERE company_id = ? AND domain = 'screen:labels'", [$company->getId()->toRfc4122()]));
-        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), $brought, null));
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), $this->versionOf($company, 'screen:labels'), null));
 
         self::assertSame(0, $this->follow()->follow());
         $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');
@@ -136,7 +135,7 @@ final class FollowMovedTextsTest extends KernelTestCase
         self::assertSame(['emails roles.admin' => 'patron', 'roles admin' => 'patron'], $this->wordings($company));
         self::assertSame(0, $this->follow()->follow());
 
-        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company = $this->em()->find(Company::class, $company->getId()) ?? self::fail('the company vanished'), new TextAddress('fr', 'emails', 'roles.admin'), null));
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company = $this->em()->find(Company::class, $company->getId()) ?? self::fail('the company vanished'), new TextAddress('fr', 'emails', 'roles.admin'), $this->versionOf($company, 'emails'), null));
         self::assertSame(0, $this->follow()->follow());
         self::assertSame([], $this->wordings($company));
     }
@@ -193,6 +192,11 @@ final class FollowMovedTextsTest extends KernelTestCase
     private function listed(Company $company, string $search): array
     {
         return static::getContainer()->get(TextCatalogue::class)->page($company, 'fr', new TextCatalogueQuery($search, null, false, false, 1, 25));
+    }
+
+    private function versionOf(Company $company, string $domain): int
+    {
+        return Rows::int($this->db()->fetchOne('SELECT version FROM text_override WHERE company_id = ? AND domain = ?', [$company->getId()->toRfc4122(), $domain]));
     }
 
     /** @return array<string, string> each wording of that level, by its file and key */
