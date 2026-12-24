@@ -100,6 +100,7 @@
       "deposit_takes_no_lines": "A deposit invoice takes no other document’s lines.",
       "above_due": "A payment is at most what is still due, {{amount}}.",
       "above_creditable": "A credit note gives back at most what “{{reference}}” invoiced, less its earlier credit notes: {{amount}}.",
+      "returned_goods_only": "This line puts no goods back in stock: untick the return to stock.",
       "returned_credit_note_only": "Only a credit note returns goods to stock.",
       "already_out_unknown": "A line is already out only where it names the invoice its goods left with.",
       "left_with_not_drafted": "A line bills goods that left with another invoice only where its draft already did, for the same product and unit.",

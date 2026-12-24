@@ -100,6 +100,7 @@
       "deposit_takes_no_lines": "Une facture d’acompte ne reprend les lignes d’aucun autre document.",
       "above_due": "Un paiement couvre au plus ce qui reste à payer, {{amount}}.",
       "above_creditable": "Un avoir rend au plus ce que « {{reference}} » a facturé, moins ses avoirs précédents : {{amount}}.",
+      "returned_goods_only": "Cette ligne ne remet aucun article en stock : décochez le retour en stock.",
       "returned_credit_note_only": "Seul un avoir remet des articles en stock.",
       "already_out_unknown": "Une ligne n’est dite déjà sortie que si elle nomme la facture avec laquelle ses produits sont partis.",
       "left_with_not_drafted": "Une ligne ne reprend les produits partis avec une autre facture que si son brouillon les reprenait déjà, pour le même produit et la même unité.",

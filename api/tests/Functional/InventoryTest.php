@@ -692,6 +692,54 @@ final class InventoryTest extends ApiTestCase
         self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the three laptops credited are on the shelf again');
     }
 
+    /**
+     * A mark that can bring nothing back is refused when it is set: a service's line, and any line of a note whose invoice
+     * sold no goods. One a draft already holds, from before it was refused, never stops the draft from being saved.
+     */
+    public function testAMarkThatBringsNoGoodsBackIsRefusedWhenSetAndNeverStopsASave(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $customerId = $this->customer();
+        $lines = [['productId' => $this->laptopId, 'quantity' => '3'], ['productId' => $this->supportId, 'quantity' => '1']];
+        $credit = $this->creditOf($this->issuedInvoice($customerId, $lines));
+
+        $this->revised($credit, $customerId, [[...$lines[0], 'returned' => true], [...$lines[1], 'returned' => true]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['returned_goods_only', []], $this->refusalOf('lines[1].returned'));
+
+        $this->revised($credit, $customerId, [[...$lines[0], 'returned' => true], $lines[1]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([true, false], $this->returnedLines());
+
+        $this->em()->getConnection()->executeStatement('UPDATE invoice_line SET returned = TRUE WHERE invoice_id = ?', [$credit]);
+        $this->em()->clear();
+        $this->revised($credit, $customerId, [$lines[0], [...$lines[1], 'returned' => true]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([false, true], $this->returnedLines(), 'kept as it stood');
+        $this->revised($credit, $customerId, $lines);
+        self::assertResponseIsSuccessful();
+        self::assertSame([false, false], $this->returnedLines(), 'and unmarked as before');
+
+        $service = $this->creditOf($this->issuedInvoice($customerId, [$lines[1]]));
+        $this->revised($service, $customerId, [[...$lines[0], 'returned' => true]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['returned_goods_only', []], $this->refusalOf('lines[0].returned'), 'its invoice sold no goods');
+    }
+
+    private function creditOf(string $invoice): string
+    {
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /** @param list<array<string, mixed>> $lines */
+    private function revised(string $credit, string $customerId, array $lines): void
+    {
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => $lines]);
+    }
+
     public function testACreditNotesReturnHandledBeforeItsInvoicesSaleComesBackOnceTheSaleIsMoved(): void
     {
         $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);

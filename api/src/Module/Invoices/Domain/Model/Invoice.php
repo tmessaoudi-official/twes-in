@@ -1767,6 +1767,12 @@ class Invoice implements CompanyOwned
         return $customer;
     }
 
+    /** Whether the draft holds that mark already, set before it was refused: keeping it never stops a save. */
+    private function alreadyReturns(InvoiceLineDetails $line): bool
+    {
+        return $this->lines->exists(static fn (int $at, InvoiceLine $held): bool => $held->isReturned() && true === $line->product?->getId()->equals($held->getProduct()?->getId()));
+    }
+
     /**
      * @param list<InvoiceLineDetails> $lines
      *
@@ -1781,6 +1787,9 @@ class Invoice implements CompanyOwned
         foreach ($lines as $index => $line) {
             if ($line->returned && InvoiceType::CreditNote !== $this->documentType) {
                 throw new InvalidInvoice("lines[$index].returned", 'Only a credit note returns goods to stock.', 'returned_credit_note_only');
+            }
+            if ($line->returned && !($this->takesGoodsBack() && true === $line->product?->isGoods()) && !$this->alreadyReturns($line)) {
+                throw new InvalidInvoice("lines[$index].returned", 'This line gives no goods back to stock.', 'returned_goods_only');
             }
             if (null !== $line->leftWithLineId && InvoiceType::Invoice !== $this->documentType) {
                 throw new InvalidInvoice("lines[$index].leftWithLineId", 'Only an invoice bills goods that left before it.', 'left_with_not_drafted');

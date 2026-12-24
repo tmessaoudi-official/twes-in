@@ -1060,6 +1060,7 @@ describe('one word for one thing', () => {
     'import.rejections.moved_since_count',
     'import.rejections.note_of_issued_invoice',
     'import.rejections.returned_credit_note_only',
+    'import.rejections.returned_goods_only',
     'import.rejections.returned_needs_product',
     'import.rejections.same_location',
     'import.rejections.source_note_cancelled',
