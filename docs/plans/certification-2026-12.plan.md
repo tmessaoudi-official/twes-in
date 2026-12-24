@@ -30,6 +30,8 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-23 20:15] ASSUMED (review): a TEJ certificate adds up to the withholding the payment kept, its largest part taking a millime worked out otherwise since — because what was withheld and kept from the supplier is what is declared. Alternatives: each part worked out again, a millime off what was kept; the accountant confirms
 - [2026-12-23 22:37] AGREED: the six open questions, as recommended (« Apply all six »): docs/SPEC.md § 7, 2026-12-23 22:37
 - [2026-12-24 07:24] AGREED: Wrap up: everything committed, pushed and green, a report, then stop (the developer, 2026-12-24, by message). The third review round is not started; no area has two clean rounds.
+- [2026-12-24 09:31] AGREED: Go on fixing defects and running review rounds until a round finds nothing new, then stop; new work on the stable plan is decided together after that (the developer, 2026-12-24, by message).
+- [2026-12-24 09:36] AGREED: Save everything and stop, to update the kit; the rounds go on in a new session (the developer, 2026-12-24, by message).
 
 ## Formal Plan
 
