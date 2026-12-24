@@ -42,5 +42,26 @@ out=$(LIST_LIMITS_FLOOR=0 bash "$GATE" --root "$d" 2>&1); check "a list only rea
 d=$(resource '#[ListLimit(ListLimits::DOCUMENT_LINES, groups: [self::WRITE])]' '#[Groups([self::WRITE])]' 'public array $lines = [];')
 out=$(LIST_LIMITS_FLOOR=2 bash "$GATE" --root "$d" 2>&1); check "fewer written lists than the floor fail rather than pass on nothing" $? 1 "$out" "fewer than the floor of 2"
 
+# A body read into a class of its own (`input: X::class`) is written wherever that class lives.
+bounded=('#[ListLimit(ListLimits::DOCUMENT_LINES, groups: [self::WRITE])]' '#[Groups([self::WRITE])]' 'public array $lines = [];')
+d=$(resource "${bounded[@]}"); mkdir -p "$d/api/src/Module/Shop/Infrastructure/ApiPlatform/Output"
+printf '%s\n' '<?php' 'final class ShopOrder' '{' '    #[Assert\Type("list")]' '    public array $photoIds = [];' '}' > "$d/api/src/Module/Shop/Infrastructure/ApiPlatform/Output/ShopOrder.php"
+out=$(gate "$d"); check "a list of a body's own class is read" $? 1 "$out" "Output/ShopOrder.php:5 \$photoIds"
+
+# A plain controller hands its body's array to a use case untyped: the use case bounds it, or says why not.
+service() { # the function's lines
+  local d; d=$(resource "${bounded[@]}"); mkdir -p "$d/api/src/Shop/Application"
+  { echo '<?php'; echo 'final class Remove'; echo '{'; printf '    %s\n' "$@"; echo '}'; } > "$d/api/src/Shop/Application/Remove.php"
+  echo "$d"
+}
+d=$(service 'public static function chosen(mixed $ids): array' '{' '    if (!\is_array($ids)) {' '        throw new Refused();' '    }' '' '    return $ids;' '}')
+out=$(gate "$d"); check "an untyped array a use case reads without a limit is named" $? 1 "$out" "Application/Remove.php:6 \$ids"
+d=$(service 'public static function chosen(mixed $ids, ListLimits $limits): array' '{' '    $most = $limits->most(ListLimits::SELECTION);' '    if (!\is_array($ids) || \count($ids) > $most) {' '        throw new Refused();' '    }' '' '    return $ids;' '}')
+out=$(gate "$d"); check "  held to the operator's limit it passes" $? 0 "$out" "1 arrays read untyped"
+d=$(service 'public static function chosen(mixed $parts): array' '{' '    // count: a handful of known names' '    return \is_array($parts) ? $parts : [];' '}')
+out=$(gate "$d"); check "  saying why it needs none too" $? 0 "$out" "1 arrays read untyped"
+d=$(service 'public static function named(mixed $name): string' '{' '    return \is_string($name) ? $name : "";' '}')
+out=$(gate "$d"); check "  a word is no list" $? 0 "$out" "0 arrays read untyped"
+
 echo "list-limits gate: $pass passed, $fail failed"
 ((fail == 0))

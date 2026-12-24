@@ -89,6 +89,7 @@ export const MEMBERS_LIST: ListDescriptor<MemberRow> = {
  * with the key, so the same expression renders both.
  */
 export const roleLabel = (role: RoleRow): Pick<Words, 'label' | 'ownWords'> =>
+  // roles-key: a built-in role alone, which the release ships
   role.builtIn ? { label: `roles.${role.name}` } : { label: role.name, ownWords: true };
 
 /** The members list with its role filter offering exactly the roles this company has. */

@@ -1,7 +1,8 @@
 # The on-premises check (scripts/onprem/onprem-check.sh, docs/START.md § 16): a shop's installation from release tags
 # in a local registry, run by scripts/onprem/twes, rolled back, restored, and an unsigned release refused. Weekly, so
 # drift in an image, a package or the scripts a shop's computer runs shows within a week; by hand; and on any push that
-# changes what a shop runs. Before a tag the developer still runs it on the tagged tree, where it writes the proof
+# changes how a shop installs, runs or releases (the paths below): a change inside the api's or the web's own image waits
+# for the weekly run. Before a tag the developer still runs it on the tagged tree, where it writes the proof
 # tag-release.sh asks for, which a runner's result does not. Not one of ci.yml's required checks.
 name: onprem-check
 

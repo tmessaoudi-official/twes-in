@@ -54,7 +54,7 @@ final readonly class RecordRemovalController
     ) {
     }
 
-    #[Route('/api/companies/{companyId}/record-removals', name: 'api_record_removal_remove', methods: ['POST'])]
+    #[Route('/api/companies/{companyId}/record-removals', name: 'api_record_removal_remove', defaults: ['_api_respond' => true], methods: ['POST'])]
     public function remove(Request $request, string $companyId): Response
     {
         try {
@@ -73,7 +73,7 @@ final readonly class RecordRemovalController
         return RemovalAnswers::answer(fn (): Response => new JsonResponse(RemovalAnswers::described($this->remove->handle($company, $subject, $body['ids'] ?? null, $this->guard->account()->getId())), Response::HTTP_CREATED));
     }
 
-    #[Route('/api/companies/{companyId}/record-merges', name: 'api_record_removal_merge', methods: ['POST'])]
+    #[Route('/api/companies/{companyId}/record-merges', name: 'api_record_removal_merge', defaults: ['_api_respond' => true], methods: ['POST'])]
     public function merge(Request $request, string $companyId): Response
     {
         try {
@@ -93,7 +93,7 @@ final readonly class RecordRemovalController
     }
 
     /** What merging the records would move and leave, asked of the subject's remover as merging is. */
-    #[Route('/api/companies/{companyId}/record-merges/preview', name: 'api_record_removal_merge_preview', methods: ['GET'])]
+    #[Route('/api/companies/{companyId}/record-merges/preview', name: 'api_record_removal_merge_preview', defaults: ['_api_respond' => true], methods: ['GET'])]
     public function previewMerge(Request $request, string $companyId): Response
     {
         try {

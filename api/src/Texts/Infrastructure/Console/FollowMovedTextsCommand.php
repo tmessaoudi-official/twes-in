@@ -18,7 +18,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * `app:texts:follow-moved`, run at every start after the grants (infra/api/migrate.sh): a screen text this release ships
+ * `app:texts:follow-moved`, a start step of the api (infra/api/docker-entrypoint.sh): a screen text this release ships
  * in another file than before takes its company's and the installation's wording with it. Run again, it moves nothing.
  */
 #[AsCommand(name: 'app:texts:follow-moved', description: 'Move the wording of each screen text a release moved into another file to that file.')]

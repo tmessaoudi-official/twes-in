@@ -27,6 +27,8 @@ facade "$d/web/src/app/x/a-facade.ts" 100 '  readonly deviceSignal = signal(0); 
 out=$(bash "$GATE" --root "$d" 2>&1); check "a plain signal saying why on its own line passes" $? 0 "$out" "OK"
 d=$(repo); facade "$d/web/src/app/auth/auth-facade.ts" 0 '  private readonly stateSignal = signal(null);\n'; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a file listed with its reason is not read" $? 0 "$out" "OK — 100 "
+facade "$d/web/src/app/auth/auth-facade.ts" 0; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "  listed and keeping no plain signal any more, it is to be read" $? 1 "$out" "auth/auth-facade.ts is listed as exempt and keeps no plain signal"
 d=$(repo); facade "$d/web/src/app/x/b-facade.ts" 0 '  private readonly leftSignal = signal(0);\n'; sed -i "s/'root'/'any'/" "$d/web/src/app/x/b-facade.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a facade not provided at the root is not read" $? 0 "$out" "OK"
 d=$(repo); facade "$d/web/src/app/x/a-facade.ts" 10; git -C "$d" add -A

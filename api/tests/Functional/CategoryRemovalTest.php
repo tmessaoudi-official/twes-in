@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -94,6 +95,26 @@ final class CategoryRemovalTest extends ApiTestCase
         $this->postJson($this->path("record-removals/$removal/restore"), null);
         self::assertResponseIsSuccessful();
         self::assertSame($rent, $this->em()->getConnection()->fetchOne('SELECT parent_id FROM expense_category WHERE id = ?', [$office]));
+    }
+
+    /** What one list page selects is taken whole; more is refused with the limit, by each act that names records. */
+    public function testMoreRecordsThanASelectionHoldsAreRefusedWithTheLimit(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
+        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
+        $refused = [['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $most]]];
+
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => $ids]);
+        self::assertSame($refused, $this->refusals());
+        $this->postJson($this->path('record-merges'), ['subject' => 'product_category', 'keptId' => Uuid::v7()->toRfc4122(), 'ids' => $ids]);
+        self::assertSame($refused, $this->refusals());
+        $this->getJson($this->path('record-merges/preview').'?'.http_build_query(['subject' => 'product_category', 'ids' => $ids]));
+        self::assertSame($refused, $this->refusals());
+
+        array_pop($ids);
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => $ids]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     /** A delete that went for good would leave nothing to put back: only the records engine deletes a category now. */

@@ -7,7 +7,8 @@
 # The runner every test goes through, no-leftovers.sh, stops the same way on its own folder, and so does every other
 # shell test of the tree (infra/**/tests, scripts/<area>/tests, .claude/hooks/tests) for any folder it makes at the top,
 # TMPDIR or another. And a test nothing runs guards nothing: every one is a line of scripts/gate/licences.list, which
-# `make gate-licences` and CI run, and is named <subject>.test.sh, the name every enumeration of tests finds it by.
+# `make gate-licences` and CI run, and is named <subject>.test.sh, the name every enumeration of tests finds it by. The
+# gates themselves (scripts/gates/*.sh, *.php) are each a `gate` line of that list too.
 # Tests are read from the index, as CI sees them. Usage: test-tmpdir.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -43,6 +44,16 @@ listed=$(grep -E '^test ' "$root/scripts/gate/licences.list" 2>/dev/null) || lis
 while IFS= read -r path; do
   grep -qE -- "(^| )${path//./\\.}( |\$)" <<<"$listed" || wrong+=("$path: no line of scripts/gate/licences.list runs it")
 done < <(git -C "$root" ls-files -- '*.test.sh')
+# A gate nothing runs holds nothing either: its own test goes on passing on its fixtures while the tree is never read.
+gate_lines=$(grep -E '^gate ' "$root/scripts/gate/licences.list" 2>/dev/null) || gate_lines=''
+gates=0
+while IFS= read -r path; do
+  case "$path" in
+    scripts/gates/production-image.php) continue ;;  # runs inside the production image: CI's prod-image job starts it
+  esac
+  gates=$((gates+1))
+  grep -qE -- "(^| )${path//./\\.}( |\$)" <<<"$gate_lines" || wrong+=("$path: no gate line of scripts/gate/licences.list runs it")
+done < <(git -C "$root" ls-files -- 'scripts/gates/*.sh' 'scripts/gates/*.php' | grep -E '^scripts/gates/[^/]+$')
 while IFS= read -r path; do
   wrong+=("$path: a shell test is named <subject>.test.sh, beside what it tests or in its tests/ folder, or nothing finds it")
 done < <(git -C "$root" ls-files -- '*.sh' | grep -E '(^|/)(test[-_][^/]*|[^/]*[-_]test)\.sh$' | grep -v -E '\.test\.sh$|^scripts/gates/[^/]+$')
@@ -54,8 +65,8 @@ if ((read < floor)); then
   wrong+=("read $read tests, under the floor of $floor: the enumeration lost some")
 fi
 if ((${#wrong[@]})); then
-  printf 'test-tmpdir: FAIL — %d test(s) that would go on without their temporary folder, or that nothing runs:\n' "${#wrong[@]}"
+  printf 'test-tmpdir: FAIL — %d test(s) that would go on without their temporary folder, or test(s) and gate(s) that nothing runs:\n' "${#wrong[@]}"
   printf '  %s\n' "${wrong[@]}"
   exit 1
 fi
-printf 'test-tmpdir: OK — %d tests and the %d elsewhere stop when a temporary folder they make cannot be made, each run by licences.list\n' "$read" "$elsewhere"
+printf 'test-tmpdir: OK — %d tests and the %d elsewhere stop when a temporary folder they make cannot be made, each run by licences.list, as the %d gates are\n' "$read" "$elsewhere" "$gates"

@@ -59,6 +59,9 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 			# The legal pages' shipped drafts, where a page has no version yet (docs/SPEC.md § 8 row 148). Never over a
 			# version that exists, so every start may run it.
 			start_step app:legal:seed-drafts php bin/console app:legal:seed-drafts --no-interaction
+			# A screen text this release ships in another file takes its company's and the installation's wording with it. Run
+			# again, it moves nothing.
+			start_step app:texts:follow-moved php bin/console app:texts:follow-moved --no-interaction
 			# Issued documents no hash chain holds yet, such as those issued before the chain existed, chained in their
 			# issue order. Each series is held while it is sealed, so every start may run it, the worker's beside the API's.
 			start_step app:invoices:seal-chain php bin/console app:invoices:seal-chain --no-interaction

@@ -58,9 +58,9 @@ EOF
   echo "$d"
 }
 FLAGS=()
-tag_release() { # dir, tag, then extra environment (FLAGS: options before the arguments)
+tag_release() { # dir, tag (made the day it is dated), then extra environment (FLAGS: options before the arguments)
   local d=$1 tag=$2; shift 2
-  (cd "$d/repo" && env CALLS="$d/calls" PATH="$d/bin:$PATH" LABEL_REV="$(git rev-parse HEAD)" TWES_RELEASE_KEY="$KEY" TWES_TODAY=2026.10.13 "$@" bash scripts/release/tag-release.sh "${FLAGS[@]}" registry.invalid/o "$tag" 2>&1)
+  (cd "$d/repo" && env CALLS="$d/calls" PATH="$d/bin:$PATH" LABEL_REV="$(git rev-parse HEAD)" TWES_RELEASE_KEY="$KEY" TWES_TODAY="${tag:1:10}" "$@" bash scripts/release/tag-release.sh "${FLAGS[@]}" registry.invalid/o "$tag" 2>&1)
 }
 message() { git -C "$1/repo" for-each-ref --format='%(contents)' "refs/tags/$2"; }
 
@@ -168,6 +168,7 @@ out=$(tag_release "$d" v2026.10.14.1); check "every commit since the last releas
 d=$(fixture)
 out=$(tag_release "$d" v2026.12.24.1); check "a tag dated in the year-end freeze: refused" $? 1 "$out" "freeze"
 out=$(tag_release "$d" v2026.10.13.1 TWES_TODAY=2027.01.05); check "a tag made during the freeze, whatever its name: refused" $? 1 "$out" "freeze"
+out=$(tag_release "$d" v2027.10.13.1 TWES_TODAY=2026.10.13); check "a tag dated after today, a year mistyped: refused, as every later release would sort before it" $? 1 "$out" "is dated after today, 2026.10.13"
 out=$(tag_release "$d" v2027.01.11.1 TWES_TODAY=2027.01.11); check "the day after the freeze: tagged" $? 0 "$out" "made and verified"
 d=$(fixture)
 FLAGS=(--hotfix "a sale refused at the till"); out=$(tag_release "$d" v2026.12.24.1); FLAGS=()
@@ -265,5 +266,16 @@ out=$(tag_release "$d" v2026.10.13.1 TWES_RELEASE_KEY="$REHEARSAL"); check "a re
 d=$(fixture); git -C "$d/repo" rm -q api/composer.lock; signed_commit "$d" no-lock
 git -C "$d/repo" update-ref refs/remotes/origin/master HEAD; proven "$d" HEAD
 out=$(tag_release "$d" v2026.10.13.1); check "a commit with no API lock: refused, nothing says what it ships" $? 1 "$out" "api/composer.lock"
+
+# Shops take the newest release by its name: one named below a release already out reaches none of them.
+d=$(fixture); out=$(tag_release "$d" v2026.10.13.2)
+out=$(tag_release "$d" v2026.10.13.1); check "a tag named below a release already made: refused" $? 1 "$out" "v2026.10.13.2 sorts after it"
+out=$(tag_release "$d" v2026.10.13.10); check "  the day's tenth, above its second: tagged" $? 0 "$out" "made and verified"
+# The pinned key's file damaged tells nothing: read as « no key of the shops' », it switched every check off and still
+# signed a tag each shop takes.
+d=$(fixture); sed -i '4,$d' "$d/repo/infra/onprem/release-key.asc"
+out=$(tag_release "$d" v2026.10.13.1); check "a pinned key file that cannot be read: refused" $? 1 "$out" "infra/onprem/release-key.asc names no key"
+[[ -z "$(git -C "$d/repo" tag)" ]]; check "  no tag made" $? 0 "$(git -C "$d/repo" tag)" ""
+
 echo "tag-release.test: $pass passed, $fail failed"
 ((fail == 0))

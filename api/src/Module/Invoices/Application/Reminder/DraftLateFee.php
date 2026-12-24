@@ -111,6 +111,7 @@ final readonly class DraftLateFee
     private function lineTaxes(Company $company, Customer $customer, mixed $codes, string $fee): array
     {
         $taxes = [];
+        // count: a setting's value, each of its codes checked and named once when it was saved
         foreach (\is_array($codes) ? $codes : [] as $code) {
             if (!\is_string($code)) {
                 continue;

@@ -15,6 +15,8 @@ from pathlib import Path
 # A fault each request was sent through: the api and the database stop answering mid-request. The worker serves no
 # request, so its kill is only required to have happened.
 REQUEST_FAULTS = ('api', 'postgres')
+# The kills chaos.sh makes, each judged by itself: the api's second comes after the database's, its connections lost.
+KILLS = {'api': 2, 'worker': 1, 'postgres': 1}
 
 
 def rows(path: Path) -> list[list[str]]:
@@ -79,21 +81,25 @@ def judge(folder: Path, floor: int) -> list[str]:
     if onhand != -len(issued):
         findings.append(f'the run\'s product stands at {onhand}, wanted {-len(issued)}: one unit out per invoice issued')
 
-    killed = {f[0]: (int(f[1]), int(f[2])) for f in faults}
-    for fault in ('api', 'worker', 'postgres'):
-        if fault not in killed:
+    killed: dict[str, list[tuple[int, int]]] = {}
+    for name, at_ms, back_ms in faults:
+        killed.setdefault(name, []).append((int(at_ms), int(back_ms)))
+    for fault, wanted in KILLS.items():
+        times = len(killed.get(fault, []))
+        if times == 0:
             findings.append(f'the {fault} was never killed')
+        elif times != wanted:
+            findings.append(f'the {fault} was killed {times} time(s), wanted {wanted}')
     for fault in REQUEST_FAULTS:
-        if fault not in killed:
-            continue
-        at, back = killed[fault]
-        caught = [r for r in attempts if int(r[6]) <= at < int(r[7]) or (r[5] == '000' and at <= int(r[6]) <= back)]
-        if not caught:
-            findings.append(f'no request was in flight when the {fault} was killed: the fault met nothing')
+        kills = killed.get(fault, [])
+        for n, (at, back) in enumerate(kills, 1):
+            caught = [r for r in attempts if int(r[6]) <= at < int(r[7]) or (r[5] == '000' and at <= int(r[6]) <= back)]
+            if not caught:
+                findings.append(f'no request was in flight when the {fault} was killed (kill {n} of {len(kills)}): the fault met nothing')
 
     # A stack that came back but sells nothing more has not recovered.
     if killed:
-        last_back = max(back for _, back in killed.values())
+        last_back = max(back for kills in killed.values() for _, back in kills)
         if not any(int(r[6]) > last_back for r in ledger if r[2] == 'done'):
             findings.append('no sale was paid after the last fault came back: the stack never recovered')
 

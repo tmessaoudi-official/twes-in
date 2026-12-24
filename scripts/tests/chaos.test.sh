@@ -10,7 +10,8 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 echo "chaos"
 
 # A run of two sales, each drafted, issued and paid, the api's kill landing on the first sale's issue, the database's
-# on the second's payment, sent again after a lost answer; the worker killed in between.
+# on the second's payment, sent again after a lost answer; the worker killed in between, and the api once more on the
+# payment sent again.
 run() {
   local d; d=$(mktemp -d)
   printf '%s\n' \
@@ -24,7 +25,7 @@ run() {
     $'1\t2\tpay\t1\tk6\t000\t5000\t5600\t' \
     $'1\t2\tpay\t2\tk6\t201\t6000\t6100\t' \
     $'1\t2\tdone\t0\tinv-2\t201\t6200\t10.000' > "$d/ledger.tsv"
-  printf 'api\t1300\t1550\nworker\t2000\t2500\npostgres\t5100\t5900\n' > "$d/faults.tsv"
+  printf 'api\t1300\t1550\nworker\t2000\t2500\npostgres\t5100\t5900\napi\t6040\t6055\n' > "$d/faults.tsv"
   printf 'app:data:check\t0\napp:invoices:verify-chain\t0\n' > "$d/checks.tsv"
   cat > "$d/facts.json" <<'EOF'
 {"invoices": [{"id": "inv-1", "status": "paid", "number": "F-1"}, {"id": "inv-2", "status": "paid", "number": "F-2"}],
@@ -67,10 +68,13 @@ check "a draft refused for what it said is red" $? 1 "$out" "draft attempt 1 ans
 
 d=$(run); out=$(judge "$d" 3); check "fewer sales than the floor is red: the faults met too little" $? 1 "$out" "under the floor of 3"
 
-d=$(run); printf 'api\t9000\t9500\nworker\t2000\t2500\npostgres\t5100\t5900\n' > "$d/faults.tsv"; out=$(judge "$d")
-check "a kill no request was in flight for is red" $? 1 "$out" "no request was in flight when the api was killed"
+d=$(run); sed -i 's/^api\t1300\t1550$/api\t2700\t2800/' "$d/faults.tsv"; out=$(judge "$d")
+check "a kill no request was in flight for is red, though a later one of the same met some" $? 1 "$out" "no request was in flight when the api was killed (kill 1 of 2)"
 
-d=$(run); printf 'api\t1300\t1550\npostgres\t5100\t5900\n' > "$d/faults.tsv"; out=$(judge "$d")
+d=$(run); sed -i '/^api\t6040/d' "$d/faults.tsv"; out=$(judge "$d")
+check "a second kill that never happened is red" $? 1 "$out" "the api was killed 1 time(s), wanted 2"
+
+d=$(run); sed -i '/^worker/d' "$d/faults.tsv"; out=$(judge "$d")
 check "a fault that never happened is red" $? 1 "$out" "the worker was never killed"
 
 d=$(run); sed -i 's/\tpay\t2\tk6\t201\t6000\t6100\t/\tpay\t2\tk6\t409:in-progress\t6000\t6050\t\n1\t2\tpay\t3\tk6\t201\t6060\t6100\t/' "$d/ledger.tsv"; out=$(judge "$d")
@@ -103,7 +107,7 @@ check "an issue refused for what it said is red" $? 1 "$out" "issue attempt 1 an
 d=$(run); sed -i 's/\tk5\t200\t/\tk5\t409\t/' "$d/ledger.tsv"; out=$(judge "$d")
 check "a first issue answered 409 is red: only an issue sent again may find it done" $? 1 "$out" "issue attempt 1 answered 409"
 
-d=$(run); printf 'api\t1300\t1550\nworker\t2000\t2500\npostgres\t5100\t7000\n' > "$d/faults.tsv"; out=$(judge "$d")
+d=$(run); sed -i 's/\t5900$/\t7000/' "$d/faults.tsv"; out=$(judge "$d")
 check "no sale paid after the last fault came back is red" $? 1 "$out" "no sale was paid after the last fault came back"
 
 d=$(run); printf 'app:data:check\t1\napp:invoices:verify-chain\t0\n' > "$d/checks.tsv"; out=$(judge "$d")

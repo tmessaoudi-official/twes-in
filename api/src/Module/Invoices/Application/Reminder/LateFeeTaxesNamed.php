@@ -39,6 +39,7 @@ final readonly class LateFeeTaxesNamed implements GovernsSetting
 
     public function refusal(mixed $value, SettingContext $context): ?Refusal
     {
+        // count: the company's own taxes, each named once: the first unknown or repeated one is refused
         if (!\is_array($value) || !array_is_list($value)) {
             return self::refused(self::UNKNOWN, '');
         }

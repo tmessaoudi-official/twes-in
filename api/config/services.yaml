@@ -142,6 +142,7 @@ parameters:
         record.custom_fields: 200
         product.vendors: 100
         product.places: 1000
+        product.photos: 1000
         stock_map.changes: 5000
         role.permissions: 500
         price_list.items: 1000
@@ -502,6 +503,7 @@ when@test:
             record.custom_fields: 203
             product.vendors: 104
             product.places: 1005
+            product.photos: 1012
             stock_map.changes: 5006
             role.permissions: 507
             price_list.items: 1008

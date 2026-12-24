@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { LatestRequest } from '../shared/feedback/request-state';
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { sessionLeft } from '../shared/errors/said-already';
+import { sessionSignal } from '../shared/session/session-data';
 import { DocumentDesignApi, PreviewRefused } from './document-design-api';
 import type { DocumentDesign, PreviewState } from './document-design-types';
 
@@ -12,9 +14,9 @@ import type { DocumentDesign, PreviewState } from './document-design-types';
 @Injectable({ providedIn: 'root' })
 export class DocumentDesignFacade {
   private readonly api = inject(DocumentDesignApi);
-  private readonly pictureSignal = signal<string | null>(null);
-  private readonly stateSignal = signal<PreviewState>('loading');
-  private readonly logoRatioSignal = signal<number | null>(null);
+  private readonly pictureSignal = sessionSignal<string | null>(null);
+  private readonly stateSignal = sessionSignal<PreviewState>('loading');
+  private readonly logoRatioSignal = sessionSignal<number | null>(null);
   private readonly pictures = new LatestRequest();
   private readonly logos = new LatestRequest();
 
@@ -49,6 +51,8 @@ export class DocumentDesignFacade {
         },
       );
     } catch (error) {
+      // A refusal for a session that moved is not this one's: the company worked in now shows nothing of it.
+      if (sessionLeft(error)) return;
       this.pictureSignal.set(null);
       // answer-order: `take` lets only the latest question's failure through.
       this.stateSignal.set(error instanceof PreviewRefused ? error.state : 'failed');

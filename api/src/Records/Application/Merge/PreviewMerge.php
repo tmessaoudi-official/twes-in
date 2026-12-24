@@ -9,12 +9,14 @@ declare(strict_types=1);
 
 namespace App\Records\Application\Merge;
 
-use App\Records\Application\NoRecordChosen;
+use App\Records\Application\Chosen\NoRecordChosen;
+use App\Records\Application\Chosen\TooManyRecords;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordStore;
 use App\Records\Application\RecordSubject;
 use App\Records\Application\RemoveRecords;
 use App\Records\Application\UnknownRecords;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
@@ -28,6 +30,7 @@ final readonly class PreviewMerge
     public function __construct(
         private RecordCatalogue $catalogue,
         private RecordStore $store,
+        private ListLimits $limits,
         /** @var iterable<MergeEffects> */
         #[AutowireIterator('app.record.merge_effects')]
         private iterable $effects = [],
@@ -38,6 +41,7 @@ final readonly class PreviewMerge
      * @return list<array{id: string, label: string, moves: list<array{table: string, count: int}>, stays: list<array{table: string, count: int}>, carries: list<array{kind: string, params: array<string, string|int>}>}>
      *
      * @throws NoRecordChosen
+     * @throws TooManyRecords
      * @throws UnknownRecords
      */
     public function handle(Company $company, RecordSubject $subject, mixed $ids, MergeActor $actor): array
@@ -45,7 +49,7 @@ final readonly class PreviewMerge
         if (null === $subject->mergedAway) {
             throw new UnknownRecords(\sprintf('A %s is not merged.', $subject->table));
         }
-        $chosen = RemoveRecords::chosen($ids);
+        $chosen = RemoveRecords::chosen($ids, $this->limits);
 
         $labels = $this->store->labels($company->getId(), $subject, $chosen);
         if (\count($labels) !== \count($chosen)) {

@@ -9,6 +9,7 @@ const SHIPPED = new Set(['owner', 'admin', 'member', 'clerk', 'accountant', 'sup
 
 /** What a role is called: a shipped role by its text, one a company made by the name it gave it, never looked up. */
 export const roleWords = (name: string): Words =>
+  // roles-key: held to the shipped ones, on the same line
   SHIPPED.has(name) ? { label: `roles.${name}` } : { label: name, ownWords: true };
 
 /** `{{ company.role | roleKey }}`: the one way a role's name reaches a template. Impure, as the pipe it extends. */

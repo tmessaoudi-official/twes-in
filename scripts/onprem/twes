@@ -347,6 +347,33 @@ episode_widened() {
   [[ "$(cat "$state/unhealthy")" =~ $steps_alone ]] && ! only_start_steps "$1"
 }
 
+# The checks a verdict of deep_health names, bare, with commas between, then how many messages had failed as it read them.
+# Nothing when the application did not answer: an older reading is still in health.json then.
+failing_before() { # the verdict
+  local messages
+  case "$1" in ''|edge|api*) return 0 ;; esac
+  messages=$(sed -n 's/.*"failedMessages":\([0-9]*\).*/\1/p' "$state/health.json")
+  echo "${1%% (*} ${messages:-0}"
+}
+
+# Whether the deep health, whose verdict is $1, fails only on what says nothing of the release: what failed before the
+# update too (failing-before, unless more messages failed since), the disk, which is the computer's, and the start steps,
+# which run again at the next start. One old mail refused for good would else take every update back, then call the
+# release it went back to dead, and send the developer the commands that undo what the shop wrote since.
+only_known_failing() {
+  local check before='' had=0 now=''
+  local -a checks=()
+  now=$(failing_before "$1")
+  [[ -n "$now" ]] || return 1
+  [[ ! -s "$state/failing-before" ]] || read -r before had < "$state/failing-before"
+  IFS=, read -ra checks <<<"${now% *}"
+  for check in "${checks[@]}"; do
+    [[ "$check" != startSteps && "$check" != diskFree ]] || continue
+    [[ ",$before," == *",$check,"* ]] || return 1
+    [[ "$check" != failedMessages ]] || ((${now##* } <= had)) || return 1
+  done
+}
+
 # --- Commands ----------------------------------------------------------------------------------------------------------
 
 # At logon Docker Desktop comes up after the session that runs this, with no way to be waited for but asking: its daemon
@@ -423,23 +450,28 @@ urlencode() { local LC_ALL=C s=$1 out='' c i; for ((i = 0; i < ${#s}; i++)); do 
 
 install() {
   local sender password alert folder listing fingerprint confirmed typed email first second
-  if [[ -z "$(value MAILER_DSN)" ]]; then
+  # Each question is asked while its own answer is missing, and the value that says a group is answered is written last:
+  # a refusal, a Ctrl-C or a cut in the middle of one asks it again at the next install.
+  if [[ -z "$(value MAILER_DSN)" || -z "$(value MAILER_SENDER)" ]]; then
     sender=$(address_asked "The shop's Gmail address, which mails leave from:")
     password=$(ask "Its app password (Google Account > Security > App passwords):" secret)
     password=${password//[[:space:]]/}
     [[ -n "$password" ]] || refuse "no app password given"
-    set_value MAILER_DSN "smtp://$(urlencode "$sender"):$(urlencode "$password")@smtp.gmail.com:587"
     set_value MAILER_SENDER "$sender"
+    set_value MAILER_DSN "smtp://$(urlencode "$sender"):$(urlencode "$password")@smtp.gmail.com:587"
   fi
   if [[ -z "$(value ALERT_EMAIL)" ]]; then
     alert=$(address_asked "Who is mailed when something goes wrong (the developer):")
-    set_value ALERT_EMAIL "$alert"
     folder=$(ask "The backups' folder, on a second disk or a USB drive (blank: this disk):")
     if [[ -n "$folder" ]]; then
       [[ -d "$folder" && -w "$folder" ]] || refuse "no folder at $folder that this account may write: make it, then twes install again"
       set_value BACKUP_DIRECTORY "$folder"
-      backup_folder_ready >/dev/null || refuse "the folder $folder cannot be named as the backups' folder"
+      if ! backup_folder_ready >/dev/null; then
+        set_value BACKUP_DIRECTORY ''
+        refuse "the folder $folder cannot be named as the backups' folder"
+      fi
     fi
+    set_value ALERT_EMAIL "$alert"
   fi
   # Updates come by themselves inside a daily window (docs/SPEC.md § 7, 2026-10-20 01:43): proposed from the shop's
   # hours, the night when the computer stays on, else an hour after closing, and never across midnight. Asked by a
@@ -565,9 +597,10 @@ schedule() {
       echo '[Unit]'
       if [[ $action == start ]]; then echo 'Description=twes-in: starts the installation at boot'
       else echo 'Description=twes-in: health, backups and updates'; fi
-      echo 'Requires=docker.service'
+      # Wanted, never required: a unit that requires Docker is not started at all while Docker is down, and twes tick is
+      # what tells the developer of it. twes waits for Docker's answer by itself.
       echo 'After=docker.service network-online.target'
-      echo 'Wants=network-online.target'
+      echo 'Wants=docker.service network-online.target'
       echo
       echo '[Service]'
       echo 'Type=oneshot'
@@ -661,6 +694,12 @@ return_checkout() {
   # name the release that failed as the one to go back to.
   if [[ -n "$ran" && "$at" != "$ran" && -s "$state/last-update" ]] && read -r newest previous label < "$state/last-update" \
     && [[ "$at" == "$previous" && "$(tag_of "$ran")" == "$newest" ]]; then
+    # Gone back from by hand (docs/RUNBOOK.md « Restore a shop »): applied by itself again the next night, it would undo
+    # the restore it was left for.
+    if ! listed "$newest" failed-releases; then
+      append failed-releases "$newest"
+      say "$newest was gone back from: it is applied again only by hand (twes update)"
+    fi
     add_line "$records/history" "$(date -u +%Y-%m-%dT%H:%M:%SZ) started $at again" \
       || say "$records/history could not be written (is the disk full?): it still names $newest, not $(tag_of "$at"), which runs"
     return 0
@@ -720,7 +759,15 @@ hold() {
 
 # Each run reads no input: pasted as one block, docker compose run would take the lines after it as its own input. The
 # lines after the checkout run the release gone back to, which may predate the hold: its file is removed by name.
-restore_commands() { # label, commit, address
+# The tag the files were copied under with the backup labelled so: its own label, or before-update, whose latest copy an
+# export or a later backup replaces, for one made before each carried its label. Exits 3 when the backup is no longer
+# kept, 1 when nothing answered, naming before-update all the same.
+files_tag() { # label
+  local kept code=0
+  kept=$(compose exec -T backup twes-backup kept "$1" 2>/dev/null) || code=$?
+  case "$code" in 0) echo "${kept##* }" ;; 3) return 3 ;; *) echo before-update; return 1 ;; esac
+}
+restore_commands() { # label, commit, address, the tag of the files copied with that backup
   local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values"
   cat <<EOF
 Nothing was deleted. To go back to the moment before the update, on the shop's computer, in $root:
@@ -728,7 +775,7 @@ Nothing was deleted. To go back to the moment before the update, on the shop's c
   git checkout --detach $2
   $dc stop
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
-  $dc run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null
+  $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --include /files --target / --no-lock < /dev/null
   rm -f $state/hold
   bash scripts/onprem/twes start
 docs/RUNBOOK.md, « Restore a shop », gives each step and what to check after it.
@@ -736,15 +783,23 @@ EOF
 }
 # The same, for the last update made here, at any time after it: what the developer runs when the mail is not at hand.
 restore_last() {
-  local newest previous label
+  local newest previous label code=0 files
   [[ -s "$state/last-update" ]] || refuse "no update was made here, so there is no backup taken before one to go back to"
   read -r newest previous label < "$state/last-update"
+  # Asked of the backups before anything is printed: past their fourteen days, or moved aside by twes reset, the commands
+  # would stop the shop and then find nothing to restore.
+  files=$(files_tag "$label") || code=$?
+  if ((code == 3)); then
+    refuse "the backup made before the update to $newest ($label) is no longer kept (14 days, or moved aside by twes reset): docs/RUNBOOK.md, « Restore a shop », from another backup"
+  elif ((code != 0)); then
+    say "the backups could not be asked whether $label is still kept: before stopping anything, look for it in docker compose's restore service (pgbackrest info)" >&2
+  fi
   echo "The last update here was to $newest, from $(tag_of "$previous"), backed up before as $label."
-  restore_commands "$label" "$previous" "$(recall lan-host 127.0.0.1)"
+  restore_commands "$label" "$previous" "$(recall lan-host 127.0.0.1)" "$files"
 }
 
 update() {
-  local auto=${1:-} newest current previous='' label='' failure address why code=0 kept
+  local auto=${1:-} newest current previous='' label='' failure address why code=0 kept start_steps
   exec 8> "$state/update.lock"
   flock -n 8 || { say "an update is already running"; return 0; }
   # Asked under the lock, which twes hold on waits for: a hold taken since is never passed over.
@@ -792,6 +847,10 @@ update() {
 
   if [[ -n "$previous" ]]; then
     why=$(backup_folder_ready) || refuse "$why: no update without it, as an update backs up first"
+    # What fails already is written down, for this update or the one that takes a cut one back to tell it from what the
+    # release breaks. Unwritten (a full disk), every failing check counts against the release, as with none before.
+    rm -f "$state/failing-before"
+    failure=$(deep_health 1) || note failing-before "$(failing_before "$failure")"
     step
     label=$(compose exec -T backup twes-backup before-update | sed -n 's/.*before-update: //p' | tail -n 1) || label=''
     if [[ ! "$label" =~ ^[0-9]{8}-[0-9]{6}F(_[0-9]{8}-[0-9]{6}[DI])?$ ]]; then
@@ -801,7 +860,6 @@ update() {
         "version=$newest" "step=before-update"
       return 1
     fi
-    put last-update "$newest $previous $label" || { say "$state/last-update could not be written (is the disk full?): nothing changed"; return 1; }
     say "backed up before the update: $label"
   fi
 
@@ -815,18 +873,25 @@ update() {
   step
   failure=''
   if git -C "$root" checkout --quiet --detach "$newest"; then LAN_HOST=$address bash "$deploy" --release "$values" || code=$?; else code=1; fi
-  if ((code == 0)) && { step; failure=$(deep_health 18) || only_start_steps "$failure"; }; then
+  if ((code == 0)) && { step; failure=$(deep_health 18) || only_known_failing "$failure"; }; then
+    # What twes restore-commands goes back from: an update that began, never one refused before it started, whose line
+    # would take the place of the one the shop runs on.
+    [[ -z "$previous" ]] || note last-update "$newest $previous $label"
     rm -f "$state/update-in-progress"
     step_end
     say "updated to $newest"
-    if [[ -n "$failure" ]]; then
+    if [[ -n "$failure" && "$failure" != *startSteps* ]]; then
+      say "still failing, and not of the release's doing (it failed before the update too, or is the disk): $failure"
+    elif [[ -n "$failure" ]]; then
+      start_steps=startSteps${failure#*startSteps} start_steps=${start_steps%%)*}
+      [[ "$start_steps" != *"("* ]] || start_steps+=')'
       # A start step that failed only warns (docs/SPEC.md § 7, F13): it runs again at the next start, while a rollback
       # would cost the shop its update and a restore over the new schema. The episode is written down as tick writes
       # its own, so the next tick does not tell it again.
       note unhealthy "$failure"
-      say "a start step failed ($failure): the update is kept, the step runs again at the next start"
-      alert installation.unhealthy "Mise à jour vers $newest faite, une étape de démarrage en échec ($failure)" \
-        "La mise à jour vers $newest est faite et l'application répond, mais une étape de démarrage a échoué : $failure. Elle sera reprise au prochain démarrage ; la mise à jour n'a pas été annulée." \
+      say "a start step failed ($start_steps): the update is kept, the step runs again at the next start"
+      alert installation.unhealthy "Mise à jour vers $newest faite, une étape de démarrage en échec ($start_steps)" \
+        "La mise à jour vers $newest est faite et l'application répond, mais une étape de démarrage a échoué : $start_steps. Elle sera reprise au prochain démarrage ; la mise à jour n'a pas été annulée." \
         "check=$failure"
     fi
     if listed "$newest" failed-releases && kept=$(awk -v t="$newest" '$0 != t' "$state/failed-releases"); then
@@ -861,7 +926,7 @@ release_not_started() { # the release, the commit running or nothing, deploy.sh'
     why="elle a été interrompue avant que rien ne démarre (ordinateur éteint ou redémarré pendant le téléchargement)"
   elif (($3 == 75)); then
     say "$1 could not be downloaded: nothing changed, the next try takes it again"
-    why="ses images n'ont pas pu être téléchargées (coupure du réseau, ou registre qui ne répond pas)"
+    why="ses images n'ont pas pu être téléchargées (coupure du réseau, registre qui ne répond pas, ou disque plein ; twes update, lancé à la main, affiche la réponse de Docker)"
   else
     say "$1 was refused before anything started (read the line above): nothing changed, the next try takes it again"
     why="elle a été refusée avant de démarrer ; twes update, lancé à la main, affiche le motif"
@@ -898,8 +963,9 @@ checkout_back() { # commit
 # The release the shop ran before an update, started again on the current schema, and everyone told: the update is
 # written down as failed, so tick never applies it again by itself. Cleared once told, whatever the outcome.
 take_back() { # newest, previous commit, label, address, what happened to the update, its word in the subject
-  local current sql='' before='' after='' started=0 grants=''
+  local current sql='' before='' after='' started=0 grants='' failing='' files=''
   current=$(tag_of "$2")
+  note last-update "$1 $2 $3"
   listed "$1" failed-releases || append failed-releases "$1"
   # A support grant naming one operator is read as open to every operator by a release older than the column saying so:
   # each live one is ended before that release starts again, and once more as it starts, in case one was made between.
@@ -923,7 +989,8 @@ Accès du support nommant un opérateur fermés : $((before + after)) ($current 
       say "ended $((before + after)) support grants naming an operator, which $current would read as open to every operator"
     fi
   fi
-  if ((started)) && deep_health 18 >/dev/null; then
+  files=$(files_tag "$3") || true # what answers nothing is before-update, the copy just made
+  if ((started)) && { failing=$(deep_health 18) || only_known_failing "$failing"; }; then
     alert installation.rolled_back "Mise à jour vers $1 $6, $current a repris" \
       "La mise à jour vers $1 $5. $current a été redémarré sur le schéma actuel et répond.
 Sauvegarde prise avant la mise à jour : $3$grants" \
@@ -931,7 +998,7 @@ Sauvegarde prise avant la mise à jour : $3$grants" \
   else
     alert installation.update_failed "URGENT : mise à jour vers $1 $6, et le retour à $current en échec" \
       "La mise à jour vers $1 $5, et $current redémarré ne répond pas.$grants
-$(restore_commands "$3" "$2" "$4")" \
+$(restore_commands "$3" "$2" "$4" "${files:-before-update}")" \
       "version=$1" "previous=$current" "label=$3"
   fi
   rm -f "$state/update-in-progress"
@@ -1213,12 +1280,15 @@ tick() {
   awake=$(awake_since)
   if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
   resume_cut_update held
-  return_checkout
+  (return_checkout) || say "tried again at the next tick"
   address=$(lan_address)
   if [[ "$address" != "$(recall lan-host)" ]]; then
     say "the network address moved from $(recall lan-host) to $address"
     # start tells whoever saved the old one.
-    flock -u 8; start; flock -n 8 || return 0
+    # A start that refuses (Docker down) ends itself, never the tick: what tells the developer comes after.
+    flock -u 8
+    (start) || say "the start at the new address failed: tried again at the next tick"
+    flock -n 8 || return 0
     # Started just now: every check timed from a start waits for this one.
     awake=$(awake_since)
   fi

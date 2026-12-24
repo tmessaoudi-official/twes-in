@@ -1,7 +1,7 @@
 # The move check (scripts/onprem/move-check.sh, docs/START.md § 16): a shop's installation exported by twes export,
 # its computer taken down, and imported by twes import on a clone where nothing was ever deployed, killed once in its
 # checks and taken again, with real containers, which twes.test.sh's fakes cannot show. Weekly, by hand, and on the
-# pushes that run onprem-check. Not one of ci.yml's required checks.
+# pushes that run onprem-check, so a change inside the api's or the web's own image waits for the weekly run. Not one of ci.yml's required checks.
 name: move-check
 
 on:

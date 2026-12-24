@@ -64,6 +64,7 @@ final class ExportRefused extends \DomainException
     /** @return array<string, mixed>|null */
     private static function answerIn(mixed $answer): ?array
     {
+        // count: an answer this application wrote on its own job, read back
         if (!\is_array($answer)) {
             return null;
         }

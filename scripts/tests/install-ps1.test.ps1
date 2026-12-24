@@ -57,6 +57,24 @@ Use-Home @('[WSL2]', 'networkingMode = Mirrored')
 $added = Add-WslSetting -Section 'wsl2' -Key 'networkingMode' -Value 'mirrored'
 Test-Case '  set already, whatever its case and spaces: left as it is' (-not $added -and (Get-WslConfig) -eq '[WSL2]|networkingMode = Mirrored') (Get-WslConfig)
 
+# The shop's file as its own editor wrote it, an accent in it: in UTF-8, in Windows' own encoding, in Notepad's UTF-16.
+# Every byte that was there stays, whatever the encoding, and the added line is in the same one.
+$accented = "[wsl2]`r`nkernelCommandLine=caf$([char]0xE9)`r`n"
+foreach ($case in @(
+        @{ Name = 'UTF-8'; Encoding = [Text.UTF8Encoding]::new($false) },
+        @{ Name = 'UTF-8 with its mark'; Encoding = [Text.UTF8Encoding]::new($true) },
+        @{ Name = "Windows' own"; Encoding = [Text.Encoding]::GetEncoding(28591) },
+        @{ Name = 'UTF-16'; Encoding = [Text.Encoding]::Unicode })) {
+    Use-Home $null
+    $path = Join-Path $env:USERPROFILE '.wslconfig'
+    [IO.File]::WriteAllText($path, $accented, $case.Encoding)
+    $before = [Convert]::ToHexString([IO.File]::ReadAllBytes($path))
+    $added = Add-WslSetting -Section 'wsl2' -Key 'networkingMode' -Value 'mirrored'
+    $after = [Convert]::ToHexString([IO.File]::ReadAllBytes($path))
+    Test-Case "an accented value in $($case.Name): kept byte for byte, the line added beside it" `
+        ($added -and $after.StartsWith($before) -and [IO.File]::ReadAllText($path, $case.Encoding).Contains('networkingMode=mirrored')) "$before then $after"
+}
+
 Use-Home @('[wsl2]', 'networkingMode=nat')
 $said = ''
 try { Add-WslSetting -Section 'wsl2' -Key 'networkingMode' -Value 'mirrored' | Out-Null } catch { $said = $_.Exception.Message }

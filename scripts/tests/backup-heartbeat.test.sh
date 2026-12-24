@@ -11,13 +11,14 @@ mkdir -p "$TMPDIR/bin"
 # STEP_SLEEP makes each call hang that long first, as a network gone mid-upload does; with STEP_MARK, only the first
 # call hangs, and says it started by making that file.
 # The wait for a server that takes writes is answered first, as a running primary: what these cases fail is the step.
-for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n%s\nexit "${STEP_STATUS:-0}"\n' \
+for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n[[ -z "${STEP_KILLED:-}" ]] || kill -9 $$\n%s\nexit "${STEP_STATUS:-0}"\n' \
   "[[ \" \$* \" != *' verify '* ]] || echo \"status: \${VERIFY_SAYS:-ok}\"
+[[ \" \$* \" != *' cat config '* ]] || echo '{\"id\": \"0ff5e7\"}'
 [[ \" \$* \" != *' backup --json '* ]] || echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'" > "$TMPDIR/bin/$tool"; done
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\nexit "${CURL_STATUS:-0}"\n' "$TMPDIR" > "$TMPDIR/bin/curl"
 chmod +x "$TMPDIR/bin/"*
 # Bounded itself: a step that is not bounded must read red here, never hang the suite.
-run() { rm -f "$TMPDIR/curl.args"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL="${URL-https://monitor.test}" MONITOR_HEARTBEAT_TOKEN="${TOKEN-beat}" OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_LOCK="$TMPDIR/backup.lock" "$@" timeout 60 bash "$SCRIPT" "${STEP:-full}" 2>&1; }
+run() { rm -f "$TMPDIR/curl.args"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL="${URL-https://monitor.test}" MONITOR_HEARTBEAT_TOKEN="${TOKEN-beat}" OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_FOLDER="$TMPDIR" BACKUP_LOCK="$TMPDIR/backup.lock" "$@" timeout 60 bash "$SCRIPT" "${STEP:-full}" 2>&1; }
 called() { [[ -f "$TMPDIR/curl.args" ]] && tr '\n' ' ' < "$TMPDIR/curl.args"; }
 echo "backup heartbeat"
 
@@ -55,6 +56,9 @@ check "a step past its time limit is stopped and fails" "$status" 124 "$out" "co
 check "  its outcome written down as failed, saying why" 0 0 "$(cat "$TMPDIR/outcome/copy" 2>/dev/null)" "failed copy stopped after its time limit of 2 s"
 check "  and the monitor told it failed" 0 0 "$(called)" "success=false"
 [[ ! -f "$TMPDIR/outcome/copy.ok" ]]; check "  never written down as done, so the schedule runs it again" $? 0 "$(ls "$TMPDIR/outcome")" ""
+rm -rf "$TMPDIR/outcome"
+out=$(STEP=copy run STEP_KILLED=1); check "a tool the machine killed for want of memory: failed as such" $? 137 "$out" "copy was killed before its time limit: the computer is probably out of memory"
+check "  written down so, never as a limit to raise" 0 0 "$(cat "$TMPDIR/outcome/copy" 2>/dev/null)" "failed copy was killed before its time limit"
 out=$(STEP=before-update run BACKUP_STEP_LIMIT=2 STEP_SLEEP=30); check "the copy before an update is bounded too" $? 124 "$out" "before-update stopped after its time limit of 2 s"
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:offsite.test/twes BACKUP_STEP_LIMIT=1 BACKUP_OFFSITE_LIMIT=20 STEP_SLEEP=2)
 check "the off-site copy has its own, longer limit: a first upload takes hours" $? 0 "$out" "local folder copied off site"
@@ -135,7 +139,7 @@ check "  the step written down as stopped" 0 0 "$(cat "$TMPDIR/outcome/full" 2>/
 # A stop while the service prepares the repositories: the preparation finishes (a repository cut short half made reads
 # as unreadable from then on), and no schedule starts, rather than the stop being lost and the service killed.
 rm -rf "$TMPDIR/outcome" "$TMPDIR/step.started"
-env PATH="$TMPDIR/bin:$PATH" MONITOR_URL= OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_LOCK="$TMPDIR/backup.lock" \
+env PATH="$TMPDIR/bin:$PATH" MONITOR_URL= OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_FOLDER="$TMPDIR" BACKUP_LOCK="$TMPDIR/backup.lock" \
   STEP_SLEEP=2 STEP_MARK="$TMPDIR/step.started" SCRIPT="$SCRIPT" JOB=copy env --default-signal=INT bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
 service=$!
 for _ in {1..300}; do [[ -e "$TMPDIR/step.started" ]] && break; sleep 0.05; done

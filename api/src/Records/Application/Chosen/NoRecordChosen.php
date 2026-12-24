@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Records\Application;
+namespace App\Records\Application\Chosen;
 
 final class NoRecordChosen extends \RuntimeException
 {

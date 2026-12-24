@@ -18,11 +18,13 @@ use App\Module\Products\Application\Photo\ProductPhotoSettings;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * docs/SPEC.md § 7, 2026-10-08 23:02: a product has a gallery of photos with one marked main, put in order, each
@@ -209,6 +211,14 @@ final class ProductPhotosTest extends ApiTestCase
             $this->postJson($this->photos($product).'/order', ['photoIds' => $ids]);
             self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, $why);
         }
+
+        // As many as a merge may bring are read; past the operator's limit the order is refused before anything is looked up.
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::PRODUCT_PHOTOS];
+        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $most));
+        $this->postJson($this->photos($product).'/order', ['photoIds' => $ids]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->postJson($this->photos($product).'/order', ['photoIds' => [...$ids, $first]]);
+        self::assertSame([['propertyPath' => 'photoIds', 'reason' => 'too_many_entries', 'params' => []]], $this->refusals());
     }
 
     public function testRemovingTheMainPhotoMakesTheNextMainAndPuttingItBackUndoesIt(): void

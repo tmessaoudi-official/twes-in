@@ -16,10 +16,13 @@
 #                             which runs the application's data check on it and says what it found
 #   twes-backup served WORD   what that data check found, said by twes tick: clean, found <count> or not-run
 #   twes-backup offsite       a shop's whole local folder copied off site, when compose.backup-offsite.yaml is on
+#   twes-backup offsite-adopt that this folder is the one the off-site copy continues, said once by a person after a
+#                             lost computer's folder was brought back (docs/RUNBOOK.md)
 #   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
 #                             a restore to the moment before an update names (scripts/onprem/twes update)
+#   twes-backup kept LABEL    whether that backup is still there (3 when not), and the tag its files were copied under
 #   twes-backup due           each step whose last success is older than its period: a shop's computer is off at night,
 #                             so its schedule (BACKUP_SCHEDULE=due, compose.backup-local.yaml) asks every half hour
 #   twes-backup late          the steps due now, the seconds since each fell due and its time limit: read by a shop's
@@ -88,7 +91,7 @@ stale_locks() { rst unlock; }
 
 # Until it takes writes, as migrate.sh waits: a server restored from a backup answers while it replays its WAL and is
 # refused a base backup, a dump of a state still moving and a stanza until it is promoted. Past the wait the step fails,
-# saying so, and the schedule runs it again half an hour later.
+# saying so, and the schedule runs it again: half an hour later on a shop, the next night on a server.
 wait_for_database() {
   local tries=0 recovering=''
   until gosu postgres pg_isready -q -h /var/run/postgresql -U twes -d twes \
@@ -151,7 +154,7 @@ dump_keys() {
 # file the dump names is looked for in the snapshot; one missing was removed in between, and a dump taken again no
 # longer names it. Removals are rare and quick, so three tries settle it; a fourth would mean files vanishing that no
 # removal explains, which is said rather than copied over.
-copy() {
+copy() { # its tag, one more
   local tag=${1:-nightly} attempt snapshot named held missing=0
   wait_for_database
   stale_locks
@@ -159,7 +162,7 @@ copy() {
     # Written beside, then moved: a dump cut short by a crash never replaces last night's whole one.
     gosu postgres pg_dump -h /var/run/postgresql -U twes -d twes --format=custom --file="$DUMP_DIR/twes.dump.part"
     gosu postgres mv "$DUMP_DIR/twes.dump.part" "$DUMP_DIR/twes.dump"
-    snapshot=$(rst backup --json --tag "$tag" --host twes "$DUMP_DIR" "$FILES_DIR" | sed -n 's/^{"message_type":"summary".*"snapshot_id":"\([0-9a-f]*\)".*/\1/p')
+    snapshot=$(rst backup --json --tag "$tag" ${2:+--tag "$2"} --host twes "$DUMP_DIR" "$FILES_DIR" | sed -n 's/^{"message_type":"summary".*"snapshot_id":"\([0-9a-f]*\)".*/\1/p')
     [[ -n "$snapshot" ]] || { say "restic named no snapshot for the copy"; return 1; }
     named=$(dump_keys | sort -u)
     held=$(rst ls --recursive "$snapshot" "$FILES_DIR" | sed -n "s#^$FILES_DIR/##p" | sort -u)
@@ -176,12 +179,44 @@ copy() {
 # bucket, which a lost machine is restored from by copying the folder back first (docs/RUNBOOK.md, « Restore a lost
 # shop machine »). The computer's key only adds: one that could prune could empty the bucket, and a computer taken over
 # would take its off-site copies with it (docs/START.md § 16). The developer prunes, below.
+offsite_mark() { echo "${BACKUP_FOLDER:-/backup}/twes-offsite.id"; }
+offsite_id() {
+  local config id
+  config=$(rst -r "$OFFSITE_REPOSITORY" --no-lock cat config)
+  id=$(sed -n 's/.*"id": *"\([0-9a-f]*\)".*/\1/p' <<<"$config")
+  [[ -n "$id" ]] || { say "the off-site repository names no id" >&2; return 1; }
+  echo "$id"
+}
+offsite_adopt() {
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off: nothing to continue"; return 1; }
+  local id mark
+  id=$(offsite_id)
+  mark=$(offsite_mark)
+  printf '%s\n' "$id" > "$mark.new"
+  mv -f "$mark.new" "$mark"
+  say "this folder continues the off-site copy $id"
+}
 offsite() {
   if [[ -z "${OFFSITE_REPOSITORY:-}" ]]; then
     say "off-site copy off (compose.backup-offsite.yaml is not in this installation)"
     return 0
   fi
   repository "off-site repository" -r "$OFFSITE_REPOSITORY"
+  # A computer set up to replace a lost one starts on an empty database, with the lost shop's bucket among its values:
+  # its first copy would become the off-site one's latest, and the restore under way would bring the empty shop back. So
+  # the folder says which off-site copy it continues, a mark copied and restored with it, and one that never did is
+  # refused where there is already something. A folder copied there before the mark existed continues its own.
+  local id copies
+  id=$(offsite_id)
+  if [[ "$(cat "$(offsite_mark)" 2>/dev/null)" != "$id" ]]; then
+    copies=$(rst -r "$OFFSITE_REPOSITORY" --no-lock snapshots --json --host twes --latest 1)
+    if [[ "$copies" == *'"short_id"'* && ! -f "$OUTCOME_DIRECTORY/offsite.ok" ]]; then
+      because="the off-site copy already holds a shop's backups, and this folder is not that shop's: bring it back first (docs/RUNBOOK.md « Restore a lost shop machine »), or, once this folder is the one to keep, twes-backup offsite-adopt; nothing copied"
+      say "$because"
+      return 1
+    fi
+    offsite_adopt
+  fi
   rst -r "$OFFSITE_REPOSITORY" backup --tag offsite --host twes /backup
   say "local folder copied off site"
 }
@@ -213,8 +248,25 @@ before_update() {
   info=$(pgbr --output=json info)
   while [[ "$info" =~ \"label\":\"([^\"]*)\" ]]; do label=${BASH_REMATCH[1]}; info=${info#*"${BASH_REMATCH[0]}"}; done
   [[ -n "$label" ]] || { say "pgBackRest names no backup after the one just made"; return 1; }
-  copy before-update
+  # Under the backup's label too: an export copies the files as before-update again, and a restore of this backup must
+  # take the files of its own moment, never a later copy where a file since removed is missing.
+  copy before-update "$label"
   say "before-update: $label"
+}
+
+# Whether the backup made before an update is still there, read without a lock as twes restore-commands waits for it. Its
+# last word is the tag its files were copied under: the label, or before-update for one made before copies carried it.
+kept() { # label
+  [[ "${1:-}" =~ ^[0-9]{8}-[0-9]{6}F(_[0-9]{8}-[0-9]{6}[DI])?$ ]] || { say "kept takes a backup's label, not: ${1:-}"; return 1; }
+  local info tag copies
+  info=$(pgbr --log-level-console=warn --output=json info)
+  [[ "$info" == *"\"label\":\"$1\""* ]] || { say "the backup $1 is no longer kept"; return 3; }
+  for tag in "$1" before-update; do
+    copies=$(rst --no-lock snapshots --json --host twes --tag "$tag")
+    [[ "$copies" != *'"short_id"'* ]] || { say "kept: $tag"; return 0; }
+  done
+  say "the files copied with the backup $1 are no longer kept"
+  return 3
 }
 
 # One share of a restic repository read back: its structure whole, then the stored data of one part in so many, the part
@@ -575,12 +627,16 @@ limit_of() {
 # The step run again under its time limit. A step past it is stopped (its tools are sent TERM, then KILL a minute
 # later) and written down as failed, saying so, whatever the step's own exit trap managed to write.
 bounded() {
-  local name limit status
+  local name limit status begun=$SECONDS
   read -r name limit <<<"$(limit_of "$1")"
   [[ "$limit" =~ ^[0-9]+$ ]] || { say "$name=$limit: a number of seconds"; exit 1; }
   status=0
   TWES_BACKUP_BOUNDED=1 timeout --kill-after=60 "$limit" bash "${BASH_SOURCE[0]}" "$1" || status=$?
-  if ((status == 124 || status == 137)); then
+  # 137 is timeout's own KILL a minute past the limit, and also a tool the machine killed for want of memory long before.
+  if ((status == 137 && SECONDS - begun < limit)); then
+    say "$1 was killed before its time limit: the computer is probably out of memory"
+    put "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $1 was killed before its time limit: the computer is probably out of memory"
+  elif ((status == 124 || status == 137)); then
     say "$1 stopped after its time limit of $limit s ($name)"
     put "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $1 stopped after its time limit of $limit s"
     status=124
@@ -671,6 +727,8 @@ main() {
     offsite-check) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat - offsite-check' EXIT; offsite_check ;;
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
+    offsite-adopt) hold; offsite_adopt ;;
+    kept) shift; kept "$@" ;;
     due) due ;;
     served) shift; served "$@" ;;
     # The steps due now, how long since each fell due and its time limit, for a shop's twes tick. It reads only: no lock,
@@ -691,7 +749,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|prune-offsite|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

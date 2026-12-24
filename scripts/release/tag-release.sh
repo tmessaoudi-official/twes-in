@@ -49,6 +49,8 @@ pinned_file=$root/infra/onprem/release-key.asc
 [[ -s "$pinned_file" ]] || refuse "no infra/onprem/release-key.asc: nothing tells a release from a rehearsal"
 pinned=$(home=$(mktemp -d) && GNUPGHOME=$home gpg --batch --quiet --import "$pinned_file" 2>/dev/null \
   && GNUPGHOME=$home gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" { print $10 }'; GNUPGHOME=$home gpgconf --kill all 2>/dev/null; rm -rf "$home")
+# A file damaged names none either, and would read as a rehearsal's: every check off, the tag still signed by the shops' key.
+[[ "$pinned" =~ ^[0-9A-F]{40}($'\n'|$) ]] || refuse "infra/onprem/release-key.asc names no key (damaged?): put the file back from git (git checkout -- infra/onprem/release-key.asc)"
 # A key this keyring does not hold lists nothing and fails: no fingerprint, so no release; git's signing refuses it below.
 signing=$(gpg --batch --with-colons --list-secret-keys "$key" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }') || signing=
 is_release=no
@@ -90,6 +92,12 @@ for day in "${tag:1:10}" "$today"; do
     refuse "$day falls in the release freeze, $from to $to: only a hotfix is tagged then, with --hotfix <why>"
   fi
 done
+
+# Newest: a shop takes the newest release by its name (scripts/onprem/twes), so one named below a release already out
+# reaches none, and one dated ahead hides every release made until that day.
+[[ ! "${tag:1:10}" > "$today" ]] || refuse "$tag is dated after today, $today: every release made until then would sort before it, and no shop would take one"
+top=$(git -C "$root" tag --list 'v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*' --sort=-v:refname | sed -n 1p)
+[[ -z "$top" || "$(printf '%s\n' "$top" "$tag" | sort -V | tail -n 1)" == "$tag" ]] || refuse "$top sorts after it: a shop takes the newest release by its name, so none would take $tag"
 
 # Stable: master may run on a framework's beta while it is tried, and a shop never takes one, hotfix or not. Read at the
 # commit tagged: the API's composer.json allows stable packages alone (Composer's default when it says nothing), and

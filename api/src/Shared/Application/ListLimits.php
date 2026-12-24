@@ -36,6 +36,9 @@ interface ListLimits
     /** The places one product is kept in: their order, a count's or a receipt's quantities by place. */
     public const string PRODUCT_PLACES = 'product.places';
 
+    /** A gallery put in order: every photo of it, those a merge brought past the most one product takes included. */
+    public const string PRODUCT_PHOTOS = 'product.photos';
+
     /** Each kind of change one stock map step saves (rectangles drawn, moved or undrawn, places created, building pieces). */
     public const string STOCK_MAP_CHANGES = 'stock_map.changes';
 

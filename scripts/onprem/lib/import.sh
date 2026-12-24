@@ -69,15 +69,16 @@ import_installation() { # archive
 
   if tar -tf "$archive" images.tar > /dev/null 2>&1; then
     tar -xOf "$archive" images.tar | docker load > /dev/null || refuse "docker could not load the archive's images; nothing imported"
-  else
-    mapfile -t images < <(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^TWES_\(API\|WEB\|DATABASE\)_IMAGE=//p')
-    ((${#images[@]} == 3)) || refuse "$tag names no images; nothing imported"
-    for image in "${images[@]}"; do
-      # Named by its digest, so one already here is the one wanted: the installation a reset left needs no network.
-      docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image" > /dev/null \
-        || refuse "the archive holds no images and the registry did not give $image: $images_from; nothing imported"
-    done
   fi
+  # Each of the release's asked by the digest deploy.sh starts it under, whichever way it came: an archive an earlier
+  # release made holds images without a name, and one this Docker took under another digest starts nothing.
+  mapfile -t images < <(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^TWES_\(API\|WEB\|DATABASE\)_IMAGE=//p')
+  ((${#images[@]} == 3)) || refuse "$tag names no images; nothing imported"
+  for image in "${images[@]}"; do
+    # Named by its digest, so one already here is the one wanted: the installation a reset left needs no network.
+    docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image" > /dev/null \
+      || refuse "neither the archive nor the registry gave $image: $images_from; nothing imported"
+  done
 
   say "import: $tag, PostgreSQL $major, the backup $label"
   opened=$import_work/values.env

@@ -79,6 +79,32 @@ export_ready() { # folder, what is refused (« no export », « no reset »)
 # The archive written under a hold its caller took: its path is left in export_archive. A reset carries its own record
 # (reset-record.json) as one more member the MANIFEST names.
 export_archive=''
+# The images by a name the new computer finds them under. A release names each by its digest (name@sha256:…), and Docker
+# saves an image asked for that way with no name at all: loaded, nothing answers to it. So each is given a tag of its own
+# for the time of the copy, and the archive is read back: a Docker that keeps images its older way writes them under
+# another digest, which the new computer would refuse.
+export_images() { # file, images
+  local file=$1 image tag index names=() given=()
+  shift
+  for image in "$@"; do
+    [[ "$image" == *@sha256:* ]] || { names+=("$image"); continue; }
+    tag=${image%@*}
+    [[ "${tag##*/}" != *:* ]] || tag=${tag%:*}
+    tag+=:twes-${image##*@sha256:}
+    docker tag "$image" "$tag" || refuse "docker could not name $image for the copy: nothing exported"
+    names+=("$tag") given+=("$tag")
+  done
+  docker save -o "$file" "${names[@]}" || refuse "docker could not save the images: nothing exported"
+  index=$(tar -xOf "$file" index.json) || refuse "docker's copy of the images could not be read back: nothing exported"
+  for image in "$@"; do
+    [[ "$image" != *@sha256:* || "$index" == *"${image##*@}"* ]] \
+      || refuse "this Docker does not keep $image under its digest (its older image store), so another computer could not start from the copy: twes export without --with-images, the new computer then takes them from the network; nothing exported"
+  done
+  # The copy's own names go last: an older image store, refused above, drops an image's digest with its last name, and the
+  # shop would find its release gone at the next start.
+  ((${#given[@]} == 0)) || docker rmi "${given[@]}" > /dev/null || say "the names given to the images for the copy stay here: ${given[*]}"
+}
+
 export_write() { # folder, --with-images or nothing, passphrase, a record to carry or nothing
   local folder=$1 images=$2 passphrase=$3 record=${4:-} present=() list=() commit tag label major migration counts summary code slots stamp work archive member
   commit=$(running)
@@ -109,7 +135,14 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   ((code == 0 || code == 3)) && [[ "$summary" =~ ^fiscal-records=[0-9]+\ fiscal-companies=[0-9]+\ companies=[0-9]+$ ]] \
     || refuse "the database could not be counted (app:fiscal:inventory --summary exited $code): nothing exported"
 
-  compose exec -T backup tar -C /backup -cf - . > "$work/backup.tar" || refuse "the backup folder could not be read: nothing exported"
+  # Under the steps' lock, so no step writes there meanwhile; the database still archives a change now and then, which tar
+  # says by its status 1 (« file changed as we read it »): a segment more or less after the final backup, which it does
+  # not need. Any other failure is one.
+  code=0
+  compose exec -T backup flock /tmp/twes-backup.lock tar -C /backup -cf - . > "$work/backup.tar" || code=$?
+  # Docker says 1 too, when it reaches no container: the copy is taken only once read back holding the final backup.
+  ((code == 0)) || { ((code == 1)) && [[ "$(tar -tf "$work/backup.tar" | awk -v want="/backup/twes/$label/" 'index($0, want) { found = 1 } END { print found }')" == 1 ]]; } \
+    || refuse "the backup folder could not be read (tar exited $code): nothing exported"
   # Nothing secret is ever written plain where the archive goes, a USB stick as often as not, where neither a mode nor
   # a delete keeps the bytes: the values are sealed from their own file, the authority from this computer's TMPDIR.
   export_seal "$passphrase" "$values" "$work/values.env.gpg" || refuse "gpg could not seal the values: nothing exported"
@@ -130,7 +163,7 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   if [[ "$images" == --with-images ]]; then
     mapfile -t list < <(compose config --images)
     ((${#list[@]})) || refuse "the release's images could not be listed: nothing exported"
-    docker save -o "$work/images.tar" "${list[@]}" || refuse "docker could not save the images: nothing exported"
+    export_images "$work/images.tar" "${list[@]}"
   fi
   [[ -z "$record" ]] || cp "$record" "$work/reset-record.json"
 

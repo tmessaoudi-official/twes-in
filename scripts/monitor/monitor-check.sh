@@ -139,7 +139,11 @@ t = APIToken.objects.create(user=User.objects.get(email=os.environ["OPERATOR_EMA
 t.add_permissions(["org:read", "project:read", "event:read"])
 print(t.token)' | tail -1)
 [[ "$tracker" =~ ^[0-9a-f]{64}$ ]] || fail "no API token for reading the tracker: [$tracker]"
-step "operator's account, project and DSN made (bootstrap.py)"
+again=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
+[[ "$again" == "$dsn" ]] || fail "bootstrap.py run again printed another DSN"
+staging=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" -e PROJECT=twes-in-staging glitchtip python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
+[[ "$staging" == "https://"*"@$ERRORS/"* && "$staging" != "$dsn" ]] || fail "bootstrap.py gave staging no project of its own: [$staging]"
+step "operator's account, project and DSN made (bootstrap.py), staging's project its own"
 
 stand_in_bucket_up
 dc up -d --build --wait

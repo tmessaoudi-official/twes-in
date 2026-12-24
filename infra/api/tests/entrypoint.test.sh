@@ -28,7 +28,7 @@ chmod +x "$TMPDIR/bin/"*
 
 start() { (rm -f "$TMPDIR/ran" && PATH="$TMPDIR/bin:$PATH" DATABASE_URL=postgresql://stand-in TWES_START_STEPS_DIR="$TMPDIR/steps" "$@" 2>&1); }
 ran() { cat "$TMPDIR/ran" 2>/dev/null; }
-steps="app:modules:announce-arrivals app:platform:converge app:legal:seed-drafts app:invoices:seal-chain app:support-access:tell-ended"
+steps="app:modules:announce-arrivals app:platform:converge app:legal:seed-drafts app:texts:follow-moved app:invoices:seal-chain app:support-access:tell-ended"
 
 start env -u TWES_RELEASE_STEPS sh "$HERE/docker-entrypoint.sh" php bin/console messenger:consume async >/dev/null
 check "a consumer waits for the database first" $? 0 "$(ran | head -n 1)" "console dbal:run-sql"

@@ -47,7 +47,11 @@ echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_AC
 # check answers CHECK_STATUS alone when it is given.
 [[ " $* " != *" check "* || -z "${CHECK_STATUS:-}" ]] || exit "$CHECK_STATUS"
 # A repository found missing reads back once it has been made.
-[[ " $* " == *" cat config "* ]] && { grep -qE ' init( |$)' "$TMPDIR/calls" && exit 0; exit "${RESTIC_MISSING:-0}"; }
+[[ " $* " == *" cat config "* ]] && { if grep -qE ' init( |$)' "$TMPDIR/calls" || [[ "${RESTIC_MISSING:-0}" == 0 ]]; then printf '{\n  "version": 2,\n  "id": "0ff5e7"\n}\n'; exit 0; fi; exit "$RESTIC_MISSING"; }
+# The snapshots kept: SNAPSHOTS, or those of the tag asked when it is the one TAGGED names.
+if [[ " $* " == *" snapshots "* ]]; then
+  if [[ -n "${TAGGED:-}" ]]; then [[ " $* " == *" --tag $TAGGED "* || "$*" == *" --tag $TAGGED" ]] && echo '[{"short_id":"5a1"}]' || echo '[]'; else echo "${SNAPSHOTS:-null}"; fi
+fi
 if [[ " $* " == *" backup "* && " $* " == *" --json "* ]]; then
   echo '{"message_type":"status","percent_done":1}'
   echo "{\"message_type\":\"summary\",\"files_new\":2,\"snapshot_id\":\"5a$(grep -c ' backup ' "$TMPDIR/calls")\"}"
@@ -120,7 +124,8 @@ EOF
 chmod +x "$TMPDIR/bin/"*
 O=$TMPDIR/outcome
 C=$TMPDIR/check
-run() { rm -f "$TMPDIR/calls"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL= OUTCOME_DIRECTORY="$O" BACKUP_LOCK="$TMPDIR/lock" CHECK_DIR="$C" "$@" bash "$SCRIPT" "$STEP" 2>&1; }
+S=$TMPDIR/shop-folder; mkdir -p "$S"
+run() { rm -f "$TMPDIR/calls"; env PATH="$TMPDIR/bin:$PATH" BACKUP_FOLDER="$S" MONITOR_URL= OUTCOME_DIRECTORY="$O" BACKUP_LOCK="$TMPDIR/lock" CHECK_DIR="$C" "$@" bash "$SCRIPT" $STEP 2>&1; }
 # A step's last success, so many hours ago.
 done_ago() { mkdir -p "$O"; echo "$(( $(date +%s) - $2 * 3600 ))" > "$O/$1.ok"; }
 calls() { [[ -f "$TMPDIR/calls" ]] && tr '\n' '|' < "$TMPDIR/calls"; }
@@ -185,6 +190,22 @@ out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite R
 check "an off-site bucket that cannot be read: the copy fails, saying why" $? 1 "$out" "could not be read (restic exited 1)"
 [[ "$(calls)" != *" init"* && "$(calls)" != *" backup "* ]]; check "  and nothing is made or copied there" $? 0 "$(calls)" ""
 
+# A computer replacing a lost one starts on an empty database with the lost shop's bucket among its values: its own first
+# copy would be the latest there, and the restore under way would bring the empty shop back.
+rm -rf "$O" "$S"; mkdir -p "$S"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]')
+check "a new folder where the bucket holds a shop's backups: refused, saying what to do" $? 1 "$out" "bring it back first"
+[[ "$(calls)" != *" backup "* ]]; check "  nothing copied over them" $? 0 "$(calls)" ""
+check "  the reason kept for twes tick" 0 0 "$(cat "$O/offsite")" "failed the off-site copy already holds a shop's backups"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "  and refused again the next time" $? 1 "$out" "nothing copied"
+out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=s3:b/offsite); check "  said to be the one to keep" $? 0 "$out" "this folder continues the off-site copy 0ff5e7"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "    copied" $? 0 "$(calls)" "backup --tag offsite --host twes /backup"
+rm -rf "$O"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "the folder brought back, its mark with it: copied on another computer" $? 0 "$(calls)" "backup --tag offsite --host twes /backup"
+rm -rf "$O" "$S"; mkdir -p "$S"; done_ago offsite 1
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "a folder copied there before the mark existed: goes on" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
+rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "an empty bucket: the first copy made, the mark in it" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
+out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=); check "nothing to continue while the off-site copy is off" $? 1 "$out" "off-site copy off"
+
 # The prune the developer runs from a machine of their own (docs/RUNBOOK.md), with the prune key given for that run.
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite)
 check "the off-site prune without its own key: refused" $? 1 "$out" "OFFSITE_PRUNE_KEY and OFFSITE_PRUNE_SECRET: the bucket's prune key"
@@ -215,8 +236,14 @@ label='20261020-130501F_20261020-130512I'
 info='[{"backup":[{"label":"20261019-010001F","type":"full"},{"label":"'$label'","type":"incr"}],"name":"twes"}]'
 out=$(STEP=before-update run INFO_JSON="$info")
 check "before an update, an incremental base backup marked as such" $? 0 "$(calls)" "pgbackrest --stanza=twes --type=incr --annotation=reason=before-update backup"
-check "then the dump and the files, tagged" 0 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag before-update --host twes"
+check "then the dump and the files, tagged, the backup's own label among the tags" 0 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag before-update --tag $label --host twes"
 check "and it names the backup a restore goes back to" 0 0 "$out" "before-update: $label"
+out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED="$label"); check "asked for later: kept, its files under its label" $? 0 "$out" "kept: $label"
+out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED=before-update); check "  copied before copies carried it: under before-update" $? 0 "$out" "kept: before-update"
+out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED=nightly); check "  its files gone: no longer kept" $? 3 "$out" "are no longer kept"
+out=$(STEP="kept $label" run INFO_JSON='[]' TAGGED="$label"); check "  the backup expired: no longer kept" $? 3 "$out" "is no longer kept"
+out=$(STEP="kept $label" run PGBR_STATUS=5); check "  a repository that does not answer is no backup gone" $? 5 "$out" ""
+out=$(STEP="kept latest" run INFO_JSON="$info"); check "  no label at all: refused" $? 1 "$out" "takes a backup's label"
 out=$(STEP=before-update run PGBR_STATUS=5)
 check "a base backup that fails stops the update before anything else" $? 5 "$out" ""
 [[ "$(calls)" != *"restic"* ]]; check "and nothing is copied after it" $? 0 "$(calls)" ""

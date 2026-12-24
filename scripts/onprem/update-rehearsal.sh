@@ -284,11 +284,12 @@ import_file products 3-products.csv default_taxes unpriced_inactive
 import_file product-vendors 4-product-vendors.csv
 import_file purchase-history 5-price-history.csv
 
-# Every table's rows, counted exactly, and the products list's total as a person's screen reads it.
+# Every table's rows, counted exactly, and the products list's total as a person's screen reads it. Sorted by the name
+# alone, as join reads them: the whole line put goods_receipt_line before goods_receipt, and join refused the file.
 counts() {
   local query
   query=$(sql "SELECT string_agg(format('SELECT %L, count(*) FROM %I', table_name, table_name), ' UNION ALL ' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
-  sql "$query" | LC_ALL=C sort
+  sql "$query" | LC_ALL=C sort -t '|' -k 1,1
 }
 listed() { api -H 'Accept: application/ld+json' "$base/products?itemsPerPage=1" | jq -r '.totalItems // ."hydra:totalItems" // empty'; }
 counts > "$WORK/before.txt"

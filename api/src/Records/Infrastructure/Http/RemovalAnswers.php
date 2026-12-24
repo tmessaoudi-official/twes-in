@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Records\Infrastructure\Http;
 
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Records\Application\Chosen\NoRecordChosen;
+use App\Records\Application\Chosen\TooManyRecords;
 use App\Records\Application\Merge\HolderMergedSince;
 use App\Records\Application\Merge\MergeAlias;
 use App\Records\Application\Merge\MergeConflict;
@@ -18,12 +20,12 @@ use App\Records\Application\Merge\MergeIntoItself;
 use App\Records\Application\Merge\MergeMismatch;
 use App\Records\Application\Merge\MergeRefused;
 use App\Records\Application\Merge\MergeTransacted;
-use App\Records\Application\NoRecordChosen;
 use App\Records\Application\RecordsInUse;
 use App\Records\Application\RemovalConflict;
 use App\Records\Application\UnknownRecords;
 use App\Records\Domain\Exception\RemovalNoLongerPending;
 use App\Records\Domain\Model\RecordRemoval;
+use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,6 +43,8 @@ final class RemovalAnswers
             return $work();
         } catch (NoRecordChosen) {
             return new JsonResponse(['error' => 'no_record'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (TooManyRecords $refused) {
+            throw DomainRule::refused('ids', $refused->getMessage(), 'selection_count', ['max' => $refused->most], $refused);
         } catch (RecordsInUse $used) {
             return new JsonResponse(['error' => 'record_used', 'records' => $used->records], Response::HTTP_CONFLICT);
         } catch (RemovalNoLongerPending $over) {

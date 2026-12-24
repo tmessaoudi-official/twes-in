@@ -70,6 +70,17 @@ out=$(run "$d"); check "  a list that names no test is refused" $? 1 "$out" "scr
 
 d=$(tree); mkdir -p "$d/.claude/hooks"; printf '#!/usr/bin/env bash\necho ok\n' > "$d/.claude/hooks/test-lint.sh"; printf '#!/usr/bin/env bash\necho gate\n' > "$d/scripts/gates/test-clock.sh"; git -C "$d" add -A
 out=$(run "$d"); check "a test under another name, which no enumeration finds, is refused" $? 1 "$out" ".claude/hooks/test-lint.sh: a shell test is named <subject>.test.sh"
-check "  a gate about tests is no test" 0 0 "$out" "1 test(s)"
+[[ "$out" != *"test-clock.sh: a shell test is named"* ]]; check "  a gate about tests is no test" $? 0 "$out" ""
+
+# A gate nothing runs holds nothing: its test goes on passing on its fixtures while the tree is never read.
+d=$(tree); mkdir -p "$d/scripts/gate"; printf '#!/usr/bin/env bash\necho OK\n' > "$d/scripts/gates/one.sh"
+printf '<?php echo "OK";\n' > "$d/scripts/gates/two.php"; printf '<?php echo "OK";\n' > "$d/scripts/gates/production-image.php"; git -C "$d" add -A
+printf '%s\n' 'test parallel bash scripts/gates/tests/one.test.sh' 'test parallel bash scripts/tests/two.test.sh' \
+  'gate parallel bash scripts/gates/one.sh' 'gate serial php scripts/gates/two.php --all' > "$d/scripts/gate/licences.list"
+out=$(run "$d"); check "every gate on the list passes, the one a job of its own runs aside" $? 0 "$out" "2 gates"
+sed -i 's/^gate parallel/test parallel/' "$d/scripts/gate/licences.list"
+out=$(run "$d"); check "  one a test's line alone names is refused" $? 1 "$out" "scripts/gates/one.sh: no gate line of scripts/gate/licences.list runs it"
+sed -i '/two\.php/d' "$d/scripts/gate/licences.list"
+out=$(run "$d"); check "  a PHP gate too" $? 1 "$out" "scripts/gates/two.php: no gate line"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

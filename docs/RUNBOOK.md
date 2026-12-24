@@ -44,8 +44,10 @@ Untried. A small VM, like production's but smaller, at a provider of your choice
    production, with **staging's own bucket and keys**: keys that can reach nothing of production's, since anyone who
    gets into staging holds them. Its backups also go under the prefix `staging/`, so even production's bucket given by
    mistake would not be written over. Staging never restores production's data: test data only.
-5. The monitor: staging gets its own GlitchTip project (`infra/monitor/bootstrap.py` run again with another project
-   name) and its own Gatus lines, kept off the public status page and alerting you alone.
+5. The monitor: staging gets its own GlitchTip project, `infra/monitor/bootstrap.py` run again as docs/START.md § 15 does
+   with `-e PROJECT=twes-in-staging` beside `OPERATOR_EMAIL`; the DSN it prints is staging's `SENTRY_DSN`. The Gatus lines
+   shipped watch one host, production's, so none tells of staging: after a deployment that failed, read `systemctl status
+   twes-staging-follow` and its journal there.
 6. The timer: `sudo cp /srv/twes-in/infra/staging/twes-staging-follow.{service,timer} /etc/systemd/system/`, then
    `sudo cp /srv/twes-in/infra/staging/staging-follow.env.example /etc/twes-in/staging-follow.env` and edit it if the paths
    differ (`STAGING_FOLLOW_INTERVAL`, how often it asks the registry: from `1min` to `1h`, `5min` when unset), then write
@@ -353,8 +355,8 @@ Never wipe a shop to start again: `make reset` refuses on a shop's computer (`sc
 compose project is `twes-in` like development's. A shop goes back to a backup, through the commands below.
 
 A shop's update backs up first and keeps that backup's label; when the update and its own rollback both fail, the mail
-to `ALERT_EMAIL` carries the commands below, filled in. `twes restore-commands` prints them again at any time, for the
-last update made there. They may be pasted as one block: each restore reads no input (`< /dev/null`), since `docker <!-- run-input: the command named in prose, as the reason; nobody pastes it -->
+to `ALERT_EMAIL` carries the commands below, filled in. `twes restore-commands` prints them again, for the last update made
+there, as long as that backup is kept (14 days): past it, or once `twes reset` moved the backups aside, it says so. They may be pasted as one block: each restore reads no input (`< /dev/null`), since `docker <!-- run-input: the command named in prose, as the reason; nobody pastes it -->
 compose run` would otherwise take the lines after it as its own and they would never run. On the shop's computer, in the
 checkout:
 
@@ -369,12 +371,14 @@ checkout:
    If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:
    run the line again on an older `--set` first; only when every set holds one, add `--checksum-page-error=n`, which
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
-5. `… run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null`: the
-   stored files as they were then, whatever lock a power cut left on them.
+5. `… run --rm --no-deps restore restic restore latest --tag <label> --host twes --include /files --target / --no-lock < /dev/null`: the
+   stored files as they were then, whatever lock a power cut left on them. A backup made before the copies carried its label
+   is under `--tag before-update`, whose latest an export replaces; `twes restore-commands` prints the one to use.
 6. `rm -f <the values' folder>/state/hold`: the hold ended by its file's name, since the release gone back to may predate
    `twes hold off`.
 7. `bash scripts/onprem/twes start`: the release started again. Its migrate service waits until the restored database
-   takes writes, as it does once promoted.
+   takes writes, as it does once promoted. The release gone back from is written down as failed, so the update window never
+   takes the shop to it again by itself: `twes update`, by hand, once it is understood.
 8. `twes status` must read health ok. Tell the shop the window between the backup and now: what was written in it is
    gone, and an invoice issued in it leaves a gap in its series to explain to their accountant. The files written in it
    stay in the files volume with no row naming them, and the worker's hourly task removes them once a day old
@@ -414,7 +418,8 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    them), pins the release key and starts the newest release on an empty database.
 4. `bash scripts/onprem/twes hold on` (install scheduled the quarter-hour tick, which would otherwise start the stack again
    in the middle of steps 5 to 7 and write a new folder id), `… deploy.sh --compose ~/.twes-in/install.env stop`, then empty the backups' folder (it holds the empty database's
-   first backup), and leave `BACKUP_FOLDER_ID=` blank again in the values.
+   first backup), and leave `BACKUP_FOLDER_ID=` blank again in the values. Nothing of that empty database went to the
+   bucket: the off-site copy refuses a folder that never continued it (`twes status` and the mail say so meanwhile).
 5. The folder from the bucket: `… run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=<host|path, as
    BACKUP_S3_URI_STYLE> -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' < /dev/null`.
 6. The database to the latest the folder holds: `… run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes
@@ -427,6 +432,8 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    `twes-in-backups.id`, the release started once the day's changes are replayed, which the migrate service waits for
    and says (`… logs -f migrate`).
    `twes status` must read health ok, then `… exec -T api bin/console app:invoices:verify-chain` and `app:data:check`.
+   Then `… exec -T backup twes-backup offsite-adopt`: this folder continues the off-site copy from here on (already so when
+   the folder brought back carried its mark).
 9. Tell the shop the window: what was written after the last off-site copy (an hour of the computer being on at most)
    is gone, and an invoice issued in it leaves a gap in its series to explain to their accountant.
 

@@ -275,6 +275,7 @@ export class RolesPage implements OnInit {
   });
 
   private shippedName(name: string): string {
+    // roles-key: asked for a built-in role alone, which the release ships
     const shown = this.translate.instant(`roles.${name}`) as string;
     return shown.charAt(0).toLocaleUpperCase() + shown.slice(1);
   }

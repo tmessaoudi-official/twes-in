@@ -3,6 +3,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthFacade } from '../auth/auth-facade';
 import { QuietReads } from '../shared/feedback/quiet-reads';
+import { SessionData } from '../shared/session/session-data';
 import { StepUp } from '../shared/step-up/step-up';
 import { PlatformApi, PlatformRefused } from './platform-api';
 import { PlatformFacade } from './platform-facade';
@@ -918,5 +919,20 @@ describe('PlatformFacade', () => {
     expect(api.saveSettings).toHaveBeenCalledTimes(1);
     expect(facade.support()).toEqual(SETTINGS.support);
     expect(facade.error()).toBe('step_up_required');
+  });
+
+  it('keeps what an operator read from one company to another, and forgets it when their session ends', async () => {
+    const session = TestBed.inject(SessionData);
+    session.heard({ user: { id: 'u1' }, company: { id: 'c1' } });
+    await facade.load();
+    const kept = () => [facade.waiting(), facade.companyCount(), facade.support()];
+    const read = kept();
+    expect(facade.support()).toEqual(SETTINGS.support);
+
+    session.heard({ user: { id: 'u1' }, company: { id: 'c2' } });
+    expect(kept()).toEqual(read);
+
+    session.heard(null);
+    expect(kept()).toEqual([[], 0, null]);
   });
 });

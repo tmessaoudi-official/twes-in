@@ -2,10 +2,12 @@
 #
 # GlitchTip's side of a new monitor (docs/START.md § 15), run once the operator's account exists:
 #   docker compose … exec -T glitchtip python manage.py shell < infra/monitor/bootstrap.py
-# with OPERATOR_EMAIL set in the container's environment (exec -e). It makes the one organisation, team and project the
-# instance reports to, makes the operator their owner, and prints the project's DSN, the instance's SENTRY_DSN. Run again,
-# it changes nothing and prints the same DSN.
+# with OPERATOR_EMAIL set in the container's environment (exec -e). It makes the one organisation and team, and the project
+# the instance reports to, makes the operator their owner, and prints the project's DSN, the instance's SENTRY_DSN. Run
+# again, it changes nothing and prints the same DSN. PROJECT names another instance's project (staging's,
+# docs/RUNBOOK.md), kept apart from production's errors.
 import os
+import re
 import sys
 
 from allauth.account.models import EmailAddress
@@ -16,6 +18,9 @@ from apps.teams.models import Team
 from apps.users.models import User
 
 NAME = "twes-in"
+PROJECT = os.environ.get("PROJECT") or NAME
+if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", PROJECT):
+    sys.exit(f"bootstrap: PROJECT={PROJECT!r} is no project name: small letters, digits and hyphens")
 
 email = os.environ.get("OPERATOR_EMAIL", "")
 user = User.objects.filter(email=email).first()
@@ -27,7 +32,7 @@ EmailAddress.objects.get_or_create(user=user, email=email, defaults={"primary": 
 organization, _ = Organization.objects.get_or_create(slug=NAME, defaults={"name": NAME})
 if not organization.users.filter(pk=user.pk).exists():
     organization.add_user(user)
-project, _ = Project.objects.get_or_create(slug=NAME, organization=organization, defaults={"name": NAME})
+project, _ = Project.objects.get_or_create(slug=PROJECT, organization=organization, defaults={"name": PROJECT})
 team, _ = Team.objects.get_or_create(slug=NAME, organization=organization)
 team.members.add(organization.organization_users.get(user=user))
 team.projects.add(project)

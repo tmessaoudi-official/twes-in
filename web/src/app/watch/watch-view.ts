@@ -55,7 +55,8 @@ export function watchRowView(
     const role = text(params, 'role');
     cells['role'] =
       Number(params['roleBuiltIn'] ?? 0) === 1
-        ? new CapitalizePipe().transform(say(`roles.${role}`))
+        ? // roles-key: the API says the role is built in, so the release ships it
+          new CapitalizePipe().transform(say(`roles.${role}`))
         : role;
   }
   // What a record lacks, by code, and whether a person marked it, as its page names them.

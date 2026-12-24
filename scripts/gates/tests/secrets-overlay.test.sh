@@ -100,5 +100,12 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "an installation whose file is missi
 d=$(project); mkdir "$d/bin"; printf '#!/bin/sh\nexit 3\n' > "$d/bin/python3"; chmod +x "$d/bin/python3"
 out=$(PATH="$d/bin:$PATH" bash "$GATE" --root "$d" 2>&1); check "a reading of the anchors that stopped is refused" $? 1 "$out" "python3 stopped before its end"
 
+# Nor a reading of a merged configuration: the stand-in jq reads nothing where a filter names what a case is about.
+for part in 'hand it as a compose secret' 'the workers would read the environment' 'not a variable of the values file' 'a name no tool there reads' \
+  'nothing reads it' 'without the label twes.secrets-digest' 'only postgres and migrate may' 'twes.mounts-digest' 'has($s)'; do
+  d=$(project); mkdir "$d/bin"; printf '#!/bin/sh\ncase "$*" in *"%s"*) exit 5 ;; esac\nexec %s "$@"\n' "${part//\$/\\\$}" "$(command -v jq)" > "$d/bin/jq"; chmod +x "$d/bin/jq"
+  out=$(PATH="$d/bin:$PATH" bash "$GATE" --root "$d" 2>&1); check "a reading that stopped is refused: « $part »" $? 1 "$out" "jq stopped before its end"
+done
+
 echo "secrets-overlay gate: $pass passed, $fail failed"
 ((fail == 0))

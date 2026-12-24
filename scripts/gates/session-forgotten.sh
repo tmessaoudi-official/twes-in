@@ -5,7 +5,7 @@
 # switched away from showed its rows on the next company's screens. Every value a root facade keeps is a
 # `sessionSignal` (shared/session/session-data.ts), which SessionData puts back when the session ends or leaves its
 # company; a plain `signal(` there says why on its line or the one above with `session-kept: <why>`, or its whole
-# file is listed below with its reason. Usage: session-forgotten.sh [--root DIR]
+# file is listed below with its reason, for as long as it keeps one. Usage: session-forgotten.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -14,12 +14,6 @@ declare -A exempt=(
   [web/src/app/auth/auth-facade.ts]="the session itself, which tells SessionData every change and forgets itself"
   [web/src/app/shared/i18n/language-facade.ts]="the device's language, kept for the signed-out pages too"
   [web/src/app/shared/theme/theme-facade.ts]="the device's colour scheme, kept for the signed-out pages too"
-  # Edited by two other writers in the same round; converted once their work is integrated, so neither rebase conflicts.
-  [web/src/app/platform/platform-facade.ts]="to convert after the platform page's round is integrated"
-  [web/src/app/settings/company-settings-facade.ts]="to convert after the settings engine's round is integrated"
-  [web/src/app/customers/party-settings-facade.ts]="to convert after the settings engine's round is integrated"
-  [web/src/app/products/articles/article-settings-facade.ts]="to convert after the settings engine's round is integrated"
-  [web/src/app/company/document-design-facade.ts]="to convert after the settings engine's round is integrated"
 )
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*-facade.ts' | grep -v '\.spec\.ts$')
 status=0
@@ -27,7 +21,13 @@ facades=0
 kept=0
 for file in "${files[@]}"; do
   grep -q "providedIn: 'root'" "$root/$file" 2>/dev/null || continue
-  [[ -n "${exempt[$file]:-}" ]] && continue
+  if [[ -n "${exempt[$file]:-}" ]]; then
+    if ! grep -qE 'readonly [A-Za-z]+ = (signal|linkedSignal)[<(]' "$root/$file"; then
+      printf 'session-forgotten: FAIL — %s is listed as exempt and keeps no plain signal: take it off the list, so what it keeps is read again\n' "$file"
+      status=1
+    fi
+    continue
+  fi
   facades=$((facades + 1))
   kept=$((kept + $(grep -c 'sessionSignal[<(]' "$root/$file")))
   previous=''

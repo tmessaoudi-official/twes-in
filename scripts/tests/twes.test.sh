@@ -90,10 +90,14 @@ case "$mode" in
       "logs --no-log-prefix --since 60m web") printf '%b' "${WEB_LOG:-}" ;;
       "exec -T api bin/console app:seed"*) { echo "$*"; cat; } > "$TMPDIR/seeded"; exit "${SEED_EXIT:-0}" ;;
       "exec -T api bin/console app:demo:switch-off-at-install"*) echo "$*" >> "$TMPDIR/demo-off"; [[ "${DEMO_EXIT:-0}" != 0 ]] || echo "${DEMO_SAYS:-demo switched off}"; exit "${DEMO_EXIT:-0}" ;;
-      # twes export: the backup folder (BACKUP_TREE, failing with BACKUP_TAR_FAILS; whether the hold stood is kept),
+      # Whether the backup before an update is still kept, and the tag its files were copied under (KEPT_TAG, the label by
+      # default); KEPT_EXIT: 3 once it is gone, anything else when nothing answers.
+      "exec -T backup twes-backup kept"*) [[ -z "${KEPT_EXIT:-}" ]] || exit "$KEPT_EXIT"; echo "2026 twes-backup kept: ${KEPT_TAG:-${*: -1}}" ;;
+      # twes export: the backup folder (BACKUP_TREE, failing with BACKUP_TAR_FAILS; BACKUP_TAR_CHANGES: a file written
+      # there meanwhile, which tar says by its status 1; whether the hold stood is kept),
       # PostgreSQL's major, the last migration, the counts, the edge's authority (EDGE_CA) and the release's images.
-      "exec -T backup tar -C /backup -cf - .") [[ -z "${BACKUP_TAR_FAILS:-}" ]] || exit 1
-        [[ ! -f "$(dirname "$values")/state/hold" ]] || echo held > "$TMPDIR/held-while-read"; tar -C "$BACKUP_TREE" -cf - . ;;
+      "exec -T backup flock /tmp/twes-backup.lock tar -C /backup -cf - .") [[ -z "${BACKUP_TAR_FAILS:-}" ]] || exit 1
+        [[ ! -f "$(dirname "$values")/state/hold" ]] || echo held > "$TMPDIR/held-while-read"; tar -C "$BACKUP_TREE" -cf - .; [[ -z "${BACKUP_TAR_CHANGES:-}" ]] || { echo "tar: ./pgbackrest: file changed as we read it" >&2; exit 1; } ;;
       "exec -T postgres sh -c"*) echo "${PG_MAJOR:-18}" ;;
       # The support grants naming an operator, ended before an older release runs again: the column asked (GRANT_COLUMN,
       # 1 by default), then the statement read and kept, each answering its count of GRANTS_ENDED in turn (0 by
@@ -112,7 +116,7 @@ case "$mode" in
       "exec -T api bin/console doctrine:migrations"*) echo 'connection to server at "127.0.0.1", port 5433 failed: Connection refused' >&2; exit 1 ;;
       "exec -T api bin/console app:fiscal:inventory --json"*) echo '{"fiscal":true,"companies":[{"name":"Shop","fiscal":true}],"platform":[]}'; exit "${INVENTORY_EXIT:-3}" ;;
       "exec -T edge tar -C /data/caddy/pki/authorities -cf - local") [[ -n "${EDGE_CA:-}" ]] || exit 1; tar -C "$EDGE_CA" -cf - local ;;
-      "config --images") [[ -z "${EXPORT_FOLDER:-}" ]] || find "$EXPORT_FOLDER" -type f -printf '%f\n' > "$TMPDIR/folder-seen"; printf 'ghcr.io/x/api@sha256:aa\nghcr.io/x/web@sha256:bb\n' ;;
+      "config --images") [[ -z "${EXPORT_FOLDER:-}" ]] || find "$EXPORT_FOLDER" -type f -printf '%f\n' > "$TMPDIR/folder-seen"; for p in api web database; do printf 'ghcr.io/x/twes-in-%s@sha256:%064d\n' "$p" 0; done; echo gotenberg/gotenberg:8@sha256:dd ;;
       # twes reset: the counts (SUMMARY, exiting 3 when it names a fiscal record), the project, the emptying in place
       # (what it was given kept, EMPTY_EXIT), the backups moved aside in BACKUP_TREE as the container would, the new
       # stanza (INIT_EXIT).
@@ -150,7 +154,8 @@ case "$mode" in
 esac
 EOF
 # curl: the edge's root certificate, the deep health (503 for the release named in BAD, or every release when ALL_BAD, or
-# for the first HEALTH_FAILS reads, as a container stopped and started again; the header read on its input kept), and the
+# for the first HEALTH_FAILS reads, as a container stopped and started again; never for the first HEALTH_OK; on the checks
+# FAILING, or FAILING_NEW for the new release, with FAILED or FAILED_NEW failed messages; the header read on its input kept), and the
 # relay, whose message and netrc it keeps. EDGE_FAILS: the first asks for the root certificate the edge, starting, refuses.
 cat > "$TMPDIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -167,7 +172,9 @@ case "$url" in
   */api/health/deep)
     tag=$(git -C "$TWES_ROOT" describe --exact-match --tags HEAD 2>/dev/null)
     reads=$(($(cat "$TMPDIR/health.reads" 2>/dev/null || echo 0) + 1)); echo "$reads" > "$TMPDIR/health.reads"
-    if [[ -n "${ALL_BAD:-}" || "$tag" == "${BAD:-none}" ]] || ((reads <= ${HEALTH_FAILS:-0})); then if [[ "${STEP_FAILS:-}" == mixed ]]; then echo '{"status":"failing","failing":["queue","startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain"],"oldestWaitingSeconds":0}}' > "$out"; elif [[ -n "${STEP_FAILS:-}" ]]; then echo '{"status":"failing","failing":["startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain","app:platform:converge"],"oldestWaitingSeconds":0}}' > "$out"; else echo '{"status":"failing","failing":["queue"]}' > "$out"; fi; printf 503
+    failing=${FAILING:-} failed=${FAILED:-1}
+    if [[ "$tag" == "${NEW_TAG:-none}" ]]; then failing=${FAILING_NEW:-$failing} failed=${FAILED_NEW:-$failed}; fi
+    if ((reads > ${HEALTH_OK:-0})) && { [[ -n "${ALL_BAD:-}" || "$tag" == "${BAD:-none}" ]] || ((reads <= ${HEALTH_FAILS:-0})); }; then if [[ -n "$failing" ]]; then echo "{\"status\":\"failing\",\"failing\":[$failing],\"readings\":{\"failedMessages\":$failed,\"oldestWaitingSeconds\":0,\"failedStartSteps\":[]}}" > "$out"; elif [[ "${STEP_FAILS:-}" == mixed ]]; then echo '{"status":"failing","failing":["queue","startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain"],"oldestWaitingSeconds":0}}' > "$out"; elif [[ -n "${STEP_FAILS:-}" ]]; then echo '{"status":"failing","failing":["startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain","app:platform:converge"],"oldestWaitingSeconds":0}}' > "$out"; else echo '{"status":"failing","failing":["queue"]}' > "$out"; fi; printf 503
     else echo '{"status":"ok","failing":[]}' > "$out"; printf 200; fi ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
@@ -203,10 +210,25 @@ EOF
 cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 # The images: loaded from an archive (kept), or pulled from the registry, which PULL_EXIT says does not answer.
+# A saved image carries a name only when it was asked for by its tag; loaded, it answers by its digest only then, and
+# where the archive kept that digest (OLD_STORE: a Docker of the older image store, which writes another).
 if [[ "$1" == load ]]; then cat > "$TMPDIR/docker.loaded"; exit 0; fi
-if [[ "$1 ${2:-}" == "image inspect" ]]; then [[ -n "${IMAGES_HERE:-}" ]]; exit; fi
+if [[ "$1 ${2:-}" == "image inspect" ]]; then
+  [[ -z "${IMAGES_HERE:-}" ]] || exit 0
+  [[ -s "$TMPDIR/docker.loaded" ]] && tar -xOf "$TMPDIR/docker.loaded" index.json | grep -qxF -e "${3%@*} ${3##*@}"; exit
+fi
+if [[ "$1" == tag ]]; then echo "$3 $2" >> "$TMPDIR/docker.tags"; exit "${TAG_EXIT:-0}"; fi
+if [[ "$1" == rmi ]]; then shift; echo "$*" >> "$TMPDIR/docker.untagged"; exit 0; fi
 if [[ "$1" == pull ]]; then echo "${*: -1}" >> "$TMPDIR/docker.pulled"; exit "${PULL_EXIT:-0}"; fi
-if [[ "$1" == save ]]; then echo "$*" > "$TMPDIR/docker.save"; echo images > "$3"; exit "${SAVE_EXIT:-0}"; fi
+if [[ "$1" == save ]]; then
+  echo "$*" > "$TMPDIR/docker.save"; file=$3; shift 3; saved=$(mktemp -d)
+  for name in "$@"; do
+    digest=${name##*@}; [[ "$name" == *@* ]] || digest=$(awk -v n="$name" '$1 == n { d = $2 } END { sub(/.*@/, "", d); print d }' "$TMPDIR/docker.tags")
+    [[ -z "${OLD_STORE:-}" ]] || digest=sha256:another
+    if [[ "$name" == *@* ]]; then echo "- $digest"; else echo "${name%:*} $digest"; fi
+  done > "$saved/index.json"
+  tar -C "$saved" -cf "$file" index.json; rm -rf "$saved"; exit "${SAVE_EXIT:-0}"
+fi
 # Its volumes: each of VOLUMES there, removed one by one as asked (written down).
 if [[ "$1" == volume ]]; then
   case "$2" in
@@ -265,7 +287,7 @@ shop() { # the clone, and its values beside it under its own folder
 twes() { # shop folder, then the command
   local d=$1; shift
   rm -f "$TMPDIR/grants.calls" "$TMPDIR/grants.sql" "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mails" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
-    "$TMPDIR/systemd.calls" "$TMPDIR/health.reads" "$TMPDIR/edge.asked"
+    "$TMPDIR/systemd.calls" "$TMPDIR/docker.tags" "$TMPDIR/docker.untagged" "$TMPDIR/health.reads" "$TMPDIR/edge.asked"
   mkdir -p "$d/units"
   (cd "$TMPDIR" && env PATH="$TMPDIR/bin:$PATH" TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_PLATFORM="${PLATFORM:-linux}" TWES_SYSTEMD_DIR="$d/units" TWES_BIN_DIR="$d/bin" \
     TWES_HEALTH_PAUSE=0 TWES_DOCKER_PAUSE=0 TWES_DOCKER_TRIES=4 TWES_NOW="${AT:-$NOON}" bash "$d/twes-in/scripts/onprem/twes" "$@" 2>&1)
@@ -375,12 +397,12 @@ check "  moved across an outage: told from the address the phones had" 0 0 "$(to
 # Found by a start whose containers did not answer, it is told by the next tick that finds the shop well again: by then the
 # address is the one written down, and nothing starts to tell it.
 d=$(installed)
-out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "a new address found by a start that fails: not told yet" $? 0 "$(told)" ""
+out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 ALL_BAD=1 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "a new address found by a start that fails: not told yet" $? 0 "$(told)" ""
 out=$(AT=$((NOON + 900)) ADDRESS=192.168.1.42 twes "$d" tick); [[ "$(deployed)" != *--again* ]]; check "  the shop well again at the next tick, nothing to start" $? 0 "$(deployed)" ""
 check "    the phones' new address told" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
 out=$(AT=$((NOON + 1800)) ADDRESS=192.168.1.42 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "    once" $? 0 "$(told)" ""
 d=$(installed)
-out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 twes "$d" tick); echo 'startSteps (app:platform:converge)' > "$d/etc/state/unhealthy"
+out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 ALL_BAD=1 twes "$d" tick); echo 'startSteps (app:platform:converge)' > "$d/etc/state/unhealthy"
 out=$(AT=$((NOON + 900)) ADDRESS=192.168.1.42 STEP_FAILS=1 ALL_BAD=1 twes "$d" tick); check "    told, too, while only a start step still fails, the application answering" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
 
 # A hold taken while a start waits for another is told nothing will start: the start asks again once its turn comes.
@@ -393,6 +415,11 @@ wait "$waiting"; code=$?; wait "$sleeper"
 check "a hold taken while a start waited its turn: refused" "$code" 1 "$(cat "$TMPDIR/waited")" "held for a restore"
 [[ "$(deployed)" != *--again* ]]; check "  and nothing started" $? 0 "$(deployed)" ""
 
+# Docker not coming up on the day the address moves: what tells the developer still runs.
+d=$(installed)
+out=$(DOCKER_LATE=never ADDRESS=192.168.1.42 ALL_BAD=1 twes "$d" tick); check "the address moved and Docker down: the developer told all the same" $? 0 "$(subject)" "ne va pas bien"
+check "  the address still the old one, so the next tick starts it there again" 0 0 "$(cat "$d/etc/state/lan-host")" "192.168.1.20"
+
 # schedule
 unit() { cat "$1/units/$2"; }
 systemd_calls() { [[ -f "$TMPDIR/systemd.calls" ]] && tr '\n' '|' < "$TMPDIR/systemd.calls"; }
@@ -401,8 +428,9 @@ out=$(twes "$d" schedule); check "schedule on Linux: done" $? 0 "$out" "schedule
 check "  start runs as this account" 0 0 "$(unit "$d" twes-in-start.service)" "User=4242"
 check "  with these values" 0 0 "$(unit "$d" twes-in-start.service)" "Environment=\"TWES_VALUES=$d/etc/install.env\""
 check "  this checkout's twes start" 0 0 "$(unit "$d" twes-in-start.service)" "ExecStart=$(command -v bash) \"$d/twes-in/scripts/onprem/twes\" start"
-check "  once Docker runs" 0 0 "$(unit "$d" twes-in-start.service)" "Requires=docker.service
-After=docker.service network-online.target"
+check "  once Docker runs" 0 0 "$(unit "$d" twes-in-start.service)" "After=docker.service network-online.target
+Wants=docker.service network-online.target"
+[[ "$(cat "$d/units/"*)" != *Requires=* ]]; check "  and still started when Docker does not: what tells the developer never waits for it" $? 0 "$(cat "$d/units/"*)" ""
 check "  at boot" 0 0 "$(unit "$d" twes-in-start.service)" "WantedBy=multi-user.target"
 check "  tick the same way" 0 0 "$(unit "$d" twes-in-tick.service)" "ExecStart=$(command -v bash) \"$d/twes-in/scripts/onprem/twes\" tick"
 check "  every quarter hour" 0 0 "$(unit "$d" twes-in-tick.timer)" "OnCalendar=*:0/15"
@@ -416,7 +444,7 @@ check "  the units copied, the shop's install not run again" 0 0 "$(unit "$d" tw
 [[ "$(systemd_calls)" != *sudo* ]]; check "  and no sudo asked" $? 0 "$(systemd_calls)" ""
 out=$(PLATFORM=wsl DOCKER_OS='Docker Desktop' twes "$d" schedule); check "schedule under WSL with Docker Desktop: refused, install.ps1 schedules there" $? 1 "$out" "install.ps1"
 out=$(PLATFORM=wsl twes "$d" schedule); check "schedule under WSL with Docker Engine in Ubuntu: systemd's units, as on Linux" $? 0 "$out" "scheduled: twes-in-start.service at boot"
-check "  once Docker runs" 0 0 "$(unit "$d" twes-in-start.service)" "Requires=docker.service"
+check "  once Docker runs" 0 0 "$(unit "$d" twes-in-start.service)" "Wants=docker.service"
 out=$(PLATFORM=wsl DOCKER_LATE=never twes "$d" schedule); check "  Docker not answering: refused, nothing guessed" $? 1 "$out" "Docker does not answer"
 out=$(PLATFORM=macos twes "$d" schedule); check "schedule on macOS: refused, not built" $? 1 "$out" "not built"
 out=$(SYSTEMCTL_EXIT=1 twes "$d" schedule); check "systemctl refusing: said" $? 1 "$out" "systemd did not take"
@@ -514,6 +542,11 @@ out=$(BACKUPS=$odd answers | twes "$d" install); check "a backup folder whose na
 [[ "$(grep -c '^UPDATE_POLICY=off$' "$d/etc/install.env")" == 0 ]]; check "  never read as a second value" $? 0 "$(cat "$d/etc/install.env")" ""
 d=$(bare)
 out=$(BACKUPS=$TMPDIR/nowhere/at/all answers | twes "$d" install); check "a backup folder that does not exist: refused" $? 1 "$out" "no folder at $TMPDIR/nowhere/at/all"
+mkdir -p "$TMPDIR/usb-made"
+out=$(BACKUPS=$TMPDIR/usb-made answers | tail -n +3 | twes "$d" install); check "  made, then install again: the folder asked again, and taken" $? 0 "$(value_of "$d" BACKUP_DIRECTORY)" "$TMPDIR/usb-made"
+d=$(bare)
+out=$(printf '%s\n' shop@gmail.com | twes "$d" install); check "cut before the app password: refused" $? 1 "$out" "no app password"
+[[ -z "$(value_of "$d" MAILER_DSN)" ]]; check "  the mail account asked again next time" $? 0 "$(value_of "$d" MAILER_DSN)" ""
 d=$(bare)
 out=$(CONFIRM=no answers | twes "$d" install); check "the fingerprint not confirmed: refused" $? 1 "$out" "not pinned"
 [[ ! -d "$d/etc/release-keys" && "$(deployed)" != *--release* ]]; check "  nothing pinned, nothing deployed" $? 0 "$(deployed)" ""
@@ -595,6 +628,31 @@ check "    and told" 0 0 "$(told)" "installation.unhealthy check=queue"
 d=$(installed)
 out=$(STEP_FAILS=mixed BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "a start step failing beside another check: rolled back" $? 1 "$out" "starting $OLD again"
 
+# What was failing before the update says nothing of the release: one mail refused for good would take back every update,
+# a security one among them, and mail « URGENT » with the commands that take the database back while the shop works.
+export NEW_TAG=$NEW
+d=$(installed)
+out=$(ALL_BAD=1 FAILING='"failedMessages"' FAILED=3 BACKUP_LABEL=$LABEL twes "$d" update); check "a check failing before the update: the release kept" $? 0 "$out" "updated to $NEW"
+[[ "$(at_tag "$d")" == "$NEW" && "$(deployed)" != *--again* ]]; check "  the new release running, nothing taken back" $? 0 "$(at_tag "$d") $(deployed)" ""
+check "  and said" 0 0 "$out" "still failing, and not of the release's doing (it failed before the update too, or is the disk): failedMessages"
+[[ "$(told)" != *installation.rolled_back* && "$(told)" != *installation.update_failed* && -z "$(mailed)" ]]; check "  nobody told of a failure" $? 0 "$(told)$(mailed)" ""
+! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  not written down as a failed release" $? 0 "" ""
+d=$(installed)
+out=$(ALL_BAD=1 FAILING='"failedMessages"' FAILED=3 FAILED_NEW=4 BACKUP_LABEL=$LABEL twes "$d" update); check "  more failed messages than before: the release's own, rolled back" $? 1 "$out" "starting $OLD again"
+check "    to a release failing as it did: back, never urgent" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD"
+[[ "$(subject)" != *URGENT* ]]; check "    no urgent mail" $? 0 "$(subject)" ""
+d=$(installed)
+out=$(ALL_BAD=1 FAILING='"diskFree"' FAILING_NEW='"diskFree","oldestWaiting"' BACKUP_LABEL=$LABEL twes "$d" update); check "  a check that passed before failing beside it: rolled back" $? 1 "$out" "$NEW is unhealthy (diskFree,oldestWaiting)"
+check "    and back, never urgent" 0 0 "$(told)" "installation.rolled_back version=$NEW"
+d=$(installed)
+out=$(BAD=$NEW FAILING='"diskFree"' BACKUP_LABEL=$LABEL twes "$d" update); check "the disk low once the images came: the computer's, not the release's, kept" $? 0 "$out" "updated to $NEW"
+d=$(installed)
+echo "$NEW $(git -C "$d/twes-in" rev-parse "$OLD^{commit}") $LABEL" > "$d/etc/state/update-in-progress"
+echo "failedMessages 3" > "$d/etc/state/failing-before"
+mkdir -p "$d/etc/releases"; : > "$d/etc/releases/starting"
+out=$(ALL_BAD=1 FAILING='"failedMessages"' FAILED=3 twes "$d" start); check "an update cut short, taken back to what failed before it: back, never urgent" 0 0 "$(told)" "installation.rolled_back version=$NEW"
+unset NEW_TAG
+
 d=$(installed)
 out=$(BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "an unhealthy release is rolled back" $? 1 "$out" "starting $OLD again"
 check "  its health step said to have failed, with its time" 0 0 "$out" "[3/3] failed after "
@@ -605,6 +663,12 @@ check "  with the backup's label" 0 0 "$(mailed)" "$LABEL"
 check "  and the operators told in the application" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD label=$LABEL"
 check "  the release written down as failed" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
 out=$(twes "$d" restore-commands); check "restore-commands: what takes it back to before the last update" $? 0 "$out" "--set=$LABEL --type=immediate"
+check "  its files from that very backup, whatever was copied since" 0 0 "$out" "restic restore latest --tag $LABEL --host twes"
+out=$(KEPT_TAG=before-update twes "$d" restore-commands); check "  a copy made before each carried its label: the latest before an update" $? 0 "$out" "restic restore latest --tag before-update --host twes"
+out=$(KEPT_EXIT=3 twes "$d" restore-commands); check "  that backup no longer kept: refused, no command that would stop the shop for nothing" $? 1 "$out" "is no longer kept"
+[[ "$out" != *"twes hold on"* ]]; check "    none printed" $? 0 "$out" ""
+out=$(KEPT_EXIT=1 twes "$d" restore-commands); check "  the backups not answering: printed, saying what to look for first" $? 0 "$out" "could not be asked whether $LABEL is still kept"
+check "    the commands with it" 0 0 "$out" "restic restore latest --tag before-update"
 check "  from the release it left" 0 0 "$out" "git checkout --detach $(git -C "$d/twes-in" rev-parse "$OLD^{commit}")"
 check "  at this machine's address" 0 0 "$out" "LAN_HOST=192.168.1.20 bash scripts/deploy/deploy.sh --compose $d/etc/install.env stop"
 check "  then started again" 0 0 "$out" "  bash scripts/onprem/twes start"
@@ -614,6 +678,17 @@ check "  the hold ended just before the start" 0 0 "$(grep -B 1 '^  bash scripts
 # Pasted as one block, a command reading its input would take the lines after it as that input, and they never run.
 runs=$(grep -c ' run --rm ' <<<"$out"); safe=$(grep -c ' run --rm .* < /dev/null$' <<<"$out")
 check "  safe to paste as one block: both restores read no input" 0 0 "$runs $safe" "2 2"
+# A release refused or not downloaded after it changed nothing here: what goes back is still the update before it.
+echo "v2026.10.20.0 $(git -C "$d/twes-in" rev-parse "$OLD^{commit}") 20261001-101500F" > "$d/etc/state/last-update"
+out=$(FETCH_CUT=1 BACKUP_LABEL=$LABEL twes "$d" update); check "  an update never started takes the place of none" $? 1 "$(cat "$d/etc/state/last-update")" "v2026.10.20.0 "
+out=$(REFUSES=1 BACKUP_LABEL=$LABEL twes "$d" update); check "    nor one refused" $? 1 "$(cat "$d/etc/state/last-update")" "v2026.10.20.0 "
+# The shop taken back by hand to before an update that had passed its checks (docs/RUNBOOK.md « Restore a shop »).
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); twes "$d" policy auto 13:00-15:00 >/dev/null
+git -C "$d/twes-in" checkout -q --detach "$OLD"
+out=$(twes "$d" start); check "gone back by hand to before an update: said it is applied again only by hand" $? 0 "$out" "$NEW was gone back from"
+check "  written down so" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
+echo $((NOON + 900)) > "$d/etc/state/last-tick"
+out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$OLD" ]]; check "  the night's window leaves it where the restore put it" $? 0 "$(at_tag "$d") $out" "applied only by hand"
 d=$(installed)
 out=$(twes "$d" restore-commands); check "restore-commands with no update made here: refused" $? 1 "$out" "no update"
 
@@ -797,9 +872,9 @@ out=$(twes "$d" tick); [[ "$(told)" != *update_refused* ]]; check "notify: a sig
 
 
 d=$(installed)
-out=$(ALL_BAD=1 BACKUP_LABEL=$LABEL twes "$d" update); check "the way back unhealthy too: an urgent mail" $? 1 "$(subject)" "URGENT"
+out=$(HEALTH_OK=1 ALL_BAD=1 BACKUP_LABEL=$LABEL twes "$d" update); check "the way back unhealthy too: an urgent mail" $? 1 "$(subject)" "URGENT"
 check "  naming the restore to the backup before the update" 0 0 "$(mailed)" "--set=$LABEL --type=immediate"
-check "  its files from that backup's copy" 0 0 "$(mailed)" "restic restore latest --tag before-update"
+check "  its files from that backup's copy" 0 0 "$(mailed)" "restic restore latest --tag $LABEL --host twes"
 check "  whatever lock a power cut left on them" 0 0 "$(mailed)" "--include /files --target / --no-lock < /dev/null"
 check "  the commit to check out first" 0 0 "$(mailed)" "git checkout --detach $(git -C "$d/twes-in" rev-parse "$OLD^{commit}")"
 check "  and the operators told" 0 0 "$(told)" "installation.update_failed version=$NEW"
@@ -1367,8 +1442,17 @@ cp "$a" "$o/unlisted.tar"; repacked "$o/unlisted.tar" 'grep -v " state.tar$" MAN
 out=$(printf '%s\n' "$PASS" | twes "$d" verify-export "$o/unlisted.tar"); check "  a required member missing from the MANIFEST refused" $? 1 "$out" "state.tar is missing from the MANIFEST"
 d=$(installed); o=$(mktemp -d)
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | EXPORT_FOLDER=$o EDGE_CA=$TMPDIR/edge-ca exported "$d" export "$o" --with-images); check "export --with-images: the release's images saved" $? 0 "$(tar -tf "$(archive_in "$o")")$(cat "$TMPDIR/docker.save")" "images.tar"
-check "  by the digests compose names" 0 0 "$(cat "$TMPDIR/docker.save")" "save -o"
+check "  each under a name of its own, which the new computer finds it by" 0 0 "$(cat "$TMPDIR/docker.save")" "ghcr.io/x/twes-in-database:twes-$(printf %064d 0) gotenberg/gotenberg:twes-dd"
+check "  those names given up here afterwards" 0 0 "$(cat "$TMPDIR/docker.untagged")" "ghcr.io/x/twes-in-api:twes-$(printf %064d 0)"
 check "  nothing secret ever plain where the archive goes" 0 0 "[$(grep -cxE 'values\.env|ca\.tar|twes-export-ca\..*' "$TMPDIR/folder-seen")]$(grep -cx values.env.gpg "$TMPDIR/folder-seen")" "[0]1"
+d=$(installed); o=$(mktemp -d); out=$(printf '%s\n%s\n' "$PASS" "$PASS" | OLD_STORE=1 exported "$d" export "$o" --with-images)
+check "  a Docker that keeps them under another digest: refused here, never found out on the new computer" $? 1 "$out" "without --with-images"
+[[ -z "$(archive_in "$o")" ]]; check "    nothing exported" $? 0 "$(ls "$o")" ""
+[[ ! -e "$TMPDIR/docker.untagged" ]]; check "    the names it was given left: that Docker drops an image's digest with its last name" $? 0 "$(cat "$TMPDIR/docker.untagged" 2>/dev/null)" ""
+d=$(installed); o=$(mktemp -d); mkdir -p "$TMPDIR/backup-tree/pgbackrest/backup/twes/$LABEL"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TAR_CHANGES=1 exported "$d" export "$o"); check "  a change archived while the backups are copied: exported all the same" $? 0 "$(archive_in "$o")" "twes-export-"
+d=$(installed); o=$(mktemp -d); rm -rf "$TMPDIR/backup-tree/pgbackrest/backup"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TAR_CHANGES=1 exported "$d" export "$o"); check "  the same status without the final backup in the copy: refused" $? 1 "$out" "the backup folder could not be read"
 d=$(installed); o=$(mktemp -d); out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o")
 check "  no authority where the edge has none" $? 0 "[$(tar -tf "$(archive_in "$o")" | grep -c ca.tar.gpg)]" "[0]"
 # The archive leaves on a stick anyone may find: no member it carries plain holds a value of the shop's that is a key, the
@@ -1402,7 +1486,7 @@ out=$(printf 'too short\ntoo short\n' | exported "$d" export "$o"); check "expor
 out=$(printf '%s\n%s\n' "$PASS" "another passphrase" | exported "$d" export "$o"); check "  two passphrases differing refused" $? 1 "$out" "the two passphrases differ"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_LABEL='' twes "$d" export "$o"); check "  no final backup, nothing exported" $? 1 "$out" "the final backup was not made: nothing exported"
 check "  the hold given back, nothing left in the folder" 0 0 "[$( [[ -f "$d/etc/state/hold" ]] && echo held)$(ls -A "$o")]" "[]"
-out=$(printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TAR_FAILS=1 exported "$d" export "$o"); check "  a backup folder unread refused" $? 1 "$out" "the backup folder could not be read: nothing exported"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TAR_FAILS=1 exported "$d" export "$o"); check "  a backup folder unread refused" $? 1 "$out" "the backup folder could not be read (tar exited 1): nothing exported"
 check "  and leaves no part behind" 0 0 "[$( [[ -f "$d/etc/state/hold" ]] && echo held)$(ls -A "$o")]" "[]"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | INVENTORY_EXIT=1 exported "$d" export "$o"); check "  a database that cannot be counted refused" $? 1 "$out" "could not be counted (app:fiscal:inventory exited 1)"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SEAL_FAILS=ca.tar.gpg EDGE_CA=$TMPDIR/edge-ca exported "$d" export "$o"); check "  an authority gpg could not seal refused" $? 1 "$out" "gpg could not seal the authority: nothing exported"
@@ -1478,7 +1562,7 @@ check "  the hold kept, its log begun and never done" 0 0 "[$(held "$d")]$(cut -
 # Killed before it changed anything, it gives its hold back as an export does; once it began, it keeps it and names its
 # way back, which twes import takes on this same computer.
 d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
-out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | KILL_AT='exec -T backup tar' resetting "$d" reset)
+out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | KILL_AT='exec -T backup flock' resetting "$d" reset)
 check "reset killed during its export: held as it dies" 0 0 "[$(held "$d")]" "[held]"
 out=$(twes "$d" start); check "  the next start gives the hold back and goes on" $? 0 "$out" "hold given back"
 check "    started" 0 0 "[$(held "$d")]$(deployed)" "--again"
@@ -1535,7 +1619,7 @@ o3=$(mktemp -d); exporting "$d" export "$o3"
 n=$(bare "$d/twes-in"); git -C "$n/twes-in" checkout -q --detach "$OLD"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$(archive_in "$o3")"); check "  a release newer than this checkout refused" $? 1 "$out" "the archive comes from $NEW, newer than this checkout ($OLD)"
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
-n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$a"); check "  no images in the archive and no registry refused" $? 1 "$out" "the archive holds no images and the registry did not give"
+n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$a"); check "  no images in the archive and no registry refused" $? 1 "$out" "neither the archive nor the registry gave"
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 n=$(bare "$src/twes-in"); git -C "$n/twes-in" tag -d "$OLD" > /dev/null; git -C "$n/twes-in" remote set-url origin "$TMPDIR/no-such-origin"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a release this checkout does not hold, with no network, refused" $? 1 "$out" "the archive comes from $OLD, which this checkout does not hold"
@@ -1543,7 +1627,16 @@ check "  said the releases could not be read" 0 0 "$out" "the releases could not
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 d=$(installed); o4=$(mktemp -d); EXPORT_FOLDER=$o4 exporting "$d" export "$o4" --with-images
 n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
-out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$(archive_in "$o4")"); check "  the archive's images loaded when the registry does not answer" $? 0 "$(cat "$TMPDIR/docker.loaded")[$(cat "$TMPDIR/docker.pulled" 2>/dev/null)]" "images[]"
+out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$(archive_in "$o4")"); check "  the archive's images loaded when the registry does not answer" $? 0 "$(tar -xOf "$TMPDIR/docker.loaded" index.json | tr '\n' '|')[$(cat "$TMPDIR/docker.pulled" 2>/dev/null)]" "gotenberg/gotenberg sha256:dd|[]"
+# An archive an earlier release made: its images carry no name, so nothing here answers to them once loaded.
+unnamed=$(archive_in "$o4"); u=$(mktemp -d); printf -- '- sha256:%064d\n' 0 0 0 > "$u/index.json"; tar -C "$u" -cf "$u/images.tar" index.json
+repacked "$unnamed" "cp '$u/images.tar' images.tar; sed -i \"s/^sha256 .* images.tar\$/sha256 \$(sha256sum images.tar | cut -d' ' -f1) images.tar/\" MANIFEST; rm MANIFEST.gpg; sealed MANIFEST MANIFEST.gpg"
+n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$unnamed"); check "  its images loaded under no name and no registry: refused before anything is written" $? 1 "$out" "neither the archive nor the registry gave ghcr.io"
+check "    nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$unnamed"); check "    with the registry: fetched, and imported" $? 0 "$out" "imported: $OLD"
+rm -rf "$u"
 out=$(printf '%s\n' "$PASS" | importing "$src" import "$a"); check "  a computer already running an installation refused" $? 1 "$out" "an installation runs here"
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | SUMMARY='fiscal-records=0 fiscal-companies=0 companies=2' importing "$n" import "$a"); check "  counts other than the archive's: held, said" $? 1 "$out" "imported, but the database holds fiscal-records=0 fiscal-companies=0 companies=2, the archive fiscal-records=0 fiscal-companies=0 companies=1"

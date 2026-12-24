@@ -261,7 +261,16 @@ switch (Invoke-Ubuntu $verify.Replace('RELEASE_KEY', $ReleaseKey)) {
 function Add-WslSetting([string]$Section, [string]$Key, [string]$Value) {
     $path = Join-Path $env:USERPROFILE '.wslconfig'
     $lines = [Collections.Generic.List[string]]::new()
-    if (Test-Path $path) { foreach ($line in (Get-Content -Path $path)) { $lines.Add($line) } }
+    # The file is the shop's: read in the encoding its first bytes say, else byte for byte (ISO 8859-1 gives each byte its
+    # own character), and written back in the same, so an accent of another line is never lost.
+    $encoding = [Text.Encoding]::GetEncoding(28591)
+    if (Test-Path $path) {
+        $reader = [IO.StreamReader]::new($path, $encoding, $true)
+        try {
+            while ($null -ne ($line = $reader.ReadLine())) { $lines.Add($line) }
+            $encoding = $reader.CurrentEncoding
+        } finally { $reader.Dispose() }
+    }
     $inside = $false
     $header = -1
     $end = $lines.Count
@@ -284,7 +293,7 @@ function Add-WslSetting([string]$Section, [string]$Key, [string]$Value) {
         while ($end -gt $header + 1 -and -not $lines[$end - 1].Trim()) { $end-- }
         $lines.Insert($end, "$Key=$Value")
     }
-    Set-Content -Path $path -Value $lines -Encoding ASCII
+    [IO.File]::WriteAllText($path, (($lines -join "`r`n") + "`r`n"), $encoding)
     return $true
 }
 if ($Engine -eq 'Wsl') {

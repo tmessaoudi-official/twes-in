@@ -16,8 +16,9 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Records\Application\Chosen\NoRecordChosen;
+use App\Records\Application\Chosen\TooManyRecords;
 use App\Records\Application\MergedAway;
-use App\Records\Application\NoRecordChosen;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordMerge;
 use App\Records\Application\RecordReference;
@@ -29,6 +30,7 @@ use App\Records\Application\RemoveRecords;
 use App\Records\Application\UnknownRecords;
 use App\Records\Domain\Model\RecordRemoval;
 use App\Records\Domain\Repository\RecordRemovalRepository;
+use App\Shared\Application\ListLimits;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Transactions;
@@ -57,6 +59,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
         private ConfirmStepUp $stepUp,
         private LiveChanges $liveChanges,
         private RecordsUndoWindow $windows,
+        private ListLimits $limits,
         /** @var iterable<MergeEffects> */
         #[AutowireIterator('app.record.merge_effects')]
         private iterable $effects = [],
@@ -65,6 +68,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
 
     /**
      * @throws NoRecordChosen
+     * @throws TooManyRecords
      * @throws UnknownRecords
      * @throws MergeIntoItself
      * @throws MergeCycle
@@ -80,8 +84,8 @@ final readonly class MergeRecords implements DeclaresAuditActions
         if (null === $subject->mergedAway) {
             throw new UnknownRecords(\sprintf('A %s is not merged.', $subject->table));
         }
-        $kept = RemoveRecords::chosen([$keptId])[0];
-        $merged = RemoveRecords::chosen($ids);
+        $kept = RemoveRecords::chosen([$keptId], $this->limits)[0];
+        $merged = RemoveRecords::chosen($ids, $this->limits);
         if (\in_array($kept->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged), true)) {
             throw new MergeIntoItself('The record kept is among those merged into it.');
         }

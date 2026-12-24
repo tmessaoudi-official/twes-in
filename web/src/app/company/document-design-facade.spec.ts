@@ -1,9 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { SessionData } from '../shared/session/session-data';
+import { SessionLeft } from '../shared/session/session-left';
 import { DocumentDesignApi, PreviewRefused } from './document-design-api';
 import { DocumentDesignFacade } from './document-design-facade';
 import type { DocumentDesign } from './document-design-types';
+
+const DESIGN: DocumentDesign = {
+  layout: 'classic',
+  accent: '#1f2328',
+  logoWidth: null,
+  logoHeight: null,
+  logoKeepsProportions: true,
+  watermarkIntensity: 'normal',
+  watermarkCopies: '1',
+  watermarkSpread: 'grouped',
+  watermarkTurn: '30',
+};
 
 describe('DocumentDesignFacade', () => {
   const answers: {
@@ -27,17 +41,7 @@ describe('DocumentDesignFacade', () => {
   });
 
   it('shows the picture of the design asked for last, whatever order the answers come in', async () => {
-    const first = facade.preview('c1', {
-      layout: 'classic',
-      accent: '#1f2328',
-      logoWidth: null,
-      logoHeight: null,
-      logoKeepsProportions: true,
-      watermarkIntensity: 'normal',
-      watermarkCopies: '1',
-      watermarkSpread: 'grouped',
-      watermarkTurn: '30',
-    });
+    const first = facade.preview('c1', DESIGN);
     const second = facade.preview('c1', {
       layout: 'modern',
       accent: '#1f6feb',
@@ -60,17 +64,7 @@ describe('DocumentDesignFacade', () => {
   });
 
   it('says why there is no picture, and keeps none from an earlier design', async () => {
-    const shown = facade.preview('c1', {
-      layout: 'classic',
-      accent: '#1f2328',
-      logoWidth: null,
-      logoHeight: null,
-      logoKeepsProportions: true,
-      watermarkIntensity: 'normal',
-      watermarkCopies: '1',
-      watermarkSpread: 'grouped',
-      watermarkTurn: '30',
-    });
+    const shown = facade.preview('c1', DESIGN);
     answers[0]!.settle('data:classic');
     await shown;
 
@@ -93,17 +87,7 @@ describe('DocumentDesignFacade', () => {
   });
 
   it('says why there is nothing to ask for, and an answer still on its way does not undo it', async () => {
-    const late = facade.preview('c1', {
-      layout: 'classic',
-      accent: '#1f2328',
-      logoWidth: null,
-      logoHeight: null,
-      logoKeepsProportions: true,
-      watermarkIntensity: 'normal',
-      watermarkCopies: '1',
-      watermarkSpread: 'grouped',
-      watermarkTurn: '30',
-    });
+    const late = facade.preview('c1', DESIGN);
     facade.without('failed');
     answers[0]!.settle('data:classic');
     await late;
@@ -119,5 +103,27 @@ describe('DocumentDesignFacade', () => {
     api.logoRatio.mockResolvedValueOnce(null as unknown as number);
     await facade.loadLogoRatio('c1');
     expect(facade.logoRatio()).toBeNull();
+  });
+
+  it('says nothing of a preview refused because the session moved', async () => {
+    const asked = facade.preview('c1', DESIGN);
+    answers[0]!.refuse(new SessionLeft('/api/companies/c1/document-design/preview'));
+    await asked;
+
+    expect(facade.state()).toBe('loading');
+  });
+
+  it('forgets the picture and the logo of a company the session leaves', async () => {
+    const session = TestBed.inject(SessionData);
+    session.heard({ user: { id: 'u1' }, company: { id: 'c1' } });
+    await facade.loadLogoRatio('c1');
+    const asked = facade.preview('c1', DESIGN);
+    answers[0]!.settle('data:classic');
+    await asked;
+    expect([facade.picture(), facade.logoRatio()]).toEqual(['data:classic', 3]);
+
+    session.heard({ user: { id: 'u1' }, company: { id: 'c2' } });
+
+    expect([facade.picture(), facade.state(), facade.logoRatio()]).toEqual([null, 'loading', null]);
   });
 });

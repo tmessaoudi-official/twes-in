@@ -14,12 +14,15 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Records\Application\Chosen\NoRecordChosen;
+use App\Records\Application\Chosen\TooManyRecords;
 use App\Records\Application\Links\ConfigurationLinks;
 use App\Records\Application\Merge\MergeAlias;
 use App\Records\Domain\Model\RecordRemoval;
 use App\Records\Domain\Repository\RecordRemovalRepository;
 use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
+use App\Shared\Application\ListLimits;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Transactions;
@@ -55,6 +58,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
         private ConfigurationLinks $links,
         private Effects $effects,
         private LiveChanges $liveChanges,
+        private ListLimits $limits,
         /** @var iterable<RemovalEffects> */
         #[AutowireIterator('app.record.removal_effects')]
         private iterable $removing = [],
@@ -63,13 +67,14 @@ final readonly class RemoveRecords implements DeclaresAuditActions
 
     /**
      * @throws NoRecordChosen
+     * @throws TooManyRecords
      * @throws UnknownRecords
      * @throws MergeAlias
      * @throws RecordsInUse
      */
     public function handle(Company $company, RecordSubject $subject, mixed $ids, ?Uuid $actorUserId): RecordRemoval
     {
-        $chosen = self::chosen($ids);
+        $chosen = self::chosen($ids, $this->limits);
 
         return $this->transactions->run(function () use ($company, $subject, $chosen, $actorUserId): RecordRemoval {
             $labels = $this->store->lockedLabels($company->getId(), $subject, $chosen);
@@ -243,12 +248,17 @@ final readonly class RemoveRecords implements DeclaresAuditActions
      * @return non-empty-list<Uuid>
      *
      * @throws NoRecordChosen
+     * @throws TooManyRecords
      * @throws UnknownRecords
      */
-    public static function chosen(mixed $ids): array
+    public static function chosen(mixed $ids, ListLimits $limits): array
     {
         if (!\is_array($ids) || [] === $ids || !array_is_list($ids)) {
             throw new NoRecordChosen('Choose at least one record to delete.');
+        }
+        $most = $limits->most(ListLimits::SELECTION);
+        if (\count($ids) > $most) {
+            throw new TooManyRecords($most);
         }
         $chosen = [];
         foreach ($ids as $id) {

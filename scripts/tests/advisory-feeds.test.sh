@@ -65,6 +65,16 @@ lock "acme/lib@v2.3.4@acme/lib" "beta/tool@1.0.0@beta/tool"
 feed acme/lib "GHSA-cccc-cccc-cccc|acme/lib|>= 2.0.0, < 2.10.0"
 out=$(run); check "  versions compare as numbers, 2.3.4 below 2.10.0" $? 3 "$out" "GHSA-cccc-cccc-cccc"
 
+# A package locked with no source (its archive alone) names its repository in the archive's own address; one naming none
+# of GitHub is said, never passed over.
+printf '{"packages":[{"name":"acme/lib","version":"2.3.4","dist":{"type":"zip","url":"https://api.github.com/repos/acme/lib/zipball/abc"}}],"packages-dev":[]}\n' > "$TMPDIR/composer.lock"
+feed acme/lib "GHSA-cccc-cccc-cccc|acme/lib|<= 2.3.4"
+out=$(run); check "a package locked with its archive alone is read by the repository its address names" $? 3 "$out" "GHSA-cccc-cccc-cccc acme/lib 2.3.4"
+printf '{"packages":[{"name":"acme/lib","version":"2.3.4","source":{"type":"git","url":"https://github.com/acme/lib.git"}},{"name":"far/away","version":"1.0","dist":{"type":"zip","url":"https://example.org/away.zip"}}],"packages-dev":[]}\n' > "$TMPDIR/composer.lock"
+feed acme/lib
+out=$(run); check "  one naming no repository of GitHub is said, never passed over" $? 1 "$out" "far/away: names no repository of GitHub"
+lock "acme/lib@v2.3.4@acme/lib" "beta/tool@1.0.0@beta/tool"
+
 # Ranges as maintainers write them: alternatives joined by ||, and a wildcard for a whole minor.
 feed acme/lib "GHSA-cccc-cccc-cccc|acme/lib|>=1.0.0, <1.4.0 || >= 2.0.0, <2.3.5"
 out=$(run); check "an advisory reaching it through its second alternative fails" $? 3 "$out" "GHSA-cccc-cccc-cccc"

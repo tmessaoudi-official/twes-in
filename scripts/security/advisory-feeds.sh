@@ -30,13 +30,16 @@ extra=${ADVISORY_EXTRA_REPOS-symfony/symfony symfony/polyfill web-auth/webauthn-
 
 # Composer writes a package's name in small letters in the lock; an advisory's is typed by hand.
 declare -A version=() wanted=()
-packages=$(jq -r '(.packages + (."packages-dev" // []))[] | [(.name | ascii_downcase), .version, (.source.url // "")] | @tsv' "$lock") \
+packages=$(jq -r '(.packages + (."packages-dev" // []))[] | [(.name | ascii_downcase), .version, (.source.url // ""), (.dist.url // "")] | map(if . == "" then "-" else . end) | @tsv' "$lock") \
   || { echo "advisory-feeds: $lock could not be read whole: the run would say nothing of the packages left out" >&2; exit 2; }
-while IFS=$'\t' read -r name ver url; do
+nowhere=()
+while IFS=$'\t' read -r name ver url archive; do
   [[ -n "$name" ]] || continue
   version[$name]=$ver
   repo=$(sed -nE 's|^https://github\.com/([^/]+/[^/]+)/?$|\1|p' <<<"$url"); repo=${repo%.git}
-  [[ -n "$repo" ]] && wanted[$repo]=1
+  # Locked with its archive alone, as phpstan is, it names its repository in the archive's address.
+  [[ -n "$repo" ]] || repo=$(sed -nE 's|^https://api\.github\.com/repos/([^/]+/[^/]+)/.*$|\1|p' <<<"$archive")
+  if [[ -n "$repo" ]]; then wanted[$repo]=1; else nowhere+=("$name: names no repository of GitHub, so its maintainer's advisories are not read"); fi
 done <<<"$packages"
 ((${#wanted[@]})) || { echo "advisory-feeds: found no package from GitHub in $lock: the run would read nothing" >&2; exit 2; }
 for repo in $extra; do wanted[$repo]=1; done
@@ -44,7 +47,7 @@ for repo in $extra; do wanted[$repo]=1; done
 declare -A triaged=()
 read_triage "$ignore"
 
-found=() problems=() unread=() read=0 advisories=0 kept=0
+found=() problems=() unread=("${nowhere[@]}") read=0 advisories=0 kept=0
 declare -A seen=()
 for repo in $(printf '%s\n' "${!wanted[@]}" | sort); do
   if ! page=$(published_advisories "$repo"); then unread+=("$repo: could not be read ($page)"); continue; fi

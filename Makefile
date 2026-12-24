@@ -244,7 +244,7 @@ gate:          ## everything CI checks except e2e: both halves' static checks, t
 
 gate-snapshot: ## the gate on what is STAGED, in a worktree of its own (.claude/worktrees/gate), while work goes on here; green trees recorded in var/claude/gates
 	@bash scripts/gate/snapshot-gate.sh run
-commit-gated:  ## MSG=<file>: commit exactly the last green snapshot's tree onto HEAD; refused when it is red or master moved since
+commit-gated:  ## MSG=<file>: commit exactly the newest green snapshot's tree onto HEAD, a red one after it not read; refused with no green one, or when master moved since
 	@bash scripts/gate/snapshot-gate.sh commit $(MSG)
 
 gate-licences: tools-image
@@ -258,11 +258,11 @@ in-gate-stamps:
 in-gate-licences:
 	@# The list and how its lines run (four at a time, those starting docker or make alone): scripts/gate/run-list.sh.
 	@# RUN_LIST_JOBS sets another count; CI's runner has four processors.
-	bash scripts/gate/run-list.sh --jobs $${RUN_LIST_JOBS:-4} --floor 200 scripts/gate/licences.list
+	bash scripts/gate/run-list.sh --jobs $${RUN_LIST_JOBS:-4} --floor 259 scripts/gate/licences.list
 gate-docs: tools-image   ## the gate of a change touching only what CI's paths-ignore lists: every gate of the licence list, none of their tests
 	$(TOOLS) make --no-print-directory in-gate-docs
 in-gate-docs:
-	bash scripts/gate/run-list.sh --jobs $${RUN_LIST_JOBS:-4} --kind gate --floor 80 scripts/gate/licences.list
+	bash scripts/gate/run-list.sh --jobs $${RUN_LIST_JOBS:-4} --kind gate --floor 106 scripts/gate/licences.list
 
 gate-api:      ## postgres and gotenberg are started for it (a real database; FacturXTest validates a real Factur-X)
 gate-api: tools-image

@@ -49,6 +49,7 @@ final readonly class ErasureCatalogue
      */
     public function chosen(mixed $parts): array
     {
+        // count: names of PARTS alone, and the first that is none stops the reading
         if (!\is_array($parts) || [] === $parts) {
             throw new NoPartChosen('Choose at least one part to erase.');
         }

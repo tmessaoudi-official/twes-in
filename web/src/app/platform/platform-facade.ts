@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { StepUp } from '../shared/step-up/step-up';
 import type { FieldValue } from '../shared/form/form-types';
@@ -35,67 +35,77 @@ import { QuietReads } from '../shared/feedback/quiet-reads';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { OpenSubject } from '../shared/feedback/open-subject';
 import type { PhonesOutsideRanges } from '../shared/session/session';
+import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
-/** What an operator runs the platform with: who may sign up, the companies (those waiting for a decision first), and accounts. */
+/**
+ * What an operator runs the platform with: who may sign up, the companies (those waiting for a decision first), and
+ * accounts. All of it is the operator's, whichever company they work in: it is forgotten when their session ends.
+ */
 @Injectable({ providedIn: 'root' })
 export class PlatformFacade {
   private readonly api = inject(PlatformApi);
   private readonly auth = inject(AuthFacade);
   private readonly stepUp = inject(StepUp);
   private readonly quietReads = inject(QuietReads);
-  private readonly waitingSignal = signal<readonly PlatformCompanyRow[]>([]);
-  private readonly signupSignal = signal<PlatformSignup | null>(null);
-  private readonly supportSignal = signal<PlatformSupport | null>(null);
-  private readonly supportRulesSignal = signal<PlatformSupportRules | null>(null);
-  private readonly delaysSignal = signal<readonly PlatformNumber[] | null>(null);
-  private readonly demoSignal = signal<PlatformDemo | null>(null);
-  private readonly importsSignal = signal<PlatformImports | null>(null);
-  private readonly countrySignal = signal<PlatformCountry | null>(null);
-  private readonly phonesSignal = signal<PlatformPhones | null>(null);
-  private readonly showComingSignal = signal<boolean | null>(null);
-  private readonly passkeysSignal = signal<PlatformPasskeys | null>(null);
+  private readonly waitingSignal = sessionSignal<readonly PlatformCompanyRow[]>([], 'person');
+  private readonly signupSignal = sessionSignal<PlatformSignup | null>(null, 'person');
+  private readonly supportSignal = sessionSignal<PlatformSupport | null>(null, 'person');
+  private readonly supportRulesSignal = sessionSignal<PlatformSupportRules | null>(null, 'person');
+  private readonly delaysSignal = sessionSignal<readonly PlatformNumber[] | null>(null, 'person');
+  private readonly demoSignal = sessionSignal<PlatformDemo | null>(null, 'person');
+  private readonly importsSignal = sessionSignal<PlatformImports | null>(null, 'person');
+  private readonly countrySignal = sessionSignal<PlatformCountry | null>(null, 'person');
+  private readonly phonesSignal = sessionSignal<PlatformPhones | null>(null, 'person');
+  private readonly showComingSignal = sessionSignal<boolean | null>(null, 'person');
+  private readonly passkeysSignal = sessionSignal<PlatformPasskeys | null>(null, 'person');
   /** The version of each platform key's row when read, which a form's save sends back. */
   private versions: Readonly<Record<string, number>> = {};
   private readonly state = requestState(codeOf);
-  private readonly refusedSignal = signal<PlatformRefusals>({ at: null, refusals: [] });
+  private readonly refusedSignal = sessionSignal<PlatformRefusals>(
+    { at: null, refusals: [] },
+    'person',
+  );
   /**
    * The fields the last write was refused on and where it was written from (`settings`, `new-company`, `owner:<id>`):
    * the page says each under its own field there, and a field typed in again forgets its own.
    */
   readonly refused = this.refusedSignal.asReadonly();
 
-  private readonly accountsSignal = signal<readonly PlatformAccountRow[]>([]);
-  private readonly accountsTotalSignal = signal(0);
-  private readonly demandSignal = signal<readonly ModuleDemandRow[]>([]);
+  private readonly accountsSignal = sessionSignal<readonly PlatformAccountRow[]>([], 'person');
+  private readonly accountsTotalSignal = sessionSignal(0, 'person');
+  private readonly demandSignal = sessionSignal<readonly ModuleDemandRow[]>([], 'person');
   /** How many companies wait for each planned module, the most asked for first. */
   readonly demand = this.demandSignal.asReadonly();
-  private readonly failedSignal = signal<FailedMessagesRead>({ total: 0, kinds: [] });
+  private readonly failedSignal = sessionSignal<FailedMessagesRead>(
+    { total: 0, kinds: [] },
+    'person',
+  );
   /** What the worker gave up on, waiting to be retried on it. */
   readonly failed = this.failedSignal.asReadonly();
 
   /** The oldest companies waiting for a decision, a few, for the overview. */
   readonly waiting = this.waitingSignal.asReadonly();
-  private readonly waitingTotalSignal = signal(0);
+  private readonly waitingTotalSignal = sessionSignal(0, 'person');
   /** How many companies wait for a decision in all. */
   readonly waitingTotal = this.waitingTotalSignal.asReadonly();
-  private readonly everyCompanySignal = signal(0);
+  private readonly everyCompanySignal = sessionSignal(0, 'person');
   /** How many companies there are, whatever their status. */
   readonly companyCount = this.everyCompanySignal.asReadonly();
-  private readonly everyAccountSignal = signal(0);
+  private readonly everyAccountSignal = sessionSignal(0, 'person');
   /** How many accounts there are. */
   readonly accountCount = this.everyAccountSignal.asReadonly();
   /** The page of accounts the list shows. */
   readonly accounts = this.accountsSignal.asReadonly();
   readonly accountsTotal = this.accountsTotalSignal.asReadonly();
-  private readonly companiesSignal = signal<readonly PlatformCompanyRow[]>([]);
-  private readonly companiesTotalSignal = signal(0);
+  private readonly companiesSignal = sessionSignal<readonly PlatformCompanyRow[]>([], 'person');
+  private readonly companiesTotalSignal = sessionSignal(0, 'person');
   /** The page of companies the list shows. */
   readonly companies = this.companiesSignal.asReadonly();
   readonly companiesTotal = this.companiesTotalSignal.asReadonly();
   private companySearch: PlatformCompanySearch | null = null;
-  private readonly decidedSignal = signal<PlatformCompanyRow | null>(null);
+  private readonly decidedSignal = sessionSignal<PlatformCompanyRow | null>(null, 'person');
   /** The company as the platform answered the last decision on it, which the page of companies may no longer hold. */
   readonly decided = this.decidedSignal.asReadonly();
   private accountSearch: PlatformAccountSearch | null = null;
@@ -120,11 +130,14 @@ export class PlatformFacade {
   /** Whether the installation shows what is coming until a company or a person chooses, null until read. */
   readonly showComing = this.showComingSignal.asReadonly();
   readonly passkeys = this.passkeysSignal.asReadonly();
-  private readonly overridesSignal = signal<readonly PlatformOverride[]>([]);
+  private readonly overridesSignal = sessionSignal<readonly PlatformOverride[]>([], 'person');
   /** Every setting the platform holds a value of its own for, empty until read. */
   readonly overrides = this.overridesSignal.asReadonly();
-  private readonly subscriptionSignal = signal<PlatformSubscriptionRow | null>(null);
-  private readonly openedSignal = signal<string | null>(null);
+  private readonly subscriptionSignal = sessionSignal<PlatformSubscriptionRow | null>(
+    null,
+    'person',
+  );
+  private readonly openedSignal = sessionSignal<string | null>(null, 'person');
   /** The company whose subscription is held: an answer about another one's leaves the open panel alone. */
   private readonly subscribed = new OpenSubject(() => this.subscriptionSignal.set(null));
   /** The subscription of the company whose panel is open, null while it is being read or where there is none. */

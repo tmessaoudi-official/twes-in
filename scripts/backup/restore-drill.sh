@@ -151,7 +151,9 @@ else
 fi
 # The first segments were pushed before the stanza existed, and their failed asynchronous pushes once made postgres, then
 # PID 1, cut every connection (scripts/gates/compose-init.sh): the server archived all of that without one reset.
-resets=$(dc logs --no-color postgres 2>&1 | grep -c 'terminating any other active server processes') || true
+server_log=$(dc logs --no-color postgres 2>&1) || fail "postgres's log could not be read: $(tail -n 3 <<<"$server_log")"
+[[ "$server_log" == *"database system is ready to accept connections"* ]] || fail "postgres's log holds no start of the server: its resets cannot be counted in it"
+resets=$(grep -c 'terminating any other active server processes' <<<"$server_log") || true  # none counted is grep's exit 1
 [[ "$resets" == 0 ]] || fail "postgres reset every connection $resets time(s) while archiving: does it still run under an init?"
 step "archiving cut no connection"
 
@@ -281,6 +283,12 @@ if [[ "$mode" == local ]]; then
 
   # The machine's folder is lost: it comes back from the off-site copy alone, then the database from it.
   empty_folder
+  # The new computer starts on an empty database with this bucket among its values: a copy of its folder would be the
+  # latest there, and the next line would bring the empty shop back.
+  if said=$(dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none restore twes-backup offsite < /dev/null 2>&1); then
+    fail "an empty folder was copied over the off-site copy: $said"
+  fi
+  [[ "$said" == *"nothing copied"* ]] || fail "the off-site copy of an empty folder failed for another reason: $said"
   dc run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=path -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' >/dev/null
   step "the lost folder brought back from the off-site copy"
 fi

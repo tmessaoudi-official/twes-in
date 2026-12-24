@@ -54,6 +54,7 @@ final class SupportWindowBounds implements CompilerPassInterface
      */
     private static function listOf(mixed $value): ?array
     {
+        // count: the operator's own parameter, never a request's
         return \is_array($value) && array_is_list($value) ? $value : null;
     }
 }
