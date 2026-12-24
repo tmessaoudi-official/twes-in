@@ -121,6 +121,7 @@
         "receiver_corrected": "a corrigé qui a reçu le bon de livraison",
         "cancelled": "a annulé le bon de livraison",
         "invoiced": "a facturé le bon de livraison",
+        "invoice_credited": "a remis à facturer le bon de livraison, sa facture annulée par avoir",
         "deleted": "a supprimé le brouillon de bon de livraison",
         "restored": "a remis le brouillon de bon de livraison"
       },

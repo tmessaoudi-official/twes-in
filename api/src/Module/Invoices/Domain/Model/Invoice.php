@@ -851,8 +851,9 @@ class Invoice implements CompanyOwned
             static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() || !$line->isReturned() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
             $this->getLines(),
         )));
-        // What the corrected invoice sold through delivery notes is returned against those notes' own movements.
-        $correctedSources = null === $this->correctsInvoice || [] === $returned ? [] : array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->correctsInvoice->getLines())));
+        // What the corrected invoice sold through delivery notes is returned against those notes' own movements, and may be
+        // left to invoice again.
+        $correctedSources = null === $this->correctsInvoice ? [] : array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->correctsInvoice->getLines())));
 
         return new InvoiceIssued($this->id, $this->company->getId(), $this->establishment->getId(), $this->documentType, $this->number, $this->issueDate, $sources, $direct, $this->correctsInvoice?->getId(), $returned, $correctedSources, $this->issuedBy);
     }
@@ -1928,6 +1929,58 @@ class Invoice implements CompanyOwned
         }
 
         return array_all($this->depositsGivenBack(), static fn (self $deposit): bool => array_any($credits, static fn (self $credit): bool => $credit->names($deposit->id)));
+    }
+
+    /**
+     * What it takes of the delivery note lines its lines came from, by their id: the quantity, and the discount amount it
+     * gives on it. Credited whole, it leaves them to another invoice, but for the goods its credit notes brought back
+     * into stock: the customer holds them no more, so nothing is left to invoice of them.
+     *
+     * @return array<string, array{quantity: string, discount: string}>
+     */
+    public function takenOfDeliveryNotes(): array
+    {
+        $taken = [];
+        $take = static function (InvoiceLine $line, string $quantity, ?string $discount) use (&$taken): void {
+            $source = $line->getSourceDeliveryNoteLineId()?->toRfc4122();
+            if (null !== $source) {
+                $before = $taken[$source] ?? ['quantity' => '0', 'discount' => '0'];
+                $taken[$source] = [
+                    'quantity' => Decimal::format(Decimal::of($before['quantity'])->add(Decimal::of($quantity)), self::STORED_SCALE),
+                    'discount' => Decimal::format(Decimal::of($before['discount'])->add(Decimal::of($discount ?? '0')), self::STORED_SCALE),
+                ];
+            }
+        };
+        if (!$this->isCreditedWhole()) {
+            foreach ($this->getLines() as $line) {
+                $take($line, $line->getQuantity(), $line->getDiscountAmount());
+            }
+
+            return $taken;
+        }
+        foreach ($this->issuedCorrections() as $credit) {
+            foreach ($credit->getLines() as $back) {
+                if (!$back->isReturned()) {
+                    continue;
+                }
+                $credited = $credit->creditedLine($back);
+                if (null !== $credited) {
+                    $take($credited, $back->getQuantity(), $back->getDiscountAmount());
+                    continue;
+                }
+                // A returned line naming none came back from the lines of its product and unit, each up to what it sold.
+                $left = Decimal::of($back->getQuantity());
+                foreach ($this->getLines() as $sold) {
+                    if ($left->compare(0) > 0 && null !== $back->getProduct() && true === $sold->getProduct()?->getId()->equals($back->getProduct()->getId()) && $sold->getUnit()->getId()->equals($back->getUnit()->getId())) {
+                        $of = $left->compare(Decimal::of($sold->getQuantity())) < 0 ? $left : Decimal::of($sold->getQuantity());
+                        $take($sold, Decimal::format($of, self::STORED_SCALE), null);
+                        $left = $left->sub($of);
+                    }
+                }
+            }
+        }
+
+        return $taken;
     }
 
     /** Whether it still takes this deposit off what it charges: it has a line for it, and stands. */

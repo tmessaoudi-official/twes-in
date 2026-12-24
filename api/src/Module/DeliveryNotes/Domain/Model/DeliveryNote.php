@@ -407,8 +407,8 @@ class DeliveryNote implements CompanyOwned
     }
 
     /**
-     * A validated or delivered note an invoice was issued for. It is then never cancelled nor invoiced again; one
-     * invoiced before its goods left still records their delivery, and stays invoiced.
+     * A validated or delivered note an invoice was issued for. It is then never cancelled nor invoiced again, unless that
+     * invoice is credited whole (`leftToInvoiceAgain`); one invoiced before its goods left still records their delivery, and stays invoiced.
      *
      * @throws DeliveryNoteTransitionRefused
      */
@@ -421,6 +421,23 @@ class DeliveryNote implements CompanyOwned
 
         $this->status = DeliveryNoteStatus::Invoiced;
         $this->invoicedByInvoiceId = $invoiceId;
+        $this->updatedAt = $now;
+    }
+
+    /**
+     * The invoice it was on was credited whole and leaves some of it to invoice: the note reads as it did before it was
+     * invoiced, delivered or not.
+     *
+     * @throws \LogicException when it is not invoiced
+     */
+    public function leftToInvoiceAgain(\DateTimeImmutable $now): void
+    {
+        if (DeliveryNoteStatus::Invoiced !== $this->status) {
+            throw new \LogicException(\sprintf('The delivery note %s is %s: only an invoiced one is left to invoice again.', $this->reference(), $this->status->value));
+        }
+
+        $this->status = $this->delivered ? DeliveryNoteStatus::Delivered : DeliveryNoteStatus::Validated;
+        $this->invoicedByInvoiceId = null;
         $this->updatedAt = $now;
     }
 

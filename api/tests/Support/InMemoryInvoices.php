@@ -210,10 +210,9 @@ final class InMemoryInvoices implements InvoiceRepository
             if (InvoiceType::Invoice !== $invoice->getType() || \in_array($invoice->getStatus(), $excluded, true) || (null !== $except && $invoice->getId()->equals($except))) {
                 continue;
             }
-            foreach ($invoice->getLines() as $line) {
-                $source = $line->getSourceDeliveryNoteLineId()?->toRfc4122();
-                if (null !== $source && \in_array($source, $wanted, true)) {
-                    $quantities[$source] = (string) Decimal::of($quantities[$source] ?? '0')->add(Decimal::of($line->getQuantity()));
+            foreach ($invoice->takenOfDeliveryNotes() as $source => $taken) {
+                if (\in_array($source, $wanted, true)) {
+                    $quantities[$source] = (string) Decimal::of($quantities[$source] ?? '0')->add(Decimal::of($taken['quantity']));
                 }
             }
         }

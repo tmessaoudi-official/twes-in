@@ -104,7 +104,8 @@ interface InvoiceRepository
 
     /**
      * The company's invoices that are not cancelled with a line invoicing any of these delivery note lines; credit notes
-     * never invoice one.
+     * never invoice one. One credited whole is among them: what it still takes is its own to say
+     * (`Invoice::takenOfDeliveryNotes`).
      *
      * @param list<Uuid> $deliveryNoteLineIds
      *
@@ -114,7 +115,8 @@ interface InvoiceRepository
 
     /**
      * How much of each delivery note line the company's invoices already take: the sum of the quantities of the lines
-     * that name it, on invoices that are not cancelled, drafts included since a draft holds what it took. With
+     * that name it, on invoices that are not cancelled, drafts included since a draft holds what it took, and of one
+     * credited whole only the goods its credit notes brought back into stock (`Invoice::takenOfDeliveryNotes`). With
      * `$issuedOnly` the drafts are left out, which is what decides whether a note has been invoiced; `$except` leaves out the
      * invoice being revised, whose own lines are not taken from what it may take.
      *

@@ -38,14 +38,15 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Delivery notes and the invoices they end on. An invoice is drafted from validated or
- * delivered notes of one customer and one establishment, whose rows are held meanwhile, so that a note on an invoice that
- * is not cancelled is on no other. A customer merged into another is the customer kept here: its notes go on the kept
+ * delivered notes of one customer and one establishment, whose rows are held meanwhile, so that what
+ * one invoice takes of a note no other does. A customer merged into another is the customer kept here: its notes go on the kept
  * customer's invoice. The notes turn invoiced once that invoice is issued, so a draft cancelled on the way
- * strands none. Invoices know delivery notes only by the ids of their lines; this is the one place the two meet.
+ * strands none, and read as before once that invoice is credited whole. Invoices know delivery notes only by the ids of their lines; this is the one place the two meet.
  */
 final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
 {
     public const string INVOICED = 'delivery_note.invoiced';
+    public const string INVOICE_CREDITED = 'delivery_note.invoice_credited';
     private const string NOT_AN_INVOICE = 'Delivery notes are added to an invoice, never to a credit note or a deposit invoice.';
 
     public function __construct(
@@ -76,7 +77,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
      * @throws InvalidDeliveryNote           on `deliveryNoteIds`: none, one named twice, one that is not the company's,
      *                                       or notes of two customers or two establishments; on `quantities`: a line that
      *                                       is not one of the notes', or a quantity that is not above zero or is more than is left
-     * @throws DeliveryNoteTransitionRefused when a note is not validated or delivered, or is on an invoice that is not cancelled
+     * @throws DeliveryNoteTransitionRefused when a note is not validated or delivered, or nothing is left to invoice on the notes
      * @throws InvalidInvoice                when what a note says no longer makes an invoice line
      */
     public function draftInvoice(Company $company, array $noteIds, ?Uuid $actorUserId, ?array $quantities = null): Uuid
@@ -243,7 +244,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         return $rows;
     }
 
-    /** @param array<string, string> $taken by delivery note line id, what the invoices that are not cancelled take */
+    /** @param array<string, string> $taken by delivery note line id, what the invoices take */
     private static function anythingLeft(DeliveryNote $note, array $taken): bool
     {
         foreach ($note->getLines() as $line) {
@@ -354,8 +355,8 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
     }
 
     /**
-     * What of a note is still to invoice, line by line: what the company's invoices that are not cancelled already take,
-     * drafts included, and the rest.
+     * What of a note is still to invoice, line by line: what the company's invoices already take, drafts included, and the rest;
+     * one cancelled takes nothing, one credited whole only what came back into stock.
      *
      * @return list<array{lineId: string, quantity: string, invoiced: string, left: string}>
      *
@@ -402,13 +403,8 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 }
                 // A note is invoiced once the invoices issued take all of it; until then the rest is still to invoice. One
                 // that cannot be invoiced at all is not skipped here: marking it says why.
-                if (DeliveryNoteStatus::Validated === $note->getStatus() || DeliveryNoteStatus::Delivered === $note->getStatus()) {
-                    $issued = $this->invoiced->taken($companyId, self::lineIds([$note]), true);
-                    foreach ($note->getLines() as $line) {
-                        if (Decimal::of($line->getQuantity())->compare(Decimal::of($issued[$line->getId()->toRfc4122()] ?? '0')) > 0) {
-                            continue 2;
-                        }
-                    }
+                if ((DeliveryNoteStatus::Validated === $note->getStatus() || DeliveryNoteStatus::Delivered === $note->getStatus()) && $this->leavesSome($companyId, $note)) {
+                    continue;
                 }
                 try {
                     $note->markInvoiced($invoiceId, $this->clock->now());
@@ -422,6 +418,38 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
 
             return $left;
         });
+    }
+
+    /**
+     * Once a credit note is issued, puts the invoiced notes carrying these lines back to what they were before their
+     * invoice, each audited, when the invoices issued no longer take all of them: the invoice was credited whole, and what
+     * did not come back into stock is still to invoice. A credit note of a part of an invoice leaves its notes invoiced.
+     *
+     * @param string     $number  the credit note's
+     * @param list<Uuid> $lineIds the delivery note lines the credited invoice's lines came from
+     */
+    public function invoiceCredited(Uuid $companyId, Uuid $creditNoteId, string $number, array $lineIds): void
+    {
+        if ([] === $lineIds) {
+            return;
+        }
+
+        $this->transactions->run(function () use ($companyId, $creditNoteId, $number, $lineIds): void {
+            foreach (self::inNumberOrder($this->notes->lockedOfLineIdsInCompany($lineIds, $companyId)) as $note) {
+                if (DeliveryNoteStatus::Invoiced !== $note->getStatus() || !$this->leavesSome($companyId, $note)) {
+                    continue;
+                }
+                $note->leftToInvoiceAgain($this->clock->now());
+                $this->notes->save($note);
+                $this->audit->record(new AuditEntry(ManageDeliveryNotes::ENTITY_TYPE, $note->getId(), self::INVOICE_CREDITED, null, ['invoiceId' => $creditNoteId->toRfc4122(), 'number' => $number], $companyId));
+            }
+        });
+    }
+
+    /** Whether the invoices issued leave some of the note to invoice. */
+    private function leavesSome(Uuid $companyId, DeliveryNote $note): bool
+    {
+        return self::anythingLeft($note, $this->invoiced->taken($companyId, self::lineIds([$note]), true));
     }
 
     /**
@@ -492,6 +520,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
     {
         return [
             self::INVOICED => new Recorded(ManageDeliveryNotes::ENTITY_TYPE, AuditScope::Company),
+            self::INVOICE_CREDITED => new Recorded(ManageDeliveryNotes::ENTITY_TYPE, AuditScope::Company),
         ];
     }
 }

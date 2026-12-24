@@ -1066,6 +1066,7 @@ describe('one word for one thing', () => {
     // Each of these cancels a delivery note or an order, whose own word that is.
     const CANCELS_ANOTHER = [
       'import.rejections.invoice_delivered_whole',
+      'import.rejections.note_goods_returned',
       'import.rejections.note_not_cancellable',
       'import.rejections.note_on_invoice',
       'import.rejections.note_validated_already',

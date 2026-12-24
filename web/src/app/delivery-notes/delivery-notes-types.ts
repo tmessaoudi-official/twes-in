@@ -171,7 +171,7 @@ export interface TaxTotal {
   amount: string;
 }
 
-/** An invoice that is not cancelled carrying lines of a note, which the note links to; a draft has no number yet. */
+/** An invoice taking lines of a note, which the note links to; a draft has no number yet. */
 export interface CarryingInvoice {
   invoiceId: string;
   number: string | null;

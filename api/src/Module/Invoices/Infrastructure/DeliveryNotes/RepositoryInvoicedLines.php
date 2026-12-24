@@ -30,21 +30,23 @@ final readonly class RepositoryInvoicedLines implements InvoicedLines
 
     public function carrying(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        $asked = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
+        $carrying = [];
+        foreach ($this->takenBy($companyId, $deliveryNoteLineIds) as [$invoice, $taken]) {
+            if ([] !== $taken) {
+                $carrying[] = new CarryingInvoice($invoice->getId(), $invoice->getNumber(), $invoice->getStatus()->value, array_keys($taken), $invoice->isCreditedWhole());
+            }
+        }
 
-        return array_map(static fn (Invoice $invoice): CarryingInvoice => new CarryingInvoice($invoice->getId(), $invoice->getNumber(), $invoice->getStatus()->value, self::carried($invoice, $asked)), $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds));
+        return $carrying;
     }
 
     public function discounts(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        $asked = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
         $given = [];
-        foreach ($this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds) as $invoice) {
-            foreach ($invoice->getLines() as $line) {
-                $source = $line->getSourceDeliveryNoteLineId()?->toRfc4122();
-                $amount = $line->getDiscountAmount();
-                if (null !== $source && null !== $amount && \in_array($source, $asked, true)) {
-                    $given[$source] = (string) Decimal::of($given[$source] ?? '0')->add(Decimal::of($amount));
+        foreach ($this->takenBy($companyId, $deliveryNoteLineIds) as [, $taken]) {
+            foreach ($taken as $line => $part) {
+                if (0 !== Decimal::of($part['discount'])->compare(0)) {
+                    $given[$line] = (string) Decimal::of($given[$line] ?? '0')->add(Decimal::of($part['discount']));
                 }
             }
         }
@@ -53,20 +55,15 @@ final readonly class RepositoryInvoicedLines implements InvoicedLines
     }
 
     /**
-     * @param list<string> $asked
+     * @param list<Uuid> $deliveryNoteLineIds
      *
-     * @return list<string> the lines asked about that the invoice's lines come from, each once
+     * @return list<array{Invoice, array<string, array{quantity: string, discount: string}>}> each invoice with what it
+     *                                                                                        takes of the lines asked about
      */
-    private static function carried(Invoice $invoice, array $asked): array
+    private function takenBy(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        $carried = [];
-        foreach ($invoice->getLines() as $line) {
-            $source = $line->getSourceDeliveryNoteLineId()?->toRfc4122();
-            if (null !== $source && \in_array($source, $asked, true)) {
-                $carried[$source] = $source;
-            }
-        }
+        $asked = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds));
 
-        return array_values($carried);
+        return array_map(static fn (Invoice $invoice): array => [$invoice, array_intersect_key($invoice->takenOfDeliveryNotes(), $asked)], $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds));
     }
 }

@@ -195,6 +195,7 @@
       "invoice_bills_no_goods": "Invoice “{{reference}}” bills no goods to deliver: its lines are services, deductions or goods its delivery notes handed over already.",
       "invoice_delivered_whole": "Nothing is left to deliver on invoice “{{reference}}”: its credit notes and its delivery notes that are not cancelled take all of it.",
       "quote_delivered_whole": "Nothing is left to deliver on quote “{{reference}}”: its delivery notes that are not cancelled take all of it.",
+      "note_goods_returned": "Part of delivery note “{{reference}}” came back into stock with the credit note of invoice “{{invoice}}”: it can no longer be cancelled. Deliver or invoice the rest.",
       "note_on_invoice": "Delivery note “{{reference}}” is on invoice “{{invoice}}”, which is not abandoned: it can no longer be cancelled. An issued invoice is corrected by a credit note.",
       "invoice_cancelled_already": "This draft is abandoned already.",
       "invoice_not_cancellable": "Document “{{reference}}” is issued: only a draft is abandoned, and an issued invoice is corrected by a credit note.",

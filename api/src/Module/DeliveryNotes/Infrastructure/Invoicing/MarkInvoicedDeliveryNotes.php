@@ -15,8 +15,9 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * Marks the delivery notes an issued invoice's lines came from invoiced (docs/SPEC.md § 7, 2026-09-14). The issue is
- * already committed: a note that can no longer be marked is left as it is and logged.
+ * Marks the delivery notes an issued invoice's lines came from invoiced, and leaves them to invoice again once a credit
+ * note took the whole invoice back. The issue is already committed: a note that can no longer be marked is left as it is
+ * and logged.
  */
 #[AsEventListener(event: InvoiceIssued::class)]
 final readonly class MarkInvoicedDeliveryNotes
@@ -33,5 +34,6 @@ final readonly class MarkInvoicedDeliveryNotes
                 'reason' => $reason,
             ]);
         }
+        $this->invoicing->invoiceCredited($event->companyId, $event->invoiceId, $event->number, $event->correctedSourceLineIds);
     }
 }

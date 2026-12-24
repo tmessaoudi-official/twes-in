@@ -55,7 +55,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A delivery note past its draft: validated (numbered, in the transaction that stores it), delivered, or cancelled
- * unless an invoice that is not cancelled carries it. What a note records happening is published once it is stored,
+ * unless an invoice takes some of it. What a note records happening is published once it is stored,
  * and every move is audited.
  */
 final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
@@ -189,6 +189,10 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             $invoice = [] === $lines ? null : ($this->invoiced->carrying($company->getId(), $lines)[0] ?? null);
             if (null !== $invoice) {
                 $reference = $note->getNumber() ?? $note->getId()->toRfc4122();
+                if ($invoice->creditedWhole && null !== $invoice->number) {
+                    // Cancelled, the note would bring back a second time what the credit note did.
+                    throw new DeliveryNoteTransitionRefused(\sprintf('Goods of the delivery note %s came back into stock with a credit note of the invoice %s: it is not cancelled any more.', $reference, $invoice->number), 'note_goods_returned', ['reference' => $reference, 'invoice' => $invoice->number]);
+                }
                 // An issued invoice is named by its number; a draft has none yet, and is what can be cancelled first.
                 throw null === $invoice->number ? new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on a draft invoice: cancel that draft first.', $reference), 'note_on_draft_invoice', ['reference' => $reference]) : new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on the invoice %s, which is not cancelled.', $reference, $invoice->number), 'note_on_invoice', ['reference' => $reference, 'invoice' => $invoice->number]);
             }

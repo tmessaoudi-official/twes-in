@@ -30,6 +30,7 @@ use App\Tests\Support\FakePdfRenderer;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Query\Query;
 use DoctrineMigrations\Version20261221225500;
+use DoctrineMigrations\Version20261223001500;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -43,7 +44,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
     private const string ABSENT = '0192c3a4-0000-7000-8000-000000000000';
     private const array SELLER = [
         'quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate',
-        'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'stock.read', 'stock.write', 'stock.remove',
+        'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit', 'stock.read', 'stock.write', 'stock.remove',
     ];
 
     private Company $company;
@@ -783,6 +784,107 @@ final class QuoteDeliveriesTest extends ApiTestCase
         );
     }
 
+    /**
+     * An invoice credited whole gives its notes back to invoice, but for what came back into stock: the note reads as it
+     * did before, with the share of its discount, and its goods leave once however many invoices bill them in turn.
+     */
+    public function testANoteIsInvoicedAgainOnceItsInvoiceIsCreditedWholeButNotWhatCameBack(): void
+    {
+        $this->signedIn(self::SELLER);
+        $this->getJson($this->path('stock-locations'));
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => '10']);
+        self::assertResponseIsSuccessful();
+        $noteId = $this->delivered($this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '4', 'discountAmount' => '8']]]), null, true);
+        $read = function () use ($noteId): array {
+            $this->getJson($this->path('delivery-notes', $noteId));
+
+            return [$this->json()['status'], $this->json()['invoicedByInvoiceId']];
+        };
+        $billed = function () use ($noteId): string {
+            $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $this->detail());
+            $invoiceId = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+            self::assertResponseIsSuccessful();
+
+            return $invoiceId;
+        };
+
+        $first = $billed();
+        self::assertSame(['invoiced', $first], $read());
+        $this->credited($first, [['quantity' => '1', 'returned' => false]]);
+        self::assertSame(['invoiced', $first], $read(), 'credited in part, the invoice still bills the note');
+        $this->credited($first, [['quantity' => '3', 'returned' => false]]);
+        self::assertSame(['validated', null], $read(), 'credited whole, it reads as before it was invoiced');
+        self::assertSame('6', $this->onHand(), 'the goods stay with the customer');
+
+        $second = $billed();
+        self::assertSame(['invoiced', $second], $read());
+        $this->getJson($this->path('invoices', $second));
+        self::assertSame([['4.000', '8.000']], array_map(static fn (array $line): array => [$line['quantity'], $line['discountAmount']], $this->listOf($this->json(), 'lines')), 'all of it again, its discount too');
+        $this->credited($second, [['quantity' => '3', 'returned' => false], ['quantity' => '1', 'returned' => true]]);
+        self::assertSame(['validated', null], $read());
+        self::assertSame('7', $this->onHand(), 'one came back');
+        $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'cancelled, it would bring back a second time what the credit note did');
+        self::assertSame('note_goods_returned', $this->refusedWholeAs()[0]);
+
+        $third = $billed();
+        $this->getJson($this->path('invoices', $third));
+        self::assertSame([['3.000', '6.000']], array_map(static fn (array $line): array => [$line['quantity'], $line['discountAmount']], $this->listOf($this->json(), 'lines')), 'what the customer kept, and its share of the discount');
+        self::assertSame(['invoiced', $third], $read());
+        self::assertSame('7', $this->onHand(), 'no invoice of the note takes anything out');
+        $this->credited($third, [['quantity' => '3', 'returned' => true, 'creditedLineId' => null]]);
+        self::assertSame(['invoiced', $third], $read(), 'all of it came back, even on a line that names none: nothing is left to invoice');
+        self::assertSame('10', $this->onHand());
+        $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_id = ? AND action LIKE 'delivery_note.invoice%' ORDER BY id", [$noteId]);
+        self::assertSame(['delivery_note.invoiced', 'delivery_note.invoice_credited', 'delivery_note.invoiced', 'delivery_note.invoice_credited', 'delivery_note.invoiced'], $actions);
+    }
+
+    /** Those credited whole before their credit note put their notes back: the update does, and touches no other. */
+    public function testTheNotesOfInvoicesCreditedWholeBeforeAreLeftToInvoiceAgain(): void
+    {
+        $this->signedIn(self::SELLER);
+        $this->getJson($this->path('stock-locations'));
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => '20']);
+        $notes = [];
+        foreach ([
+            'credited whole' => [['quantity' => '4', 'returned' => false]],
+            'some came back' => [['quantity' => '3', 'returned' => false], ['quantity' => '1', 'returned' => true]],
+            'all came back' => [['quantity' => '4', 'returned' => true]],
+            'credited in part' => [['quantity' => '3', 'returned' => false]],
+            'not credited' => [],
+        ] as $case => $credit) {
+            $noteId = $this->delivered($this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '4']]]), null, true);
+            if ('some came back' === $case) {
+                $this->postJson($this->path('delivery-notes', $noteId).'/deliver', []);
+                self::assertResponseIsSuccessful($this->detail());
+            }
+            $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $invoiceId = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+            self::assertResponseIsSuccessful();
+            if ([] !== $credit) {
+                $this->credited($invoiceId, $credit);
+            }
+            $notes[$case] = $noteId;
+            // As the release before left it, whatever its credit note took back.
+            $this->em()->getConnection()->executeStatement("UPDATE delivery_note SET status = 'invoiced', invoiced_by_invoice_id = ? WHERE id = ?", [$invoiceId, $noteId]);
+        }
+        require_once \dirname(__DIR__, 2).'/migrations/Version20261223001500.php';
+        $migration = new Version20261223001500($this->em()->getConnection(), new NullLogger());
+        $migration->up(new Schema());
+        foreach ($migration->getSql() as $query) {
+            $this->em()->getConnection()->executeStatement($query->getStatement());
+        }
+
+        self::assertSame(
+            ['credited whole' => ['validated', false], 'some came back' => ['delivered', false], 'all came back' => ['invoiced', true], 'credited in part' => ['invoiced', true], 'not credited' => ['invoiced', true]],
+            array_map(fn (string $noteId): array => array_values($this->em()->getConnection()->fetchAssociative('SELECT status, invoiced_by_invoice_id IS NOT NULL FROM delivery_note WHERE id = ?', [$noteId]) ?: []), $notes),
+        );
+    }
+
     public function testTheRestOfANoteLineAddedToTheDraftOfItsFirstPartKeepsTheWholeDiscountAccepted(): void
     {
         $this->signedIn(self::SELLER);
@@ -887,6 +989,24 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertIsString($number);
 
         return $number;
+    }
+
+    /**
+     * Issues a credit note of the invoice's one line, in the parts given.
+     *
+     * @param list<array{quantity: string, returned: bool, creditedLineId?: null}> $parts
+     */
+    private function credited(string $invoiceId, array $parts): void
+    {
+        $this->postJson($this->path('invoices', $invoiceId).'/credit-notes', ['creditNoteReason' => 'Erreur de facturation']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->json();
+        [$line] = $this->listOf($credit, 'lines');
+        $body = array_intersect_key($credit, array_flip(['version', 'customerId', 'establishmentId', 'supplyDate', 'paymentTermsDays', 'customerReference', 'notesPrinted', 'notesInternal', 'discountAmount', 'documentTaxComponentIds']));
+        $this->sendJson('PUT', $this->path('invoices', $this->stringAt($credit, 'id')), [...$body, 'lines' => array_map(static fn (array $part): array => [...array_diff_key($line, ['net' => true]), ...$part], $parts)]);
+        self::assertResponseIsSuccessful($this->detail());
+        $this->postJson($this->path('invoices', $this->stringAt($credit, 'id')).'/issue', null);
+        self::assertResponseIsSuccessful($this->detail());
     }
 
     /** What is on hand of the lathe, everywhere. */

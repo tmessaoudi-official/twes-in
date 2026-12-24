@@ -233,14 +233,14 @@ final class DeliveryNoteResource
     #[Groups([self::READ])]
     public string $status = 'draft';
 
-    /** The issued invoice the note is on; null until one is (POST .../invoices/from-delivery-notes, then issuing). */
+    /** The issued invoice the note is on; null until one is (POST .../invoices/from-delivery-notes, then issuing), and again once it is credited whole. */
     #[ApiProperty(writable: false, schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
     #[Groups([self::READ])]
     public ?string $invoicedByInvoiceId = null;
 
     /**
-     * The invoices that are not cancelled carrying the note's lines, drafts included, the oldest first: where the note
-     * links to.
+     * The invoices taking some of the note's lines, drafts included, the oldest first: where the note links to. One
+     * cancelled takes nothing, one credited whole only what came back into stock.
      *
      * @var list<array{invoiceId: string, number: string|null, status: string}>
      */

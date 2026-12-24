@@ -144,6 +144,7 @@ export const ACTIVITY_ACTIONS: readonly string[] = [
   'delivery_note.receiver_corrected',
   'delivery_note.cancelled',
   'delivery_note.invoiced',
+  'delivery_note.invoice_credited',
   'delivery_note.deleted',
   'delivery_note.restored',
   'expense.created',

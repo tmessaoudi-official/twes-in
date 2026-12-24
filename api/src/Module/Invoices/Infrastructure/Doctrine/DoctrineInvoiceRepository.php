@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Doctrine;
 
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
@@ -454,11 +455,13 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $deliveryNoteLineIds) {
             return [];
         }
-        // Every line comes with its invoice, whole, in the one statement: whoever asks reads which notes each carries.
+        // Every line comes with its invoice, whole, and its credit notes in the one statement: whoever asks reads which
+        // notes each carries, and an invoice with no credit note issued costs nothing more.
         $invoices = $this->entityManager->createQueryBuilder()
-            ->select('i', 'all_lines')
+            ->select('i', 'all_lines', 'credits')
             ->from(Invoice::class, 'i')
             ->leftJoin('i.lines', 'all_lines')
+            ->leftJoin('i.corrections', 'credits')
             ->where('i.company = :company')
             ->andWhere('i.documentType = :type')
             ->andWhere('i.status <> :cancelled')
@@ -472,8 +475,40 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
+        $invoices = Rows::entities($invoices, Invoice::class);
+        $this->loadWhatIsCredited(array_values(array_filter($invoices, static fn (Invoice $invoice): bool => array_any($invoice->getCorrections(), static fn (Invoice $credit): bool => null !== $credit->getNumber()))));
 
-        return Rows::entities($invoices, Invoice::class);
+        return $invoices;
+    }
+
+    /**
+     * The invoices credited whole among those invoicing these delivery note lines: what they leave of them is no sum of
+     * their lines. Only an invoice with an issued credit note is read, so none is as a rule.
+     *
+     * @param list<string> $deliveryNoteLineIds
+     *
+     * @return list<Invoice>
+     */
+    private function creditedWholeCarrying(Uuid $companyId, array $deliveryNoteLineIds): array
+    {
+        $credited = Rows::entities($this->entityManager->createQueryBuilder()
+            ->select('i')
+            ->from(Invoice::class, 'i')
+            ->where('i.company = :company')
+            ->andWhere('i.documentType = :type')
+            ->andWhere('i.id IN (SELECT IDENTITY(l.invoice) FROM '.InvoiceLine::class.' l WHERE l.sourceDeliveryNoteLineId IN (:lines))')
+            ->andWhere('EXISTS (SELECT c.id FROM '.Invoice::class.' c WHERE c.correctsInvoice = i AND c.status NOT IN (:none))')
+            ->orderBy('i.createdAt')
+            ->addOrderBy('i.id')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('type', InvoiceType::Invoice->value)
+            ->setParameter('none', [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value], ArrayParameterType::STRING)
+            ->setParameter('lines', $deliveryNoteLineIds, ArrayParameterType::STRING)
+            ->getQuery()
+            ->getResult(), Invoice::class);
+        $this->loadWhatIsCredited($credited);
+
+        return array_values(array_filter($credited, static fn (Invoice $invoice): bool => $invoice->isCreditedWhole()));
     }
 
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array
@@ -481,6 +516,8 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $deliveryNoteLineIds) {
             return [];
         }
+        $lineIds = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
+        $creditedWhole = $this->creditedWholeCarrying($companyId, $lineIds);
         $excluded = $issuedOnly ? [InvoiceStatus::Cancelled->value, InvoiceStatus::Draft->value] : [InvoiceStatus::Cancelled->value];
         $query = $this->entityManager->createQueryBuilder()
             ->select('l.sourceDeliveryNoteLineId AS line', 'SUM(l.quantity) AS quantity')
@@ -494,7 +531,10 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('type', InvoiceType::Invoice->value)
             ->setParameter('excluded', $excluded, ArrayParameterType::STRING)
-            ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds), ArrayParameterType::STRING);
+            ->setParameter('lines', $lineIds, ArrayParameterType::STRING);
+        if ([] !== $creditedWhole) {
+            $query->andWhere('i.id NOT IN (:creditedWhole)')->setParameter('creditedWhole', array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $creditedWhole), ArrayParameterType::STRING);
+        }
         if (null !== $except) {
             $query->andWhere('i.id <> :except')->setParameter('except', $except, 'uuid');
         }
@@ -504,6 +544,11 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         foreach ($rows as $row) {
             if (\is_array($row) && ($row['line'] ?? null) instanceof Uuid && (\is_string($row['quantity'] ?? null) || \is_int($row['quantity'] ?? null) || \is_float($row['quantity'] ?? null))) {
                 $quantities[$row['line']->toRfc4122()] = (string) $row['quantity'];
+            }
+        }
+        foreach ($creditedWhole as $invoice) {
+            foreach (array_intersect_key($invoice->takenOfDeliveryNotes(), array_flip($lineIds)) as $line => $taken) {
+                $quantities[$line] = (string) Decimal::of($quantities[$line] ?? '0')->add(Decimal::of($taken['quantity']));
             }
         }
 

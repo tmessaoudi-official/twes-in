@@ -24,7 +24,7 @@ final readonly class InvoicingCheckRow
     public const string CANCELLED = 'cancelled';
     /** Its invoice is issued. */
     public const string INVOICED = 'invoiced';
-    /** Every line is on an invoice that is not cancelled, a draft included. */
+    /** Invoices take every line whole, a draft included. */
     public const string NOTHING_LEFT = 'nothing_left';
     /** Of another customer than the invoice's: one invoice is addressed to one customer. */
     public const string OTHER_CUSTOMER = 'other_customer';

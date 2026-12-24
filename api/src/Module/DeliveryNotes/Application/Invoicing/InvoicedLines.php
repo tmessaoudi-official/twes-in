@@ -18,8 +18,8 @@ use Symfony\Component\Uid\Uuid;
 interface InvoicedLines
 {
     /**
-     * How much of each line the invoices that are not cancelled take, drafts included since a draft holds what it took;
-     * with `$issuedOnly` the drafts are left out, which is what decides whether a note has been invoiced.
+     * How much of each line the invoices that are not cancelled take, drafts included since a draft holds what it took. An
+     * invoice credited whole takes no more than what its credit notes brought back into stock. With `$issuedOnly` the drafts are left out, which is what decides whether a note has been invoiced.
      *
      * @param list<Uuid> $deliveryNoteLineIds
      *
@@ -28,7 +28,7 @@ interface InvoicedLines
     public function taken(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false): array;
 
     /**
-     * The invoices that are not cancelled carrying any of these lines, drafts included, the oldest first.
+     * The invoices taking some of these lines, as `taken` counts them, drafts included, the oldest first.
      *
      * @param list<Uuid> $deliveryNoteLineIds
      *
@@ -37,7 +37,7 @@ interface InvoicedLines
     public function carrying(Uuid $companyId, array $deliveryNoteLineIds): array;
 
     /**
-     * How much discount, as an amount, the invoices that are not cancelled already give on each line, drafts included:
+     * How much discount, as an amount, the invoices already give on what they take of each line, drafts included:
      * what a quote's amount discount has left to share among the parts of it still to invoice.
      *
      * @param list<Uuid> $deliveryNoteLineIds
