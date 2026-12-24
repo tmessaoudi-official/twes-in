@@ -390,13 +390,18 @@ final class VendorMergeTest extends ApiTestCase
             self::assertSame([$kept, $other], array_column($this->jsonList(), 'id'), $picker);
         }
 
-        $this->getJson($this->path('expenses?vendorId='.$kept));
-        self::assertSame([[$recorded, $merged, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        foreach ([$kept, $merged] as $asked) {
+            $this->getJson($this->path('expenses?vendorId='.$asked));
+            self::assertSame([[$recorded, $merged, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        }
         // Sorted by the name shown: « Sotumag » before « Sotumag Gabès », where the name recorded, « Sotumag Sfax », comes after.
         $this->getJson($this->path('expenses?order[vendor]=asc'));
         self::assertSame([$recorded, $elsewhere], array_column($this->jsonList(), 'id'));
-        $this->getJson($this->path('purchase-orders?vendorId='.$kept));
-        self::assertSame([[$order, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        $draft = $this->anOrder($kept);
+        foreach ([$kept, $merged] as $asked) {
+            $this->getJson($this->path('purchase-orders?vendorId='.$asked));
+            self::assertEqualsCanonicalizing([[$order, 'Sotumag'], [$draft, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        }
         $this->getJson($this->path('stock-movements'));
         self::assertSame(['Sotumag'], array_values(array_filter(array_column($this->jsonList(), 'vendorName'))));
         // The list's file names each vendor as the list does.
@@ -421,6 +426,11 @@ final class VendorMergeTest extends ApiTestCase
         $this->exportFile($this->path("exports/purchases-journal.csv?from=$today&to=$today"));
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Sotumag Sfax', (string) $this->client->getInternalResponse()->getContent());
+
+        // The one merged away asked for answers with what was written to the one kept, too.
+        $since = $this->anExpense($kept);
+        $this->getJson($this->path('expenses?vendorId='.$merged));
+        self::assertEqualsCanonicalizing([$recorded, $since], array_column($this->jsonList(), 'id'));
     }
 
     /**

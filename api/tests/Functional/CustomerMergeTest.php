@@ -80,6 +80,33 @@ final class CustomerMergeTest extends ApiTestCase
         $this->em()->flush();
     }
 
+    /**
+     * A document sent before the merge keeps the id of the customer merged away, which is what a screen asks the lists
+     * with: they answer as for the customer kept, whose drafts the document may be added to.
+     */
+    public function testAListAskedForTheCustomerMergedAwayAnswersAsForTheOneKept(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $beside = $this->customerId('C-004');
+        $documents = [
+            'quotes' => [$this->aQuote($kept), $this->aQuote($merged, sent: true)],
+            'delivery-notes' => [$this->aDeliveryNote($kept), $this->aDeliveryNote($merged, validated: true)],
+            'invoices' => [$this->anInvoice($kept), $this->anInvoice($merged, issued: true), $this->anInvoice($other, issued: true)],
+        ];
+        $this->aQuote($beside);
+        $this->aDeliveryNote($beside);
+        $this->anInvoice($beside);
+        $this->merged($kept, [$merged, $other]);
+
+        foreach ($documents as $list => $ids) {
+            foreach (['kept' => $kept, 'merged away' => $merged] as $which => $asked) {
+                self::assertEqualsCanonicalizing($ids, array_column($this->getJsonList($this->path($list.'?customerId[]='.$asked)), 'id'), "$list, asked for the customer $which");
+            }
+        }
+        self::assertSame([$documents['invoices'][0]], array_column($this->getJsonList($this->path('invoices?status[]=draft&customerId[]='.$merged)), 'id'), 'the draft an accepted quote or a validated note of the customer merged away may be added to');
+    }
+
     /** What a list's selection is checked with names its customer as the list does: the one kept, not a name no list shows. */
     public function testTheCheckOfASelectionNamesTheCustomerKeptAsTheListDoes(): void
     {

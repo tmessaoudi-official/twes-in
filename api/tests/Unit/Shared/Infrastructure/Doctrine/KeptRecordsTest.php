@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure\Doctrine;
 
+use App\Module\Customers\Domain\Model\Customer;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,7 +53,10 @@ final class KeptRecordsTest extends TestCase
     {
         self::assertSame('COALESCE(IDENTITY(c.mergedInto), c.id)', KeptRecords::idDql('c'));
         self::assertSame('(c.id = :customer OR IDENTITY(c.mergedInto) = :customer)', KeptRecords::amongDql('c', ':customer'));
-        self::assertSame('(c.id IN (:customers) OR IDENTITY(c.mergedInto) IN (:customers))', KeptRecords::amongDql('c', ':customers', list: true));
+        self::assertSame(
+            'c.id IN (SELECT stands_c.id FROM '.Customer::class.' stands_c JOIN '.Customer::class.' asked_c WITH (stands_c.id = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id) OR IDENTITY(stands_c.mergedInto) = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id)) WHERE asked_c.id IN (:customers))',
+            KeptRecords::askedDql('c', Customer::class, ':customers'),
+        );
     }
 
     public function testARecordMergedAwayIsTheOnePointingElsewhere(): void
@@ -71,6 +75,7 @@ final class KeptRecordsTest extends TestCase
         yield 'a list compared with a column' => [static fn (): string => KeptRecords::among('l.product_id', 'product', 'p.id', list: true)];
         yield 'an alias with a space, in Doctrine\'s language' => [static fn (): string => KeptRecords::idDql('c OR true')];
         yield 'a record kept that is not bound, in Doctrine\'s language' => [static fn (): string => KeptRecords::amongDql('c', 'p.id')];
+        yield 'records asked that are not bound, in Doctrine\'s language' => [static fn (): string => KeptRecords::askedDql('c', Customer::class, 'c.id')];
         yield 'the same alias twice' => [static fn (): string => KeptRecords::join('customer', 'i.customer_id', 'c', 'c')];
     }
 

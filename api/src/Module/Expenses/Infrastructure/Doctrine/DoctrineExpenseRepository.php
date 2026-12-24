@@ -13,6 +13,7 @@ use App\Module\Expenses\Domain\Model\Expense;
 use App\Module\Expenses\Domain\Repository\ExpenseRepository;
 use App\Module\Expenses\Domain\ValueObject\ExpenseSearch;
 use App\Module\Expenses\Domain\ValueObject\ExpenseStatus;
+use App\Module\Vendors\Domain\Model\Vendor;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
@@ -181,7 +182,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         }
         if ([] !== $search->vendors) {
             // A vendor's expenses are also those recorded with a vendor merged into it.
-            $query->andWhere(KeptRecords::amongDql('v', ':vendorIds', list: true))->setParameter('vendorIds', self::ids($search->vendors), ArrayParameterType::STRING);
+            $query->andWhere(KeptRecords::askedDql('v', Vendor::class, ':vendorIds'))->setParameter('vendorIds', self::ids($search->vendors), ArrayParameterType::STRING);
         }
         if ([] !== $search->categories) {
             $query->andWhere('e.category IN (:categoryIds)')->setParameter('categoryIds', self::ids($search->categories), ArrayParameterType::STRING);

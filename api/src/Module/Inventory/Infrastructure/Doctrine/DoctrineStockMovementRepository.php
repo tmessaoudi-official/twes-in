@@ -362,7 +362,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->where('m.company = :company')->setParameter('company', $companyId, 'uuid');
         if ([] !== $search->products) {
             // A product's movements are also those of the products merged into it, each still naming the product it moved.
-            $query->andWhere(KeptRecords::amongDql('p', ':products', list: true))->setParameter('products', self::ids($search->products), ArrayParameterType::STRING);
+            $query->andWhere(KeptRecords::askedDql('p', Product::class, ':products'))->setParameter('products', self::ids($search->products), ArrayParameterType::STRING);
         }
         if ([] !== $search->locations) {
             $query->andWhere('m.location IN (:locations)')->setParameter('locations', self::ids($search->locations), ArrayParameterType::STRING);

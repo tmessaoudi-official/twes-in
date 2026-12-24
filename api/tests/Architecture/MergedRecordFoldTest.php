@@ -46,7 +46,7 @@ final class MergedRecordFoldTest extends TestCase
         }
         sort($byHand);
 
-        self::assertSame(array_keys(self::NOT_THE_FOLD), $byHand, 'these queries fold a merged record by hand: read it through KeptRecords::idDql or KeptRecords::amongDql');
+        self::assertSame(array_keys(self::NOT_THE_FOLD), $byHand, 'these queries fold a merged record by hand: read it through KeptRecords::idDql, KeptRecords::amongDql or KeptRecords::askedDql');
     }
 
     /** @return iterable<string, array{bool, string}> */

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\DeliveryNotes\Infrastructure\Doctrine;
 
+use App\Module\Customers\Domain\Model\Customer;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
@@ -132,7 +133,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         }
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
-            $query->andWhere(KeptRecords::amongDql('c', ':customerIds', list: true))
+            $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
                 ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'n.issueDate', 'issued', $search->issueDate);

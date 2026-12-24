@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Infrastructure\Doctrine;
 
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Invoices\Domain\Model\PaymentInstrument;
 use App\Module\Invoices\Domain\Repository\PaymentInstrumentRepository;
 use App\Module\Invoices\Domain\ValueObject\InstrumentPortfolioSearch;
@@ -87,7 +88,7 @@ final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstr
         }
         if ([] !== $search->customers) {
             // A customer's instruments are also those made out to a customer merged into it.
-            $query->andWhere(KeptRecords::amongDql('c', ':customerIds', list: true))
+            $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
                 ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'i.dueOn', 'due', $search->dueOn);

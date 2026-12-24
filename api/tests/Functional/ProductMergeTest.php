@@ -1078,9 +1078,11 @@ final class ProductMergeTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame([['VIS-6', '4.000', self::dayOf($this->company, '-100 days')]], $this->reportRows(['reference', 'on_hand', 'last_sold']));
 
-        $this->getJson($this->path("stock-movements?productId[]=$kept"));
-        self::assertResponseIsSuccessful();
-        self::assertSame(4, $this->jsonPage()['totalItems'], 'the receipt, the sale and the merge’s two halves');
+        foreach ([$kept, $merged] as $asked) {
+            $this->getJson($this->path("stock-movements?productId[]=$asked"));
+            self::assertResponseIsSuccessful();
+            self::assertSame(4, $this->jsonPage()['totalItems'], 'the receipt, the sale and the merge’s two halves');
+        }
     }
 
     public function testWhatIsRunningOutReadsTheProductKeptAtThePaceOfWhatWasMergedIntoIt(): void

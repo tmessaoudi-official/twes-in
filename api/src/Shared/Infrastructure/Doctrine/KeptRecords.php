@@ -83,21 +83,47 @@ final class KeptRecords
 
     /**
      * `among` in Doctrine's query language: the entity `$alias` is the record kept, or one merged into it. `$kept` is a
-     * bound parameter; with `$list` one bound to a list of the records kept.
+     * bound parameter.
      */
-    public static function amongDql(string $alias, string $kept, bool $list = false): string
+    public static function amongDql(string $alias, string $kept): string
     {
-        if (1 !== preg_match(self::PARAMETER, $kept)) {
-            throw new \InvalidArgumentException(\sprintf('"%s" is not a bound parameter.', $kept));
-        }
+        return \sprintf('(%1$s.id = %2$s OR IDENTITY(%1$s.mergedInto) = %2$s)', self::identifier($alias), self::parameter($kept));
+    }
 
-        return \sprintf($list ? '(%1$s.id IN (%2$s) OR IDENTITY(%1$s.mergedInto) IN (%2$s))' : '(%1$s.id = %2$s OR IDENTITY(%1$s.mergedInto) = %2$s)', self::identifier($alias), $kept);
+    /**
+     * What a list narrowed by some records takes in: the entity `$alias` stands for the same record as one of those
+     * asked, `$asked` a parameter bound to the list of their ids. A document sent before a merge keeps naming the record
+     * merged away, so a screen asks with that id too, and is answered as for the one kept. Each record asked is read by
+     * its key and what stands with it through the key and the `merged_into_id` index, as `among` does.
+     *
+     * @param class-string $entity the entity `$alias` is
+     */
+    public static function askedDql(string $alias, string $entity, string $asked): string
+    {
+        $alias = self::identifier($alias);
+
+        return \sprintf(
+            '%1$s.id IN (SELECT stands_%1$s.id FROM %2$s stands_%1$s JOIN %2$s asked_%1$s WITH (stands_%1$s.id = %3$s OR IDENTITY(stands_%1$s.mergedInto) = %3$s) WHERE asked_%1$s.id IN (%4$s))',
+            $alias,
+            $entity,
+            self::idDql('asked_'.$alias),
+            self::parameter($asked),
+        );
     }
 
     /** A condition: the row `$alias` was merged into another. */
     public static function mergedAway(string $alias): string
     {
         return self::identifier($alias).'.merged_into_id IS NOT NULL';
+    }
+
+    private static function parameter(string $parameter): string
+    {
+        if (1 !== preg_match(self::PARAMETER, $parameter)) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not a bound parameter.', $parameter));
+        }
+
+        return $parameter;
     }
 
     private static function kept(string $kept, bool $list): string

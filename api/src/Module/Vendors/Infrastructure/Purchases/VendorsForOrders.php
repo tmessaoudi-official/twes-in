@@ -63,9 +63,15 @@ final readonly class VendorsForOrders implements OrderVendors
 
     public function withMergedAway(Company $company, array $ids): array
     {
-        $merged = [] === $ids ? [] : $this->vendors->mergedInto($ids, $company->getId());
+        if ([] === $ids) {
+            return [];
+        }
+        // An order sent before a merge names the vendor merged away, and a list may be asked with that id: it stands for
+        // the vendor kept.
+        $kept = array_values(array_map(static fn (OrderVendor $vendor): Uuid => $vendor->id, $this->standingFor($company, $ids)));
+        $merged = [] === $kept ? [] : $this->vendors->mergedInto($kept, $company->getId());
 
-        return [...$ids, ...array_map(static fn (Vendor $vendor): Uuid => $vendor->getId(), $merged)];
+        return [...$ids, ...$kept, ...array_map(static fn (Vendor $vendor): Uuid => $vendor->getId(), $merged)];
     }
 
     private static function vendor(Vendor $vendor): OrderVendor

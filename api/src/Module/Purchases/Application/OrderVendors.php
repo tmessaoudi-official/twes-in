@@ -55,7 +55,8 @@ interface OrderVendors
     public function standingFor(Company $company, array $ids): array;
 
     /**
-     * These vendors and every vendor merged into them: what a list narrowed by a vendor takes in.
+     * These vendors, the vendor kept for each and every vendor merged into it: what a list narrowed by a vendor takes in,
+     * asked with the vendor kept or with one merged away. An id of no vendor stays, and finds nothing.
      *
      * @param list<Uuid> $ids
      *

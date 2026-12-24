@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Infrastructure\Doctrine;
 
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
@@ -188,7 +189,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         }
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
-            $query->andWhere(KeptRecords::amongDql('c', ':customerIds', list: true))
+            $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
                 ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         if ([] !== $search->ids) {
