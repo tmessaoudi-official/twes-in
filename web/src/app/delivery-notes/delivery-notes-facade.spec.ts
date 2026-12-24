@@ -294,6 +294,19 @@ describe('DeliveryNotesFacade', () => {
     expect(facade.error()).toBe('network');
   });
 
+  // Unmarked, the button stayed live while they were read: pressed again, it asked twice or drafted a second invoice.
+  it('holds the screen while the drafts a note could join are read, so a second press invoices nothing twice', async () => {
+    let answer: (drafts: unknown) => void = () => undefined;
+    api.draftsOf.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+    const read = facade.draftsOf('c1', 'k1', 'e1');
+    expect(facade.busy()).toBe(true);
+    answer([]);
+    await read;
+
+    expect(facade.busy()).toBe(false);
+  });
+
   it('answers the credit position of a note, and null when it could not be read, without raising the screen’s error', async () => {
     const credit = {
       limit: '10.000',

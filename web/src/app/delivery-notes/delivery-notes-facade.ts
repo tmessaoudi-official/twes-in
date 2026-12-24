@@ -356,7 +356,8 @@ export class DeliveryNotesFacade {
 
   /**
    * The drafts a note could be added to, none when there are none or they could not be read (the reason is in `error`:
-   * what could not be asked is not the same as there being nothing to add to).
+   * what could not be asked is not the same as there being nothing to add to). The screen is busy meanwhile, or a second
+   * press would ask where it goes twice, or invoice it twice.
    */
   async draftsOf(
     companyId: string,
@@ -364,7 +365,9 @@ export class DeliveryNotesFacade {
     establishmentId: string | null,
   ): Promise<InvoiceDraftOption[] | null> {
     try {
-      return await this.api.draftsOf(companyId, customerId, establishmentId);
+      return await this.state.marked(() =>
+        this.api.draftsOf(companyId, customerId, establishmentId),
+      );
     } catch (error) {
       this.state.fail(error);
       return null;

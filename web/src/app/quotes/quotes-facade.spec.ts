@@ -124,6 +124,19 @@ describe('QuotesFacade', () => {
     expect(facade.error()).toBe('network');
   });
 
+  // Unmarked, the button stayed live while they were read: pressed again, it asked twice or drafted a second invoice.
+  it('holds the screen while the drafts a quote could join are read, so a second press invoices nothing twice', async () => {
+    let answer: (drafts: unknown) => void = () => undefined;
+    api.draftsOf.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+    const read = facade.draftsOf('c1', 'k1', 'e1');
+    expect(facade.busy()).toBe(true);
+    answer([]);
+    await read;
+
+    expect(facade.busy()).toBe(false);
+  });
+
   it('puts a file back, reading the quote again only while it is still the one open', async () => {
     await facade.loadQuote('c1', 'q1');
     api.attachments.mockClear();
