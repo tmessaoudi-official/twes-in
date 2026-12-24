@@ -38,7 +38,7 @@ final class DeepHealthTest extends TestCase
         yield 'archiving that fails' => [new HealthReadings(0, null, 0.5, Archiving::Failing), ['archiving']];
         yield 'archiving switched off where backups run' => [new HealthReadings(0, null, 0.5, Archiving::Off), ['archiving']];
         yield 'nothing ever archived where backups run' => [new HealthReadings(0, null, 0.5, Archiving::NeverArchived), ['archiving']];
-        yield 'a start step that failed: the server started without it' => [new HealthReadings(0, null, 0.5, Archiving::Working, ['app:invoices:seal-chain']), ['startSteps']];
+        yield 'a start step that failed beside another check' => [new HealthReadings(1, null, 0.5, Archiving::Working, ['app:invoices:seal-chain']), ['failedMessages', 'startSteps']];
         yield 'everything at once, each named' => [new HealthReadings(2, 9000, 0.01, Archiving::Failing), ['failedMessages', 'oldestWaiting', 'diskFree', 'archiving']];
     }
 
@@ -50,6 +50,18 @@ final class DeepHealthTest extends TestCase
 
         self::assertFalse($verdict['ok']);
         self::assertSame($failing, $verdict['failing']);
+    }
+
+    /**
+     * The server started without that step and runs it again at its next start: it is named, and nothing the release does
+     * is out of order, which is what the script updating a shop, whichever release it came with, reads the answer for.
+     */
+    public function testAStartStepThatFailedAloneWarnsWithoutFailing(): void
+    {
+        $verdict = self::judge(new HealthReadings(0, null, 0.5, Archiving::Working, ['app:invoices:seal-chain']));
+
+        self::assertTrue($verdict['ok']);
+        self::assertSame(['startSteps'], $verdict['failing']);
     }
 
     public function testTheFailedStartStepsAreNamedInTheReadings(): void

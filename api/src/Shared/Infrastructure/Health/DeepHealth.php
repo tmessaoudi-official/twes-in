@@ -23,7 +23,12 @@ final readonly class DeepHealth
     ) {
     }
 
-    /** @return array{ok: bool, failing: list<string>, readings: array{failedMessages: int, oldestWaitingSeconds: ?int, diskFree: float, archiving: string, failedStartSteps: list<string>}} */
+    /**
+     * A start step that failed is named without failing the installation: the server runs without it and tries it again at
+     * its next start. The script updating a shop, which may be an older release's, takes back a release that fails here.
+     *
+     * @return array{ok: bool, failing: list<string>, readings: array{failedMessages: int, oldestWaitingSeconds: ?int, diskFree: float, archiving: string, failedStartSteps: list<string>}}
+     */
     public function judge(HealthReadings $readings): array
     {
         $failing = [];
@@ -39,13 +44,13 @@ final readonly class DeepHealth
         if (!\in_array($readings->archiving, [Archiving::NotExpected, Archiving::Working], true)) {
             $failing[] = 'archiving';
         }
-
+        $ok = [] === $failing;
         if ([] !== $readings->failedStartSteps) {
             $failing[] = 'startSteps';
         }
 
         return [
-            'ok' => [] === $failing,
+            'ok' => $ok,
             'failing' => $failing,
             'readings' => [
                 'failedMessages' => $readings->failedMessages,

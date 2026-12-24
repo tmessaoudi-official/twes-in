@@ -187,7 +187,13 @@ signs_in() {
   api https://localhost/api/auth/me > "$WORK/me.json"
   jq -e --arg who "$OPERATOR" '.user.email == $who' "$WORK/me.json" >/dev/null || fail "$1: the session did not read /api/auth/me: $(head -c 400 "$WORK/me.json")"
 }
-deep() { ask --max-time 15 -o /dev/null -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep; }
+# 200 alone is a health with nothing to say: a start step that failed answers 200 too, named in the body.
+deep() {
+  local code
+  code=$(ask --max-time 15 -o "$WORK/deep.json" -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+  [[ "$code" != 200 || "$(jq -r .status "$WORK/deep.json")" == ok ]] || code="200, $(jq -c '.readings.failedStartSteps' "$WORK/deep.json") failed"
+  echo "$code"
+}
 printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" > "$WORK/health.header"
 # A change on the step-up list is held back until the person proves who they are again (403 step_up_required), as
 # the screens ask: the password is given, with the authenticator's code beside it once it is enrolled (a second factor

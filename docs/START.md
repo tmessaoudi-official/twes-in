@@ -946,7 +946,7 @@ if possible: `infra/monitor/compose.yaml`, three services behind a Caddy edge of
 - **Gatus** reads the instance every minute, shows the public status page and alerts by mail and Telegram after three
   failed reads in a row (a backup's heartbeat, at the first), then again once the line is back. Its lines (`infra/monitor/gatus.yaml`): the site answering
   over a certificate with two weeks left at least; `/api/health/deep` read with `MONITOR_TOKEN` (the queue, the files
-  volume's free space, the database's archiving and the start steps the api could not run, 503 when one fails); the error tracker itself; and the backups'
+  volume's free space, the database's archiving and the start steps the api could not run, 503 when one fails, a start step that failed alone answered 200 with `"status":"warning"`, which is told too but takes no update back, whichever release's `twes` runs it); the error tracker itself; and the backups'
   heartbeats, which each step of `twes-backup` posts when it ends: `Base` (nightly, 26 hours), `Copie` (nightly, 26
   hours) and `Relecture` (weekly, 8 days). A heartbeat that says its step failed, or that has not come within its interval,
   alerts at once, and the next good one says it is over: three in a row would be three nights, or three weeks. `Base` also

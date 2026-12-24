@@ -170,7 +170,13 @@ signs_in() {
   me=$(ask -b "$WORK/jar" -H 'Origin: https://localhost' -H "csrf-token: $csrf" https://localhost/api/auth/me)
   [[ "$me" == *"\"$OPERATOR\""* ]] || fail "$1: the session did not read /api/auth/me: $me"
 }
-deep() { ask -o /dev/null -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep; }
+# 200 alone is a health with nothing to say: a start step that failed answers 200 too, named in the body.
+deep() {
+  local code
+  code=$(ask -o "$WORK/deep.json" -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+  [[ "$code" != 200 || "$(jq -r .status "$WORK/deep.json")" == ok ]] || code="200, $(jq -c '.readings.failedStartSteps' "$WORK/deep.json") failed"
+  echo "$code"
+}
 printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" > "$WORK/health.header"
 signs_in "installed"
 step "the operator signs in at https://localhost"

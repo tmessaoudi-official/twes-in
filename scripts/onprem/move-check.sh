@@ -161,6 +161,13 @@ step "the shop: $A installed by twes update, healthy through its edge"
 
 curl -fsS --max-time 10 -o "$WORK/root.crt" http://localhost/root.crt || fail "plain HTTP did not serve the root certificate"
 ask() { curl -sS --cacert "$WORK/root.crt" "$@"; }
+# 200 alone is a health with nothing to say: a start step that failed answers 200 too, named in the body.
+deep() {
+  local code
+  code=$(ask --max-time 15 -o "$WORK/deep.json" -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+  [[ "$code" != 200 || "$(jq -r .status "$WORK/deep.json")" == ok ]] || code="200, $(jq -c '.readings.failedStartSteps' "$WORK/deep.json") failed"
+  echo "$code"
+}
 csrf=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 api() { ask --max-time 30 -b "$WORK/jar" -c "$WORK/jar" -H 'Origin: https://localhost' -H "csrf-token: $csrf" "$@"; }
 password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -364,7 +371,7 @@ grep -qF -- "$label" "$WORK/info.txt" || fail "the new backup $label is not in t
 step "pgBackRest's check passes, both timelines archived, a new backup $label made"
 
 printf 'Authorization: Bearer %s\n' "$(value "$to_values" MONITOR_TOKEN)" > "$WORK/health.header"
-deep=$(ask --max-time 15 -o /dev/null -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+deep=$(deep)
 [[ "$deep" == 200 ]] || fail "the moved installation answers its deep health $deep"
 # The same root certificate the shop served: the authority the phones trust came along, so ask() still trusts it.
 signs_in "moved"
@@ -406,7 +413,7 @@ last=$(tail -n 1 "$(dirname "$to_values")/resets.log")
 [[ "$last" == *' done {"scope":"installation","mode":"volumes"'* ]] || fail "the reset was not written down as done: $last"
 compgen -G "$(dirname "$to_values")/kept-aside/twes-export-*.tar" > /dev/null || fail "no export was kept aside before the reset"
 dc to exec -T backup sh -c 'ls -d /backup/before-reset-*/pgbackrest' < /dev/null > /dev/null || fail "the backups were not moved aside in their folder"
-deep=$(ask --max-time 15 -o /dev/null -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+deep=$(deep)
 [[ "$deep" == 200 ]] || fail "the reset installation answers its deep health $deep through the authority it kept"
 step "twes reset --with-issued-documents: a new installation, its operator alone, the old one kept aside"
 

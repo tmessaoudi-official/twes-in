@@ -79,7 +79,8 @@ final class DeepHealthTest extends WebTestCase
             unlink($mark);
         }
 
-        self::assertResponseStatusCodeSame(503);
+        self::assertResponseIsSuccessful();
+        self::assertSame('warning', $body['status'], 'the api answers and the release stays; who watches it is told which step');
         self::assertSame(['startSteps'], $body['failing']);
         self::assertSame(['app:invoices:seal-chain'], $body['readings']['failedStartSteps']);
     }

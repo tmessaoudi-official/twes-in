@@ -159,7 +159,7 @@ step "instance up behind its edge, archiving, joined to the monitor"
 ask() { dc exec -T backup curl -sS --max-time 15 "$@"; }
 deep=$(ask -w '\n%{http_code}' --cacert /check/instance-root.crt -H "Authorization: Bearer $token" "https://$HOST/api/health/deep")
 # A red answer names the part that is not well, which the failure repeats.
-[[ "${deep##*$'\n'}" == 200 ]] || fail "the instance's deep health answered ${deep##*$'\n'} through its edge: ${deep%$'\n'*}"
+[[ "${deep##*$'\n'}" == 200 && "$(jq -r .status <<<"${deep%$'\n'*}")" == ok ]] || fail "the instance's deep health answered ${deep##*$'\n'} through its edge: ${deep%$'\n'*}"
 
 dc exec -T backup twes-backup full >/dev/null || fail "the base backup failed"
 step "a base backup taken"

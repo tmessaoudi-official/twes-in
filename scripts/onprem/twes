@@ -314,14 +314,18 @@ deep_health() {
       code=$(printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" \
         | curl -sS --max-time 15 --cacert "$state/root.crt" -H @- -o "$state/health.json" \
           -w '%{http_code}' https://localhost/api/health/deep) || code=000
-      [[ "$code" == 200 ]] && return 0
+      # 200 with a start step that failed named in it (« warning »): the application answers, and nothing is waited for.
+      if [[ "$code" == 200 ]]; then
+        ! grep -q '"startSteps"' "$state/health.json" || break
+        return 0
+      fi
     fi
     tries=$((tries - 1))
     ((tries > 0)) || break
     sleep "${TWES_HEALTH_PAUSE:-10}"
   done
   if [[ -z "$trusted" ]]; then echo edge
-  elif [[ "$code" == 503 ]]; then
+  elif [[ "$code" == 503 || "$code" == 200 ]]; then
     # A start step that failed is named, not only « startSteps »: which one decides what the developer looks at.
     local failing steps
     failing=$(sed -n 's/.*"failing":\[\([^]]*\)\].*/\1/p' "$state/health.json" | tr -d '"')

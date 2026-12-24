@@ -53,6 +53,7 @@ endpoints:
       hide-conditions: true
       hide-errors: true
   # The queue, the disk and the archiving of the database, judged by the API itself (/api/health/deep): 503 when one fails.
+  # A start step that failed alone answers 200 with « warning » in its body, which is told all the same.
   - name: Traitements
     group: Application
     url: "https://${TWES_HOST}/api/health/deep"
@@ -61,6 +62,7 @@ endpoints:
     interval: 1m
     conditions:
       - "[STATUS] == 200"
+      - "[BODY].status == ok"
     alerts: *alerts
     ui: *hidden
   - name: Suivi des erreurs

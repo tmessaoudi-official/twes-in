@@ -174,7 +174,7 @@ case "$url" in
     reads=$(($(cat "$TMPDIR/health.reads" 2>/dev/null || echo 0) + 1)); echo "$reads" > "$TMPDIR/health.reads"
     failing=${FAILING:-} failed=${FAILED:-1}
     if [[ "$tag" == "${NEW_TAG:-none}" ]]; then failing=${FAILING_NEW:-$failing} failed=${FAILED_NEW:-$failed}; fi
-    if ((reads > ${HEALTH_OK:-0})) && { [[ -n "${ALL_BAD:-}" || "$tag" == "${BAD:-none}" ]] || ((reads <= ${HEALTH_FAILS:-0})); }; then if [[ -n "$failing" ]]; then echo "{\"status\":\"failing\",\"failing\":[$failing],\"readings\":{\"failedMessages\":$failed,\"oldestWaitingSeconds\":0,\"failedStartSteps\":[]}}" > "$out"; elif [[ "${STEP_FAILS:-}" == mixed ]]; then echo '{"status":"failing","failing":["queue","startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain"],"oldestWaitingSeconds":0}}' > "$out"; elif [[ -n "${STEP_FAILS:-}" ]]; then echo '{"status":"failing","failing":["startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain","app:platform:converge"],"oldestWaitingSeconds":0}}' > "$out"; else echo '{"status":"failing","failing":["queue"]}' > "$out"; fi; printf 503
+    if ((reads > ${HEALTH_OK:-0})) && { [[ -n "${ALL_BAD:-}" || "$tag" == "${BAD:-none}" ]] || ((reads <= ${HEALTH_FAILS:-0})); }; then if [[ -n "$failing" ]]; then echo "{\"status\":\"failing\",\"failing\":[$failing],\"readings\":{\"failedMessages\":$failed,\"oldestWaitingSeconds\":0,\"failedStartSteps\":[]}}" > "$out"; elif [[ "${STEP_FAILS:-}" == mixed ]]; then echo '{"status":"failing","failing":["queue","startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain"],"oldestWaitingSeconds":0}}' > "$out"; elif [[ -n "${STEP_FAILS:-}" ]]; then echo '{"status":"warning","failing":["startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain","app:platform:converge"],"oldestWaitingSeconds":0}}' > "$out"; [[ "$STEP_FAILS" == 503 ]] || { printf 200; exit 0; }; else echo '{"status":"failing","failing":["queue"]}' > "$out"; fi; printf 503
     else echo '{"status":"ok","failing":[]}' > "$out"; printf 200; fi ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
@@ -615,6 +615,7 @@ check "  the developer told which steps failed" 0 0 "$(mailed)" "startSteps (app
 check "  and the operators" 0 0 "$(told)" "installation.unhealthy check=startSteps (app:invoices:seal-chain, app:platform:converge)"
 ! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  not written down as a failed release" $? 0 "" ""
 out=$(STEP_FAILS=1 ALL_BAD=1 twes "$d" tick); [[ "$(told)" != *installation.unhealthy* ]]; check "  the next tick tells it no second time" $? 0 "$(told)" ""
+out=$(STEP_FAILS=1 ALL_BAD=1 twes "$d" status); check "  status names it" 0 0 "$out" "failing (startSteps (app:invoices:seal-chain, app:platform:converge))"
 # That episode is the start steps alone: a failure of anything else later is a new one, which the watch must not miss.
 out=$(AT=$((NOON + 900)) ALL_BAD=1 twes "$d" tick); check "  the queue failing later: started again once" $? 0 "$(deployed)" "--again"
 check "    and told" 0 0 "$(told)" "installation.unhealthy check=queue"
@@ -624,6 +625,10 @@ out=$(AT=$((NOON + 900)) STEP_FAILS=1 ALL_BAD=1 twes "$d" tick); [[ "$(told)" !=
 check "  the check mended, the steps still failing: nothing started, nobody told again" $? 0 "$(told)$(deployed)" ""
 out=$(AT=$((NOON + 1800)) ALL_BAD=1 twes "$d" tick); check "  then the queue failing anew: started again once" $? 0 "$(deployed)" "--again"
 check "    and told" 0 0 "$(told)" "installation.unhealthy check=queue"
+
+# The api of the release before answered 503 for it.
+d=$(installed)
+out=$(STEP_FAILS=503 BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "a start step alone, answered 503: kept too" $? 0 "$(mailed)" "startSteps (app:invoices:seal-chain, app:platform:converge)"
 
 d=$(installed)
 out=$(STEP_FAILS=mixed BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "a start step failing beside another check: rolled back" $? 1 "$out" "starting $OLD again"
