@@ -174,3 +174,75 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-22 09:39] ASSUMED (review) [a unit switched off since]: The product's form offers its own unit, marked « unité désactivée », and the API says its name — because the API keeps such a unit on purpose, and the form refused every save of the product. Alternatives: Offer every switched-off unit to every product.
 - [2026-12-22 09:39] ASSUMED (review) [the invoice of a note whose product was merged away]: A line may name the product kept or the one the note delivered — because the draft names the kept one by the merge itself. Alternatives: Rewrite the notes, which are issued documents.
 - [2026-12-22 09:39] ASSUMED (review) [a decided company that leaves the filtered list]: The operator's page keeps showing the answer of the decision — because no endpoint reads one company alone. Alternatives: Clear the filter after a decision.
+
+## Second pass: web-1-documents
+
+- [2026-12-23 20:15] ASSUMED (review): The delivered toast is said as « corrigeable », the kind already used when a note is validated and delivered in one step (rule: every outcome is shown at once, one canon per family).
+- [2026-12-23 20:15] ASSUMED (review): A saved line discount is replaced on a customer change only when it equals the former customer's default; any other saved rate is treated as given by hand (rule: never silent).
+- [2026-12-23 20:15] ASSUMED (review): Retired units and taxes come in separate lists beside the offered ones, and a draft offers one only on the line or document that holds it (rule: the API already keeps them on a draft; one canon for the three documents).
+- [2026-12-23 20:15] ASSUMED (review): A quote accepted and invoiced through its delivery notes gets its own sentence, separate from one already invoiced (rule: guide, never leave a false next step).
+- [2026-12-23 20:15] ASSUMED (review): The live-reload gate now counts `peek` as a read, so the class is caught mechanically (rule: a fix is a class, with a gate where it can be found mechanically).
+
+## Second pass: api-1-money
+
+- [2026-12-23 20:15] ASSUMED (review): An invoice credited whole gives its note quantities back except those returned to stock, and a partial credit frees nothing. Rule: the wanted behaviour recorded in certification-2026-12.plan.md:74, and quotes already behave so.
+- [2026-12-23 20:15] ASSUMED (review): A note part of which came back into stock cannot be cancelled, with its own message. Rule: goods return to stock once, and a refusal says its way out.
+- [2026-12-23 20:15] ASSUMED (review): Notes already stuck are repaired by a data migration rather than left. Rule: a fix covers every member of its class.
+- [2026-12-23 20:15] ASSUMED (review): Invoicing a quote with a deposit credited in part is refused with its way out. Rule: never a silent result; the sibling refusal deposit_still_draft does the same.
+- [2026-12-23 20:15] ASSUMED (review): Characters XML cannot hold are dropped when the file is written, not refused when typed. Rule: an issued document keeps its text and cannot be edited.
+
+## Second pass: web-2-products-buyinga
+
+- [2026-12-23 20:15] ASSUMED (review): A customer keeps a default tax switched off since, as a product does. Rule: SPEC § 7, 2026-10-27 17:51 (an old stored value is refused only when changed); the tax regime still refuses an excluded tax.
+- [2026-12-23 20:15] ASSUMED (review): A held switched-off tax is shown marked and can be taken off, never offered to a record that does not hold it. Rule: the same treatment as the documents' retired taxes and the product's switched-off unit.
+- [2026-12-23 20:15] ASSUMED (review): A price filled in by a pick gives way to the next pick and a typed one is kept. Rule: the order line's description already behaves this way.
+- [2026-12-23 20:15] ASSUMED (review): purchase_order is dropped from the vendor purchases' kinds rather than adding received orders to the list. Rule: no new feature, and the API makes no line from an order.
+
+## Second pass: api-2-rights
+
+- [2026-12-23 20:15] ASSUMED (review): Listing and restoring a deleted credit note draft also ask invoice.credit (rule: CreditNoteRight, whatever changes one).
+- [2026-12-23 20:15] ASSUMED (review): delivery_note.read is asked by the five invoicing routes (rule: their siblings ask theirs; no built-in role loses anything).
+- [2026-12-23 20:15] ASSUMED (review): An operator's invitation to a pending signup that already has an owner is refused, and one already sent answers as a link no longer usable (rule: a company that still has an owner gets new owners from them alone).
+- [2026-12-23 20:15] ASSUMED (review): Support is not opened to a company closed since the page was read (rule: a closed company is read-only).
+- [2026-12-23 20:15] ASSUMED (review): A passkey made on another name still asks for a second factor but never counts as one left (rule: a password alone must not become enough). Where one is required and only such keys remain, the step-up still asks the passkey and the way out is app:mfa:replace --with-passkeys.
+- [2026-12-23 20:15] ASSUMED (review): app:mfa:replace on a passkey-only account without --with-passkeys changes nothing, says so and exits 0 (rule: same as its existing nothing-to-replace answer).
+
+## Second pass: web-2-products-buyingb
+
+- [2026-12-23 20:15] ASSUMED (review): An emptied reorder point is cleared as the cross does, undo offered; rule: undo first, and the screen's own sentence saying empty means no alert
+- [2026-12-23 20:15] ASSUMED (review): Dead name_taken removed for customers and expenses too, and the retry given to the invoice, quote, delivery note and stock count pages; rule: a fix is a class
+- [2026-12-23 20:15] ASSUMED (review): An answer about a TEJ month left meanwhile is not said; rule: a refusal never shows under another value
+- [2026-12-23 20:15] ASSUMED (review): docs/plans/s522-triage.md gains a line saying five failures were misfiled there as refusals, and the read-retry floor goes from 44 to 50, today's count
+
+## Second pass: api-3-records
+
+- [2026-12-23 20:15] ASSUMED (review): A row older than its new column reads today's setting, as import_run.undoable_until does (migrations are additive).
+- [2026-12-23 20:15] ASSUMED (review): A file taken off keeps the company's undo window, not the time files are kept (RecordsUndoWindow's own rule).
+- [2026-12-23 20:15] ASSUMED (review): Records named by id alone are held by one listener reading the declared references rather than by each use case (a fix is a class).
+- [2026-12-23 20:15] ASSUMED (review): A draft that already named a product merged away before it was read can still be saved; only sending refuses it (a document keeps what it names).
+- [2026-12-23 20:15] ASSUMED (review): A foreign key refusal answers busy like a unique one, only when nothing was committed yet; the recurring warning in the log is the tell for a bug.
+- [2026-12-23 20:15] ASSUMED (review): The replay command leaves the failure recorded when nothing moved, as its twin for invoices does.
+- [2026-12-23 20:15] ASSUMED (review): The two-writes-met classes moved to Shared/Infrastructure/Doctrine/Meeting because the folder passed the 25-file cap (SourceLayoutTest).
+- [2026-12-23 20:15] ASSUMED (review): The merge undo writes data_erasure_row by SQL, as UnnamedFiles already reads both tables of copies.
+
+## Second pass: web-3-stock
+
+- [2026-12-23 20:15] ASSUMED (review): #6: equal lines are marked and the sheet refused, not added up. Rule: guide, never choose silently; the API also refuses the same place twice
+- [2026-12-23 20:15] ASSUMED (review): #5: the page asks for a place instead of taking the default one. Rule: never silent
+- [2026-12-23 20:15] ASSUMED (review): #3: scans are still taken while a sheet is being recorded, and undoing a scan takes back that scan alone. Rule: nothing lost, undo first
+- [2026-12-23 20:15] ASSUMED (review): #12: the form follows the picker instead of locking the product. Rule: context filled in and changeable (CLAUDE.md, SPEC § 7 2026-10-09 10:31)
+- [2026-12-23 20:15] ASSUMED (review): #13: the panel asks the cost instead of saying the average is used, without the before/after figures the Stock page shows. Rule: one canon per family
+- [2026-12-23 20:15] ASSUMED (review): Gates: the live-reload.sh exemption for place-movement.ts is removed, as the gate asked, because the panel now listens to stock changes; the read-retry.sh floor goes from 50 to 55, today's count. Rule: a fix is a class
+
+## Second pass: api-4-workers
+
+- [2026-12-23 20:15] ASSUMED (review): Clock: one minute of tolerance, and after a put-back the schedule counts from now
+- [2026-12-23 20:15] ASSUMED (review): Renderer: three unanswered in a row end the pass; a 503 counts as no answer (unverified against Gotenberg's documentation)
+- [2026-12-23 20:15] ASSUMED (review): One shared PassFailures port for every pass, as the finding asks
+- [2026-12-23 20:15] ASSUMED (review): Reminders: stages reached by yesterday are recorded before the hour
+- [2026-12-23 20:15] ASSUMED (review): A replay that moved nothing exits 1 even where no line keeps stock, the message saying which (never silent)
+- [2026-12-23 20:15] ASSUMED (review): The behind-a-job limit is an operator's parameter of two hours (everything parametrized), so an endless job is still reported
+- [2026-12-23 20:15] ASSUMED (review): A failed start step warns instead of failing (ruling F13, 2026-11-01 21:13)
+- [2026-12-23 20:15] ASSUMED (review): Wordings are copied, not moved, the one written last in force (a rollback runs the previous release on the current data)
+- [2026-12-23 20:15] ASSUMED (review): A subscription's day past the last one is refused only when changed (ruling 2026-10-27 17:51, as the expertise file generalises it)
+- [2026-12-23 20:15] ASSUMED (review): Deep health on the schedule's own last pass not built: a new feature

@@ -159,7 +159,7 @@ final class PasskeySignInTest extends ApiTestCase
 
         static::getContainer()->get(ReplaceSecondFactors::class)->handle(Email::fromString(self::EMAIL), false);
 
-        self::assertSame(['factors_replaced', 'passkey_sign_in_off'], \array_slice($this->securityNotices(), -2));
+        self::assertSame(['factors_replaced_passkeys_kept', 'passkey_sign_in_off'], \array_slice($this->securityNotices(), -2));
         self::assertSame(1, $this->audited('auth.passkey_sign_in_off'));
         $this->assertAnotherAuthenticatorLeavesItOff($authenticator);
     }

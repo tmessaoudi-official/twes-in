@@ -26,6 +26,8 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-23 18:04] ASSUMED (review): a release tag dated after today or sorting below one already out is refused — because a shop takes the highest tag. Alternatives: a warning
 - [2026-12-23 18:04] ASSUMED (review): one delete or merge takes as many records as one selection does (bulk.selection), a gallery's order a thousand photos (product.photos), since a merge joins galleries — because what a request holds is bounded everywhere else. Alternatives: a limit of its own
 - [2026-12-23 18:04] ASSUMED (review): the staging installation reports to a monitor project of its own — because its errors would hide the shops'. Alternatives: one project, an environment label
+- [2026-12-23 20:15] ASSUMED (review): the picks of the second pass's builders are listed batch by batch in certification-2026-12.picks.md — because they are too many to read here. Alternatives: all of them here
+- [2026-12-23 20:15] ASSUMED (review): a TEJ certificate adds up to the withholding the payment kept, its largest part taking a millime worked out otherwise since — because what was withheld and kept from the supplier is what is declared. Alternatives: each part worked out again, a millime off what was kept; the accountant confirms
 
 ## Formal Plan
 
@@ -62,7 +64,7 @@ Where each stands:
 - L0: done, 2026-12-23. Both scans are green on `ae2135b56` (advisory-feeds run 51039334376, second attempt; image-scan run 51359615936). The first attempt was red because it read the published images before that push had published its own; a push now reads the base images its own Dockerfiles name.
 - L1: the API and web suites, the licence gates, the race tests, the production images, the restore drill and the deployment, monitoring and staging checks pass; of 352 browser tests here, 350 passed in one run and the two others once corrected (one said an old wording, the other met a full disk). 2026-12-23: the chaos run loses nothing and its sabotage reddens; the release-candidate lane is green in CI; the update rehearsal takes a shop from v2026.10.30.1 to `163539192` with nothing lost, on a made-up shop of the first shop's size (its real files are the developer's to run). The rehearsal itself could not pass before that day: it built the old release again, whose packages are gone, and its count of rows compared two lists in the wrong order. Left: the race and browser tests on the final tree.
 - L2: one round read and fixed; no second clean round.
-- L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds. No P1 found so far is left open: the last thirteen are fixed. The rest of the web's first round was never built: 109 P2, 68 P3 and 26 P4 findings, a few of which other fixes may have settled, wait to be read against the code and built; their list is in the session's private notes.
+- L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds. No P1 found so far is left open: the last thirteen are fixed. The rest of the web's first round was never built: 109 P2, 68 P3 and 26 P4 findings, a few of which other fixes may have settled, wait to be read against the code and built; their list is in the session's private notes. 2026-12-23: the second round of the operations is built and green in CI (`190a5758c`), the chaos run, the restore drill and the race tests with it; of the second and third rounds' findings, the first 89 are built (money, rights, the bin and merges, the workers and the update, documents, products, purchases, stock), the rest are being built, and a fresh round follows.
 - L4: not started, but for the API's third round.
 
 ### Blocked
@@ -73,6 +75,7 @@ Where each stands:
 - Whether « Caissier / Vendeur » may delete a contact they mistyped: they no longer can.
 - Which right decides who is told of the drafts a change of tax regime reaches: the count and the list ask different ones.
 - The upgrade path to PostgreSQL 19, whose major rewrites a shop's stored data.
+- Whether a quote invoiced again, or a credited invoice duplicated, moves the goods a second time when the credit note did not mark them returned: today it does, without a word. Recommended: its lines say « déjà sorties », changeable, and move nothing; smaller: only say that the goods already left.
 - Whether docs/SPEC.md § 7, 2026-10-06 02:42 is amended: an export is now one snapshot read whole, not batches.
 ### Needs research
 ### Fragile
@@ -80,5 +83,4 @@ Where each stands:
 - 2026-12-22, the third round of the API confirmed 47 findings, none P0 nor P1; part of them are fixed, the rest are listed in the session's private notes and read against the code before being built.
 - 2026-12-22, not read a second time: the web, the images, the deployment and backup scripts; never read: the texts and browser-test batches queued, the switched-off choices of the web's lists.
 - 2026-12-22, Doctrine ORM 3.8 and DBAL 4.6 wait until a record's version moves whenever its lines do (docs/UPDATE.md, rule 5).
-- 2026-12-22 00:35, found by a builder, not yet built: goods delivered, invoiced from their note and credited whole cannot be invoiced again from it (`invoicedQuantities` counts the credited invoice), and lines typed by hand move the stock a second time. Wanted: an invoice credited whole gives its delivery-note quantities back, except those its credit notes returned to stock, and the note reads as before it was invoiced.
 - 2026-12-22 00:35: rows of `stable-release.plan.md` marked `deferred` (P2/P3 for the next release, S1.15c among them) are open findings of this platform; the certification counts them until fixed.
