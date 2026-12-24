@@ -212,7 +212,7 @@ versions: tools-image
 in-versions:
 	bash scripts/versions.sh
 
-count-lines:   ## the lines we wrote at a revision (REV=…, HEAD by default), read from git, by area, kind, app and test, and the history's added and removed; writes var/claude/lines_of_code.txt and exits 1 when what stands is not the history's net
+count-lines:   ## the lines we wrote at a revision (REV=…, HEAD by default), read from git, by area, kind, app and test, and the history's added and removed, and its tests: files, tests and assertions as written; writes var/claude/lines_of_code.txt, and tests_by_file.txt beside it, and exits 1 when what stands is not the history's net
 count-lines: tools-image
 	$(TOOLS) make --no-print-directory in-count-lines REV=$(or $(REV),HEAD)
 in-count-lines:

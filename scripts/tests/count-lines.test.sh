@@ -75,6 +75,89 @@ count --out "$TMPDIR/r2.txt"; s=$?
 check "halves that differ fail, naming why they can" $s 1 "$(cat "$TMPDIR/out")" "differ by 1"
 check "  ... the report written all the same" 0 0 "$(cat "$TMPDIR/r2.txt" 2>/dev/null)" "differ by 1"
 
+# The tests: what is written at the revision, each kind with what only looks like a test or an assertion beside it.
+e=$TMPDIR/tests; mkdir -p "$e/api/tests/Unit" "$e/web/src/app" "$e/web/e2e" "$e/web/eslint-rules" "$e/scripts/tests"; d=$e; git -C "$d" init -q -b main
+cat > "$e/api/tests/Unit/MoneyTest.php" <<'PHP'
+<?php
+final class MoneyTest
+{
+    #[DataProvider('amounts')]
+    public function testAdds(): void
+    {
+        self::assertSame(1, 1);
+        // self::assertSame(2, 2);
+        $this->assertRefused('x');
+        $this->expectException(\LogicException::class);
+        self::fail('not reached');
+    }
+    public function test_rounds(): void { static::assertTrue(true); }
+    private function assertRefused(string $code): void {}
+    private function testament(): void {}
+}
+PHP
+printf '<?php\nabstract class Base { protected function assertHeld(): void { self::assertTrue(true); } }\n' > "$e/api/tests/Unit/Base.php"
+cat > "$e/web/src/app/x.spec.ts" <<'TS'
+describe('x', () => {
+  it('one', () => { expect(1).toBe(1); http.expectOne('/a'); });
+  // it('gone', () => { expect(1).toBe(1); });
+  it.each([1, 2])('many %s', (n) => { expect(call).toHaveBeenCalledWith(expect.objectContaining({ n })); });
+  it(
+    'on lines of its own',
+    () => { expect(/a/.test('a')).toBe(true); },
+  );
+});
+TS
+cat > "$e/web/e2e/a.spec.ts" <<'TS'
+async function expectShown(page) { await expect(page).toBeVisible(); }
+test.describe('a', () => {
+  test.beforeEach(() => {});
+  test('opens', async ({ page }) => {
+    test.skip(isPhone, 'a phone');
+    test.setTimeout(1);
+    await expectShown(page);
+    await expect.poll(() => 1).toBe(1);
+  });
+  test.skip('left aside', () => {});
+});
+TS
+printf "new RuleTester().run('r', rule, { valid: ['a'] });\n" > "$e/web/eslint-rules/r.test.js"
+cat > "$e/scripts/tests/one.test.sh" <<'SH'
+#!/usr/bin/env bash
+check() { if [[ "$2" == "$3" ]]; then pass=$((pass+1)); echo "ok $1"; else fail=$((fail+1)); fi; }
+# Its closing brace ends a line rather than starting one: the checks after it are read all the same.
+runs() { local d=$1
+  [[ -d $d ]] || { echo no; return 1; }
+  (cd "$d" && true); }  # a word after it
+# check "a comment" 1 1
+check "one" 1 1
+out=$(run); check "two on a line" $? 0
+SH
+cat > "$e/scripts/tests/two.test.sh" <<'SH'
+#!/usr/bin/env bash
+ok() { PASS=$((PASS+1)); echo "  ok $1"; }
+bad() { FAIL=$((FAIL+1)); echo "  FAIL $1"; }
+has() {
+  if [[ "$2" == *"$3"* ]]; then ok "$1"; else bad "$1"; fi
+}
+[[ 1 == 1 ]] && ok "one check, said twice" || bad "one check, said twice"
+has "through another" abc b
+SH
+commit tests
+printf "it('not committed', () => { expect(1).toBe(1); });\n" >> "$e/web/src/app/x.spec.ts"
+count --out "$TMPDIR/t/r.txt"; s=$?
+out=$(cat "$TMPDIR/out"); by=$(tr -s ' ' < "$TMPDIR/t/tests_by_file.txt" 2>/dev/null)
+check "PHPUnit: files, tests, assertions; no comment, helper, fail() or base class" $s 0 "$out" "API (PHPUnit) 1 2 4"
+check "the web's specs: it.each once, a matcher is no assertion, an edit not committed is not read" $s 0 "$out" "web (specs) 1 3 4"
+check "the browser's: a skip inside a test is no test" $s 0 "$out" "browser (Playwright) 1 2 3"
+check "the shell's: one check a call that can pass, whatever its helper" $s 0 "$out" "shell 2 - 4"
+check "a test file nothing is recognised in is counted as a file" $s 0 "$out" "lint rules 1 0 0"
+check "  ... and named, never passed over" $s 0 "$out" "web/eslint-rules/r.test.js"
+check "the total of them all" $s 0 "$out" "ALL TESTS 6 7 15"
+check "the report says a test is counted as written, not as run" $s 0 "$out" "1 data providers and 1 it.each"
+check "each file on its line, beside the report" $s 0 "$by" "4 2 api/tests/Unit/MoneyTest.php"
+check "  ... a shell test has no count of tests" $s 0 "$by" "2 - scripts/tests/one.test.sh"
+check "  ... the most asserted first" 0 0 "$(grep -oE '[^ ]+\.(php|ts|js|sh)$' <<< "$by" | tr '\n' ' ')" "api/tests/Unit/MoneyTest.php web/src/app/x.spec.ts web/e2e/a.spec.ts scripts/tests/one.test.sh scripts/tests/two.test.sh web/eslint-rules/r.test.js"
+
 count --rev no-such-rev --out "$TMPDIR/r3.txt"; s=$?
 check "a revision that does not exist is refused" $s 2 "$(cat "$TMPDIR/out")" "no-such-rev"
 

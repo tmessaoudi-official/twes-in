@@ -5,7 +5,7 @@
 Reads the blobs of the revision from git, never the working tree, so an edit not committed or a file git ignores is
 not counted. Both halves leave out the same files (third-party, generated, licence texts) and count a line as git
 does, so what stands equals what the history added less what it removed; when they differ the report says by how
-much and the run exits 1.
+much and the run exits 1. The tests of the revision are counted as they are written: files, tests and assertions.
 
 Usage: python3 -I scripts/stats/count-lines.py [--rev REV] [--out FILE] [--repo DIR]   (or `make count-lines`)
 """
@@ -29,6 +29,23 @@ TEST = re.compile(r'(^|/)(tests?|e2e[^/]*)/|\.spec\.ts$|\.test\.sh$')
 TEXTS = re.compile(r'^web/public/i18n/|^api/translations/|^web/src/app/shared/i18n/languages\.json$')
 COMMENT = re.compile(r'^\s*(//|#(?!\[)|/\*|\*|<!--|\{#|--\s)')
 AREAS = ('api', 'web', 'other')
+# A file a test runner starts, by the runner; the first that matches names it.
+RUNNERS = (('API (PHPUnit)', re.compile(r'^api/tests/.*Test\.php$')),
+           ('web (specs)', re.compile(r'^web/src/.*\.spec\.ts$')),
+           ('browser (Playwright)', re.compile(r'^web/e2e[^/]*/.*\.(spec|test)\.ts$')),
+           ('lint rules', re.compile(r'^web/eslint-rules/.*\.test\.js$')),
+           ('shell', re.compile(r'\.test\.sh$')),
+           ('other', re.compile(r'(Test\.php|\.(spec|test)\.(ts|js|mjs|ps1))$')))
+PHP_TEST = re.compile(r'\bpublic\s+(?:static\s+)?function\s+test\w*\s*\(')
+PHP_ASSERTION = re.compile(r'(?:->|::)(?:assert|expect)[A-Z]\w*\(')
+# it.each once; a skip, an only or the like is a test when a title follows, a condition inside one otherwise.
+JS_TEST = re.compile(r'''(?<![\w.$'"])(?:it|test)(?:\(|\.each\b|\.(?:only|skip|fixme|fails|todo|concurrent)\(\s*['"`])''')
+JS_ASSERTION = re.compile(r'(?<!function )(?<![\w$])(?:expect(?:\.(?:soft|poll))?|expect[A-Z]\w*|assert(?:\.\w+)?)\(')
+PROVIDER = re.compile(r'#\[(?:DataProvider|TestWith)\w*')
+EACH = re.compile(r'\b(?:it|test|describe)\.each\b')
+SHELL_FUNCTION = re.compile(r'^(\s*)(?:function\s+)?(\w+)\s*\(\)\s*\{(.*)$')
+SHELL_BRACE = re.compile(r'(?:(?<=[\s;&|(])|^)([{}])(?=$|[\s;)&|])')  # a brace that groups, never ${x} or a{b,c}
+SHELL_PASS = re.compile(r'\bpass\w*(?:=\$\(\(|\+\+|\+=)', re.IGNORECASE)
 OUTSIDE = (('texts', 'screen, mail and document texts (fr/en/ar)'), ('docs', 'Markdown docs'),
            ('config', 'config (YAML, JSON, XML, ini...)'))
 
@@ -66,6 +83,83 @@ def binary(blob: bytes) -> bool:
 def line_count(blob: bytes) -> int:
     """As git counts: every newline, and a last line without one."""
     return blob.count(b'\n') + (1 if blob and not blob.endswith(b'\n') else 0)
+
+
+def runner(path: str) -> str | None:
+    return next((name for name, files in RUNNERS if files.search(path)), None)
+
+
+def shell_checks(lines: list[str]) -> int:
+    """The calls, outside the helpers, of a helper that can record a pass: itself or through another. The « bad » of
+    `… && ok … || bad …` records none, so such a check counts once."""
+    bodies, outside, inside, indent, depth = {}, [], None, '', 0
+    for line in lines:
+        if not inside:
+            opening = SHELL_FUNCTION.match(line)
+            if not opening:
+                outside.append(line)
+                continue
+            indent, inside, line = opening.groups()
+            bodies[inside], depth = '', 1
+        elif line.startswith(indent + '}'):
+            inside = None
+            continue
+        bodies[inside] += line + '\n'
+        depth += sum(1 if brace == '{' else -1 for brace in SHELL_BRACE.findall(line))
+        if depth <= 0:
+            inside = None
+
+    def calls(names: set[str], text: str) -> int:
+        if not names:
+            return 0
+        return len(re.findall(r'(?:^|[;&|({!]|\b(?:then|do|else))[ \t]*(?:' + '|'.join(sorted(names)) + r')(?=[ \t])',
+                              text, re.MULTILINE))
+
+    passing = {name for name, body in bodies.items() if SHELL_PASS.search(body)}
+    while more := {name for name, body in bodies.items() if name not in passing and calls(passing, body)}:
+        passing |= more
+    return calls(passing, '\n'.join(outside))
+
+
+def written(path: str, blob: bytes) -> tuple[int | None, int]:
+    """The tests (None where the runner has no such thing) and the assertions a test file writes, comments aside."""
+    lines = blob.decode('utf-8', 'replace').split('\n')
+    if path.endswith('.sh'):
+        return None, shell_checks([line for line in lines if not line.lstrip().startswith('#')])
+    text = '\n'.join(line for line in lines if not COMMENT.match(line))
+    test, assertion = (PHP_TEST, PHP_ASSERTION) if path.endswith('.php') else (JS_TEST, JS_ASSERTION)
+    return len(test.findall(text)), len(assertion.findall(text))
+
+
+def tests(files: dict[str, bytes], by_file: str) -> tuple[list[str], list[str]]:
+    """The report's section on the tests, and the lines of the file beside it: every test file, most asserted first."""
+    found = {path: written(path, blob) for path, blob in files.items() if runner(path)}
+    out = ['=' * 78, 'TESTS, as they are written', '=' * 78,
+           f'{"runner":<24}{"files":>8}{"tests":>10}{"assertions":>13}']
+
+    def row(name: str, counts: list[tuple[int | None, int]]) -> str:
+        held = [t for t, _ in counts if t is not None]
+        return f'{name:<24}{fmt(len(counts)):>8}{fmt(sum(held)) if held else "-":>10}{fmt(sum(a for _, a in counts)):>13}'
+
+    for name, _ in RUNNERS:
+        counts = [count for path, count in found.items() if runner(path) == name]
+        if counts:
+            out.append(row(name, counts))
+    out += ['-' * 55, row('ALL TESTS', list(found.values()))]
+    texts = [blob.decode('utf-8', 'replace') for path, blob in files.items() if runner(path)]
+    out += [f'  Written, not run: {fmt(sum(len(PROVIDER.findall(t)) for t in texts))} data providers and '
+            f'{fmt(sum(len(EACH.findall(t)) for t in texts))} it.each run one test several times,',
+            '  a loop too, so a runner says more than this. An assertion is a call named assert… or expect…, our own helpers',
+            '  included, in a test file; a shell test has checks and no tests. Read by pattern, so approximate.']
+    unread = sorted(path for path, (t, a) in found.items() if not t and not a)
+    if unread:
+        out.append(f'  Nothing recognised in {len(unread)} of them, which run all the same:')
+        out += [f'    {path}' for path in unread]
+    out += [f'  File by file: {by_file}', '']
+    lines = [f'{"assertions":>10}{"tests":>8}  file']
+    for path, (t, a) in sorted(found.items(), key=lambda item: (-item[1][1], item[0])):
+        lines.append(f'{fmt(a):>10}{"-" if t is None else fmt(t):>8}  {path}')
+    return out, lines
 
 
 def git(repo: str, *args: str, data: bytes | None = None) -> bytes:
@@ -125,7 +219,7 @@ def fmt(n: int) -> str:
     return f'{n:,}'.replace(',', ' ')
 
 
-def report(repo: str, rev: str) -> tuple[list[str], int]:
+def report(repo: str, rev: str, by_file: str) -> tuple[list[str], list[str], int]:
     files = blobs(repo, rev)
     raw, code, nfiles = collections.Counter(), collections.Counter(), collections.Counter()
     other, nother = collections.Counter(), collections.Counter()
@@ -197,6 +291,8 @@ def report(repo: str, rev: str) -> tuple[list[str], int]:
     w(f'  {"other kinds of ours":<44}{fmt(sum(other.values())):>10} lines{fmt(sum(nother.values())):>7} files')
     w('    (' + ', '.join(f'{e} {fmt(v)}' for e, v in other.most_common()) + ')')
     w('')
+    section, tests_by_file = tests(files, by_file)
+    out += section
     added, removed, commits, first = history(repo, rev)
     a, d = sum(added.values()), sum(removed.values())
     here = standing + sum(other.values())
@@ -229,10 +325,10 @@ def report(repo: str, rev: str) -> tuple[list[str], int]:
     w('HOW TO UPDATE')
     w('=' * 78)
     w('From the repository, `make count-lines` counts HEAD again and writes this file (var/claude/lines_of_code.txt,')
-    w('gitignored); `make count-lines REV=<commit or tag>` counts another revision. It runs in the tools container')
+    w('gitignored) and tests_by_file.txt beside it; `make count-lines REV=<commit or tag>` counts another revision. It runs in the tools container')
     w('(no Python on the host) and reads only what git holds at that revision, never the working tree. It exits 1')
     w('when the check line above does not hold. The script is scripts/stats/count-lines.py.')
-    return out, 1 if drift else 0
+    return out, tests_by_file, 1 if drift else 0
 
 
 def main() -> int:
@@ -246,12 +342,14 @@ def main() -> int:
     if resolved.returncode != 0:
         print(f'count-lines: {args.rev} names no commit in {args.repo}', file=sys.stderr)
         return 2
-    lines, status = report(args.repo, resolved.stdout.strip())
+    by_file = os.path.join(os.path.dirname(args.out), 'tests_by_file.txt')
+    lines, tests_by_file, status = report(args.repo, resolved.stdout.strip(), by_file)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-    with open(args.out, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines) + '\n')
+    for path, content in ((args.out, lines), (by_file, tests_by_file)):
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(content) + '\n')
     print('\n'.join(lines))
-    print(f'count-lines: written to {args.out}', file=sys.stderr)
+    print(f'count-lines: written to {args.out} and {by_file}', file=sys.stderr)
     return status
 
 

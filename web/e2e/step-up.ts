@@ -36,7 +36,11 @@ export async function answerStepUp(
   password: string,
   secret: string = OPERATOR_TOTP_SECRET,
 ): Promise<void> {
-  await page.getByTestId('step-up-password').fill(password);
+  // The dialog puts the cursor in its first field, the password, once it has finished opening: a code typed before that
+  // lands behind the password, and the dialog, its code empty, refuses without asking the API.
+  const typed = page.getByTestId('step-up-password');
+  await expect(typed).toBeFocused();
+  await typed.fill(password);
   const code = page.getByTestId('step-up-code');
   for (let attempt = 0; ; attempt++) {
     // settled-read: the dialog is drawn with the proofs the account holds, the code's field among them or not

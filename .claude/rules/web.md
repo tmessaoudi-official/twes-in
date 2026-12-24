@@ -198,8 +198,8 @@ the end of § Lessons here.
   `color-contrast` skips it and everything inside it, so no scan certifies its colours (2026-09-26, row 150).
 - A template reference named like a component member (`#day` beside a `day` signal) shadows it inside the template and breaks the type check; a `matSuffix` inside an `@case`/`@switch` is not projected (NG8011), so give the field its own `@else if` branch. A swatch or icon-only button needs `appLabel` for the a11y e2e's tooltip rule AND text content for the template lint (2026-10-04).
 - A Material dialog with `autoFocus: 'first-tabbable'` moves focus only once its open animation ends: an e2e that fills the
-  first field straight away types into the page behind (the invoice payment flake). Wait for `toBeFocused()` on that field
-  first. A matSuffix inside an `@if` beside its input is not projected either (NG8011): one mat-form-field per kind (2026-10-06).
+  first field straight away types into the page behind (the invoice payment flake), and one that fills the second has the
+  cursor taken back mid-typing (an authenticator code typed behind the password). Wait for `toBeFocused()` on the first field. A matSuffix inside an `@if` beside its input is not projected either (NG8011): one mat-form-field per kind (2026-10-06).
 - When a search shape changes, sweep the API CALL as well as the type (`git grep '\.customers(\|\.products('`): `price-lists-facade` builds the search literal inline without naming its type, and twice only the build found it (2026-10-07).
 - Over the first page's 1 MB budget, measure before trimming: build with the budget lifted and `--stats-json`, then walk
   `main.ts`'s static imports in `dist/web/browser-stats.json` for the inputs. A shell-level service importing a feature's
