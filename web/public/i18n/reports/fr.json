@@ -47,7 +47,7 @@
     "errors": {
       "catalogue": "Les rapports n’ont pas pu être lus. Réessayez.",
       "gone": "Ce rapport n’est pas ouvert à votre rôle, ou son module est désactivé.",
-      "refused": "Ce rapport ne peut pas être lu ainsi : une période va d’un jour à un autre, sur un an au plus.",
+      "refused": "Ce rapport ne peut pas être lu ainsi : une période va d’un jour à un autre.",
       "unavailable": "Le rapport n’a pas pu être lu. Réessayez."
     },
     "documents": {

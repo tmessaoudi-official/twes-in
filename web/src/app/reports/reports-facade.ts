@@ -23,9 +23,9 @@ import { sessionSignal } from '../shared/session/session-data';
 
 /**
  * A report being read. `gone` is a report nobody here may read, of a module switched off, or that does not exist;
- * `refused` a question the API cannot answer, such as a period of more than a year, with the reason it gave, which tells
- * what to change; `unavailable` a report that could not be read, through the connection or by an answer the page has
- * no words for, which it then names by its code rather than as the connection.
+ * `refused` a question the API cannot answer, such as a period longer than the operator allows, with the reason it
+ * gave, which tells what to change; `unavailable` a report that could not be read, through the connection or by an
+ * answer the page has no words for, which it then names by its code rather than as the connection.
  */
 export type ReportState =
   | { readonly status: 'loading' }
