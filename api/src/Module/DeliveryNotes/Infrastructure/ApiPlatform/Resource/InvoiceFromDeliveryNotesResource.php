@@ -59,7 +59,7 @@ final class InvoiceFromDeliveryNotesResource
     public const string WRITE = 'invoice_from_delivery_notes:write';
 
     /**
-     * Validated or delivered notes of one customer and one establishment, none on an invoice that is not cancelled.
+     * Validated or delivered notes of one customer and one establishment, with something left to invoice.
      *
      * @var list<string>
      */

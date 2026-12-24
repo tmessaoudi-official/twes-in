@@ -45,7 +45,7 @@ final class InvoicesFromDeliveryNotesResource
     public const string READ = 'invoices_from_delivery_notes:read';
     public const string WRITE = 'invoices_from_delivery_notes:write';
 
-    /** @var list<string> validated or delivered notes, none on an invoice that is not cancelled, as many as a selection holds (app.list_limits bulk.selection) */
+    /** @var list<string> validated or delivered notes with something left to invoice, as many as a selection holds (app.list_limits bulk.selection) */
     #[ApiProperty(schema: ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'uuid']])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count')]

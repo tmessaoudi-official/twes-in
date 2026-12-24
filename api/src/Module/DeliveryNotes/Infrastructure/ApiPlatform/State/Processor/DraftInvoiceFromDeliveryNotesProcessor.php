@@ -27,8 +27,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Drafts an invoice from delivery notes: a note that is not validated or delivered, or already on an invoice that is not
- * cancelled, answers 409; notes that make no one invoice answer 422 on `deliveryNoteIds`, and quantities that name a line the notes do not have
+ * Drafts an invoice from delivery notes: a note that is not validated or delivered
+ * answers 409; notes that make no one invoice answer 422 on `deliveryNoteIds`, and quantities that name a line the notes do not have
  * or ask for more than is left answer 422 on `quantities`; with nothing left at all it is 409.
  *
  * @implements ProcessorInterface<InvoiceFromDeliveryNotesResource, object>
