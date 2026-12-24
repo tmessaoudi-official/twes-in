@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -80,24 +88,40 @@ export class SupportBanner {
     return until === null ? null : this.format.moment(until, this.auth.me()?.company?.timezone);
   });
 
+  /** The company last read through support's access, until the session says it is left. */
+  private read: { readonly id: string; readonly name: string } | null = null;
+  /** Whether a grant changed, or may have while the connection was away, since the session last answered. */
+  private grantMoved = false;
+
   constructor() {
-    // The operator hears every grant on the platform's channel; the session read again says whether this one is gone.
-    inject(LiveChanges).on(['support_grant'], () => void this.grantChanged(), inject(DestroyRef));
-    // A grant closed while the connection was away is never said again.
-    inject(LiveChanges).onReconnected(() => void this.grantChanged(), inject(DestroyRef));
+    // The operator hears every grant on the platform's channel, and one closed while the connection was away is never
+    // said again. The shell reads the session again on both: whether this grant is gone is in its answer, not asked twice.
+    const live = inject(LiveChanges);
+    const destroyRef = inject(DestroyRef);
+    live.on(['support_grant'], () => (this.grantMoved = true), destroyRef);
+    live.onReconnected(() => (this.grantMoved = true), destroyRef);
+    effect(() => {
+      const company = this.auth.me()?.company ?? null;
+      untracked(() => this.sessionRead(company));
+    });
   }
 
   protected async leave(): Promise<void> {
     if (await this.companies.leave()) await this.router.navigateByUrl('/platform');
   }
 
-  /** Granted again, or heard by a member, it says nothing; closed while the operator reads, it says so once. */
-  private async grantChanged(): Promise<void> {
-    const reading = this.auth.me()?.company ?? null;
-    if (reading?.role !== 'support') return;
-    await this.auth.refresh();
-    if (this.auth.me()?.company?.id === reading.id) return;
-    this.feedback.notice('support_access.closed_by_owner', { company: reading.name });
-    await this.router.navigateByUrl('/platform');
+  /**
+   * The session as just read: still in the company, or never under support, it says nothing; the company gone after a
+   * grant moved, the owner closed it, said once. One left here (« Quitter », another company chosen) or from another
+   * tab is no owner's doing.
+   */
+  private sessionRead(company: { id: string; name: string; role: string } | null): void {
+    const { read, grantMoved } = this;
+    this.read = company?.role === 'support' ? { id: company.id, name: company.name } : null;
+    this.grantMoved = false;
+    if (read === null || !grantMoved || company?.id === read.id) return;
+    if (this.auth.me() === null || this.companies.switching()) return;
+    this.feedback.notice('support_access.closed_by_owner', { company: read.name });
+    void this.router.navigateByUrl('/platform');
   }
 }

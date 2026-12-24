@@ -39,9 +39,15 @@ class StaticLoader implements TranslateLoader {
 describe('SupportBanner', () => {
   const me = signal<unknown>(null);
   const companies = { switching: signal(false), leave: vi.fn(async () => true) };
-  /** What the session says once read again; a grant closed leaves the operator in no company. */
-  let afterRefresh: unknown = null;
-  const refresh = vi.fn(async () => me.set(afterRefresh));
+  /** The session as the operator holds it once the grant is closed: in no company. */
+  const closed = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
+  const refresh = vi.fn();
+
+  /** The shell reads the session again on every change of it and once the connection is back: what it then says. */
+  function sessionRead(state: unknown): void {
+    me.set(state);
+    TestBed.tick();
+  }
 
   function shown(role: string, until: string | null, reason: string | null = null): HTMLElement {
     me.set({
@@ -56,7 +62,7 @@ describe('SupportBanner', () => {
   }
 
   beforeEach(() => {
-    afterRefresh = null;
+    companies.switching.set(false);
     refresh.mockClear();
     TestBed.configureTestingModule({
       imports: [SupportBanner],
@@ -112,9 +118,10 @@ describe('SupportBanner', () => {
     // Workflow hunt SUP-3: the open page turned to « introuvable » with nothing said.
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('support', '2026-10-13T09:00:00+00:00');
-    afterRefresh = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
 
     await announceSaved('support_grant', 'g1', null, 'support_access.ended');
+    expect(noticeToasts()).toEqual([]);
+    sessionRead(closed);
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/platform'));
     expect(noticeToasts()).toEqual([
@@ -125,9 +132,9 @@ describe('SupportBanner', () => {
   it('tells the operator an access closed while the connection was away, once it is back', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('support', '2026-10-13T09:00:00+00:00');
-    afterRefresh = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
 
     TestBed.inject(LiveChanges).reconnected();
+    sessionRead(closed);
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/platform'));
     expect(noticeToasts()).toEqual([
@@ -135,15 +142,48 @@ describe('SupportBanner', () => {
     ]);
   });
 
+  it('reads no session of its own: the shell reads it once for the whole page', async () => {
+    shown('support', '2026-10-13T09:00:00+00:00');
+
+    await announceSaved('support_grant', 'g1', null, 'support_access.ended');
+    TestBed.inject(LiveChanges).reconnected();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('says nothing when the owner opens it again, or a member hears it', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     shown('support', '2026-10-13T09:00:00+00:00');
-    afterRefresh = me();
     await announceSaved('support_grant', 'g2', null, 'support_access.granted');
+    sessionRead({ ...(me() as object) });
 
     shown('owner', '2026-10-13T09:00:00+00:00');
-    afterRefresh = { user: { id: 'u1' }, company: null };
     await announceSaved('support_grant', 'g2', null, 'support_access.ended');
+    sessionRead(closed);
+
+    expect(noticeToasts()).toEqual([]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('blames no owner for a company the operator left by themselves', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    shown('support', '2026-10-13T09:00:00+00:00');
+
+    // Another company's grant, which every operator hears, then « Quitter » or another company chosen here.
+    await announceSaved('support_grant', 'g9', null, 'support_access.ended');
+    companies.switching.set(true);
+    sessionRead(closed);
+
+    // Signed out just as a grant moved: the sign-in page says it, and no company is named.
+    companies.switching.set(false);
+    shown('support', '2026-10-13T09:00:00+00:00');
+    await announceSaved('support_grant', 'g9', null, 'support_access.ended');
+    sessionRead(null);
+
+    // Left from another tab: the session read again on some other change says so.
+    shown('support', '2026-10-13T09:00:00+00:00');
+    TestBed.tick();
+    sessionRead(closed);
 
     expect(noticeToasts()).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();

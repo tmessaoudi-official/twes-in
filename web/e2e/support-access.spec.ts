@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { invitationTokenFor } from './mailpit';
 import {
   CODES_OPERATOR_EMAIL,
@@ -7,7 +7,7 @@ import {
   signIn as signInAsOperator,
   signInWithCode,
 } from './session';
-import { sendProving } from './step-up';
+import { proveIfAsked, sendProving } from './step-up';
 import { toast } from './toast';
 
 // « Accès du support » through the whole stack (docs/SPEC.md § 8 row 67): the owner of a company the operator is NOT a
@@ -113,7 +113,25 @@ test('an owner opens the company to support for a day, support reads it read-onl
   // An operator, on a session of their own, since switching moves a session to another company; the second seeded
   // one, whose code leaves the shared one's five in five minutes to the proofs.
   const operators = await browser.newContext();
+  // Their realtime connection passes through here, so it can be cut, and refused while cut. Routed before the sign-in:
+  // the shell connects as soon as the person is signed in.
+  let phase: 'up' | 'cut' | 'back' = 'up';
+  const connection: { socket?: WebSocketRoute } = {};
+  let counting = false;
+  let sessionReads = 0;
+  await operators.routeWebSocket(/\/connection\/websocket/, (route) => {
+    if (phase === 'cut') {
+      void route.close({ code: 3000, reason: 'cut by the test' });
+      return;
+    }
+    if (phase === 'back') counting = true;
+    connection.socket = route;
+    route.connectToServer();
+  });
   const operatorPage = await operators.newPage();
+  operatorPage.on('request', (asked) => {
+    if (counting && new URL(asked.url()).pathname === '/api/auth/me') sessionReads += 1;
+  });
   await signInWithCode(operatorPage, CODES_OPERATOR_EMAIL);
   await operatorPage.evaluate((key) => localStorage.setItem(key, 'closed'), 'twes.cookie-notice');
   // Already on /platform, where the company is not offered yet: a grant in a company the operator does not work in
@@ -178,6 +196,35 @@ test('an owner opens the company to support for a day, support reads it read-onl
   expect(
     (await api(operatorPage, 'GET', `/api/companies/${companyId}/customers`, null)).status,
   ).toBe(404);
+
+  // Opened once more, then closed while the operator's connection is away: told once it is back, the session read once.
+  await theirPage.getByTestId('support-access-grant').click();
+  await proveIfAsked(theirPage, THEIR_PASSWORD, theirPage.getByTestId('support-banner'));
+  await expect(theirPage.getByTestId('support-banner')).toBeVisible();
+  await operatorPage.getByTestId(`platform-grant-open-${name}`).click();
+  await expect(operatorPage.getByTestId('support-banner')).toContainText(name);
+  await operatorPage.goto('/customers/groups');
+  await expect(operatorPage.getByTestId('support-banner')).toContainText(name);
+  // The connection is up and hears: a change arrives through it before it is cut, so the next one is a reconnection.
+  const heard = `HEARD ${stamp}`;
+  const added = await api(theirPage, 'POST', `/api/companies/${companyId}/customer-groups`, {
+    name: heard,
+    description: null,
+  });
+  expect(added.status).toBe(201);
+  await expect(operatorPage.getByTestId(`customer-group-${heard}`)).toBeVisible({
+    timeout: 10_000,
+  });
+  phase = 'cut';
+  await connection.socket?.close({ code: 3000, reason: 'cut by the test' });
+  await theirPage.getByTestId('support-access-end').click();
+  await expect(theirPage.getByTestId('support-access-closed')).toBeVisible();
+  await expect(operatorPage.getByTestId('support-banner')).toBeVisible();
+  phase = 'back';
+  await expect(operatorPage).toHaveURL(/\/platform$/, { timeout: 15_000 });
+  await expect(toast(operatorPage)).toContainText(name);
+  expect(counting).toBe(true);
+  expect(sessionReads).toBe(1);
 
   await operators.close();
   await theirs.close();
