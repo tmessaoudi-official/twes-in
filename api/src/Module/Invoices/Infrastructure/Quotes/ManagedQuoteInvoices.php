@@ -223,6 +223,36 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         return $standing;
     }
 
+    public function goodsAlreadyOut(Company $company, array $quotes): array
+    {
+        $ids = array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes)));
+        $standing = $this->standing($company, $ids);
+        $ids = array_values(array_filter($ids, static fn (Uuid $id): bool => !isset($standing[$id->toRfc4122()])));
+        $gone = [];
+        foreach ([] === $ids ? [] : $this->invoices->withCorrectionsOfIdsInCompany($ids, $company->getId()) as $invoice) {
+            if ($invoice->getStatus()->isIssued()) {
+                $gone[$invoice->getId()->toRfc4122()] = $this->goodsOut->gone($invoice);
+            }
+        }
+        $out = [];
+        foreach ($quotes as $quote) {
+            $left = $gone[$quote->getInvoiceId()?->toRfc4122() ?? ''] ?? [];
+            foreach ([] === $left ? [] : $quote->getLines() as $line) {
+                $product = $line->getProduct();
+                $key = null === $product ? '' : GoodsStillOut::key($product, $line->getUnit());
+                if (!isset($left[$key]) || $left[$key]->compare(0) <= 0) {
+                    continue;
+                }
+                $quantity = Decimal::of($line->getQuantity());
+                $taken = $left[$key]->compare($quantity) < 0 ? $left[$key] : $quantity;
+                $left[$key] = $left[$key]->sub($taken);
+                $out[$line->getId()->toRfc4122()] = Decimal::format($taken, 3);
+            }
+        }
+
+        return $out;
+    }
+
     /** Whether it still bills its quote: a draft abandoned never did, and one credited whole gave all of it back. */
     private static function isStanding(Invoice $invoice): bool
     {

@@ -29,19 +29,20 @@ final readonly class DeliveryNoteRoom
     }
 
     /**
-     * @param list<Uuid> $ids  delivery note lines
-     * @param bool       $held whether what is read must stay so until the transaction ends, for a write that relies on it
+     * @param list<Uuid> $ids     delivery note lines
+     * @param ?Invoice   $invoice the one asking, whose own lines are not counted as taken; null for one not written yet
+     * @param bool       $held    whether what is read must stay so until the transaction ends, for a write that relies on it
      *
      * @return array{array<string, SourceDeliveryNoteLine>, array<string, string>} the note lines of the company, and
      *                                                                             what each leaves to this invoice
      */
-    public function left(Uuid $companyId, Invoice $invoice, array $ids, bool $held = false): array
+    public function left(Uuid $companyId, ?Invoice $invoice, array $ids, bool $held = false): array
     {
         if ([] === $ids) {
             return [[], []];
         }
         $sources = $held ? $this->sourceLines->lockedOfIds($ids, $companyId) : $this->sourceLines->ofIds($ids, $companyId);
-        $elsewhere = $this->invoices->invoicedQuantities($companyId, $ids, false, $invoice->getId());
+        $elsewhere = $this->invoices->invoicedQuantities($companyId, $ids, false, $invoice?->getId());
         $room = [];
         foreach ($sources as $id => $source) {
             $room[$id] = $source->cancelled ? '0.000' : Decimal::format(Decimal::atLeastZero(Decimal::of($source->quantity)->sub(Decimal::of($elsewhere[$id] ?? '0'))), 3);

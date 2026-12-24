@@ -1157,13 +1157,20 @@ export class QuotePage {
     );
   });
 
-  /** The notes delivering the quote and each line's figures, shown once a note delivers any of it. */
+  /**
+   * The notes delivering the quote and each line's figures, shown once a note delivers any of it, or once goods of it are
+   * out with an invoice credited since: what « Livrer » leaves out is then said.
+   */
   protected readonly deliveryNotes = computed<QuoteDeliveryNote[]>(
     () => this.current()?.deliveryNotes ?? [],
   );
   protected readonly deliveries = computed<QuoteLineDelivery[]>(() =>
-    this.deliveryNotes().length > 0 ? (this.current()?.deliveries ?? []) : [],
+    this.deliveryNotes().length > 0 || this.current()?.deliveries.some(isOut)
+      ? (this.current()?.deliveries ?? [])
+      : [],
   );
+
+  protected readonly isOut = isOut;
 
   /**
    * « Livrer » drafts a note of every line for what is left of it; « Livrer une partie » asks how much of each first.
@@ -1357,6 +1364,11 @@ export class QuotePage {
       (line, product) => this.linesEditor()?.scanned(line, product),
     );
   }
+}
+
+/** Whether some of the line's goods are out already with an invoice of the quote credited since. */
+function isOut(line: QuoteLineDelivery): boolean {
+  return /[1-9]/.test(line.alreadyOut);
 }
 
 /** Whether the quote takes a discount off its whole, read from the API's decimal string: any digit but a zero. */

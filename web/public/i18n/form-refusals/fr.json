@@ -200,6 +200,7 @@
       "invoice_bills_no_goods": "La facture « {{reference}} » ne facture aucun article à livrer : ses lignes sont des services, des déductions ou des articles que ses bons ont déjà remis.",
       "invoice_delivered_whole": "Il ne reste rien à livrer sur la facture « {{reference}} » : ses avoirs et ses bons non annulés en prennent tout.",
       "quote_delivered_whole": "Il ne reste rien à livrer sur le devis « {{reference}} » : ses bons non annulés en prennent tout.",
+      "quote_goods_already_out": "Il ne reste rien à livrer sur le devis « {{reference}} » : ses produits sont partis avec une facture reprise en entier par un avoir, sans revenir en stock. Facturez de nouveau le devis, ou livrez depuis cette facture.",
       "note_goods_returned": "Une partie du bon « {{reference}} » est revenue en stock avec l’avoir de la facture « {{invoice}} » : il ne s’annule plus. Livrez ou facturez le reste.",
       "note_on_invoice": "Le bon « {{reference}} » est sur la facture « {{invoice}} », qui n’est pas abandonnée : il ne s’annule plus. Une facture émise se corrige par un avoir.",
       "invoice_cancelled_already": "Ce brouillon est déjà abandonné.",

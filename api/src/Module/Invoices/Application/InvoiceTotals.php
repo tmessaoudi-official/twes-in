@@ -51,6 +51,12 @@ final readonly class InvoiceTotals
     {
     }
 
+    /** The decimals of the document's currency. */
+    public function scaleOf(Invoice $invoice): int
+    {
+        return $this->scales->of($invoice->getCompany()->getCurrency());
+    }
+
     /**
      * The totals, or what refuses them named: a line's discount amount finer than the currency or above the line on
      * `lines[i].discountAmount`, a document discount finer than the currency or above the lines' net on

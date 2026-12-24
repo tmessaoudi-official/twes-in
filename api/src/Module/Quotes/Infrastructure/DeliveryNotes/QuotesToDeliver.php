@@ -27,8 +27,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Answers the delivery notes' `DeliverableQuotes` port from this module's quotes: each as the customer accepted it, and
- * whether it is invoiced as a whole, discounted on the whole or has a deposit invoice that stands, which the invoices'
- * own port says.
+ * whether it is invoiced as a whole, discounted on the whole or has a deposit invoice that stands, and what of it is out
+ * already, which the invoices' own port says.
  */
 final readonly class QuotesToDeliver implements DeliverableQuotes
 {
@@ -62,15 +62,17 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
         }
         $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes));
         $standing = $this->invoices->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
+        $out = $this->invoices->goodsAlreadyOut($company, $quotes);
 
-        return array_map(static fn (Quote $quote): QuoteToDeliver => self::told($quote, $deposits[$quote->getId()->toRfc4122()] ?? [], $standing), $quotes);
+        return array_map(static fn (Quote $quote): QuoteToDeliver => self::told($quote, $deposits[$quote->getId()->toRfc4122()] ?? [], $standing, $out), $quotes);
     }
 
     /**
      * @param list<QuoteDeposit>             $deposits
      * @param array<string, StandingInvoice> $standing the invoices that stand, by id
+     * @param array<string, string>          $out      what of each line is out already, by line id
      */
-    private static function told(Quote $quote, array $deposits, array $standing): QuoteToDeliver
+    private static function told(Quote $quote, array $deposits, array $standing, array $out): QuoteToDeliver
     {
         $invoiceId = $quote->getInvoiceId();
         $invoice = null === $invoiceId ? null : ($standing[$invoiceId->toRfc4122()] ?? null);
@@ -98,6 +100,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
                 array_map(static fn (QuoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                 $line->getDiscountRate(),
                 $line->getDiscountAmount(),
+                $out[$line->getId()->toRfc4122()] ?? '0.000',
             ), $quote->getLines()),
         );
     }

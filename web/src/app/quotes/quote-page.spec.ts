@@ -1542,6 +1542,7 @@ describe('QuotePage', () => {
           quantity: '4.000',
           onNotes: '0.000',
           delivered: '0.000',
+          alreadyOut: '0.000',
           left: '4.000',
         },
         {
@@ -1550,6 +1551,7 @@ describe('QuotePage', () => {
           quantity: '2.000',
           onNotes: '2.000',
           delivered: '2.000',
+          alreadyOut: '0.000',
           left: '0.000',
         },
       ],
@@ -1559,6 +1561,19 @@ describe('QuotePage', () => {
       granted.add('delivery_note.write');
       granted.add('delivery_note.read');
       modules.add('delivery_notes');
+    });
+
+    it('says what is already out with an invoice credited since, and offers no note for it', async () => {
+      const [line] = toDeliver.deliveries;
+      quote.set({ ...toDeliver, deliveries: [{ ...line, alreadyOut: '4.000', left: '0' }] });
+      await open('q1');
+
+      expect(q('document-action-deliver')).toBeNull();
+      expect(q('quote-delivery-out-0')?.textContent).toContain('deliveries.card.already_out');
+
+      quote.set(toDeliver);
+      await settle();
+      expect(q('quote-deliveries'), 'no note and nothing out: nothing to say').toBeNull();
     });
 
     it('offers it only to whoever may draft a note, then drafts every line and opens the note', async () => {

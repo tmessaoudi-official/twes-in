@@ -374,13 +374,17 @@ class Invoice implements CompanyOwned
      * copy made weeks later. A credit note refuses: it belongs to the invoice it corrects, and a copy of it would
      * correct that invoice a second time.
      *
-     * @param GoodsStillOut|null $out what of the original's goods is still out, billed by nobody: the lines of the copy
-     *                                billing them again say so; null for a copy that is a sale of its own
+     * @param GoodsStillOut|null    $out     what of the original's goods is still out, billed by nobody: the lines of the copy
+     *                                       billing them again say so; null for a copy that is a sale of its own
+     * @param array<string, string> $onNotes what the delivery notes the original billed leave to bill again, by note line
+     *                                       id: the copy bills that of them, and apart what came back since; none for a
+     *                                       copy that is a sale of its own
+     * @param int                   $scale   the currency's decimals, in which a discount amount is shared between the two
      *
      * @throws InvoiceTransitionRefused
      * @throws InvalidInvoice
      */
-    public static function duplicateOf(self $invoice, \DateTimeImmutable $now, ?GoodsStillOut $out = null): self
+    public static function duplicateOf(self $invoice, \DateTimeImmutable $now, ?GoodsStillOut $out = null, array $onNotes = [], int $scale = 3): self
     {
         if (InvoiceType::Invoice !== $invoice->documentType) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s corrects another document: it is not duplicated.', $invoice->documentType->value, $invoice->reference()), 'credit_note_not_duplicated');
@@ -404,34 +408,66 @@ class Invoice implements CompanyOwned
         // a line opened is kept, opened by the next line copied.
         $lines = [];
         $carried = null;
+        $back = [] === $onNotes ? [] : $invoice->quantitiesCameBack();
         foreach ($invoice->getLines() as $line) {
             if (null !== $line->getDeduction()) {
                 $carried = $line->getSection() ?? $carried;
 
                 continue;
             }
-            $leftWith = $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity());
-            $lines[] = new InvoiceLineDetails(
-                // A new sale names the product the original's stands for now, should it have been merged away since.
-                $line->getProduct()?->standingFor(),
-                $line->getDescription(),
-                $line->getQuantity(),
-                $line->getUnit(),
-                $line->getUnitPriceNet(),
-                $line->getDiscountRate(),
-                array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
-                discountAmount: $line->getDiscountAmount(),
-                section: $line->getSection() ?? $carried,
-                leftWithLineId: $leftWith,
-                alreadyOut: null !== $leftWith,
-            );
+            $source = $line->getSourceDeliveryNoteLineId();
+            $opens = $line->getSection() ?? $carried;
             $carried = null;
+            $leftWith = null === $source ? $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity()) : null;
+            $held = Decimal::of($line->getQuantity())->sub(Decimal::of($back[$line->getId()->toRfc4122()] ?? '0'));
+            $left = Decimal::of(null === $source ? '0' : $onNotes[$source->toRfc4122()] ?? '0');
+            foreach (self::sharedWithItsNote($line, $held->compare($left) < 0 ? $held : $left, $scale) as [$quantity, $discount, $ofNote]) {
+                $lines[] = new InvoiceLineDetails(
+                    // A new sale names the product the original's stands for now, should it have been merged away since.
+                    $line->getProduct()?->standingFor(),
+                    $line->getDescription(),
+                    $quantity,
+                    $line->getUnit(),
+                    $line->getUnitPriceNet(),
+                    $line->getDiscountRate(),
+                    array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+                    $ofNote ? $source : null,
+                    discountAmount: $discount,
+                    section: $opens,
+                    leftWithLineId: $leftWith,
+                    alreadyOut: null !== $leftWith,
+                );
+                $opens = null;
+            }
         }
         $copy->writeLines($lines);
         $copy->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $copy->retakeTaxes();
 
         return $copy;
+    }
+
+    /**
+     * A line copied as it is, or in two where its delivery note leaves only some of it to bill: that, then the rest,
+     * which is a new sale. A discount amount is shared by quantity, the two adding up to it.
+     *
+     * @return non-empty-list<array{string, string|null, bool}> the quantity, the discount amount and whether the note's
+     */
+    private static function sharedWithItsNote(InvoiceLine $line, Number $ofNote, int $scale): array
+    {
+        $whole = Decimal::of($line->getQuantity());
+        if ($ofNote->compare(0) <= 0 || $ofNote->compare($whole) >= 0) {
+            return [[$line->getQuantity(), $line->getDiscountAmount(), $ofNote->compare(0) > 0]];
+        }
+        $rest = $whole->sub($ofNote);
+        $discounts = [null, null];
+        if (null !== $line->getDiscountAmount()) {
+            $discount = Decimal::of($line->getDiscountAmount());
+            $shares = Decimal::allocate($discount, [$discount->mul($ofNote)->div($whole, Decimal::WORKING_SCALE), $discount->mul($rest)->div($whole, Decimal::WORKING_SCALE)], $scale);
+            $discounts = [Decimal::format($shares[0], $scale), Decimal::format($shares[1], $scale)];
+        }
+
+        return [[Decimal::format($ofNote, self::STORED_SCALE), $discounts[0], true], [Decimal::format($rest, self::STORED_SCALE), $discounts[1], false]];
     }
 
     /**

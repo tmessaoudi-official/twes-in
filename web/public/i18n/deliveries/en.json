@@ -25,6 +25,7 @@
       "title": "Deliveries",
       "draft": "Draft",
       "figures": "On notes: {{onNotes}} of {{quantity}}, {{delivered}} of it delivered · left: {{left}}",
+      "already_out": "Already out with an invoice a credit note took back whole: {{quantity}}. No note takes them out a second time.",
       "hint": "Each note invoiced carries the price and discount accepted on the quote: invoice the validated notes from the delivery notes list. A quote delivered by notes is no longer invoiced as a whole."
     },
     "part": {

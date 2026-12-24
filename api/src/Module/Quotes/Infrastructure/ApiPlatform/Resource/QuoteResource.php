@@ -492,6 +492,7 @@ final class QuoteResource
                 'id' => ['type' => 'string', 'format' => 'uuid', 'readOnly' => true, 'description' => 'The line, which a delivery note delivering the quote names. A revised draft\'s lines are new ones.'],
                 'onNotes' => ['type' => 'string', 'readOnly' => true, 'description' => 'What the delivery notes that are not cancelled take of the line, drafts included; 0 for whoever may not read delivery notes.'],
                 'delivered' => ['type' => 'string', 'readOnly' => true, 'description' => 'What of the line the notes past their draft delivered; 0 for whoever may not read delivery notes.'],
+                'alreadyOut' => ['type' => 'string', 'readOnly' => true, 'description' => 'What of the line went out with an invoice of the quote credited since, and never came back: a delivery note does not hand it over again.'],
             ],
         ],
     ])]
@@ -558,10 +559,11 @@ final class QuoteResource
     public bool $offersCancel = true;
 
     /**
-     * @param \DateTimeImmutable $today    the company's day, which says whether a sent quote has expired
-     * @param list<QuoteDeposit> $deposits
+     * @param \DateTimeImmutable    $today      the company's day, which says whether a sent quote has expired
+     * @param list<QuoteDeposit>    $deposits
+     * @param array<string, string> $alreadyOut what of each line is out already, by line id
      */
-    public static function of(Quote $quote, DocumentTotals $totals, \DateTimeImmutable $today, int $attachmentCount, array $deposits = [], ?QuoteDeliveries $deliveries = null, ?ReceiverRule $receiverRule = null, bool $invoiced = false): self
+    public static function of(Quote $quote, DocumentTotals $totals, \DateTimeImmutable $today, int $attachmentCount, array $deposits = [], ?QuoteDeliveries $deliveries = null, ?ReceiverRule $receiverRule = null, bool $invoiced = false, array $alreadyOut = []): self
     {
         $header = $quote->getHeader();
         $resource = new self();
@@ -605,6 +607,7 @@ final class QuoteResource
             'id' => $line->getId()->toRfc4122(),
             'onNotes' => Decimal::format(Decimal::of($deliveries?->onNotes[$line->getId()->toRfc4122()] ?? '0'), 3),
             'delivered' => Decimal::format(Decimal::of($deliveries?->delivered[$line->getId()->toRfc4122()] ?? '0'), 3),
+            'alreadyOut' => $alreadyOut[$line->getId()->toRfc4122()] ?? '0.000',
         ], $quote->getLines(), $totals->lines);
         $resource->deliveryNotes = array_map(static fn (QuoteDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $deliveries->notes ?? []);
         $resource->delivery = self::delivery($quote, $deliveries);

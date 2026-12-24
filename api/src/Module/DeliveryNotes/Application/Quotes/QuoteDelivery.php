@@ -48,14 +48,15 @@ final class QuoteDelivery
     }
 
     /**
-     * What of the line is still to deliver: its quantity less what the notes that are not cancelled take of it. A draft
-     * put back from « Récemment supprimés » can take more than was left, so it is never less than nothing.
+     * What of the line is still to deliver: its quantity less what is out already with an invoice of the quote credited
+     * since, and less what the notes that are not cancelled take of it. A draft put back from « Récemment supprimés »
+     * can take more than was left, so it is never less than nothing.
      *
      * @param array<string, string> $taken by quote line id
      */
     public static function left(QuoteLineToDeliver $line, array $taken): \BcMath\Number
     {
-        return Decimal::atLeastZero(Decimal::of($line->quantity)->sub(Decimal::of($taken[$line->id->toRfc4122()] ?? '0')));
+        return Decimal::atLeastZero(Decimal::of($line->quantity)->sub(Decimal::of($line->alreadyOut))->sub(Decimal::of($taken[$line->id->toRfc4122()] ?? '0')));
     }
 
     public static function line(QuoteToDeliver $quote, Uuid $id): ?QuoteLineToDeliver

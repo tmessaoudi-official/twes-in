@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class GoodsAlreadyOut
 {
-    public function __construct(private InvoiceRepository $invoices, private SourceDeliveryNoteLines $noteLines)
+    public function __construct(private InvoiceRepository $invoices)
     {
     }
 
@@ -37,7 +37,28 @@ final readonly class GoodsAlreadyOut
             return GoodsStillOut::none();
         }
 
-        return GoodsStillOut::since($earlier, $this->stillOut($earlier, [$earlier, ...$this->others($earlier)]));
+        return GoodsStillOut::since($earlier, self::stillOut([$earlier, ...$this->others($earlier)]));
+    }
+
+    /**
+     * What went out with this invoice, or with one made in its place, and never came back, whoever bills it now: what
+     * nobody owes the customer any more, so no other document hands it over a second time.
+     *
+     * @return array<string, Number> by GoodsStillOut::key()
+     */
+    public function gone(Invoice $invoice): array
+    {
+        $gone = [];
+        foreach ([$invoice, ...$this->others($invoice)] as $each) {
+            $back = $each->quantitiesCameBack();
+            foreach (self::goodsOf($each) as $key => $lines) {
+                foreach ($lines as $line) {
+                    $gone[$key] = ($gone[$key] ?? Decimal::zero())->add(Decimal::of($line->getQuantityLeaving()))->sub(Decimal::of($back[$line->getId()->toRfc4122()] ?? '0'));
+                }
+            }
+        }
+
+        return $gone;
     }
 
     /**
@@ -99,7 +120,7 @@ final readonly class GoodsAlreadyOut
      */
     private function available(Invoice $draft): array
     {
-        $out = $this->stillOut($draft, $this->others($draft));
+        $out = self::stillOut($this->others($draft));
         $available = [];
         foreach ($draft->getLines() as $line) {
             $product = $line->getProduct();
@@ -130,34 +151,19 @@ final readonly class GoodsAlreadyOut
      *
      * @return array<string, Number> by GoodsStillOut::key()
      */
-    private function stillOut(Invoice $for, array $sharing): array
+    private static function stillOut(array $sharing): array
     {
-        $handed = $this->handedByNotes($for->getCompany()->getId(), $sharing);
         $out = [];
         foreach ($sharing as $invoice) {
             $stands = !$invoice->isCreditedWhole();
             $back = $stands ? [] : $invoice->quantitiesCameBack();
-            foreach ($invoice->getLines() as $line) {
-                $product = $line->getProduct();
-                if (true !== $product?->isGoods() || null !== $line->getDeduction()) {
-                    continue;
+            foreach (self::goodsOf($invoice) as $key => $lines) {
+                foreach ($lines as $line) {
+                    // Standing, it bills what left with it: only what it found out already is taken from the others.
+                    $out[$key] = ($out[$key] ?? Decimal::zero())->add($stands
+                        ? Decimal::of('0')->sub(Decimal::of($line->getAlreadyOutQuantity() ?? '0'))
+                        : Decimal::of($line->getQuantityLeaving())->sub(Decimal::of($back[$line->getId()->toRfc4122()] ?? '0')));
                 }
-                $key = GoodsStillOut::key($product, $line->getUnit());
-                $before = $out[$key] ?? Decimal::zero();
-                if ($stands) {
-                    // It bills what left with it: only what it found out already is taken from the others.
-                    $out[$key] = $before->sub(Decimal::of($line->getAlreadyOutQuantity() ?? '0'));
-
-                    continue;
-                }
-                $returned = Decimal::of($back[$line->getId()->toRfc4122()] ?? '0');
-                $took = Decimal::of($line->getQuantityLeaving());
-                $source = $line->getSourceDeliveryNoteLineId()?->toRfc4122();
-                if (null !== $source) {
-                    // Its note handed the goods over: a note cancelled took them back, and another invoice of it bills them.
-                    $took = self::least($took, ($handed[$source] ?? Decimal::zero())->add($returned));
-                }
-                $out[$key] = $before->add($took)->sub($returned);
             }
         }
 
@@ -165,34 +171,22 @@ final readonly class GoodsAlreadyOut
     }
 
     /**
-     * What each delivery note line invoiced by an invoice credited whole still leaves to invoice, by its id.
+     * An invoice's lines of goods it handed over itself. Those a delivery note handed over are the note's: an invoice
+     * credited whole leaves them on it, to be billed again from it.
      *
-     * @param list<Invoice> $sharing
-     *
-     * @return array<string, Number>
+     * @return array<string, list<InvoiceLine>> by GoodsStillOut::key()
      */
-    private function handedByNotes(Uuid $companyId, array $sharing): array
+    private static function goodsOf(Invoice $invoice): array
     {
-        $ids = [];
-        foreach ($sharing as $invoice) {
-            foreach ($invoice->isCreditedWhole() ? $invoice->getLines() : [] as $line) {
-                $source = $line->getSourceDeliveryNoteLineId();
-                if (null !== $source) {
-                    $ids[$source->toRfc4122()] = $source;
-                }
+        $goods = [];
+        foreach ($invoice->getLines() as $line) {
+            $product = $line->getProduct();
+            if (true === $product?->isGoods() && null === $line->getDeduction() && null === $line->getSourceDeliveryNoteLineId()) {
+                $goods[GoodsStillOut::key($product, $line->getUnit())][] = $line;
             }
         }
-        $ids = array_values($ids);
-        if ([] === $ids) {
-            return [];
-        }
-        $invoiced = $this->invoices->invoicedQuantities($companyId, $ids);
-        $left = [];
-        foreach ($this->noteLines->ofIds($ids, $companyId) as $id => $line) {
-            $left[$id] = $line->cancelled ? Decimal::zero() : Decimal::atLeastZero(Decimal::of($line->quantity)->sub(Decimal::of($invoiced[$id] ?? '0')));
-        }
 
-        return $left;
+        return $goods;
     }
 
     private static function least(Number $one, Number $other): Number

@@ -26,7 +26,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * « Livrer » and « Livrer une partie »: an accepted quote, the order itself (docs/SPEC.md § 7, 2026-09-20 00:45), is
  * delivered by draft notes on as many days as it takes, each naming per line the quote line it delivers, until nothing
- * is left. What is left of a line is its quantity less what the notes that are not cancelled take, drafts included.
+ * is left. What is left of a line is its quantity less what the notes that are not cancelled take, drafts included, and
+ * less the goods an invoice of the quote took out and left out when it was credited.
  */
 final readonly class DeliverQuotes
 {
@@ -69,6 +70,9 @@ final readonly class DeliverQuotes
                     $quantities[$lineId] = AskedQuantity::of($lineId, $quantity, $units[$lineId], $left[$lineId], 'left_to_deliver');
                 }
             } elseif ([] === array_filter($left, static fn (\BcMath\Number $each): bool => $each->compare(0) > 0)) {
+                if (array_any($quote->lines, static fn (QuoteLineToDeliver $line): bool => Decimal::of($line->alreadyOut)->compare(0) > 0)) {
+                    throw new DeliveryNoteTransitionRefused(\sprintf('Nothing is left to deliver on the quote %s: its goods left with an invoice credited since, and never came back.', QuoteDelivery::reference($quote)), 'quote_goods_already_out', ['reference' => QuoteDelivery::reference($quote)]);
+                }
                 throw new DeliveryNoteTransitionRefused(\sprintf('Nothing is left to deliver on the quote %s: its notes that are not cancelled take all of it.', QuoteDelivery::reference($quote)), 'quote_delivered_whole', ['reference' => QuoteDelivery::reference($quote)]);
             }
 
@@ -92,9 +96,10 @@ final readonly class DeliverQuotes
 
     /**
      * What of the quote is delivered and left, line by line: what its notes that are not cancelled take (drafts
-     * included), what of it the notes past their draft delivered, and the rest.
+     * included), what of it the notes past their draft delivered, what is out already with an invoice credited since,
+     * and the rest.
      *
-     * @return list<array{lineId: string, quantity: string, onNotes: string, delivered: string, left: string}>
+     * @return list<array{lineId: string, quantity: string, onNotes: string, delivered: string, alreadyOut: string, left: string}>
      *
      * @throws DeliveredQuoteNotFound
      */
@@ -114,6 +119,7 @@ final readonly class DeliverQuotes
                 'quantity' => Decimal::format(Decimal::of($line->quantity), 3),
                 'onNotes' => Decimal::format($taken, 3),
                 'delivered' => Decimal::format(Decimal::of($delivered[$key] ?? '0'), 3),
+                'alreadyOut' => $line->alreadyOut,
                 'left' => Decimal::format(QuoteDelivery::left($line, $onNotes), 3),
             ];
         }, $quote->lines);

@@ -41,18 +41,19 @@ final class QuoteDeliveryLeftResource
     public string $quoteId = '';
 
     /**
-     * @var list<array{lineId: string, quantity: string, onNotes: string, delivered: string, left: string}>
+     * @var list<array{lineId: string, quantity: string, onNotes: string, delivered: string, alreadyOut: string, left: string}>
      */
     #[ApiProperty(schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['lineId', 'quantity', 'onNotes', 'delivered', 'left'],
+            'required' => ['lineId', 'quantity', 'onNotes', 'delivered', 'alreadyOut', 'left'],
             'properties' => [
                 'lineId' => ['type' => 'string', 'format' => 'uuid'],
                 'quantity' => ['type' => 'string'],
                 'onNotes' => ['type' => 'string'],
                 'delivered' => ['type' => 'string'],
+                'alreadyOut' => ['type' => 'string', 'description' => 'What of the line went out with an invoice of the quote credited since, and never came back.'],
                 'left' => ['type' => 'string'],
             ],
         ],
@@ -60,7 +61,7 @@ final class QuoteDeliveryLeftResource
     #[Groups([self::READ])]
     public array $lines = [];
 
-    /** @param list<array{lineId: string, quantity: string, onNotes: string, delivered: string, left: string}> $lines */
+    /** @param list<array{lineId: string, quantity: string, onNotes: string, delivered: string, alreadyOut: string, left: string}> $lines */
     public static function of(string $quoteId, array $lines): self
     {
         $resource = new self();

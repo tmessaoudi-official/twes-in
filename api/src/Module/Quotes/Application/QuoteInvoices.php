@@ -74,4 +74,14 @@ interface QuoteInvoices
      * @return array<string, StandingInvoice> by invoice id; one cancelled, credited whole or gone is absent
      */
     public function standing(Company $company, array $invoiceIds): array;
+
+    /**
+     * What of these quotes' goods went out with an invoice credited whole since, or with one made in its place, and never
+     * came back: a note of the quote does not hand them over again.
+     *
+     * @param list<Quote> $quotes of one company
+     *
+     * @return array<string, string> decimal quantities by quote line id; a line none of whose goods is out is absent
+     */
+    public function goodsAlreadyOut(Company $company, array $quotes): array;
 }

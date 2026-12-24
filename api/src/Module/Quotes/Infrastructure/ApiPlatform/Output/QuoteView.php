@@ -73,6 +73,9 @@ final readonly class QuoteView
         $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote) => $quote->getId(), $quotes));
         $deliveries = $this->deliveriesOf($quotes);
         $standing = $this->invoices->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
+        // Only what a note could still hand over is asked: an accepted quote whose invoice does not stand any more.
+        $open = array_values(array_filter($quotes, static fn (Quote $quote): bool => QuoteStatus::Accepted === $quote->getStatus() && null !== $quote->getInvoiceId() && !isset($standing[$quote->getInvoiceId()->toRfc4122()])));
+        $alreadyOut = [] === $open || !$this->modules->isEnabled($company->getId(), self::DELIVERY_NOTES) ? [] : $this->invoices->goodsAlreadyOut($company, $open);
         $drafts = array_values(array_map(static fn (Quote $quote) => $quote->getId(), array_filter($quotes, static fn (Quote $quote): bool => QuoteStatus::Draft === $quote->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'quote', $drafts);
 
@@ -85,6 +88,7 @@ final readonly class QuoteView
             $deliveries[$quote->getId()->toRfc4122()] ?? null,
             $withReceiverRule ? QuoteSettings::receiverRule($this->settings, $quote->getCustomer()) : null,
             isset($standing[$quote->getInvoiceId()?->toRfc4122() ?? '']),
+            $alreadyOut,
         )), $quotes);
     }
 

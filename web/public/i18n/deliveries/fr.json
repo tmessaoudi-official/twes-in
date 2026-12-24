@@ -25,6 +25,7 @@
       "title": "Livraisons",
       "draft": "Brouillon",
       "figures": "Sur les bons : {{onNotes}} sur {{quantity}}, dont {{delivered}} livré · reste : {{left}}",
+      "already_out": "Déjà sortis avec une facture reprise en entier par un avoir : {{quantity}}. Aucun bon ne les fait sortir une deuxième fois.",
       "hint": "Chaque bon facturé reprend le prix et la remise acceptés au devis : facturez les bons validés depuis la liste des bons de livraison. Un devis livré par des bons ne se facture plus d’un bloc."
     },
     "part": {

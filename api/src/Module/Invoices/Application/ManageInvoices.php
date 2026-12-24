@@ -232,13 +232,29 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $invoiceId, $actorUserId): Invoice {
             $original = $this->get($company, $invoiceId);
-            $copy = Invoice::duplicateOf($original, $this->clock->now(), $this->goodsOut->since($original));
+            $copy = Invoice::duplicateOf($original, $this->clock->now(), $this->goodsOut->since($original), $this->leftOnItsNotes($company, $original), $this->totals->scaleOf($original));
             $this->totals->checked($copy);
             $this->invoices->save($copy);
             $this->record($company, $copy->getId(), self::CREATED, ['duplicateOfInvoiceId' => $invoiceId->toRfc4122()], $actorUserId);
 
             return $copy;
         });
+    }
+
+    /**
+     * What an invoice credited whole leaves its copy to bill of the delivery notes it billed, their notes held until the
+     * transaction ends: billed through the note again, the same goods are offered to no other invoice beside the copy.
+     *
+     * @return array<string, string> by delivery note line id
+     */
+    private function leftOnItsNotes(Company $company, Invoice $original): array
+    {
+        if (!$original->getStatus()->isIssued() || !$original->isCreditedWhole()) {
+            return [];
+        }
+        $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $original->getLines())));
+
+        return $this->noteRoom->left($company->getId(), null, $sources, true)[1];
     }
 
     /**

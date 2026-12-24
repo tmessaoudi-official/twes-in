@@ -208,13 +208,17 @@ export interface QuoteDeliveryNote {
   status: 'draft' | 'validated' | 'delivered' | 'invoiced';
 }
 
-/** One quote line as its deliveries read: `left` is its quantity less what notes take, drafts included. */
+/**
+ * One quote line as its deliveries read: `left` is its quantity less what notes take, drafts included, and less what is
+ * already out with an invoice of the quote credited since.
+ */
 export interface QuoteLineDelivery {
   lineId: string;
   description: string;
   quantity: string;
   onNotes: string;
   delivered: string;
+  alreadyOut: string;
   left: string;
 }
 

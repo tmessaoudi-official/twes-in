@@ -230,15 +230,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     public function testAQuoteInvoicedAgainFindsItsGoodsAlreadyOut(): void
     {
         $this->received('10');
-        $this->postJson($this->path('quotes'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'lines' => [
-            ['productId' => $this->productId, 'quantity' => '6'],
-            ['description' => 'Pose', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '40', 'taxComponentIds' => []],
-        ]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $quote = $this->path('quotes', $this->stringAt($this->json(), 'id'));
-        $this->postJson($quote.'/send', null);
-        $this->postJson($quote.'/accept', ['answeredOn' => null]);
-        self::assertResponseIsSuccessful();
+        $quote = $this->acceptedQuote();
         $first = $this->invoiced($quote);
         self::assertSame([false, false], array_column($this->lines($first), 'alreadyOut'));
         $this->issued($first);
@@ -252,27 +244,147 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertSame('4', $this->onHand());
     }
 
-    /** Goods a delivery note handed over are out as those an invoice took out itself are. */
+    /** Goods a delivery note handed over stay out as those an invoice took out itself do: the copy bills them from their note. */
     public function testGoodsADeliveryNoteHandedOverAreFoundOutToo(): void
     {
         $this->received('10');
-        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'deliveryDate' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $this->productId, 'quantity' => '6']]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $note = $this->stringAt($this->json(), 'id');
-        $this->postJson($this->path('delivery-notes', $note).'/validate', null);
-        self::assertResponseIsSuccessful();
-        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$note]]);
-        self::assertResponseIsSuccessful();
-        $first = $this->issued($this->stringAt($this->json(), 'id'));
+        $first = $this->issued($this->invoiceOfNote($this->deliveredNote()));
         $this->credited($first, [['6', false]]);
         self::assertSame('4', $this->onHand());
 
         $copy = $this->duplicate($first);
-        self::assertSame([true, '6.000'], [$this->line($copy)['alreadyOut'], $this->line($copy)['alreadyOutQuantity']]);
+        self::assertSame($this->line($first)['sourceDeliveryNoteLineId'], $this->line($copy)['sourceDeliveryNoteLineId']);
         $this->issued($copy);
         self::assertSame('4', $this->onHand());
         $this->credited($copy, [['6', true]]);
         self::assertSame('10', $this->onHand());
+    }
+
+    /** A quote whose invoice was credited is open again, but a note of it hands over only what is not out already. */
+    public function testAQuoteWhoseGoodsWentWithACreditedInvoiceHandsThemOverNoSecondTime(): void
+    {
+        $this->received('20');
+        $quote = $this->acceptedQuote();
+        $first = $this->issued($this->invoiced($quote));
+        $this->creditedUnreturned($first);
+        self::assertSame('14', $this->onHand());
+
+        $this->getJson($quote);
+        self::assertSame(['6.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'));
+        $this->postJson($quote.'/delivery-notes', []);
+        self::assertResponseIsSuccessful();
+        self::assertSame([['Pose', '1.000']], array_map(static fn (array $line): array => [$line['description'], $line['quantity']], $this->listOf($this->json(), 'lines')), 'the service is left, the goods are not');
+        $this->validated($this->stringAt($this->json(), 'id'));
+        self::assertSame('14', $this->onHand());
+
+        // Its goods alone: nothing is left, and it is said why.
+        $this->getJson($quote.'/left');
+        self::assertSame([['6.000', '0.000'], ['0.000', '0.000']], array_map(static fn (array $line): array => [$line['alreadyOut'], $line['left']], $this->listOf($this->json(), 'lines')));
+        $this->postJson($quote.'/delivery-notes', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('quote_goods_already_out', $this->refusalOf('')[0]);
+
+        // The paper of what left is drawn from the invoice it left with, and moves nothing.
+        $this->postJson($this->path('invoices', $first).'/deliveries', []);
+        self::assertResponseIsSuccessful();
+        $this->validated($this->stringAt($this->json(), 'id'));
+        self::assertSame('14', $this->onHand());
+    }
+
+    /** What came back is in stock again: a note of the quote takes that out, and no more. */
+    public function testANoteOfAQuoteTakesOutOnlyWhatCameBackSinceItsInvoiceWasCredited(): void
+    {
+        $this->received('20');
+        $quote = $this->acceptedQuote();
+        $first = $this->issued($this->invoiced($quote));
+        $this->postJson($this->path('invoices', $first).'/credit-notes', ['creditNoteReason' => 'Erreur']);
+        $credit = $this->stringAt($this->json(), 'id');
+        $lines = $this->lines($credit);
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), ...$this->invoice([
+            [...self::kept($lines[0]), 'quantity' => '2', 'returned' => true],
+            [...self::kept($lines[0]), 'quantity' => '4', 'returned' => false],
+            self::kept($lines[1]),
+        ])]);
+        self::assertResponseIsSuccessful();
+        $this->issued($credit);
+        self::assertSame('16', $this->onHand());
+
+        $this->postJson($quote.'/delivery-notes', []);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2.000', '1.000'], array_column($this->listOf($this->json(), 'lines'), 'quantity'));
+        $this->validated($this->stringAt($this->json(), 'id'));
+        self::assertSame('14', $this->onHand());
+    }
+
+    /** The copy made in place of a quote's credited invoice bills its goods: a note of the quote does not hand them over again. */
+    public function testANoteOfAQuoteCountsWhatACopyOfItsInvoiceBillsAsGone(): void
+    {
+        $this->received('20');
+        $quote = $this->acceptedQuote();
+        $first = $this->issued($this->invoiced($quote));
+        $this->creditedUnreturned($first);
+        $this->postJson($quote.'/delivery-notes', []);
+        self::assertResponseIsSuccessful();
+
+        $this->issued($this->duplicate($first));
+        self::assertSame('14', $this->onHand());
+        $this->getJson($quote);
+        self::assertSame('6.000', $this->listOf($this->json(), 'lines')[0]['alreadyOut']);
+    }
+
+    /** A copy of the credited invoice of a delivery note bills that note again, so nobody is offered to bill it twice. */
+    public function testACopyOfTheCreditedInvoiceOfANoteBillsThatNoteAgain(): void
+    {
+        $this->received('10');
+        $note = $this->deliveredNote();
+        $first = $this->issued($this->invoiceOfNote($note));
+        $this->creditedUnreturned($first);
+
+        $copy = $this->duplicate($first);
+        self::assertSame($this->line($first)['sourceDeliveryNoteLineId'], $this->line($copy)['sourceDeliveryNoteLineId']);
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$note]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('notes_on_draft_invoice', $this->refusalOf('')[0]);
+        $this->issued($copy);
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$note]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->getJson($this->path('delivery-notes', $note));
+        self::assertSame('invoiced', $this->json()['status']);
+        self::assertSame('4', $this->onHand());
+    }
+
+    /** In the other order, the note invoiced again leaves the copy nothing of it: the copy is another sale, whose goods leave. */
+    public function testACopyMadeOnceTheNoteIsInvoicedAgainIsAnotherSale(): void
+    {
+        $this->received('20');
+        $note = $this->deliveredNote();
+        $first = $this->issued($this->invoiceOfNote($note));
+        $this->creditedUnreturned($first);
+        $this->issued($this->invoiceOfNote($note));
+        self::assertSame('14', $this->onHand());
+
+        $copy = $this->duplicate($first);
+        self::assertSame([null, false], [$this->line($copy)['sourceDeliveryNoteLineId'], $this->line($copy)['alreadyOut']]);
+        $this->issued($copy);
+        self::assertSame('8', $this->onHand());
+    }
+
+    /** What came back of a note's goods is billed apart from what the note still leaves, its discount shared between them. */
+    public function testACopyBillsApartWhatCameBackOfANote(): void
+    {
+        $this->received('10');
+        $first = $this->invoiceOfNote($this->deliveredNote());
+        $this->sendJson('PUT', $this->path('invoices', $first), ['version' => $this->storedVersion('invoice', $first), ...$this->invoice([[...self::kept($this->line($first)), 'discountAmount' => '100']])]);
+        self::assertResponseIsSuccessful();
+        $this->issued($first);
+        $this->credited($first, [['2', true], ['4', false]]);
+        self::assertSame('6', $this->onHand());
+
+        $lines = $this->lines($copy = $this->duplicate($first));
+        $source = $this->line($first)['sourceDeliveryNoteLineId'];
+        self::assertSame([['4.000', $source, '66.667'], ['2.000', null, '33.333']], array_map(static fn (array $line): array => [$line['quantity'], $line['sourceDeliveryNoteLineId'], $line['discountAmount']], $lines));
+        $this->issued($copy);
+        self::assertSame('4', $this->onHand(), 'the two that came back leave again');
     }
 
     /** A piece already out is not asked its number again, and the one that left is the one that comes back. */
@@ -356,6 +468,65 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return $this->stringAt($this->json(), 'id');
+    }
+
+    /** One issued credit note of the whole invoice, none of whose goods came back. */
+    private function creditedUnreturned(string $invoiceId): void
+    {
+        $this->postJson($this->path('invoices', $invoiceId).'/credit-notes', ['creditNoteReason' => 'Erreur de client']);
+        self::assertResponseIsSuccessful();
+        $this->issued($this->stringAt($this->json(), 'id'));
+    }
+
+    /** A validated delivery note of six pieces. */
+    private function deliveredNote(): string
+    {
+        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'deliveryDate' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $this->productId, 'quantity' => '6']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->validated($this->stringAt($this->json(), 'id'));
+    }
+
+    private function validated(string $noteId): string
+    {
+        $this->postJson($this->path('delivery-notes', $noteId).'/validate', null);
+        self::assertResponseIsSuccessful();
+
+        return $noteId;
+    }
+
+    private function invoiceOfNote(string $noteId): string
+    {
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId]]);
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     *
+     * @return array<string, mixed> what of a line read is sent back
+     */
+    private static function kept(array $line): array
+    {
+        return array_intersect_key($line, array_flip([...self::SENT_BACK, 'sourceDeliveryNoteLineId', 'creditedLineId']));
+    }
+
+    /** The path of an accepted quote of six pieces and a service. */
+    private function acceptedQuote(): string
+    {
+        $this->postJson($this->path('quotes'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'lines' => [
+            ['productId' => $this->productId, 'quantity' => '6'],
+            ['description' => 'Pose', 'quantity' => '1', 'unitId' => $this->unitId, 'unitPriceNet' => '40', 'taxComponentIds' => []],
+        ]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $quote = $this->path('quotes', $this->stringAt($this->json(), 'id'));
+        $this->postJson($quote.'/send', null);
+        $this->postJson($quote.'/accept', ['answeredOn' => null]);
+        self::assertResponseIsSuccessful();
+
+        return $quote;
     }
 
     private function invoiced(string $quote): string

@@ -352,6 +352,7 @@ describe('QuotesApi', () => {
             net: '12500.000',
             onNotes: '4.500',
             delivered: '3.000',
+            alreadyOut: '2.000',
           },
         ],
         deliveryNotes: [{ deliveryNoteId: 'n1', number: 'BL-2026-00004', status: 'validated' }],
@@ -370,7 +371,8 @@ describe('QuotesApi', () => {
         quantity: '10.000',
         onNotes: '4.500',
         delivered: '3.000',
-        left: '5.500',
+        alreadyOut: '2.000',
+        left: '3.500',
       },
     ]);
   });

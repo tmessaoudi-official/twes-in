@@ -130,7 +130,7 @@ final readonly class QuoteLines
             }
         }
         if (Decimal::written(TypedText::trimmed($line->quantity))?->compare($left) > 0) {
-            throw new InvalidDeliveryNote('quantity', \sprintf('Only %s of this quote line is left to deliver: its other notes take the rest.', Decimal::format($left, 3)), 'left_to_deliver', ['quantity' => Decimal::format($left, $source->unit->getDecimals())]);
+            throw new InvalidDeliveryNote('quantity', \sprintf('Only %s of this quote line is left to deliver: its other notes, or an invoice credited since whose goods never came back, take the rest.', Decimal::format($left, 3)), 'left_to_deliver', ['quantity' => Decimal::format($left, $source->unit->getDecimals())]);
         }
 
         return new DeliveryNoteLineInput(

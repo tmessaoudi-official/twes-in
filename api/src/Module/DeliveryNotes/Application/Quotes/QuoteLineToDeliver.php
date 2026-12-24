@@ -20,7 +20,10 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class QuoteLineToDeliver
 {
-    /** @param list<TaxComponent> $taxes */
+    /**
+     * @param list<TaxComponent> $taxes
+     * @param string             $alreadyOut what of it went out with an invoice of the quote credited since, and never came back
+     */
     public function __construct(
         public Uuid $id,
         public int $position,
@@ -32,6 +35,7 @@ final readonly class QuoteLineToDeliver
         public array $taxes,
         public ?string $discountRate,
         public ?string $discountAmount,
+        public string $alreadyOut,
     ) {
     }
 }

@@ -255,6 +255,11 @@ final class QuoteWorkflowTest extends TestCase
             {
                 throw new \LogicException('not on the receiver\'s path');
             }
+
+            public function goodsAlreadyOut(Company $company, array $quotes): array
+            {
+                throw new \LogicException('not on the receiver\'s path');
+            }
         };
     }
 

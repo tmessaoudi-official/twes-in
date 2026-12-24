@@ -202,7 +202,7 @@ final class InvoiceWorkflowTest extends TestCase
             ),
             InMemoryCompanyLogos::make(),
             new InMemoryPrintedWordings(),
-            new GoodsAlreadyOut($this->invoices, new InMemorySourceDeliveryNoteLines()),
+            new GoodsAlreadyOut($this->invoices),
         );
         foreach ([$this->company, $this->globex] as $company) {
             $company->reviseProfile(new CompanyProfile(legalName: $company->getName().' SARL', identifiers: self::MATRICULE, addressLine1: 'Rue de Marseille', city: 'Tunis'), new \DateTimeImmutable());
