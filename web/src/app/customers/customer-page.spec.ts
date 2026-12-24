@@ -241,6 +241,13 @@ describe('CustomerPage', () => {
     ).map((tab) => (tab.textContent ?? '').trim());
   }
 
+  function tabOnView(): string {
+    const tab: HTMLElement = fixture.nativeElement.querySelector(
+      '[role="tab"][aria-selected="true"]',
+    );
+    return (tab.textContent ?? '').trim();
+  }
+
   async function openTab(label: string): Promise<void> {
     const tab = Array.from(
       fixture.nativeElement.querySelectorAll('[role="tab"]') as NodeListOf<HTMLElement>,
@@ -1039,6 +1046,97 @@ describe('CustomerPage', () => {
     expect(
       q('contact-form')?.querySelector('[data-testid="field-phone-country"]')?.textContent,
     ).toContain('+212');
+  });
+
+  it('opens the tab and the contact its address names, and the address follows both', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?tab=contacts&open=p1');
+    await open('k1');
+    expect(tabOnView()).toBe('Fiche');
+
+    // The customer is read: its other tabs show, and the one named is on view with the contact open in it.
+    customer.set(carthage);
+    await settle();
+    await settle();
+    expect(tabOnView()).toBe('Contacts');
+    expect(
+      q('contact-form')?.querySelector<HTMLInputElement>('[data-testid="field-email"]')?.value,
+    ).toBe('leila@carthage.tn');
+
+    q('contact-cancel')!.click();
+    await settle();
+    await vi.waitFor(() => expect(router.url).toBe('/?tab=contacts'));
+
+    await openTab('Relevé');
+    await vi.waitFor(() => expect(router.url).toBe('/?tab=statement'));
+    await openTab('Fiche');
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
+  it('opens the contact its address names on a customer read before, and none on the next customer', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?tab=contacts&open=p1');
+    customer.set(carthage);
+    await open('k1');
+    await settle();
+    expect(q('contact-form')).not.toBeNull();
+
+    await router.navigateByUrl('/?tab=contacts');
+    fixture.componentRef.setInput('customerId', 'k2');
+    await settle();
+    // Its contacts are not read yet, and those held are the former customer's.
+    await router.navigateByUrl('/?tab=contacts&open=p1');
+    await settle();
+    contacts.set([{ ...leila, id: 'p9' }]);
+    customer.set({ ...carthage, id: 'k2' });
+    await settle();
+    expect(tabOnView()).toBe('Contacts');
+    expect(q('contact-form')).toBeNull();
+  });
+
+  it('links a contact’s name to itself for a writer, on the contacts tab', async () => {
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+
+    expect(q('contact-leila@carthage.tn')?.querySelector('a')?.getAttribute('href')).toBe(
+      '/?tab=contacts&open=p1',
+    );
+  });
+
+  it('links no contact for a reader, who has nothing to open', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'customer.write');
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+
+    expect(q('contact-leila@carthage.tn')).not.toBeNull();
+    expect(q('contact-leila@carthage.tn')?.querySelector('a')).toBeNull();
+  });
+
+  it('asks before another contact takes the place of the one being typed in', async () => {
+    contacts.set([leila, { ...leila, id: 'p2', firstName: 'Sami', email: 'sami@carthage.tn' }]);
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+    q('row-action-edit-p1')!.click();
+    await settle();
+    const role = q('contact-form')!.querySelector<HTMLInputElement>('[data-testid="field-role"]')!;
+    role.value = 'Gérante';
+    role.dispatchEvent(new Event('input'));
+    await settle();
+
+    q('row-action-edit-p2')!.click();
+    await vi.waitFor(() => expect(inMenu('confirm-keep')).not.toBeNull());
+    expect(role.value).toBe('Gérante');
+    inMenu('confirm-run')!.click();
+    await settle();
+    await vi.waitFor(() =>
+      expect(
+        q('contact-form')!.querySelector<HTMLInputElement>('[data-testid="field-firstName"]')!
+          .value,
+      ).toBe('Sami'),
+    );
   });
 
   it("says a refusal of a contact's save under its field", async () => {

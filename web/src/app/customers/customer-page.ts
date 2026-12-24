@@ -8,7 +8,7 @@ import {
   effect,
   inject,
   input,
-  signal,
+  linkedSignal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -25,6 +25,8 @@ import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RecordChanged } from '../shared/form/record-changed';
 import { liveRecord } from '../shared/form/live-record';
 import { editedId, listRecord } from '../shared/form/list-record';
+import { editorOnAddress } from '../shared/list/editor-address';
+import { tabOnAddress } from '../shared/ui/tab-address';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -120,7 +122,7 @@ export class CustomerPage {
       id: 'create',
       label: 'customers.contacts.add',
       icon: 'add',
-      run: () => this.openContact('new'),
+      run: () => void this.openContact('new'),
       shown: this.mayWrite() && this.contactEditing() === null,
     },
   }));
@@ -257,12 +259,14 @@ export class CustomerPage {
   /** A contact's own actions: editing under the pointer, removing behind "⋮" as everything destructive is. */
   protected readonly contactList = computed<ListDescriptor<ContactRow>>(() => ({
     ...CONTACTS_LIST,
+    // A contact opens to be changed: a reader has nothing to open.
+    ...(this.mayWrite() ? this.contactAddress : {}),
     actions: [
       {
         id: 'edit',
         label: 'customers.edit',
         icon: 'edit',
-        run: (row) => this.openContact(row),
+        run: (row) => void this.openContact(row),
         disabled: () => this.busy(),
         shown: () => this.mayWrite(),
       },
@@ -288,7 +292,11 @@ export class CustomerPage {
     return code === '' ? null : code;
   });
   protected readonly contactTestId = (row: ContactRow): string => `contact-${row.email ?? row.id}`;
-  protected readonly contactEditing = signal<ContactRow | 'new' | null>(null);
+  /** None open on another customer: followed rather than emptied once drawn, which closed the one the address opens. */
+  protected readonly contactEditing = linkedSignal<string, ContactRow | 'new' | null>({
+    source: () => `${this.company()?.id ?? ''}/${this.id() ?? ''}`,
+    computation: () => null,
+  });
   protected readonly contactForm = keptForm({
     id: () => editedId(this.contactEditing()),
     descriptor: () => CONTACT_FORM,
@@ -299,7 +307,6 @@ export class CustomerPage {
   });
 
   /** The saved version the open contact stands on, and what another person's save changed in it. */
-  // editor-address: a tab of the customer page, and the address names no tab: a copied address would open its contact out of sight (plan row: the tab on the address first)
   protected readonly contactSync = listRecord({
     kind: 'contact',
     editing: this.contactEditing,
@@ -312,6 +319,26 @@ export class CustomerPage {
     },
     values: contactValues,
     deletedSays: { by: 'customers.contacts.deleted_by', someone: 'customers.errors.contact_gone' },
+  });
+
+  /** The tabs drawn, in the page's order; all but the record's wait for the customer. */
+  protected readonly tabs = tabOnAddress(
+    computed(() => {
+      const read = this.current() != null;
+      return [
+        'record',
+        ...(this.standing() ? ['defaults', 'contacts'] : []),
+        ...(this.mayStatement() && this.standing() && this.company() !== null ? ['statement'] : []),
+        ...(this.mayHistory() && read ? ['history'] : []),
+      ];
+    }),
+  );
+  /** The open contact in the page's address, beside the tab it is on. */
+  private readonly contactAddress = editorOnAddress({
+    // The contacts are this customer's once it is read, and those of the one left until then.
+    rows: () => (this.standing() ? this.contacts() : null),
+    editing: this.contactEditing,
+    open: (row) => (this.mayWrite() ? this.openContact(row) : Promise.resolve(true)),
   });
 
   constructor() {
@@ -327,10 +354,7 @@ export class CustomerPage {
       const companyId = this.company()?.id;
       const id = this.id();
       untracked(() => {
-        this.contactEditing.set(null);
-        if (companyId) {
-          void this.facade.loadCustomer(companyId, id);
-        }
+        if (companyId) void this.facade.loadCustomer(companyId, id);
       });
     });
     // The open contact follows its own saves (`contactSync`); the list follows every contact added or removed, by a
@@ -517,9 +541,11 @@ export class CustomerPage {
     if (refused.length > 0) this.mainForm()?.showRefused(refused);
   }
 
-  protected openContact(target: ContactRow | 'new'): void {
-    this.facade.clearError();
-    this.contactEditing.set(target);
+  protected openContact(target: ContactRow | 'new'): Promise<boolean> {
+    return this.contactSync.leaving(() => {
+      this.facade.clearError();
+      this.contactEditing.set(target);
+    });
   }
 
   protected cancelContact(): void {

@@ -34,6 +34,7 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import { CheckPanel, type CheckItem } from '../shared/check/check-panel';
 import { VendorPurchasesSection } from './vendor-purchases';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
+import { tabOnAddress } from '../shared/ui/tab-address';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
@@ -89,6 +90,18 @@ export class VendorPage {
   });
   /** The vendor kept when this one was merged into it: this one stays only for what already names it. */
   protected readonly mergedAway = computed(() => this.current()?.mergedInto ?? null);
+  /** The tabs drawn, in the page's order. */
+  protected readonly tabs = tabOnAddress(
+    computed(() => [
+      'record',
+      ...(this.mayReadCost() &&
+      this.mergedAway() === null &&
+      this.current() != null &&
+      this.company() !== null
+        ? ['purchases']
+        : []),
+    ]),
+  );
   /** A vendor merged away is kept as it was, whoever looks at it. */
   protected readonly editable = computed(() => this.mayWrite() && this.mergedAway() === null);
   protected readonly descriptor = computed(() => {

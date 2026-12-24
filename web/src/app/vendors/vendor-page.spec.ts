@@ -623,6 +623,26 @@ describe('VendorPage', () => {
     expect(tabs()).toEqual(['vendors.tabs.record']);
   });
 
+  it('opens the tab its address names once the vendor is read, and names the one chosen', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?tab=purchases');
+    await open('v1');
+    const onView = (): string =>
+      (
+        fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]') as HTMLElement
+      ).textContent!.trim();
+    expect(onView()).toBe('vendors.tabs.record');
+
+    vendor.set(sotumag);
+    await settle();
+    await settle();
+    expect(onView()).toBe('purchase_history.tab');
+
+    (fixture.nativeElement.querySelector('[role="tab"]') as HTMLElement).click();
+    await settle();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
   it('shows a reader the vendor without a way to save it', async () => {
     auth.hasPermission.mockReturnValue(false);
     vendor.set(sotumag);

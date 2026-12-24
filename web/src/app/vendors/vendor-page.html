@@ -57,7 +57,12 @@
   }
 
   <!-- What was bought from a vendor sits beside its record, as a customer's statement does. -->
-  <mat-tab-group data-testid="vendor-tabs" [preserveContent]="true">
+  <mat-tab-group
+    data-testid="vendor-tabs"
+    [preserveContent]="true"
+    [selectedIndex]="tabs.index()"
+    (selectedIndexChange)="tabs.choose($event)"
+  >
     <mat-tab [label]="'vendors.tabs.record' | translate">
       <div class="flex flex-col gap-6 pt-4" data-testid="vendor-tab-record">
         @if (current(); as vendor) {

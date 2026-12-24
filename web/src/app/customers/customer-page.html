@@ -58,7 +58,12 @@
 
   <!-- A long record splits into tabs, each saving its own (design review finding 4): this page measured
        3165 px with two saves below the first screen. -->
-  <mat-tab-group data-testid="customer-tabs" [preserveContent]="true">
+  <mat-tab-group
+    data-testid="customer-tabs"
+    [preserveContent]="true"
+    [selectedIndex]="tabs.index()"
+    (selectedIndexChange)="tabs.choose($event)"
+  >
     <mat-tab [label]="'customers.tabs.record' | translate">
       <div class="flex flex-col gap-6 pt-4" data-testid="customer-tab-record">
         @if (current(); as customer) {
