@@ -535,7 +535,7 @@ const WRITTEN_SUBJECTS: readonly Written<Says>[] = [
     api: [InstrumentsApi],
     answers: { list: several, receive: () => ({}) },
     ask: (facade, id) => facade.load('c1', id),
-    shown: (facade) => first(facade.items()),
+    shown: (facade) => first(facade.items() ?? []),
     write: (facade, id) => facade.receive('c1', id, {} as never),
   }),
   written({

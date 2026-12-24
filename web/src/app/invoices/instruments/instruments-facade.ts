@@ -19,13 +19,14 @@ import { failureOf } from '../../shared/errors/unknown-refusal-api';
 export class InstrumentsFacade {
   private readonly api = inject(InstrumentsApi);
 
-  private readonly itemsSignal = signal<readonly InstrumentRow[]>([]);
+  private readonly itemsSignal = signal<readonly InstrumentRow[] | null>(null);
   private readonly state = requestState<InvoicesError | UnknownRefusal>((error) =>
     error instanceof InvoicesRefused ? error.code : failureOf(error),
   );
   /** The invoice whose instruments are held. */
-  private readonly invoice = new OpenSubject(() => this.itemsSignal.set([]));
+  private readonly invoice = new OpenSubject(() => this.itemsSignal.set(null));
 
+  /** Null until the open invoice's were read: that it has none is not known before. */
   readonly items = this.itemsSignal.asReadonly();
   /** Why the last step was refused, with the error it came with: a move the instrument's state no longer allows. */
   readonly refusals = this.state.refusals;

@@ -84,7 +84,9 @@ export class InvoiceInstruments {
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly items = this.facade.items;
+  protected readonly items = computed(() => this.facade.items() ?? []);
+  /** That there is none, and what one more can cover, are said only of a list that was read. */
+  protected readonly itemsRead = computed(() => this.facade.items() !== null);
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   protected readonly readFailed = this.facade.readFailed;
@@ -113,7 +115,9 @@ export class InvoiceInstruments {
     const free = units(this.amountDue(), scale) - open;
     return free > 0n ? free : 0n;
   });
-  protected readonly mayReceive = computed(() => this.mayPay() && this.free() > 0n);
+  protected readonly mayReceive = computed(
+    () => this.mayPay() && this.itemsRead() && this.free() > 0n,
+  );
 
   constructor() {
     // An instrument typed and not received, against what its form opened with.

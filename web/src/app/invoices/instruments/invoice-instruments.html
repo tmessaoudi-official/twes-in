@@ -5,7 +5,11 @@
       <p class="text-sm text-on-surface-variant">{{ 'invoices.instruments.hint' | translate }}</p>
 
       @if (items().length === 0) {
-        <p data-testid="invoice-instruments-none">{{ 'invoices.instruments.none' | translate }}</p>
+        @if (itemsRead()) {
+          <p data-testid="invoice-instruments-none">
+            {{ 'invoices.instruments.none' | translate }}
+          </p>
+        }
       } @else {
         <ul class="flex flex-col divide-y divide-outline-variant">
           @for (row of items(); track row.id) {

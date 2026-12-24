@@ -135,6 +135,20 @@ describe('InvoiceInstruments', () => {
     expect(q('instrument-i1')).not.toBeNull();
   });
 
+  // What the open ones promise is not known before they are read: the whole amount due was offered for a second cheque.
+  it('says there is none, and offers to receive one, only once they were read', async () => {
+    api.list.mockRejectedValueOnce(new InvoicesRefused('network'));
+    await show([]);
+    expect(q('instrument-error')).not.toBeNull();
+    expect(q('invoice-instruments-none')).toBeNull();
+    expect(q('instrument-receive')).toBeNull();
+
+    q('instrument-retry')!.click();
+    await settle();
+    expect(q('invoice-instruments-none')).not.toBeNull();
+    expect(q('instrument-receive')).not.toBeNull();
+  });
+
   it('offers a held one every step, a deposited one all but the deposit and the deletion, a settled one none', async () => {
     await show([held, deposited, cashed]);
 
