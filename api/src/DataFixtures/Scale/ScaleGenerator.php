@@ -31,7 +31,8 @@ use Symfony\Component\Uid\Uuid;
  * every date back by a number of days drawn from the seed and `c`, gets new ids derived from `c`, and points at a
  * customer set of its own group of ten copies. Every scalar column is copied as it is; only the ones named in
  * `clone*` below change, and `unaccounted()` fails when a foreign key of a cloned table is neither remapped nor aimed
- * at shared reference data, so a column added later cannot be silently copied with a stale reference.
+ * at shared reference data, or a column names a row with no foreign key and no word here, so a column added later cannot
+ * be silently copied with a stale reference.
  *
  * Three properties the run keeps, none of which a constraint states:
  *  - a clone's ids are derived from the base id and the copy number, and carry UUID version 8 where the application's
@@ -118,6 +119,15 @@ final class ScaleGenerator
         'invoice_line.invoice_id', 'invoice_line.deducts_invoice_id', 'invoice_line_tax.line_id', 'invoice_tax.invoice_id', 'payment.invoice_id',
     ];
 
+    /**
+     * Columns of a cloned table naming a row by its id with no foreign key to say so, which no constraint would refuse:
+     * a copy points them at its own copy, empties them, or keeps a person, whom a copy shares.
+     */
+    private const array UNCONSTRAINED = [
+        'invoice.issued_by', 'invoice.quote_id', 'invoice.received_by_contact_id', 'invoice_line.credited_line_id',
+        'invoice_line.left_with_line_id', 'invoice_line.source_delivery_note_line_id', 'payment.recorded_by',
+    ];
+
     /** Copies that share one set of customers. */
     private const int CUSTOMER_SET = 10;
 
@@ -183,6 +193,13 @@ final class ScaleGenerator
             if (!\in_array($name, self::REMAPPED, true) && !\in_array($target, [...self::SHARED, 'company'], true)) {
                 $out[] = \sprintf('%s points at %s, which a copy neither remaps nor shares', $name, $target);
             }
+        }
+        $unconstrained = Rows::texts($connection->fetchFirstColumn(
+            "SELECT c.table_name || '.' || c.column_name FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.data_type = 'uuid' AND c.column_name <> 'id' AND c.table_name = ANY (string_to_array(?, ',')) AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_class t ON t.oid = k.conrelid JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey) WHERE k.contype = 'f' AND k.connamespace = 'public'::regnamespace AND t.relname = c.table_name AND a.attname = c.column_name) ORDER BY 1",
+            [implode(',', self::CLONED)],
+        ));
+        foreach (array_diff($unconstrained, self::UNCONSTRAINED) as $name) {
+            $out[] = \sprintf('%s names a row no foreign key says, which a copy keeps as it is', $name);
         }
         foreach (self::CLONED as $table) {
             if (0 === Rows::int($connection->fetchOne("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?", [$table]))) {
@@ -359,6 +376,8 @@ final class ScaleGenerator
                 'corrects_invoice_id' => $derived('corrects_invoice_id'),
                 // Quotes are not cloned: a copy names none, its deposits staying deposits of their own copy.
                 'quote_id' => 'NULL',
+                // Nor are contacts: who received the goods stays named, as a person typed by hand is.
+                'received_by_contact_id' => 'NULL',
                 'customer_id' => 'nc.id',
                 // A placeholder, so the unique index has something to hold; the real number is assigned last.
                 'number' => "CASE WHEN src.number IS NULL THEN NULL ELSE '~' || scale.derived_id(src.id, x.c)::text END",
@@ -383,7 +402,7 @@ final class ScaleGenerator
         $this->insert(
             'invoice_line',
             "FROM invoice_line src CROSS JOIN $copies WHERE src.company_id = :company AND $isBase",
-            ['id' => $derived('id'), 'invoice_id' => $derived('invoice_id'), 'deducts_invoice_id' => $derived('deducts_invoice_id'), 'left_with_line_id' => $derived('left_with_line_id'), 'source_delivery_note_line_id' => 'NULL'],
+            ['id' => $derived('id'), 'invoice_id' => $derived('invoice_id'), 'deducts_invoice_id' => $derived('deducts_invoice_id'), 'credited_line_id' => $derived('credited_line_id'), 'left_with_line_id' => $derived('left_with_line_id'), 'source_delivery_note_line_id' => 'NULL'],
             ['company' => $company],
         );
         $this->insert(

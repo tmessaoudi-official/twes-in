@@ -40,6 +40,9 @@ final class ScaleGeneratorTest extends ApiTestCase
         self::assertSame(0, $this->number("SELECT COUNT(*) FROM invoice i JOIN customer c ON c.id = i.customer_id WHERE i.customer_snapshot IS NOT NULL AND i.customer_snapshot->>'name' <> c.name"), 'an invoice\'s snapshot names its own customer, not the base one');
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM invoice i WHERE i.amount_paid <> (SELECT COALESCE(SUM(p.amount), 0) FROM payment p WHERE p.invoice_id = i.id)'), 'what an invoice says it was paid is its payments');
         self::assertSame(0, $this->number("SELECT COUNT(*) FROM invoice WHERE company_id = (SELECT id FROM company WHERE name = ?) AND document_type = 'credit_note' AND corrects_invoice_id IS NULL", [self::COMPANY]));
+        self::assertGreaterThan(0, $this->number("SELECT COUNT(*) FROM invoice_line WHERE credited_line_id IS NOT NULL AND substr(id::text, 15, 1) = '8'"), 'the demo credits lines, or the next one proves nothing');
+        self::assertSame(0, $this->number('SELECT COUNT(*) FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id LEFT JOIN invoice_line credited ON credited.id = l.credited_line_id WHERE l.credited_line_id IS NOT NULL AND credited.invoice_id IS DISTINCT FROM i.corrects_invoice_id'), 'a credit note\'s line credits a line of the invoice it corrects');
+        self::assertSame(0, $this->number('SELECT COUNT(*) FROM invoice i LEFT JOIN contact c ON c.id = i.received_by_contact_id WHERE i.received_by_contact_id IS NOT NULL AND c.customer_id IS DISTINCT FROM i.customer_id'), 'who received the goods is a contact of the invoice\'s own customer');
         self::assertGreaterThan(0, $this->number('SELECT COUNT(*) FROM invoice WHERE pdf_file_id IS NULL AND number IS NOT NULL AND status <> \'draft\''), 'a clone has no stored PDF: it is rendered on first request, a state the application already produces');
     }
 
