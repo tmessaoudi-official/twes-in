@@ -19,6 +19,7 @@ import { ResetPasswordPage } from './reset-password-page';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      form: { errors: { required: 'À remplir.' } },
       password_reset: {
         reset: { done: 'Mot de passe changé.', password_hint: 'Au moins {{min}} caractères.' },
         errors: {
@@ -110,6 +111,17 @@ describe('ResetPasswordPage', () => {
 
     expect(facade.reset).not.toHaveBeenCalled();
     expect(query('reset-mismatch')?.textContent).toContain('Pas identiques');
+  });
+
+  it('says to type the password again when its second entry is left empty', async () => {
+    const { fixture, query } = await render();
+    expect(query('reset-again-error')).toBeNull();
+
+    await submit(fixture, query, LONG, '');
+    fixture.detectChanges();
+
+    expect(facade.reset).not.toHaveBeenCalled();
+    expect(query('reset-again-error')?.textContent?.trim()).toBe('À remplir.');
   });
 
   it('does not send a password shorter than the API takes, and says the length it read', async () => {
