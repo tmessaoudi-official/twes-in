@@ -28,6 +28,14 @@
         "invalid": "This link is not valid.",
         "network": "The computer does not answer. Check the phone's connection.",
         "too_fast": "Too many links tried from this phone: try again in a few minutes."
+      },
+      "found": "{{name}}",
+      "retired": "{{name}} is no longer sold",
+      "unknown": "No product carries the code {{code}}",
+      "no_answer": "No answer for the code {{code}}: look at the computer, then scan it again.",
+      "photo": {
+        "nowhere": "Open a product's Photos tab on the computer, then take the photo again.",
+        "lost": "The photo did not reach the computer. Take it again."
       }
     }
   }

@@ -23,8 +23,11 @@ export type ScanOutcome =
       readonly params?: Record<string, unknown>;
       /** What the scan was taken as, for a phone that sent it: the name and a unit's customer price, never the cost. */
       readonly product?: { readonly name: string; readonly unitPrice: string };
-      /** Takes back what the scan did; absent when nothing can be. */
-      readonly undo?: () => void;
+      /**
+       * Takes back what the scan did, and answers whether it did: false when what the scan had filled was changed or
+       * removed since, which it leaves alone. Absent when nothing can be taken back.
+       */
+      readonly undo?: () => boolean;
     }
   | { readonly kind: 'refused'; readonly key: string; readonly params?: Record<string, unknown> }
   /** Not something this screen acts on: the generic card takes it. */
@@ -44,7 +47,9 @@ export const SCAN_LOG_SIZE = 20;
 
 interface Standing {
   readonly entry: ScanLogEntry;
-  readonly undo: () => void;
+  readonly undo: () => boolean;
+  /** The screen the scan acted on: once it is gone, there is nothing left to take back on it. */
+  readonly on: ScanHandler;
 }
 
 /**
@@ -58,7 +63,8 @@ export class ScanBus {
   private readonly handlers: ScanHandler[] = [];
   private unclaimed: ((scan: Scan) => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
-  private readonly standing: Standing[] = [];
+  /** The scans that can still be taken back, latest last. */
+  private readonly standing = sessionSignal<readonly Standing[]>([]);
   private readonly entries = sessionSignal<readonly ScanLogEntry[]>([]);
 
   /** The count typed before the next scan ("5×"); it applies to that scan alone. */
@@ -76,6 +82,7 @@ export class ScanBus {
     inject(DestroyRef).onDestroy(() => {
       const at = this.handlers.indexOf(handler);
       if (at !== -1) this.handlers.splice(at, 1);
+      this.standing.update((standing) => standing.filter((each) => each.on !== handler));
     });
   }
 
@@ -98,9 +105,9 @@ export class ScanBus {
     return run;
   }
 
-  /** Takes back the latest scan that can still be taken back; false when none can. */
+  /** Takes back the latest scan of a screen still open, or says why it was left; false when there is none. */
   undoLast(): boolean {
-    const last = this.standing.pop();
+    const last = this.standing().at(-1);
     if (last === undefined) return false;
     this.undo(last);
     return true;
@@ -129,26 +136,32 @@ export class ScanBus {
       this.unclaimed?.(scan);
     } else if (outcome.kind === 'refused') {
       this.feedback.failure(outcome.key, outcome.params);
-    } else if (outcome.undo === undefined) {
+    } else if (
+      outcome.undo === undefined ||
+      handler === undefined ||
+      !this.handlers.includes(handler)
+    ) {
+      // Nothing to take back, or a screen that closed while it read the scan.
       this.feedback.success(outcome.key, outcome.params);
     } else {
-      const standing: Standing = { entry, undo: outcome.undo };
-      this.standing.push(standing);
+      const standing: Standing = { entry, undo: outcome.undo, on: handler };
+      this.standing.update((all) => [...all, standing]);
       this.feedback.success(outcome.key, outcome.params, {
         key: 'scan.undo',
-        run: () => {
-          const at = this.standing.indexOf(standing);
-          if (at === -1) return;
-          this.standing.splice(at, 1);
-          this.undo(standing);
-        },
+        run: () => this.undo(standing),
       });
     }
     return outcome;
   }
 
   private undo(standing: Standing): void {
-    standing.undo();
+    const stands = this.standing().includes(standing);
+    this.standing.update((all) => all.filter((each) => each !== standing));
+    // The toast outlives the screen it speaks of: pressed after it closed, « Annuler » says that nothing was undone.
+    if (!stands || !standing.undo()) {
+      this.feedback.notice('scan.undo_kept', { code: standing.entry.code });
+      return;
+    }
     this.entries.update((entries) =>
       entries.map((each) => (each === standing.entry ? { ...each, undone: true } : each)),
     );

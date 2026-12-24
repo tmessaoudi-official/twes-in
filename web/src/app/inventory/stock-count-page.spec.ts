@@ -587,6 +587,7 @@ describe('StockCountPage', () => {
     TestBed.inject(ScanBus).undoLast();
     await settle();
     expect((q('stock-count-0-counted') as HTMLInputElement).value).toBe('9');
+    expect(said().at(-1)).toMatchObject({ kind: 'notice', key: 'scan.undo_kept' });
 
     scans.named.mockResolvedValue(scanOf('p3', { lot: 'L-1' }));
     await scanned('5449000000996');
@@ -598,6 +599,7 @@ describe('StockCountPage', () => {
     TestBed.inject(ScanBus).undoLast();
     await settle();
     expect(q('stock-count-empty')).not.toBeNull();
+    expect(said().at(-1)).toMatchObject({ kind: 'notice', key: 'scan.undo_kept' });
   });
 
   it('says on its line why a count failed, whatever the next lines did', async () => {

@@ -35,7 +35,7 @@ import { StockPage } from './stock-page';
 import { ProductScans } from '../products/scan/product-scans';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { ScanBus } from '../shared/scan/scan-bus';
-import { provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import { noticeToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { exportEntry } from '../shared/testing/list-export';
 import { announceSaved } from '../shared/testing/live';
 
@@ -973,6 +973,35 @@ describe('StockPage', () => {
       expect(values()).toMatchObject({ productId: 'p3', lotCode: 'SN-1', quantity: '1' });
     });
 
+    it('takes back a serial number scanned after a count was typed, which stays one piece', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      const serial = (number: string) => ({
+        ...glue,
+        productId: 'p4',
+        reference: 'ART-4',
+        name: 'Casque',
+        role: 'unit' as const,
+        quantity: 1,
+        lot: null,
+        useBy: null,
+        serial: number,
+      });
+      scans.named.mockResolvedValue(serial('SN-1'));
+      await scanned(glue.code);
+      await settle();
+      scans.named.mockResolvedValue(serial('SN-2'));
+      TestBed.inject(ScanBus).multiplier.set(5);
+      await scanned(glue.code);
+      expect(values()).toMatchObject({ lotCode: 'SN-2', quantity: '1' });
+      await settle();
+
+      TestBed.inject(ScanBus).undoLast();
+
+      expect(values()).toMatchObject({ lotCode: 'SN-1', quantity: '1' });
+      expect(noticeToasts()).toEqual([]);
+    });
+
     // Audit 2026-10-06, A-12: one serial number is one piece, so the same one scanned again is not one more.
     it('refuses the same serial number scanned twice, and leaves the line as it was', async () => {
       q('stock-receive')!.click();
@@ -1024,6 +1053,40 @@ describe('StockPage', () => {
       await settle();
       await scanned('R1');
       expect(values()['locationId']).toBe('l2');
+    });
+
+    it('leaves a place chosen by hand since the label was scanned, and says nothing was taken back', async () => {
+      q('stock-move')!.click();
+      await settle();
+      await scanned('R1');
+      form().get('toLocationId')!.setValue('l1');
+
+      TestBed.inject(ScanBus).undoLast();
+
+      expect(values()['toLocationId']).toBe('l1');
+      expect(noticeToasts()).toEqual([{ key: 'scan.undo_kept', params: { code: 'R1' } }]);
+    });
+
+    it('leaves a quantity typed since the scan, and takes back a scan without what was typed beside it', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      await scanned(glue.code);
+      await settle();
+      await scanned(glue.code);
+      form().get('supplierReference')!.setValue('BL-77');
+
+      TestBed.inject(ScanBus).undoLast();
+      expect(values()).toMatchObject({
+        productId: 'p3',
+        quantity: '12',
+        supplierReference: 'BL-77',
+      });
+
+      form().get('quantity')!.setValue('7');
+      TestBed.inject(ScanBus).undoLast();
+      expect(values()).toMatchObject({ productId: 'p3', lotCode: 'L-09', quantity: '7' });
+      expect(noticeToasts()).toEqual([{ key: 'scan.undo_kept', params: { code: glue.code } }]);
     });
 
     it('takes a code another shop also uses in the shop of the place in hand, and asks for the label where it names neither', async () => {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { loadOnce } from './load-once';
+
 /** Where the build puts the decoder and the licence texts of what it compiles in (web/angular.json, assets). */
 export const ZXING_READER_PATH = '/vendor/zxing-reader/';
 
@@ -37,34 +39,56 @@ export function composeCode(symbol: DecodedSymbol): string | null {
   return symbol.contentType === 'GS1' ? `${symbol.symbologyIdentifier}${symbol.text}` : symbol.text;
 }
 
-let zxingModule: Promise<typeof import('zxing-wasm/reader')> | null = null;
+/** What reading a frame asks of zxing-cpp's package. */
+export type Zxing = Pick<
+  typeof import('zxing-wasm/reader'),
+  'prepareZXingModule' | 'purgeZXingModule' | 'readBarcodes'
+>;
+
+/** The codes on a camera frame, read by the decoder `load` fetches with the first one. */
+export function codeReader(
+  load: () => Promise<Zxing>,
+): (frame: ImageData) => Promise<readonly string[]> {
+  const decoder = loadOnce(async () => {
+    const zxing = await load();
+    await fetchDecoder(zxing);
+    return zxing;
+  });
+  return async (frame) => {
+    const zxing = await decoder();
+    const symbols = await zxing.readBarcodes(frame, {
+      formats: [...FORMATS],
+      // Plain keeps a GS1 label's group separators, where the default renders "(01)…" for people.
+      textMode: 'Plain',
+      tryHarder: true,
+      maxNumberOfSymbols: 4,
+    });
+    return symbols.map(composeCode).filter((code): code is string => code !== null);
+  };
+}
+
+/**
+ * Fetches the WebAssembly now rather than with the first reading, so one that did not arrive is told from a frame that
+ * cannot be read. The package keeps the failure and would answer it to every later reading: it is made to forget it.
+ */
+async function fetchDecoder(zxing: Zxing): Promise<void> {
+  try {
+    await zxing.prepareZXingModule({
+      overrides: {
+        locateFile: (path: string, prefix: string) =>
+          path.endsWith('.wasm') ? `${ZXING_READER_PATH}${path}` : `${prefix}${path}`,
+      },
+      fireImmediately: true,
+    });
+  } catch (failure) {
+    zxing.purgeZXingModule();
+    throw failure;
+  }
+}
 
 /**
  * The codes on a camera frame, read by zxing-cpp compiled to WebAssembly, reader build only, served from our own origin
  * and never from the CDN the package defaults to. Loaded with the first frame, as the reader's own module is: nobody
  * who never opens the camera downloads either.
  */
-export async function readCodes(frame: ImageData): Promise<readonly string[]> {
-  const zxing = await loaded();
-  const symbols = await zxing.readBarcodes(frame, {
-    formats: [...FORMATS],
-    // Plain keeps a GS1 label's group separators, where the default renders "(01)…" for people.
-    textMode: 'Plain',
-    tryHarder: true,
-    maxNumberOfSymbols: 4,
-  });
-  return symbols.map(composeCode).filter((code): code is string => code !== null);
-}
-
-function loaded(): Promise<typeof import('zxing-wasm/reader')> {
-  zxingModule ??= import('zxing-wasm/reader').then((zxing) => {
-    zxing.prepareZXingModule({
-      overrides: {
-        locateFile: (path: string, prefix: string) =>
-          path.endsWith('.wasm') ? `${ZXING_READER_PATH}${path}` : `${prefix}${path}`,
-      },
-    });
-    return zxing;
-  });
-  return zxingModule;
-}
+export const readCodes = codeReader(() => import('zxing-wasm/reader'));

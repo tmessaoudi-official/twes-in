@@ -3653,6 +3653,25 @@ describe('InvoicePage', () => {
       expect(display.clear).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps the customer display when the count was typed since the scan, and says nothing was taken back', async () => {
+      invoice.set(draft);
+      await open('i1');
+      scans.named.mockResolvedValue(coffee);
+      await scanned('3017620422003');
+      await settle();
+      type('line-0-quantity', '5');
+      await settle();
+
+      TestBed.inject(ScanBus).undoLast();
+      await settle();
+
+      expect(quantityOf(0)).toBe('5');
+      expect(display.clear).not.toHaveBeenCalled();
+      expect(noticeToasts()).toEqual([
+        { key: 'scan.undo_kept', params: { code: '3017620422003' } },
+      ]);
+    });
+
     it('keeps the customer display through the first save, which opens the sale at its own address', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       await open(undefined);

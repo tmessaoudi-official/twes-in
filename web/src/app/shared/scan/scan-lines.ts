@@ -63,8 +63,8 @@ export interface ScanPlacement {
   readonly repeated?: boolean;
   /** The line's quantity once the scan landed. */
   readonly quantity: string;
-  /** Takes back exactly what the scan did, and nothing another change did since. */
-  readonly undo: () => void;
+  /** Takes back exactly what the scan did, and nothing another change did since; false when nothing was left to. */
+  readonly undo: () => boolean;
 }
 
 /**
@@ -98,7 +98,7 @@ export function scanIntoLines<L extends AbstractControl>(
       added: false,
       repeated: true,
       quantity: fields(lines.at(same)).quantity.value,
-      undo: () => undefined,
+      undo: () => false,
     };
   }
   if (same !== -1) {
@@ -114,7 +114,9 @@ export function scanIntoLines<L extends AbstractControl>(
       quantity: after,
       undo: () => {
         // Only the count this scan set is taken back: a quantity somebody typed since is theirs.
-        if (quantity.value === after) quantity.setValue(before);
+        if (quantity.value !== after || !lines.controls.includes(line)) return false;
+        quantity.setValue(before);
+        return true;
       },
     };
   }
@@ -137,7 +139,9 @@ export function scanIntoLines<L extends AbstractControl>(
       quantity: fields(line).quantity.value,
       undo: () => {
         const at = lines.controls.indexOf(line);
-        if (at !== -1) lines.setControl(at, replaced);
+        if (at === -1) return false;
+        lines.setControl(at, replaced);
+        return true;
       },
     };
   }
@@ -149,7 +153,9 @@ export function scanIntoLines<L extends AbstractControl>(
     quantity: fields(line).quantity.value,
     undo: () => {
       const at = lines.controls.indexOf(line);
-      if (at !== -1) lines.removeAt(at);
+      if (at === -1) return false;
+      lines.removeAt(at);
+      return true;
     },
   };
 }

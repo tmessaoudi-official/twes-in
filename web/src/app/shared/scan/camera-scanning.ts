@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LoadFailed } from '../errors/load-failed';
+
 /**
  * How long a code must have been out of the camera's view before it counts again. A camera sees the same label on
  * every frame for as long as it is held up, where a handheld scanner reads it once per trigger; a till counts the
@@ -49,12 +51,16 @@ export class CameraScanning {
 
   constructor(private readonly ports: CameraScanningPorts) {}
 
-  /** Reads one frame. A frame that cannot be read is skipped: the next one is a moment away. */
+  /**
+   * Reads one frame. A frame that cannot be read is skipped: the next one is a moment away. A decoder that could not be
+   * fetched is thrown (`LoadFailed`): no frame is read without it.
+   */
   async frame(): Promise<void> {
     let codes: readonly string[];
     try {
       codes = await this.ports.read();
-    } catch {
+    } catch (error) {
+      if (error instanceof LoadFailed) throw error;
       return;
     }
     const now = this.ports.now();

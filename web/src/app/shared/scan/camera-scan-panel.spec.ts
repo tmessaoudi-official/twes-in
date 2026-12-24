@@ -17,6 +17,8 @@ import { provideQuietFeedback } from '../testing/feedback';
 import { BarcodeReader } from './barcode-reader';
 import { Camera, type CameraDevice, CameraRefused } from './camera';
 import { CAMERA_CHOICE_KEY, CameraScanPanel } from './camera-scan-panel';
+import { CAMERA_FRAME_MS } from './camera-scanning';
+import { LoadFailed } from '../errors/load-failed';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -40,6 +42,7 @@ describe('CameraScanPanel', () => {
     devices: vi.fn(async () => devices),
     open: vi.fn(),
   };
+  const read = vi.fn(async (): Promise<readonly string[]> => []);
   let fixture: ComponentFixture<CameraScanPanel>;
   let storage: PageMemoryStorage;
 
@@ -69,6 +72,7 @@ describe('CameraScanPanel', () => {
     storage = new PageMemoryStorage();
     camera.open.mockReset();
     camera.devices.mockClear();
+    read.mockReset().mockResolvedValue([]);
     TestBed.configureTestingModule({
       imports: [CameraScanPanel],
       providers: [
@@ -81,7 +85,7 @@ describe('CameraScanPanel', () => {
         { provide: SETTINGS_STORAGE, useValue: storage },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: Session, useValue: { me: () => null } },
-        { provide: BarcodeReader, useValue: { read: vi.fn(async () => []) } },
+        { provide: BarcodeReader, useValue: { read } },
       ],
     });
   });
@@ -206,6 +210,66 @@ describe('CameraScanPanel', () => {
       expect(release).toHaveBeenCalledTimes(1);
     } finally {
       delete (navigator as unknown as Record<string, unknown>)['wakeLock'];
+    }
+  });
+
+  it('leaves no listener behind when it closes before the browser gave the camera', async () => {
+    const late = opensLater();
+    fixture = TestBed.createComponent(CameraScanPanel);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(camera.open).toHaveBeenCalled());
+    const listened = vi.spyOn(document, 'addEventListener');
+
+    fixture.destroy();
+    late.open();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(late.stop).toHaveBeenCalled();
+    expect(listened.mock.calls.map(([type]) => type)).not.toContain('visibilitychange');
+    listened.mockRestore();
+  });
+
+  it('says a camera that stopped by itself, and opens it again on asking', async () => {
+    const track = { stop: vi.fn(), onended: null as (() => void) | null };
+    camera.open.mockResolvedValueOnce({ getTracks: () => [track] } as unknown as MediaStream);
+    await open();
+
+    track.onended?.();
+    fixture.detectChanges();
+    expect(q('camera-refused')?.textContent).toContain('scan.camera.refused.lost');
+
+    camera.open.mockResolvedValueOnce(stream().stream);
+    q('camera-retry')!.click();
+    await settle();
+    expect(camera.open).toHaveBeenCalledTimes(2);
+    expect(q('camera-refused')).toBeNull();
+  });
+
+  it('says the code reader could not be loaded rather than read nothing, and loads it again on asking', async () => {
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage: vi.fn(), getImageData: vi.fn() } as never);
+    const wide = vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(640);
+    try {
+      camera.open.mockResolvedValue(stream().stream);
+      read.mockRejectedValueOnce(new LoadFailed(new Error('offline')));
+      await open();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(q('camera-refused')?.textContent).toContain('scan.camera.refused.decoder');
+      });
+      // Not asked for again on every frame: a reader that did not load waits for the person.
+      await new Promise((resolve) => setTimeout(resolve, CAMERA_FRAME_MS * 3));
+      expect(read).toHaveBeenCalledOnce();
+
+      q('camera-retry')!.click();
+      await settle();
+      await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
+      fixture.detectChanges();
+      expect(q('camera-refused')).toBeNull();
+    } finally {
+      context.mockRestore();
+      wide.mockRestore();
     }
   });
 

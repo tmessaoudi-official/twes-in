@@ -2854,6 +2854,7 @@
     "incremented": "{{name}} : quantité {{quantity}}.",
     "undo": "Annuler",
     "undone": "Scan {{code}} annulé.",
+    "undo_kept": "Scan {{code}} : rien n’a été annulé, ce qu’il avait rempli a changé depuis ou n’est plus à l’écran.",
     "failed": "Le scan n’a pas pu être traité. Réessayez.",
     "retired": "{{name}} est retiré de la vente : il n’est pas ajouté.",
     "serial_present": "{{name}} : ce numéro de série est déjà sur une ligne, il n’est pas ajouté une seconde fois.",
@@ -2869,7 +2870,9 @@
         "denied": "L’accès à la caméra est refusé : autorisez-le dans les réglages du navigateur pour ce site.",
         "none": "Aucune caméra n’est disponible sur cet appareil.",
         "busy": "La caméra est déjà utilisée par une autre application.",
-        "unsupported": "Ce navigateur ne peut pas ouvrir la caméra ici."
+        "unsupported": "Ce navigateur ne peut pas ouvrir la caméra ici.",
+        "lost": "La caméra s’est arrêtée : débranchée, ou prise par une autre application.",
+        "decoder": "Le lecteur de codes n’a pas pu être chargé : aucun code n’est lu. Vérifiez la connexion, puis réessayez."
       }
     },
     "phone": {
@@ -2888,6 +2891,7 @@
       "hint": "Scannez ce code avec l’appareil photo du téléphone, ou ouvrez cette adresse sur celui-ci. Aucune connexion n’y est demandée.",
       "qr": "Code QR du lien pour le téléphone",
       "opening": "Préparation du lien…",
+      "not_opened": "Le lien n’a pas pu être préparé.",
       "waiting": "En attente du téléphone",
       "connected": "Téléphone relié.",
       "expired": "Le code a expiré avant qu’un téléphone l’ouvre.",
@@ -2895,14 +2899,7 @@
       "disconnect": "Libérer le téléphone",
       "close": "Fermer",
       "ended": "Le téléphone n’est plus relié à cet onglet",
-      "not_released": "Le téléphone n’a pas pu être libéré : il s’arrêtera de lui-même, cet onglet ne le tenant plus.",
-      "found": "{{name}}",
-      "retired": "{{name}} n’est plus vendu",
-      "unknown": "Aucun produit ne porte le code {{code}}",
-      "photo": {
-        "nowhere": "Ouvrez l’onglet Photos d’un produit sur l’ordinateur, puis reprenez la photo.",
-        "lost": "La photo n’est pas arrivée sur l’ordinateur. Reprenez-la."
-      }
+      "not_released": "Le téléphone n’a pas pu être libéré : il s’arrêtera de lui-même, cet onglet ne le tenant plus."
     },
     "too_short": "Code de {{count}} {count, plural, one {caractère} other {caractères}} non lu comme un scan : ce navigateur lit les codes à partir de {shortest, plural, one {{{shortest}} caractère} other {{{shortest}} caractères}}. Changez-le dans « Mon compte › Cet appareil »."
   },
@@ -3298,6 +3295,7 @@
       "draft_of_bare": "{{customer}} · {{lines}}",
       "lines": "{count, plural, =0 {aucune ligne} one {une ligne} other {{{count}} lignes}}",
       "none": "Aucun brouillon ouvert",
+      "more": "Afficher d’autres brouillons",
       "unreadable": "Les brouillons n’ont pas pu être lus. Un nouveau brouillon reste possible.",
       "close": "Fermer",
       "taken_in": "{count, plural, one {Un produit ajouté aux lignes, à enregistrer} other {{{count}} produits ajoutés aux lignes, à enregistrer}}",

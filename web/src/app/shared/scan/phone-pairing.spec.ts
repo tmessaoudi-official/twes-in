@@ -43,8 +43,11 @@ describe('PhonePairing', () => {
     ...extra,
   });
 
+  const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+
   beforeEach(async () => {
     vi.useFakeTimers();
+    me.set({ user: { id: 'u-1' }, company: { id: 'c-1', countryCode: 'TN', currency: 'TND' } });
     api = {
       open: vi.fn(async () => ({
         id: 'p-1',
@@ -183,6 +186,20 @@ describe('PhonePairing', () => {
     expect(details.of).not.toHaveBeenCalled();
   });
 
+  it('tells the phone there was no answer, naming the code, when no card said what it is', async () => {
+    outcome = { kind: 'unclaimed' };
+
+    pairing.receive(publication('scan', { scan: SCAN, code: '999' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(api.echo.mock.calls[0][2]).toMatchObject({
+      outcome: 'unclaimed',
+      message: 'scan.phone.no_answer',
+      params: { code: '999' },
+      choices: [],
+    });
+  });
+
   it('answers a scan no screen claims with what its card offers, and a tap on the phone runs the choice', async () => {
     outcome = { kind: 'unclaimed' };
     const choose = vi.fn();
@@ -291,6 +308,116 @@ describe('PhonePairing', () => {
     expect(said.filter((each) => each.kind === 'failure').map((each) => each.key)).toEqual([
       'scan.phone.ended',
     ]);
+  });
+
+  it.each([
+    ['a server error', { unknown: '500' }],
+    ['too many requests', 'too_fast'],
+    ['a refusal that is not of the pairing', 'invalid'],
+  ] as const)(
+    'keeps the phone through %s, and tries again at the next heartbeat',
+    async (_, why) => {
+      pairing.receive(publication('claimed'));
+      api.renew.mockRejectedValueOnce(new PairingRefused(why));
+
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+      expect(pairing.state()?.phone).toBe('connected');
+      expect(said().filter((each) => each.kind === 'failure')).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+      expect(api.renew).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('says the phone is gone once refused for as long as the API holds a silent pairing', async () => {
+    api.renew.mockRejectedValue(new PairingRefused('invalid'));
+
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 2);
+    expect(pairing.state()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+
+    expect(pairing.state()).toBeNull();
+    expect(said().at(-1)).toMatchObject({ kind: 'failure', key: 'scan.phone.ended' });
+  });
+
+  it('does not let a new phone go for the refusal of the one before', async () => {
+    let refuse: () => void = () => undefined;
+    api.renew.mockImplementationOnce(
+      () => new Promise((_, reject) => (refuse = () => reject(new PairingRefused('ended')))),
+    );
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    api.open.mockResolvedValueOnce({ id: 'p-2', link: 'b'.repeat(64), address: null });
+    await pairing.open();
+
+    refuse();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(pairing.state()?.id).toBe('p-2');
+  });
+
+  it('lets the phone go when the session moves to another company, and says so', async () => {
+    pairing.receive(publication('claimed'));
+
+    me.set({ user: { id: 'u-1' }, company: { id: 'c-2', countryCode: 'FR', currency: 'EUR' } });
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(api.end).toHaveBeenCalledExactlyOnceWith('c-1', 'p-1');
+    expect(pairing.state()).toBeNull();
+    expect(said().at(-1)).toMatchObject({ kind: 'notice', key: 'scan.phone.ended' });
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    expect(api.renew).not.toHaveBeenCalled();
+  });
+
+  it('keeps the phone while the same company is read again', async () => {
+    me.set({ user: { id: 'u-1' }, company: { id: 'c-1', countryCode: 'TN', currency: 'TND' } });
+    TestBed.tick();
+
+    expect(api.end).not.toHaveBeenCalled();
+    expect(pairing.state()?.id).toBe('p-1');
+  });
+
+  it('asks for one link when it is opened twice at once, and keeps one heartbeat', async () => {
+    pairing.end();
+    api.open.mockClear();
+    let answer: () => void = () => undefined;
+    api.open.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ id: 'p-3', link: 'c'.repeat(64), address: null });
+        }),
+    );
+
+    const both = [pairing.ensure(), pairing.ensure()];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.open).toHaveBeenCalledOnce();
+    answer();
+    await Promise.all(both);
+    pairing.end();
+
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 2);
+    expect(api.renew).not.toHaveBeenCalled();
+  });
+
+  it('ends a link that arrives after it was let go', async () => {
+    pairing.end();
+    api.end.mockClear();
+    let answer: () => void = () => undefined;
+    api.open.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ id: 'p-4', link: 'd'.repeat(64), address: null });
+        }),
+    );
+    const opened = pairing.open();
+    pairing.end();
+    answer();
+    await opened;
+
+    expect(pairing.state()).toBeNull();
+    expect(api.end).toHaveBeenCalledExactlyOnceWith('c-1', 'p-4');
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    expect(api.renew).not.toHaveBeenCalled();
   });
 
   it('says the code lapsed when the API answers its heartbeat expired, and stops saying it is there', async () => {

@@ -20,7 +20,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -222,7 +222,9 @@ export class AppShell {
       (this.cameraAvailable && this.scanning()) || this.mayScan() || this.mayOpenCustomerScreen(),
   );
   private phoneOpen = false;
-  private scanOpen = false;
+  /** The card of the last code scanned that no screen took, while it is open. */
+  private scanCard: { readonly code: string; readonly ref: MatDialogRef<ProductScanCard> } | null =
+    null;
   private readonly scanGap = inject(ScanGap);
   private readonly scanMinLength = inject(ScanMinLength);
   private readonly wedge = new ScanWedge(
@@ -825,26 +827,32 @@ export class AppShell {
     this.scans.multiplier.set(null);
   }
 
-  /** The card of what a scan names, for somebody who may read the products; one at a time. */
+  /**
+   * The card of what a scan names, for somebody who may read the products. One at a time: the next code takes the place
+   * of the one on view, as a scan nobody shows would be lost; the same code read again keeps its card.
+   */
   private openScan(code: string): void {
     if (
-      this.scanOpen ||
+      this.scanCard?.code === code ||
       !this.auth.hasModule(PRODUCTS_MODULE) ||
       !this.auth.hasPermission('product.read')
     ) {
       return;
     }
-    this.scanOpen = true;
-    this.dialog
-      .open<ProductScanCard, ProductScanCardData>(ProductScanCard, {
-        data: { code, onView: this.productOnView.product() },
-        width: 'min(36rem, calc(100vw - 2rem))',
-        position: { top: '12vh' },
-        // The card itself, where its keys are read: the dialog's own container sits above it.
-        autoFocus: '[data-testid="product-scan-card"]',
-      })
-      .afterClosed()
-      .subscribe(() => (this.scanOpen = false));
+    this.scanCard?.ref.close();
+    const ref = this.dialog.open<ProductScanCard, ProductScanCardData>(ProductScanCard, {
+      data: { code, onView: this.productOnView.product() },
+      width: 'min(36rem, calc(100vw - 2rem))',
+      position: { top: '12vh' },
+      // The card itself, where its keys are read: the dialog's own container sits above it.
+      autoFocus: '[data-testid="product-scan-card"]',
+    });
+    const card = { code, ref };
+    this.scanCard = card;
+    // A card closes after the next one opened: only the one on view is forgotten.
+    ref.afterClosed().subscribe(() => {
+      if (this.scanCard === card) this.scanCard = null;
+    });
   }
 
   /**

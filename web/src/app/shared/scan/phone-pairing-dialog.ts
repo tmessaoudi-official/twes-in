@@ -12,7 +12,7 @@ import { PhonePairing } from './phone-pairing';
  * Lends a phone to this tab as a scanner (docs/SPEC.md § 7, 2026-09-23 09:45, slice 4): the link as a QR code for the
  * phone's camera and as an address to type, whether the phone is there yet, and the way to let it go. Closing the
  * dialog keeps the phone scanning; letting it go, leaving or signing out ends it. A code no phone opened in time is
- * said to have lapsed, with a new one a press away.
+ * said to have lapsed, and a link that could not be prepared to have failed, with a new one a press away.
  */
 @Component({
   selector: 'app-phone-pairing-dialog',
@@ -23,19 +23,28 @@ import { PhonePairing } from './phone-pairing';
 export class PhonePairingDialog implements OnInit {
   protected readonly pairing = inject(PhonePairing);
   private readonly dialog = inject(MatDialogRef<PhonePairingDialog>);
-  /** A new code is being asked for: one press asks once. */
+  /** A code is being asked for: one press asks once. */
   protected readonly opening = signal(false);
+  /** The code last asked for could not be made. */
+  protected readonly failed = signal(false);
 
   /** Opened again, it shows a code a phone can still claim: the one held, or a new one when it lapsed. */
-  async ngOnInit(): Promise<void> {
-    await this.pairing.ensure();
+  ngOnInit(): Promise<void> {
+    return this.prepare(() => this.pairing.ensure());
   }
 
   protected async renew(): Promise<void> {
     if (this.opening()) return;
+    await this.prepare(() => this.pairing.open());
+  }
+
+  private async prepare(asked: () => Promise<void>): Promise<void> {
     this.opening.set(true);
+    this.failed.set(false);
     try {
-      await this.pairing.open();
+      await asked();
+    } catch {
+      this.failed.set(true);
     } finally {
       this.opening.set(false);
     }

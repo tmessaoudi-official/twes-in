@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LoadFailed } from '../errors/load-failed';
 import { describe, expect, it } from 'vitest';
 import {
   CAMERA_ABSENT_FRAMES,
@@ -123,6 +124,16 @@ describe('CameraScanning', () => {
     for (let time = 0; time <= 1000; time += 100) await at(time);
 
     expect(accepted).toEqual(['A-1', 'B-2']);
+  });
+
+  it('says a decoder that did not load, which no later frame would read either', async () => {
+    const scanning = new CameraScanning({
+      now: () => 0,
+      read: () => Promise.reject(new LoadFailed(new Error('offline'))),
+      accept: () => undefined,
+    });
+
+    await expect(scanning.frame()).rejects.toBeInstanceOf(LoadFailed);
   });
 
   it('keeps scanning when a frame cannot be read', async () => {

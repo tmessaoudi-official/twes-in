@@ -51,7 +51,8 @@ import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { languageChoices } from '../shared/i18n/language-options';
-import { ScanGap, SCAN_GAP_DEFAULT_MS, suggestGap } from '../shared/scan/scan-gap';
+import { ScanGap, suggestGap } from '../shared/scan/scan-gap';
+import { SCAN_GAP_MS } from '../shared/scan/scan-wedge';
 import { ScanMinLength, SCAN_MIN_LENGTH_CHOICES } from '../shared/scan/scan-min-length';
 import { SCAN_MIN_LENGTH } from '../shared/scan/scan-wedge';
 import { SettingsFacade } from '../shared/settings/settings-facade';
@@ -277,7 +278,7 @@ export class AccountPage implements OnInit {
   protected readonly canPin = computed(() => this.companies().length > 1);
 
   protected readonly scanGap = inject(ScanGap);
-  protected readonly defaultGap = SCAN_GAP_DEFAULT_MS;
+  protected readonly defaultGap = SCAN_GAP_MS;
   protected readonly scanMinLength = inject(ScanMinLength);
   protected readonly defaultMinLength = SCAN_MIN_LENGTH;
   /** The lengths offered, each said as its number, the default named as the gap's is, so it can be found again. */

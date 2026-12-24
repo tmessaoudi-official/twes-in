@@ -2481,6 +2481,25 @@ describe('DeliveryNotePage', () => {
       expect(display.clear).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps the customer display when the count was typed since the scan, and says nothing was taken back', async () => {
+      note.set(draft);
+      await open('n1');
+      scans.named.mockResolvedValue(laptop);
+      await scanned('3017620422003');
+      await settle();
+      type('line-0-quantity', '5');
+      await settle();
+
+      TestBed.inject(ScanBus).undoLast();
+      await settle();
+
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('5');
+      expect(display.clear).not.toHaveBeenCalled();
+      expect(noticeToasts()).toEqual([
+        { key: 'scan.undo_kept', params: { code: '3017620422003' } },
+      ]);
+    });
+
     // One counter flow for every customer document: the total follows the note as an invoice's follows it.
     it('shows the customer display the note’s total, never an older one', async () => {
       note.set(draft);

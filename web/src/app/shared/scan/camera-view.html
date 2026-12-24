@@ -1,7 +1,13 @@
 @if (refused(); as reason) {
-  <p role="alert" class="m-0 text-error" data-testid="camera-refused">
+  <!-- Reopened from here only once it had opened: a browser's refusal is settled in the browser first. -->
+  <app-read-failed
+    testId="camera-refused"
+    retryTestId="camera-retry"
+    [retryable]="reason === 'lost' || reason === 'decoder'"
+    (retry)="retry()"
+  >
     {{ 'scan.camera.refused.' + reason | translate }}
-  </p>
+  </app-read-failed>
 }
 
 <!-- Muted and inline, which is what lets a phone play it without a tap and without going full screen. -->

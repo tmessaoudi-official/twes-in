@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ReadFailed } from '../feedback/read-failed';
 import { Select, type SelectOption } from '../form/select';
 import { SETTINGS_STORAGE, SettingsFacade } from '../settings/settings-facade';
 import { PRESENTATION } from '../settings/settings-registry';
@@ -25,6 +26,9 @@ import { CAMERA_FRAME_MS, CameraScanning } from './camera-scanning';
 /** Where this browser remembers the camera picked last (a per-viewer convenience, never needed to work). */
 export const CAMERA_CHOICE_KEY = 'twes.scan.camera';
 
+/** Why no code is read: the camera did not open, it stopped once open, or its frames have no decoder. */
+type CameraTrouble = CameraRefusal | 'lost' | 'decoder';
+
 /** The widest frame handed to the decoder; a larger one costs time and reads no better. */
 const FRAME_MAX_WIDTH = 960;
 
@@ -35,7 +39,7 @@ const FRAME_MAX_WIDTH = 960;
  */
 @Component({
   selector: 'app-camera-view',
-  imports: [FormsModule, Select, TranslatePipe],
+  imports: [FormsModule, ReadFailed, Select, TranslatePipe],
   templateUrl: './camera-view.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-3' },
@@ -63,7 +67,7 @@ export class CameraView implements OnInit {
     })),
   );
   protected readonly chosen = signal<string | null>(null);
-  protected readonly refused = signal<CameraRefusal | null>(null);
+  protected readonly refused = signal<CameraTrouble | null>(null);
   protected readonly lastRead = signal<string | null>(null);
 
   private stream: MediaStream | null = null;
@@ -95,6 +99,8 @@ export class CameraView implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.start(this.storage.getItem(CAMERA_CHOICE_KEY));
+    // Closed while the browser was asking the person: there is nothing left to keep awake.
+    if (this.closed) return;
     document.addEventListener('visibilitychange', this.keepAwake);
     void this.keepAwake();
     this.tick();
@@ -107,6 +113,11 @@ export class CameraView implements OnInit {
       // failure-kept: storage full or refused: the choice holds until the panel closes.
     }
     await this.start(deviceId);
+  }
+
+  /** Opens the camera chosen again, after it stopped or its decoder could not be fetched. */
+  protected retry(): Promise<void> {
+    return this.start(this.chosen());
   }
 
   private async start(deviceId: string | null): Promise<void> {
@@ -129,6 +140,12 @@ export class CameraView implements OnInit {
       return;
     }
     this.stream = opened;
+    for (const track of opened.getTracks()) {
+      // Unplugged, taken by another application or withdrawn: the browser says it here, never to who stopped it.
+      track.onended = () => {
+        if (this.stream === opened) this.giveUp('lost');
+      };
+    }
     this.refused.set(null);
     this.chosen.set(deviceId);
     const video = this.video().nativeElement;
@@ -141,6 +158,12 @@ export class CameraView implements OnInit {
     this.devices.set(await this.camera.devices());
   }
 
+  /** Lets the camera go and says why: a picture left on view would look as if it were still read. */
+  private giveUp(why: CameraTrouble): void {
+    this.stop();
+    this.refused.set(why);
+  }
+
   private stop(): void {
     for (const track of this.stream?.getTracks() ?? []) track.stop();
     this.stream = null;
@@ -151,7 +174,12 @@ export class CameraView implements OnInit {
     this.timer = setTimeout(async () => {
       if (!this.reading) {
         this.reading = true;
-        await this.scanning.frame();
+        try {
+          await this.scanning.frame();
+        } catch {
+          // The one thing a frame throws: its decoder could not be fetched.
+          if (!this.closed) this.giveUp('decoder');
+        }
         this.reading = false;
       }
       this.tick();

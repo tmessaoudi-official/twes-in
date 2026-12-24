@@ -3,12 +3,10 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { SETTINGS_STORAGE } from '../settings/settings-facade';
 import { StorageChanges } from '../settings/storage-changes';
+import { SCAN_GAP_MS } from './scan-wedge';
 
 /** Where this browser keeps how close two keystrokes must be to come from its scanner. */
 export const SCAN_GAP_KEY = 'twes.scan.gap';
-
-/** What a wedge scanner is told from a hand by until this browser measures its own. */
-export const SCAN_GAP_DEFAULT_MS = 30;
 
 /** The widest and narrowest gap that still tells a scanner from a hand: below or above, one passes for the other. */
 const GAP_MIN_MS = 10;
@@ -50,7 +48,7 @@ export class ScanGap {
   }
 
   reset(): void {
-    this.value.set(SCAN_GAP_DEFAULT_MS);
+    this.value.set(SCAN_GAP_MS);
     try {
       this.storage.removeItem(SCAN_GAP_KEY);
     } catch {
@@ -61,9 +59,9 @@ export class ScanGap {
   private remembered(): number {
     try {
       const stored = Number(this.storage.getItem(SCAN_GAP_KEY));
-      return within(stored) ? stored : SCAN_GAP_DEFAULT_MS;
+      return within(stored) ? stored : SCAN_GAP_MS;
     } catch {
-      return SCAN_GAP_DEFAULT_MS;
+      return SCAN_GAP_MS;
     }
   }
 }

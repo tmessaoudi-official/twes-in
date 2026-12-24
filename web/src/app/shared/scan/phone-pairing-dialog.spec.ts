@@ -100,6 +100,50 @@ describe('PhonePairingDialog', () => {
     expect(q('phone-pair-renew')).toBeNull();
   });
 
+  it('says the link could not be prepared, and prepares it on asking again', async () => {
+    pairing.ensure.mockRejectedValueOnce(new Error('down'));
+    await open();
+
+    expect(q('phone-pair-opening')).toBeNull();
+    expect(q('phone-pair-failed')?.textContent).toContain('scan.phone.not_opened');
+
+    q('phone-pair-retry')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q('phone-pair-failed')).toBeNull();
+    expect(q('phone-pair-status')?.textContent).toContain('scan.phone.waiting');
+  });
+
+  it('says so too when a new code could not be made in place of the lapsed one', async () => {
+    await open();
+    state.set({ id: 'p-1', url: 'https://twes.example/pair#abc', phone: 'expired' });
+    fixture.detectChanges();
+    pairing.open.mockImplementationOnce(async () => {
+      state.set(null);
+      throw new Error('down');
+    });
+
+    q('phone-pair-renew')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q('phone-pair-failed')).not.toBeNull();
+    expect(q('phone-pair-retry')).not.toBeNull();
+  });
+
+  it('says the phone is gone when the lending ends while it is open, and offers a new code', async () => {
+    await open();
+    state.set(null);
+    fixture.detectChanges();
+
+    expect(q('phone-pair-opening')).toBeNull();
+    expect(q('phone-pair-status')?.textContent).toContain('scan.phone.ended');
+    q('phone-pair-retry')!.click();
+    await fixture.whenStable();
+    expect(pairing.open).toHaveBeenCalledTimes(2);
+  });
+
   it('lets the phone go', async () => {
     await open();
 

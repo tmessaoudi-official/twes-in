@@ -627,17 +627,31 @@ export class StockPage implements OnInit {
       productId: product.id,
       lotCode,
       lotExpiresOn: named.useBy ?? (same ? (before['lotExpiresOn'] ?? '') : ''),
-      quantity: same ? addCount(String(before['quantity'] ?? ''), pieces) : String(pieces),
+      // A serial number is one piece, whatever count was typed before its scan.
+      quantity:
+        product.tracking === 'serial'
+          ? '1'
+          : same
+            ? addCount(String(before['quantity'] ?? ''), pieces)
+            : String(pieces),
     });
     this.proposeHome(filled, product);
+    const left = filled.getRawValue();
     return {
       kind: 'done',
       key: 'inventory.scan.filled',
       params: { name: product.name },
       product: { name: named.name, unitPrice: named.unitPriceGross },
       undo: () => {
+        const now = this.form()?.getRawValue();
+        // The product, its lot or the quantity named since is the person's.
+        const kept = ['productId', 'lotCode', 'quantity'];
+        if (now === undefined || kept.some((field) => now[field] !== left[field])) return false;
         this.product.set(chosenBefore);
-        this.form()?.patchValue(before);
+        // What was typed beside it since, a note or another place, stays.
+        const filledIn = Object.entries(before).filter(([field]) => now[field] === left[field]);
+        this.form()?.patchValue(Object.fromEntries(filledIn));
+        return true;
       },
     };
   }
@@ -658,7 +672,13 @@ export class StockPage implements OnInit {
       kind: 'done',
       key: 'inventory.scan.location_set',
       params: { name: locationLabels(this.facade.locations()).get(locationId) ?? code },
-      undo: () => this.form()?.get(field)?.setValue(before),
+      undo: () => {
+        const now = this.form()?.get(field);
+        // Another place chosen since is the person's.
+        if (!now || now.value !== locationId) return false;
+        now.setValue(before);
+        return true;
+      },
     };
   }
 

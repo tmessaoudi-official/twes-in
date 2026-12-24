@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { saidAlready } from '../errors/said-already';
 import { Feedback } from '../feedback/feedback';
 import { FormatFacade } from '../i18n/format-facade';
@@ -15,6 +15,9 @@ import { typedText } from '../form/typed-text';
 
 /** How often the tab says it is still there; the API lets a pairing lapse after 90 seconds without a word. */
 export const HEARTBEAT_MS = 30_000;
+
+/** How long the API keeps a pairing without a word from its tab; refused for as long, the pairing is gone there. */
+const LAPSE_MS = 90_000;
 
 /** How long an unclaimed scan waits for its card to say what it offers before the phone hears it was not known. */
 const OFFER_WAIT_MS = 4_000;
@@ -59,6 +62,12 @@ export class PhonePairing {
   private readonly current = signal<PairingState | null>(null);
   private companyId: string | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
+  /** The link being asked for: whoever asks meanwhile waits for that one, never for a second. */
+  private opening: Promise<void> | null = null;
+  /** The company the phone is lent under, from the moment its link is asked for. */
+  private lentUnder: string | null = null;
+  /** When the API last took a word of this tab's for the pairing. */
+  private heardAt = 0;
   private readonly seen: string[] = [];
   private readonly takers: PhotoTaker[] = [];
   /** The last echo that offered choices, which is the only one a tap can answer. */
@@ -69,15 +78,38 @@ export class PhonePairing {
   constructor() {
     // Closing the tab ends the lending now, so the phone is told and stops instead of scanning into nothing.
     inject(DOCUMENT).defaultView?.addEventListener('pagehide', () => this.leave());
+    // The phone was lent under one company: what it scans must never land in the next. Signed out, the shell ends it.
+    effect(() => {
+      const me = this.session.me();
+      if (me) untracked(() => this.follow(me.company?.id ?? null));
+    });
   }
 
   /** A new link; a phone already lent by this tab is let go first. */
-  async open(): Promise<void> {
+  open(): Promise<void> {
+    if (this.opening !== null) return this.opening;
     const companyId = this.session.me()?.company?.id;
-    if (companyId === undefined) return;
+    if (companyId === undefined) return Promise.resolve();
     this.end();
+    this.lentUnder = companyId;
+    const opening: Promise<void> = this.ask(companyId, () => this.opening === opening).finally(
+      () => {
+        if (this.opening === opening) this.opening = null;
+      },
+    );
+    this.opening = opening;
+    return opening;
+  }
+
+  private async ask(companyId: string, wanted: () => boolean): Promise<void> {
     const opened = await this.api.open(companyId);
+    if (!wanted()) {
+      // Let go before it arrived: nobody holds it, and no heartbeat may keep it alive.
+      this.release(companyId, opened.id);
+      return;
+    }
     this.companyId = companyId;
+    this.heardAt = Date.now();
     this.current.set({
       id: opened.id,
       // A tab on localhost shows a link no phone can follow; the API names the address a phone reaches, if any.
@@ -118,11 +150,22 @@ export class PhonePairing {
     const state = this.current();
     const companyId = this.companyId;
     this.stop();
-    if (state !== null && companyId !== null) {
-      void this.api.end(companyId, state.id).catch((error: unknown) => {
-        if (!saidAlready(error)) this.feedback.failure('scan.phone.not_released');
-      });
-    }
+    if (state !== null && companyId !== null) this.release(companyId, state.id);
+  }
+
+  private release(companyId: string, id: string): void {
+    void this.api.end(companyId, id).catch((error: unknown) => {
+      if (!saidAlready(error)) this.feedback.failure('scan.phone.not_released');
+    });
+  }
+
+  /** Lets the phone go once the session is under another company than the one it was lent under, and says so. */
+  private follow(companyId: string | null): void {
+    if (this.lentUnder === null || this.lentUnder === companyId) return;
+    const connected = this.current()?.phone === 'connected';
+    this.end();
+    // Said after the company's own toast, which it must not cover.
+    if (connected) void this.feedback.idle().then(() => this.feedback.notice('scan.phone.ended'));
   }
 
   private leave(): void {
@@ -177,7 +220,7 @@ export class PhonePairing {
     const outcome = await this.bus.receive(code, 'phone');
     const offer = outcome.kind === 'unclaimed' ? await this.offers.next(code, OFFER_WAIT_MS) : null;
     const lines = await this.detailsOf(code, outcome, offer);
-    const echo = { ...this.echoOf(scanId, outcome, offer), details: lines };
+    const echo = { ...this.echoOf(scanId, code, outcome, offer), details: lines };
     this.offered = offer !== null && echo.choices.length > 0 ? { echo: echo.id, offer } : null;
     await this.send(echo);
   }
@@ -239,14 +282,20 @@ export class PhonePairing {
     offered.offer.choose(choice);
   }
 
-  private echoOf(scanId: string, outcome: ScanOutcome, offer: ScanOffer | null): PairingEcho {
+  private echoOf(
+    scanId: string,
+    code: string,
+    outcome: ScanOutcome,
+    offer: ScanOffer | null,
+  ): PairingEcho {
     const base = { id: crypto.randomUUID(), scan: scanId };
     if (outcome.kind === 'unclaimed') {
       return {
         ...base,
         outcome: 'unclaimed',
-        message: offer?.message ?? 'scan.phone.unknown',
-        params: flat(offer?.params ?? {}),
+        // No card answered in time, which says nothing of the code: only the card knows a code is nobody's.
+        message: offer?.message ?? 'scan.phone.no_answer',
+        params: flat(offer?.params ?? { code }),
         product: offer?.product ? this.shown(offer.product) : null,
         choices: (offer?.choices ?? []).map(({ id, label }) => ({ id, label })),
       };
@@ -275,8 +324,9 @@ export class PhonePairing {
     if (state === null || this.companyId === null) return;
     try {
       await this.api.echo(this.companyId, state.id, echo);
+      this.heardAt = Date.now();
     } catch (error) {
-      this.lapsed(error);
+      this.lapsed(state.id, error);
     }
   }
 
@@ -285,21 +335,26 @@ export class PhonePairing {
     if (state === null || this.companyId === null) return;
     try {
       await this.api.renew(this.companyId, state.id);
+      this.heardAt = Date.now();
     } catch (error) {
-      this.lapsed(error);
+      this.lapsed(state.id, error);
     }
   }
 
   /**
-   * A refusal means the pairing is over (signed out elsewhere, the company closed), or that its link lapsed before a
-   * phone claimed it; a lost network is retried.
+   * The API's word that the pairing is over (signed out elsewhere, let go), or that its link lapsed before a phone
+   * claimed it. A lost network, a server error or too many sends says nothing of the pairing, and the next heartbeat
+   * asks again; refused for as long as the API holds a silent pairing, it is gone whatever the refusals say.
    */
-  private lapsed(error: unknown): void {
+  private lapsed(id: string, error: unknown): void {
+    if (this.current()?.id !== id) return;
     if (!(error instanceof PairingRefused) || error.reason === 'network') return;
     if (error.reason === 'expired') {
       this.expire();
       return;
     }
+    const over = error.reason === 'ended' || error.reason === 'unknown';
+    if (!over && Date.now() - this.heardAt < LAPSE_MS) return;
     this.stop();
     if (!saidAlready(error)) this.feedback.failure('scan.phone.ended');
   }
@@ -324,6 +379,8 @@ export class PhonePairing {
     this.quiet();
     this.current.set(null);
     this.companyId = null;
+    this.lentUnder = null;
+    this.opening = null;
     this.offered = null;
   }
 }

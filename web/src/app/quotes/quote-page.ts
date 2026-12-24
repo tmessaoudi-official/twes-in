@@ -1307,11 +1307,12 @@ export class QuotePage {
       {
         ...placed,
         undo: () => {
-          placed.undo();
+          if (!placed.undo()) return false;
           // A count taken back may fall below the list's quantity break the scan reached.
           if (!placed.added) this.linesEditor()?.scanned(line, product);
           this.onDisplay = null;
           this.display.clear();
+          return true;
         },
       },
       { name: product.name, unitPrice: named.unitPriceGross },

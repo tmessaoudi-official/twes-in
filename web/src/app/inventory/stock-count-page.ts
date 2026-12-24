@@ -345,8 +345,10 @@ export class StockCountPage implements OnInit {
    * Takes back what one scan did, and nothing else: a count typed since is the person's, and a line recorded since is
    * no longer on the sheet to give back.
    */
-  private takeBack(landed: CountLine, before: CountLine | undefined): void {
+  private takeBack(landed: CountLine, before: CountLine | undefined): boolean {
     const key = this.keyOf(landed);
+    if (!this.lines().some((line) => this.keyOf(line) === key && line.counted === landed.counted))
+      return false;
     this.lines.update((lines) =>
       lines.flatMap((line) => {
         if (this.keyOf(line) !== key || line.counted !== landed.counted) return [line];
@@ -356,6 +358,7 @@ export class StockCountPage implements OnInit {
         ];
       }),
     );
+    return true;
   }
 
   /** Records each line as a count at the location it was found; what the API refused stays, the rest is done. */
@@ -431,7 +434,12 @@ export class StockCountPage implements OnInit {
         kind: 'done',
         key: 'inventory.count.at_location',
         params: { name },
-        undo: () => this.locationId.set(before),
+        undo: () => {
+          // Another place chosen since is the person's.
+          if (this.locationId() !== located.id) return false;
+          this.locationId.set(before);
+          return true;
+        },
       };
     }
 

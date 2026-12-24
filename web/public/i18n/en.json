@@ -2854,6 +2854,7 @@
     "incremented": "{{name}}: quantity {{quantity}}.",
     "undo": "Undo",
     "undone": "Scan {{code}} undone.",
+    "undo_kept": "Scan {{code}}: nothing was undone, what it filled in has changed since or is no longer on screen.",
     "failed": "The scan could not be handled. Try again.",
     "retired": "{{name}} is no longer sold: it is not added.",
     "serial_present": "{{name}}: this serial number is already on a line, it is not added a second time.",
@@ -2869,7 +2870,9 @@
         "denied": "Camera access is refused: allow it for this site in the browser's settings.",
         "none": "No camera is available on this device.",
         "busy": "The camera is already in use by another application.",
-        "unsupported": "This browser cannot open the camera here."
+        "unsupported": "This browser cannot open the camera here.",
+        "lost": "The camera stopped: unplugged, or taken by another application.",
+        "decoder": "The code reader could not be loaded: no code is read. Check the connection, then try again."
       }
     },
     "phone": {
@@ -2888,6 +2891,7 @@
       "hint": "Scan this code with the phone's camera, or open this address on it. No sign-in is needed there.",
       "qr": "QR code of the link for the phone",
       "opening": "Preparing the link…",
+      "not_opened": "The link could not be prepared.",
       "waiting": "Waiting for the phone",
       "connected": "Phone connected.",
       "expired": "The code expired before a phone opened it.",
@@ -2895,14 +2899,7 @@
       "disconnect": "Let the phone go",
       "close": "Close",
       "ended": "The phone is no longer connected to this tab",
-      "not_released": "The phone could not be let go: it will stop by itself, as this tab no longer holds it.",
-      "found": "{{name}}",
-      "retired": "{{name}} is no longer sold",
-      "unknown": "No product carries the code {{code}}",
-      "photo": {
-        "nowhere": "Open a product's Photos tab on the computer, then take the photo again.",
-        "lost": "The photo did not reach the computer. Take it again."
-      }
+      "not_released": "The phone could not be let go: it will stop by itself, as this tab no longer holds it."
     },
     "too_short": "A code of {{count}} {count, plural, one {character} other {characters}} was not read as a scan: this browser reads codes of {shortest, plural, one {{{shortest}} character} other {{{shortest}} characters}} or more. Change it in “My account › This device”."
   },
@@ -3298,6 +3295,7 @@
       "draft_of_bare": "{{customer}} · {{lines}}",
       "lines": "{count, plural, =0 {no lines} one {one line} other {{{count}} lines}}",
       "none": "No open draft",
+      "more": "Show more drafts",
       "unreadable": "The drafts could not be read. A new draft is still possible.",
       "close": "Close",
       "taken_in": "{count, plural, one {One product added to the lines, to be saved} other {{{count}} products added to the lines, to be saved}}",

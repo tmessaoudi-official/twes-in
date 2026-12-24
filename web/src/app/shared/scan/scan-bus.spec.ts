@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Feedback } from '../feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import { type Scan, ScanBus, type ScanHandler } from './scan-bus';
+import { SessionData } from '../session/session-data';
 import { SessionLeft } from '../session/session-left';
 
 @Component({ selector: 'app-scanning-screen', template: '' })
@@ -39,7 +40,7 @@ describe('ScanBus', () => {
   });
 
   it('gives the screen on view the scan, says what it did, and offers to take it back', async () => {
-    const undo = vi.fn();
+    const undo = vi.fn(() => true);
     ScanningScreen.handler = () =>
       Promise.resolve({ kind: 'done', key: 'scan.added', params: { name: 'Café' }, undo });
     TestBed.createComponent(ScanningScreen);
@@ -129,7 +130,7 @@ describe('ScanBus', () => {
   it('takes back the latest scan still standing, newest first', async () => {
     const undone: string[] = [];
     ScanningScreen.handler = (scan) =>
-      Promise.resolve({ kind: 'done', key: 'scan.added', undo: () => undone.push(scan.code) });
+      Promise.resolve({ kind: 'done', key: 'scan.added', undo: () => undone.push(scan.code) > 0 });
     TestBed.createComponent(ScanningScreen);
     await bus.receive('FIRST', 'wedge');
     await bus.receive('SECOND', 'wedge');
@@ -139,6 +140,76 @@ describe('ScanBus', () => {
     expect(bus.undoLast()).toBe(false);
     expect(undone).toEqual(['SECOND', 'FIRST']);
     expect(feedback.said.at(-1)).toMatchObject({ kind: 'success', key: 'scan.undone' });
+  });
+
+  it('says nothing was taken back when what the scan filled was changed since, and goes on to the scan before', async () => {
+    const first = vi.fn(() => true);
+    ScanningScreen.handler = (scan) =>
+      Promise.resolve({
+        kind: 'done',
+        key: 'scan.added',
+        undo: scan.code === 'FIRST' ? first : () => false,
+      });
+    TestBed.createComponent(ScanningScreen);
+    await bus.receive('FIRST', 'wedge');
+    await bus.receive('RETYPED', 'wedge');
+
+    expect(bus.undoLast()).toBe(true);
+    expect(feedback.said.at(-1)).toEqual({
+      kind: 'notice',
+      key: 'scan.undo_kept',
+      params: { code: 'RETYPED' },
+    });
+    expect(bus.log()[0].undone).toBe(false);
+
+    expect(bus.undoLast()).toBe(true);
+    expect(first).toHaveBeenCalledOnce();
+    expect(feedback.said.at(-1)).toMatchObject({ kind: 'success', key: 'scan.undone' });
+  });
+
+  it('takes back nothing on a screen that is gone, and says so when its toast is still pressed', async () => {
+    const undo = vi.fn(() => true);
+    ScanningScreen.handler = () => Promise.resolve({ kind: 'done', key: 'scan.added', undo });
+    const screen = TestBed.createComponent(ScanningScreen);
+    await bus.receive('ABCD', 'wedge');
+    screen.destroy();
+
+    expect(bus.undoLast()).toBe(false);
+    feedback.said[0].action?.run();
+
+    expect(undo).not.toHaveBeenCalled();
+    expect(bus.log()[0].undone).toBe(false);
+    expect(feedback.said.at(-1)).toMatchObject({ kind: 'notice', key: 'scan.undo_kept' });
+  });
+
+  it('offers no way back for a scan whose screen closed while it was read', async () => {
+    let done: () => void = () => undefined;
+    ScanningScreen.handler = () =>
+      new Promise((resolve) => {
+        done = () => resolve({ kind: 'done', key: 'scan.added', undo: () => true });
+      });
+    const screen = TestBed.createComponent(ScanningScreen);
+    const read = bus.receive('ABCD', 'wedge');
+    await Promise.resolve();
+    screen.destroy();
+    done();
+    await read;
+
+    expect(feedback.said.at(-1)?.action).toBeUndefined();
+    expect(bus.undoLast()).toBe(false);
+  });
+
+  it('forgets what could be taken back when the session leaves its company, as the log is', async () => {
+    const session = TestBed.inject(SessionData);
+    session.heard({ user: { id: 'u1' }, company: { id: 'c1' } });
+    ScanningScreen.handler = () =>
+      Promise.resolve({ kind: 'done', key: 'scan.added', undo: () => true });
+    TestBed.createComponent(ScanningScreen);
+    await bus.receive('ABCD', 'wedge');
+
+    session.heard({ user: { id: 'u1' }, company: { id: 'c2' } });
+
+    expect(bus.undoLast()).toBe(false);
   });
 
   it('keeps the last twenty scans, newest first', async () => {

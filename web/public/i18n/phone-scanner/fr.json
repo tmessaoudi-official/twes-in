@@ -28,6 +28,14 @@
         "invalid": "Ce lien n’est pas valide.",
         "network": "L’ordinateur ne répond pas. Vérifiez la connexion du téléphone.",
         "too_fast": "Trop de liens essayés depuis ce téléphone : réessayez dans quelques minutes."
+      },
+      "found": "{{name}}",
+      "retired": "{{name}} n’est plus vendu",
+      "unknown": "Aucun produit ne porte le code {{code}}",
+      "no_answer": "Pas de réponse pour le code {{code}} : regardez l’ordinateur, puis scannez à nouveau.",
+      "photo": {
+        "nowhere": "Ouvrez l’onglet Photos d’un produit sur l’ordinateur, puis reprenez la photo.",
+        "lost": "La photo n’est pas arrivée sur l’ordinateur. Reprenez-la."
       }
     }
   }

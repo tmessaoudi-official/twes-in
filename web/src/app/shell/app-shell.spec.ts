@@ -1637,6 +1637,39 @@ describe('AppShell', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the card of the next code in place of the one on view, and keeps it for the same code', async () => {
+    permissions.set(['product.read']);
+    modules.set(['products', 'scanning']);
+    await render();
+    const cards: { code: string; close: () => void }[] = [];
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(((
+      _: unknown,
+      config: { data: ProductScanCardData },
+    ) => {
+      const closed = new Subject<void>();
+      const close = vi.fn(() => {
+        closed.next();
+        closed.complete();
+      });
+      cards.push({ code: config.data.code, close });
+      return { close, afterClosed: () => closed };
+    }) as never);
+    const bus = TestBed.inject(ScanBus);
+
+    await bus.receive('A-1', 'phone');
+    await bus.receive('A-1', 'phone');
+    expect(cards.map(({ code }) => code)).toEqual(['A-1']);
+    expect(cards[0].close).not.toHaveBeenCalled();
+
+    await bus.receive('B-2', 'camera');
+    expect(cards.map(({ code }) => code)).toEqual(['A-1', 'B-2']);
+    expect(cards[0].close).toHaveBeenCalledOnce();
+
+    cards[1].close();
+    await bus.receive('B-2', 'phone');
+    expect(cards.map(({ code }) => code)).toEqual(['A-1', 'B-2', 'B-2']);
+  });
+
   it('reads a scan whose characters a French keyboard types with AltGr, as a GS1 prefix is', async () => {
     permissions.set(['product.read']);
     modules.set(['products', 'scanning']);
@@ -1783,7 +1816,7 @@ describe('AppShell', () => {
     TestBed.runInInjectionContext(() =>
       TestBed.inject(ScanBus).handle((scan) => {
         seen.push(scan.times);
-        return Promise.resolve({ kind: 'done', key: 'scan.added', undo: () => (undone += 1) });
+        return Promise.resolve({ kind: 'done', key: 'scan.added', undo: () => (undone += 1) > 0 });
       }),
     );
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');

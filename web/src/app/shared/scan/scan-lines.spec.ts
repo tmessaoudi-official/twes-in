@@ -152,12 +152,35 @@ describe('scanIntoLines', () => {
     );
     expect(rows(lines)).toEqual(['coffee/kg×3', 'ink/pc×1', 'glue/pc×1']);
 
-    added.undo();
-    filled.undo();
-    incremented.undo();
+    expect([added.undo(), filled.undo(), incremented.undo()]).toEqual([true, true, true]);
 
     expect(rows(lines)).toEqual(['coffee/kg×2', '/pc×1']);
     expect(lines.at(1)).toBe(empty);
+  });
+
+  it('answers that it took nothing back when the quantity was typed since, or the line removed by hand', () => {
+    const empty = line('', 'pc', '1', '');
+    const lines = new FormArray([line('coffee', 'kg', '2'), empty]);
+    const scan = (productId: string, unitId: string) =>
+      scanIntoLines(lines, fields, { productId, unitId, count: 1 }, () =>
+        line(productId, unitId, '1'),
+      );
+    const incremented = scan('coffee', 'kg');
+    const filled = scan('ink', 'pc');
+    const added = scan('glue', 'pc');
+    const again = scan('glue', 'pc');
+
+    lines.at(0).controls.quantity.setValue('5');
+    lines.removeAt(2);
+    lines.removeAt(1);
+
+    expect([again.undo(), added.undo(), filled.undo(), incremented.undo()]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(rows(lines)).toEqual(['coffee/kg×5']);
   });
 
   it('undoes a line it added even after another line was removed above it', () => {
@@ -173,7 +196,7 @@ describe('scanIntoLines', () => {
   });
 
   it('says what a scan did, and names the product with its customer price for a paired phone', () => {
-    const undo = () => undefined;
+    const undo = () => true;
     const product = { name: 'Nutella', unitPrice: '12.500' };
 
     expect(placedOutcome({ index: 0, added: true, quantity: '1', undo }, product)).toEqual({

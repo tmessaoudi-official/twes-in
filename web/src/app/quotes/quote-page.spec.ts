@@ -1969,6 +1969,25 @@ describe('QuotePage', () => {
       expect(quantityOf(0)).toBe('2');
     });
 
+    it('keeps the customer display when the count was typed since the scan, and says nothing was taken back', async () => {
+      quote.set(draft);
+      await open('q1');
+      scans.named.mockResolvedValue(drill);
+      await scanned('3017620422003');
+      await settle();
+      typeIn(q('line-0-quantity') as HTMLInputElement, '5');
+      await settle();
+
+      TestBed.inject(ScanBus).undoLast();
+      await settle();
+
+      expect(quantityOf(0)).toBe('5');
+      expect(display.clear).not.toHaveBeenCalled();
+      expect(noticeToasts()).toEqual([
+        { key: 'scan.undo_kept', params: { code: '3017620422003' } },
+      ]);
+    });
+
     it('shows the customer display the line a scan went onto, then the quote’s total', async () => {
       quote.set(draft);
       await open('q1');
