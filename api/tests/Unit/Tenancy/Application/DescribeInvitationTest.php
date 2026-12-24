@@ -12,11 +12,13 @@ namespace App\Tests\Unit\Tenancy\Application;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
 use App\Tenancy\Application\Invitation\DescribeInvitation;
+use App\Tenancy\Application\Invitation\OwnerInvitations;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
 use App\Tests\Support\InMemoryInvitations;
+use App\Tests\Support\InMemoryMemberships;
 use App\Tests\Support\InMemoryUsers;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -130,6 +132,6 @@ final class DescribeInvitationTest extends TestCase
 
     private function describe(string $now = self::NOW): DescribeInvitation
     {
-        return new DescribeInvitation($this->invitations, $this->users, new MockClock($now));
+        return new DescribeInvitation($this->invitations, $this->users, new OwnerInvitations(new InMemoryMemberships()), new MockClock($now));
     }
 }

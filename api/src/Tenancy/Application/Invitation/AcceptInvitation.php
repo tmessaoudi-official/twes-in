@@ -54,6 +54,7 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
         private InvitationRepository $invitations,
         private UserRepository $users,
         private MembershipRepository $memberships,
+        private OwnerInvitations $owners,
         private CompanyRepository $companies,
         private PasswordHasher $hasher,
         private NewPasswordPolicy $passwords,
@@ -84,9 +85,7 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
             if (Role::OWNER === $role->getName()) {
                 // Written over whatever was saved since the invitation was read: the row is held, never an earlier read.
                 $company = $this->companies->lockedOfId($company->getId()) ?? throw new InvitationNotUsable('The company of that invitation is gone.');
-                // A company still waiting that has an owner signed up by itself: only its approval opens it, and only
-                // its owner's own invitations, once it is open, give it another.
-                if (Company::STATUS_PENDING === $company->getStatus() && [] !== $this->memberships->ownersOfCompanies([$company->getId()])) {
+                if (!$this->owners->stands($invitation)) {
                     throw new InvitationNotUsable('That invitation cannot be used.');
                 }
             }

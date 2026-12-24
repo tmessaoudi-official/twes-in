@@ -18,6 +18,7 @@ use App\Tenancy\Application\Invitation\AcceptInvitation;
 use App\Tenancy\Application\Invitation\AcceptRequest;
 use App\Tenancy\Application\Invitation\AccountDetailsRequired;
 use App\Tenancy\Application\Invitation\InvitationNotUsable;
+use App\Tenancy\Application\Invitation\OwnerInvitations;
 use App\Tenancy\Application\Invitation\PasswordBreached;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -321,6 +322,7 @@ final class AcceptInvitationTest extends TestCase
             $this->invitations,
             $this->users,
             $this->memberships,
+            new OwnerInvitations($this->memberships),
             $this->companies,
             $hasher,
             new NewPasswordPolicy(new FakeBreachedPasswordCheck($breached), $minLength),

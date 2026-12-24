@@ -24,6 +24,7 @@ final readonly class DescribeInvitation
     public function __construct(
         private InvitationRepository $invitations,
         private UserRepository $users,
+        private OwnerInvitations $owners,
         private ClockInterface $clock,
     ) {
     }
@@ -37,7 +38,7 @@ final readonly class DescribeInvitation
         }
 
         $invitation = $this->invitations->ofTokenHash($token->hash());
-        if (null === $invitation || !$invitation->isUsableAt($this->clock->now())) {
+        if (null === $invitation || !$invitation->isUsableAt($this->clock->now()) || !$this->owners->stands($invitation)) {
             return null;
         }
 

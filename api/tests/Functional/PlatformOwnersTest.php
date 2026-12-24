@@ -185,6 +185,39 @@ final class PlatformOwnersTest extends ApiTestCase
         self::assertFalse($this->em()->getConnection()->fetchOne('SELECT 1 FROM "user" WHERE email = ?', ['someone@example.test']), 'nor is an account made');
     }
 
+    /** The same once the company is open: from then on another owner is its owners' to invite, and only their invitations work. */
+    public function testAnOwnersInvitationIsJudgedAgainOnceTheCompanyHasItsOwner(): void
+    {
+        $company = $this->pendingCompany();
+        $this->signedInAsOperator();
+        $tokens = [];
+        foreach (['nadia@example.test', 'karim@example.test'] as $email) {
+            $this->postJson($this->ownersOf($company), ['email' => $email]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $tokens[] = $this->tokenOfTheLastMail();
+        }
+        $this->client->getCookieJar()->clear();
+        $this->postJson("/api/invitations/$tokens[0]/accept", ['displayName' => 'Nadia', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->client->getCookieJar()->clear();
+
+        $this->getJson("/api/invitations/$tokens[1]");
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'said before anything is filled in');
+        $this->postJson("/api/invitations/$tokens[1]/accept", ['displayName' => 'Karim', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame(['nadia@example.test'], $this->ownersIn($company));
+
+        $this->login('nadia@example.test', self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+        $this->postJson('/api/companies/'.$company->getId()->toRfc4122().'/members', ['email' => 'karim@example.test', 'role' => Role::OWNER]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $token = $this->tokenOfTheLastMail();
+        $this->client->getCookieJar()->clear();
+        $this->postJson("/api/invitations/$token/accept", ['displayName' => 'Karim', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'the owner\'s own invitation');
+        self::assertSame(['karim@example.test', 'nadia@example.test'], $this->ownersIn($company));
+    }
+
     public function testAWorkingCompanyWhoseOwnersAreGoneIsGivenOne(): void
     {
         $company = $this->createCompany('Acme');
@@ -311,6 +344,15 @@ final class PlatformOwnersTest extends ApiTestCase
         $this->stepUp(self::PASSWORD);
 
         return $operator;
+    }
+
+    /** @return list<mixed> */
+    private function ownersIn(Company $company): array
+    {
+        return $this->em()->getConnection()->fetchFirstColumn(
+            'SELECT u.email FROM membership m JOIN "user" u ON u.id = m.user_id JOIN role r ON r.id = m.role_id WHERE m.company_id = ? AND r.name = ? ORDER BY u.email',
+            [$company->getId()->toRfc4122(), Role::OWNER],
+        );
     }
 
     private function pendingCompany(): Company
