@@ -37,6 +37,11 @@ final class InMemoryProductCategories implements ProductCategoryRepository
         return null;
     }
 
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?ProductCategory
+    {
+        return $this->ofIdInCompany($id, $companyId);
+    }
+
     public function ofNameInCompany(string $name, Uuid $companyId): ?ProductCategory
     {
         foreach ($this->ofCompany($companyId) as $category) {

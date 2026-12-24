@@ -13,7 +13,9 @@ use App\Module\Products\Domain\Model\ProductCategory;
 use App\Module\Products\Domain\Repository\ProductCategoryRepository;
 use App\Shared\Infrastructure\Doctrine\HeldTree;
 use App\Shared\Infrastructure\Doctrine\Rows;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineProductCategoryRepository implements ProductCategoryRepository
@@ -32,6 +34,23 @@ final readonly class DoctrineProductCategoryRepository implements ProductCategor
         $category = $this->entityManager->find(ProductCategory::class, $id);
 
         return null !== $category && $category->getCompany()->getId()->equals($companyId) ? $category : null;
+    }
+
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?ProductCategory
+    {
+        $category = $this->entityManager->createQueryBuilder()
+            ->select('c')
+            ->from(ProductCategory::class, 'c')
+            ->where('c.id = :id')
+            ->andWhere('c.company = :company')
+            ->setParameter('id', $id, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $category instanceof ProductCategory ? $category : null;
     }
 
     public function ofNameInCompany(string $name, Uuid $companyId): ?ProductCategory

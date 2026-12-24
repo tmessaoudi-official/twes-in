@@ -37,6 +37,11 @@ final class InMemoryCustomerGroups implements CustomerGroupRepository
         return null;
     }
 
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?CustomerGroup
+    {
+        return $this->ofIdInCompany($id, $companyId);
+    }
+
     public function ofNameInCompany(string $name, Uuid $companyId): ?CustomerGroup
     {
         foreach ($this->ofCompany($companyId) as $group) {

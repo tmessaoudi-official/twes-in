@@ -7,17 +7,19 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Doctrine;
+namespace App\Shared\Infrastructure\Doctrine\Meeting;
 
 use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
  * Whether a failure is two writes meeting in the database, a moment rather than an error: a value both took that a unique
  * index holds once, a deadlock PostgreSQL broke by rolling one back, a lock waited on past the timeout, a record merged
- * away as another write was naming it. The one rolled back succeeds when done again: a request answers so to be sent
- * again (`BusyListener`), a job nobody sends again is run again by its worker (`RunImportJob`).
+ * away or deleted as another write was naming it, which a foreign key refuses. The one rolled back is settled when done
+ * again, made or refused in words: a request answers so to be sent again (`BusyListener`), a job nobody sends again is
+ * run again by its worker (`RunImportJob`).
  */
 final class TwoWritesMet
 {
@@ -25,7 +27,7 @@ final class TwoWritesMet
     public static function under(\Throwable $failure): ?\Throwable
     {
         for ($seen = $failure; null !== $seen; $seen = $seen->getPrevious()) {
-            if ($seen instanceof UniqueConstraintViolationException || $seen instanceof DeadlockException || $seen instanceof LockWaitTimeoutException || $seen instanceof MergedMeanwhile) {
+            if ($seen instanceof UniqueConstraintViolationException || $seen instanceof DeadlockException || $seen instanceof LockWaitTimeoutException || $seen instanceof ForeignKeyConstraintViolationException || $seen instanceof MergedMeanwhile || $seen instanceof DeletedMeanwhile) {
                 return $seen;
             }
         }

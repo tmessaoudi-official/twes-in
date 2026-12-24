@@ -20,6 +20,9 @@ interface CustomerGroupRepository
     /** Null for a group that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?CustomerGroup;
 
+    /** The same row, held until this transaction ends and read as it stands, whatever this request read before. */
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?CustomerGroup;
+
     public function ofNameInCompany(string $name, Uuid $companyId): ?CustomerGroup;
 
     public function save(CustomerGroup $group): void;

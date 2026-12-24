@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Doctrine;
+namespace App\Shared\Infrastructure\Doctrine\Meeting;
 
 /**
  * A record a write was about to name was merged into another between its read and its write (`NothingUnderAnAlias`):

@@ -83,7 +83,8 @@ use Symfony\Component\Uid\Uuid;
  * |                                                                            |                                                             | on a customer merged away, never a 500 carrying SQL     |
  * | Records DbalRecordStore::lockMoved (FOR UPDATE OF what a merge moved)      | testAMergeIsNotUndoneAroundASendOfTheDraftItMoved           | a document sent during the undo refuses it              |
  * | Customers ManageContacts::heldCustomer, Settings HoldsSettingRecord (both  | testNothingWrittenDuringAMergeStaysUnderTheCustomerMergedAway | nothing left under a customer merged away             |
- * |   FOR UPDATE), Shared NothingUnderAnAlias (FOR KEY SHARE)                  |                                                             |                                                         |
+ * |   FOR UPDATE), Shared NothingUnderAnAlias and Records NamedRecordsHeld     | testNothingWrittenDuringAMergeStaysInTheCategoryMergedAway  | nor in a category merged away, which is removed         |
+ * |   (both FOR KEY SHARE)                                                     |                                                             |                                                         |
  * | Shared HeldTree::hold (advisory, table and company), first of a move's,    | testTwoRecordsMovedUnderEachOtherAtOnceKeepTheTree          | no two categories or places under each other            |
  * |   a merge's and a restore's locks                                          |                                                             |                                                         |
  */
@@ -325,6 +326,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         yield 'a contact, which lands on the customer kept' => ['contact', Outcome::OK];
         yield 'a setting, whose screen reads the customer again' => ['setting', 'RecordChanged'];
         yield 'a quote, sent again a moment later' => ['quote', 'MergedMeanwhile'];
+        yield 'a price list, naming the customer by its id alone' => ['price list', 'MergedMeanwhile'];
     }
 
     /** Written under a customer read just before it was merged away, nothing is left where no screen shows it. */
@@ -340,13 +342,35 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertSame(1, $this->rows('SELECT count(*) FROM customer WHERE id = ? AND merged_into_id = ?', $merged, $kept));
-        self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM contact WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM quote WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?)', $merged, $merged, $this->companyId().'/'.$merged), $said);
+        self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM contact WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM quote WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?) + (SELECT count(*) FROM price_list WHERE customer_id = CAST(? AS uuid))', $merged, $merged, $this->companyId().'/'.$merged, $merged), $said);
         if (Outcome::OK === $answered) {
             self::assertSame(Outcome::OK, $outcomes[1]->kind, $said);
             self::assertSame(1, $this->rows('SELECT count(*) FROM contact WHERE customer_id = ?', $kept));
         } else {
             self::assertStringContainsString($answered, $outcomes[1]->message, $said);
         }
+    }
+
+    /** @return iterable<string, array{string, string}> what is written, and how its writer is answered */
+    public static function writtenInACategoryMerged(): iterable
+    {
+        yield 'a setting, whose screen reads the category again' => ['category setting', 'RecordChanged'];
+        yield 'a product, refused by its foreign key and sent again a moment later' => ['category product', 'ForeignKeyConstraintViolationException'];
+    }
+
+    /** A category merged away is removed, so what is written into it meanwhile has nowhere to land. */
+    #[DataProvider('writtenInACategoryMerged')]
+    public function testNothingWrittenDuringAMergeStaysInTheCategoryMergedAway(string $writing, string $answered): void
+    {
+        $owner = $this->owner();
+        [$merged, $kept] = array_map(fn (string $name): string => static::getContainer()->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
+
+        $outcomes = Race::run(WriteWhileMerging::class, 2, ['company' => $this->companyId(), 'subject' => 'product_category', 'merged' => $merged, 'kept' => $kept, 'writing' => $writing, 'actor' => $owner, 'lingerMs' => 3000]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
+        self::assertStringContainsString($answered, $outcomes[1]->message, $said);
+        self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM product_category WHERE id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?)', $merged, $this->companyId().'/'.$merged), $said);
     }
 
     /** @return iterable<string, array{string}> every table whose records a person moves under one another */

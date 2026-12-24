@@ -11,11 +11,13 @@ namespace App\Tests\Unit\Shared\Infrastructure\Http;
 
 use App\Shared\Infrastructure\ApiPlatform\Output\BusyProblem;
 use App\Shared\Infrastructure\Doctrine\CommittedWork;
-use App\Shared\Infrastructure\Doctrine\MergedMeanwhile;
+use App\Shared\Infrastructure\Doctrine\Meeting\DeletedMeanwhile;
+use App\Shared\Infrastructure\Doctrine\Meeting\MergedMeanwhile;
 use App\Shared\Infrastructure\Http\BusyListener;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query;
@@ -40,6 +42,8 @@ final class BusyListenerTest extends TestCase
         yield 'a number both took' => [new UniqueConstraintViolationException(self::driverError('23505'), new Query(self::SQL, [], []))];
         yield 'a deadlock' => [new DeadlockException(self::driverError('40P01'), null)];
         yield 'a lock waited on too long' => [new LockWaitTimeoutException(self::driverError('55P03'), null)];
+        yield 'a record deleted as another write named it, its foreign key refusing' => [new ForeignKeyConstraintViolationException(self::driverError('23503'), new Query(self::SQL, [], []))];
+        yield 'a record named by its id alone, deleted meanwhile' => [new DeletedMeanwhile('A customer_group named here was deleted since it was read.')];
         yield 'a record merged away as another write named it' => [new MergedMeanwhile('A customer named here was merged into another since it was read.')];
     }
 

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Doctrine;
+namespace App\Shared\Infrastructure\Doctrine\Meeting;
 
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,7 +21,8 @@ use Symfony\Component\Uid\Uuid;
  * where no screen shows it. Each record a flush newly names is held as its foreign key is about to hold it, which waits
  * for a merge under way, and one merged since it was read refuses the write, which is sent again and finds the record
  * kept. One already known to be merged away when it was read is left to the use case that named it: a document keeps
- * the party it printed. Read from what is flushed, so a new kind of row is held with no call to remember.
+ * the party it printed. Read from what is flushed, so a new association is held with no call to remember; a record named
+ * by its id alone, across two modules, is held by the records engine, which knows what each column names.
  */
 #[AsDoctrineListener(event: Events::onFlush)]
 final readonly class NothingUnderAnAlias

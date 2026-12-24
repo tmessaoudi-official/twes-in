@@ -20,6 +20,9 @@ interface ProductCategoryRepository
     /** Null for a category that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?ProductCategory;
 
+    /** The same row, held until this transaction ends and read as it stands, whatever this request read before. */
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?ProductCategory;
+
     public function ofNameInCompany(string $name, Uuid $companyId): ?ProductCategory;
 
     /** How many categories sit directly under this one. */

@@ -11,7 +11,7 @@ namespace App\Shared\Infrastructure\Http;
 
 use App\Shared\Infrastructure\ApiPlatform\Output\BusyProblem;
 use App\Shared\Infrastructure\Doctrine\CommittedWork;
-use App\Shared\Infrastructure\Doctrine\TwoWritesMet;
+use App\Shared\Infrastructure\Doctrine\Meeting\TwoWritesMet;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
