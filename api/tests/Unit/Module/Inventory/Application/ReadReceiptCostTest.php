@@ -78,6 +78,26 @@ final class ReadReceiptCostTest extends TestCase
         self::assertEquals($typedAt, $cost->lastAt);
     }
 
+    /** A cost typed by mistake and taken back with its receipt, or with the file that brought it, is no cost to compare with. */
+    public function testTheLastPriceIsTheOneOfAReceiptStillStanding(): void
+    {
+        $this->keep->receive($this->company, $this->laptop->getId(), $this->site->getId(), '10', null, null, '1200');
+        $this->clock->modify('+1 hour');
+        $wrong = $this->keep->receive($this->company, $this->laptop->getId(), $this->site->getId(), '5', null, null, '100000');
+        self::assertSame('100000.0000', $this->read->read($this->company, $this->laptop, null, null)->lastCost);
+
+        $this->movements->save(StockMovement::takenBack($wrong, null, $this->clock->now()));
+        self::assertSame('1200.0000', $this->read->read($this->company, $this->laptop, null, null)->lastCost);
+
+        $imported = $this->keep->receive($this->company, $this->laptop->getId(), $this->site->getId(), '5', null, null, '90000', importRunId: Uuid::v7());
+        $undo = StockMovement::reversal($imported, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $this->clock->now());
+        $this->movements->save($undo);
+        self::assertSame('1200.0000', $this->read->read($this->company, $this->laptop, null, null)->lastCost);
+
+        $this->movements->save(StockMovement::reversal($undo, StockMovement::SOURCE_IMPORT_REDO, $undo->getSourceId() ?? Uuid::v7(), null, $this->clock->now()));
+        self::assertSame('90000.0000', $this->read->read($this->company, $this->laptop, null, null)->lastCost, 'the bin put the import back');
+    }
+
     public function testWithNoReceiptTypedTheAverageIsTheCurrentOneAndAnUnusableFigureIsLeftOut(): void
     {
         $this->keep->receive($this->company, $this->laptop->getId(), $this->site->getId(), '10', null, null, '1200');

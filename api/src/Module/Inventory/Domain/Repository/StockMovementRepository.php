@@ -89,7 +89,10 @@ interface StockMovementRepository
      */
     public function ofReversing(Uuid $invoiceId, Uuid $companyId): array;
 
-    /** The cost on the latest receipt of the product that came with one typed; none when no receipt did. */
+    /**
+     * The cost on the latest receipt of the product that came with one typed and still stands, neither it nor the import
+     * that brought it taken back; none when no receipt did.
+     */
     public function lastTypedCostOf(Product $product): ?TypedCost;
 
     /**

@@ -36,6 +36,7 @@ use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\MakesMovedDocuments;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The Inventory module's reports as the database sums the movements: each column one reason goods moved, the days the
@@ -160,6 +161,29 @@ final class StockReportsTest extends KernelTestCase
 
         $depot = $this->report(DeadStockReport::class, establishment: $this->depot);
         self::assertSame([], $depot->rows, 'the depot holds only the bolts, which are not dead yet');
+    }
+
+    /** The day of a receipt taken back, by itself or with its file, is no first day the goods came in. */
+    public function testAReceiptTakenBackIsNoFirstDayTheGoodsCameIn(): void
+    {
+        $screws = $this->product('VIS-04', 'Vis');
+        $nails = $this->product('CLO-01', 'Clous');
+        $wrong = $this->save(StockMovement::receipt($screws, $this->shelf, '10', null, $this->at('2026-03-01 10:00')));
+        $this->save(StockMovement::takenBack($wrong, null, $this->at('2026-03-01 11:00')));
+        $this->save(StockMovement::receipt($screws, $this->shelf, '5', null, $this->at('2026-12-30 10:00')));
+        $imported = StockMovement::receipt($nails, $this->shelf, '10', null, $this->at('2026-03-01 10:00'));
+        $imported->importedBy(Uuid::v7());
+        $this->save($imported);
+        $undo = $this->save(StockMovement::reversal($imported, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $this->at('2026-03-01 11:00')));
+        $this->save(StockMovement::receipt($nails, $this->shelf, '5', null, $this->at('2026-12-30 10:00')));
+
+        $takenBack = $this->report(DeadStockReport::class);
+        self::assertSame([], $takenBack->rows, 'what is there came in yesterday');
+
+        $this->save(StockMovement::reversal($undo, StockMovement::SOURCE_IMPORT_REDO, $undo->getSourceId() ?? Uuid::v7(), null, $this->at('2026-03-02 10:00')));
+
+        $putBack = $this->report(DeadStockReport::class);
+        self::assertSame(['Clous'], array_map(static fn (array $line): mixed => $line['row']->cells['product'], $putBack->rows), 'the bin put the file back: they came in that day');
     }
 
     /** @param class-string<DeclaresReport> $report */

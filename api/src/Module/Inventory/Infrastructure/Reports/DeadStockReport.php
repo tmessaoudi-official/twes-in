@@ -41,7 +41,7 @@ use Doctrine\DBAL\ParameterType;
  * its locations alone count, valued at the same average, which is the company's for the product wherever it lies.
  *
  * A product merged into another is that product here, with what it held, sold and received: a merge brings no goods in,
- * so the day it carried them is no first day in.
+ * so the day it carried them is no first day in, nor is that of a receipt taken back.
  */
 final readonly class DeadStockReport implements DeclaresReport
 {
@@ -124,7 +124,7 @@ final readonly class DeadStockReport implements DeclaresReport
                FROM (
                     SELECT '.KeptRecords::id('mp').' AS product_id, SUM(m.quantity) AS on_hand,
                            MAX('.$day.') FILTER (WHERE '.$sold.') AS last_sold,
-                           MIN('.$day.') FILTER (WHERE m.quantity > 0 AND m.source_type <> :merge) AS first_in
+                           MIN('.$day.') FILTER (WHERE m.quantity > 0 AND m.source_type <> :merge AND NOT '.GoodsTakenBack::isTakenBack('m').') AS first_in
                       FROM stock_movement m JOIN product mp ON mp.id = m.product_id LEFT JOIN stock_lot ml ON ml.id = m.lot_id '.$join.'
                      WHERE '.$where.'
                      GROUP BY '.KeptRecords::id('mp').'

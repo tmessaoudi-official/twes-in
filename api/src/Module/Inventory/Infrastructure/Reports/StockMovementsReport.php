@@ -26,8 +26,9 @@ use Doctrine\DBAL\Connection;
  * Each product's stock over the period, in its own unit: what was on hand when the period began, what came in and went
  * out by why it moved, and what was on hand when it ended. Every product that moved in the period, or held stock when it
  * began, is a row. Sold is what invoices and delivery notes took, less what a cancelled delivery note put back; returned
- * is what credit notes brought back; counted is what counts corrected, either way. Closing is opening plus every movement
- * of the period, so it stays the stock however the columns between split it.
+ * is what credit notes brought back; counted is what counts corrected, either way. What takes a movement back, by itself
+ * or with the import that wrote it, is counted off the column of that movement, and on again when the bin puts the import
+ * back. Closing is opening plus every movement of the period, so it stays the stock however the columns between split it.
  *
  * The days are the company's own: a movement at 00:30 in Tunis belongs to that day. Narrowed to an establishment, its
  * locations alone count. A move between two places stays inside one establishment, so it is in no column and leaves the
@@ -112,8 +113,8 @@ final readonly class StockMovementsReport implements DeclaresReport
             $params['establishment'] = $context->establishmentId;
         }
         $in = 'm.at >= :start';
-        // A counter-movement (« Annuler ce mouvement ») counts in the column of what it took back: a receipt taken back
-        // was not received, a loss taken back was not lost.
+        // A counter-movement (« Annuler ce mouvement », an import's undo) counts in the column of what it took back: a
+        // receipt taken back was not received, a loss taken back was not lost.
         $source = 'COALESCE(r.source_type, m.source_type)';
         $rows = $this->connection->fetchAllAssociative(
             'SELECT g.product_id, p.name, p.reference, u.code AS unit, g.opening, g.received, g.sold, g.returned, g.lost,
@@ -128,7 +129,7 @@ final readonly class StockMovementsReport implements DeclaresReport
                            COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' = :count), 0.000) AS counted,
                            COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.'), 0.000) AS moved,
                            COUNT(*) FILTER (WHERE '.$in.') AS movements
-                      FROM stock_movement m JOIN product mp ON mp.id = m.product_id LEFT JOIN stock_movement r ON r.id = m.reverses_movement_id '.$join.'
+                      FROM stock_movement m JOIN product mp ON mp.id = m.product_id LEFT JOIN stock_movement r ON r.id = '.GoodsTakenBack::by('m').' '.$join.'
                      WHERE '.$where.'
                      GROUP BY '.KeptRecords::id('mp').'
                ) g

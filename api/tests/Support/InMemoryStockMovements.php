@@ -160,13 +160,22 @@ final class InMemoryStockMovements implements StockMovementRepository
     {
         $latest = null;
         foreach ($this->movements as $movement) {
-            if ($movement->getProduct() === $product && $movement->isCostTyped() && (null === $latest || $movement->getAt() >= $latest->getAt())) {
+            if ($movement->getProduct() === $product && $movement->isCostTyped() && !$this->takenBack($movement) && (null === $latest || $movement->getAt() >= $latest->getAt())) {
                 $latest = $movement;
             }
         }
         $cost = $latest?->getUnitCost();
 
         return null === $latest || null === $cost ? null : new TypedCost($cost, $latest->getAt());
+    }
+
+    /** By « Annuler ce mouvement », or by an import's undo the bin has not put back. */
+    private function takenBack(StockMovement $movement): bool
+    {
+        $of = fn (string $sourceType): array => array_filter($this->movements, static fn (StockMovement $m): bool => $m->getSourceType() === $sourceType && true === $m->getReversesSourceId()?->equals($movement->getId()));
+
+        return array_any($this->movements, static fn (StockMovement $m): bool => $m->getReverses() === $movement)
+            || \count($of(StockMovement::SOURCE_IMPORT_UNDO)) > \count($of(StockMovement::SOURCE_IMPORT_REDO));
     }
 
     public function ofSource(string $sourceType, Uuid $sourceId, Uuid $companyId): array

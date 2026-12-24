@@ -71,8 +71,7 @@ final readonly class GoodsGoneSince
 
     /**
      * The movement each import's undo or restore takes back, by the taking one's id; null when it was made before. A
-     * restore keeps the source of the undo it answers; an undo names no movement, and is the opposite of the one it takes
-     * back: the same goods at the same place and lot, at the same cost.
+     * restore keeps the source of the undo it answers; an undo names the movement the file wrote.
      *
      * @param list<StockMovement> $since
      *
@@ -81,36 +80,15 @@ final readonly class GoodsGoneSince
     private static function importsUndone(array $since): array
     {
         $taken = [];
-        $standing = [];
         foreach ($since as $later) {
-            $id = $later->getId()->toRfc4122();
-            if (null !== $later->getImportRunId()) {
-                $standing[$id] = $later;
-            } elseif (StockMovement::SOURCE_IMPORT_UNDO === $later->getSourceType()) {
-                $imported = array_find($standing, static fn (StockMovement $each): bool => self::opposite($each, $later));
-                $taken[$id] = $imported;
-                if (null !== $imported) {
-                    unset($standing[$imported->getId()->toRfc4122()]);
-                }
+            if (StockMovement::SOURCE_IMPORT_UNDO === $later->getSourceType()) {
+                $taken[$later->getId()->toRfc4122()] = array_find($since, static fn (StockMovement $each): bool => true === $later->getReversesSourceId()?->equals($each->getId()));
             } elseif (StockMovement::SOURCE_IMPORT_REDO === $later->getSourceType()) {
-                $undo = array_find($since, static fn (StockMovement $each): bool => StockMovement::SOURCE_IMPORT_UNDO === $each->getSourceType() && true === $each->getSourceId()?->equals($later->getSourceId()));
-                $taken[$id] = $undo;
-                $imported = null === $undo ? null : ($taken[$undo->getId()->toRfc4122()] ?? null);
-                if (null !== $imported) {
-                    $standing[$imported->getId()->toRfc4122()] = $imported;
-                }
+                $taken[$later->getId()->toRfc4122()] = array_find($since, static fn (StockMovement $each): bool => StockMovement::SOURCE_IMPORT_UNDO === $each->getSourceType() && true === $each->getSourceId()?->equals($later->getSourceId()));
             }
         }
 
         return $taken;
-    }
-
-    private static function opposite(StockMovement $movement, StockMovement $taking): bool
-    {
-        return $movement->getLocation() === $taking->getLocation()
-            && $movement->getLot() === $taking->getLot()
-            && $movement->getUnitCost() === $taking->getUnitCost()
-            && 0 === new Number($movement->getQuantity())->add($taking->getQuantity())->compare(0);
     }
 
     /**

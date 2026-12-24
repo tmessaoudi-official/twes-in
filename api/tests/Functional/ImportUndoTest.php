@@ -290,6 +290,38 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame('20.0000000', $this->value('P-OLD'), 'the goods received since stay at their own cost');
     }
 
+    /**
+     * What an import brought and its undo took back was neither received nor counted, whichever of the two the file did;
+     * put back by the bin, it was; and the cost typed last is that of a receipt still standing.
+     */
+    public function testTheReportAndTheLastCostReadAnImportTakenBackAsNeverReceived(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nP-OLD,Marteau,H87,12,4,3\n", 'upsert');
+        $this->moveClock('+1 minute');
+        $received = $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nVIS-NEW,Vis neuve,H87,1,0.2,5\nP-OLD,Marteau,H87,12,900,100\n", 'upsert');
+        self::assertSame(['103.000', '0.000', '103.000', '900.0000'], $this->receivedCountedClosingAndLastCost());
+
+        $this->undo($received);
+        $this->assertImportStands();
+        $removal = $this->stringAt($this->json(), 'removal');
+        self::assertSame(['3.000', '0.000', '3.000', '4.0000'], $this->receivedCountedClosingAndLastCost(), 'the receipt taken back was not received');
+
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
+        $this->assertImportStands();
+        self::assertSame(['103.000', '0.000', '103.000', '900.0000'], $this->receivedCountedClosingAndLastCost(), 'put back, it was');
+
+        $this->undo($received);
+        $this->assertImportStands();
+        self::assertSame(['3.000', '0.000', '3.000', '4.0000'], $this->receivedCountedClosingAndLastCost(), 'and taken back again, it was not');
+
+        $counted = $this->imported('opening-stock', "reference,stock_count\nP-OLD,1\n", 'upsert', switches: ['recount']);
+        self::assertSame(['3.000', '-2.000', '1.000', '4.0000'], $this->receivedCountedClosingAndLastCost());
+        $this->undo($counted);
+        $this->assertImportStands();
+        self::assertSame(['3.000', '0.000', '3.000', '4.0000'], $this->receivedCountedClosingAndLastCost(), 'the count taken back corrected nothing');
+    }
+
     /** Goods that went out since, or a count since, stand on the stock the file brought: it stays, and why is said. */
     public function testStockSomethingStandsOnSinceIsKeptAndSaid(): void
     {
@@ -998,10 +1030,11 @@ final class ImportUndoTest extends ApiTestCase
      * Imports the file, committed, and answers the import's id.
      *
      * @param array<string, string> $choices
+     * @param list<string>          $switches
      */
-    private function imported(string $subject, string $contents, string $mode = 'create', array $choices = []): string
+    private function imported(string $subject, string $contents, string $mode = 'create', array $choices = [], array $switches = []): string
     {
-        $this->import($subject, $contents, $mode, choices: $choices);
+        $this->import($subject, $contents, $mode, choices: $choices, switches: $switches);
         $this->assertImportStands();
         $report = $this->json();
         self::assertSame([true, []], [$report['committed'], $report['rejected']], json_encode($report['rejected']) ?: '');
@@ -1009,10 +1042,13 @@ final class ImportUndoTest extends ApiTestCase
         return $this->stringAt($report, 'run');
     }
 
-    /** @param array<string, string> $choices */
-    private function import(string $subject, string $contents, string $mode, bool $dryRun = false, array $choices = []): void
+    /**
+     * @param array<string, string> $choices
+     * @param list<string>          $switches
+     */
+    private function import(string $subject, string $contents, string $mode, bool $dryRun = false, array $choices = [], array $switches = []): void
     {
-        $this->importFile($this->path('import-jobs/'.$subject), $subject.'.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
+        $this->importFile($this->path('import-jobs/'.$subject), $subject.'.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices, 'switches' => $switches]);
     }
 
     /** @return array{string, string} a file that counted P-OLD from 5 to 2 and P-SEC from 4 to 1, and the product P-OLD was merged into since */
@@ -1138,6 +1174,27 @@ final class ImportUndoTest extends ApiTestCase
         self::assertIsString($sum);
 
         return $sum;
+    }
+
+    /** @return list<mixed> what the stock movements report says of P-OLD, then « Dernier coût saisi » */
+    private function receivedCountedClosingAndLastCost(): array
+    {
+        [$from, $to] = [self::dayOf($this->company, '-1 day'), self::dayOf($this->company, '+1 day')];
+        $this->getJson($this->path("reports/stock-movements?from=$from&to=$to"));
+        self::assertResponseIsSuccessful();
+        $cells = null;
+        foreach ($this->arrayAt($this->json(), 'rows') as $row) {
+            self::assertIsArray($row);
+            self::assertIsArray($row['cells'] ?? null);
+            if ('P-OLD' === ($row['cells']['reference'] ?? null)) {
+                $cells = $row['cells'];
+            }
+        }
+        self::assertIsArray($cells, 'the report has a row for P-OLD');
+        $this->getJson($this->path('stock-options/receipt-cost').'?productId='.$this->productId);
+        self::assertResponseIsSuccessful();
+
+        return [$cells['received'], $cells['counted'], $cells['closing'], $this->json()['lastCost'] ?? null];
     }
 
     /** What the product's stock is worth, as the valuation sums it. */

@@ -236,10 +236,14 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->from(StockMovement::class, 'm')
             ->where('m.product = :product')
             ->andWhere('m.costTyped = true')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM '.StockMovement::class.' r WHERE r.reverses = m)')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM '.StockMovement::class.' u WHERE u.reversesSourceId = m.id AND u.sourceType = :undo AND NOT EXISTS (SELECT 1 FROM '.StockMovement::class.' d WHERE d.reversesSourceId = m.id AND d.sourceType = :redo AND d.sourceId = u.sourceId))')
             ->orderBy('m.at', \SortDirection::Descending)
             ->addOrderBy('m.id', \SortDirection::Descending)
             ->setMaxResults(1)
             ->setParameter('product', $product->getId(), 'uuid')
+            ->setParameter('undo', StockMovement::SOURCE_IMPORT_UNDO)
+            ->setParameter('redo', StockMovement::SOURCE_IMPORT_REDO)
             ->getQuery()
             ->getOneOrNullResult();
         $cost = $receipt instanceof StockMovement ? $receipt->getUnitCost() : null;

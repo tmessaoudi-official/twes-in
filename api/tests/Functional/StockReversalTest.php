@@ -99,6 +99,23 @@ final class StockReversalTest extends ApiTestCase
         self::assertSame(['10.000', '0.000', '10.000'], [$cells['received'], $cells['lost'], $cells['closing']]);
     }
 
+    /** The cost of a receipt taken back is not offered as the one last paid. */
+    public function testTheLastCostTypedIsTheOneOfAReceiptStillStanding(): void
+    {
+        $site = $this->site();
+        $this->receive($site, '10', '500');
+        $this->moveClock('+1 minute');
+        $wrong = $this->receive($site, '4', '800');
+        $this->getJson($this->path('stock-options/receipt-cost').'?productId='.$this->laptopId);
+        self::assertSame('800.0000', $this->json()['lastCost'] ?? null);
+
+        $this->postJson($this->path("stock-movements/$wrong/reversal"), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->getJson($this->path('stock-options/receipt-cost').'?productId='.$this->laptopId);
+        self::assertSame('500.0000', $this->json()['lastCost'] ?? null);
+    }
+
     public function testAMoveTakenBackPutsTheGoodsBackWhereTheyWere(): void
     {
         $site = $this->site();

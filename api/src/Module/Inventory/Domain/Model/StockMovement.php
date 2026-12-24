@@ -170,7 +170,11 @@ class StockMovement implements CompanyOwned
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $receivedOn = null;
 
-    /** The invoice whose sale this movement takes back, for the goods a credit note returned; none otherwise. */
+    /**
+     * What this movement takes back, by its id: the invoice whose sale a credit note's goods come back from; for an
+     * import's undo and the bin's restore of it, the movement the file wrote; none otherwise. The file's movement is not
+     * `reverses`, which is taken back once for good: an import may be undone, restored and undone again.
+     */
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $reversesSourceId = null;
 
@@ -375,7 +379,10 @@ class StockMovement implements CompanyOwned
             throw new \LogicException(\sprintf('A movement is taken back by an import\'s undo or its restore, not by %s.', $sourceType));
         }
 
-        return self::opposite($movement, $sourceType, $sourceId, $recordedBy, $now);
+        $reversal = self::opposite($movement, $sourceType, $sourceId, $recordedBy, $now);
+        $reversal->reversesSourceId = self::SOURCE_IMPORT_REDO === $sourceType ? $movement->reversesSourceId : $movement->id;
+
+        return $reversal;
     }
 
     /**
