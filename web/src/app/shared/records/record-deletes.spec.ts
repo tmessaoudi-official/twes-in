@@ -490,6 +490,11 @@ describe('RecordDeletes', () => {
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(failureToasts()).toEqual(['records.errors.record_gone']);
+    // What says why is opened before the API is asked, or a screen without those texts would show their key.
+    expect(texts.open).toHaveBeenCalled();
+    expect(texts.open.mock.invocationCallOrder[0]).toBeLessThan(
+      api.previewMerge.mock.invocationCallOrder.at(-1)!,
+    );
   });
 
   // The first sending's answer was lost, or someone else dealt with one of them: the screen shows what is no longer so.
@@ -512,11 +517,6 @@ describe('RecordDeletes', () => {
     expect(await deletes.restore('c1', REMOVAL)).toBe(false);
 
     expect(failureToasts()).toEqual(['records.errors.not_found']);
-    // What says why is opened before the API is asked, or a screen without those texts would show their key.
-    expect(texts.open).toHaveBeenCalled();
-    expect(texts.open.mock.invocationCallOrder[0]).toBeLessThan(
-      api.previewMerge.mock.invocationCallOrder.at(-1)!,
-    );
     expect(readAgain).not.toHaveBeenCalled();
   });
 

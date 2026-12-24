@@ -20,6 +20,7 @@ use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
+use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
