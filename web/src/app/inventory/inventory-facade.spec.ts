@@ -570,7 +570,10 @@ describe('InventoryFacade', () => {
   it('reads the locations again after a repeat, not only the floor', async () => {
     await facade.loadStockContext('c1');
     api.locations.mockClear();
+    const made = [{ id: 'd2' }, { id: 'd3' }];
+    api.repeatDrawing.mockResolvedValueOnce(made);
 
+    // What was made, which taking it back needs.
     await expect(
       facade.repeatDrawing('c1', 'f1', 'd1', {
         count: 2,
@@ -578,7 +581,7 @@ describe('InventoryFacade', () => {
         way: 'down',
         firstCode: 'R2',
       }),
-    ).resolves.toBe(true);
+    ).resolves.toBe(made);
 
     expect(api.repeatDrawing).toHaveBeenCalledWith('c1', 'd1', {
       count: 2,

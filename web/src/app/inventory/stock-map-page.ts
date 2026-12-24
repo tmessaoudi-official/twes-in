@@ -29,7 +29,7 @@ import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { map } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
-import { Feedback } from '../shared/feedback/feedback';
+import { Feedback, type FeedbackAction } from '../shared/feedback/feedback';
 import { typedCount } from '../shared/form/count-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { DescriptorForm } from '../shared/form/descriptor-form';
@@ -1344,20 +1344,31 @@ export class StockMapPage implements OnInit {
     this.feedback.success(
       'inventory.plan.plan_saved',
       { count },
-      // Taking back a place just made deletes it: whoever may not would be told « annulé » with the place still there.
-      back.createdPlaces.length === 0 || this.mayRemove()
-        ? {
-            key: 'inventory.plan.undo',
-            run: () =>
-              void this.undoPlan(
-                companyId,
-                floor.id,
-                back,
-                step.newPlaces.map((one) => one.code),
-              ),
-          }
-        : undefined,
+      this.takingBack(
+        companyId,
+        floor.id,
+        back,
+        step.newPlaces.map((one) => one.code),
+      ),
     );
+  }
+
+  /**
+   * « Annuler » on what was just written to a floor, `codes` naming the places it made. Taking back a place just made
+   * deletes it: whoever may not is offered none, or they would be told « annulé » with the place still there.
+   */
+  private takingBack(
+    companyId: string,
+    floorId: string,
+    back: { step: PlanStep; createdPlaces: string[] },
+    codes: readonly string[],
+  ): FeedbackAction | undefined {
+    if (back.createdPlaces.length > 0 && !this.mayRemove()) return undefined;
+
+    return {
+      key: 'inventory.plan.undo',
+      run: () => void this.undoPlan(companyId, floorId, back, codes),
+    };
   }
 
   /**
@@ -2115,10 +2126,25 @@ export class StockMapPage implements OnInit {
       way: this.repeatWay(),
       firstCode: typedText(this.repeatCode()),
     });
-    if (made) {
-      this.repeating.set(false);
-      this.feedback.success('inventory.plan.repeated');
-    }
+    if (made === null) return;
+    this.repeating.set(false);
+    const created = {
+      draws: [],
+      newPlaces: made.map((copy) => ({ drawingId: copy.id, locationId: copy.locationId })),
+      structureBuilds: [],
+    };
+    // Nothing of the floor was changed besides, so all there is to take back is what was made.
+    const back = inverseOf(stepOf(emptyDraft(floorId), []).step, created, [], [], made, []);
+    this.feedback.success(
+      'inventory.plan.repeated',
+      undefined,
+      this.takingBack(
+        companyId,
+        floorId,
+        back,
+        made.map((copy) => copy.locationCode),
+      ),
+    );
   }
 
   private drag: Drag | null = null;

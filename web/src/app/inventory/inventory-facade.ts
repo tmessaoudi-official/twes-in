@@ -738,20 +738,18 @@ export class InventoryFacade {
   /**
    * Repeats a rectangle down an aisle. It creates stock LOCATIONS as well as rectangles, so the locations are read
    * again with the floor — otherwise the new racks would be missing from every picker on the screen that just made
-   * them, including the one the next rectangle would be drawn for.
+   * them, including the one the next rectangle would be drawn for. Answers what was made, or null when refused.
    */
   async repeatDrawing(
     companyId: string,
     floorId: string,
     drawingId: string,
     input: StockRepeatInput,
-  ): Promise<boolean> {
-    return this.write(
-      () => this.api.repeatDrawing(companyId, drawingId, input),
-      async () => {
-        await Promise.all([this.afterDrawing(companyId, floorId), this.reloadLocations(companyId)]);
-      },
-    );
+  ): Promise<readonly StockDrawingRow[] | null> {
+    return this.state.writeAnswer(() => this.api.repeatDrawing(companyId, drawingId, input), {
+      reread: () =>
+        Promise.all([this.afterDrawing(companyId, floorId), this.reloadLocations(companyId)]),
+    });
   }
 
   /**

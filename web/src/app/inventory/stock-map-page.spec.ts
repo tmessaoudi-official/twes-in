@@ -311,7 +311,7 @@ describe('StockMapPage', () => {
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
     deletes.remove.mockReset().mockResolvedValue(true);
     facade.deleteLocation.mockReset().mockResolvedValue(true);
-    facade.repeatDrawing.mockReset().mockResolvedValue(true);
+    facade.repeatDrawing.mockReset().mockResolvedValue([]);
     // The floor as the step left it: each rectangle and piece moved one version further, nothing created.
     facade.changePlan.mockReset().mockImplementation(
       async (
@@ -4938,5 +4938,83 @@ describe('StockMapPage', () => {
 
     expect(chosenCodes()).toEqual(['R2']);
     expect(seen(drawings()[1]!)).toBe(true);
+  });
+
+  // ——— « Répéter » taken back ———
+
+  /** Two copies made, each on its own version, as the API answers them. */
+  async function repeated(): Promise<void> {
+    const copies: StockDrawingRow[] = [
+      { ...rackTwo, id: 'd8', locationId: 'l8', locationCode: 'R2', version: 1 },
+      { ...rackTwo, id: 'd9', locationId: 'l9', locationCode: 'R3', y: '8.000', version: 2 },
+    ];
+    facade.repeatDrawing.mockImplementationOnce(async () => {
+      drawings.set([drawn, ...copies]);
+      return copies;
+    });
+    await openRepeat();
+    type('stock-repeat-count', '2');
+    await settle();
+    press('stock-repeat-save');
+    await settle();
+    expect(successToasts()).toContain('inventory.plan.repeated');
+  }
+
+  it('takes back a repeat whole, its rectangles undrawn and its places deleted', async () => {
+    await repeated();
+    undoOf('inventory.plan.repeated')();
+    await vi.waitFor(() => expect(successToasts()).toContain('inventory.plan.undone'));
+
+    const [company, floor, step] = facade.changePlan.mock.calls.at(-1)! as [
+      string,
+      string,
+      PlanStep,
+    ];
+    expect([company, floor]).toEqual(['c1', 'f1']);
+    expect(step).toEqual({
+      draws: [],
+      moves: [],
+      erasures: [
+        { drawingId: 'd8', version: 1 },
+        { drawingId: 'd9', version: 2 },
+      ],
+      newPlaces: [],
+      structureBuilds: [],
+      structureMoves: [],
+      structureErasures: [],
+    });
+    expect(facade.deleteLocation.mock.calls).toEqual([
+      ['c1', 'l8'],
+      ['c1', 'l9'],
+    ]);
+  });
+
+  it('names the copy « Annuler » could not delete after a repeat', async () => {
+    await repeated();
+    facade.deleteLocation.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    undoOf('inventory.plan.repeated')();
+    await vi.waitFor(() => expect(failures()).toContain('inventory.plan.undone_but_places'));
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.params).toEqual({
+      codes: 'R3',
+    });
+  });
+
+  it('offers no « Annuler » after a repeat to whoever may not remove places', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'stock.remove');
+    await repeated();
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said.find(
+      (one) => one.key === 'inventory.plan.repeated',
+    );
+    expect(said).toBeDefined();
+    expect(said!.action).toBeUndefined();
+  });
+
+  it('says nothing was made when a repeat is refused, its panel still open', async () => {
+    facade.repeatDrawing.mockResolvedValueOnce(null);
+    await openRepeat();
+    press('stock-repeat-save');
+    await settle();
+    expect(successToasts()).not.toContain('inventory.plan.repeated');
+    expect(q('stock-repeat-panel')).not.toBeNull();
   });
 });

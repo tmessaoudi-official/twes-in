@@ -412,6 +412,41 @@ final class StockMapTest extends ApiTestCase
         self::assertCount(4, $this->jsonList());
     }
 
+    /** The plan takes a repeat back from its answer alone: each copy undrawn on the version answered, its place deleted. */
+    public function testARepeatIsTakenBackFromWhatItAnswered(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
+        $this->locations();
+        $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15']);
+        $ground = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        $drawing = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-drawings', $drawing).'/repeat', $this->repeat([]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $made = $this->arrayAt($this->json(), 'drawings');
+        self::assertCount(3, $made);
+
+        $this->postJson($this->path('stock-floors', $ground).'/drawing-changes', ['erasures' => array_map(
+            static fn (mixed $copy): array => \is_array($copy) ? ['drawingId' => $copy['id'] ?? null, 'version' => $copy['version'] ?? null] : [],
+            $made,
+        )]);
+        self::assertResponseIsSuccessful();
+        foreach (array_column($made, 'locationId') as $place) {
+            self::assertIsString($place);
+            $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$place]]);
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->getJson($this->path('stock-floors', $ground).'/drawings');
+        self::assertSame([$drawing], array_column($this->jsonList(), 'id'));
+        $this->getJson($this->path('stock-locations'));
+        $codes = array_column($this->jsonList(), 'code');
+        self::assertContains('R1', $codes);
+        foreach (['R2', 'R3', 'R4'] as $code) {
+            self::assertNotContains($code, $codes);
+        }
+    }
+
     /** A bin is kept in its rack, never drawn: a place on the plan is taken off it before it becomes one. */
     public function testAPlaceDrawnOnThePlanDoesNotBecomeABinUntilItIsTakenOff(): void
     {
