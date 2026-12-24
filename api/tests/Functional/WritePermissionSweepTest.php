@@ -22,7 +22,8 @@ use Symfony\Component\Routing\RouterInterface;
  * route asking that one must answer as for a company that does not exist. The same member holding them all then gets
  * past the guard on every route, or the refusal read would be some other one.
  *
- * It holds what a route asks before it reads anything. What a route asks once it has read its record (a quote made an
+ * It holds what a route asks before it reads anything, a second right some ask because their act reads or writes another
+ * record too included, whose refusal names it. What a route asks once it has read its record (a quote made an
  * invoice, a setting of one level, a restore from the bin) is its own test's to hold.
  */
 final class WritePermissionSweepTest extends ApiTestCase
@@ -268,6 +269,30 @@ final class WritePermissionSweepTest extends ApiTestCase
         ],
     ];
 
+    /**
+     * The right a route asks beside the one it is named under above, since its act reads or drafts a record of another
+     * kind too. A member the company knows is told which one is missing, never that the company does not exist.
+     */
+    private const array ASKED_BESIDE = [
+        'delivery_note.read' => [
+            'POST /invoices/from-delivery-notes',
+            'POST /invoices/from-delivery-notes/check',
+            'POST /invoices/from-delivery-notes/each',
+            'POST /invoices/{invoiceId}/delivery-notes',
+        ],
+        'invoice.read' => [
+            'POST /invoices/{invoiceId}/deliveries',
+        ],
+        'invoice.write' => [
+            'POST /quotes/{quoteId}/deposit-invoices',
+            'POST /quotes/{quoteId}/invoice',
+            'POST /quotes/{quoteId}/invoices/{invoiceId}',
+        ],
+        'quote.read' => [
+            'POST /quotes/{quoteId}/delivery-notes',
+        ],
+    ];
+
     /** The routes any one write permission opens, which then ask the one their record needs: refused to who only reads. */
     private const array ASKED_ANY_WRITE = [
         'POST /record-removals/{removalId}/restore',
@@ -319,10 +344,25 @@ final class WritePermissionSweepTest extends ApiTestCase
                 $reached[] = "$write without any write permission";
             }
         }
+        foreach (self::ASKED_BESIDE as $permission => $writes) {
+            $this->hold(array_values(array_diff($every, [$permission])));
+            foreach ($writes as $write) {
+                if (!$this->names($permission, $routes[$write])) {
+                    $reached[] = "$write without $permission beside its own";
+                }
+            }
+        }
         self::assertSame([], $reached, 'these writes are open to a member of the company who was not given the right');
 
         $this->hold($every);
         $refused = [];
+        foreach (self::ASKED_BESIDE as $permission => $writes) {
+            foreach ($writes as $write) {
+                if ($this->names($permission, $routes[$write])) {
+                    $refused[] = $write;
+                }
+            }
+        }
         foreach ([...array_diff(array_keys($routes), array_keys(self::ASKED_NONE), [self::LAST]), self::LAST] as $write) {
             if ($this->refuses($routes[$write])) {
                 $refused[] = $write;
@@ -362,5 +402,18 @@ final class WritePermissionSweepTest extends ApiTestCase
         $response = $this->client->getResponse();
 
         return Response::HTTP_NOT_FOUND === $response->getStatusCode() && str_contains((string) $response->getContent(), self::NO_SUCH_COMPANY);
+    }
+
+    /**
+     * Whether the write is refused for want of that right, and says so.
+     *
+     * @param array{string, Route, string} $write
+     */
+    private function names(string $permission, array $write): bool
+    {
+        $this->reachTheGuard(...$write);
+        $response = $this->client->getResponse();
+
+        return Response::HTTP_FORBIDDEN === $response->getStatusCode() && str_contains((string) $response->getContent(), "$permission is needed as well.");
     }
 }
