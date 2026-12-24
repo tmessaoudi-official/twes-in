@@ -1585,6 +1585,11 @@ app-cookie-notice {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+
+  // A figure stays whole; what its column is called may take two lines rather than push the total out of sight.
+  th.twes-number {
+    white-space: normal;
+  }
 }
 
 .twes-legal-line {

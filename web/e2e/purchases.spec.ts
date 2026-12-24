@@ -76,6 +76,17 @@ test('an order is started from its vendor, sent, received in two parts, and its 
   await expect(page.getByTestId('purchase-order-lines-read')).toBeVisible();
   expect(await wcagViolations(page)).toEqual([]);
 
+  // On a phone each line is a row, its net in sight, never a table to scroll sideways.
+  const wide = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const line = page.getByRole('listitem').and(page.getByTestId('purchase-order-line-0'));
+  await expect(line).toBeVisible();
+  await line.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('purchase-order-line-0-net')).toBeInViewport({ ratio: 1 });
+  expect(await wcagViolations(page)).toEqual([]);
+  await page.setViewportSize(wide);
+  await expect(line).toHaveCount(0);
+
   // The sent order prints with its prices, from the link the bar offers (drawn, or folded into « ⋮ »).
   const pdfAction = page.getByTestId('document-action-pdf');
   await expect(pdfAction.or(page.getByTestId('document-more')).first()).toBeVisible();

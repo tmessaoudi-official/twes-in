@@ -20,6 +20,7 @@ import { LegalMarkdown } from './legal-markdown';
 import { STORED_ITEMS } from './stored-items';
 import { ReadFailed } from '../feedback/read-failed';
 import { failureOf } from '../errors/unknown-refusal-api';
+import { ScrollBox } from '../ui/scroll-box';
 
 /**
  * The text of one legal page, under the title its container gives it: the full page and the panel opened over a
@@ -29,7 +30,7 @@ import { failureOf } from '../errors/unknown-refusal-api';
  */
 @Component({
   selector: 'app-legal-text',
-  imports: [DayPipe, ReadFailed, FormsModule, LegalMarkdown, Select, TranslatePipe],
+  imports: [DayPipe, ReadFailed, FormsModule, LegalMarkdown, Select, TranslatePipe, ScrollBox],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -85,7 +86,7 @@ import { failureOf } from '../errors/unknown-refusal-api';
         <section class="flex flex-col gap-3" data-testid="stored-items">
           <h2 class="text-heading">{{ 'legal.stored.title' | translate }}</h2>
           <p>{{ 'legal.stored.intro' | translate }}</p>
-          <div class="relative overflow-x-auto">
+          <div class="relative overflow-x-auto" [appScrollBox]="'legal.stored.title' | translate">
             <table class="twes-legal-table">
               <thead>
                 <tr>

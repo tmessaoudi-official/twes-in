@@ -26,6 +26,7 @@ import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { CustomerStatementFacade } from './customer-statement-facade';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ScrollBox } from '../shared/ui/scroll-box';
 
 /** A decimal string with nothing in it: "0", "0.000", "-0.00". */
 const isZero = (amount: string): boolean => /^-?0*(\.0*)?$/.test(amount);
@@ -52,6 +53,7 @@ const isZero = (amount: string): boolean => /^-?0*(\.0*)?$/.test(amount);
     TranslatePipe,
     AmountPipe,
     DayPipe,
+    ScrollBox,
   ],
   templateUrl: './customer-statement.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

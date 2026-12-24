@@ -5,6 +5,7 @@
     @if (groups().length > 0) {
       <app-issued-lines
         testId="delivery-note-lines-issued"
+        [name]="'delivery_notes.lines.title' | translate"
         [lines]="issued()"
         [currencyScale]="options().currencyScale"
       />

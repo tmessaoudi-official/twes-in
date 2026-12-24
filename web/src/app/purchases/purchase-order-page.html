@@ -157,82 +157,11 @@
           } @else if (current(); as order) {
             <div class="flex flex-col gap-4">
               <h2 class="text-heading">{{ 'purchases.lines.title' | translate }}</h2>
-              <div class="relative overflow-x-auto">
-                <table class="w-full" data-testid="purchase-order-lines-read">
-                  <thead>
-                    <tr>
-                      <th scope="col" class="p-2 text-start">
-                        {{ 'purchases.lines.productId' | translate }}
-                      </th>
-                      <th scope="col" class="p-2 text-end">
-                        {{ 'purchases.lines.quantity' | translate }}
-                      </th>
-                      <th scope="col" class="p-2 text-end">
-                        {{ 'purchases.lines.received' | translate }}
-                      </th>
-                      <th scope="col" class="p-2 text-end">
-                        {{ 'purchases.lines.outstanding' | translate }}
-                      </th>
-                      @if (seesCost()) {
-                        <th scope="col" class="p-2 text-end">
-                          {{ 'purchases.lines.unitPriceNet' | translate }}
-                        </th>
-                        <th scope="col" class="p-2 text-end">
-                          {{ 'purchases.lines.net' | translate }}
-                        </th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (line of order.lines; track line.id; let i = $index) {
-                      <tr [attr.data-testid]="'purchase-order-line-' + i">
-                        <td class="p-2">
-                          <span class="font-medium"
-                            ><bdi>{{ line.productReference }}</bdi></span
-                          >
-                          <span class="block text-sm text-on-surface-variant"
-                            ><bdi>{{ line.description }}</bdi></span
-                          >
-                          @if (line.vendorCode) {
-                            <span
-                              class="block text-sm text-on-surface-variant"
-                              [attr.data-testid]="'purchase-order-line-' + i + '-vendor-code'"
-                              >{{ 'purchases.lines.vendor_code' | translate }}
-                              <bdi>{{ line.vendorCode }}</bdi></span
-                            >
-                          }
-                        </td>
-                        <td class="p-2 text-end tabular-nums">
-                          {{ line.quantity | quantity }} <bdi>{{ line.unitName }}</bdi>
-                        </td>
-                        <td
-                          class="p-2 text-end tabular-nums"
-                          [attr.data-testid]="'purchase-order-line-' + i + '-received'"
-                        >
-                          {{ line.received | quantity }}
-                        </td>
-                        <td
-                          class="p-2 text-end tabular-nums"
-                          [attr.data-testid]="'purchase-order-line-' + i + '-outstanding'"
-                        >
-                          {{ line.outstanding | quantity }}
-                        </td>
-                        @if (seesCost()) {
-                          <td
-                            class="p-2 text-end tabular-nums"
-                            [attr.data-testid]="'purchase-order-line-' + i + '-price'"
-                          >
-                            {{ line.unitPriceNet | amount: order.currencyScale }}
-                          </td>
-                          <td class="p-2 text-end tabular-nums">
-                            {{ line.net | amount: order.currencyScale }}
-                          </td>
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+              <app-purchase-order-lines-read
+                [lines]="order.lines"
+                [currencyScale]="order.currencyScale"
+                [seesCost]="seesCost()"
+              />
             </div>
           }
         </mat-card-content>

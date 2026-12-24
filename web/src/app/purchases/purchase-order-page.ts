@@ -66,6 +66,7 @@ import {
   shownOrderStatus,
 } from './purchase-order-forms';
 import { PurchaseOrderLines } from './purchase-order-lines';
+import { PurchaseOrderLinesRead } from './purchase-order-lines-read';
 import { PurchasesFacade } from './purchases-facade';
 import {
   type ProductOption,
@@ -110,6 +111,7 @@ export const PURCHASE_ORDER_PLANNED: readonly PlannedAction[] = [
     DocumentActions,
     PartConflict,
     PurchaseOrderLines,
+    PurchaseOrderLinesRead,
     RecordChanged,
     RecordView,
     StatusBadge,

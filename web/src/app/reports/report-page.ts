@@ -60,6 +60,7 @@ import {
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ScrollBox } from '../shared/ui/scroll-box';
 
 /**
  * What a change may move in a report: the documents, the stock, the expenses, the families, units, taxes and places its
@@ -121,6 +122,7 @@ interface TypedDays {
     NgTemplateOutlet,
     RouterLink,
     TranslatePipe,
+    ScrollBox,
   ],
   templateUrl: './report-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

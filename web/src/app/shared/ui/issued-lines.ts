@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { typedText } from '../form/typed-text';
 import { AmountPipe, QuantityPipe, RatePipe } from '../i18n/format-pipes';
-import { WINDOW_CLASS } from './window-class';
+import { rowsWhenNarrow, ScrollBox } from './scroll-box';
 
 /** A word said of a line beside what it sells: its text, and what the text interpolates. */
 export interface LineNote {
@@ -41,24 +41,27 @@ export interface IssuedLine {
 
 /**
  * The lines of a document that can no longer change, as the PDF lays them out: a document issued or validated is
- * read, so its lines are values in a table, not fields drawn disabled (audit 2026-10-06 V-6). On a phone each line is
- * an entry of a list, what it is first and its figures on one line under it. A discount or net column shows only when
+ * read, so its lines are values in a table, not fields drawn disabled (audit 2026-10-06 V-6). On a phone, and
+ * wherever the table would be cut, each line is an entry of a list, what it is and its net first and its figures on
+ * one line under them. A discount or net column shows only when
  * one line has one.
  */
 @Component({
   selector: 'app-issued-lines',
-  imports: [NgTemplateOutlet, TranslatePipe, AmountPipe, QuantityPipe, RatePipe],
+  imports: [NgTemplateOutlet, TranslatePipe, AmountPipe, QuantityPipe, RatePipe, ScrollBox],
   templateUrl: './issued-lines.html',
+  host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IssuedLines {
-  private readonly windowClass = inject(WINDOW_CLASS);
-
   readonly lines = input.required<readonly IssuedLine[]>();
   readonly currencyScale = input.required<number>();
   readonly testId = input.required<string>();
+  /** What the lines are called on the page, in the reader's language. */
+  readonly name = input.required<string>();
 
-  protected readonly compact = computed(() => this.windowClass() === 'compact');
+  private readonly box = viewChild(ScrollBox);
+  protected readonly rows = rowsWhenNarrow(this.box, this.lines);
   protected readonly discounted = computed(() =>
     this.lines().some((line) => this.discountOf(line) !== null || this.amountOffOf(line) !== null),
   );

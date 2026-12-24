@@ -19,6 +19,7 @@ import { ReadFailed } from '../shared/feedback/read-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { ScrollBox } from '../shared/ui/scroll-box';
 
 /**
  * « Courriers de la démo »: what the application would have mailed the visitor, kept instead, so a demo shows its
@@ -27,7 +28,7 @@ import type { ReadFailure } from '../shared/errors/unknown-refusal';
  */
 @Component({
   selector: 'app-demo-mails-page',
-  imports: [ReadFailed, MatIconModule, MomentPipe, TranslatePipe],
+  imports: [ReadFailed, MatIconModule, MomentPipe, TranslatePipe, ScrollBox],
   templateUrl: './demo-mails-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

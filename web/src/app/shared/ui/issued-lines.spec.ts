@@ -11,6 +11,7 @@ import { of } from 'rxjs';
 import { FormatFacade } from '../i18n/format-facade';
 import { type IssuedLine, IssuedLines } from './issued-lines';
 import { WINDOW_CLASS, type WindowClass } from './window-class';
+import { DrawnWidths } from '../testing/drawn-widths';
 import { figuresIn } from '../testing/format';
 
 class StaticLoader implements TranslateLoader {
@@ -36,7 +37,12 @@ class StaticLoader implements TranslateLoader {
 
 @Component({
   imports: [IssuedLines],
-  template: `<app-issued-lines testId="lines" [lines]="lines()" [currencyScale]="3" />`,
+  template: `<app-issued-lines
+    testId="lines"
+    name="Lines"
+    [lines]="lines()"
+    [currencyScale]="3"
+  />`,
 })
 class Host {
   readonly lines = signal<IssuedLine[]>([]);
@@ -168,5 +174,25 @@ describe('IssuedLines', () => {
     expect(text('line-0-discount')).toMatch(/^Discount 10\s%$/);
     expect(text('line-0')).toContain('~12 Pièce × ~0.250');
     expect(text('line-0-net')).toBe('~2.700');
+  });
+
+  describe('on a wide window', () => {
+    let widths: DrawnWidths;
+    beforeEach(() => (widths = new DrawnWidths()));
+    afterEach(() => widths.remove());
+
+    // The net, a line's last column, is the first figure a cut table hides.
+    it('lists each line, its net beside what it is, where the table would be cut', async () => {
+      widths.set({ box: 700, content: 860 });
+      await show([screws]);
+
+      expect(q('lines')?.querySelector('table')).toBeNull();
+      expect(text('line-0-net')).toBe('~2.700');
+
+      widths.set({ box: 900, content: 860 });
+      await fixture.whenStable();
+      expect(q('lines')?.querySelector('table')).not.toBeNull();
+      expect(q('lines')?.hasAttribute('tabindex')).toBe(false);
+    });
   });
 });

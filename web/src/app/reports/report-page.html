@@ -211,7 +211,10 @@
         }
       </p>
 
-      <div class="relative overflow-x-auto">
+      <div
+        class="relative overflow-x-auto"
+        [appScrollBox]="'reports.items.' + key() + '.title' | translate"
+      >
         <table
           class="twes-stack-table w-full border-collapse text-sm sm:min-w-[40rem]"
           data-testid="report-table"

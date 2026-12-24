@@ -6,7 +6,10 @@
 # the wheel at the page's end then slid the list and its « Réduire les réglages » off screen, as folded menu entries
 # had made the rail do before. A template element whose classes scroll (`overflow-auto`, `overflow-y-scroll`, behind
 # any breakpoint) carries `relative`, `absolute`, `fixed` or `sticky`; a style rule that scrolls sets `position` in the
-# same rule, or says on the declaration's line where it is positioned (`scroller-positioned: <where>`). Reads templates,
+# same rule, or says on the declaration's line where it is positioned (`scroller-positioned: <where>`).
+# A template's box that scrolls SIDEWAYS (`overflow-x-auto`) hides a table's last column, where a document says its
+# total: it carries `appScrollBox`, which gives it the keyboard's focus and a name while part of it is out of sight, or
+# the comment right above it says how the keyboard reaches that part (`scroller-keyboard: <how>`). Reads templates,
 # inline component templates and styles from the index, specs excluded. A count below the floor means the reading
 # broke, not that the scrollers went away: lower it with the change that removes one.
 # Usage: scrollers-contain.sh [--root DIR] [--min N]
@@ -30,6 +33,11 @@ result=$(cd "$root" && perl -0777 -ne '
     my @scrolls = grep { /^(?:\S+:)?overflow(?:-[xy])?-(?:auto|scroll)$/ } split /\s+/, $class;
     next unless @scrolls;
     $checked++;
+    if (grep { /overflow-x-(?:auto|scroll)$/ } @scrolls and $attrs !~ /(?:^|\s)\[?appScrollBox\]?=/) {
+      my $before = substr($_, 0, $start);
+      print "UNNAMED $ARGV:", 1 + (substr($_, 0, $start) =~ tr/\n//), " @scrolls\n"
+        unless $before =~ /<!--\s*scroller-keyboard:\s*[^\s-](?:(?!-->).)*-->\s*<[a-zA-Z][\w-]*$/s;
+    }
     next if grep { /^(?:\S+:)?(?:relative|absolute|fixed|sticky)$/ } split /\s+/, $class;
     my $line = 1 + (substr($_, 0, $start + $at) =~ tr/\n//);
     $line++ if substr($attrs, $at, 1) =~ /\n/;
@@ -71,8 +79,14 @@ if ((${#wrong[@]})); then
   printf '  %s\n' "${wrong[@]}"
   exit 1
 fi
+mapfile -t unnamed < <(sed -n 's/^UNNAMED //p' <<<"$result")
+if ((${#unnamed[@]})); then
+  printf 'scrollers-contain: FAIL — %d box(es) scrolling sideways that the keyboard cannot scroll and nothing names (fix: [appScrollBox]="<what it holds>", shared/ui/scroll-box.ts, or a comment right above, scroller-keyboard: <how the keyboard reaches the rest>):\n' "${#unnamed[@]}"
+  printf '  %s\n' "${unnamed[@]}"
+  exit 1
+fi
 if ((checked < min)); then
   printf 'scrollers-contain: FAIL — %d scrollers found, fewer than the %d expected: the reading broke, or lower --min with the change that removed one\n' "$checked" "$min"
   exit 1
 fi
-printf 'scrollers-contain: OK — %d scrollers, each the containing block of what it holds\n' "$checked"
+printf 'scrollers-contain: OK — %d scrollers, each the containing block of what it holds, the sideways ones reached by the keyboard\n' "$checked"

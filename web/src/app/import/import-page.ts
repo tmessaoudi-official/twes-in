@@ -59,6 +59,7 @@ import { refusalParams } from '../shared/form/refusal-words';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ScrollBox } from '../shared/ui/scroll-box';
 
 /** How many of a preview's changes the table lists; the count by column says them all. */
 export const CHANGES_SHOWN = 200;
@@ -125,6 +126,7 @@ interface PairingRow {
     MomentPipe,
     RouterLink,
     StatusBadge,
+    ScrollBox,
   ],
   templateUrl: './import-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

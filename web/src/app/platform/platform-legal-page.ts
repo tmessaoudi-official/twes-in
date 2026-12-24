@@ -43,6 +43,7 @@ import type { LegalStatusRow, LegalVersionRow } from './platform-legal-types';
 import { typedOver } from '../shared/form/kept/typed-over';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { ScrollBox } from '../shared/ui/scroll-box';
 
 interface Opened {
   readonly page: LegalPage;
@@ -82,6 +83,7 @@ type ListPart =
     RouterLink,
     Select,
     TranslatePipe,
+    ScrollBox,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-legal-page.html',

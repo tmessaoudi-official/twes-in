@@ -72,7 +72,12 @@
   }
 
   @if (statement(); as s) {
-    <div class="relative overflow-x-auto">
+    <div
+      class="relative overflow-x-auto"
+      [appScrollBox]="
+        'customers.statement.caption' | translate: { name: s.customerName, currency: s.currency }
+      "
+    >
       <table class="w-full min-w-[40rem] border-collapse text-sm" data-testid="statement-table">
         <caption class="sr-only">
           {{

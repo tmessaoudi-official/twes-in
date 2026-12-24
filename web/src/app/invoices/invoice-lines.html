@@ -5,6 +5,7 @@
     @if (groups().length > 0) {
       <app-issued-lines
         testId="invoice-lines-issued"
+        [name]="'invoices.lines.title' | translate"
         [lines]="issued()"
         [currencyScale]="options().currencyScale"
       />

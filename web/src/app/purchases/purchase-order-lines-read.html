@@ -1,0 +1,122 @@
+@if (rows()) {
+  <ol class="m-0 flex list-none flex-col p-0" data-testid="purchase-order-lines-read">
+    @for (line of lines(); track line.id; let i = $index) {
+      <li
+        class="flex flex-col gap-1 border-b border-outline-variant py-3 last:border-b-0"
+        [attr.data-testid]="'purchase-order-line-' + i"
+      >
+        <div class="flex items-baseline justify-between gap-3">
+          <div class="flex min-w-0 flex-col">
+            <ng-container
+              *ngTemplateOutlet="what; context: { $implicit: line, i: i }"
+            ></ng-container>
+          </div>
+          @if (seesCost() && line.net !== null) {
+            <span
+              class="shrink-0 font-semibold tabular-nums"
+              [attr.data-testid]="'purchase-order-line-' + i + '-net'"
+              >{{ line.net | amount: currencyScale() }}</span
+            >
+          }
+        </div>
+        <p class="twes-dot-list m-0 text-sm text-on-surface-variant tabular-nums">
+          <span
+            >{{ line.quantity | quantity }}&nbsp;<bdi>{{ line.unitName }}</bdi>
+            @if (seesCost() && line.unitPriceNet !== null) {
+              &nbsp;×&nbsp;<span [attr.data-testid]="'purchase-order-line-' + i + '-price'">{{
+                line.unitPriceNet | amount: currencyScale()
+              }}</span>
+            }
+          </span>
+          <span
+            >{{ 'purchases.lines.received' | translate }}&nbsp;<span
+              [attr.data-testid]="'purchase-order-line-' + i + '-received'"
+              >{{ line.received | quantity }}</span
+            ></span
+          >
+          <span
+            >{{ 'purchases.lines.outstanding' | translate }}&nbsp;<span
+              [attr.data-testid]="'purchase-order-line-' + i + '-outstanding'"
+              >{{ line.outstanding | quantity }}</span
+            ></span
+          >
+        </p>
+      </li>
+    }
+  </ol>
+} @else {
+  <div
+    class="relative overflow-x-auto"
+    [appScrollBox]="'purchases.lines.title' | translate"
+    data-testid="purchase-order-lines-read"
+  >
+    <table class="twes-issued-lines w-full border-collapse text-start">
+      <thead>
+        <tr>
+          <th scope="col" class="min-w-48">{{ 'purchases.lines.productId' | translate }}</th>
+          <th scope="col" class="twes-number">{{ 'purchases.lines.quantity' | translate }}</th>
+          <th scope="col" class="twes-number">{{ 'purchases.lines.received' | translate }}</th>
+          <th scope="col" class="twes-number">{{ 'purchases.lines.outstanding' | translate }}</th>
+          @if (seesCost()) {
+            <th scope="col" class="twes-number">
+              {{ 'purchases.lines.unitPriceNet' | translate }}
+            </th>
+            <th scope="col" class="twes-number">{{ 'purchases.lines.net' | translate }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of lines(); track line.id; let i = $index) {
+          <tr [attr.data-testid]="'purchase-order-line-' + i">
+            <td>
+              <div class="flex flex-col">
+                <ng-container
+                  *ngTemplateOutlet="what; context: { $implicit: line, i: i }"
+                ></ng-container>
+              </div>
+            </td>
+            <td class="twes-number">
+              {{ line.quantity | quantity }} <bdi>{{ line.unitName }}</bdi>
+            </td>
+            <td class="twes-number" [attr.data-testid]="'purchase-order-line-' + i + '-received'">
+              {{ line.received | quantity }}
+            </td>
+            <td
+              class="twes-number"
+              [attr.data-testid]="'purchase-order-line-' + i + '-outstanding'"
+            >
+              {{ line.outstanding | quantity }}
+            </td>
+            @if (seesCost()) {
+              <td class="twes-number" [attr.data-testid]="'purchase-order-line-' + i + '-price'">
+                {{ line.unitPriceNet | amount: currencyScale() }}
+              </td>
+              <td
+                class="twes-number font-semibold"
+                [attr.data-testid]="'purchase-order-line-' + i + '-net'"
+              >
+                {{ line.net | amount: currencyScale() }}
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<ng-template #what let-line let-i="i">
+  <span class="font-medium"
+    ><bdi>{{ line.productReference }}</bdi></span
+  >
+  <span class="text-sm text-on-surface-variant"
+    ><bdi>{{ line.description }}</bdi></span
+  >
+  @if (line.vendorCode) {
+    <span
+      class="text-sm text-on-surface-variant"
+      [attr.data-testid]="'purchase-order-line-' + i + '-vendor-code'"
+      >{{ 'purchases.lines.vendor_code' | translate }} <bdi>{{ line.vendorCode }}</bdi></span
+    >
+  }
+</ng-template>

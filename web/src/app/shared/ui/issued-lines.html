@@ -1,4 +1,4 @@
-@if (compact()) {
+@if (rows()) {
   <ol class="m-0 flex list-none flex-col p-0" [attr.data-testid]="testId()">
     @for (line of lines(); track $index; let i = $index) {
       <li
@@ -48,11 +48,11 @@
     }
   </ol>
 } @else {
-  <div class="relative overflow-x-auto" [attr.data-testid]="testId()">
+  <div class="relative overflow-x-auto" [appScrollBox]="name()" [attr.data-testid]="testId()">
     <table class="twes-issued-lines w-full border-collapse text-start">
       <thead>
         <tr>
-          <th scope="col">{{ 'issued_lines.description' | translate }}</th>
+          <th scope="col" class="min-w-48">{{ 'issued_lines.description' | translate }}</th>
           <th scope="col" class="twes-number">{{ 'issued_lines.quantity' | translate }}</th>
           <th scope="col">{{ 'issued_lines.unit' | translate }}</th>
           <th scope="col" class="twes-number">{{ 'issued_lines.price' | translate }}</th>

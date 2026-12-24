@@ -13,10 +13,18 @@ printf '<p>a</p>\n<div class="min-h-0 overflow-y-auto"></div>\n' > "$d/web/src/a
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "an unpositioned scroller is caught, by file and line" $? 1 "$out" "web/src/app/x/b.html:2 overflow-y-auto"
 d=$(repo); printf '<div\n  class="p-4 lg:min-h-0 lg:overflow-y-auto"\n></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a scroller behind a breakpoint, on a tag spread over lines, is caught at its line" $? 1 "$out" "a.html:2 lg:overflow-y-auto"
-d=$(repo); printf '<div class="lg:relative lg:overflow-y-auto"></div>\n<div class="sticky overflow-x-auto"></div>\n<div class="absolute overflow-scroll"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+d=$(repo); printf '<div class="lg:relative lg:overflow-y-auto"></div>\n<div class="sticky overflow-x-auto" appScrollBox="Lines"></div>\n<div class="absolute overflow-scroll"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "relative behind a breakpoint, sticky and absolute all contain" $? 0 "$out" "OK — 3 scrollers"
 d=$(repo); printf '<div class="overflow-x-auto"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a sideways scroller is held to it too" $? 1 "$out" "a.html:1 overflow-x-auto"
+d=$(repo); printf '<p>a</p>\n<div class="relative overflow-x-auto" data-testid="t"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a box scrolling sideways out of the keyboard's reach is caught, by file and line" $? 1 "$out" "a.html:2 overflow-x-auto"
+d=$(repo); printf '<div class="relative overflow-x-auto" [appScrollBox]="name()"></div>\n<div\n  class="relative overflow-x-auto"\n  appScrollBox="Lines"\n></div>\n<!-- scroller-keyboard: its headings take the focus -->\n<div\n  #box\n  class="relative overflow-x-auto"\n></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "one the directive holds, or whose comment says how it is reached, passes" $? 0 "$out" "OK — 3 scrollers"
+d=$(repo); printf '<!-- scroller-keyboard: -->\n<div class="relative overflow-x-auto"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "the comment with no reason is not enough" $? 1 "$out" "a.html:2 overflow-x-auto"
+d=$(repo); printf '<!-- scroller-keyboard: its headings take the focus -->\n<div class="relative"></div>\n<div class="relative overflow-x-auto"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a comment speaks for the box right under it alone" $? 1 "$out" "a.html:3 overflow-x-auto"
 d=$(repo); printf '<div class="overflow-hidden"></div>\n<div class="overflow-y-auto-ish relative-ish"></div>\n<div class="relative overflow-auto"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a clip and classes merely named like a scroller are not scrollers" $? 0 "$out" "OK — 1 scroller"
 d=$(repo); printf "@Component({ template: \`<ul class=\"overflow-y-auto py-1\"></ul>\` })\nexport class A {}\n" > "$d/web/src/app/x/a.ts"; git -C "$d" add -A
