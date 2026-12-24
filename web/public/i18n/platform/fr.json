@@ -140,6 +140,7 @@
       "period_unit": "Unité",
       "price": "Prix par période",
       "currency": "Devise",
+      "currency_hint": "Le code à trois majuscules d’une monnaie, comme TND ou EUR.",
       "grace_days": "Jours de tolérance",
       "unpaid_mode": "En cas d’impayé",
       "save": "Enregistrer l’abonnement",

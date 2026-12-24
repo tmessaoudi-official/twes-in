@@ -47,6 +47,7 @@ export function subscriptionForm(): FormDescriptor {
             kind: 'text',
             pattern: '[A-Z]{3}',
             maxLength: 3,
+            hint: `${TEXTS}.currency_hint`,
           },
           { id: 'graceDays', label: `${TEXTS}.grace_days`, kind: 'number', min: 0, max: MAX_DAYS },
           { id: 'holdDays', label: `${TEXTS}.hold_days`, kind: 'number', min: 0, max: MAX_DAYS },

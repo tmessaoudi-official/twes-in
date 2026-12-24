@@ -140,6 +140,7 @@
       "period_unit": "Unit",
       "price": "Price per period",
       "currency": "Currency",
+      "currency_hint": "The three capital letters of a currency’s code, such as TND or EUR.",
       "grace_days": "Grace days",
       "unpaid_mode": "When unpaid",
       "save": "Save subscription",

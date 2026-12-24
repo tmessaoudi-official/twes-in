@@ -247,6 +247,44 @@ describe('fieldError', () => {
     expect(errorOf(vat, '1234567A/A/M/000')).toBeNull();
   });
 
+  // « Pas le format attendu » under an amount with no hint names neither what is wrong nor what is awaited.
+  it('says what is wrong with an amount no hint explains', () => {
+    const amount: FormField = {
+      id: 'amount',
+      label: 'c.amount',
+      kind: 'decimal',
+      pattern: '(0|[1-9][0-9]{0,3})([.][0-9]{1,3})?',
+    };
+    const saidOf = (field: FormField, value: string) => {
+      const control = buildFormGroup({
+        id: 'f',
+        sections: [{ id: 's', title: 's', fields: [field] }],
+      }).controls[field.id];
+      control.setValue(value);
+      return fieldError(control, field);
+    };
+    expect(saidOf(amount, '12.345')).toBeNull();
+    expect(saidOf(amount, 'douze')).toEqual({ key: 'import.rejections.not_a_number' });
+    expect(saidOf(amount, '12.3456')).toEqual({
+      key: 'import.rejections.too_many_decimals',
+      params: { max: 3 },
+    });
+    expect(saidOf(amount, '-1')).toEqual({ key: 'form.errors.min', params: { min: 0 } });
+    expect(saidOf(amount, '10000')).toEqual({ key: 'form.errors.max', params: { max: 9999 } });
+    // A field that explains itself keeps its own words, and one going below zero is not told it cannot.
+    expect(saidOf({ ...amount, hint: 'c.hint' }, 'douze')).toEqual({
+      key: 'form.errors.pattern',
+      hint: 'c.hint',
+    });
+    expect(saidOf({ ...amount, pattern: '-?\\d{1,4}' }, '-10000')).toEqual({
+      key: 'form.errors.pattern',
+    });
+    expect(saidOf({ ...amount, pattern: '-?\\d{1,4}' }, '1.5')).toEqual({
+      key: 'import.rejections.too_many_decimals',
+      params: { max: 0 },
+    });
+  });
+
   it("says a field's own format sentence when its value is outside the pattern", () => {
     const phone: FormField = {
       ...vat,

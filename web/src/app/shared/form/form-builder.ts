@@ -268,6 +268,28 @@ export function valuesAsTyped(form: DescriptorFormGroup): FormValues {
   );
 }
 
+/**
+ * What is wrong with an amount no hint explains, read from the pattern it is outside of: no number, a decimal too many,
+ * below zero or above the most it holds. Null when it is none of those, or no amount.
+ */
+function decimalSaid(control: AbstractControl, field: FormField): FieldError | null {
+  if (field.kind !== 'decimal') return null;
+  const value = typedText(String(control.value ?? ''));
+  const read = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (read === null) return { key: 'import.rejections.not_a_number' };
+  const held = new RegExp(`^(?:${field.pattern})$`);
+  const [, sign, , decimals = ''] = read;
+  let most = 0;
+  while (most < 12 && held.test(`1.${'1'.repeat(most + 1)}`)) most += 1;
+  if (decimals.length > most)
+    return { key: 'import.rejections.too_many_decimals', params: { max: most } };
+  if (sign !== '') return held.test('-1') ? null : { key: 'form.errors.min', params: { min: 0 } };
+  let digits = 1;
+  while (digits < 15 && held.test('9'.repeat(digits + 1))) digits += 1;
+  const ceiling = Number('9'.repeat(digits));
+  return Number(value) > ceiling ? { key: 'form.errors.max', params: { max: ceiling } } : null;
+}
+
 /** The one message a person sees under a field, most fundamental problem first; null when the value is valid. */
 export function fieldError(control: AbstractControl, field: FormField): FieldError | null {
   const errors: ValidationErrors | null = control.errors;
@@ -283,10 +305,10 @@ export function fieldError(control: AbstractControl, field: FormField): FieldErr
   if (errors['date']) return { key: 'form.errors.date' };
   if (errors['colour']) return { key: 'form.errors.colour' };
   if (errors['option']) return { key: 'form.errors.option' };
-  if (errors['pattern'])
-    return field.hint
-      ? { key: 'form.errors.pattern', hint: field.hint }
-      : { key: 'form.errors.pattern' };
+  if (errors['pattern']) {
+    if (field.hint) return { key: 'form.errors.pattern', hint: field.hint };
+    return decimalSaid(control, field) ?? { key: 'form.errors.pattern' };
+  }
   if (errors['minlength'])
     return { key: 'form.errors.min_length', params: { min: field.minLength! } };
   if (errors['maxlength']) return lengthSaidOf(control);
