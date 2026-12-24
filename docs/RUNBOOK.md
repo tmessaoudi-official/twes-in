@@ -134,7 +134,8 @@ Once, before the first release:
    be updated or deleted. A signed tag already stops a forged release at the shops; the ruleset stops one being pushed.
 
 Before each release, the update a shop will take, on that shop's own files: `make update-rehearsal FILES=<directory of
-its five import files> TO=<the commit to tag>` installs the release out (the newest tag, or `FROM=`) by `twes update`,
+its five import files> TO=<the commit to tag>` installs the release out (the newest tag, or `FROM=`), its own images
+copied from where it published them (the network and the registry are needed), by `twes update`,
 imports the files as the import screen sends them, publishes the commit and takes it by `twes update`, then reads every
 table, the products list and the migrations back (about twenty minutes, on 80 and 443: never beside `make onprem-check`).
 Tried on this machine: v2026.10.27.1 to c162caa3 on the hardware shop's files, nothing lost (2026-10-28).

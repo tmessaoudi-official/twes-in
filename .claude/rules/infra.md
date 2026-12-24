@@ -195,3 +195,7 @@ the end of § Lessons here.
   `a || b=''` each told an unreadable repository, registry or list as one holding nothing, and the run said OK. Take the
   output into a variable with its exit asked, its errors kept apart, its shape checked, and say what could not be read. An
   `exec` runs no EXIT trap: clean the temporary folder before it.
+- A release out is copied, never built again: v2026.10.30.1's Dockerfile pins a pgBackRest package PGDG has since dropped,
+  so `make update-rehearsal` could not build it seven weeks on; it takes the images the tag names (`buildx imagetools
+  create`, the same digests). In a cloud session the deep health's 20 % of disk free is out of reach (0.14 read), and the
+  install is refused for it: give the check's `api-files` volume a small tmpfs, held mounted by another container.

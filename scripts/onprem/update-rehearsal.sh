@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The update rehearsal (docs/RUNBOOK.md « Release to the shops »): a shop's installation of the release out, holding a
 # shop's own files, taken to a candidate commit by scripts/onprem/twes as the shop's nightly update would take it.
-#   install      the release out (FROM, a tag of this repository) published to a local registry, tagged with a key made
-#                for the rehearsal, which the shop pins, and installed by twes update
+#   install      the release out (FROM, a tag of this repository): the three images its tag names by digest, those the shop
+#                runs, copied to a local registry, tagged with a key made for the rehearsal, which the shop pins, and
+#                installed by twes update
 #   the files    a first company (app:seed) takes the shop's files through the import's own requests, as the import
 #                screen sends them: vendors, categories, products, the products' vendors, the purchase history
-#   the update   the candidate (TO, a commit descending from FROM, HEAD by default) published and tagged the same way;
+#   the update   the candidate (TO, a commit descending from FROM, HEAD by default) built, published and tagged so;
 #                twes update backs up, runs every migration the candidate adds, and reads it healthy through its edge
 #   nothing lost every table holds at least the rows it held before, the products list answers the same total, every
 #                migration of the candidate ran, and the operator signs in again
@@ -103,17 +104,32 @@ step "$A ($from_commit) and $to ($to_commit) taken, the rehearsal's key made"
 
 docker run -d --name "$REGISTRY_NAME" --log-opt max-size=10m --log-opt max-file=5 -p "127.0.0.1:$REGISTRY_PORT:5000" "$REGISTRY_IMAGE" >/dev/null
 for _ in $(seq 1 30); do (exec 3<>"/dev/tcp/127.0.0.1/$REGISTRY_PORT") 2>/dev/null && break; sleep 1; done
-release() { # tag: the publisher's HEAD built by its own publish.sh, pushed, tagged by digest, and the tag pushed
+# A release out is copied, never built again: a Dockerfile of that day pins Debian packages the distribution has since
+# replaced and dropped, and the images a rebuild makes are not those a shop runs. The digest is the same in both registries.
+copy_released() { # tag: its three images, from where the release published them to the rehearsal's registry
+  local message part image
+  message=$(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$1")
+  for part in api web database; do
+    image=$(awk -v k="TWES_${part^^}_IMAGE=" 'index($0, k) == 1 { print substr($0, length(k) + 1) }' <<<"$message")
+    [[ "$image" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]] || fail "the tag $1 names no $part image by its digest: it is no release a shop runs"
+    docker buildx imagetools create --tag "$PREFIX/twes-in-$part:sha-$from_commit" "$image" > "$WORK/copy-$part.log" 2>&1 \
+      || { tail -n 20 "$WORK/copy-$part.log" >&2; fail "$image could not be copied from its registry"; }
+  done
+}
+publish() { # tag: the publisher's HEAD built by its own publish.sh and pushed
   revisions+=("$(git -C "$WORK/publish" rev-parse HEAD)")
   bash "$WORK/publish/scripts/release/publish.sh" "$PREFIX" "$WORK/$1.env" > "$WORK/publish-$1.log" 2>&1 \
     || { tail -n 40 "$WORK/publish-$1.log" >&2; fail "publish.sh failed for $1"; }
+}
+tag_release() { # tag: the publisher's HEAD tagged by its own tag-release.sh, which reads the images' digests, and the tag pushed
   git -C "$WORK/publish" fetch -q origin
   (cd "$WORK/publish" && bash scripts/release/tag-release.sh "$PREFIX" "$1") > "$WORK/tag-$1.log" 2>&1 \
     || { cat "$WORK/tag-$1.log" >&2; fail "tag-release.sh failed for $1"; }
   git -C "$WORK/publish" push -q origin "$1"
 }
-release "$A"
-step "$A built, pushed and tagged by digest"
+copy_released "$A"
+tag_release "$A"
+step "$A's own images copied and tagged by digest"
 
 git clone -q "$WORK/origin.git" "$shop"
 mkdir -p "$(dirname "$values")"
@@ -284,7 +300,8 @@ step "$(wc -l < "$WORK/before.txt") tables counted, $products_before products li
 
 git -C "$root" push -q "$WORK/origin.git" "$to_commit:refs/heads/master"
 git -C "$WORK/publish" pull -q --ff-only origin master
-release "$B"
+publish "$B"
+tag_release "$B"
 step "$B ($to_commit) built, pushed and tagged by digest"
 
 out=$(twes update 2>&1) || { echo "$out" >&2; fail "twes update did not take $B"; }
