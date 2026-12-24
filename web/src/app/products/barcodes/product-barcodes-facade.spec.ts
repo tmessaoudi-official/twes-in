@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { refusedByTheDemo } from '../../shared/testing/said-answers';
 import { VendorsApi, VendorsRefused } from '../../vendors/vendors-api';
 import { ProductBarcodes } from './product-barcodes-facade';
 import { BarcodesRefused, ProductsApi } from '../products-api';
@@ -56,6 +57,26 @@ describe('ProductBarcodes', () => {
 
     expect(facade.refusal()).toEqual(refusal);
     expect(products.barcodesSaved).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a refusal an interceptor has said already', async () => {
+    api.replaceBarcodes.mockRejectedValue(
+      refusedByTheDemo(
+        new BarcodesRefused({
+          code: { unknown: 'demo_refused' },
+          index: null,
+          field: null,
+          heldBy: null,
+          reason: null,
+          params: {},
+        }),
+      ),
+    );
+
+    expect(await facade.save('c1', 'p1', [unit], 3)).toBe('refused');
+
+    expect(facade.refusal()).toBeNull();
+    expect(facade.busy()).toBe(false);
   });
 
   /** The product page says it and reads the product again; this tab says nothing of its own. */

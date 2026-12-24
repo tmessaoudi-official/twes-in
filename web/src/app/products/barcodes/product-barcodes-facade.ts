@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { LatestRequest } from '../../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../../shared/feedback/request-state';
 import { inject, Injectable, signal } from '@angular/core';
 import { VendorsApi, VendorsRefused } from '../../vendors/vendors-api';
 import { unreadPart } from '../../shared/errors/unknown-refusal';
@@ -8,13 +8,22 @@ import { BarcodesRefused, ProductsApi } from '../products-api';
 import { ProductsFacade } from '../products-facade';
 import { keptAs } from '../../shared/form/form-merge';
 import { everyRow } from '../../shared/list/every-row';
-import type { BarcodesRefusal, BarcodesShown, ProductBarcode } from '../products-types';
+import type { BarcodesShown, ProductBarcode } from '../products-types';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
 
 /** A supplier a supplier's code can name. */
 export interface SupplierChoice {
   id: string;
   label: string;
+}
+
+/** What a failure is said as: the codes' own refusal, under the row it names, or one of the whole tab. */
+function refusalOf(error: unknown): BarcodesShown {
+  if (error instanceof BarcodesRefused) return error.refusal;
+  // The vendors are their module's to read: a refusal of theirs names them, never the codes.
+  const code =
+    error instanceof VendorsRefused ? unreadPart('vendors', error.code) : failureOf(error);
+  return { code, index: null, field: null, heldBy: null, reason: null, params: {} };
 }
 
 /**
@@ -29,13 +38,12 @@ export class ProductBarcodes {
   private readonly api = inject(ProductsApi);
   private readonly vendors = inject(VendorsApi);
   private readonly products = inject(ProductsFacade);
-  private readonly busySignal = signal(false);
-  private readonly refusalSignal = signal<BarcodesShown | null>(null);
+  private readonly state = requestState(refusalOf);
   private readonly suppliersSignal = signal<readonly SupplierChoice[]>([]);
   private readonly supplierReads = new LatestRequest();
 
-  readonly busy = this.busySignal.asReadonly();
-  readonly refusal = this.refusalSignal.asReadonly();
+  readonly busy = this.state.busy;
+  readonly refusal = this.state.error;
   readonly suppliers = this.suppliersSignal.asReadonly();
 
   /**
@@ -67,17 +75,7 @@ export class ProductBarcodes {
           ),
       );
     } catch (error) {
-      // answer-order: `take` lets only the latest question's failure through.
-      this.refusalSignal.set({
-        // The vendors are their module's to read: a refusal of theirs names them, never the codes.
-        code:
-          error instanceof VendorsRefused ? unreadPart('vendors', error.code) : failureOf(error),
-        index: null,
-        field: null,
-        heldBy: null,
-        reason: null,
-        params: {},
-      });
+      this.state.fail(error);
     }
   }
 
@@ -91,32 +89,24 @@ export class ProductBarcodes {
     rows: readonly ProductBarcode[],
     version: number,
   ): Promise<'saved' | 'refused' | 'changed'> {
-    this.busySignal.set(true);
-    this.refusalSignal.set(null);
-    try {
-      const saved = await this.api.replaceBarcodes(companyId, productId, rows, version);
+    let changed = false;
+    const saved = await this.state.writeAnswer(
+      () => this.api.replaceBarcodes(companyId, productId, rows, version),
+      {
+        code: (error) => {
+          const refusal = refusalOf(error);
+          changed = refusal.code === 'record_changed';
+          return changed ? null : refusal;
+        },
+      },
+    );
+    if (saved !== null) {
       this.products.barcodesSaved(productId, saved.barcodes, saved.version);
       return 'saved';
-    } catch (error) {
-      const refusal: BarcodesRefusal =
-        error instanceof BarcodesRefused
-          ? error.refusal
-          : {
-              code: failureOf(error),
-              index: null,
-              field: null,
-              heldBy: null,
-              reason: null,
-              params: {},
-            };
-      if (refusal.code === 'record_changed')
-        return await this.heldAsSent(companyId, productId, rows);
-      // answer-order: one save at a time, of the one product this section was made for.
-      this.refusalSignal.set(refusal);
-      return 'refused';
-    } finally {
-      this.busySignal.set(false);
     }
+    return changed
+      ? this.state.marked(() => this.heldAsSent(companyId, productId, rows))
+      : 'refused';
   }
 
   /**
@@ -156,6 +146,6 @@ export class ProductBarcodes {
   }
 
   forget(): void {
-    this.refusalSignal.set(null);
+    this.state.clearError();
   }
 }
