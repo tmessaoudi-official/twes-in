@@ -21,6 +21,7 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import { provideQuietFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import { ExpensesFacade } from './expenses-facade';
 import { ExpensesPage } from './expenses-page';
 import type { ListPickSource } from '../shared/list/list-types';
@@ -279,6 +280,15 @@ describe('ExpensesPage', () => {
       'Véhicule',
       'Loyer',
     ]);
+  });
+
+  it('reads the categories the filter offers again when one changes elsewhere', async () => {
+    await create();
+    facade.loadOptions.mockClear();
+
+    await announceSaved('expense_category', 'k9');
+
+    expect(facade.loadOptions).toHaveBeenCalledExactlyOnceWith('c1');
   });
 
   it('offers the month’s TEJ file only where the API lists TEJ operations', async () => {

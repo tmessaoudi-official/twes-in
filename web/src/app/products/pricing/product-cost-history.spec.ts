@@ -177,7 +177,7 @@ describe('ProductCostHistorySection', () => {
   });
 
   // A past purchase names its vendor as it is called today: one renamed elsewhere is read again too.
-  it.each(['product', 'vendor'])(
+  it.each(['product', 'vendor', 'import_run'])(
     'reads the history again when a %s changes elsewhere',
     async (kind) => {
       await open();

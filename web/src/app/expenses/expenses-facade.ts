@@ -170,9 +170,12 @@ export class ExpensesFacade {
     return this.save(id, () => this.api.payExpense(companyId, id, payment));
   }
 
-  /** The options alone, for a screen that shows no expense: the list asks whether the company declares to TEJ. */
+  /**
+   * The options alone, for a screen that shows no expense: the list asks whether the company declares to TEJ, and offers
+   * its categories as a filter. Read each time it is asked, those held staying meanwhile: a category made or renamed
+   * since would not be found in them.
+   */
   async loadOptions(companyId: string): Promise<void> {
-    if (this.optionsSignal() !== null) return;
     try {
       await this.optionReads.take(
         () => this.api.options(companyId),

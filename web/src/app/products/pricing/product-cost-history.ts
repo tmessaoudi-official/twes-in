@@ -58,7 +58,8 @@ export class ProductCostHistorySection implements OnInit {
     // A past purchase's words are the vendor's « Achats » tab's too: their own texts, kept off the first page.
     void this.texts.open(PURCHASE_HISTORY_TEXTS);
     this.live.reloadOn(
-      ['product', 'vendor'],
+      // Past purchases imported are said as their import alone, never as the product they were of.
+      ['product', 'vendor', 'import_run'],
       () => this.history.load(companyId, this.productId()),
       this.destroyRef,
     );

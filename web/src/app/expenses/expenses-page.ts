@@ -182,6 +182,12 @@ export class ExpensesPage implements OnInit {
         () => this.reload(companyId),
         this.destroyRef,
       );
+      // The categories the filter offers are the options', which the page of expenses does not carry.
+      this.live.reloadOn(
+        ['expense_category'],
+        () => this.facade.loadOptions(companyId),
+        this.destroyRef,
+      );
     }
   }
 

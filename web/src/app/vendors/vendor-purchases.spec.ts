@@ -127,8 +127,9 @@ describe('VendorPurchasesSection', () => {
     expect(q('vendor-purchases-more')).toBeNull();
   });
 
-  // Each line names its product as it is called today: a product renamed elsewhere is read again too.
-  it.each(['purchase_order', 'vendor', 'product'])(
+  // Only an import of past purchases, its undo or its restore moves the lines; each names its product as it is called
+  // today, and a vendor merged into this one brings its own.
+  it.each(['import_run', 'vendor', 'product'])(
     'reads the lines again when %s changes elsewhere',
     async (kind) => {
       api.purchases.mockResolvedValue({ rows: [], total: 0 });
@@ -140,6 +141,16 @@ describe('VendorPurchasesSection', () => {
       expect(api.purchases).toHaveBeenCalledWith('c1', 'v1', 1, VENDOR_PURCHASES_PAGE);
     },
   );
+
+  it('reads nothing again when an order changes, which is never a line of this list', async () => {
+    api.purchases.mockResolvedValue({ rows: [], total: 0 });
+    await open();
+    api.purchases.mockClear();
+
+    await announceSaved('purchase_order', 'x1');
+
+    expect(api.purchases).not.toHaveBeenCalled();
+  });
 
   it('adds the next page under the lines shown when asked, until every line is there', async () => {
     api.purchases
@@ -165,7 +176,7 @@ describe('VendorPurchasesSection', () => {
     q('vendor-purchases-more')!.click();
     await settle();
 
-    await announceSaved('purchase_order', 'x1');
+    await announceSaved('import_run', 'x1');
     await settle();
 
     expect(q('vendor-purchase-b1')).not.toBeNull();
@@ -186,7 +197,7 @@ describe('VendorPurchasesSection', () => {
       rows: [line('b0', '2025-02-01', null, null)],
       total: 3,
     });
-    await announceSaved('purchase_order', 'x1');
+    await announceSaved('import_run', 'x1');
 
     late({ rows: [line('b2', null, null, null)], total: 2 });
     await settle();

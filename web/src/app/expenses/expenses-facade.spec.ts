@@ -295,6 +295,23 @@ describe('ExpensesFacade', () => {
     expect(facade.refusals()).toEqual([]);
   });
 
+  // The list's category filter offers what the options hold: read once a session, a category just made was not found.
+  it('reads the options again each time a screen asks, those held staying meanwhile and after a failure', async () => {
+    api.options.mockResolvedValueOnce(options);
+    await facade.loadOptions('c1');
+    const rent = { id: 'k9', name: 'Loyer', parentId: null };
+    api.options.mockResolvedValueOnce({ ...options, categories: [rent] });
+
+    const again = facade.loadOptions('c1');
+    expect(facade.options()).toEqual(options);
+    await again;
+    expect(facade.options()?.categories).toEqual([rent]);
+
+    api.options.mockRejectedValueOnce(new ExpensesRefused('network'));
+    await facade.loadOptions('c1');
+    expect(facade.options()?.categories).toEqual([rent]);
+  });
+
   it('reads the categories again after a change', async () => {
     api.createCategory.mockResolvedValue({
       id: 'k1',
