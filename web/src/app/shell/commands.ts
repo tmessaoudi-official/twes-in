@@ -68,6 +68,19 @@ export interface AppCommand extends CommandBase {
 
 export type Command = NavigateCommand | ScreenCommand | GuideCommand | AppCommand;
 
+/**
+ * Every gate an entry declares, to carry onto the command made of it: one left behind offers a person a page that then
+ * refuses them.
+ */
+function gatesOf({ permission, module, role, devOnly }: Gated): Gated {
+  return {
+    ...(permission === undefined ? {} : { permission }),
+    ...(module === undefined ? {} : { module }),
+    ...(role === undefined ? {} : { role }),
+    ...(devOnly === undefined ? {} : { devOnly }),
+  };
+}
+
 /** The tours as palette lines, after everything else: « Guide : … », which typing « guide » finds. */
 export function guideCommands(tours: readonly Tour[]): readonly GuideCommand[] {
   return tours.map((tour) => ({
@@ -76,8 +89,7 @@ export function guideCommands(tours: readonly Tour[]): readonly GuideCommand[] {
     icon: 'help',
     group: 'guide' as const,
     tour,
-    ...(tour.permission === undefined ? {} : { permission: tour.permission }),
-    ...(tour.module === undefined ? {} : { module: tour.module }),
+    ...gatesOf(tour),
   }));
 }
 
@@ -111,15 +123,13 @@ export const MODULE_COMMANDS: readonly NavigateCommand[] = [
 ];
 
 export function navCommands(entries: readonly NavEntry[]): readonly NavigateCommand[] {
-  return entries.map(({ key, labelKey, icon, route, permission, module, devOnly }) => ({
-    key: `goto-${key}`,
-    labelKey,
-    icon,
-    route,
+  return entries.map((entry) => ({
+    key: `goto-${entry.key}`,
+    labelKey: entry.labelKey,
+    icon: entry.icon,
+    route: entry.route,
     group: 'goto' as const,
-    ...(permission === undefined ? {} : { permission }),
-    ...(module === undefined ? {} : { module }),
-    ...(devOnly === undefined ? {} : { devOnly }),
+    ...gatesOf(entry),
   }));
 }
 

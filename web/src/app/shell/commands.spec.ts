@@ -55,6 +55,29 @@ describe('navCommands', () => {
       },
     ]);
   });
+
+  it('keeps a page of the owner alone from everybody else, as the settings list does', () => {
+    const goto = (role: string) =>
+      visibleEntries(
+        navCommands(SETTINGS_NAV),
+        () => true,
+        false,
+        () => true,
+        role,
+      ).map((command) => command.key.replace('goto-', ''));
+    const listed = (role: string) =>
+      visibleEntries(
+        SETTINGS_NAV,
+        () => true,
+        false,
+        () => true,
+        role,
+      ).map((entry) => entry.key);
+
+    expect(goto('ADMIN')).toEqual(listed('ADMIN'));
+    expect(goto('owner')).toEqual(listed('owner'));
+    expect(goto('owner').length).toBeGreaterThan(goto('ADMIN').length);
+  });
 });
 
 describe('matchCommands', () => {
