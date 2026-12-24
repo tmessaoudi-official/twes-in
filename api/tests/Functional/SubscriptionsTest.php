@@ -244,6 +244,26 @@ final class SubscriptionsTest extends ApiTestCase
         self::assertSame([6, 3], [$this->em()->getConnection()->fetchOne('SELECT grace_days FROM subscription WHERE company_id = ?', [$id]), $this->seen($company)]);
     }
 
+    /** Written before days were bounded, for a company that never lapses: the form sends it back with every other change. */
+    public function testADayHeldPastTheLastOneIsRefusedOnlyWhenChanged(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->signInOperator();
+        foreach (['paidThrough' => 'paid_until', 'trialEndsOn' => 'trial_ends_at'] as $end => $column) {
+            $this->subscribe($company, [$end => $this->daysFromToday(10)]);
+            $this->em()->getConnection()->executeStatement(\sprintf("UPDATE subscription SET %s = '9999-12-31 22:59:59+00' WHERE company_id = ?", $column), [$company->getId()->toRfc4122()]);
+            $this->em()->clear();
+
+            $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([$end => '9999-12-31', 'graceDays' => 9, 'version' => $this->seen($company)]));
+            self::assertResponseIsSuccessful($end);
+            self::assertSame([9, '9999-12-31'], [$this->json()['graceDays'], $this->json()[$end]]);
+
+            $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([$end => '9998-12-31', 'graceDays' => 9, 'version' => $this->seen($company)]));
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $end);
+            self::assertSame(['on_or_before', ['day' => CoveredDay::LAST]], $this->refusalOf($end), 'another day past the last is refused as ever');
+        }
+    }
+
     /** Each refused term is said under its own field, in the words the screen has for it. */
     public function testTermsTheDomainRefusesAreUnprocessableUnderTheirField(): void
     {

@@ -98,7 +98,7 @@ class Subscription implements CompanyOwned
 
     public function revise(SubscriptionTerms $terms, \DateTimeImmutable $now): void
     {
-        $this->hold($terms);
+        $this->hold($terms, $this->getTerms());
         $this->updatedAt = $now;
     }
 
@@ -206,12 +206,19 @@ class Subscription implements CompanyOwned
         return $this->updatedAt;
     }
 
-    /** @throws InvalidSubscription when a day covered is past the last one a subscription may reach */
-    private function hold(SubscriptionTerms $terms): void
+    /**
+     * @param SubscriptionTerms|null $held the terms these replace: a day held past the last one, written before days were
+     *                                     bounded, is sent back with every other change and is no new one
+     *
+     * @throws InvalidSubscription when a day covered is past the last one a subscription may reach
+     */
+    private function hold(SubscriptionTerms $terms, ?SubscriptionTerms $held = null): void
     {
         $zone = new \DateTimeZone($this->company->getTimezone());
-        foreach (['trialEndsOn' => $terms->trialEndsAt, 'paidThrough' => $terms->paidUntil] as $field => $end) {
-            if (null !== $end && CoveredDay::isPastTheLast($end, $zone)) {
+        $day = static fn (?\DateTimeImmutable $end): ?string => $end?->setTimezone($zone)->format('Y-m-d');
+        $ends = ['trialEndsOn' => [$terms->trialEndsAt, $held?->trialEndsAt], 'paidThrough' => [$terms->paidUntil, $held?->paidUntil]];
+        foreach ($ends as $field => [$end, $before]) {
+            if (null !== $end && CoveredDay::isPastTheLast($end, $zone) && $day($end) !== $day($before)) {
                 throw new InvalidSubscription($field, \sprintf('A subscription covers no day after %s.', CoveredDay::LAST), 'on_or_before', ['day' => CoveredDay::LAST]);
             }
         }
