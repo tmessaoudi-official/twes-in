@@ -25,6 +25,7 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
         /** Set by compose.backup.yaml, the layer that ships the write-ahead log off-site. */
         #[Autowire(env: 'bool:BACKUP_EXPECTED')] private bool $backupExpected,
         #[Autowire('%app.health.start_steps_directory%')] private string $startStepsDirectory,
+        #[Autowire(param: HealthBounds::BEHIND_A_JOB_SECONDS)] private int $behindAJobLimit,
     ) {
     }
 
@@ -56,16 +57,31 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
         return self::integer($this->connection->fetchOne("SELECT count(*) FROM messenger_messages WHERE queue_name = 'failed'"));
     }
 
-    /** Messenger writes its timestamps in UTC; a retry scheduled for later is not waiting yet, nor is one being handled. */
+    /**
+     * Messenger writes its timestamps in UTC; a retry scheduled for later is not waiting yet, nor is one being handled. An
+     * import or a demo's build runs for minutes, one at a time: one behind another waits its turn while the consumer says
+     * it still holds that one, every thirty seconds, and up to the operator's limit, past which a job that never ends is
+     * holding the queue. A consumer silent past the transports' `redeliver_timeout` holds nothing.
+     */
     private function oldestWaitingSeconds(): ?int
     {
         $age = $this->connection->fetchOne(<<<'SQL'
             -- database-clock: Messenger stamps available_at with the wall clock, and a health check measures real waiting
             SELECT floor(extract(epoch FROM (now() AT TIME ZONE 'UTC') - min(available_at)))
-            FROM messenger_messages
+            FROM messenger_messages waiting
             -- database-clock: the same wall clock, so a retry scheduled for later is not counted as waiting
             WHERE queue_name <> 'failed' AND delivered_at IS NULL AND available_at <= now() AT TIME ZONE 'UTC'
-            SQL);
+                AND NOT (
+                    queue_name IN ('imports', 'demo')
+                    -- database-clock: the same wall clock again
+                    AND available_at >= now() AT TIME ZONE 'UTC' - make_interval(secs => :turn)
+                    AND EXISTS (
+                        SELECT 1 FROM messenger_messages held
+                        -- database-clock: the consumer stamps the message it holds with the wall clock
+                        WHERE held.queue_name = waiting.queue_name AND held.delivered_at > now() AT TIME ZONE 'UTC' - interval '120 seconds'
+                    )
+                )
+            SQL, ['turn' => $this->behindAJobLimit]);
 
         return null === $age ? null : self::integer($age);
     }

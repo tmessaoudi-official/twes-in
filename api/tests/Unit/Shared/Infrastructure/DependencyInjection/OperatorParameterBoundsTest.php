@@ -138,6 +138,7 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame('PT1H', $parameters['app.demo.build_gives_up_after']);
         self::assertSame(240, $parameters['app.long_request.max_seconds']);
         self::assertSame(600, $parameters['app.health.oldest_waiting_seconds']);
+        self::assertSame(7_200, $parameters['app.health.behind_a_job_seconds']);
         self::assertSame(2, $parameters['app.watch.drafts_to_validate_after_hours']);
         // RunRecurringInvoices and RunRecurringExpenses::MOST_PER_PASS, GdPictures::QUALITY and
         // ManageProducts::COST_HISTORY_LIMIT before they were parameters.
@@ -260,6 +261,8 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a long request of a minute' => ['app.long_request.max_seconds', 60];
         yield 'a long request of a quarter hour' => ['app.long_request.max_seconds', 900];
         yield 'a message waiting a minute' => ['app.health.oldest_waiting_seconds', 60];
+        yield 'a job waiting its turn ten minutes' => ['app.health.behind_a_job_seconds', 600];
+        yield 'a job waiting its turn a day' => ['app.health.behind_a_job_seconds', 86_400];
         yield 'a message waiting an hour' => ['app.health.oldest_waiting_seconds', 3_600];
         yield 'a draft watched after an hour' => ['app.watch.drafts_to_validate_after_hours', 1];
         yield 'a draft watched after three days' => ['app.watch.drafts_to_validate_after_hours', 72];
@@ -449,6 +452,8 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a long request of 59 seconds' => ['app.long_request.max_seconds', 59];
         yield 'a long request of 901 seconds' => ['app.long_request.max_seconds', 901];
         yield 'a long request as text' => ['app.long_request.max_seconds', '240'];
+        yield 'a job waiting its turn 599 seconds' => ['app.health.behind_a_job_seconds', 599];
+        yield 'a job waiting its turn 86,401 seconds' => ['app.health.behind_a_job_seconds', 86_401];
         yield 'a message waiting 59 seconds' => ['app.health.oldest_waiting_seconds', 59];
         yield 'a message waiting 3,601 seconds' => ['app.health.oldest_waiting_seconds', 3_601];
         yield 'a message waiting as text' => ['app.health.oldest_waiting_seconds', '600'];

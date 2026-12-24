@@ -11,6 +11,7 @@ namespace App\Tests\Functional;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -131,6 +132,32 @@ final class DeepHealthTest extends WebTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /**
+     * An import or a demo's build runs for minutes, one at a time: a message behind one its consumer still holds, which
+     * it says every thirty seconds, waits its turn. One nobody holds, or held by a consumer that went silent, waits.
+     */
+    #[TestWith(['imports', '-20 seconds', '-20 minutes', false])]
+    #[TestWith(['demo', '-20 seconds', '-20 minutes', false])]
+    #[TestWith(['imports', '-3 minutes', '-20 minutes', true], 'its consumer silent')]
+    #[TestWith(['imports', null, '-20 minutes', true], 'no consumer holding any')]
+    #[TestWith(['imports', '-20 seconds', '-3 hours', true], 'behind one that never ends')]
+    #[TestWith(['async', '-20 seconds', '-20 minutes', true], 'a mail, which never waits behind long work')]
+    public function testAJobWaitingItsTurnBehindALongOneIsNotReported(string $queue, ?string $heldAt, string $waitingSince, bool $reported): void
+    {
+        $client = self::client();
+        if (null !== $heldAt) {
+            self::queue($client, $queue, '-30 minutes', heldAt: $heldAt);
+        }
+        // Held on another queue, which says nothing of this one.
+        self::queue($client, 'events', '-30 minutes', heldAt: '-20 seconds');
+        self::queue($client, $queue, $waitingSince);
+
+        $body = self::read($client);
+
+        self::assertSame($reported ? ['oldestWaiting'] : [], $body['failing']);
+        self::assertSame($reported, null !== $body['readings']['oldestWaitingSeconds']);
+    }
+
     /** The test database archives nothing, as a machine whose backup layer is missing or broken would. */
     public function testWhereBackupsRunArchivingMustWork(): void
     {
@@ -169,7 +196,7 @@ final class DeepHealthTest extends WebTestCase
         return $body;
     }
 
-    private static function queue(KernelBrowser $client, string $queue, string $availableIn, bool $delivered = false): void
+    private static function queue(KernelBrowser $client, string $queue, string $availableIn, bool $delivered = false, ?string $heldAt = null): void
     {
         $connection = $client->getContainer()->get('doctrine.dbal.default_connection');
         self::assertInstanceOf(Connection::class, $connection);
@@ -179,11 +206,11 @@ final class DeepHealthTest extends WebTestCase
         $connection->executeStatement(
             <<<'SQL'
                 INSERT INTO messenger_messages (body, headers, queue_name, created_at, available_at, delivered_at)
-                SELECT '{}', '[]', :queue, at, at, CASE WHEN :delivered THEN at END
+                SELECT '{}', '[]', :queue, at, at, CASE WHEN :delivered THEN at ELSE clock + CAST(:heldAt AS interval) END
                 -- test-clock: the deep health reads a queue's age on the database's clock, so the message is placed on it
-                FROM (SELECT date_trunc('second', now() AT TIME ZONE 'UTC') + CAST(:availableIn AS interval) AS at) placed
+                FROM (SELECT date_trunc('second', now() AT TIME ZONE 'UTC') AS clock) read, LATERAL (SELECT clock + CAST(:availableIn AS interval) AS at) placed
                 SQL,
-            ['queue' => $queue, 'availableIn' => $availableIn, 'delivered' => $delivered],
+            ['queue' => $queue, 'availableIn' => $availableIn, 'delivered' => $delivered, 'heldAt' => $heldAt],
             ['delivered' => ParameterType::BOOLEAN],
         );
     }

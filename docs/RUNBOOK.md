@@ -601,7 +601,8 @@ kept something before the connection went keeps its own error: sent again, it wo
 Untried. Mails (invitations, password resets, notifications) leave through the Messenger queue on PostgreSQL, and so does
 what one module does when another changes, on a queue of its own, `events`: the stock an issued document moves, first of
 all. While the worker is down none of it happens, and none of it is lost: each is stored with the change that caused it.
-The deep health turns red when a message waited over 600 seconds or any message failed for good.
+The deep health turns red when a message waited over 600 seconds or any message failed for good. A file to import or a
+demo's build waiting its turn behind one still running is given two hours: each takes minutes, one at a time.
 
 1. Is the worker running? `docker compose … ps worker` and `… logs --tail 100 worker`. It reads the mails' queue
    (`async`), then `events`, then the schedule. The demo sandboxes' builds are the `demo-worker`'s, and the files to

@@ -362,8 +362,10 @@ parameters:
     app.files.scratch_room_minimum: 67108864
     # What /api/health/deep fails on (docs/START.md § 15): a message due for the worker and waiting longer than this, and
     # less than this share of the disk under the stored files left free. The wait is checked when the container is built
-    # (HealthBounds): 60 to 3,600; so is the share: 0, which never fails, to 0.9.
+    # (HealthBounds): 60 to 3,600; so is the share: 0, which never fails, to 0.9. An import or a demo's build waiting its
+    # turn behind another still running is due only after a longer wait, 600 to 86,400: each runs for minutes, one at a time.
     app.health.oldest_waiting_seconds: 600
+    app.health.behind_a_job_seconds: 7200
     app.health.disk_free_minimum: 0.2
     # Where the api's start keeps a start step that failed (infra/api/docker-entrypoint.sh, TWES_START_STEPS_DIR), which
     # the deep health names until a later start runs it through.
