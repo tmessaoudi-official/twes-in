@@ -183,13 +183,28 @@
             }
 
             @if (mayComeBack(line)) {
-              <mat-checkbox
-                [checked]="line.controls.returned.value"
-                [disabled]="readOnly()"
-                (change)="toggleReturned(line, $event.checked)"
-                [attr.data-testid]="'line-' + i + '-returned'"
-                >{{ 'invoices.lines.returned' | translate }}</mat-checkbox
-              >
+              <div class="flex min-w-0 flex-col">
+                <mat-checkbox
+                  formControlName="returned"
+                  [aria-describedby]="
+                    errorOf(line, 'returned') ? 'line-' + i + '-returned-error' : ''
+                  "
+                  [attr.data-testid]="'line-' + i + '-returned'"
+                  >{{ 'invoices.lines.returned' | translate }}</mat-checkbox
+                >
+                @if (errorOf(line, 'returned'); as error) {
+                  <span
+                    role="alert"
+                    class="px-4 pb-2 text-xs text-error"
+                    [id]="'line-' + i + '-returned-error'"
+                    [attr.data-testid]="'line-' + i + '-returned-error'"
+                    >{{ error.key | translate: error.params }}
+                    @if (error.count) {
+                      <bdi>{{ error.count }}</bdi>
+                    }
+                  </span>
+                }
+              </div>
             }
 
             @if (leftBefore(line)) {

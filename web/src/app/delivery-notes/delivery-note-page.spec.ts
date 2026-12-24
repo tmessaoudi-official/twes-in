@@ -1312,6 +1312,26 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-error')).toBeNull();
   });
 
+  it('says above the form what a line is refused for on a value it does not show', async () => {
+    note.set({ ...draft, lines: [{ ...draft.lines[0]!, sourceInvoiceLineId: 'il1' }] });
+    await open('n1');
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([
+        { field: 'lines[0].sourceInvoiceLineId', reason: 'invalid_text', params: { max: 64 } },
+      ]);
+      return null;
+    });
+    type('line-0-quantity', '1');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(q('delivery-note-error')?.textContent).toContain('Texte refusé : 64 caractères'),
+    );
+  });
+
   it('puts the cursor in « Reçu par » when it alone is refused, wherever the person pressed from', async () => {
     note.set({ ...draft, receiverRule: 'required' });
     await open('n1');

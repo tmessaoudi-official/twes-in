@@ -10,6 +10,8 @@ const INVALID_FIELD = [
   'mat-select.ng-invalid',
   // The app's own select carries the class on itself, and the cursor on the button inside.
   'app-select.ng-invalid [role="combobox"]',
+  // As Material's checkbox does, whose box is the input inside.
+  'mat-checkbox.ng-invalid input',
 ].join(', ');
 
 /**

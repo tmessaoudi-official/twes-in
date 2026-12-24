@@ -68,6 +68,8 @@ class StaticLoader implements TranslateLoader {
         rejections: {
           lines_required: 'Ajoutez au moins une ligne.',
           invalid_value: 'Valeur refusée.',
+          returned_goods_only: 'Cette ligne ne remet aucun article.',
+          credited_line_gone: 'La ligne créditée n’existe plus.',
           payment_kept_credited: 'La facture « {{reference}} » garde ses paiements.',
           stock_short: '{{name}} : il en faut {{wanted}}, le stock en compte {{on_hand}}.',
           quantity_decimals: '« {{unit}} » se compte en nombres entiers.',
@@ -2997,6 +2999,62 @@ describe('InvoicePage', () => {
       'Délai de paiement refusé : de 0 à 365 jours.',
     );
     expect(q('invoice-error')).toBeNull();
+  });
+
+  it('says under its box that a line gives no goods back, and leads the next save to it', async () => {
+    invoice.set({
+      ...draft,
+      type: 'credit_note',
+      correctsInvoiceId: 'i0',
+      takesGoodsBack: true,
+      lines: [{ ...draft.lines[0]!, takesGoodsBack: true, returned: true }],
+    });
+    await open('i1');
+    refusedOn('revise', {
+      field: 'lines[0].returned',
+      reason: 'returned_goods_only',
+      params: {},
+    });
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(text('line-0-returned-error')).toContain('Cette ligne ne remet aucun article.'),
+    );
+    expect(q('invoice-error')).toBeNull();
+
+    q('document-action-save')!.click();
+    await settle();
+    const box = q('line-0-returned')!.querySelector('input')!;
+    expect(facade.revise).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(box);
+    expect(box.getAttribute('aria-describedby')).toBe(q('line-0-returned-error')!.id);
+
+    box.click();
+    await settle();
+    expect(q('line-0-returned-error')).toBeNull();
+    q('document-action-save')!.click();
+    await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(2));
+  });
+
+  it('says above the form what a line is refused for on a value it does not show', async () => {
+    invoice.set({ ...draft, type: 'credit_note', correctsInvoiceId: 'i0' });
+    await open('i1');
+    refusedOn('revise', {
+      field: 'lines[0].creditedLineId',
+      reason: 'credited_line_gone',
+      params: {},
+    });
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(text('invoice-error')).toContain('La ligne créditée n’existe plus.'),
+    );
   });
 
   describe('« Reçu par »', () => {

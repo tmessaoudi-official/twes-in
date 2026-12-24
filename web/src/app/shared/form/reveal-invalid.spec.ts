@@ -53,4 +53,12 @@ describe('revealInvalid', () => {
     expect(revealInvalid(new FormControl('', Validators.required), host)).toBe(true);
     expect(document.activeElement?.id).toBe('group');
   });
+
+  it('puts the cursor on the box of a checkbox, which carries the class on itself', () => {
+    draw();
+    document.getElementById('quantity')!.outerHTML =
+      '<mat-checkbox class="ng-invalid"><input type="checkbox" id="returned" /></mat-checkbox>';
+    expect(revealInvalid(new FormControl('', Validators.required), host)).toBe(true);
+    expect(document.activeElement?.id).toBe('returned');
+  });
 });

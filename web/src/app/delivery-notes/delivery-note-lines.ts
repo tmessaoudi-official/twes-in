@@ -320,7 +320,27 @@ export class DeliveryNoteLines {
     this.translate,
     inject(RefusalFigures),
     () => this.revision.update((revision) => revision + 1),
+    (index, field) => this.shows(index, field),
   );
+
+  /** Whether a line draws a field with its error beside it, as the template does. */
+  private shows(index: number, field: string): boolean {
+    const line = this.lines().at(index);
+    switch (field) {
+      case 'productId':
+      case 'description':
+      case 'quantity':
+      case 'unitId':
+      case 'unitPriceNet':
+        return true;
+      case 'lotCode':
+        return this.namesALot(line);
+      case 'taxComponentIds':
+        return this.taxesOf(line).length > 0;
+      default:
+        return false;
+    }
+  }
 
   protected add(): void {
     this.lines().push(lineGroup(null, this.options(), this.excludedFamilies()));

@@ -166,6 +166,8 @@ export class PurchaseOrderLines {
     this.translate,
     inject(RefusalFigures),
     () => this.revision.update((revision) => revision + 1),
+    // A person who may not see costs is shown no price to correct.
+    (_index, field) => field !== 'unitPriceNet' || this.seesCost(),
   );
 
   /** The API's refusal on this line, named by its field's label, when no field of the line says it already. */

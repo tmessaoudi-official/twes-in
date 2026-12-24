@@ -1146,6 +1146,27 @@ describe('PurchaseOrderPage', () => {
     );
   });
 
+  it('says above the form a price refused to a person shown no cost', async () => {
+    granted.delete('product.cost.read');
+    order.set(orderIn('draft'));
+    await open('o1');
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'lines[0].unitPriceNet', reason: 'quantity_above_zero', params: {} }]);
+      return null;
+    });
+    type('purchase-line-0-quantity', '7');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(q('purchase-order-error')?.textContent).toContain(
+        'Attendu : une quantité au-dessus de zéro.',
+      ),
+    );
+  });
+
   it('says each refusal of a save under its field, and no longer on the line as a whole', async () => {
     order.set(orderIn('draft'));
     await open('o1');

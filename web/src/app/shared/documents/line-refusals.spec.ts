@@ -47,6 +47,7 @@ describe('LineRefusals', () => {
       translate,
       figures,
       () => undefined,
+      () => true,
     );
 
     const rest = refusals.show([
@@ -59,5 +60,22 @@ describe('LineRefusals', () => {
       params: { quantity: '«2.500»' },
     });
     expect(rest).toEqual([{ field: 'lines', reason: 'lines_required', params: {} }]);
+  });
+
+  it('hands back a refusal of what the line does not show, and holds no save for it', () => {
+    const lines = new FormArray([
+      new FormGroup({ quantity: new FormControl('9'), sourceLineId: new FormControl('q1') }),
+    ]);
+    const refusals = new LineRefusals(
+      () => lines,
+      translate,
+      figures,
+      () => undefined,
+      (_index, field) => field === 'quantity',
+    );
+    const hidden = { field: 'lines[0].sourceLineId', reason: 'source_line_gone', params: {} };
+
+    expect(refusals.show([hidden])).toEqual([hidden]);
+    expect(lines.valid).toBe(true);
   });
 });

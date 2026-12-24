@@ -437,7 +437,32 @@ export class InvoiceLines {
     this.translate,
     inject(RefusalFigures),
     () => this.revision.update((revision) => revision + 1),
+    (index, field) => this.shows(index, field),
   );
+
+  /** Whether a line draws a field with its error beside it, as the template does. */
+  private shows(index: number, field: string): boolean {
+    const line = this.lines().at(index);
+    if (this.givesBack(line)) return false;
+    switch (field) {
+      case 'productId':
+      case 'description':
+      case 'quantity':
+      case 'unitId':
+      case 'unitPriceNet':
+        return true;
+      case 'lotCode':
+        return this.namesALot(line);
+      case 'returned':
+        return this.mayComeBack(line);
+      case 'taxComponentIds':
+        return this.taxesOf(line).length > 0;
+      case 'discountAmount':
+        return this.byAmount(line);
+      default:
+        return field === this.discountField(line);
+    }
+  }
 
   /** How a quantity of stock counted in `unitId` is shown: at its unit's decimals, with its name. */
   protected stockUnit(unitId: string): { scale: number | null; name: string } {
@@ -675,10 +700,5 @@ export class InvoiceLines {
   protected toggleAlreadyOut(line: LineGroup, checked: boolean): void {
     line.controls.alreadyOut.setValue(checked);
     line.controls.alreadyOut.markAsDirty();
-  }
-
-  protected toggleReturned(line: LineGroup, checked: boolean): void {
-    line.controls.returned.setValue(checked);
-    line.controls.returned.markAsDirty();
   }
 }

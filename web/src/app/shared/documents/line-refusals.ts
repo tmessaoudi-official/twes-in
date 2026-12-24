@@ -27,7 +27,9 @@ export function refusedOn(control: AbstractControl): FieldError | null {
 
 /**
  * The refusals a document's lines editor says, the same in every editor: each under its line's field, held until the
- * next change to the lines, which lets the next save ask the API again. `changed` re-reads an OnPush template.
+ * next change to the lines, which lets the next save ask the API again. `changed` re-reads an OnPush template. `shows`
+ * tells whether the editor draws a line's field and its error: a refusal held on one it does not draw would stop every
+ * later save with nothing on screen saying why, so it is handed back instead.
  */
 export class LineRefusals {
   private cleared: Subscription | null = null;
@@ -37,6 +39,7 @@ export class LineRefusals {
     private readonly translate: TranslateService,
     private readonly figures: RefusalFigures,
     private readonly changed: () => void,
+    private readonly shows: (index: number, field: string) => boolean,
   ) {}
 
   /** Places each refusal of a line on its field and hands back the rest, the document's own. */
@@ -47,7 +50,7 @@ export class LineRefusals {
       const at = lineRefusal(refusal.field);
       const line = at === null ? undefined : this.lines().at(at.index);
       const control = at === null || line === undefined ? null : line.get([at.field]);
-      if (control === null || control.disabled) {
+      if (at === null || control === null || control.disabled || !this.shows(at.index, at.field)) {
         rest.push(refusal);
         continue;
       }
