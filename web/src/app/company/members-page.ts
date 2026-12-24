@@ -6,10 +6,12 @@ import {
   computed,
   DestroyRef,
   DOCUMENT,
+  effect,
   inject,
   linkedSignal,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -156,6 +158,15 @@ export class MembersPage implements OnInit {
       capitalize: role.builtIn,
     })),
   );
+  /**
+   * The role an invitation starts at: « membre », or the only one this person may give. Several without « membre » are
+   * left to be chosen, since none of them is the least one by its name; none at all leaves the API to say so.
+   */
+  private readonly firstRole = computed(() => {
+    const offered = this.roleOptions().map((option) => option.value);
+    if (offered.length === 0 || offered.includes('member')) return 'member';
+    return offered.length === 1 ? offered[0]! : '';
+  });
   /**
    * Removing somebody is destructive, so it sits behind "⋮" rather than under the pointer. An invitation nobody has
    * accepted is sent again, sent at another role or withdrawn where it is listed: a mistyped address is put right here.
@@ -326,8 +337,16 @@ export class MembersPage implements OnInit {
       nonNullable: true,
       validators: [onTypedText(Validators.required), emailRule],
     }),
-    role: new FormControl<string>('member', { nonNullable: true }),
+    role: new FormControl<string>('member', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
   });
+  /** No role chosen though several are offered, said once the invitation was sent for or the field left. */
+  protected roleMissing(): boolean {
+    const role = this.form.controls.role;
+    return role.touched && role.invalid;
+  }
   private readonly typedEmail = toSignal(this.form.controls.email.valueChanges, {
     initialValue: this.form.controls.email.value,
   });
@@ -346,7 +365,29 @@ export class MembersPage implements OnInit {
     );
   });
   /** An invitation typed and not sent: leaving or reloading would lose it, so the page is held while it is there. */
-  protected readonly changes = unsavedChanges(signal(this.form), signal(null));
+  protected readonly changes = unsavedChanges(
+    signal(this.form),
+    computed(() => ({ email: '', role: this.firstRole() })),
+  );
+
+  constructor() {
+    // The roles arrive after the form and move with the company's: one nobody chose follows where an invitation starts;
+    // one chosen and no longer offered is asked for again, never sent unseen nor traded for another.
+    effect(() => {
+      const first = this.firstRole();
+      const offered = this.roleOptions();
+      const role = this.form.controls.role;
+      const gone = offered.length > 0 && !offered.some((option) => option.value === role.value);
+      untracked(() => {
+        if (role.pristine) {
+          role.reset(first);
+        } else if (gone) {
+          role.setValue('');
+          role.markAsTouched();
+        }
+      });
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
@@ -371,12 +412,14 @@ export class MembersPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId || this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
+      if (this.form.controls.email.valid && this.form.controls.role.invalid)
+        this.document.getElementById('member-role-input')?.focus();
       return;
     }
     const { email, role } = this.form.getRawValue();
     const row = await this.members.add(companyId, typedText(email), role);
     if (row !== null) {
-      this.form.reset({ email: '', role: 'member' });
+      this.form.reset({ email: '', role: this.firstRole() });
       // Every address is invited, one with an account included: nobody is a member until they accept.
       this.feedback.success('members.invited');
       return;
@@ -412,8 +455,10 @@ export class MembersPage implements OnInit {
    */
   protected changeRole(row: MemberRow): void {
     if (row.status !== 'joined') {
-      // A role gone starts on the one a first invitation does: the form would otherwise show none chosen.
-      this.form.setValue({ email: row.email, role: this.roleGone(row) ? 'member' : row.role });
+      // A role gone starts where a first invitation does.
+      const role = this.roleGone(row) ? this.firstRole() : row.role;
+      this.form.setValue({ email: row.email, role });
+      this.form.controls.role.markAsDirty();
       this.document.getElementById('member-role-input')?.focus();
       return;
     }

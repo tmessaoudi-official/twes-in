@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { FormControl } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import {
   provideTranslateLoader,
@@ -33,6 +34,7 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       roles: { owner: 'propriétaire', admin: 'administrateur', member: 'membre' },
+      form: { errors: { required: 'Ce champ est obligatoire.' } },
       members: {
         title: 'Membres',
         invite_title: 'Inviter un membre',
@@ -395,6 +397,77 @@ describe('MembersPage', () => {
     await component.add();
 
     expect(members.add).toHaveBeenCalledWith('c1', 'joiner@example.test', 'admin');
+  });
+
+  describe('for a person who may give only roles of the company’s own', () => {
+    const page = () =>
+      fixture.componentInstance as unknown as {
+        form: {
+          getRawValue: () => { email: string; role: string };
+          controls: { email: FormControl<string>; role: FormControl<string> };
+        };
+        add: () => Promise<void>;
+      };
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const shipped = [
+      role('owner', true, [], false),
+      role('admin', true, [], false),
+      role('member', true, [], false),
+    ];
+
+    it('asks for the role, chosen under its field, rather than send one they may not give', async () => {
+      companyRoles.set([...shipped, role('barista', false), role('gérant', false)]);
+      await settle();
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+      page().form.controls.email.setValue('joiner@example.test');
+      await page().add();
+      await settle();
+
+      expect(members.add).not.toHaveBeenCalled();
+      expect(text('member-role-error')).toBe('Ce champ est obligatoire.');
+
+      page().form.controls.role.setValue('barista');
+      await settle();
+      expect(text('member-role-error')).toBeNull();
+      await page().add();
+      expect(members.add).toHaveBeenCalledWith('c1', 'joiner@example.test', 'barista');
+      // The next invitation starts as the first did.
+      await settle();
+      expect(page().form.getRawValue()).toEqual({ email: '', role: '' });
+      expect(text('member-role-error')).toBeNull();
+    });
+
+    it('starts on the only role they may give, which holds nothing back when leaving', async () => {
+      companyRoles.set([...shipped, role('barista', false)]);
+      await settle();
+      expect(page().form.getRawValue().role).toBe('barista');
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    });
+
+    it('keeps the role chosen when the roles are read again, and drops one no longer offered', async () => {
+      companyRoles.set([...shipped, role('barista', false), role('gérant', false)]);
+      await settle();
+      page().form.controls.role.setValue('gérant');
+      page().form.controls.role.markAsDirty();
+      companyRoles.set([
+        ...shipped,
+        role('barista', false),
+        role('gérant', false),
+        role('caissier', false),
+      ]);
+      await settle();
+      expect(page().form.getRawValue().role).toBe('gérant');
+
+      // Never traded for another, « membre » included: it is asked for again.
+      companyRoles.set([role('member', true), role('caissier', false)]);
+      await settle();
+      expect(page().form.getRawValue().role).toBe('');
+      expect(text('member-role-error')).toBe('Ce champ est obligatoire.');
+    });
   });
 
   it('counts an invitation being typed, holding the page until it goes', async () => {
