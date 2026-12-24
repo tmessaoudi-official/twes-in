@@ -20,6 +20,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { AuthFacade } from '../auth/auth-facade';
 import { CheckPanel, type CheckItem } from '../shared/check/check-panel';
 import { keptForm } from '../shared/form/kept/kept-form';
+import { withdrawnChoices } from '../shared/custom-fields/custom-fields';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RecordChanged } from '../shared/form/record-changed';
 import { liveRecord } from '../shared/form/live-record';
@@ -169,13 +170,22 @@ export class CustomerPage {
   protected readonly standing = computed(
     () => this.current() != null && this.mergedAway() === null,
   );
-  /** The taxes the customer has, by themselves: one read again with the same must not draw its form again. */
-  private readonly heldTaxes = computed(
+  /** What the customer keeps of what is offered no more, by itself: one read again with the same must not draw its form again. */
+  private readonly heldChoices = computed(
     () => {
       const current = this.current();
-      return current ? { defaultTaxComponentIds: current.defaultTaxComponentIds } : null;
+      return current
+        ? {
+            defaultTaxComponentIds: current.defaultTaxComponentIds,
+            withdrawnChoices: withdrawnChoices(this.facade.customFields(), current.customFields),
+          }
+        : null;
     },
-    { equal: (a, b) => a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join() },
+    {
+      equal: (a, b) =>
+        a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join() &&
+        JSON.stringify(a?.withdrawnChoices) === JSON.stringify(b?.withdrawnChoices),
+    },
   );
   protected readonly descriptor = computed(() => {
     const options = this.facade.options();
@@ -186,7 +196,7 @@ export class CustomerPage {
           this.facade.groups(),
           this.facade.customFields(),
           this.facade.unreadParts(),
-          this.heldTaxes(),
+          this.heldChoices(),
         );
   });
   /** One form per customer: what it offers, and each save here or elsewhere, comes into it. */

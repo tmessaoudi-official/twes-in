@@ -385,8 +385,12 @@ export function productForm(
     readonly cost: boolean;
     readonly newProduct?: boolean;
     readonly vendors?: boolean;
-    /** The product the form revises, which keeps a unit and the taxes switched off since. */
-    readonly held?: Pick<ProductRow, 'unitId' | 'unitName' | 'defaultTaxComponentIds'> | null;
+    /** What the product the form revises keeps: a unit and the taxes switched off since, the choices withdrawn since. */
+    readonly held?:
+      | (Pick<ProductRow, 'unitId' | 'unitName' | 'defaultTaxComponentIds'> & {
+          readonly withdrawnChoices?: Readonly<Record<string, string>>;
+        })
+      | null;
   } = {
     cost: true,
   },
@@ -557,7 +561,7 @@ export function productForm(
     ],
   };
   // Fields read before stay drawn when a re-read could not read them, the section saying so beside them.
-  const custom = customFormFields(fields);
+  const custom = customFormFields(fields, shown.held?.withdrawnChoices);
   if (custom.length === 0 && !unreadFields) return descriptor;
   const customSection = {
     ...section('custom', []),

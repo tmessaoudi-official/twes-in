@@ -39,10 +39,32 @@ function active(definitions: readonly CustomFieldDefinition[]): CustomFieldDefin
 }
 
 /**
- * The form fields a company's custom fields add, to join a screen's declared ones through withCustomFields. A
- * yes-or-no field is never required here: unticked is an answer, and the API asks only that one was given.
+ * The choices a record holds that their fields offer no more, by field key: the API keeps one resent as it was stored,
+ * so the record's form goes on offering it.
  */
-export function customFormFields(definitions: readonly CustomFieldDefinition[]): FormField[] {
+export function withdrawnChoices(
+  definitions: readonly CustomFieldDefinition[],
+  stored: Readonly<Record<string, CustomFieldValue>>,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    active(definitions).flatMap((definition) => {
+      const held = definition.type === 'choice' ? stored[definition.key] : undefined;
+      return typeof held === 'string' && held !== '' && !definition.choices.includes(held)
+        ? [[definition.key, held]]
+        : [];
+    }),
+  );
+}
+
+/**
+ * The form fields a company's custom fields add, to join a screen's declared ones through withCustomFields. A
+ * yes-or-no field is never required here: unticked is an answer, and the API asks only that one was given. A choice the
+ * record holds though its field withdrew it (`withdrawnChoices`) is offered last, marked so.
+ */
+export function customFormFields(
+  definitions: readonly CustomFieldDefinition[],
+  withdrawn: Readonly<Record<string, string>> = {},
+): FormField[] {
   return active(definitions).map((definition): FormField => {
     const field: FormField = {
       id: CUSTOM_FIELD_PREFIX + definition.key,
@@ -66,6 +88,15 @@ export function customFormFields(definitions: readonly CustomFieldDefinition[]):
           label: choice,
           ownWords: true,
         })),
+        ...(Object.hasOwn(withdrawn, definition.key)
+          ? [
+              {
+                value: withdrawn[definition.key]!,
+                label: 'form.choice_withdrawn',
+                params: { choice: withdrawn[definition.key] },
+              },
+            ]
+          : []),
       ];
     }
     return field;

@@ -5,8 +5,9 @@ import {
   customFieldValues,
   customFormFields,
   customListColumns,
+  withdrawnChoices,
 } from './custom-fields';
-import type { CustomFieldDefinition } from './custom-fields-types';
+import type { CustomFieldDefinition, CustomFieldValue } from './custom-fields-types';
 
 function field(
   partial: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, 'key' | 'type'>,
@@ -66,6 +67,27 @@ describe('custom fields', () => {
     const optional = customFormFields([{ ...sector, required: false }])[0];
 
     expect(optional?.options?.[0]).toEqual({ value: '', label: 'form.no_value' });
+  });
+
+  // The API keeps a value resent as stored, though the field has withdrawn that choice since.
+  it('keeps offering a record the choice it holds once withdrawn, marked so, and offers it to no other', () => {
+    const offered = (stored: Record<string, CustomFieldValue>) =>
+      customFormFields([sector], withdrawnChoices([sector], stored))[0]?.options ?? [];
+
+    expect(offered({ sector: 'broker' }).at(-1)).toEqual({
+      value: 'broker',
+      label: 'form.choice_withdrawn',
+      params: { choice: 'broker' },
+    });
+    const others: Record<string, CustomFieldValue>[] = [
+      { sector: 'retail' },
+      { sector: '' },
+      {},
+      { legacy: 'broker' },
+    ];
+    for (const none of others) {
+      expect(offered(none).map((option) => option.value)).toEqual(['retail', 'wholesale']);
+    }
   });
 
   it('starts each field at what the record holds, empty otherwise', () => {

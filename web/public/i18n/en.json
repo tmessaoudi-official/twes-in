@@ -892,7 +892,8 @@
       "hide": "Hide password"
     },
     "remove_pick": "Remove {{name}}",
-    "tax_switched_off": "{{tax}} (tax switched off)"
+    "tax_switched_off": "{{tax}} (tax switched off)",
+    "choice_withdrawn": "{{choice}} (choice withdrawn)"
   },
   "customers": {
     "main_contact_kept": "{count, plural, one {The contact put back comes back beside the main contact chosen since.} other {The {{count}} contacts put back come back beside the main contact chosen since.}}",

@@ -884,6 +884,38 @@ describe('CustomerPage', () => {
     );
   });
 
+  // The API keeps a value resent as stored; the form refused it, and the record could no longer be saved at all.
+  it('saves a customer holding a choice the company took off its field since, shown as taken off', async () => {
+    customFields.set([
+      {
+        id: 'f1',
+        entity: 'customer',
+        key: 'sector',
+        label: 'Secteur',
+        type: 'choice',
+        required: true,
+        choices: ['A', 'B'],
+        sortOrder: 0,
+        isActive: true,
+        version: 1,
+      },
+    ]);
+    customer.set({ ...carthage, customFields: { sector: 'Grossiste' } });
+    await open('k1');
+    expect(q('field-custom__sector')!.textContent).toContain('form.choice_withdrawn');
+    type('field-email', 'compta@carthage.tn');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    expect(facade.reviseCustomer).toHaveBeenCalledWith(
+      'c1',
+      'k1',
+      expect.objectContaining({ customFields: { sector: 'Grossiste' } }),
+      1,
+    );
+  });
+
   it('keeps what is typed when a quiet re-read could not read the fields it already holds, saying so in their section', async () => {
     customFields.set([
       {

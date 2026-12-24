@@ -484,6 +484,38 @@ describe('ProductPage', () => {
     );
   });
 
+  // The API keeps a value resent as stored; the form refused it, and the record could no longer be saved at all.
+  it('saves a product holding a choice the company took off its field since, shown as taken off', async () => {
+    customFields.set([
+      {
+        id: 'f1',
+        entity: 'product',
+        key: 'warranty',
+        label: 'Garantie',
+        type: 'choice',
+        required: true,
+        choices: ['A', 'B'],
+        sortOrder: 0,
+        isActive: true,
+        version: 1,
+      },
+    ]);
+    product.set({ ...laptop, customFields: { warranty: '24 mois' } });
+    await open(laptop.id);
+    expect(q('field-custom__warranty')!.textContent).toContain('form.choice_withdrawn');
+    type('field-description', 'Écran mat');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    expect(facade.reviseProduct).toHaveBeenCalledWith(
+      'c1',
+      'p1',
+      expect.objectContaining({ customFields: { warranty: '24 mois' } }),
+      laptop.version,
+    );
+  });
+
   it('keeps what is typed when a quiet re-read could not read the fields it already holds, and sends what is typed', async () => {
     customFields.set([
       {

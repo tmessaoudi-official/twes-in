@@ -348,8 +348,12 @@ export function customerForm(
   groups: readonly CustomerGroupRow[],
   fields: readonly CustomFieldDefinition[] = [],
   unread: readonly UnreadPart[] = [],
-  /** The customer the form revises, which keeps the taxes switched off since. */
-  held: Pick<CustomerRow, 'defaultTaxComponentIds'> | null = null,
+  /** What the customer the form revises keeps: the taxes switched off since, and the choices its own fields withdrew. */
+  held:
+    | (Pick<CustomerRow, 'defaultTaxComponentIds'> & {
+        readonly withdrawnChoices?: Readonly<Record<string, string>>;
+      })
+    | null = null,
 ): FormDescriptor {
   const taxes = taxOptions(options, held?.defaultTaxComponentIds ?? []);
   const unreadGroups = unread.find((part) => part.unread === 'customer_groups');
@@ -507,7 +511,7 @@ export function customerForm(
     ],
   };
   // Fields read before stay drawn when a re-read could not read them, the section saying so beside them.
-  const custom = customFormFields(fields);
+  const custom = customFormFields(fields, held?.withdrawnChoices);
   if (custom.length === 0 && !unreadFields) return descriptor;
   const customSection = {
     ...section('custom', []),

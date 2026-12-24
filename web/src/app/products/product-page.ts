@@ -19,6 +19,7 @@ import { MatCardModule } from '@angular/material/card';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { withdrawnChoices } from '../shared/custom-fields/custom-fields';
 import { DescriptorForm, type PickSource } from '../shared/form/descriptor-form';
 import type { PickOption } from '../shared/form/pick-field';
 import { liveRecord } from '../shared/form/live-record';
@@ -201,7 +202,7 @@ export class ProductPage {
   protected readonly photoMaxBytes = computed(() => this.facade.options()?.photoMaxBytes ?? null);
   /** Who it is bought from is named while the company keeps a vendor book; without it, the product keeps its own. */
   protected readonly showsVendors = computed(() => this.auth.hasModule('vendors'));
-  /** The unit and the taxes the product has, by themselves: one read again with the same must not draw its form again. */
+  /** The unit, the taxes and the withdrawn choices the product has, by themselves: one read again with the same must not draw its form again. */
   private readonly heldChoices = computed(
     () => {
       const current = this.current();
@@ -210,6 +211,7 @@ export class ProductPage {
             unitId: current.unitId,
             unitName: current.unitName,
             defaultTaxComponentIds: current.defaultTaxComponentIds,
+            withdrawnChoices: withdrawnChoices(this.facade.customFields(), current.customFields),
           }
         : null;
     },
@@ -217,7 +219,8 @@ export class ProductPage {
       equal: (a, b) =>
         a?.unitId === b?.unitId &&
         a?.unitName === b?.unitName &&
-        a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join(),
+        a?.defaultTaxComponentIds.join() === b?.defaultTaxComponentIds.join() &&
+        JSON.stringify(a?.withdrawnChoices) === JSON.stringify(b?.withdrawnChoices),
     },
   );
   protected readonly descriptor = computed(() => {
