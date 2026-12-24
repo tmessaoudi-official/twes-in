@@ -105,6 +105,7 @@ final class ModulesTest extends ApiTestCase
             $this->sendJson('PUT', $this->path('zakat'), ['enabled' => $enabled]);
             self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
             self::assertStringContainsString('zakat is not available yet', $this->stringAt($this->json(), 'detail'));
+            self::assertSame(['not_available', []], $this->refusedWholeAs(), 'said apart from a module that waits on others');
         }
     }
 
@@ -175,6 +176,7 @@ final class ModulesTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->path('customers'), ['enabled' => false]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['still_needed', []], $this->refusedWholeAs());
         self::assertStringContainsString('fixture_ledger', (string) $this->client->getResponse()->getContent());
         self::assertStringContainsString('delivery_notes', (string) $this->client->getResponse()->getContent());
         self::assertStringContainsString('invoices', (string) $this->client->getResponse()->getContent());
@@ -192,6 +194,7 @@ final class ModulesTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->path('fixture_ledger'), ['enabled' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['needs_modules', []], $this->refusedWholeAs());
         self::assertStringContainsString('needs these modules on first: customers', (string) $this->client->getResponse()->getContent());
 
         $this->sendJson('PUT', $this->path('customers'), ['enabled' => true]);

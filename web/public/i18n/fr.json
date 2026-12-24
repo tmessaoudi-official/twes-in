@@ -430,6 +430,7 @@
         "network": "Le serveur est injoignable. Réessayez.",
         "not_found": "Ce module n’existe pas.",
         "needs_modules": "Activez d’abord :",
+        "not_available": "Ce module n’est pas encore disponible.",
         "still_needed": "Ces modules en ont encore besoin :",
         "invalid": "Le changement a été refusé.",
         "already_available": "Ce module est déjà là : activez-le."

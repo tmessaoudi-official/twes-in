@@ -430,6 +430,7 @@
         "network": "The server could not be reached. Try again.",
         "not_found": "This module does not exist.",
         "needs_modules": "Switch these on first:",
+        "not_available": "This module is not available yet.",
         "still_needed": "These modules still need it:",
         "invalid": "The change was refused.",
         "already_available": "This module is already here: switch it on."

@@ -94,7 +94,7 @@ describe('ModulesApi', () => {
     const shipped = api.setInterest('c1', 'customers', true);
     http
       .expectOne('/api/companies/c1/modules/customers/interest')
-      .flush({}, { status: 409, statusText: 'Conflict' });
+      .flush(refusedAs('already_available'), { status: 409, statusText: 'Conflict' });
     await expect(shipped).rejects.toMatchObject({ code: 'already_available' });
 
     const demo = api.setInterest('c1', 'quotes', true);
@@ -121,14 +121,21 @@ describe('ModulesApi', () => {
     const needs = api.switch('c1', 'invoices', true);
     http
       .expectOne('/api/companies/c1/modules/invoices')
-      .flush({}, { status: 409, statusText: 'Conflict' });
+      .flush(refusedAs('needs_modules'), { status: 409, statusText: 'Conflict' });
     await expect(needs).rejects.toMatchObject({ code: 'needs_modules' });
 
     const needed = api.switch('c1', 'customers', false);
     http
       .expectOne('/api/companies/c1/modules/customers')
-      .flush({}, { status: 409, statusText: 'Conflict' });
+      .flush(refusedAs('still_needed'), { status: 409, statusText: 'Conflict' });
     await expect(needed).rejects.toMatchObject({ code: 'still_needed' });
+
+    // A page opened before the update that took the module back: nothing to switch on first, so it is not said.
+    const planned = api.switch('c1', 'quotes', true);
+    http
+      .expectOne('/api/companies/c1/modules/quotes')
+      .flush(refusedAs('not_available'), { status: 409, statusText: 'Conflict' });
+    await expect(planned).rejects.toMatchObject({ code: 'not_available' });
 
     const absent = api.switch('c1', 'vendors', true);
     http
@@ -150,3 +157,7 @@ describe('ModulesApi', () => {
     await expect(pending).rejects.toMatchObject({ code: 'network' });
   });
 });
+
+function refusedAs(reason: string): object {
+  return { violations: [{ propertyPath: '', message: 'Refused.', payload: { reason } }] };
+}

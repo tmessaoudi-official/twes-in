@@ -17,9 +17,9 @@ use App\ModuleRegistry\Application\ModuleInterests;
 use App\ModuleRegistry\Application\UnknownModule;
 use App\ModuleRegistry\Infrastructure\ApiPlatform\Resource\ModuleResource;
 use App\ModuleRegistry\Infrastructure\ApiPlatform\Security\ModulePermission;
+use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -44,7 +44,7 @@ final readonly class ModuleInterestProcessor implements ProcessorInterface
         } catch (UnknownModule $absent) {
             throw new NotFoundHttpException('No such module.', $absent);
         } catch (ModuleAlreadyAvailable $refused) {
-            throw new ConflictHttpException($refused->getMessage(), $refused);
+            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $refused->getMessage(), $refused::REASON, previous: $refused);
         }
 
         foreach ($this->manage->list($company) as $view) {

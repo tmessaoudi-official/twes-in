@@ -63,6 +63,7 @@ final class ModuleInterestsTest extends ApiTestCase
         $this->sendJson('PUT', $this->path('customers').'/interest', ['interested' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertStringContainsString('customers is already available', $this->stringAt($this->json(), 'detail'));
+        self::assertSame(['already_available', []], $this->refusedWholeAs());
         $this->sendJson('PUT', $this->path('payroll').'/interest', ['interested' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->sendJson('PUT', $this->path('works').'/interest', ['interested' => null]);

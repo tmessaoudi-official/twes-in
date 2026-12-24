@@ -10,15 +10,18 @@ import type {
 } from '../api/types.gen';
 import type { ModuleRow } from './modules-types';
 import { refusedFor } from '../shared/errors/said-already';
+import { refusalsIn, WHOLE_REQUEST } from '../shared/form/field-refusals';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /**
- * Why the API refused, as the screen translates it: a module switched on before what it needs, or switched off while
- * an enabled module still needs it (both a 409, told apart by the direction of the switch).
+ * What a 409 may mean, by the reason the API gives: a module switched on before what it needs, or while it is only
+ * planned; switched off while an enabled module still needs it; or asked to be told of though it is already here.
  */
-export type ModulesError =
-  'network' | 'not_found' | 'needs_modules' | 'still_needed' | 'already_available' | 'invalid';
+const CONFLICTS = ['needs_modules', 'not_available', 'still_needed', 'already_available'] as const;
+
+/** Why the API refused, as the screen translates it. */
+export type ModulesError = 'network' | 'not_found' | (typeof CONFLICTS)[number] | 'invalid';
 
 /** Thrown when the API refuses; carries the code the UI translates. */
 export class ModulesRefused extends Error {
@@ -37,7 +40,7 @@ export class ModulesApi {
     try {
       return (await firstValueFrom(this.http.get<ModuleModuleRead[]>(path(companyId)))).map(toRow);
     } catch (error) {
-      throw refusedFor(error, new ModulesRefused(codeOf(error, 'off')));
+      throw refusedFor(error, new ModulesRefused(codeOf(error)));
     }
   }
 
@@ -50,7 +53,7 @@ export class ModulesApi {
         ),
       );
     } catch (error) {
-      throw refusedFor(error, new ModulesRefused(codeOf(error, enabled ? 'on' : 'off')));
+      throw refusedFor(error, new ModulesRefused(codeOf(error)));
     }
   }
 
@@ -67,27 +70,24 @@ export class ModulesApi {
         ),
       );
     } catch (error) {
-      throw refusedFor(error, new ModulesRefused(codeOf(error, 'interest')));
+      throw refusedFor(error, new ModulesRefused(codeOf(error)));
     }
   }
 }
 
-/** What was being done, which tells a 409 apart: switching on, switching off, or asking to be told. */
-type Attempt = 'on' | 'off' | 'interest';
-
-function codeOf(error: unknown, attempt: Attempt): ModulesError | UnknownRefusal {
+function codeOf(error: unknown): ModulesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return failureOf(error);
   }
   switch (error.status) {
     case 404:
       return 'not_found';
-    case 409:
-      return attempt === 'interest'
-        ? 'already_available'
-        : attempt === 'on'
-          ? 'needs_modules'
-          : 'still_needed';
+    case 409: {
+      const reason = refusalsIn(error.error).find(
+        (refusal) => refusal.field === WHOLE_REQUEST,
+      )?.reason;
+      return CONFLICTS.find((known) => known === reason) ?? unnamedRefusal(error);
+    }
     default:
       return unnamedRefusal(error);
   }
