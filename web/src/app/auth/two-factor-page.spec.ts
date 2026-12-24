@@ -1335,6 +1335,22 @@ describe('TwoFactorPage', () => {
       expect(rows[1].querySelector('[data-testid="two-factor-passkey-elsewhere"]')).toBeNull();
     });
 
+    it('offers no switch over passkeys that no longer work here, and says it does nothing where it is on', async () => {
+      const moved: PasskeySummary = { ...laptop, elsewhere: true };
+      const off = await render({ ...ready, passkeysElsewhere: 1 }, [moved]);
+
+      expect(off.query('two-factor-passkey-sign-in-on')).toBeNull();
+      expect(off.query('two-factor-passkey-sign-in-needs')).not.toBeNull();
+
+      facade.me.update(
+        (state) => state && { ...state, mfa: { ...state.mfa, passkeySignIn: true } },
+      );
+      await settle(off.fixture);
+
+      expect(off.query('two-factor-passkey-sign-in-idle')).not.toBeNull();
+      expect(off.query('two-factor-passkey-sign-in-off')).not.toBeNull();
+    });
+
     it('says nothing of it where the installation offers no sign-in with a passkey alone', async () => {
       const older: PasskeySummary = { ...laptop, id: 'p0', name: 'Old key', discoverable: false };
       const rendered = await render({ ...ready, passkeySignInAllowed: false }, [older]);

@@ -28,7 +28,7 @@ import { QrCode } from '../shared/qr/qr-code';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { StepUp } from '../shared/step-up/step-up';
 import { SignedOutLayout } from './signed-out-layout';
-import { MfaLockout } from './mfa-lockout';
+import { MfaLockout, workingPasskeys } from './mfa-lockout';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { Feedback } from '../shared/feedback/feedback';
 import { typedCode } from '../shared/form/typed-code';
@@ -114,12 +114,12 @@ export class TwoFactorPage {
   protected readonly submitting = signal(false);
   /**
    * The sign-in with a passkey alone, offered where the installation allows it, and shown to an account that has it on
-   * wherever it is, so it can always be switched off. It takes the authenticator beside a passkey, which the API checks.
+   * wherever it is, so it can always be switched off. It takes the authenticator beside a passkey that works here, which the API checks.
    */
   protected readonly passkeySignIn = computed(() => {
     const status = this.mfa();
     if (status === null || (!status.passkeySignInAllowed && !status.passkeySignIn)) return null;
-    const ready = status.totp && status.passkeys > 0;
+    const ready = status.totp && workingPasskeys(status) > 0;
 
     return { on: status.passkeySignIn, ready, works: ready && status.passkeySignInAllowed };
   });

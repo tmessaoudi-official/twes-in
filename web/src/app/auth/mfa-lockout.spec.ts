@@ -78,6 +78,23 @@ describe('lockoutRisk', () => {
       true,
     ],
     ['an authenticator and a passkey', mfa({ passkeys: 1 }), false],
+    // A passkey made on another name cannot answer here: it stands behind nothing.
+    [
+      'an authenticator and a passkey of another name',
+      mfa({ passkeys: 1, passkeysElsewhere: 1 }),
+      true,
+    ],
+    [
+      'a passkey beside one of another name',
+      mfa({ totp: false, passkeys: 2, passkeysElsewhere: 1 }),
+      true,
+    ],
+    [
+      'only passkeys of another name',
+      mfa({ totp: false, passkeys: 2, passkeysElsewhere: 2 }),
+      true,
+    ],
+    ['two passkeys that work', mfa({ totp: false, passkeys: 3, passkeysElsewhere: 1 }), false],
     [
       'two passkeys and no code',
       mfa({

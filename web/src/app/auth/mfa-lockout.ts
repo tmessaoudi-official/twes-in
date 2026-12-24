@@ -18,10 +18,16 @@ export interface LockoutRisk {
 /** Three codes or fewer left is the moment to ask for new ones, before the last goes. */
 export const FEW_RECOVERY_CODES = 3;
 
+/** The passkeys that can answer here: one made on another name is asked for and cannot. */
+export function workingPasskeys(mfa: MfaStatus): number {
+  return Math.max(0, mfa.passkeys - mfa.passkeysElsewhere);
+}
+
 export function lockoutRisk(mfa: MfaStatus): LockoutRisk | null {
   if (!mfa.enrolled) return null;
   // One factor, an authenticator or a passkey alone, whatever codes back it: a second one is pushed then.
-  const singleDevice = (mfa.totp && mfa.passkeys === 0) || (!mfa.totp && mfa.passkeys === 1);
+  const working = workingPasskeys(mfa);
+  const singleDevice = mfa.totp ? working === 0 : working <= 1;
   if (!singleDevice && mfa.recoveryCodes > FEW_RECOVERY_CODES) return null;
   return { singleDevice, codesLeft: mfa.recoveryCodes, required: mfa.required };
 }
@@ -107,7 +113,7 @@ export class MfaLockout {
    * that cannot use them, is not offered what it cannot do here.
    */
   protected readonly codesRenewable = computed(
-    () => this.mfa().totp || (this.mfa().passkeys > 0 && this.passkeysSupported()),
+    () => this.mfa().totp || (workingPasskeys(this.mfa()) > 0 && this.passkeysSupported()),
   );
   readonly addPasskey = output();
   readonly newCodes = output();
