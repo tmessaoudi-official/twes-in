@@ -32,7 +32,8 @@ use Symfony\Component\Uid\Uuid;
  * Staged reminders (DOC-20, MON-16). From the company's hour on its own day, every overdue invoice — by the overdue
  * chip's rule — that reached a stage of the calendar it had not reached yet records that stage and tells the people who
  * issue invoices it is time to remind the customer. An invoice already past several stages records only the highest,
- * so switching reminders on never floods anyone. Where the company charges a late fee at the stage, its draft is
+ * so switching reminders on never floods anyone. A stage reached on a day no pass ran after the hour, the computer being
+ * off, is recorded by the next day's first pass. Where the company charges a late fee at the stage, its draft is
  * written with the stage and the notice says so, or what stopped it; a late fee's own lateness is reminded, never
  * charged. The stage, the fee and the notice are one unit for each invoice: the stage is what stops the next pass, so
  * recorded alone it would lose the fee and the notice for good.
@@ -68,9 +69,12 @@ final readonly class RemindLateInvoices
         $now = $this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()));
         $context = new SettingContext($company);
         $hour = $this->settings->value($context, ReminderSettings::HOUR);
-        if (!\is_int($hour) || (int) $now->format('G') < $hour) {
+        if (!\is_int($hour)) {
             return 0;
         }
+        // Before the hour, only the stages reached by yesterday count: a computer off from the hour to the next morning
+        // would otherwise never record one.
+        $daysBack = (int) $now->format('G') < $hour ? 1 : 0;
         $stagesWritten = $this->settings->value($context, ReminderSettings::STAGES);
         $stages = ReminderSettings::stages(\is_string($stagesWritten) ? $stagesWritten : '');
         if ([] === $stages) {
@@ -90,7 +94,7 @@ final readonly class RemindLateInvoices
         $recorded = 0;
         foreach ($late as $row) {
             $daysLate = (int) $row['dueDate']->diff($today)->days;
-            $stage = self::stageFor($stages, $daysLate);
+            $stage = self::stageFor($stages, $daysLate - $daysBack);
             if (0 === $stage || $stage <= ($reached[$row['invoiceId']->toRfc4122()] ?? 0)) {
                 continue;
             }

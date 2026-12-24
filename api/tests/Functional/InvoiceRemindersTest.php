@@ -57,23 +57,44 @@ final class InvoiceRemindersTest extends ApiTestCase
     public function testAStageIsRecordedOnceAtTheCompanysHourAndTheIssuersAreTold(): void
     {
         $invoice = $this->issue('100');
-        $this->dueDaysAgo($invoice, 8);
+        $this->dueDaysAgo($invoice, 7);
 
         $this->runAt('08:30');
-        self::assertSame([], $this->reminders(), 'before the company\'s hour (9 by default), nothing yet');
+        self::assertSame([], $this->reminders(), 'before the company\'s hour (9 by default), nothing yet of the stage reached today');
 
         $this->runAt('09:05');
-        self::assertSame([[$invoice, 1, 8]], $this->reminders(), '8 days late reaches the first stage of 7, 15, 30');
+        self::assertSame([[$invoice, 1, 7]], $this->reminders(), '7 days late reaches the first stage of 7, 15, 30');
         $told = $this->toldTo($this->userId);
         self::assertCount(1, $told);
         self::assertSame('invoice.reminder_due', $told[0]['type']);
         $said = array_intersect_key($told[0]['payload'], array_flip(['amount_due', 'currency', 'customer', 'days_late', 'scale', 'stage']));
         ksort($said);
-        self::assertSame(['amount_due' => '100.000', 'currency' => 'TND', 'customer' => 'Carthage Conseil', 'days_late' => 8, 'scale' => 3, 'stage' => 1], $said);
+        self::assertSame(['amount_due' => '100.000', 'currency' => 'TND', 'customer' => 'Carthage Conseil', 'days_late' => 7, 'scale' => 3, 'stage' => 1], $said);
 
         $this->runAt('10:00');
         self::assertCount(1, $this->reminders(), 'the same stage is never recorded twice');
         self::assertCount(1, $this->toldTo($this->userId), 'nor told twice');
+    }
+
+    /**
+     * A shop's computer switched off every evening before the company's hour never runs a pass after it: the stages reached
+     * that day are recorded by the first pass of the next.
+     */
+    public function testAStageReachedOnADayWhoseHourPassedWithTheComputerOffIsRecordedTheNextMorning(): void
+    {
+        $this->set('reminders.hour', 20, null);
+        $yesterday = $this->issue('100');
+        $this->dueDaysAgo($yesterday, 8);
+        $today = $this->issue('100');
+        $this->dueDaysAgo($today, 7);
+
+        $this->runAt('08:30');
+
+        self::assertSame([[$yesterday, 1, 8]], $this->reminders(), 'reached yesterday, it waited for the hour long enough; the one reached today still waits for it');
+        self::assertCount(1, $this->toldTo($this->userId));
+
+        $this->runAt('20:05');
+        self::assertCount(2, $this->reminders(), 'the hour come, today\'s is recorded, and yesterday\'s not again');
     }
 
     /** The invoice's page lists its reminders, and hears the worker record one (hunt C4). */

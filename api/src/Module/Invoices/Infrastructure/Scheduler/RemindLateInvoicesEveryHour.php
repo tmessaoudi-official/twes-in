@@ -18,7 +18,7 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
  * The reminder run, every hour on the worker's schedule: each company decides from its own hour and day, so an hourly
- * pass reaches every timezone, and a pass the worker missed is made up by the next. One company failing is logged and
+ * pass reaches every timezone, and a pass the worker missed is made up by the next, the next day's included. One company failing is logged and
  * the others still run.
  */
 #[AsPeriodicTask(frequency: '1 hour')]
