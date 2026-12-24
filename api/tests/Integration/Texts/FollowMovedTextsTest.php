@@ -70,7 +70,7 @@ final class FollowMovedTextsTest extends KernelTestCase
         $this->stored(null, 'screen', self::MOVED, 'Pour toute l’installation', '2026-10-25 09:00:00');
         $this->follow()->follow();
 
-        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), null));
+        self::assertTrue(static::getContainer()->get(OverrideText::class)->reset($company, new TextAddress('fr', 'screen:labels', self::MOVED), 1, null));
 
         self::assertSame(0, $this->follow()->follow());
         $read = static::getContainer()->get(ReadTextOverrides::class)->screens($company, 'fr');
