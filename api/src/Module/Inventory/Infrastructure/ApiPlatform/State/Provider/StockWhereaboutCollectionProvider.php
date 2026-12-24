@@ -21,7 +21,8 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 
 /**
  * A product of no company of ours has no stock of ours either, so it is answered as found nowhere rather than 404:
- * what is asked is where, not whether it exists. A product named twice is answered once.
+ * what is asked is where, not whether it exists. A product named twice is answered once, and one merged away, under the
+ * id asked, where the goods of the product kept are.
  *
  * @implements ProviderInterface<StockWhereaboutResource>
  */
@@ -41,17 +42,24 @@ final readonly class StockWhereaboutCollectionProvider implements ProviderInterf
         foreach ($this->products->ofIdsInCompany($asked, $company->getId()) as $product) {
             $products[$product->getId()->toRfc4122()] = $product;
         }
-        // In the order asked, each once: a note naming one product on two lines finds it once.
-        $ids = [];
+        // In the order asked, each once: a note naming one product on two lines finds it once. A note validated before a
+        // merge keeps naming the product merged away, whose goods are the kept one's.
+        $standing = [];
         foreach ($asked as $id) {
-            if (isset($products[$id->toRfc4122()])) {
-                $ids[$id->toRfc4122()] = $id;
+            $key = $id->toRfc4122();
+            if (isset($products[$key])) {
+                $standing[$key] = $products[$key]->standingFor()->getId();
             }
         }
+        $kept = [];
+        foreach ($standing as $id) {
+            $kept[$id->toRfc4122()] = $id;
+        }
+        $found = $this->map->of($company, array_values($kept));
 
         $rows = [];
-        foreach ($this->map->of($company, array_values($ids)) as $productId => $holdings) {
-            foreach ($holdings as $holding) {
+        foreach ($standing as $productId => $id) {
+            foreach ($found[$id->toRfc4122()] ?? [] as $holding) {
                 $rows[] = StockWhereaboutResource::of($holding, $products[$productId]);
             }
         }

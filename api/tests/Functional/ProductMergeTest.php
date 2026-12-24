@@ -1123,6 +1123,16 @@ final class ProductMergeTest extends ApiTestCase
             $this->getJson($this->path("stock-movements?productId[]=$asked"));
             self::assertResponseIsSuccessful();
             self::assertSame(4, $this->jsonPage()['totalItems'], 'the receipt, the sale and the merge’s two halves');
+
+            // The levels stand on the product kept too: its goods, beside the emptied place of the one merged away.
+            $this->getJson($this->path("stock-levels?productId[]=$asked"));
+            self::assertResponseIsSuccessful();
+            self::assertSame([['VIS-6', '4.000'], ['VIS-6B', '0.000']], array_map(static fn (array $row): array => [$row['productReference'], $row['quantity']], $this->jsonList()));
+
+            // A note validated before the merge keeps the product merged away, and asks the plan where its goods are.
+            $this->getJson($this->path("stock-whereabouts?productId[]=$asked"));
+            self::assertResponseIsSuccessful();
+            self::assertSame([[$asked, '4.000']], array_map(static fn (array $row): array => [$row['productId'], $row['quantity']], $this->jsonList()));
         }
     }
 

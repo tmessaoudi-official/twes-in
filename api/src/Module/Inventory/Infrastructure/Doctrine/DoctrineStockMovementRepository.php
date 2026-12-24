@@ -747,7 +747,9 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             $query->andWhere('l.establishment IN (:establishmentIds)')->setParameter('establishmentIds', self::ids($search->establishments), ArrayParameterType::STRING);
         }
         if ([] !== $search->products) {
-            $query->andWhere('m.product IN (:productIds)')->setParameter('productIds', self::ids($search->products), ArrayParameterType::STRING);
+            // As the movements beside it: a product's levels are also those of the products merged into it, and one merged
+            // away is answered as the one kept.
+            $query->andWhere(KeptRecords::askedDql('p', Product::class, ':productIds'))->setParameter('productIds', self::ids($search->products), ArrayParameterType::STRING);
         }
         if ([] !== $search->categories) {
             $query->andWhere('p.category IN (:categoryIds)')->setParameter('categoryIds', self::ids($search->categories), ArrayParameterType::STRING);
