@@ -11,6 +11,7 @@ namespace App\Files\Infrastructure\Scheduler;
 
 use App\Files\Application\FileStorage;
 use App\Files\Infrastructure\Doctrine\StoredBytes;
+use App\Shared\Application\Storage\StorageSilent;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -22,7 +23,8 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
  * filled) leaves them, nobody can open them, and nothing else would ever remove them. Bytes a row names stay whatever
  * their age, a deleted record's included while it may be undone. A company removed whole may have left bytes too, its
  * storage failing once its rows were gone: its folder is read as any other. One company failing leaves the others to be
- * read, and one file the storage keeps leaves the others to be removed.
+ * read, and one file the storage keeps leaves the others to be removed; a storage that does not answer ends the pass, each
+ * file being waited for in turn.
  */
 #[AsPeriodicTask(frequency: self::EVERY)]
 final readonly class RemoveUnnamedBytesEveryHour
@@ -51,6 +53,8 @@ final readonly class RemoveUnnamedBytesEveryHour
                         try {
                             $this->storage->delete($key);
                             ++$removed;
+                        } catch (StorageSilent $silent) {
+                            throw $silent;
                         } catch (\Throwable $failure) {
                             $refused[] = $failure;
                         }
@@ -62,6 +66,10 @@ final readonly class RemoveUnnamedBytesEveryHour
                 if ($removed > 0) {
                     $this->logger->info('Removed {count} stored files no file row names in company {company}', ['count' => $removed, 'company' => $company->toRfc4122()]);
                 }
+            } catch (StorageSilent $silent) {
+                $this->logger->error('The storage stopped answering: the stored files no file row names wait for the next pass: {reason}', ['reason' => $silent->getMessage(), 'exception' => $silent]);
+
+                return;
             } catch (\Throwable $failure) {
                 $this->logger->error('Stored files no file row names could not be removed in company {company}: {reason}', ['company' => $company->toRfc4122(), 'reason' => $failure->getMessage(), 'exception' => $failure]);
             }

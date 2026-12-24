@@ -10,13 +10,16 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Files\Infrastructure;
 
 use App\Files\Application\StoredFileMissing;
+use App\Files\Infrastructure\Flysystem\FilesystemFactory;
 use App\Files\Infrastructure\Flysystem\FlysystemFileStorage;
 use App\Shared\Application\Storage\StorageFull;
+use App\Shared\Application\Storage\StorageSilent;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem as LocalFiles;
+use Symfony\Component\HttpClient\HttpClient;
 
 final class FlysystemFileStorageTest extends TestCase
 {
@@ -90,6 +93,29 @@ final class FlysystemFileStorageTest extends TestCase
         } catch (StorageFull $full) {
             self::assertStringContainsString('companies/c1/f1', $full->getMessage());
         }
+    }
+
+    /**
+     * A bucket that takes the call and never answers is said as a silent storage, for whoever stores one file after
+     * another to stop at; a file asked of it is not said to be missing either.
+     */
+    public function testABucketThatNeverAnswersIsSaidAsSilent(): void
+    {
+        $silent = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($silent);
+        $bucket = new FlysystemFileStorage(FilesystemFactory::create('s3', $this->directory, 'receipts', 'http://'.stream_socket_get_name($silent, false), 'eu-west-3', 'twes-access', 'twes-secret', true, HttpClient::create(), 0.2));
+
+        foreach (['write' => static fn () => $bucket->write('companies/c1/f1', 'bytes'), 'read' => static fn () => $bucket->read('companies/c1/f1'), 'list' => static fn () => iterator_to_array($bucket->keysUnder('companies/c1/f1'))] as $asked => $ask) {
+            $started = microtime(true);
+            try {
+                $ask();
+                self::fail("the $asked was answered");
+            } catch (StorageSilent $unanswered) {
+                self::assertStringContainsString('companies/c1/f1', $unanswered->getMessage());
+            }
+            self::assertLessThan(5, microtime(true) - $started, "the $asked waits its bound, no more");
+        }
+        fclose($silent);
     }
 
     public function testAWriteFailingForAnyOtherReasonStaysThatFailure(): void

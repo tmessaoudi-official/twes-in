@@ -209,6 +209,22 @@ final class PrintDeliveryNoteTest extends TestCase
         self::assertCount(5, $this->records->files, 'the next pass stores them all once it answers');
     }
 
+    /** The storage waited for in vain holds the worker as the renderer does, each document rendered for nothing first. */
+    public function testAPassEndsOnceTheStorageStoppedAnsweringForEveryCompany(): void
+    {
+        for ($count = 0; $count < 5; ++$count) {
+            $this->validated();
+        }
+        $this->storage->silent = true;
+
+        $this->pass($this->company, $this->company)();
+        self::assertSame(3, $this->storage->askedInVain, 'a few unanswered in a row are enough');
+
+        $this->storage->silent = false;
+        $this->pass($this->company)();
+        self::assertCount(5, $this->records->files, 'the next pass stores them all once it answers');
+    }
+
     public function testARendererThatStoppedAnsweringIsNotAskedAgainForTheNextCompany(): void
     {
         for ($count = 0; $count < 2; ++$count) {

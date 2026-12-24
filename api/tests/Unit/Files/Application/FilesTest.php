@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Files\Application;
 
 use App\Files\Application\Files;
 use App\Files\Application\StoredFileCorrupted;
+use App\Shared\Application\Storage\StorageSilent;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\InMemoryFileStorage;
 use App\Tests\Support\InMemoryStoredFiles;
@@ -74,5 +75,19 @@ final class FilesTest extends TestCase
             self::assertSame('b could not be deleted.', $failure->getMessage());
         }
         self::assertSame(['b' => 'b'], $this->storage->contents);
+    }
+
+    /** Each is waited for in turn, and the hourly task takes what is left: thousands would hold the worker for hours. */
+    public function testAStorageThatDoesNotAnswerIsAskedToDeleteNoMore(): void
+    {
+        $this->storage->contents = ['a' => 'a', 'b' => 'b', 'c' => 'c'];
+        $this->storage->silent = true;
+
+        try {
+            $this->files->deleteContents(['a', 'b', 'c']);
+            self::fail('A deletion left unanswered is said.');
+        } catch (StorageSilent) {
+            self::assertSame(1, $this->storage->askedInVain);
+        }
     }
 }

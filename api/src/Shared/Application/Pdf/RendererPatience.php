@@ -19,6 +19,9 @@ use App\Shared\Application\PdfRenderingFailed;
  * answered, those pages were at fault, and the pass goes on past them, or the oldest of them would end every pass before
  * the documents after them. Such pages are waited for all the same, so a dozen of them ends the pass. A page the renderer
  * refuses is the page's own fault and is not counted; a page it renders starts the count in a row again.
+ *
+ * The storage the page then goes to is waited for the same way when it is a bucket, and no page is at fault there: a few
+ * unanswered in a row end the pass.
  */
 final class RendererPatience
 {
@@ -32,6 +35,8 @@ final class RendererPatience
 
     private int $unanswered = 0;
 
+    private int $unkept = 0;
+
     private int $unansweredInAll = 0;
 
     private bool $over = false;
@@ -39,6 +44,7 @@ final class RendererPatience
     public function answered(): void
     {
         $this->unanswered = 0;
+        $this->unkept = 0;
     }
 
     public function unanswered(PdfRenderer $renderer): void
@@ -51,6 +57,13 @@ final class RendererPatience
             $this->over = !$this->answersABlankPage($renderer);
             $this->unanswered = 0;
         }
+    }
+
+    public function storageSilent(): void
+    {
+        ++$this->unkept;
+        ++$this->unansweredInAll;
+        $this->over = $this->over || $this->unkept >= self::UNANSWERED_IN_A_ROW || $this->unansweredInAll >= self::UNANSWERED_IN_A_PASS;
     }
 
     public function isOver(): bool

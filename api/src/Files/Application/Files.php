@@ -11,6 +11,7 @@ namespace App\Files\Application;
 
 use App\Files\Domain\Model\StoredFile;
 use App\Files\Domain\Repository\StoredFileRepository;
+use App\Shared\Application\Storage\StorageSilent;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -69,7 +70,8 @@ final readonly class Files
 
     /**
      * Every one of them is tried, and the first failure said once they were: their records are already gone, so what the
-     * storage kept waits for the hourly task that removes the bytes no record names.
+     * storage kept waits for the hourly task that removes the bytes no record names. A storage that does not answer is
+     * asked no more, each of thousands of files being waited for in turn.
      *
      * @param list<string> $keys
      */
@@ -81,6 +83,9 @@ final readonly class Files
                 $this->storage->delete($key);
             } catch (\Throwable $refused) {
                 $failure ??= $refused;
+                if ($refused instanceof StorageSilent) {
+                    break;
+                }
             }
         }
         if (null !== $failure) {

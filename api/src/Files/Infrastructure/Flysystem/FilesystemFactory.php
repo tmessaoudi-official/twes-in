@@ -14,6 +14,7 @@ use League\Flysystem\AsyncAwsS3\AsyncAwsS3Adapter;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -33,6 +34,7 @@ final class FilesystemFactory
         string $secretKey,
         bool $pathStyle,
         ?HttpClientInterface $httpClient = null,
+        float $timeoutSeconds = 10.0,
     ): FilesystemOperator {
         return new Filesystem(match ($driver) {
             'local' => new LocalFilesystemAdapter($directory),
@@ -43,7 +45,7 @@ final class FilesystemFactory
                     'accessKeySecret' => self::required('FILES_S3_SECRET_KEY', $secretKey),
                     'endpoint' => $endpoint,
                     'pathStyleEndpoint' => $pathStyle ? 'true' : 'false',
-                ], static fn (string $value): bool => '' !== $value), null, $httpClient),
+                ], static fn (string $value): bool => '' !== $value), null, new BucketHttpClient($httpClient ?? HttpClient::create(), $timeoutSeconds)),
                 self::required('FILES_S3_BUCKET', $bucket),
             ),
             default => throw new \InvalidArgumentException(\sprintf('FILES_STORAGE is "%s"; it must be "local" or "s3".', $driver)),

@@ -38,6 +38,7 @@ use App\Shared\Application\Pdf\PdfRendererSilent;
 use App\Shared\Application\Pdf\RendererPatience;
 use App\Shared\Application\PdfRenderer;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Application\Storage\StorageSilent;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\AmountInWords;
 use App\Shared\Domain\ValueObject\DocumentDesign;
@@ -141,8 +142,8 @@ final readonly class PrintInvoice
      * Stores the PDF of each numbered document of the company that keeps none, at most `$limit` of them, the oldest first:
      * one whose PDF could not be stored when it was issued, which its first download would otherwise be the only one to
      * store. A document that cannot be stored (the renderer or the storage refusing it) is named by its number and passed
-     * over, so it never holds back the ones after it; the next pass tries it again. A renderer that stopped answering ends
-     * the pass once the patience it is given is over, which one pass shares over its companies.
+     * over, so it never holds back the ones after it; the next pass tries it again. A renderer, or a storage, that stopped
+     * answering ends the pass once the patience it is given is over, which one pass shares over its companies.
      */
     public function storeMissing(Uuid $companyId, int $limit, RendererPatience $patience = new RendererPatience()): MissingPdfsStored
     {
@@ -163,6 +164,9 @@ final readonly class PrintInvoice
                 $failed[$number] = $failure->getMessage();
             } catch (\Exception $failure) {
                 $failed[$number] = $failure->getMessage();
+                if ($failure instanceof StorageSilent) {
+                    $patience->storageSilent();
+                }
                 // It may have failed as it was saved: what it left unsaved would be refused again with the next one's.
                 $this->failures->letGo($failure, 'The PDF of invoice {number} at {company} could not be recorded: {reason}', ['number' => $number, 'company' => $companyId->toRfc4122()]);
             }

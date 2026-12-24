@@ -58,7 +58,7 @@ final readonly class StoreMissingDeliveryNotePdfsEveryQuarterHour
                 $this->failures->letGo($failure, 'The delivery note PDFs of {company} still to store were not stored; the next pass tries again: {reason}', ['company' => $company->getId()->toRfc4122()]);
             }
             if ($patience->isOver()) {
-                $this->logger->warning('The PDF renderer stopped answering, or left too many pages unanswered: the delivery note PDFs still to store wait for the next pass, for every company.');
+                $this->logger->warning('The PDF renderer or the files\' storage stopped answering, or left too many pages unanswered: the delivery note PDFs still to store wait for the next pass, for every company.');
 
                 return;
             }

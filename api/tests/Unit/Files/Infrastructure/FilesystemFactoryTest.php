@@ -53,7 +53,9 @@ final class FilesystemFactoryTest extends TestCase
         $bytes = "%PDF-1.7\n\x00\xff binary";
         /** @var list<array{string, string, string}> $sent */
         $sent = [];
-        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent, $bytes): MockResponse {
+        $waited = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent, &$waited, $bytes): MockResponse {
+            $waited[$method] = $options['timeout'] ?? null;
             $body = $options['body'] ?? '';
             $sent[] = [$method, $url, \is_string($body) ? $body : ''];
 
@@ -72,6 +74,7 @@ final class FilesystemFactoryTest extends TestCase
         $object = 'https://s3.example.test/receipts/companies/c1/f1';
         self::assertSame([['HEAD', $object], ['PUT', $object], ['GET', $object]], array_map(static fn (array $request): array => [$request[0], $request[1]], $sent));
         self::assertSame($bytes, $sent[1][2]);
+        self::assertSame(['HEAD' => 10.0, 'PUT' => 60.0, 'GET' => 10.0], $waited, 'a silent bucket is given up on in seconds; a file going up a slow line keeps its minute');
         self::assertDirectoryDoesNotExist($this->directory);
     }
 

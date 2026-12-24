@@ -16,6 +16,7 @@ use App\Files\Application\FileStorage;
 use App\Files\Infrastructure\Doctrine\StoredBytes;
 use App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\InMemoryFileStorage;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
@@ -168,6 +169,23 @@ final class UnnamedBytesTest extends ApiTestCase
             $task();
 
             self::assertSame([$stuck], array_keys($this->keys()));
+        } finally {
+            $this->forget(...$keys);
+        }
+    }
+
+    /** Each file is waited for in turn, on the one worker: a storage that stopped answering is asked for one, no more. */
+    public function testAStorageThatDoesNotAnswerEndsThePass(): void
+    {
+        $keys = [$this->writtenWithNoRow('first'), $this->writtenWithNoRow('second')];
+        $written = $this->writtenAt($keys[1]);
+        $silent = new InMemoryFileStorage();
+        $silent->silent = true;
+        $task = new RemoveUnnamedBytesEveryHour(new StoredBytes($this->em()->getConnection(), $this->storage()), $silent, new MockClock($written->modify('+25 hours')), new NullLogger(), 'PT24H');
+        try {
+            $task();
+
+            self::assertSame(1, $silent->askedInVain);
         } finally {
             $this->forget(...$keys);
         }
