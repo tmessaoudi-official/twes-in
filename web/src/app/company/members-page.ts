@@ -40,6 +40,7 @@ import { CapitalizePipe } from '../shared/i18n/capitalize-pipe';
 import { RolesFacade } from './roles-facade';
 import type { RoleRow } from './roles-types';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { MemberRoleDialog, type MemberRoleChoice } from './member-role-dialog';
 import { MemberDevicesDialog, type MemberDevicesOf } from './member-devices/member-devices-dialog';
 import { type Actor, mayRemove } from './role-bounds';
@@ -461,7 +462,14 @@ export class MembersPage implements OnInit {
     const companyId = this.company()?.id;
     if (companyId && (await this.members.add(companyId, row.email, row.role)) !== null) {
       this.feedback.success('members.resent', { email: row.email });
+    } else {
+      this.saidOnceLeft();
     }
+  }
+
+  /** A way back pressed on a toast that outlived the page, and refused: said as a toast, its line being gone. */
+  private saidOnceLeft(): void {
+    if (this.destroyRef.destroyed) saidOfTheOneLeft(this.feedback, 'members.errors', this.members);
   }
 
   /**
@@ -517,7 +525,10 @@ export class MembersPage implements OnInit {
     role: string,
     before: string,
   ): Promise<void> {
-    if (!(await this.members.changeRole(companyId, row.userId, role))) return;
+    if (!(await this.members.changeRole(companyId, row.userId, role))) {
+      this.saidOnceLeft();
+      return;
+    }
     const said = { name: row.displayName, role: this.roleName(role) };
     if (row.userId === this.auth.me()?.user.id) {
       this.feedback.effect('members.role_changed', said, 'corrigeable');

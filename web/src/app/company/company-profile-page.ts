@@ -26,6 +26,7 @@ import type { FormValues } from '../shared/form/form-types';
 import { profileChanges, profileForm, profileValues } from './company-profile-form';
 import { CompanyProfileFacade } from './company-profile-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { FileRemovals } from '../shared/records/file-removals';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -233,6 +234,9 @@ export class CompanyProfilePage implements OnInit {
   private async putLogoBack(companyId: string, logoId: string): Promise<void> {
     if (await this.facade.restoreLogo(companyId, logoId))
       this.feedback.success('company.profile.logo.put_back');
+    // The toast outlived the page, whose line would have said it.
+    else if (this.destroyRef.destroyed)
+      saidOfTheOneLeft(this.feedback, 'company.profile.errors', this.facade);
   }
 
   protected async save(values: FormValues): Promise<void> {

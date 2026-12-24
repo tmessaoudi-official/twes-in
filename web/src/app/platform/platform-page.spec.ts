@@ -1082,6 +1082,19 @@ describe('PlatformPage', () => {
         }),
       ),
     );
+
+    // The toast outlives the page: refused then, it is a toast that says so.
+    fixture.destroy();
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    facade.inviteOwner.mockImplementationOnce(async () => {
+      error.set('network');
+      return false;
+    });
+    said[0].action?.run();
+    await vi.waitFor(() =>
+      expect(said.at(-1)).toMatchObject({ kind: 'failure', key: 'platform.errors.network' }),
+    );
+    expect(error()).toBeNull();
   });
 
   // Filtered on the waiting companies, the list loses the one just approved, and the sheet read « waiting » still.
@@ -1756,6 +1769,22 @@ describe('PlatformPage', () => {
         expect.objectContaining({ key: 'settings.overrides.put_back' }),
       ),
     );
+
+    // The toast outlives the page: refused then, it is a toast that says so.
+    fixture.destroy();
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    facade.putBackSetting.mockImplementationOnce(async () => {
+      error.set('network');
+      return false;
+    });
+    feedback.said[0]!.action!.run();
+    await vi.waitFor(() =>
+      expect(feedback.said.at(-1)).toMatchObject({
+        kind: 'failure',
+        key: 'platform.errors.network',
+      }),
+    );
+    expect(error()).toBeNull();
   });
 
   it("says a reset or its undo met another operator's change as saved since, never as done", async () => {

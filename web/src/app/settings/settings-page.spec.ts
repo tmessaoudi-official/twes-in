@@ -464,6 +464,25 @@ describe('SettingsPage', () => {
     );
   });
 
+  it('says as a toast that a value could not be put back once the page is left, which says it no more', async () => {
+    await open();
+    q('settings-reset-document.payment_terms_days')!.click();
+    await settle();
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
+    fixture.destroy();
+    settings.clearError.mockImplementationOnce(() => error.set(null));
+    settings.save.mockImplementationOnce(async () => {
+      error.set('network');
+      return false;
+    });
+
+    said[0].action!.run();
+    await vi.waitFor(() =>
+      expect(said.at(-1)).toMatchObject({ kind: 'failure', key: 'settings.errors.network' }),
+    );
+    expect(error()).toBeNull();
+  });
+
   it('neither loads nor offers the form without the settings permission', async () => {
     auth.hasPermission.mockReturnValue(false);
     await open();

@@ -4789,6 +4789,25 @@ describe('StockMapPage', () => {
     expect(failures()).toEqual([]);
   });
 
+  it('says as a toast that a plan could not be taken back once the page is left, which says it no more', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    boardKey('ArrowRight');
+    await settle();
+    await savePlanned();
+    await settle();
+    const takeBack = undoOf('inventory.plan.plan_saved');
+    fixture.destroy();
+    facade.changePlan.mockImplementationOnce(async () => {
+      error.set('network');
+      return null;
+    });
+
+    takeBack();
+    await vi.waitFor(() => expect(failures()).toEqual(['inventory.errors.network']));
+    expect(error()).toBeNull();
+  });
+
   it('names the floor whose « Annuler » is held back by newer work, though another one is shown', async () => {
     q('stock-drawing-R1')!.click();
     await settle();

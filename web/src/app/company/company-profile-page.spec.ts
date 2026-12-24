@@ -302,6 +302,24 @@ describe('CompanyProfilePage', () => {
     expect(successToasts()).toContain('company.profile.logo.put_back');
   });
 
+  it('says as a toast that a logo could not be put back once the page is left, which says it no more', async () => {
+    profileSignal.set({ ...profile, logoVersion: 'v1' });
+    await open();
+    q('profile-logo-remove')!.click();
+    await settle();
+    const removed = (TestBed.inject(Feedback) as RecordedFeedback).said.at(-1);
+    fixture.destroy();
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    facade.restoreLogo.mockImplementationOnce(async () => {
+      error.set('network');
+      return false;
+    });
+
+    removed!.action!.run();
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['company.profile.errors.network']));
+    expect(error()).toBeNull();
+  });
+
   it('says a logo already gone as gone, with nothing to put back', async () => {
     facade.removeLogo.mockResolvedValue(null);
     profileSignal.set({ ...profile, logoVersion: 'v1' });

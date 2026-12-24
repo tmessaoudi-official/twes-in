@@ -545,6 +545,7 @@ describe('PlaceMovement', () => {
     await settle();
     expect(said().at(-1)).toBe(moved);
 
+    facade.clearError.mockClear();
     error.set('conflict');
     moved?.action?.run();
     await settle();
@@ -553,6 +554,14 @@ describe('PlaceMovement', () => {
       kind: 'failure',
       key: 'inventory.plan.move.undo_failed',
     });
+    // Said there, it is off the page the toast is pressed over, whichever that is by now.
+    expect(facade.clearError).toHaveBeenCalled();
+
+    // A lost connection says nothing of where the goods are.
+    error.set('network');
+    moved?.action?.run();
+    await settle();
+    expect(said().at(-1)).toMatchObject({ kind: 'failure', key: 'inventory.errors.network' });
   });
 
   /** A lot moves as itself: the counter-movement names it too. */

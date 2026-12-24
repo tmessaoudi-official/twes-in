@@ -376,6 +376,7 @@ export class ExpensePage {
   protected readonly paymentVendor = this.pickedIn(() => this.paymentFormGroup());
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.facade.leaveExpense());
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45).
     inject(ScreenActions).declare(this.recordActions);
     effect(() => {

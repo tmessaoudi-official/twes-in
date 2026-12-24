@@ -266,6 +266,7 @@ describe('QuotePage', () => {
     attach: vi.fn(),
     detach: vi.fn(),
     restoreAttachment: vi.fn(),
+    leaveQuote: vi.fn(),
     preview: vi.fn(),
     clearError: vi.fn(),
     attachmentUrl: (c: string, id: string, a: string) =>
@@ -414,6 +415,13 @@ describe('QuotePage', () => {
 
   afterEach(() => {
     document.body.querySelectorAll('.cdk-overlay-container').forEach((overlay) => overlay.remove());
+  });
+
+  it('leaves its quote with the page, so a file put back afterwards reads it for nobody', async () => {
+    await open('q1');
+    facade.leaveQuote.mockClear();
+    fixture.destroy();
+    expect(facade.leaveQuote).toHaveBeenCalledOnce();
   });
 
   it('says what the API refused of a file where files are chosen, the signed copy’s too', async () => {

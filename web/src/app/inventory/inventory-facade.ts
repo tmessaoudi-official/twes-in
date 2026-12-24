@@ -330,6 +330,15 @@ export class InventoryFacade {
   }
 
   /**
+   * The movements' page is left: what a toast of it still does, a loss's file put back, reads nothing again for the
+   * page open now, which would say a failure of that read as its own. Opened again, the page reads them itself.
+   */
+  leaveMovements(): void {
+    this.movementsSearch = null;
+    this.movementsRequests.next();
+  }
+
+  /**
    * A receipt of a product still waiting for its cost, as « À surveiller » names it, wherever it sits in the list; null
    * once someone entered it. A product has few such receipts, so one page of them is all of them.
    */
@@ -423,13 +432,20 @@ export class InventoryFacade {
     this.fileRefusalSignal.set(null);
   }
 
-  /** The files a loss keeps, or null when they could not be read (the reason is in `error`). */
-  async lossFiles(companyId: string, movementId: string): Promise<StockLossFile[] | null> {
+  /**
+   * The files a loss keeps, or null when they could not be read: the reason is in `error`, unless their dialog closed
+   * meanwhile (`open`), as the page behind it would say it as its own.
+   */
+  async lossFiles(
+    companyId: string,
+    movementId: string,
+    open: () => boolean,
+  ): Promise<StockLossFile[] | null> {
     this.state.clearError();
     try {
       return await this.api.lossFiles(companyId, movementId);
     } catch (error) {
-      this.state.fail(error);
+      if (open()) this.state.fail(error);
       return null;
     }
   }

@@ -201,6 +201,7 @@ describe('ExpensePage', () => {
     attach: vi.fn(),
     detach: vi.fn(),
     restoreAttachment: vi.fn(),
+    leaveExpense: vi.fn(),
     attachmentUrl: (companyId: string, expenseId: string, attachmentId: string) =>
       `/api/companies/${companyId}/expenses/${expenseId}/attachments/${attachmentId}/content`,
   };
@@ -341,6 +342,13 @@ describe('ExpensePage', () => {
   });
 
   // docs/SPEC.md § 7, 2026-09-19 21:55: a page names nothing it has not loaded.
+  it('leaves its expense with the page, so a file put back afterwards reads it for nobody', async () => {
+    await open('e1');
+    facade.leaveExpense.mockClear();
+    fixture.destroy();
+    expect(facade.leaveExpense).toHaveBeenCalledOnce();
+  });
+
   it('puts the person on the first field in error when the bar saves a form that cannot be sent', async () => {
     await open(undefined);
     type('field-reference', 'FAC-77');

@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { LatestRequest } from '../shared/feedback/request-state';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -440,8 +441,16 @@ export class PlaceMovement implements OnInit {
         product,
         from: this.codeOf(moved.locationId),
       });
-    } else if (this.facade.error() !== null) {
-      // No error is a failure an interceptor said in words already, which is not said again.
+      return;
+    }
+    // No error is a failure an interceptor said in words already, which is not said again.
+    const error = this.facade.error();
+    if (error === 'network' || (error !== null && typeof error !== 'string')) {
+      // No answer, or one that names no reason, says nothing of where the goods are.
+      saidOfTheOneLeft(this.feedback, 'inventory.errors', this.facade);
+    } else if (error !== null) {
+      // The toast says it: left on the facade, whichever stock page is open by now would say it as its own.
+      this.facade.clearError();
       this.feedback.failure('inventory.plan.move.undo_failed', { product });
     }
   }

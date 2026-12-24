@@ -38,6 +38,7 @@ import { FiscalFacade } from '../fiscal/fiscal-facade';
 import { fieldIdOf, versioned, versionsAt } from '../shared/settings/setting-forms';
 import { resetTakenBack } from '../shared/settings/reset-taken-back';
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { SettingRefusalLines } from '../shared/settings/setting-refusal-lines';
@@ -92,6 +93,7 @@ export const PLANNED_SETTINGS: readonly PlannedSetting[] = [
 export class SettingsPage implements OnInit {
   private readonly settings = inject(CompanySettings);
   private readonly feedback = inject(Feedback);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthFacade);
   private readonly theme = inject(ThemeFacade);
@@ -186,7 +188,7 @@ export class SettingsPage implements OnInit {
     inject(LiveChanges).reloadOn(
       ['unit', 'tax_component'],
       () => this.readFiscal(),
-      inject(DestroyRef),
+      this.destroyRef,
     );
   }
 
@@ -256,6 +258,11 @@ export class SettingsPage implements OnInit {
       reset: () => this.settings.reset(companyId, key),
       save: (changes) => this.settings.save(companyId, changes),
       written: () => this.sync.savedField(this.form(), fieldIdOf(key)),
+      // The toast outlived the page, whose line would have said it.
+      undoRefused: () => {
+        if (this.destroyRef.destroyed)
+          saidOfTheOneLeft(this.feedback, 'settings.errors', this.settings);
+      },
     });
   }
 }

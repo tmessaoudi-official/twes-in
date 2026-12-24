@@ -23,6 +23,7 @@ import {
   failureToasts,
   provideQuietFeedback,
   type RecordedFeedback,
+  successToasts,
 } from '../shared/testing/feedback';
 import { Feedback } from '../shared/feedback/feedback';
 import { TextsParts } from '../shared/i18n/texts-part';
@@ -196,6 +197,7 @@ describe('StockMovementsPage', () => {
     receiptToComplete: vi.fn(),
     enterReceiptCost: vi.fn(),
     takeBackMovement: vi.fn(),
+    leaveMovements: vi.fn(),
     lossFiles: vi.fn(),
     forgetFileRefusal: vi.fn(),
     fileRefusal: lossFileRefusal.asReadonly(),
@@ -675,7 +677,7 @@ describe('StockMovementsPage', () => {
     q('row-action-loss-files-m3')!.click();
     await settle();
 
-    expect(facade.lossFiles).toHaveBeenCalledWith('c1', 'm3');
+    expect(facade.lossFiles).toHaveBeenCalledWith('c1', 'm3', expect.any(Function));
     const link = document.body.querySelector<HTMLAnchorElement>(
       '[data-testid="loss-file-open-carton.jpg"]',
     );
@@ -812,6 +814,53 @@ describe('StockMovementsPage', () => {
     expect(failureToasts()).toHaveLength(1);
     document.body.querySelector<HTMLElement>('[data-testid="loss-files-close"]')!.click();
     await settle();
+  });
+
+  it('puts a file back once its dialog is closed without reading its files for a dialog nobody has open', async () => {
+    shown.set([lost]);
+    await settle();
+    q('row-action-loss-files-m3')!.click();
+    await settle();
+    document.body
+      .querySelector<HTMLElement>('[data-testid="loss-file-remove-carton.jpg"]')!
+      .click();
+    await vi.waitFor(() => expect(effectToasts()).toEqual(['records.file_removed:annulable']));
+    const putBack = (TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.action;
+    await settle();
+    document.body.querySelector<HTMLElement>('[data-testid="loss-files-close"]')!.click();
+    await vi.waitFor(() =>
+      expect(document.body.querySelector('[data-testid="loss-files-close"]')).toBeNull(),
+    );
+
+    const read = facade.lossFiles.mock.calls.length;
+    facade.restoreToLoss.mockResolvedValue(null);
+    putBack?.run();
+    await vi.waitFor(() => expect(successToasts()).toContain('inventory.loss.files.restored'));
+    await settle();
+    expect(facade.lossFiles).toHaveBeenCalledTimes(read);
+
+    // Refused, it is still said.
+    facade.restoreToLoss.mockResolvedValue(new InventoryRefused('files_full'));
+    putBack?.run();
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['inventory.errors.files_full']));
+  });
+
+  it('tells a read of the files still on its way that their dialog is closed', async () => {
+    shown.set([lost]);
+    await settle();
+    q('row-action-loss-files-m3')!.click();
+    await settle();
+    const open = facade.lossFiles.mock.lastCall?.[2] as (() => boolean) | undefined;
+    expect(open?.()).toBe(true);
+    document.body.querySelector<HTMLElement>('[data-testid="loss-files-close"]')!.click();
+    await vi.waitFor(() => expect(open?.()).toBe(false));
+  });
+
+  it('leaves its movements with the page, so nothing reads them again for another one', async () => {
+    await settle();
+    expect(facade.leaveMovements).not.toHaveBeenCalled();
+    fixture.destroy();
+    expect(facade.leaveMovements).toHaveBeenCalledOnce();
   });
 
   it('names the lot a row moved once its column is asked for', async () => {

@@ -377,8 +377,26 @@ describe('InventoryFacade', () => {
     expect(api.movements).toHaveBeenCalledTimes(2);
 
     api.lossFiles.mockRejectedValue(new InventoryRefused('not_found'));
-    expect(await facade.lossFiles('c1', 'm1')).toBeNull();
+    expect(await facade.lossFiles('c1', 'm1', () => true)).toBeNull();
     expect(facade.error()).toBe('not_found');
+  });
+
+  it("says nothing of a loss's files that could not be read once their dialog is closed", async () => {
+    api.lossFiles.mockRejectedValue(new InventoryRefused('not_found'));
+
+    expect(await facade.lossFiles('c1', 'm1', () => false)).toBeNull();
+    expect([facade.error(), facade.readFailed()]).toEqual([null, false]);
+  });
+
+  it('puts a file back without reading the movements for a page that was left', async () => {
+    await facade.loadMovements('c1', MOVEMENTS_SEARCH);
+    facade.leaveMovements();
+    api.movements.mockClear().mockRejectedValue(new InventoryRefused('network'));
+    api.restoreToLoss.mockResolvedValue(undefined);
+
+    expect(await facade.restoreToLoss('c1', 'm3', 'f1')).toBeNull();
+    expect(api.movements).not.toHaveBeenCalled();
+    expect(facade.error()).toBeNull();
   });
 
   it('takes a movement back and reads the movements again; a refusal is answered for the row, not written on the page', async () => {
@@ -402,7 +420,7 @@ describe('InventoryFacade', () => {
     expect([facade.fileRefusal(), facade.error()]).toEqual([refusal, null]);
 
     // The files read again, as after another one is taken off: the file is still not kept, and still said so.
-    await facade.lossFiles('c1', 'm3');
+    await facade.lossFiles('c1', 'm3', () => true);
     expect(facade.fileRefusal()).toEqual(refusal);
 
     api.attachToLoss.mockResolvedValue({ id: 'f1' });

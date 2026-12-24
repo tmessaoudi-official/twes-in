@@ -771,6 +771,7 @@ export class QuotePage {
       });
     });
     inject(DestroyRef).onDestroy(() => {
+      this.facade.leaveQuote();
       if (!this.handedOver) this.display.clear();
     });
     // Another document on the same screen is another sale: what the display showed was the last one's.

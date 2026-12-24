@@ -114,6 +114,14 @@ export class ExpensesFacade {
     }
   }
 
+  /**
+   * The expense's page is left: what a toast of it still does, a file put back, reads nothing again for the page open
+   * now, which would say a failure of that read as its own.
+   */
+  leaveExpense(): void {
+    this.record.close();
+  }
+
   /** An expense is opened: what was refused of a file on the one before, or on an earlier visit, is no longer said. */
   forgetFileRefusal(): void {
     this.fileRefusalSignal.set(null);

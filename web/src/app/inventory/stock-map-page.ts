@@ -30,6 +30,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { map } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback, type FeedbackAction } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { typedCount } from '../shared/form/count-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { DescriptorForm } from '../shared/form/descriptor-form';
@@ -2945,13 +2946,16 @@ export class StockMapPage implements OnInit {
 
   /**
    * « Annuler » on a plan's toast: the change taken back, and said. It never writes over another person's change:
-   * refused as saved since, it says nothing was taken back.
+   * refused as saved since, it says nothing was taken back. Any other refusal is the page's line, or a toast once the
+   * page is left, which another page would say as its own.
    */
   private async undo(takeBack: () => Promise<unknown>): Promise<void> {
     if (await takeBack()) this.feedback.success('inventory.plan.undone');
     else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       this.feedback.failure('live.undo_refused');
+    } else if (this.destroyRef.destroyed) {
+      saidOfTheOneLeft(this.feedback, 'inventory.errors', this.facade);
     }
   }
 

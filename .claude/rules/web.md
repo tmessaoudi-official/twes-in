@@ -250,6 +250,8 @@ the end of § Lessons here.
 - A service whose toast outlives its page opens its own texts (`TextsParts.open`) rather than trusting every route to: the
   document pages' new delete said `records.deleted_one`, which their specs, doubling `RecordDeletes`, could not see; only
   the e2e did (2026-10-20).
+- « Annuler » outlives its page too: refused then, `saidOfTheOneLeft` says it as a toast, and a page left tells its facade
+  (`leaveQuote`, `leaveExpense`, `leaveMovements`) so what is put back reads nothing again for a page nobody has open.
 - A toast check after a second save that says the same words passes on the first save's toast, still on screen: the
   read that follows sees the record before the second save (`fiscal.spec.ts`'s restore, red only beside other workers).
   Wait for the write's own response (`waitForResponse`, then `ok()`), then the toast (2026-10-21).

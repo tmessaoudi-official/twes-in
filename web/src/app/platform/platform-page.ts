@@ -181,6 +181,7 @@ const FAILED_KINDS: Readonly<Record<string, string>> = {
   SignupAsked: 'signup',
 };
 import { Feedback } from '../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { SubscriptionFacade } from '../licensing/subscription-facade';
 import type { WaitingPayment } from '../licensing/subscription-types';
 import { MatDialog } from '@angular/material/dialog';
@@ -258,6 +259,7 @@ export class PlatformPage implements OnInit {
   private readonly payments = inject(SubscriptionFacade);
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly session = inject(Session);
@@ -754,7 +756,7 @@ export class PlatformPage implements OnInit {
           this.payments.loadWaiting(),
           this.workingCompanies.load(),
         ]),
-      inject(DestroyRef),
+      this.destroyRef,
     );
     this.unsaved.declare(this.cardChanges);
     // What the platform refused of the support channels, said under each field by the form itself.
@@ -1060,7 +1062,15 @@ export class PlatformPage implements OnInit {
   private async inviteAgain(companyId: string, email: string): Promise<void> {
     if (await this.platform.inviteOwner(companyId, email)) {
       this.feedback.success('platform.companies.invited', { email });
+    } else {
+      this.saidOnceLeft();
     }
+  }
+
+  /** A way back pressed on a toast that outlived the page, and refused: said as a toast, its line being gone. */
+  private saidOnceLeft(): void {
+    if (this.destroyRef.destroyed)
+      saidOfTheOneLeft(this.feedback, 'platform.errors', this.platform);
   }
 
   /** Puts the cursor in the field a refusal was said under; a company's name may hold any character, so no selector. */
@@ -1199,7 +1209,10 @@ export class PlatformPage implements OnInit {
           void this.platform.putBackSetting(key, held.value as FieldValue).then((back) => {
             // Set by another operator since the reset, the value is theirs and is said so; any other refusal is the page's line.
             if (back) this.feedback.success('settings.overrides.put_back', { label });
-            else this.savedSince();
+            else {
+              this.savedSince();
+              this.saidOnceLeft();
+            }
           }),
       },
     );

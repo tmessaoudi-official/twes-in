@@ -119,6 +119,7 @@ describe('MembersPage', () => {
     withdraw: vi.fn(),
     changeRole: vi.fn(async () => true),
     unlock: vi.fn(async () => true),
+    clearError: vi.fn(() => error.set(null)),
   };
   const auth = {
     me: () => ({
@@ -700,6 +701,18 @@ describe('MembersPage', () => {
     await vi.waitFor(() =>
       expect(members.add).toHaveBeenCalledWith('c1', 'invited@example.test', 'member'),
     );
+
+    // The toast outlives the page: refused then, it is a toast that says so.
+    fixture.destroy();
+    members.add.mockImplementationOnce(async () => {
+      error.set('network');
+      return null;
+    });
+    said[0].action?.run();
+    await vi.waitFor(() =>
+      expect(said.at(-1)).toMatchObject({ kind: 'failure', key: 'members.errors.network' }),
+    );
+    expect(error()).toBeNull();
   });
 
   // Row 241: a clerk who locked their password by mistyping it is let back in by the owner, not after fifteen minutes.
@@ -847,6 +860,18 @@ describe('MembersPage', () => {
     await vi.waitFor(() =>
       expect(members.changeRole).toHaveBeenLastCalledWith('c1', 'u2', 'member'),
     );
+
+    // The toast outlives the page: refused then, it is a toast that says so.
+    fixture.destroy();
+    members.changeRole.mockImplementationOnce(async () => {
+      error.set('network');
+      return false;
+    });
+    said[0].action?.run();
+    await vi.waitFor(() =>
+      expect(said.at(-1)).toMatchObject({ kind: 'failure', key: 'members.errors.network' }),
+    );
+    expect(error()).toBeNull();
   });
 
   it('changes nothing when the role kept is the one held', async () => {

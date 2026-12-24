@@ -215,6 +215,7 @@ export class StockMovementsPage {
         untracked(() => void this.costFromWatch(movementId, productId));
       }
     });
+    this.destroyRef.onDestroy(() => this.facade.leaveMovements());
     void this.start();
   }
 

@@ -29,6 +29,10 @@ export class MembersFacade {
   /** Whether `error` is a read's failure, what a list says in place of its rows; a refused save is not. */
   readonly readFailed = this.state.readFailed;
 
+  clearError(): void {
+    this.state.clearError();
+  }
+
   async load(companyId: string): Promise<void> {
     await this.state.read(() => this.read(companyId), {
       failed: () => this.membersSignal.set([]),

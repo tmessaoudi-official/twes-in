@@ -142,6 +142,7 @@ export class LossFilesDialog {
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
   private readonly fileRemovals = inject(FileRemovals);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** What a file attached here may be, as the operator set it. */
   protected readonly fileLimits = inject(WebParameters).attachments;
@@ -162,7 +163,7 @@ export class LossFilesDialog {
 
   constructor() {
     // What the page under it shows stays its own: a refusal said here leaves with the dialog, however it is closed.
-    inject(DestroyRef).onDestroy(() => this.facade.clearError());
+    this.destroyRef.onDestroy(() => this.facade.clearError());
     this.facade.forgetFileRefusal();
     void this.read();
   }
@@ -208,9 +209,12 @@ export class LossFilesDialog {
     }
   }
 
+  /** Nothing is read once the dialog is closed: the page behind it would say a failure of that read as its own. */
   private async read(): Promise<void> {
+    const open = (): boolean => !this.destroyRef.destroyed;
+    if (!open()) return;
     await this.reads.take(
-      () => this.facade.lossFiles(this.data.companyId, this.data.movementId),
+      () => this.facade.lossFiles(this.data.companyId, this.data.movementId, open),
       (files) => this.files.set(files),
     );
   }

@@ -158,6 +158,17 @@ describe('QuotesFacade', () => {
     expect(facade.error()).toBeNull();
   });
 
+  it('puts a file back without reading its quote again for a page that was left', async () => {
+    await facade.loadQuote('c1', 'q1');
+    facade.leaveQuote();
+    api.attachments.mockClear().mockRejectedValue(new QuotesRefused('network'));
+    api.restoreAttachment.mockResolvedValue(undefined);
+
+    expect(await facade.restoreAttachment('c1', 'q1', 'a1')).toBeNull();
+    expect(api.attachments).not.toHaveBeenCalled();
+    expect(facade.error()).toBeNull();
+  });
+
   it('keeps the fields a save was refused on until the next step, which the form says under each', async () => {
     const refused = [{ field: 'lines[0].quantity', reason: 'invalid_quantity', params: {} }];
     api.revise.mockRejectedValueOnce(new QuotesRefused('invalid', refused));

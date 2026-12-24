@@ -271,6 +271,20 @@ describe('ExpensesFacade', () => {
     expect(saidAlready(await facade.restoreAttachment('c1', 'e1', 'a1'))).toBe(true);
   });
 
+  it('puts a file back without reading its expense again for a page that was left', async () => {
+    api.options.mockResolvedValue({});
+    api.expense.mockResolvedValue(draft);
+    api.attachments.mockResolvedValue([receipt]);
+    await facade.loadExpense('c1', 'e1');
+    facade.leaveExpense();
+    api.attachments.mockClear().mockRejectedValue(new ExpensesRefused('network'));
+    api.restoreAttachment.mockResolvedValue(undefined);
+
+    expect(await facade.restoreAttachment('c1', 'e1', 'a1')).toBeNull();
+    expect(api.attachments).not.toHaveBeenCalled();
+    expect(facade.error()).toBeNull();
+  });
+
   it('keeps the expense the API answered after each step, and the reason when it refused', async () => {
     api.recordExpense.mockResolvedValue({ ...draft, status: 'recorded' });
     expect((await facade.recordExpense('c1', 'e1'))?.status).toBe('recorded');
