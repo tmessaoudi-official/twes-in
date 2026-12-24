@@ -287,3 +287,60 @@ The name in brackets is the finding it answers. The plan is `certification-2026-
 - [2026-12-23 21:19] ASSUMED (review): A validator decorator registered in when@test only lets a sweep's empty body reach the guard; production wiring is untouched.
 - [2026-12-23 21:19] ASSUMED (review): « Issued » lives in the domain enum as an exhaustive match and InvoiceRules is held to it by a test (rule: one canon per family).
 - [2026-12-23 21:19] ASSUMED (review): Two repositories stay allowed by name in MergedRecordFoldTest, each with its reason; a second hand fold in those two files would not be refused.
+
+## Second pass: web-5-autha
+
+- [2026-12-23 23:13] ASSUMED (review): The closed company's account page reloads at the same address when the company opens again: the router ignores a same-address navigation, so it is the way that page leaves at all.
+- [2026-12-23 23:13] ASSUMED (review): Pressing a passkey button that was switched off since the page opened withdraws it and says why (rule: never silent; the demo's twin does the same).
+- [2026-12-23 23:13] ASSUMED (review): A scan or choice met by a server error is dropped and said by a toast, not kept to resend: a photo in the same case is already dropped, and the finding allowed either.
+
+## Second pass: web-5-authb
+
+- [2026-12-23 23:13] ASSUMED (review): #8: one toast naming the address and the company, with no « connectez-vous », so it is true whoever is signed in (rule: every outcome is said).
+- [2026-12-23 23:13] ASSUMED (review): #9: only refusals about the account (locked, disabled, operator outside, second factor to set up) leave the page; any other stays in the dialog, said by its code (rule: never silent, nothing typed is lost).
+- [2026-12-23 23:13] ASSUMED (review): #15: the sentence stays general, true of a lost network and of a server error, as the two-step page's own line does (rule: one canon per family).
+- [2026-12-23 23:13] ASSUMED (review): #16: the typed password is forgotten rather than savedAndLeaving() called, which would stay pending on the closed company's account page, where no leave question is asked.
+
+## Second pass: web-7-lists-import
+
+- [2026-12-23 23:13] ASSUMED (review): Withdrawn custom choice: offered to the record that holds it alone, marked « (choix retiré) ». This is the existing canon for a tax or a unit switched off, and the API's own rule that a value resent as stored is kept; the form's oneOf rule was not loosened.
+- [2026-12-23 23:13] ASSUMED (review): Customer screen with its establishments unread and none remembered on the device: it waits and offers « Réessayer » rather than saying the default establishment's stock (rule: never silent).
+- [2026-12-23 23:13] ASSUMED (review): Import report whose run « Imports récents » does not name: the undo stays offered and the API decides.
+- [2026-12-23 23:13] ASSUMED (review): The customer screens' connection hears only what changed, never the notifications, which the API refuses while the customer screen holds the sign-in.
+
+## Second pass: web-9-e2e
+
+- [2026-12-23 23:13] ASSUMED (review): e2e#0: took the finding's own alternative (point the case at an existing route) because deleting the folder was refused by the permission check; whether to delete web/e2e-design is left to the developer
+- [2026-12-23 23:13] ASSUMED (review): e2e#9: split the walk into one scenario per scheme, 152 s each instead of 180 s for both, by the rule that a test's timeout is never lengthened
+- [2026-12-23 23:13] ASSUMED (review): e2e#8: the new invoice scenario sets a 60 s timeout, as other multi-step scenarios do, since it holds two documents and two scanned dialogs
+- [2026-12-23 23:13] ASSUMED (review): e2e#3: extended to direction.spec, record-tracks and the signed-out /customer-display walk, by the rule that a fix is a class
+
+## Second pass: w3-stock-plan
+
+- [2026-12-23 23:13] ASSUMED (review): A floor's unsaved work is said in its form before the delete, not in the shared delete toast: guide, and undo first with no question asked.
+- [2026-12-23 23:13] ASSUMED (review): A layer reached while hidden is shown again rather than explained in a message: every outcome shown at once.
+- [2026-12-23 23:13] ASSUMED (review): The version starts at a drawn number, with no migration, and #[ORM\Version] is dropped on TextOverride and Setting: every writer already holds the row's lock, and the previous release still runs on the same schema.
+- [2026-12-23 23:13] ASSUMED (review): Settings, the cost history and the substitutes were fixed in the same change: a fix is a class.
+- [2026-12-23 23:13] ASSUMED (review): Tests asserting literal versions 1 and 2 now read the first version and expect +1; they also passed on the old code, so nothing was loosened.
+
+## Second pass: w1-review
+
+- [2026-12-23 23:13] ASSUMED (review): A database trigger forgets a promise with its request, rather than extra columns: the release before cannot be changed, and a fix covers its whole class (CLAUDE.md, « A fix is a class »).
+- [2026-12-23 23:13] ASSUMED (review): Every column naming a record by its id alone is held while it is deleted, rather than a flag per column: the class's own rule is that no caller has to remember.
+- [2026-12-23 23:13] ASSUMED (review): A message counts as held by its stamp or by its locked row, so a dead consumer is still reported (every outcome shown).
+- [2026-12-23 23:13] ASSUMED (review): Role names follow their move only over a copy; the company's own wording of the mails is never replaced (rule recorded in migration Version20261222013600).
+- [2026-12-23 23:13] ASSUMED (review): A copy goes when its source wording was taken back, even if reworded since: taking it back on the release before is always the later act.
+- [2026-12-23 23:13] ASSUMED (review): docs/SPEC.md § 7 entry on returned quantities is logged ASSUMED (review), for the developer to ratify.
+- [2026-12-23 23:13] ASSUMED (review): One bad document must not hold back the rest (pick of 2026-11-06 16:23), and the worker must not be held for a quarter hour: a blank page tells the two cases apart, and a pass waits in vain for twelve pages at most.
+- [2026-12-23 23:13] ASSUMED (review): The old units are mailed to the developer once and then stay in `twes status`: they can only be written again with sudo (every outcome shown, no repeated alert).
+- [2026-12-23 23:13] ASSUMED (review): New sentence cost_choice.figures_unread (fr, en, ar): the existing one says the choice is missing, which is untrue once it is kept (guide, never mislead).
+
+## Second pass: web-10-texts
+
+- [2026-12-23 23:24] ASSUMED (review): « entreprise » is the one French word for the company, never « société » (rule: one thing has one name). About three texts in four said it already, and it also fits a sole trader. The menu now reads « Entreprise » and « Profil de l'entreprise ».
+- [2026-12-23 23:24] ASSUMED (review): « tarif » replaces « liste de prix » (same rule): it is the word of the menu and of the page.
+- [2026-12-23 23:24] ASSUMED (review): « Commande fournisseur » names the record everywhere; « Bon de commande » stays only for the printed document, whose title it is.
+- [2026-12-23 23:24] ASSUMED (review): In Arabic « صلاحية » is the word for an expiry (most texts already used it) and « حائط » for a wall (the stock plan's own word).
+- [2026-12-23 23:24] ASSUMED (review): An unpaid company is « bloquée » / locked on its members' waiting page too, not only on the operators' page (rule: a fix is a class).
+- [2026-12-23 23:24] ASSUMED (review): The parity rule « chooses over the French plurals » changed: Arabic must still choose wherever French does, and may now also choose where the French word does not change, as with « mois ». A new, stricter case refuses an Arabic count set bare before a noun.
+- [2026-12-23 23:24] ASSUMED (review): The dated entries of docs/SPEC.md § 7 and docs/release-26-install-day.md keep the old name « société ». These picks are not logged in § 7.
