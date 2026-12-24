@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
-import { Feedback } from '../feedback/feedback';
+import { Corrections } from '../feedback/corrections';
 import type { FormAnswer } from '../feedback/request-state';
-import { type KeepsError, saidOfTheOneLeft } from '../feedback/undone-elsewhere';
-import type { FieldRefusal } from '../form/field-refusals';
-import { RefusalFigures } from '../form/refusal-figures';
-import { refusedError } from '../form/refusal-words';
+import type { KeepsError } from '../feedback/undone-elsewhere';
 import type { Receiver, ReceiverChoice } from './receiver';
 
 /** « Reçu par » put right on one document: how it is said, and how « Annuler » puts it back on that same document. */
@@ -30,47 +26,19 @@ export interface ReceiverCorrected<T> {
 
 /**
  * A « Reçu par » correction said once put right, « Annuler » naming again whoever was named before: the same contact,
- * the same name typed, or nobody; undone, it is said and offered in turn. The toast outlives its page, so all it stands
- * on is the document corrected and what the API answered of it: read off the screen, a second « Annuler » named the
- * person of the document opened since. It has no form to hold a refusal either, the contact named before gone, or
- * « Reçu par » switched off or made required since: every failure is a toast, so nobody takes the name for put back.
+ * the same name typed, or nobody. It is refused when the contact named before is gone, or « Reçu par » was switched off
+ * or made required since.
  */
 @Injectable({ providedIn: 'root' })
 export class ReceiverCorrections {
-  private readonly feedback = inject(Feedback);
-  private readonly translate = inject(TranslateService);
-  private readonly figures = inject(RefusalFigures);
+  private readonly corrections = inject(Corrections);
 
-  say<T>(corrected: ReceiverCorrected<T>): void {
-    this.feedback.effect(corrected.said, {}, 'corrigeable', {
-      key: 'receivers.undo',
-      run: () => void this.undo(corrected),
-    });
-  }
-
-  private async undo<T>(corrected: ReceiverCorrected<T>): Promise<void> {
-    const answer = await corrected.correct(receiverAgain(corrected.before));
-    if (answer === null) {
-      saidOfTheOneLeft(this.feedback, corrected.errors, corrected.facade);
-    } else if ('refused' in answer) {
-      this.sayRefused(answer.refused);
-    } else {
-      corrected.kept?.(answer.kept);
-      this.say({
-        ...corrected,
-        before: corrected.now,
-        now: corrected.receiverOf(answer.kept),
-      });
-    }
-  }
-
-  /** What the API refused it for, in the refusal's own words. */
-  private sayRefused(refusals: readonly FieldRefusal[]): void {
-    const [first] = refusals;
-    const why =
-      first === undefined ? null : refusedError(this.translate, first, first.params, this.figures);
-    this.feedback.failure('receivers.undo_refused', {
-      why: why === null ? '' : this.translate.instant(why.key, why.params),
+  say<T>({ correct, receiverOf, ...corrected }: ReceiverCorrected<T>): void {
+    this.corrections.say<T, Receiver | null>({
+      ...corrected,
+      correct: (receiver) => correct(receiverAgain(receiver)),
+      valueOf: receiverOf,
+      undoRefused: 'receivers.undo_refused',
     });
   }
 }

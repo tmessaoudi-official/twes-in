@@ -10,6 +10,7 @@ import {
   inject,
   input,
   signal,
+  type Signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -24,7 +25,7 @@ import type { PickOption } from '../shared/form/pick-field';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { buildFormGroup, type DescriptorFormGroup } from '../shared/form/form-builder';
 import { keptForm } from '../shared/form/kept/kept-form';
 import { fromSave } from '../shared/form/kept/saved-writes';
 import type { FormValues } from '../shared/form/form-types';
@@ -68,10 +69,13 @@ import {
   EXPENSE_STATUS_TONES,
   type ExpenseAttachment,
   type ExpenseInput,
+  type ExpenseRow,
   type ExpenseVendorOption,
 } from './expenses-types';
 import { ExpenseBill } from './expense-bill';
+import { ExpenseVendorDialog, type ExpenseVendorDialogData } from './expense-vendor-dialog';
 import { PartConflict } from '../shared/form/part-conflict';
+import { Corrections } from '../shared/feedback/corrections';
 import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
@@ -142,6 +146,7 @@ export class ExpensePage {
     return refusal === null ? null : this.words.wordsOf(refusal);
   });
   private readonly deletes = inject(RecordDeletes);
+  private readonly corrections = inject(Corrections);
 
   /** Bound from the route parameter by withComponentInputBinding(); absent on `expenses/new`. */
   readonly expenseId = input<string | undefined>(undefined);
@@ -305,19 +310,27 @@ export class ExpensePage {
     return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
   };
 
+  /** Whether the expense open names no vendor's record, whom a withholding must name. */
+  private readonly namesNoVendor = computed(() => this.current()?.vendorId === null);
+  /** Whether a step beside the form asks for it: the payment that withholds, the TEJ operation of one already paid. */
+  private readonly vendorAsked = computed(
+    () => this.namesNoVendor() && this.auth.hasModule('vendors'),
+  );
   protected readonly paymentDescriptor = computed(() => {
     const options = this.facade.options();
-    return options === null ? null : paymentForm(options, this.format);
+    return options === null ? null : paymentForm(options, this.format, this.vendorAsked());
   });
   /** The payment's form, another one for another expense, state or suggested rate only. */
   protected readonly paymentFormGroup = keptForm({
     id: () => this.current()?.id ?? null,
-    state: () => `${this.current()?.status}|${this.current()?.suggestedWithholdingRate ?? ''}`,
+    state: () =>
+      `${this.current()?.status}|${this.current()?.suggestedWithholdingRate ?? ''}|${this.vendorAsked()}`,
     descriptor: this.paymentDescriptor,
     values: () =>
       paymentValues(
         todayIn(this.company()?.timezone),
         this.current()?.suggestedWithholdingRate ?? null,
+        this.vendorAsked(),
       ),
   });
 
@@ -344,37 +357,23 @@ export class ExpensePage {
     const options = this.options();
     return options === null || !this.mayWrite() || this.tejOperation() === null
       ? null
-      : classifyForm(options, this.vendorAskedForTej());
+      : classifyForm(options, this.vendorAsked());
   });
-  /** Whether the TEJ step asks whom it was withheld from: the declaration names a vendor, and this expense none. */
-  private readonly vendorAskedForTej = computed(
-    () => this.current()?.vendorId === null && this.auth.hasModule('vendors'),
-  );
   /** As the payment's: the operation being chosen stays, unless another code was said. */
   protected readonly classifyFormGroup = keptForm({
     id: () => this.current()?.id ?? null,
-    state: () => `${this.tejOperation()?.code ?? ''}|${this.vendorAskedForTej()}`,
+    state: () => `${this.tejOperation()?.code ?? ''}|${this.vendorAsked()}`,
     descriptor: this.classifyDescriptor,
     values: () => ({
       withholdingOperationCode: this.tejOperation()?.code ?? '',
-      ...(this.vendorAskedForTej() ? { vendorId: '' } : {}),
+      ...(this.vendorAsked() ? { vendorId: '' } : {}),
     }),
   });
-  /** The vendor picked in the TEJ step, as the picker answered it. */
-  protected readonly tejVendor = signal<PickOption | null>(null);
+  /** The vendor picked in the TEJ step, and the one picked with the payment, as the picker answered them. */
+  protected readonly tejVendor = this.pickedIn(() => this.classifyFormGroup());
+  protected readonly paymentVendor = this.pickedIn(() => this.paymentFormGroup());
 
   constructor() {
-    effect((onCleanup) => {
-      const control = this.classifyFormGroup()?.get('vendorId');
-      this.tejVendor.set(null);
-      const subscription = control?.valueChanges.subscribe((id) => {
-        const vendor = typeof id === 'string' ? this.known.get(id) : undefined;
-        this.tejVendor.set(
-          vendor === undefined ? null : { id: vendor.id, code: vendor.number, name: vendor.name },
-        );
-      });
-      onCleanup(() => subscription?.unsubscribe());
-    });
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45).
     inject(ScreenActions).declare(this.recordActions);
     effect(() => {
@@ -439,6 +438,23 @@ export class ExpensePage {
     });
   }
 
+  /** What the vendor box of a step beside the form reads: the vendor picked there, none again in another form. */
+  private pickedIn(group: () => DescriptorFormGroup | null): Signal<PickOption | null> {
+    const picked = signal<PickOption | null>(null);
+    effect((onCleanup) => {
+      const control = group()?.get('vendorId');
+      picked.set(null);
+      const subscription = control?.valueChanges.subscribe((id) => {
+        const vendor = typeof id === 'string' ? this.known.get(id) : undefined;
+        picked.set(
+          vendor === undefined ? null : { id: vendor.id, code: vendor.number, name: vendor.name },
+        );
+      });
+      onCleanup(() => subscription?.unsubscribe());
+    });
+    return picked.asReadonly();
+  }
+
   protected attachmentUrl(attachment: ExpenseAttachment): string {
     const companyId = this.company()?.id ?? '';
     return this.facade.attachmentUrl(companyId, this.id() ?? '', attachment.id);
@@ -498,6 +514,19 @@ export class ExpensePage {
           this.paymentFormGroup() !== null,
       },
       {
+        id: 'correct-vendor',
+        label: 'expenses.vendor_correction.action',
+        icon: 'edit',
+        rare: true,
+        disabled: busy,
+        run: () => void this.opening.run(() => this.correctVendor()),
+        shown:
+          this.mayWrite() &&
+          this.current()?.status === 'paid' &&
+          !this.namesNoVendor() &&
+          this.auth.hasModule('vendors'),
+      },
+      {
         id: 'duplicate',
         label: 'document.duplicate',
         icon: 'content_copy',
@@ -533,6 +562,43 @@ export class ExpensePage {
       },
     ];
   });
+
+  /** The vendor of a paid expense put right, said with « Annuler », which names the one it named before. */
+  private async correctVendor(): Promise<void> {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (!companyId || !current || current.vendorId === null) return;
+    const before = current.vendorId;
+    const correct = (vendorId: string) =>
+      this.facade.correctVendor(companyId, current.id, vendorId);
+    const kept = await firstValueFrom(
+      this.dialog
+        .open<ExpenseVendorDialog, ExpenseVendorDialogData, ExpenseRow | null>(
+          ExpenseVendorDialog,
+          {
+            data: {
+              current: { id: before, code: '', name: current.vendorName ?? '' },
+              withheld: current.withholdingAmount !== null,
+              search: this.searchVendors,
+              save: correct,
+            },
+            autoFocus: 'first-tabbable',
+          },
+        )
+        .afterClosed(),
+    );
+    if (!kept) return;
+    this.corrections.say<ExpenseRow, string>({
+      said: 'expenses.vendor_correction.corrected',
+      before,
+      now: kept.vendorId ?? before,
+      correct,
+      valueOf: (expense) => expense.vendorId ?? before,
+      undoRefused: 'expenses.vendor_correction.undo_refused',
+      facade: this.facade,
+      errors: 'expenses.errors',
+    });
+  }
 
   /** Asks when, makes it, and offers the recurring expenses in the toast that says so. */
   private async makeRecurring(): Promise<void> {
@@ -718,14 +784,22 @@ export class ExpensePage {
     const companyId = this.company()?.id;
     const id = this.id();
     if (!companyId || id === null || this.busy()) return;
-    if ((await this.facade.payExpense(companyId, id, paymentInput(values))) === null) {
+    const payment = paymentInput(values);
+    // Said here before anything is sent, in the API's own words: on the vendor's box, or on the rate where there is
+    // none. A rate past 100 is refused for itself first, by the API.
+    const rate = Number(payment.withholdingRate);
+    if (this.namesNoVendor() && !payment.vendorId && rate > 0 && rate <= 100) {
+      const field = this.paymentFormGroup()?.get('vendorId') ? 'vendorId' : 'withholdingRate';
+      this.paymentView()?.showRefused([
+        { field, reason: 'withholding_vendor_missing', params: {} },
+      ]);
+      return;
+    }
+    if ((await this.facade.payExpense(companyId, id, payment)) === null) {
       // What names no field of the payment stays on the line above the form.
       const refused = this.facade.refusals();
-      const payment = this.paymentView();
-      this.refusalLine.placed(
-        refused,
-        payment === undefined ? refused : payment.showRefused(refused),
-      );
+      const form = this.paymentView();
+      this.refusalLine.placed(refused, form === undefined ? refused : form.showRefused(refused));
     }
   }
 

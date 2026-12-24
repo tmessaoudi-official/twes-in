@@ -186,6 +186,8 @@ export interface ExpensePayment {
   withholdingRate: string;
   /** Tunisia only, and only when chosen: the API refuses a code for a company that does not declare to TEJ. */
   withholdingOperationCode?: string;
+  /** Whom it pays, only where the expense names no vendor and one was chosen: a withholding asks for one. */
+  vendorId?: string;
 }
 
 export interface ExpenseCategoryRow {

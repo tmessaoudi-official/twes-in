@@ -98,7 +98,19 @@
     "form": {
       "withholding_hint_from": "Proposée à {{rate}} % dès {{threshold}} taxes comprises, sans les montants fixes comme le timbre ; indiquez 0 pour un achat exclu ou un fournisseur exonéré, ou le taux qui s’applique au fournisseur.",
       "withholding_hint_always": "Proposée à {{rate}} % ; indiquez 0 pour un achat exclu ou un fournisseur exonéré, ou le taux qui s’applique au fournisseur.",
-      "withholding_hint_several": "Indiquez le taux qui s’applique au fournisseur, ou 0 pour un achat exclu ou un fournisseur exonéré."
+      "withholding_hint_several": "Indiquez le taux qui s’applique au fournisseur, ou 0 pour un achat exclu ou un fournisseur exonéré.",
+      "withholding_vendor_hint": "À choisir pour retenir à la source : la retenue nomme le fournisseur, qui prend la place de « Payé à ». Laissez vide si rien n’est retenu."
+    },
+    "vendor_correction": {
+      "action": "Corriger le fournisseur",
+      "title": "Corriger le fournisseur payé",
+      "intro": "Seul le fournisseur change : la date et les montants du paiement restent. La correction est possible tant que la période n’est pas clôturée.",
+      "declared": "Ce paiement porte une retenue à la source. Si elle est déjà déclarée, corrigez aussi la déclaration auprès de l’administration fiscale : rien ne lui est envoyé d’ici.",
+      "vendor_hint": "Tapez le numéro ou le nom ; seuls les fournisseurs actifs sont proposés.",
+      "save": "Enregistrer",
+      "keep": "Ne rien changer",
+      "corrected": "Fournisseur de la dépense corrigé.",
+      "undo_refused": "{{why}} Le fournisseur n’a pas été remis comme avant."
     }
   }
 }

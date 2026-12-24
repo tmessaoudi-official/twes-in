@@ -559,6 +559,84 @@ final class ExpensesTest extends ApiTestCase
         self::assertSame(['1.500', '26.775', '1758.225'], $withheld(), 'another rate, said by who pays');
     }
 
+    /** The certificate of a withholding names whom it was withheld from: said or suggested, none is made from nobody. */
+    public function testAWithholdingIsRefusedUntilTheExpenseNamesItsVendorWhichThePaymentMaySay(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $recorded = function (string $net): string {
+            $this->postJson($this->path(), $this->expense(['vendorId' => null, 'payee' => 'Maître X', 'categoryId' => $this->category('Actes '.$net), 'lines' => $this->line($net)]));
+            $id = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path($id).'/record', null);
+            self::assertResponseIsSuccessful();
+
+            return $id;
+        };
+        $pay = fn (string $id, ?string $rate = null, ?string $vendor = null) => $this->postJson($this->path($id).'/pay', ['paymentMethod' => 'transfer', 'paidOn' => self::dayOf($this->company), 'vendorId' => $vendor, 'withholdingRate' => $rate]);
+        $refused = [['propertyPath' => 'vendorId', 'reason' => 'withholding_vendor_missing', 'params' => []]];
+
+        $id = $recorded('1000');
+        foreach (['the rate suggested' => null, 'a rate said' => '1.5'] as $case => $rate) {
+            $pay($id, $rate);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
+            self::assertSame($refused, $this->refusals(), $case);
+        }
+        $this->getJson($this->path($id));
+        self::assertSame(['recorded', 'Maître X'], [$this->json()['status'], $this->json()['payee'] ?? null], 'a refusal pays nothing');
+
+        $vendor = $this->vendor->getId()->toRfc4122();
+        $pay($id, '1.5', $vendor);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['paid', $vendor, null, '17.850'], [$this->json()['status'], $this->json()['vendorId'] ?? null, $this->json()['payee'] ?? null, $this->json()['withholdingAmount'] ?? null], 'the vendor chosen as it is paid takes the place of the words');
+        self::assertSame(['paymentMethod', 'paidOn', 'vendorId', 'payee', 'withholdingRate'], $this->fieldsOf('expense.paid'));
+
+        $pay($recorded('2000'), '0');
+        self::assertResponseIsSuccessful();
+        self::assertSame(['paid', 'Maître X'], [$this->json()['status'], $this->json()['payee'] ?? null], 'nothing withheld names nobody');
+        $pay($recorded('10'));
+        self::assertResponseIsSuccessful();
+    }
+
+    /** What was paid was paid: only whom it names is put right, and what is read by vendor follows. */
+    public function testAPaidExpensesWrongVendorIsPutRightAndBackUnderAnyPreset(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $this->em()->getConnection()->executeStatement('UPDATE company SET fiscal_preset = :preset WHERE id = :id', ['preset' => 'FR', 'id' => $this->company->getId()->toRfc4122()]);
+        $wrong = $this->vendor->getId()->toRfc4122();
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company');
+        $other = Vendor::create($company, 'FRN-0777', new VendorProfile('Somatug'), self::heldNow());
+        $this->em()->persist($other);
+        $this->em()->flush();
+        $right = $other->getId()->toRfc4122();
+        $this->postJson($this->path(), $this->expense(['categoryId' => $this->category('Achats')]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($id).'/record', null);
+        $this->postJson($this->path($id).'/vendor', ['vendorId' => $right]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['expense_not_paid_vendor', []], $this->refusedWholeAs());
+        $this->postJson($this->path($id).'/pay', ['paymentMethod' => 'cash', 'paidOn' => self::dayOf($this->company), 'withholdingRate' => '0']);
+        self::assertResponseIsSuccessful();
+        $gross = $this->json()['amountGross'];
+
+        foreach ([null, '01890000-0000-7000-8000-000000000000'] as $none) {
+            $this->postJson($this->path($id).'/vendor', ['vendorId' => $none]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame([['propertyPath' => 'vendorId', 'reason' => null === $none ? 'value_required' : 'unknown_choice', 'params' => []]], $this->refusals());
+        }
+        foreach (['put right' => [$right, 'Somatug', $wrong], 'taken back' => [$wrong, 'Sotumag', $right]] as $case => [$named, $name, $before]) {
+            $this->postJson($this->path($id).'/vendor', ['vendorId' => $named]);
+            self::assertResponseIsSuccessful($case);
+            self::assertSame([$named, $name, 'paid', $gross], [$this->json()['vendorId'] ?? null, $this->json()['vendorName'] ?? null, $this->json()['status'], $this->json()['amountGross']], $case);
+            foreach ([$named => 1, $before => 0] as $vendor => $count) {
+                $this->getJson($this->path().'?vendorId='.$vendor);
+                self::assertSame($count, $this->json()['totalItems'] ?? null, $case);
+            }
+        }
+        self::assertSame(['vendorId'], $this->fieldsOf('expense.vendor_corrected'), 'kept by the field alone');
+        $this->postJson($this->path($id).'/vendor', ['vendorId' => $wrong]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(2, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'expense.vendor_corrected'"), 'the same vendor again changes nothing');
+    }
+
     /** docs/research/tax-data-tunisia.md § 2.2: the TEJ operation a withholding is declared under, said by who pays. */
     public function testATejOperationIsSaidWhenPayingOrGivenAfterwardsAndTheOptionsOfferTheCodes(): void
     {
@@ -1202,6 +1280,19 @@ final class ExpensesTest extends ApiTestCase
         $today = self::dayAsDate($this->company);
         $this->postJson($this->path($id).'/pay', ['paymentMethod' => $method, 'paidOn' => $today->format('Y-m-d')] + (null === $rate ? [] : ['withholdingRate' => $rate]));
         self::assertResponseIsSuccessful();
+    }
+
+    /** @return list<string> the fields the last change of this kind is recorded with */
+    private function fieldsOf(string $action): array
+    {
+        $changes = $this->em()->getConnection()->fetchOne('SELECT changes::text FROM audit_log WHERE action = ? ORDER BY at DESC LIMIT 1', [$action]);
+        self::assertIsString($changes, $action);
+        $read = json_decode($changes, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($read);
+        /** @var list<string> $fields */
+        $fields = $read['fields'] ?? [];
+
+        return $fields;
     }
 
     private function category(string $name, ?string $parentId = null): string

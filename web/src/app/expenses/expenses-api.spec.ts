@@ -376,6 +376,28 @@ describe('ExpensesApi', () => {
     expect((await classified).withholdingOperationCode).toBe('RS1_000001');
   });
 
+  it('puts right the vendor a paid expense names, a refusal kept on its field', async () => {
+    const corrected = api.correctVendor('c1', 'e1', 'v2');
+    const correct = http.expectOne('/api/companies/c1/expenses/e1/vendor');
+    expect(correct.request.method).toBe('POST');
+    expect(correct.request.body).toEqual({ vendorId: 'v2' });
+    correct.flush({ id: 'e1', status: 'paid', vendorId: 'v2' });
+    expect((await corrected).vendorId).toBe('v2');
+
+    const refused = api.correctVendor('c1', 'e1', 'v3').catch((error: unknown) => error);
+    http.expectOne('/api/companies/c1/expenses/e1/vendor').flush(
+      {
+        violations: [
+          { propertyPath: 'vendorId', message: 'x', payload: { reason: 'unknown_choice' } },
+        ],
+      },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    expect(await refused).toMatchObject({
+      refusals: [{ field: 'vendorId', reason: 'unknown_choice', params: {} }],
+    });
+  });
+
   // The month's TEJ file (docs/SPEC.md § 7, 2026-09-26 00:22): the file as the API names it, or why it was refused.
   // Made by the import worker: asked for, waited on, then fetched from the address the ask named.
   const asked = (month: string): void => {

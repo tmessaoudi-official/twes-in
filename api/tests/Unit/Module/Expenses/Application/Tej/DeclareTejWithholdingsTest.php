@@ -233,13 +233,17 @@ final class DeclareTejWithholdingsTest extends TestCase
         }
     }
 
+    /** @param Vendor|bool $vendor false for none: a payment that withheld from nobody named, as earlier releases took it */
     private function paid(string $net, string $paidOn, string $rate, ?TejOperationCode $code = null, string $date = '2026-09-01', string $today = '2026-09-20', Vendor|bool $vendor = true): Expense
     {
-        $from = true === $vendor ? $this->sotumag : (false === $vendor ? null : $vendor);
+        $from = $vendor instanceof Vendor ? $vendor : $this->sotumag;
         $expense = Expense::create($this->acme, new ExpenseDetails(new \DateTimeImmutable($date), 'Achat '.$net, 'F-'.$net), ExpenseAmounts::one($net, 3, $this->vat19), $from, $this->purchases, 3, RoundingPoint::PerRateGroup, $this->now);
         $expense->record($this->now);
         $expense->pay(PaymentMethod::Transfer, new \DateTimeImmutable($paidOn), new \DateTimeImmutable($today), $this->now, $rate, 3, $code);
         self::assertSame(ExpenseStatus::Paid, $expense->getStatus());
+        if (false === $vendor) {
+            new \ReflectionProperty(Expense::class, 'vendor')->setValue($expense, null);
+        }
         $this->stored[] = $expense;
 
         return $expense;

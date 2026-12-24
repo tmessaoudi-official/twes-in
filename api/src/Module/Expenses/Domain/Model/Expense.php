@@ -238,11 +238,13 @@ class Expense implements CompanyOwned
      *                                               decimals; null or 0 for none
      * @param TejOperationCode|null $operationCode   what the payment is to the TEJ platform, kept whatever the rate:
      *                                               a supplier exempt from withholding is declared at 0 %
+     * @param Vendor|null           $vendor          whom it pays, where the expense names no vendor: it takes the place
+     *                                               of the words. A withholding names one, whom its certificate is for
      *
      * @throws ExpenseTransitionRefused
      * @throws InvalidExpense
      */
-    public function pay(PaymentMethod $method, \DateTimeImmutable $paidOn, \DateTimeImmutable $today, \DateTimeImmutable $now, ?string $withholdingRate = null, int $currencyScale = 3, ?TejOperationCode $operationCode = null): void
+    public function pay(PaymentMethod $method, \DateTimeImmutable $paidOn, \DateTimeImmutable $today, \DateTimeImmutable $now, ?string $withholdingRate = null, int $currencyScale = 3, ?TejOperationCode $operationCode = null, ?Vendor $vendor = null): void
     {
         if (ExpenseStatus::Recorded !== $this->status) {
             throw new ExpenseTransitionRefused(\sprintf('The expense is %s: only a recorded expense is paid.', $this->status->value), ExpenseStatus::Draft === $this->status ? 'expense_draft_not_paid' : 'expense_paid_already');
@@ -255,11 +257,20 @@ class Expense implements CompanyOwned
             throw new InvalidExpense('paidOn', 'A payment is recorded once it happened, today at the latest.', 'paid_after_today');
         }
         $this->assertDeclarableToTej($operationCode);
+        $named = null !== $vendor && $this->mayBeGiven($vendor);
         $rate = TypedText::trimmed($withholdingRate ?? '');
         if ('' !== $rate && (1 !== preg_match(self::WITHHOLDING_RATE, $rate) || Decimal::of($rate)->compare(100) > 0)) {
             throw new InvalidExpense('withholdingRate', 'A withholding is a percentage from 0 to 100 with at most three decimals.', 'invalid_withholding_rate');
         }
-        if ('' === $rate || 0 === Decimal::of($rate)->compare(0)) {
+        $withholds = '' !== $rate && 0 !== Decimal::of($rate)->compare(0);
+        if ($withholds && !$named && null === $this->vendor) {
+            throw new InvalidExpense('vendorId', 'A withholding names the vendor it is made from: choose one, or withhold nothing.', 'withholding_vendor_missing');
+        }
+        if ($named) {
+            $this->vendor = $vendor;
+            $this->payee = null;
+        }
+        if (!$withholds) {
             $this->withholdingRate = null;
             $this->withholdingAmount = null;
         } else {
@@ -315,19 +326,64 @@ class Expense implements CompanyOwned
         if (ExpenseStatus::Paid !== $this->status) {
             throw new ExpenseTransitionRefused(\sprintf('The expense is %s: only a paid expense has a withholding to classify.', $this->status->value), 'expense_not_paid_classified');
         }
+        if (null === $this->vendor && TejOperationCode::PRESET !== $this->company->getFiscalPreset()) {
+            throw new InvalidExpense('vendorId', 'A paid expense is given its vendor for the TEJ declaration, under the Tunisian preset only.', 'tej_outside_tunisia');
+        }
+        if (!$this->mayBeGiven($vendor)) {
+            return false;
+        }
+        $this->vendor = $vendor;
+        $this->payee = null;
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
+    /**
+     * Puts right the vendor a payment already made names, under every preset: the expense names the one that was paid,
+     * and no amount moves. Whether that vendor is still active says nothing of a payment already made.
+     *
+     * @return bool whether anything changed
+     *
+     * @throws ExpenseTransitionRefused when the expense is not paid, or names no vendor to put right
+     * @throws InvalidExpense           when the vendor is another company's
+     */
+    public function correctVendor(Vendor $vendor, \DateTimeImmutable $now): bool
+    {
+        if (ExpenseStatus::Paid !== $this->status) {
+            throw new ExpenseTransitionRefused(\sprintf('The expense is %s: the vendor of a paid expense is put right.', $this->status->value), 'expense_not_paid_vendor');
+        }
+        if (null === $this->vendor) {
+            throw new ExpenseTransitionRefused('The expense names no vendor to put right.', 'expense_names_no_vendor');
+        }
+        if (!$vendor->getCompany()->getId()->equals($this->company->getId())) {
+            throw new InvalidExpense('vendorId', 'An expense names a vendor of its company.', 'unknown_choice');
+        }
+        if ($this->vendor->getId()->equals($vendor->getId())) {
+            return false;
+        }
+        $this->vendor = $vendor;
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
+    /**
+     * Whether the expense, out of its draft, is to take this vendor: it names none yet. The one it names, said again,
+     * changes nothing.
+     *
+     * @throws ExpenseTransitionRefused when it names another vendor
+     * @throws InvalidExpense           when it may not name this one
+     */
+    private function mayBeGiven(Vendor $vendor): bool
+    {
         if (null !== $this->vendor) {
             if ($this->vendor->getId()->equals($vendor->getId())) {
                 return false;
             }
-            throw new ExpenseTransitionRefused('A paid expense keeps the vendor it names.', 'expense_not_draft_changed');
-        }
-        if (TejOperationCode::PRESET !== $this->company->getFiscalPreset()) {
-            throw new InvalidExpense('vendorId', 'A paid expense is given its vendor for the TEJ declaration, under the Tunisian preset only.', 'tej_outside_tunisia');
+            throw new ExpenseTransitionRefused('An expense entered in the books keeps the vendor it names.', 'expense_not_draft_changed');
         }
         $this->assertMayName($vendor);
-        $this->vendor = $vendor;
-        $this->payee = null;
-        $this->updatedAt = $now;
 
         return true;
     }

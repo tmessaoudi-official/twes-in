@@ -148,6 +148,7 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/quotes/{quoteId}/receiver' => self::SETS,
         '/companies/{companyId}/purchase-orders/{purchaseOrderId}/receipts/{receiptId}/receiver' => self::SETS,
         '/companies/{companyId}/expenses/{expenseId}/attachments/{attachmentId}/restore' => self::SETS,
+        '/companies/{companyId}/expenses/{expenseId}/vendor' => self::SETS,
         '/companies/{companyId}/expenses/{expenseId}/withholding-operation' => self::SETS,
         '/companies/{companyId}/logo' => self::SETS,
         '/companies/{companyId}/logo/{attachmentId}/restore' => self::SETS,

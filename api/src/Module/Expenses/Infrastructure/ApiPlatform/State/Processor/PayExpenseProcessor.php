@@ -24,6 +24,7 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Uid\Uuid;
 
 /** @implements ProcessorInterface<ExpenseResource, ExpenseResource> */
 final readonly class PayExpenseProcessor implements ProcessorInterface
@@ -45,6 +46,7 @@ final readonly class PayExpenseProcessor implements ProcessorInterface
                 $this->guard->account()->getId(),
                 $data->withholdingRate,
                 null === $data->withholdingOperationCode ? null : TejOperationCode::from($data->withholdingOperationCode),
+                null === $data->vendorId ? null : Uuid::fromString($data->vendorId),
             );
         } catch (ExpenseNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);

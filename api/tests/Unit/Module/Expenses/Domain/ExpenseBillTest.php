@@ -21,6 +21,8 @@ use App\Module\Expenses\Domain\ValueObject\ExpenseAmountLine;
 use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Expenses\Domain\ValueObject\WithholdingOperation;
+use App\Module\Vendors\Domain\Model\Vendor;
+use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Tenancy\Domain\Model\Company;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -93,7 +95,7 @@ final class ExpenseBillTest extends TestCase
             new WithholdingOperation('7.000', '500.000', '35.000', '535.000'),
         ], $expense->getWithholdingOperations(), 'one operation a VAT rate, FODEC inside its amount excluding VAT');
 
-        $expense->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-12'), new \DateTimeImmutable('2026-09-15'), $this->now, '1', 3);
+        $expense->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-12'), new \DateTimeImmutable('2026-09-15'), $this->now, '1', 3, vendor: Vendor::create($this->acme, 'FRN-0001', new VendorProfile('Sotumag'), $this->now));
 
         self::assertSame(['1.000', '17.369', '1720.531'], [$expense->getWithholdingRate(), $expense->getWithholdingAmount(), $expense->getAmountPaid()], '12.019 on 1201.900 and 5.350 on 535.000; the stamp is handed over whole');
         self::assertSame(['12.019', '5.350'], array_map(static fn (WithholdingOperation $operation): string => $operation->withheld('1.000', 3), $expense->getWithholdingOperations()));

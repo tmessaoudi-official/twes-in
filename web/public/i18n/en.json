@@ -2419,7 +2419,7 @@
     },
     "fixed_notes": {
       "recorded": "This expense is recorded in the books: it can be paid, and a late receipt can still be attached, but it no longer changes.",
-      "paid": "This expense is paid and no longer changes; a late receipt can still be attached."
+      "paid": "This expense is paid: its amounts no longer change. A vendor chosen by mistake can still be corrected, and a late receipt attached."
     },
     "sections": {
       "expense": "Expense",

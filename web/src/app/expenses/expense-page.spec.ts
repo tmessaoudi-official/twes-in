@@ -42,7 +42,13 @@ import type { PickAsked } from '../shared/form/pick-api';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { Feedback } from '../shared/feedback/feedback';
-import { provideQuietFeedback, RecordedFeedback, successToasts } from '../shared/testing/feedback';
+import {
+  effectToasts,
+  offeredNext,
+  provideQuietFeedback,
+  RecordedFeedback,
+  successToasts,
+} from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { TextsApi } from '../shared/i18n/texts-api';
@@ -72,6 +78,7 @@ class StaticLoader implements TranslateLoader {
           invalid_withholding_rate:
             'Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.',
           expense_paid_already: 'Cette dépense est déjà payée.',
+          withholding_vendor_missing: 'Une retenue nomme son fournisseur.',
           expense_not_draft_changed:
             'Cette dépense est comptabilisée : seul un brouillon se modifie.',
         },
@@ -188,6 +195,7 @@ describe('ExpensePage', () => {
     clearError: vi.fn(),
     payExpense: vi.fn(),
     classifyWithholding: vi.fn(),
+    correctVendor: vi.fn(),
     attach: vi.fn(),
     detach: vi.fn(),
     restoreAttachment: vi.fn(),
@@ -291,6 +299,7 @@ describe('ExpensePage', () => {
     facade.recordExpense.mockReset().mockResolvedValue({ ...draft, status: 'recorded' });
     facade.payExpense.mockReset().mockResolvedValue({ ...draft, status: 'paid' });
     facade.classifyWithholding.mockReset().mockResolvedValue({ ...draft, status: 'paid' });
+    facade.correctVendor.mockReset();
     deletes.remove.mockReset().mockResolvedValue(true);
     facade.attach.mockReset().mockResolvedValue(true);
     fileRefusal.set(null);
@@ -753,6 +762,164 @@ describe('ExpensePage', () => {
     auth.hasModule.mockImplementation((module: string) => module !== 'vendors');
     await open('e1');
     expect(classification()!.get('vendorId')).toBeNull();
+  });
+
+  // The certificate of a withholding names whom it was withheld from: said before the send, in the API's own words.
+  it('asks an unnamed vendor before a payment that withholds is sent, and sends the one chosen', async () => {
+    expense.set({
+      ...draft,
+      status: 'recorded',
+      vendorId: null,
+      vendorName: null,
+      payee: 'Maître X',
+      suggestedWithholdingRate: '1.000',
+    });
+    await open('e1');
+    const form = q('expense-payment-form')!;
+    expect(form.textContent).toContain('expenses.form.withholding_vendor_hint');
+
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).not.toHaveBeenCalled();
+    expect(form.querySelector('[data-testid="field-error-vendorId"]')?.textContent).toContain(
+      'Une retenue nomme son fournisseur.',
+    );
+
+    const box = form.querySelector<HTMLInputElement>('[data-testid="field-vendorId"]')!;
+    box.dispatchEvent(new Event('focusin'));
+    await settle();
+    Array.from(document.body.querySelectorAll<HTMLElement>('mat-option'))
+      .find((each) => each.textContent?.includes('Sotumag'))!
+      .click();
+    await settle();
+    expect(box.value).toContain('Sotumag');
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).toHaveBeenCalledWith(
+      'c1',
+      'e1',
+      expect.objectContaining({ withholdingRate: '1', vendorId: 'v1' }),
+    );
+  });
+
+  it('pays an expense naming no vendor when nothing is withheld, and asks none of one that names its own', async () => {
+    expense.set({ ...draft, status: 'recorded', vendorId: null, vendorName: null });
+    await open('e1');
+    payment().get('withholdingRate')!.setValue('0,000');
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).toHaveBeenCalledTimes(1);
+    expect(facade.payExpense.mock.calls[0]?.[2]).not.toHaveProperty('vendorId');
+    // Not a rate at all: the API's to refuse, on the rate.
+    payment().get('withholdingRate')!.setValue('150');
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).toHaveBeenCalledTimes(2);
+
+    expense.set({ ...draft, status: 'recorded' });
+    await settle();
+    expect(payment().get('vendorId')).toBeNull();
+    payment().get('withholdingRate')!.setValue('1,5');
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).toHaveBeenCalledTimes(3);
+  });
+
+  it('says it on the rate where the company keeps no vendor book', async () => {
+    expense.set({ ...draft, status: 'recorded', vendorId: null, vendorName: null });
+    auth.hasModule.mockImplementation((module: string) => module !== 'vendors');
+    await open('e1');
+    payment().get('withholdingRate')!.setValue('1');
+    q('expense-pay')!.click();
+    await settle();
+    expect(facade.payExpense).not.toHaveBeenCalled();
+    expect(
+      q('expense-payment-form')!.querySelector('[data-testid="field-error-withholdingRate"]')
+        ?.textContent,
+    ).toContain('Une retenue nomme son fournisseur.');
+  });
+
+  describe('the vendor of a paid expense', () => {
+    const paid: ExpenseRow = {
+      ...draft,
+      status: 'paid',
+      paidOn: '2026-09-12',
+      vendorId: 'v0',
+      vendorName: 'Somatug',
+    };
+
+    async function openCorrection(row: ExpenseRow): Promise<HTMLElement> {
+      expense.set(row);
+      await open('e1');
+      (q('record-correct-vendor') ?? (await menuEntry('correct-vendor')))!.click();
+      await settle();
+      return document.body.querySelector<HTMLElement>('app-expense-vendor-dialog')!;
+    }
+
+    async function choose(dialog: HTMLElement): Promise<void> {
+      const box = dialog.querySelector<HTMLInputElement>('[data-testid="field-vendorId"]')!;
+      expect(box.value).toContain('Somatug');
+      box.dispatchEvent(new Event('focusin'));
+      await settle();
+      Array.from(document.body.querySelectorAll<HTMLElement>('mat-option'))
+        .find((each) => each.textContent?.includes('Sotumag'))!
+        .click();
+      await settle();
+      dialog.querySelector<HTMLElement>('[data-testid="expense-vendor-dialog-save"]')!.click();
+      await settle();
+    }
+
+    it('is put right in a dialog, said with « Annuler », which names the one before', async () => {
+      facade.correctVendor.mockImplementation(async (_company, _id, vendorId) => ({
+        kept: { ...paid, vendorId, vendorName: vendorId === 'v1' ? 'Sotumag' : 'Somatug' },
+      }));
+      const dialog = await openCorrection({ ...paid, withholdingAmount: '11.900' });
+      expect(dialog.querySelector('[data-testid="expense-vendor-declared"]')).not.toBeNull();
+      await choose(dialog);
+
+      expect(facade.correctVendor.mock.calls).toEqual([['c1', 'e1', 'v1']]);
+      await vi.waitFor(() =>
+        expect(effectToasts()).toEqual(['expenses.vendor_correction.corrected:corrigeable']),
+      );
+      offeredNext()!.run();
+      await vi.waitFor(() => expect(effectToasts()).toHaveLength(2));
+      expect(facade.correctVendor.mock.calls[1]).toEqual(['c1', 'e1', 'v0']);
+    });
+
+    it('stays open on a refusal, said on the dialog, and says nothing of a declaration where none was withheld', async () => {
+      facade.correctVendor.mockResolvedValue({
+        refused: [{ field: 'vendorId', reason: 'unknown_choice', params: {} }],
+      });
+      const dialog = await openCorrection(paid);
+      expect(dialog.querySelector('[data-testid="expense-vendor-declared"]')).toBeNull();
+      await choose(dialog);
+      expect(dialog.querySelector('[data-testid="field-error-vendorId"]')).not.toBeNull();
+      expect(effectToasts()).toEqual([]);
+    });
+
+    const offered = (): boolean =>
+      TestBed.inject(ScreenActions)
+        .actions()
+        .some((action) => action.id === 'correct-vendor');
+
+    it('is offered on a paid expense naming one, to whoever may pay it', async () => {
+      expense.set(paid);
+      await open('e1');
+      expect(offered()).toBe(true);
+      expense.set({ ...paid, vendorId: null, vendorName: null });
+      await settle();
+      expect(offered()).toBe(false);
+      expense.set({ ...paid, status: 'recorded' });
+      await settle();
+      expect(offered()).toBe(false);
+    });
+
+    it('is not offered to a reader', async () => {
+      auth.hasPermission.mockImplementation((permission: string) => permission !== 'expense.write');
+      expense.set(paid);
+      await open('e1');
+      expect(offered()).toBe(false);
+    });
   });
 
   it('keeps the TEJ operation being chosen when the options are read again unchanged', async () => {

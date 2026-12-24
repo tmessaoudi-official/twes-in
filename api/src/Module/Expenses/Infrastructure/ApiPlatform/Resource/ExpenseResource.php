@@ -29,6 +29,7 @@ use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Expenses\Domain\ValueObject\ExpenseStatus;
 use App\Module\Expenses\Domain\ValueObject\TejOperationCode;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\ClassifyExpenseWithholdingProcessor;
+use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\CorrectExpenseVendorProcessor;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\CreateExpenseProcessor;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\DuplicateExpenseProcessor;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\PayExpenseProcessor;
@@ -131,6 +132,18 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::PAY]],
             validationContext: ['groups' => [self::PAY]],
+            description: 'Marks a recorded expense paid. A withholding names the vendor it is made from: refused on `vendorId` (withholding_vendor_missing) where the expense names none and none is sent. A vendorId sent names whom it pays where the expense names no vendor, taking the place of the payee written in words; 409 where it names another.',
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/expenses/{expenseId}/vendor',
+            status: 200,
+            processor: CorrectExpenseVendorProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            normalizationContext: ['groups' => [self::READ]],
+            denormalizationContext: ['groups' => [self::CORRECT_VENDOR]],
+            validationContext: ['groups' => [self::CORRECT_VENDOR]],
+            description: 'Puts right the vendor a paid expense names, with expense.write, active or not; no amount moves. Refused once the books are closed on the expense\'s day or its payment\'s (422), and for an expense not paid or naming no vendor (409).',
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/expenses/{expenseId}/withholding-operation',
@@ -151,6 +164,7 @@ final class ExpenseResource
     public const string WRITE = 'expense:write';
     public const string PAY = 'expense:pay';
     public const string CLASSIFY = 'expense:classify';
+    public const string CORRECT_VENDOR = 'expense:correct-vendor';
 
     /** Which way one of the list's sorts reads. */
     private const array DIRECTION = ['type' => 'string', 'enum' => ['asc', 'desc']];
@@ -192,8 +206,9 @@ final class ExpenseResource
     #[Groups([self::READ, self::WRITE])]
     public string $description = '';
 
-    #[Identifier(groups: [self::WRITE, self::CLASSIFY], payload: ['reason' => 'invalid_value'])]
-    #[Groups([self::READ, self::WRITE, self::CLASSIFY])]
+    #[Assert\NotBlank(groups: [self::CORRECT_VENDOR], payload: ['reason' => 'value_required'])]
+    #[Identifier(groups: [self::WRITE, self::PAY, self::CLASSIFY, self::CORRECT_VENDOR], payload: ['reason' => 'invalid_value'])]
+    #[Groups([self::READ, self::WRITE, self::PAY, self::CLASSIFY, self::CORRECT_VENDOR])]
     public ?string $vendorId = null;
 
     #[ApiProperty(writable: false)]

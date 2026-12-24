@@ -270,6 +270,19 @@ export class ExpensesApi {
     );
   }
 
+  /** The vendor a paid expense names, put right; 409 unless paid, 422 on `vendorId` or once the period is closed. */
+  async correctVendor(companyId: string, id: string, vendorId: string): Promise<ExpenseRow> {
+    return this.saving(async () =>
+      toExpense(
+        await firstValueFrom(
+          this.http.post<ExpenseExpenseRead>(`${path(companyId, 'expenses', id)}/vendor`, {
+            vendorId,
+          }),
+        ),
+      ),
+    );
+  }
+
   /**
    * A month's TEJ file, `YYYY-MM`, made by the import worker: asked for, waited on as any job, then fetched, so a 422
    * can say in the page which payments hold the month back, when asked and again when fetched if a payment changed

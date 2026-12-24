@@ -135,6 +135,7 @@
         "attachment_added": "أرفق ملفًا بالمصروف",
         "attachment_removed": "أزال ملفًا من المصروف",
         "attachment_restored": "أعاد ملفًا إلى المصروف",
+        "vendor_corrected": "صحّح مزوّد المصروف المدفوع",
         "withholding_classified": "صنّف الخصم من المورد للمصروف"
       },
       "expense_category": {

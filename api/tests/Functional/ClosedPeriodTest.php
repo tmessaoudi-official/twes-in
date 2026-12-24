@@ -26,7 +26,8 @@ use Symfony\Component\HttpFoundation\Response;
  *   - every numbered document, through the one place that numbers them and gives them their day (invoices, credit
  *     notes, delivery notes and the rest);
  *   - a payment on an invoice recorded, or deleted, on a closed day; money received beyond what was due, on a closed day;
- *   - an expense entered in the books, or paid, on a closed day.
+ *   - an expense entered in the books, or paid, on a closed day, and the vendor of a paid one put right once its day or
+ *     its payment's is closed.
  * A draft is not in the books and stays free; stock, a supply day and an instrument held are not entries either.
  * The day moves forward only, and never reaches today: the day still being worked is never closed.
  */
@@ -155,6 +156,37 @@ final class ClosedPeriodTest extends ApiTestCase
         self::assertStringStartsWith('closedPeriod:', $this->detail());
         $this->postJson($this->expensePath($current).'/pay', ['paymentMethod' => 'cash', 'paidOn' => $this->day(0)]);
         self::assertResponseIsSuccessful();
+    }
+
+    /** The bill and its payment are both read under the vendor: either one closed keeps the vendor they were closed with. */
+    public function testThePaidVendorIsPutRightUntilTheExpensesDayOrItsPaymentsIsClosed(): void
+    {
+        $other = Vendor::create($this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company'), 'FRN-0002', new VendorProfile('Somatug'), self::heldNow());
+        $this->em()->persist($other);
+        $this->em()->flush();
+        $paid = function (int $dated, int $paidOn): string {
+            $id = $this->expense($this->day($dated));
+            $this->postJson($this->expensePath($id).'/record', null);
+            $this->postJson($this->expensePath($id).'/pay', ['paymentMethod' => 'cash', 'paidOn' => $this->day($paidOn)]);
+            self::assertResponseIsSuccessful();
+
+            return $id;
+        };
+        $closed = $paid(-9, -8);
+        $datedBefore = $paid(-7, -2);
+        $open = $paid(-4, -2);
+        $this->close(-5);
+
+        foreach ([$closed, $datedBefore] as $id) {
+            $this->postJson($this->expensePath($id).'/vendor', ['vendorId' => $other->getId()->toRfc4122()]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertStringStartsWith('closedPeriod:', $this->detail());
+            $this->getJson($this->expensePath($id));
+            self::assertSame('Sotumag', $this->json()['vendorName'] ?? null);
+        }
+        $this->postJson($this->expensePath($open).'/vendor', ['vendorId' => $other->getId()->toRfc4122()]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('Somatug', $this->json()['vendorName'] ?? null);
     }
 
     public function testANumberedDocumentIsNeverDatedInAClosedPeriod(): void

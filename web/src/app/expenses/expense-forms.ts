@@ -705,13 +705,17 @@ export function billChargeOptions(
   return [...offered, ...kept];
 }
 
-/** How and when a recorded expense was paid; `say` writes the hint's figures in the screen's formats. */
+/**
+ * How and when a recorded expense was paid; `say` writes the hint's figures in the screen's formats. A withholding names
+ * the vendor it is made from, so an expense naming none asks for it where one may be withheld (`asksVendor`).
+ */
 export function paymentForm(
   options: ExpenseOptions,
   say: {
     amount(value: string, scale: number | null): string;
     quantity(value: string): string;
   },
+  asksVendor = false,
 ): FormDescriptor {
   return {
     id: 'expense-payment',
@@ -732,6 +736,9 @@ export function paymentForm(
           },
           { id: 'paidOn', label: `${FIELDS}.paidOn`, kind: 'date', required: true },
           ...withholdingField(options, say),
+          ...(asksVendor && options.withholdings.length > 0
+            ? [{ ...vendorField('expenses.form.withholding_vendor_hint'), span: 2 as const }]
+            : []),
           ...(options.withholdingOperationCodes.length === 0
             ? []
             : [{ ...operationField(options), hint: 'expenses.form.tej_hint' }]),
@@ -792,21 +799,42 @@ export function classifyForm(options: ExpenseOptions, namesVendor = false): Form
         fields: [
           { ...operationField(options), required: true, span: 2 },
           ...(namesVendor
-            ? [
-                {
-                  id: 'vendorId',
-                  label: `${FIELDS}.vendorId`,
-                  kind: 'pick' as const,
-                  span: 2 as const,
-                  noneLabel: 'expenses.form.no_vendor',
-                  noneFoundLabel: 'expenses.form.no_vendor_found',
-                  hint: 'expenses.form.tej_vendor_hint',
-                },
-              ]
+            ? [{ ...vendorField('expenses.form.tej_vendor_hint'), span: 2 as const }]
             : []),
         ],
       },
     ],
+  };
+}
+
+/** The vendor a paid expense names, put right: always one, since the payment was made to someone. */
+export function paidVendorForm(): FormDescriptor {
+  return {
+    id: 'expense-vendor',
+    sections: [
+      {
+        id: 'vendor',
+        title: 'expenses.fields.vendorId',
+        fields: [
+          {
+            ...vendorField('expenses.vendor_correction.vendor_hint'),
+            required: true,
+            span: 2,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function vendorField(hint: string): FormField {
+  return {
+    id: 'vendorId',
+    label: `${FIELDS}.vendorId`,
+    kind: 'pick',
+    noneLabel: 'expenses.form.no_vendor',
+    noneFoundLabel: 'expenses.form.no_vendor_found',
+    hint,
   };
 }
 
@@ -830,21 +858,25 @@ function operationField(options: ExpenseOptions): FormField {
 export function paymentValues(
   today: string,
   suggestedWithholdingRate: string | null = null,
+  asksVendor = false,
 ): FormValues {
   return {
     paymentMethod: 'transfer',
     paidOn: today,
     withholdingRate: plainDecimal(suggestedWithholdingRate ?? ''),
+    ...(asksVendor ? { vendorId: '' } : {}),
   };
 }
 
 export function paymentInput(values: FormValues): ExpensePayment {
+  const vendorId = text(values['vendorId']);
   return {
     paymentMethod: String(values['paymentMethod'] ?? 'transfer') as PaymentMethod,
     paidOn: typedText(String(values['paidOn'] ?? '')),
     // Always said: an empty field withholds nothing, rather than letting the API apply its default.
     withholdingRate: text(values['withholdingRate'])?.replace(',', '.') ?? '0',
     ...operation(values),
+    ...(vendorId === null ? {} : { vendorId }),
   };
 }
 

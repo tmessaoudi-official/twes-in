@@ -116,6 +116,7 @@ final class WritePermissionSweepTest extends ApiTestCase
             'POST /expenses/{expenseId}/duplicate',
             'POST /expenses/{expenseId}/pay',
             'POST /expenses/{expenseId}/record',
+            'POST /expenses/{expenseId}/vendor',
             'POST /expenses/{expenseId}/withholding-operation',
             'POST /recurring-expenses',
             'PUT /recurring-expenses/{recurringExpenseId}',

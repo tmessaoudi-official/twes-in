@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
 import { OpenSubject } from '../shared/feedback/open-subject';
 import { inject, Injectable } from '@angular/core';
 import { ExpensesApi, ExpensesRefused } from './expenses-api';
@@ -201,6 +201,21 @@ export class ExpensesFacade {
   }
 
   /**
+   * The vendor a paid expense names, put right; asked in a dialog, which says a refusal under its field, and answered as
+   * the expense on screen while it is still the one open.
+   */
+  async correctVendor(
+    companyId: string,
+    id: string,
+    vendorId: string,
+  ): Promise<FormAnswer<ExpenseRow>> {
+    return this.state.writeOrRefuse(
+      () => this.shown(id, () => this.api.correctVendor(companyId, id, vendorId)),
+      (error) => (error instanceof ExpensesRefused ? error.refusals : []),
+    );
+  }
+
+  /**
    * Attaches a file, then reads the expense's files and count again; what the API refused of the file is kept in
    * `fileRefusal` for the zone that took it to say, and nothing is said around it.
    */
@@ -319,13 +334,15 @@ export class ExpensesFacade {
     id: string | null,
     call: () => Promise<ExpenseRow>,
   ): Promise<ExpenseRow | null> {
-    return this.state.writeAnswer(() =>
-      this.record.act(
-        id,
-        call,
-        (expense) => this.expenseSignal.set(expense),
-        (expense) => expense.id,
-      ),
+    return this.state.writeAnswer(() => this.shown(id, call));
+  }
+
+  private shown(id: string | null, call: () => Promise<ExpenseRow>): Promise<ExpenseRow> {
+    return this.record.act(
+      id,
+      call,
+      (expense) => this.expenseSignal.set(expense),
+      (expense) => expense.id,
     );
   }
 

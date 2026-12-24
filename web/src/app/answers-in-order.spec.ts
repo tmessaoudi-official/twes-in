@@ -386,6 +386,7 @@ const expensePage = {
     attachments: several,
     attach: () => undefined,
     reviseExpense: record,
+    correctVendor: record,
   },
   ask: (facade: ExpensesFacade, id: string) => facade.loadExpense('c1', id),
 };
@@ -418,6 +419,12 @@ const RECORDS: readonly Written<Says>[] = [
     name: 'an expense',
     shown: (facade) => facade.expense()?.id,
     write: (facade, id) => facade.reviseExpense('c1', id, {} as never, 1),
+  }),
+  written({
+    ...expensePage,
+    name: 'a paid expense’s vendor',
+    shown: (facade) => facade.expense()?.id,
+    write: (facade, id) => facade.correctVendor('c1', id, 'v2'),
   }),
   written({
     ...expensePage,

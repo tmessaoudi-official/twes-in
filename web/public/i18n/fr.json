@@ -2419,7 +2419,7 @@
     },
     "fixed_notes": {
       "recorded": "Cette dépense est comptabilisée : elle peut être payée, et un justificatif tardif peut encore être joint, mais elle ne change plus.",
-      "paid": "Cette dépense est payée et ne change plus ; un justificatif tardif peut encore être joint."
+      "paid": "Cette dépense est payée : ses montants ne changent plus. Un fournisseur mal choisi peut encore être corrigé, et un justificatif tardif joint."
     },
     "sections": {
       "expense": "Dépense",

@@ -135,6 +135,7 @@
         "attachment_added": "a joint un fichier à la dépense",
         "attachment_removed": "a retiré un fichier de la dépense",
         "attachment_restored": "a remis un fichier à la dépense",
+        "vendor_corrected": "a corrigé le fournisseur de la dépense payée",
         "withholding_classified": "a classé la retenue à la source de la dépense"
       },
       "expense_category": {

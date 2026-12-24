@@ -150,7 +150,7 @@ final class ExpenseTest extends TestCase
     {
         // docs/SPEC.md § 7, 2026-09-24 11:40 (RPT-09): the withholding on a supplier is recorded on the expense's payment.
         $today = new \DateTimeImmutable('2026-09-15');
-        $expense = $this->create($this->acme, '1037.451', null, $this->fuel, $this->vat19, 3);
+        $expense = $this->create($this->acme, '1037.451', $this->supplier(), $this->fuel, $this->vat19, 3);
         $expense->record($this->now);
         self::assertSame(['1234.567', null, null, '1234.567'], [$expense->getAmountGross(), $expense->getWithholdingRate(), $expense->getWithholdingAmount(), $expense->getAmountPaid()], 'nothing is withheld before the payment');
 
@@ -177,12 +177,12 @@ final class ExpenseTest extends TestCase
     public function testAPaymentRecordsTheTejOperationItWasSaidToBeAndNeverGuessesOne(): void
     {
         $today = new \DateTimeImmutable('2026-09-15');
-        $said = $this->create($this->acme, '1000', null, $this->fuel, $this->vat19, 3);
+        $said = $this->create($this->acme, '1000', $this->supplier(), $this->fuel, $this->vat19, 3);
         $said->record($this->now);
         $said->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-12'), $today, $this->now, '1.5', 3, TejOperationCode::Rs7_000001);
         self::assertSame(TejOperationCode::Rs7_000001, $said->getWithholdingOperationCode());
 
-        $unsaid = $this->create($this->acme, '1000', null, $this->fuel, $this->vat19, 3);
+        $unsaid = $this->create($this->acme, '1000', $this->supplier(), $this->fuel, $this->vat19, 3);
         $unsaid->record($this->now);
         $unsaid->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-12'), $today, $this->now, '1.5', 3);
         self::assertNull($unsaid->getWithholdingOperationCode(), 'a rate of 1.5 is RS7_000001 on its face, and still not assumed');
@@ -201,7 +201,7 @@ final class ExpenseTest extends TestCase
 
     public function testAPaidExpenseIsGivenItsTejOperationAfterwardsAndNothingElseIs(): void
     {
-        $expense = $this->create($this->acme, '1000', null, $this->fuel, null, 3);
+        $expense = $this->create($this->acme, '1000', $this->supplier(), $this->fuel, null, 3);
         foreach (['draft' => null, 'recorded' => 'record'] as $state => $step) {
             if (null !== $step) {
                 $expense->record($this->now);
@@ -219,6 +219,67 @@ final class ExpenseTest extends TestCase
         self::assertFalse($expense->classifyWithholding(TejOperationCode::Rs7_000002, $this->now), 'the same code again changes nothing');
         self::assertTrue($expense->classifyWithholding(null, $this->now));
         self::assertNull($expense->getWithholdingOperationCode());
+    }
+
+    /** The certificate of a withholding names whom it was withheld from: a payment withholds from a vendor's record alone. */
+    public function testAPaymentThatWithholdsNamesAVendorOrIsRefused(): void
+    {
+        $day = new \DateTimeImmutable('2026-09-12');
+        $pay = fn (Expense $expense, ?string $rate, ?Vendor $vendor = null) => $expense->pay(PaymentMethod::Transfer, $day, $day, $this->now, $rate, 3, null, $vendor);
+        $inWords = $this->create($this->acme, '1000', null, $this->fuel, $this->vat19, 3, new ExpenseDetails(new \DateTimeImmutable('2026-09-10'), 'Acte', payee: 'Maître X'));
+        $inWords->record($this->now);
+
+        try {
+            $pay($inWords, '1');
+            self::fail('a payment withheld from nobody');
+        } catch (InvalidExpense $refused) {
+            self::assertSame(['vendorId', 'withholding_vendor_missing', []], [$refused->field, $refused->reason, $refused->params]);
+        }
+        self::assertSame([ExpenseStatus::Recorded, null, 'Maître X'], [$inWords->getStatus(), $inWords->getWithholdingRate(), $inWords->getPayee()], 'a refusal pays nothing');
+
+        $supplier = $this->supplier();
+        $pay($inWords, '1', $supplier);
+        self::assertSame([ExpenseStatus::Paid, $supplier, null, '11.900'], [$inWords->getStatus(), $inWords->getVendor(), $inWords->getPayee(), $inWords->getWithholdingAmount()], 'the vendor chosen as it is paid takes the place of the words');
+
+        $exempt = $this->create($this->acme, '1000', null, $this->fuel, $this->vat19, 3);
+        $exempt->record($this->now);
+        $pay($exempt, '0');
+        self::assertSame(ExpenseStatus::Paid, $exempt->getStatus(), 'nothing withheld names nobody');
+
+        $named = $this->create($this->acme, '1000', $supplier, $this->fuel, $this->vat19, 3);
+        $named->record($this->now);
+        self::assertSame('expense_not_draft_changed', $this->reasonOf(fn () => $pay($named, '1', Vendor::create($this->acme, 'FRN-0002', new VendorProfile('Autre'), $this->now))), 'a payment is no way to change the vendor named');
+        $pay($named, '1', $supplier);
+        self::assertSame(ExpenseStatus::Paid, $named->getStatus(), 'the vendor it names, said again');
+    }
+
+    public function testAPaidExpensesWrongVendorIsPutRightUnderEveryPresetAndNoAmountMoves(): void
+    {
+        $day = new \DateTimeImmutable('2026-09-12');
+        $french = new Company('Durand', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable());
+        foreach (['TN' => $this->acme, 'FR' => $french] as $preset => $company) {
+            $wrong = Vendor::create($company, 'FRN-0001', new VendorProfile('Sotumag'), $this->now);
+            // Switched off since: whom a past payment paid does not depend on it.
+            $right = Vendor::create($company, 'FRN-0002', new VendorProfile('Somatug'), $this->now);
+            $right->revise('FRN-0002', new VendorProfile('Somatug'), false, $this->now);
+            $expense = $this->create($company, '1000', $wrong, ExpenseCategory::create($company, 'Achats', null, $this->now), null, 3);
+
+            self::assertSame('expense_not_paid_vendor', $this->reasonOf(fn () => $expense->correctVendor($right, $this->now)), "$preset: a draft is revised");
+            $expense->record($this->now);
+            self::assertSame('expense_not_paid_vendor', $this->reasonOf(fn () => $expense->correctVendor($right, $this->now)), "$preset: a recorded one is not paid yet");
+            $expense->pay(PaymentMethod::Transfer, $day, $day, $this->now, '1', 3);
+
+            self::assertFalse($expense->correctVendor($wrong, $this->now), "$preset: the same vendor changes nothing");
+            self::assertTrue($expense->correctVendor($right, $this->now), $preset);
+            self::assertSame([$right, '1000.000', '10.000', '990.000'], [$expense->getVendor(), $expense->getAmountGross(), $expense->getWithholdingAmount(), $expense->getAmountPaid()], $preset);
+        }
+
+        $stranger = $this->supplier();
+        $this->assertRefused('vendorId', fn () => $expense->correctVendor($stranger, $this->now), 'another company\'s vendor');
+        $unnamed = $this->create($this->acme, '10', null, $this->fuel, null, 3);
+        $unnamed->record($this->now);
+        $unnamed->pay(PaymentMethod::Cash, $day, $day, $this->now);
+        self::assertSame('expense_names_no_vendor', $this->reasonOf(fn () => $unnamed->correctVendor($stranger, $this->now)), 'there is no vendor to put right');
     }
 
     public function testTheOperationCodesAreTheAdministrationsFortySevenWithTheirPublishedLabels(): void
@@ -287,6 +348,11 @@ final class ExpenseTest extends TestCase
             return $refused->reason;
         }
         self::fail('the move was not refused');
+    }
+
+    private function supplier(): Vendor
+    {
+        return Vendor::create($this->acme, 'FRN-0001', new VendorProfile('Sotumag'), $this->now);
     }
 
     private function details(): ExpenseDetails

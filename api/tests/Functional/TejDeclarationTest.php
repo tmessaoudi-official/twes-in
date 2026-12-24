@@ -267,7 +267,10 @@ final class TejDeclarationTest extends ApiTestCase
         return $rows;
     }
 
-    /** A recorded expense of today, paid today at 1.5 % under the code given; its id. */
+    /**
+     * A recorded expense of today, paid today at 1.5 % under the code given; its id. One naming its payee in words is
+     * left as an earlier release paid it, which withheld from nobody's record.
+     */
     private function paidExpense(string $net, ?string $code, ?string $payee = null): string
     {
         $this->postJson($this->companyPath().'/expense-categories', ['name' => 'Achats '.$net, 'parentId' => null, 'isActive' => true]);
@@ -275,13 +278,16 @@ final class TejDeclarationTest extends ApiTestCase
         $category = $this->stringAt($this->json(), 'id');
         $tax = $this->em()->getConnection()->fetchOne('SELECT id FROM tax_component WHERE company_id = ? AND code = ?', [$this->company->getId()->toRfc4122(), 'TVA19']);
         self::assertIsString($tax);
-        $this->postJson($this->expensePath(), ['date' => $this->today->format('Y-m-d'), 'reference' => 'F-'.$net, 'description' => 'Achat '.$net, 'vendorId' => null === $payee ? $this->vendor->getId()->toRfc4122() : null, 'payee' => $payee, 'categoryId' => $category, 'lines' => [['amountNet' => $net, 'taxComponentIds' => [$tax]]], 'notes' => null]);
+        $this->postJson($this->expensePath(), ['date' => $this->today->format('Y-m-d'), 'reference' => 'F-'.$net, 'description' => 'Achat '.$net, 'vendorId' => $this->vendor->getId()->toRfc4122(), 'payee' => null, 'categoryId' => $category, 'lines' => [['amountNet' => $net, 'taxComponentIds' => [$tax]]], 'notes' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $id = $this->stringAt($this->json(), 'id');
         $this->postJson($this->expensePath($id).'/record', null);
         self::assertResponseIsSuccessful();
         $this->postJson($this->expensePath($id).'/pay', ['paymentMethod' => 'transfer', 'paidOn' => $this->today->format('Y-m-d'), 'withholdingRate' => '1.5'] + (null === $code ? [] : ['withholdingOperationCode' => $code]));
         self::assertResponseIsSuccessful();
+        if (null !== $payee) {
+            $this->em()->getConnection()->executeStatement('UPDATE expense SET vendor_id = NULL, payee = ? WHERE id = ?', [$payee, $id]);
+        }
 
         return $id;
     }

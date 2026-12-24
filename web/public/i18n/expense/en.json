@@ -98,7 +98,19 @@
     "form": {
       "withholding_hint_from": "Proposed at {{rate}}% from {{threshold}} including taxes, without fixed amounts such as the stamp; enter 0 for an excluded purchase or an exempt vendor, or the rate that applies to the vendor.",
       "withholding_hint_always": "Proposed at {{rate}}%; enter 0 for an excluded purchase or an exempt vendor, or the rate that applies to the vendor.",
-      "withholding_hint_several": "Enter the rate that applies to the vendor, or 0 for an excluded purchase or an exempt vendor."
+      "withholding_hint_several": "Enter the rate that applies to the vendor, or 0 for an excluded purchase or an exempt vendor.",
+      "withholding_vendor_hint": "Choose one to withhold tax: the withholding names the vendor, who takes the place of “Paid to”. Leave it empty when nothing is withheld."
+    },
+    "vendor_correction": {
+      "action": "Correct the vendor",
+      "title": "Correct the vendor paid",
+      "intro": "Only the vendor changes: the payment’s date and amounts stay. It can be corrected until the period is closed.",
+      "declared": "This payment withheld tax at the source. If it is already declared, correct the declaration with the tax office too: nothing is sent to it from here.",
+      "vendor_hint": "Type the number or the name; only active vendors are offered.",
+      "save": "Save",
+      "keep": "Change nothing",
+      "corrected": "The expense’s vendor was corrected.",
+      "undo_refused": "{{why}} The vendor was not put back as before."
     }
   }
 }

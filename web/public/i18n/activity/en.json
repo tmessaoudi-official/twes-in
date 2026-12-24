@@ -135,6 +135,7 @@
         "attachment_added": "attached a file to the expense",
         "attachment_removed": "removed a file from the expense",
         "attachment_restored": "put a file back on the expense",
+        "vendor_corrected": "corrected the vendor of the paid expense",
         "withholding_classified": "classified the expense’s withholding tax"
       },
       "expense_category": {

@@ -245,6 +245,7 @@
               [form]="paymentGroup"
               testId="expense-payment-form"
               #paymentForm
+              [pickers]="{ vendorId: { search: searchVendors, value: paymentVendor() } }"
               (submitted)="pay($event)"
             >
               <div class="flex flex-wrap justify-end gap-2">

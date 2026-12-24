@@ -68,6 +68,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public const string RECORDED = 'expense.recorded';
     public const string PAID = 'expense.paid';
     public const string WITHHOLDING_CLASSIFIED = 'expense.withholding_classified';
+    public const string VENDOR_CORRECTED = 'expense.vendor_corrected';
     public const string ATTACHMENT_ADDED = 'expense.attachment_added';
     public const string ATTACHMENT_REMOVED = 'expense.attachment_removed';
     public const string ATTACHMENT_RESTORED = 'expense.attachment_restored';
@@ -266,22 +267,27 @@ final readonly class ManageExpenses implements DeclaresAuditActions
 
     /**
      * Pays a recorded expense. What is withheld from the supplier is the rate said, "0" for none, or — no rate said —
-     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, RPT-09).
+     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, RPT-09). A withholding names the
+     * vendor it is made from: where the expense names none, `$vendorId` says it, in place of the payee in words.
      *
      * @throws ExpenseNotFound
      * @throws ExpenseTransitionRefused
      * @throws InvalidExpense
      */
-    public function pay(Company $company, Uuid $id, PaymentMethod $method, \DateTimeImmutable $paidOn, ?Uuid $actorUserId, ?string $withholdingRate = null, ?TejOperationCode $operationCode = null): Expense
+    public function pay(Company $company, Uuid $id, PaymentMethod $method, \DateTimeImmutable $paidOn, ?Uuid $actorUserId, ?string $withholdingRate = null, ?TejOperationCode $operationCode = null, ?Uuid $vendorId = null): Expense
     {
-        return $this->transactions->run(function () use ($company, $id, $method, $paidOn, $actorUserId, $withholdingRate, $operationCode): Expense {
+        return $this->transactions->run(function () use ($company, $id, $method, $paidOn, $actorUserId, $withholdingRate, $operationCode, $vendorId): Expense {
             $expense = $this->held($company, $id);
             $this->books->admit($company, $paidOn);
             $now = $this->clock->now();
             $rate = $withholdingRate ?? $this->suggestedWithholdingRate($company, $expense);
-            $expense->pay($method, $paidOn, $now->setTimezone(new \DateTimeZone($company->getTimezone())), $now, $rate, $this->scales->of($company->getCurrency()), $operationCode);
+            [$before, $payee] = [$expense->getVendor(), $expense->getPayee()];
+            $expense->pay($method, $paidOn, $now->setTimezone(new \DateTimeZone($company->getTimezone())), $now, $rate, $this->scales->of($company->getCurrency()), $operationCode, $this->vendor($company, $vendorId, $before));
             $this->expenses->save($expense);
             $fields = ['paymentMethod', 'paidOn'];
+            if ($before !== $expense->getVendor()) {
+                $fields = [...$fields, ...self::vendorFields($payee)];
+            }
             if (null !== $expense->getWithholdingRate()) {
                 $fields[] = 'withholdingRate';
             }
@@ -311,7 +317,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
             $vendor = $this->vendor($company, $vendorId, $expense->getVendor());
             $payee = $expense->getPayee();
             if (null !== $vendor && $expense->nameVendorPaid($vendor, $now)) {
-                $fields = null === $payee ? ['vendorId'] : ['vendorId', 'payee'];
+                $fields = self::vendorFields($payee);
             }
             if ($expense->classifyWithholding($operationCode, $now)) {
                 $fields[] = 'withholdingOperationCode';
@@ -323,6 +329,37 @@ final readonly class ManageExpenses implements DeclaresAuditActions
 
             return $expense;
         });
+    }
+
+    /**
+     * Puts right the vendor a paid expense names, until the books are closed on the expense's own day or on its
+     * payment's: both the bill and the payment are read there under that vendor. Audited by the field's name; its
+     * withholding, if it was already declared, is put right with the tax office, which nothing here knows of.
+     *
+     * @throws ExpenseNotFound
+     * @throws ExpenseTransitionRefused
+     * @throws InvalidExpense
+     */
+    public function correctVendor(Company $company, Uuid $id, Uuid $vendorId, ?Uuid $actorUserId): Expense
+    {
+        return $this->transactions->run(function () use ($company, $id, $vendorId, $actorUserId): Expense {
+            $expense = $this->held($company, $id);
+            $vendor = $this->vendor($company, $vendorId, $expense->getVendor()) ?? throw new \LogicException('A vendor asked for by its id is found or refused.');
+            if ($expense->correctVendor($vendor, $this->clock->now())) {
+                $this->books->admit($company, $expense->getDate());
+                $this->books->admit($company, $expense->getPaidOn() ?? throw new \LogicException('A paid expense has its payment\'s day.'));
+                $this->expenses->save($expense);
+                $this->record($company, $expense->getId(), self::VENDOR_CORRECTED, ['fields' => ['vendorId']], $actorUserId);
+            }
+
+            return $expense;
+        });
+    }
+
+    /** @return list<string> what a vendor named in place of no one, or of a payee in words, changes */
+    private static function vendorFields(?string $payee): array
+    {
+        return null === $payee ? ['vendorId'] : ['vendorId', 'payee'];
     }
 
     /**
@@ -529,6 +566,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
             self::PAID => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::RECORDED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REVISED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
+            self::VENDOR_CORRECTED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::WITHHOLDING_CLASSIFIED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
     }
