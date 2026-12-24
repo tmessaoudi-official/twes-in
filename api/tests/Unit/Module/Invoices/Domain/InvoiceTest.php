@@ -375,7 +375,7 @@ final class InvoiceTest extends TestCase
         self::assertNotNull($header->purchaseAttestation);
         self::assertEquals(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation), $credit->getHeader());
         // Each line as its invoice's, naming the invoice line it gives back.
-        self::assertSame(array_map(static fn ($line): array => [...\array_slice($line->values(), 0, -1), $line->getId()->toRfc4122()], $invoice->getLines()), array_map(static fn ($line): array => $line->values(), $credit->getLines()));
+        self::assertSame(array_map(static fn ($line): array => array_replace($line->values(), [13 => $line->getId()->toRfc4122()]), $invoice->getLines()), array_map(static fn ($line): array => $line->values(), $credit->getLines()));
         self::assertSame([['FODEC', '1.000'], ['TVA19', '19.000']], $this->rates($credit)[0], 'the VAT its invoice charged, not the rate changed since');
         self::assertSame(['TIMBRE', 'RS1'], array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), $credit->getDocumentTaxes()));
         self::assertNull($credit->getIssuedFigures());

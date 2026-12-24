@@ -28,6 +28,8 @@ final readonly class InvoiceLineInput
      * @param string|null     $discountAmount           the line's whole discount as an amount, in place of a rate
      * @param string|null     $section                  the title of the section the line opens; null for none
      * @param Uuid|null       $creditedLineId           on a credit note, the line of its invoice it gives back
+     * @param Uuid|null       $leftWithLineId           the line of an earlier invoice its goods left with, only one its draft already names
+     * @param bool            $alreadyOut               its goods are still out since that line
      */
     public function __construct(
         public ?Uuid $productId,
@@ -44,6 +46,8 @@ final readonly class InvoiceLineInput
         public ?string $discountAmount = null,
         public ?string $section = null,
         public ?Uuid $creditedLineId = null,
+        public ?Uuid $leftWithLineId = null,
+        public bool $alreadyOut = false,
     ) {
     }
 }

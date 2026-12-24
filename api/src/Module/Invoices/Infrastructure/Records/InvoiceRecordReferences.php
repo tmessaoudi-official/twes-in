@@ -44,6 +44,8 @@ final readonly class InvoiceRecordReferences implements DeclaresRecordReferences
             RecordReference::uses('invoice_line', 'deducts_invoice_id', 'invoice', RecordMerge::Ignored, 'A line deducting a deposit names the deposit invoice, an issued one; one naming a draft keeps it.'),
             RecordReference::uses('invoice_line', 'credited_line_id', 'invoice', RecordMerge::Ignored, 'A credit note line names the line it credits, an issued invoice\'s; one naming a draft\'s keeps it.')
                 ->below('invoice_line', 'invoice_id'),
+            RecordReference::uses('invoice_line', 'left_with_line_id', 'invoice', RecordMerge::Ignored, 'A line names the line of the earlier invoice its goods left with, an issued one\'s; one naming a draft\'s keeps it.')
+                ->below('invoice_line', 'invoice_id'),
             RecordReference::uses('invoice_line', 'source_delivery_note_line_id', 'delivery_note', RecordMerge::Ignored, 'An invoice line names the delivery note line it invoices; a draft note so invoiced is kept.')
                 ->below('delivery_note_line', 'delivery_note_id'),
             RecordReference::uses('customer_credit_entry', 'invoice_id', 'invoice', RecordMerge::Ignored, 'A credit entry names the invoice it was spent on or came from; a draft so named is kept.'),

@@ -22,7 +22,7 @@ interface IssuedInvoices
     public function issued(Uuid $companyId, Uuid $invoiceId): ?InvoiceIssued;
 
     /**
-     * What each issued credit note correcting this invoice said when it was issued, so a sale moved after them can bring
+     * What each issued credit note correcting this invoice, or another of the same goods, said when it was issued, so a sale moved after them can bring
      * back what their returns found no sale for. Empty for an invoice of another company.
      *
      * @return list<InvoiceIssued>
@@ -30,8 +30,16 @@ interface IssuedInvoices
     public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array;
 
     /**
-     * What each issued credit note correcting an invoice built from these delivery note lines said when it was issued,
-     * so a note's move made after them can bring back what their returns found no sale for.
+     * What each other issued invoice of the same goods said when it was issued: one that found them out already since
+     * this one was credited, or that had taken them out before it. Goods a credit note returns may have left with any.
+     *
+     * @return list<InvoiceIssued>
+     */
+    public function sharingGoods(Uuid $companyId, Uuid $invoiceId): array;
+
+    /**
+     * What each issued credit note correcting an invoice built from these delivery note lines, or another of the same
+     * goods, said when it was issued, so a note's move made after them can bring back what their returns found no sale for.
      *
      * @param list<Uuid> $deliveryNoteLineIds
      *

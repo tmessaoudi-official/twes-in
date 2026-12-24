@@ -192,6 +192,26 @@
               >
             }
 
+            @if (leftBefore(line)) {
+              <div class="flex min-w-0 flex-col sm:col-span-3">
+                <mat-checkbox
+                  [checked]="line.controls.alreadyOut.value"
+                  (change)="toggleAlreadyOut(line, $event.checked)"
+                  [aria-describedby]="alreadyOutOf(line) ? 'line-' + i + '-already-out-hint' : ''"
+                  [attr.data-testid]="'line-' + i + '-already-out'"
+                  >{{ 'invoices.lines.already_out' | translate }}</mat-checkbox
+                >
+                @if (alreadyOutOf(line); as out) {
+                  <span
+                    class="px-4 pb-2 text-xs text-on-surface-variant"
+                    [id]="'line-' + i + '-already-out-hint'"
+                    [attr.data-testid]="'line-' + i + '-already-out-hint'"
+                    >{{ out.key | translate: out.params }}</span
+                  >
+                }
+              </div>
+            }
+
             <div class="flex min-w-0 flex-col">
               <app-select
                 formControlName="unitId"

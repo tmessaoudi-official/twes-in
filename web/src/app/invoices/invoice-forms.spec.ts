@@ -24,12 +24,22 @@ import {
   figuresReady,
   lineStock,
   handsGoods,
+  goodsLeft,
+  leftBefore,
+  namesALot,
+  quantityLeaving,
 } from './invoice-forms';
 import { overpaymentForm } from './payments/overpayment-form';
 import { FormArray } from '@angular/forms';
 import { dirtyCount } from '../shared/form/dirty-count';
 import type { LineGroup } from './invoice-forms';
-import type { CustomerOption, InvoiceOptions, InvoiceRow, ProductOption } from './invoices-types';
+import type {
+  CustomerOption,
+  InvoiceLine,
+  InvoiceOptions,
+  InvoiceRow,
+  ProductOption,
+} from './invoices-types';
 
 const options: InvoiceOptions = {
   currency: 'TND',
@@ -650,6 +660,10 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            leftWithLineId: null,
+            alreadyOut: false,
+            alreadyOutQuantity: null,
+            leftWithInvoice: null,
             net: '62.500',
           },
         ],
@@ -686,6 +700,10 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: null,
         creditedLineId,
+        leftWithLineId: null,
+        alreadyOut: false,
+        alreadyOutQuantity: null,
+        leftWithInvoice: null,
         net: '0.000',
       });
       const sent = (lines: ReturnType<typeof linesArray>) =>
@@ -827,6 +845,10 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: 'Démontage',
         creditedLineId: null,
+        leftWithLineId: null,
+        alreadyOut: false,
+        alreadyOutQuantity: null,
+        leftWithInvoice: null,
         net: '10.500',
       };
       const lines = linesArray([read, { ...read, section: null }], options, null);
@@ -859,6 +881,10 @@ describe('invoice forms', () => {
         deductsInvoiceId: null,
         section: null,
         creditedLineId: 'l1',
+        leftWithLineId: null,
+        alreadyOut: false,
+        alreadyOutQuantity: null,
+        leftWithInvoice: null,
         net: '285.000',
       };
       const lines = linesArray([read, { ...read, creditedLineId: null }], options, null);
@@ -869,6 +895,82 @@ describe('invoice forms', () => {
           (line) => line.creditedLineId,
         ),
       ).toEqual(['l1', null, null]);
+    });
+
+    describe('a line whose goods left with an invoice credited since', () => {
+      const read: InvoiceLine = {
+        productId: 'p1',
+        description: 'Vis',
+        quantity: '3.000',
+        unitId: 'u1',
+        unitPriceNet: '100.0000',
+        discountRate: null,
+        discountAmount: null,
+        taxComponentIds: [],
+        sourceDeliveryNoteLineId: null,
+        sourceLeft: null,
+        productReference: 'V-1',
+        productName: 'Vis',
+        productTracking: 'serial',
+        lotCode: 'SN-1',
+        returned: false,
+        deductsInvoiceId: null,
+        section: null,
+        creditedLineId: null,
+        leftWithLineId: 'l1',
+        alreadyOut: true,
+        alreadyOutQuantity: '3.000',
+        leftWithInvoice: { invoiceId: 'i0', number: 'F-1' },
+        net: '300.000',
+      };
+      const sent = (line: LineGroup) =>
+        invoiceInput(invoiceValues(null, options), new FormArray([line]), [], 'k1').lines[0];
+
+      it('takes none of them out of stock again, asks no lot, and says so to the API', () => {
+        const line = lineGroup(read, options, null);
+        expect(leftBefore(line)).toMatchObject({ stillOut: '3', invoice: 'F-1' });
+        expect(quantityLeaving(line)).toBe('0');
+        expect(namesALot(line)).toBe(false);
+        expect(sent(line)).toMatchObject({
+          leftWithLineId: 'l1',
+          alreadyOut: true,
+          lotCode: null,
+        });
+        expect(sent(line)).not.toHaveProperty('alreadyOutQuantity');
+        expect(sent(line)).not.toHaveProperty('leftWithInvoice');
+        const onHand = new Map([['p1', { unitId: 'u1', onHand: '2.000' }]]);
+        expect(lineStock(new FormArray([line]), onHand)).toEqual([
+          { onHand: '2.000', left: null, unitId: 'u1' },
+        ]);
+      });
+
+      it('takes out what it bills beyond them, and the whole line once the box is off', () => {
+        const line = lineGroup(read, options, null);
+        const onHand = new Map([['p1', { unitId: 'u1', onHand: '10.000' }]]);
+        line.controls.quantity.setValue('5.5');
+        expect(quantityLeaving(line)).toBe('2.5');
+        expect(lineStock(new FormArray([line]), onHand)[0]?.left).toBe('7.500');
+        line.controls.alreadyOut.setValue(false);
+        expect(quantityLeaving(line)).toBe('5.5');
+        expect(lineStock(new FormArray([line]), onHand)[0]?.left).toBe('4.500');
+        expect(namesALot(line)).toBe(true);
+        expect(sent(line)).toMatchObject({ leftWithLineId: 'l1', alreadyOut: false });
+      });
+
+      it('sells other goods once it names another product or another unit', () => {
+        for (const other of [{ productId: 'p2' }, { productId: '' }, { unitId: 'u2' }]) {
+          const line = lineGroup(read, options, null);
+          line.patchValue(other);
+          expect(leftBefore(line)).toBeNull();
+          expect(sent(line)).toMatchObject({ leftWithLineId: null, alreadyOut: false });
+        }
+      });
+
+      it('asks who received only where some goods left with the invoice itself', () => {
+        expect(goodsLeft([read])).toBe(false);
+        expect(goodsLeft([{ ...read, quantity: '4.000' }])).toBe(true);
+        expect(goodsLeft([{ ...read, alreadyOut: false, alreadyOutQuantity: null }])).toBe(true);
+      });
     });
 
     it('says what is on hand of a line’s product and what the document leaves of it, in exact decimals', () => {
@@ -974,6 +1076,10 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            leftWithLineId: null,
+            alreadyOut: false,
+            alreadyOutQuantity: null,
+            leftWithInvoice: null,
             net: '70.000',
           },
         ],
@@ -1012,6 +1118,10 @@ describe('invoice forms', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            leftWithLineId: null,
+            alreadyOut: false,
+            alreadyOutQuantity: null,
+            leftWithInvoice: null,
             net: '210.000',
           },
         ],

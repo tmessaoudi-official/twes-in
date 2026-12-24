@@ -21,6 +21,7 @@ use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
 use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
+use App\Module\Invoices\Domain\Service\GoodsStillOut;
 use App\Module\Invoices\Domain\Service\InvoiceChain;
 use App\Module\Invoices\Domain\ValueObject\CreditNoteCost;
 use App\Module\Invoices\Domain\ValueObject\InvoicedQuantity;
@@ -373,10 +374,13 @@ class Invoice implements CompanyOwned
      * copy made weeks later. A credit note refuses: it belongs to the invoice it corrects, and a copy of it would
      * correct that invoice a second time.
      *
+     * @param GoodsStillOut|null $out what of the original's goods is still out, billed by nobody: the lines of the copy
+     *                                billing them again say so; null for a copy that is a sale of its own
+     *
      * @throws InvoiceTransitionRefused
      * @throws InvalidInvoice
      */
-    public static function duplicateOf(self $invoice, \DateTimeImmutable $now): self
+    public static function duplicateOf(self $invoice, \DateTimeImmutable $now, ?GoodsStillOut $out = null): self
     {
         if (InvoiceType::Invoice !== $invoice->documentType) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s corrects another document: it is not duplicated.', $invoice->documentType->value, $invoice->reference()), 'credit_note_not_duplicated');
@@ -406,6 +410,7 @@ class Invoice implements CompanyOwned
 
                 continue;
             }
+            $leftWith = $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity());
             $lines[] = new InvoiceLineDetails(
                 // A new sale names the product the original's stands for now, should it have been merged away since.
                 $line->getProduct()?->standingFor(),
@@ -417,6 +422,8 @@ class Invoice implements CompanyOwned
                 array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                 discountAmount: $line->getDiscountAmount(),
                 section: $line->getSection() ?? $carried,
+                leftWithLineId: $leftWith,
+                alreadyOut: null !== $leftWith,
             );
             $carried = null;
         }
@@ -741,6 +748,8 @@ class Invoice implements CompanyOwned
             $discountAmount ?? $line->getDiscountAmount(),
             $line->getSection(),
             $line->getCreditedLineId(),
+            $line->getLeftWithLineId(),
+            $line->isAlreadyOut(),
         );
     }
 
@@ -843,8 +852,8 @@ class Invoice implements CompanyOwned
         }
         $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->getLines())));
         $direct = array_values(array_filter(array_map(
-            static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
-            $this->goodsOfItsOwn(),
+            static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantityLeaving(), $line->getUnit()->getId(), $line->getLotCode()),
+            $this->goodsLeavingWithIt(),
         )));
         $returned = InvoiceType::CreditNote !== $this->documentType ? [] : array_values(array_filter(array_map(
             static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() || !$line->isReturned() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
@@ -1100,6 +1109,16 @@ class Invoice implements CompanyOwned
     }
 
     /**
+     * Its lines of goods that leave with it: those it hands over itself, but the ones issuing it found out already.
+     *
+     * @return list<InvoiceLine>
+     */
+    public function goodsLeavingWithIt(): array
+    {
+        return array_values(array_filter($this->goodsOfItsOwn(), static fn (InvoiceLine $line): bool => Decimal::of($line->getQuantityLeaving())->compare(0) > 0));
+    }
+
+    /**
      * Whether who received its goods is as its customer's documents ask: anyone refused where they name nobody, and
      * nobody refused where they must name someone and it hands goods over itself. A document handing no goods over
      * names nobody, whatever the rule.
@@ -1109,7 +1128,7 @@ class Invoice implements CompanyOwned
     public function assertReceiverRule(ReceiverRule $rule): void
     {
         $this->assertReceiverHandsGoods();
-        if ([] === $this->goodsOfItsOwn()) {
+        if ([] === $this->goodsLeavingWithIt()) {
             return;
         }
         $refused = $rule->refusal($this->receiver());
@@ -1709,6 +1728,9 @@ class Invoice implements CompanyOwned
             if ($line->returned && InvoiceType::CreditNote !== $this->documentType) {
                 throw new InvalidInvoice("lines[$index].returned", 'Only a credit note returns goods to stock.', 'returned_credit_note_only');
             }
+            if (null !== $line->leftWithLineId && InvoiceType::Invoice !== $this->documentType) {
+                throw new InvalidInvoice("lines[$index].leftWithLineId", 'Only an invoice bills goods that left before it.', 'left_with_not_drafted');
+            }
             if (null !== $line->creditedLineId && !\in_array($line->creditedLineId->toRfc4122(), array_map(static fn (InvoiceLine $credited): string => $credited->getId()->toRfc4122(), $this->correctsInvoice?->getLines() ?? []), true)) {
                 throw new InvalidInvoice("lines[$index].creditedLineId", 'A credit note\'s line gives back a line of the invoice it corrects.', 'credited_line_of_invoice');
             }
@@ -1988,40 +2010,70 @@ class Invoice implements CompanyOwned
 
             return $taken;
         }
-        // What came back of each of its lines, those naming one first: what names none shares what they left of the others.
-        $cameBack = $namingNone = [];
+        foreach ($this->cameBack() as [$line, $quantity, $discount]) {
+            $take($line, $quantity, $discount);
+        }
+
+        return $taken;
+    }
+
+    /**
+     * What its issued credit notes brought back into stock of each of its lines.
+     *
+     * @return array<string, string> decimal quantities by line id; a line nothing came back from is absent
+     */
+    public function quantitiesCameBack(): array
+    {
+        $back = [];
+        foreach ($this->cameBack() as [$line, $quantity]) {
+            $id = $line->getId()->toRfc4122();
+            $back[$id] = Decimal::format(Decimal::of($back[$id] ?? '0')->add(Decimal::of($quantity)), self::STORED_SCALE);
+        }
+
+        return $back;
+    }
+
+    /**
+     * What its issued credit notes brought back, line by line of theirs: which of its lines, how much, and the discount
+     * amount given back with it. Those naming a line first: what names none shares what they left of the others.
+     *
+     * @return list<array{InvoiceLine, string, string|null}>
+     */
+    private function cameBack(): array
+    {
+        $back = $counted = $namingNone = [];
         foreach ($this->issuedCorrections() as $credit) {
-            foreach ($credit->getLines() as $back) {
-                $credited = $back->isReturned() ? $credit->creditedLine($back) : null;
+            foreach ($credit->getLines() as $line) {
+                $credited = $line->isReturned() ? $credit->creditedLine($line) : null;
                 if (null !== $credited) {
-                    $take($credited, $back->getQuantity(), $back->getDiscountAmount());
+                    $back[] = [$credited, $line->getQuantity(), $line->getDiscountAmount()];
                     $id = $credited->getId()->toRfc4122();
-                    $cameBack[$id] = ($cameBack[$id] ?? Decimal::of('0'))->add(Decimal::of($back->getQuantity()));
-                } elseif ($back->isReturned()) {
-                    $namingNone[] = $back;
+                    $counted[$id] = ($counted[$id] ?? Decimal::of('0'))->add(Decimal::of($line->getQuantity()));
+                } elseif ($line->isReturned()) {
+                    $namingNone[] = $line;
                 }
             }
         }
         // A returned line naming none came back from the lines of its product and unit, each up to what it sold.
-        foreach ($namingNone as $back) {
-            $left = Decimal::of($back->getQuantity());
+        foreach ($namingNone as $line) {
+            $left = Decimal::of($line->getQuantity());
             foreach ($this->getLines() as $sold) {
-                if (null === $back->getProduct() || true !== $sold->getProduct()?->getId()->equals($back->getProduct()->getId()) || !$sold->getUnit()->getId()->equals($back->getUnit()->getId())) {
+                if (null === $line->getProduct() || true !== $sold->getProduct()?->getId()->equals($line->getProduct()->getId()) || !$sold->getUnit()->getId()->equals($line->getUnit()->getId())) {
                     continue;
                 }
                 $id = $sold->getId()->toRfc4122();
-                $before = $cameBack[$id] ?? Decimal::of('0');
+                $before = $counted[$id] ?? Decimal::of('0');
                 $with = Decimal::of($sold->getQuantity())->sub($before);
                 $of = $left->compare($with) < 0 ? $left : $with;
                 if ($of->compare(0) > 0) {
-                    $take($sold, Decimal::format($of, self::STORED_SCALE), null);
-                    $cameBack[$id] = $before->add($of);
+                    $back[] = [$sold, Decimal::format($of, self::STORED_SCALE), null];
+                    $counted[$id] = $before->add($of);
                     $left = $left->sub($of);
                 }
             }
         }
 
-        return $taken;
+        return $back;
     }
 
     /** Whether it still takes this deposit off what it charges: it has a line for it, and stands. */

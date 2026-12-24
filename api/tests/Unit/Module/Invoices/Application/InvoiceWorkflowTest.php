@@ -28,6 +28,7 @@ use App\Module\Invoices\Application\Credit\CreditAlerts;
 use App\Module\Invoices\Application\Credit\TellCreditWatchers;
 use App\Module\Invoices\Application\CreditNoteSettings;
 use App\Module\Invoices\Application\DeliveryNoteRoom;
+use App\Module\Invoices\Application\GoodsAlreadyOut;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Application\InvoiceWorkflow;
@@ -201,6 +202,7 @@ final class InvoiceWorkflowTest extends TestCase
             ),
             InMemoryCompanyLogos::make(),
             new InMemoryPrintedWordings(),
+            new GoodsAlreadyOut($this->invoices, new InMemorySourceDeliveryNoteLines()),
         );
         foreach ([$this->company, $this->globex] as $company) {
             $company->reviseProfile(new CompanyProfile(legalName: $company->getName().' SARL', identifiers: self::MATRICULE, addressLine1: 'Rue de Marseille', city: 'Tunis'), new \DateTimeImmutable());

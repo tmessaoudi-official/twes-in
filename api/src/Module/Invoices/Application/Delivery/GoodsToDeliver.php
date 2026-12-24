@@ -17,7 +17,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 /**
  * Which goods of an invoice are delivered through notes after it is issued, said once for the notes and for the
  * invoice's own page: the lines of a product it billed itself, which left stock with it, never those a delivery note
- * handed over before (they are invoiced from that note) nor the deductions of a deposit; and what of each its issued
+ * handed over before (they are invoiced from that note), what an invoice before it had already handed over, nor the deductions of a deposit; and what of each its issued
  * credit notes took back into stock, which is no longer owed.
  */
 final class GoodsToDeliver
@@ -28,10 +28,10 @@ final class GoodsToDeliver
         return InvoiceType::Invoice === $invoice->getType() && !$invoice->isDeposit() && self::issued($invoice);
     }
 
-    /** @return list<InvoiceLine> its lines of goods it billed itself, in order; none for a credit note or a deposit */
+    /** @return list<InvoiceLine> its lines of goods that left with it, in order, each for what of it did; none for a credit note or a deposit */
     public static function lines(Invoice $invoice): array
     {
-        return $invoice->goodsOfItsOwn();
+        return $invoice->goodsLeavingWithIt();
     }
 
     /**
@@ -59,6 +59,13 @@ final class GoodsToDeliver
                     continue;
                 }
                 $returned[$from] = Decimal::format(Decimal::of($returned[$from] ?? '0')->add(Decimal::of($line->getQuantity())), 3);
+            }
+        }
+        // What was out before the invoice was the customer's to bring back first: only the rest is no longer owed.
+        foreach ($goods as $line) {
+            $id = $line->getId()->toRfc4122();
+            if (isset($returned[$id]) && null !== $line->getAlreadyOutQuantity()) {
+                $returned[$id] = Decimal::format(Decimal::atLeastZero(Decimal::of($returned[$id])->sub(Decimal::of($line->getAlreadyOutQuantity()))), 3);
             }
         }
 

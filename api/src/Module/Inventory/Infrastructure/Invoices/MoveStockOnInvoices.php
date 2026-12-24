@@ -110,7 +110,10 @@ final readonly class MoveStockOnInvoices
         }
         $lines = self::linesBack($event);
         try {
-            $back = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($event->correctedSourceLineIds, $event->companyId));
+            // Goods the corrected invoice found out already left with an earlier one: they come back against that sale.
+            $others = $this->invoices->sharingGoods($event->companyId, $event->correctsInvoiceId);
+            $delivered = array_merge($event->correctedSourceLineIds, ...array_map(static fn (InvoiceIssued $other): array => $other->sourceDeliveryNoteLineIds, $others));
+            $back = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($delivered, $event->companyId), array_map(static fn (InvoiceIssued $other): Uuid => $other->invoiceId, $others));
         } catch (\Throwable $failure) {
             $this->logger->error('Credit note {number} was issued, but its goods could not be returned to stock: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
             $this->failures->record($event->companyId, FailedMove::CreditNote, $event->invoiceId, $event->number);

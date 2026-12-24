@@ -7,6 +7,12 @@ import { typedText } from '../form/typed-text';
 import { AmountPipe, QuantityPipe, RatePipe } from '../i18n/format-pipes';
 import { WINDOW_CLASS } from './window-class';
 
+/** A word said of a line beside what it sells: its text, and what the text interpolates. */
+export interface LineNote {
+  readonly key: string;
+  readonly params?: Record<string, string>;
+}
+
 /** One line of an issued document, as it is read: plain values, the words already chosen. */
 export interface IssuedLine {
   readonly description: string;
@@ -15,7 +21,7 @@ export interface IssuedLine {
   /** The lot or serial the line sold or handed over. */
   readonly lot: string | null;
   /** Translation keys of what else is said about the line (taken from a delivery note, back in stock). */
-  readonly notes: readonly string[];
+  readonly notes: readonly LineNote[];
   /** A decimal string. */
   readonly quantity: string;
   /** The decimals the line's unit counts, or `null` to show the quantity as it came. */

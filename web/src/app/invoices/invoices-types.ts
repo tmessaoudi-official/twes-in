@@ -162,13 +162,33 @@ export interface InvoiceLine {
    * back in shares by quantity, worked out by the API whatever is sent. Null on any other line.
    */
   creditedLineId: string | null;
+  /**
+   * The line of an earlier invoice, credited without its goods coming back, that this one bills again; null for any
+   * other line. A revision may keep or drop it, never add it, nor keep it for another product or unit.
+   */
+  leftWithLineId: string | null;
+  /** Whether those goods are taken as already out: issuing the invoice then takes none of them out of stock again. */
+  alreadyOut: boolean;
+  /**
+   * How much of them the line may count as out while the invoice is a draft, and how much of the line was out once it is
+   * issued; null for any other line, and in a list. Read only.
+   */
+  alreadyOutQuantity: string | null;
+  /** The invoice they left with; null for any other line, and in a list. Read only. */
+  leftWithInvoice: { invoiceId: string; number: string | null } | null;
   /** The line after its own discount, at the currency's scale, worked out by the API. */
   net: string;
 }
 
 export type InvoiceLineInput = Omit<
   InvoiceLine,
-  'net' | 'productReference' | 'productName' | 'productTracking' | 'sourceLeft'
+  | 'net'
+  | 'productReference'
+  | 'productName'
+  | 'productTracking'
+  | 'sourceLeft'
+  | 'alreadyOutQuantity'
+  | 'leftWithInvoice'
 >;
 
 export interface TaxTotal {

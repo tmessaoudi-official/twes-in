@@ -27,7 +27,8 @@ use Symfony\Component\Uid\Uuid;
  * note, a line with a product may say its goods came back to stock. A line giving a deposit invoice back names no
  * product, counts one, takes no discount and states what the deposit charged of each of its taxes. A line may open a
  * section of the document under a title, which runs to the next titled line. A credit note's line may name the line of
- * its invoice it gives back, which its document checks.
+ * its invoice it gives back, which its document checks. An invoice's line may name the line of an earlier invoice its
+ * goods left with, and say they are already out, so issuing it takes nothing more of them.
  */
 final readonly class InvoiceLineDetails
 {
@@ -66,13 +67,18 @@ final readonly class InvoiceLineDetails
      * @param string|null        $discountAmount           the line's whole discount as an amount, in place of a rate; blank or null for none
      * @param string|null        $section                  the title of the section the line opens; blank or null for none
      * @param Uuid|null          $creditedLineId           on a credit note, the line of its invoice it gives back; null for none
+     * @param Uuid|null          $leftWithLineId           the line of an earlier invoice, credited since, its goods left with; null for none
+     * @param bool               $alreadyOut               its goods are still out since that line: issuing takes none of them out again
      *
      * @throws InvalidInvoice
      */
-    public function __construct(public ?Product $product, string $description, string $quantity, public Unit $unit, string $unitPriceNet, ?string $discountRate, array $taxes, public ?Uuid $sourceDeliveryNoteLineId = null, ?string $lotCode = null, public bool $returned = false, public ?Deduction $deduction = null, ?string $discountAmount = null, ?string $section = null, public ?Uuid $creditedLineId = null)
+    public function __construct(public ?Product $product, string $description, string $quantity, public Unit $unit, string $unitPriceNet, ?string $discountRate, array $taxes, public ?Uuid $sourceDeliveryNoteLineId = null, ?string $lotCode = null, public bool $returned = false, public ?Deduction $deduction = null, ?string $discountAmount = null, ?string $section = null, public ?Uuid $creditedLineId = null, public ?Uuid $leftWithLineId = null, public bool $alreadyOut = false)
     {
         if ($returned && null === $product) {
             throw new InvalidInvoice('returned', 'A line returns goods to stock only when it names a product.', 'returned_needs_product');
+        }
+        if ($alreadyOut && (null === $leftWithLineId || null === $product)) {
+            throw new InvalidInvoice('alreadyOut', 'A line\'s goods are already out only where it names the line of the earlier invoice they left with.', 'already_out_unknown');
         }
         $description = TypedText::trimmed($description);
         if ('' === $description || mb_strlen($description) > self::DESCRIPTION_MAX) {
@@ -109,7 +115,7 @@ final readonly class InvoiceLineDetails
     /** @throws InvalidInvoice */
     private function assertGivesBack(Deduction $deduction): void
     {
-        if (null !== $this->product || null !== $this->discountRate || null !== $this->discountAmount || null !== $this->lotCode || $this->returned || null !== $this->sourceDeliveryNoteLineId || null !== $this->creditedLineId || '1.000' !== $this->quantity) {
+        if (null !== $this->product || null !== $this->discountRate || null !== $this->discountAmount || null !== $this->lotCode || $this->returned || null !== $this->sourceDeliveryNoteLineId || null !== $this->creditedLineId || null !== $this->leftWithLineId || '1.000' !== $this->quantity) {
             throw new InvalidInvoice('deductsInvoiceId', 'A line giving a deposit back counts one, names no product, lot or delivery note and takes no discount.', 'deduction_line_shape');
         }
         $codes = array_map(static fn (TaxComponent $tax): string => $tax->getCode(), $this->taxes);
@@ -121,7 +127,7 @@ final readonly class InvoiceLineDetails
         }
     }
 
-    /** @return array{string|null, string, string, string, string, string|null, list<string>, string|null, string|null, bool, array{string, array<string, string>}|null, string|null, string|null, string|null} what two lines are compared on */
+    /** @return array{string|null, string, string, string, string, string|null, list<string>, string|null, string|null, bool, array{string, array<string, string>}|null, string|null, string|null, string|null, string|null, bool} what two lines are compared on */
     public function values(): array
     {
         return [
@@ -139,6 +145,8 @@ final readonly class InvoiceLineDetails
             $this->discountAmount,
             $this->section,
             $this->creditedLineId?->toRfc4122(),
+            $this->leftWithLineId?->toRfc4122(),
+            $this->alreadyOut,
         ];
     }
 
@@ -149,7 +157,7 @@ final readonly class InvoiceLineDetails
      */
     public function opening(?string $section): self
     {
-        return new self($this->product, $this->description, $this->quantity, $this->unit, $this->unitPriceNet, $this->discountRate, $this->taxes, $this->sourceDeliveryNoteLineId, $this->lotCode, $this->returned, $this->deduction, $this->discountAmount, $section, $this->creditedLineId);
+        return new self($this->product, $this->description, $this->quantity, $this->unit, $this->unitPriceNet, $this->discountRate, $this->taxes, $this->sourceDeliveryNoteLineId, $this->lotCode, $this->returned, $this->deduction, $this->discountAmount, $section, $this->creditedLineId, $this->leftWithLineId, $this->alreadyOut);
     }
 
     /**

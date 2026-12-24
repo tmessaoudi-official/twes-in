@@ -14,6 +14,7 @@ use App\Module\Invoices\Application\Delivery\DeliveryNotesOfInvoices;
 use App\Module\Invoices\Application\Delivery\GoodsToDeliver;
 use App\Module\Invoices\Application\Delivery\InvoiceDeliveries;
 use App\Module\Invoices\Application\Delivery\InvoiceDeliveryNote;
+use App\Module\Invoices\Application\GoodsAlreadyOut;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Application\Receiver\InvoiceReceiverSettings;
 use App\Module\Invoices\Application\SourceDeliveryNote;
@@ -49,6 +50,7 @@ final readonly class InvoiceView
         private DeliveryNotesOfInvoices $deliveries,
         private ReadSetting $settings,
         private DraftCancels $drafts,
+        private GoodsAlreadyOut $goodsOut,
     ) {
     }
 
@@ -62,7 +64,7 @@ final readonly class InvoiceView
     {
         $rule = InvoiceReceiverSettings::ruleFor($this->settings, $invoice->getCustomer());
 
-        $resource = $this->delivered(InvoiceResource::of($invoice, $this->totals->figures($invoice), $withCosts, $sourceRoom, $this->notesOf($company, [$invoice])[0], $rule), $invoice, $this->deliveriesOf($company, [$invoice]));
+        $resource = $this->delivered(InvoiceResource::of($invoice, $this->totals->figures($invoice), $withCosts, $sourceRoom, $this->notesOf($company, [$invoice])[0], $rule, $this->goodsOut->told($invoice)), $invoice, $this->deliveriesOf($company, [$invoice]));
         $resource->offersCancel = [] === $this->deleteAlone($company, [$invoice]);
 
         return $resource;
@@ -156,12 +158,12 @@ final readonly class InvoiceView
             $back = Decimal::of($returned[$key] ?? '0');
             $onNotes = Decimal::of($its->onNotes[$key] ?? '0');
             $delivered = Decimal::of($its->delivered[$key] ?? '0');
-            $owed = Decimal::of($line->getQuantity())->sub($back);
+            $owed = Decimal::of($line->getQuantityLeaving())->sub($back);
             $some = $some || $delivered->compare(0) > 0;
             $all = $all && $delivered->compare($owed) >= 0;
             $resource->deliveries[] = [
                 'lineId' => $key,
-                'quantity' => Decimal::format(Decimal::of($line->getQuantity()), 3),
+                'quantity' => Decimal::format(Decimal::of($line->getQuantityLeaving()), 3),
                 'returned' => Decimal::format($back, 3),
                 'onNotes' => Decimal::format($onNotes, 3),
                 'delivered' => Decimal::format($delivered, 3),

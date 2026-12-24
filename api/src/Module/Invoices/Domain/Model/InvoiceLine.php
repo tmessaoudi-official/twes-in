@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Domain\Model;
 
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Invoices\Domain\ValueObject\Deduction;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
@@ -32,6 +33,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_invoice_line_source_delivery_note_line', columns: ['source_delivery_note_line_id'])]
 #[ORM\Index(name: 'idx_invoice_line_deducts_invoice', columns: ['deducts_invoice_id'])]
 #[ORM\Index(name: 'idx_invoice_line_credited_line', columns: ['credited_line_id'])]
+#[ORM\Index(name: 'idx_invoice_line_left_with_line', columns: ['left_with_line_id'])]
 class InvoiceLine implements CompanyOwned
 {
     #[ORM\Id]
@@ -113,6 +115,21 @@ class InvoiceLine implements CompanyOwned
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $creditedLineId;
 
+    /**
+     * The line of an earlier invoice, credited since, its goods left with, whether or not this line still says they are
+     * out; an id rather than an association, as a line is written again on every revision of its draft.
+     */
+    #[ORM\Column(type: 'uuid', nullable: true)]
+    private ?Uuid $leftWithLineId;
+
+    /** Whether the goods it bills were already out when it was drafted, so issuing it takes none of them out again. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $alreadyOut;
+
+    /** How much of it was out already when it was issued, the rest having left with it; null on a draft, and where it does not say so. */
+    #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 3, nullable: true)]
+    private ?string $alreadyOutQuantity = null;
+
     /** The deposit invoice this line gives back; null for any other line. */
     #[ORM\ManyToOne(targetEntity: Invoice::class)]
     #[ORM\JoinColumn(name: 'deducts_invoice_id', nullable: true)]
@@ -142,6 +159,8 @@ class InvoiceLine implements CompanyOwned
         $this->returned = $details->returned;
         $this->section = $details->section;
         $this->creditedLineId = $details->creditedLineId;
+        $this->leftWithLineId = $details->leftWithLineId;
+        $this->alreadyOut = $details->alreadyOut;
         $this->deductsInvoice = $details->deduction?->deposit;
         $this->taxes = new ArrayCollection();
         foreach ($details->taxes as $index => $tax) {
@@ -186,7 +205,7 @@ class InvoiceLine implements CompanyOwned
         return ['net' => $this->lineNet, 'tax' => $this->lineTax, 'gross' => $this->lineGross];
     }
 
-    /** @return array{string|null, string, string, string, string, string|null, list<string>, string|null, string|null, bool, array{string, array<string, string>}|null, string|null, string|null, string|null} compared the way InvoiceLineDetails::values() is */
+    /** @return array{string|null, string, string, string, string, string|null, list<string>, string|null, string|null, bool, array{string, array<string, string>}|null, string|null, string|null, string|null, string|null, bool} compared the way InvoiceLineDetails::values() is */
     public function values(): array
     {
         return [
@@ -204,6 +223,8 @@ class InvoiceLine implements CompanyOwned
             $this->discountAmount,
             $this->section,
             $this->creditedLineId?->toRfc4122(),
+            $this->leftWithLineId?->toRfc4122(),
+            $this->alreadyOut,
         ];
     }
 
@@ -221,6 +242,36 @@ class InvoiceLine implements CompanyOwned
     public function getCreditedLineId(): ?Uuid
     {
         return $this->creditedLineId;
+    }
+
+    /** The line of an earlier invoice its goods left with; null for a line whose goods never left before it. */
+    public function getLeftWithLineId(): ?Uuid
+    {
+        return $this->leftWithLineId;
+    }
+
+    /** Whether it says the goods it bills are already out. */
+    public function isAlreadyOut(): bool
+    {
+        return $this->alreadyOut;
+    }
+
+    /** How much of it was out already when it was issued; null on a draft, and where it does not say so. */
+    public function getAlreadyOutQuantity(): ?string
+    {
+        return $this->alreadyOutQuantity;
+    }
+
+    /** @internal issuing fixes how much of a line saying so was out already, never more than it bills */
+    public function fixAlreadyOut(string $quantity): void
+    {
+        $this->alreadyOutQuantity = $this->alreadyOut ? Decimal::format(Decimal::of($quantity), InvoiceLineDetails::QUANTITY_DECIMALS) : null;
+    }
+
+    /** What of it leaves with its own invoice: all of it, less what was out already. */
+    public function getQuantityLeaving(): string
+    {
+        return null === $this->alreadyOutQuantity ? $this->quantity : Decimal::format(Decimal::atLeastZero(Decimal::of($this->quantity)->sub(Decimal::of($this->alreadyOutQuantity))), InvoiceLineDetails::QUANTITY_DECIMALS);
     }
 
     /** The title of the section this line opens; null when it opens none. */

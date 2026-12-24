@@ -65,7 +65,7 @@ final readonly class CorrectInvoiceReceiver implements DeclaresAuditActions
             $invoice = $this->invoices->lockedOfIdInCompany($id, $company->getId()) ?? throw new InvoiceNotFound();
             $receiver = $this->receiver($company, $invoice, $receivedBy, $actorUserId);
             // A document handing no goods over names nobody, whatever its customer's rule: the domain says so for it.
-            if ([] !== $invoice->goodsOfItsOwn()) {
+            if ([] !== $invoice->goodsLeavingWithIt()) {
                 $refused = InvoiceReceiverSettings::ruleFor($this->settings, $invoice->getCustomer())->refusal($receiver);
                 if (null !== $refused) {
                     throw new InvalidInvoice('receivedBy', $refused->message, $refused->reason, $refused->params);

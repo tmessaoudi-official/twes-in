@@ -518,6 +518,27 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         return array_values(array_filter($credited, static fn (Invoice $invoice): bool => $invoice->isCreditedWhole()));
     }
 
+    public function idsSharingGoods(Uuid $companyId, Uuid $invoiceId): array
+    {
+        // Raw SQL, which no company filter reads: each step names the company.
+        $ids = $this->entityManager->getConnection()->fetchFirstColumn(
+            'WITH RECURSIVE sharing (id) AS (
+                    SELECT CAST(:invoice AS uuid)
+                    UNION
+                    SELECT other.invoice_id
+                      FROM sharing s
+                      JOIN invoice_line mine ON mine.invoice_id = s.id AND mine.company_id = :company
+                      JOIN invoice_line other ON (other.id = mine.left_with_line_id OR other.left_with_line_id = mine.id) AND other.company_id = :company
+                      JOIN invoice i ON i.id = other.invoice_id AND i.status NOT IN (:unissued)
+                )
+             SELECT id FROM sharing WHERE id <> :invoice ORDER BY id',
+            ['invoice' => $invoiceId->toRfc4122(), 'company' => $companyId->toRfc4122(), 'unissued' => InvoiceRules::UNISSUED_STATUSES],
+            ['unissued' => ArrayParameterType::STRING],
+        );
+
+        return array_map(Uuid::fromString(...), Rows::texts($ids));
+    }
+
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array
     {
         if ([] === $deliveryNoteLineIds) {

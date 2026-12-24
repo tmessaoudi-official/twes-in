@@ -797,6 +797,15 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
       deductsInvoiceId: line.deductsInvoiceId ?? null,
       section: line.section ?? null,
       creditedLineId: line.creditedLineId ?? null,
+      leftWithLineId: line.leftWithLineId ?? null,
+      alreadyOut: line.alreadyOut ?? false,
+      alreadyOutQuantity: line.alreadyOutQuantity ?? null,
+      leftWithInvoice: line.leftWithInvoice
+        ? {
+            invoiceId: line.leftWithInvoice.invoiceId,
+            number: line.leftWithInvoice.number ?? null,
+          }
+        : null,
       net: line.net ?? '',
     })),
     subtotalNet: raw.subtotalNet ?? '0',

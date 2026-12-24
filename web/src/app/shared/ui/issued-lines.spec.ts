@@ -46,7 +46,7 @@ const screws: IssuedLine = {
   description: 'Vis 4 × 40',
   reference: 'VIS-440',
   lot: 'L-7',
-  notes: ['n.returned'],
+  notes: [{ key: 'n.returned' }],
   quantity: '12.000',
   quantityScale: 0,
   unit: 'Pièce',

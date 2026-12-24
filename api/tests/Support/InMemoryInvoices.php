@@ -201,6 +201,32 @@ final class InMemoryInvoices implements InvoiceRepository
             && [] !== array_filter($invoice->getLines(), static fn (InvoiceLine $line): bool => \in_array($line->getSourceDeliveryNoteLineId()?->toRfc4122(), $wanted, true))));
     }
 
+    public function idsSharingGoods(Uuid $companyId, Uuid $invoiceId): array
+    {
+        $sharing = [$invoiceId->toRfc4122() => true];
+        do {
+            $before = \count($sharing);
+            $lineIds = $leftWith = [];
+            foreach ($this->ofCompany($companyId) as $invoice) {
+                foreach (isset($sharing[$invoice->getId()->toRfc4122()]) ? $invoice->getLines() : [] as $line) {
+                    $lineIds[] = $line->getId()->toRfc4122();
+                    $leftWith[] = $line->getLeftWithLineId()?->toRfc4122();
+                }
+            }
+            foreach ($this->ofCompany($companyId) as $invoice) {
+                foreach ($invoice->getStatus()->isIssued() ? $invoice->getLines() : [] as $line) {
+                    if (\in_array($line->getId()->toRfc4122(), $leftWith, true) || \in_array($line->getLeftWithLineId()?->toRfc4122(), $lineIds, true)) {
+                        $sharing[$invoice->getId()->toRfc4122()] = true;
+                    }
+                }
+            }
+        } while (\count($sharing) > $before);
+        unset($sharing[$invoiceId->toRfc4122()]);
+        ksort($sharing);
+
+        return array_map(Uuid::fromString(...), array_keys($sharing));
+    }
+
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array
     {
         $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);

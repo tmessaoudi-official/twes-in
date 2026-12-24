@@ -43,6 +43,7 @@ final readonly class InvoiceDraftsErasure implements DeclaresErasure
             ErasureReference::keep('invoice', 'quote_id', 'quote', 'A quote stays while an invoice that stays says it came from it.'),
             ErasureReference::ignore('invoice', 'corrects_invoice_id', 'invoice', 'Only an issued invoice is corrected; a draft credit note goes as any draft.'),
             ErasureReference::ignore('invoice_line', 'deducts_invoice_id', 'invoice', 'A line deducts only an issued deposit invoice.'),
+            ErasureReference::ignore('invoice_line', 'left_with_line_id', 'invoice_line', 'Goods left only with an issued invoice\'s line.'),
             ErasureReference::ignore('invoice_line', 'source_delivery_note_line_id', 'delivery_note_line', 'A line comes only from a validated delivery note, never a draft.'),
             ErasureReference::ignore('payment_instrument', 'payment_id', 'payment', 'An instrument goes with the draft it belongs to, as its payment does.'),
             ErasureReference::ignore('customer_credit_entry', 'invoice_id', 'invoice', 'A credit entry follows only an issued invoice or credit note.'),

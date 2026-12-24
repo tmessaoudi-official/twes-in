@@ -143,6 +143,14 @@ interface InvoiceRepository
      */
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array;
 
+    /**
+     * The issued invoices whose goods one invoice shares: each it says its goods left with, or that says so of it, and
+     * theirs in turn, in the order of their ids; itself left out.
+     *
+     * @return list<Uuid>
+     */
+    public function idsSharingGoods(Uuid $companyId, Uuid $invoiceId): array;
+
     /** Whether a document of this type of the company already carries this number. */
     public function numberTaken(Uuid $companyId, InvoiceType $type, string $number): bool;
 

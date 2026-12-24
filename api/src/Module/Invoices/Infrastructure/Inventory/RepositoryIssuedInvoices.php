@@ -36,19 +36,43 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
     {
         $invoice = $this->invoices->ofIdInCompany($invoiceId, $companyId);
 
-        return null === $invoice ? [] : self::issuedCorrections($invoice);
+        return null === $invoice ? [] : self::issuedCorrections([$invoice, ...$this->others($companyId, $invoiceId)]);
+    }
+
+    public function sharingGoods(Uuid $companyId, Uuid $invoiceId): array
+    {
+        return array_map(static fn (Invoice $invoice): InvoiceIssued => $invoice->issuedEvent(), $this->others($companyId, $invoiceId));
     }
 
     public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        return array_merge([], ...array_map(self::issuedCorrections(...), $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds)));
+        $built = $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds);
+
+        return self::issuedCorrections([...$built, ...array_merge([], ...array_map(fn (Invoice $invoice): array => $this->others($companyId, $invoice->getId()), $built))]);
     }
 
-    /** @return list<InvoiceIssued> */
-    private static function issuedCorrections(Invoice $invoice): array
+    /** @return list<Invoice> the other issued invoices of its goods */
+    private function others(Uuid $companyId, Uuid $invoiceId): array
     {
-        $issued = array_filter($invoice->getCorrections(), static fn (Invoice $credit): bool => $credit->getStatus()->isIssued());
+        return $this->invoices->withCorrectionsOfIdsInCompany($this->invoices->idsSharingGoods($companyId, $invoiceId), $companyId);
+    }
 
-        return array_values(array_map(static fn (Invoice $credit): InvoiceIssued => $credit->issuedEvent(), $issued));
+    /**
+     * @param list<Invoice> $invoices
+     *
+     * @return list<InvoiceIssued> each credit note once, though two of the invoices share their goods
+     */
+    private static function issuedCorrections(array $invoices): array
+    {
+        $issued = [];
+        foreach ($invoices as $invoice) {
+            foreach ($invoice->getCorrections() as $credit) {
+                if ($credit->getStatus()->isIssued()) {
+                    $issued[$credit->getId()->toRfc4122()] ??= $credit->issuedEvent();
+                }
+            }
+        }
+
+        return array_values($issued);
     }
 }

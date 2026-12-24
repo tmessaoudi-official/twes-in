@@ -383,7 +383,7 @@ final class ScaleGenerator
         $this->insert(
             'invoice_line',
             "FROM invoice_line src CROSS JOIN $copies WHERE src.company_id = :company AND $isBase",
-            ['id' => $derived('id'), 'invoice_id' => $derived('invoice_id'), 'deducts_invoice_id' => $derived('deducts_invoice_id'), 'source_delivery_note_line_id' => 'NULL'],
+            ['id' => $derived('id'), 'invoice_id' => $derived('invoice_id'), 'deducts_invoice_id' => $derived('deducts_invoice_id'), 'left_with_line_id' => $derived('left_with_line_id'), 'source_delivery_note_line_id' => 'NULL'],
             ['company' => $company],
         );
         $this->insert(

@@ -416,6 +416,11 @@ final class MoveStockOnInvoicesTest extends TestCase
                 return ($this->creditNotes)();
             }
 
+            public function sharingGoods(Uuid $companyId, Uuid $invoiceId): array
+            {
+                return [];
+            }
+
             public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
             {
                 return [];

@@ -118,8 +118,8 @@
       @if (line.lot !== null) {
         <span>{{ 'issued_lines.lot' | translate: { code: line.lot } }}</span>
       }
-      @for (note of line.notes; track note) {
-        <span>{{ note | translate }}</span>
+      @for (note of line.notes; track note.key) {
+        <span>{{ note.key | translate: note.params }}</span>
       }
     </span>
   }

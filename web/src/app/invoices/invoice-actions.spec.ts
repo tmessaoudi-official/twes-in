@@ -505,6 +505,10 @@ describe('InvoiceActions', () => {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      leftWithLineId: null,
+      alreadyOut: false,
+      alreadyOutQuantity: null,
+      leftWithInvoice: null,
       net: '100.000',
     };
     const wrong = { name: 'Mauvais 4821', contactId: null };

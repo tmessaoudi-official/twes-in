@@ -498,9 +498,11 @@ final readonly class MoveStockForDeliveryNotes
      * out, does not say which came back: that is left to whoever keeps the stock.
      *
      * @param list<DeliveredQuantity> $lines           the product lines the person marked as returned
-     * @param list<Uuid>              $deliveryNoteIds the delivery notes the corrected invoice was built from
+     * @param list<Uuid>              $deliveryNoteIds the delivery notes the corrected invoice, and the others of its goods, were built from
+     * @param list<Uuid>              $otherInvoiceIds the other invoices of its goods: one it was made in place of took out what it
+     *                                                 found out already, so their sales are its own, less what came back of them
      */
-    public function returned(Uuid $creditNoteId, Uuid $invoiceId, Uuid $companyId, array $lines, array $deliveryNoteIds = []): GoodsReturned
+    public function returned(Uuid $creditNoteId, Uuid $invoiceId, Uuid $companyId, array $lines, array $deliveryNoteIds = [], array $otherInvoiceIds = []): GoodsReturned
     {
         if ([] === $lines) {
             return new GoodsReturned([], true);
@@ -508,6 +510,9 @@ final readonly class MoveStockForDeliveryNotes
         $sources = [$this->movements->ofSource(StockMovement::SOURCE_INVOICE, $invoiceId, $companyId)];
         foreach ($deliveryNoteIds as $deliveryNoteId) {
             $sources[] = $this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $deliveryNoteId, $companyId);
+        }
+        foreach ($otherInvoiceIds as $otherId) {
+            $sources[] = $this->movements->ofSource(StockMovement::SOURCE_INVOICE, $otherId, $companyId);
         }
         $sales = array_values(array_filter(array_merge(...$sources), static fn (StockMovement $movement): bool => StockMovementKind::Out === $movement->getKind()));
 
@@ -524,7 +529,7 @@ final readonly class MoveStockForDeliveryNotes
         }
         $now = $this->clock->now();
 
-        return $this->transactions->run(function () use ($lined, $asked, $sales, $creditNoteId, $invoiceId, $companyId, $now, $skipped, $settled): GoodsReturned {
+        return $this->transactions->run(function () use ($lined, $asked, $sales, $creditNoteId, $invoiceId, $otherInvoiceIds, $companyId, $now, $skipped, $settled): GoodsReturned {
             // Locked as a sale is, so two credit notes of one invoice cannot both be told the same goods are left to return.
             $locks = [];
             foreach ($sales as $sale) {
@@ -556,7 +561,7 @@ final readonly class MoveStockForDeliveryNotes
                 $soldAt[$key][] = $sale;
                 $left[$key] = ($left[$key] ?? new Number(0))->add(new Number($sale->getQuantity())->mul(-1));
             }
-            foreach ($this->movements->ofReversing($invoiceId, $companyId) as $back) {
+            foreach (array_merge(...array_map(fn (Uuid $id): array => $this->movements->ofReversing($id, $companyId), [$invoiceId, ...$otherInvoiceIds])) as $back) {
                 $key = self::stockKey($back);
                 if (isset($left[$key])) {
                     $left[$key] = $left[$key]->sub($back->getQuantity());

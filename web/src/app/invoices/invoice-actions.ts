@@ -52,6 +52,7 @@ import { OverpaymentDialog, type OverpaymentDialogData } from './payments/overpa
 import { overpaymentForm, overpaymentInput, overpaymentValues } from './payments/overpayment-form';
 import { PaymentDialog, type PaymentDialogData } from './payments/payment-dialog';
 import { typedText } from '../shared/form/typed-text';
+import { goodsLeft } from './invoice-forms';
 
 /** What the person working may do to invoices, and what the company has switched on: all the guards read besides the document. */
 export interface InvoiceRights {
@@ -598,7 +599,7 @@ export class InvoiceActions {
           data: {
             title: 'invoices.actions.correct_receiver',
             current: invoice.receivedBy,
-            required: invoice.receiverRule === 'required',
+            required: invoice.receiverRule === 'required' && goodsLeft(invoice.lines),
             contacts: this.facade.receivers(companyId, invoice.customerId),
             save: async (receivedBy) => {
               const answer = await this.facade.correctReceiver(companyId, invoice.id, receivedBy);

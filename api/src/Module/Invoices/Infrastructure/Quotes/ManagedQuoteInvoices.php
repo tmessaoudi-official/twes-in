@@ -18,11 +18,13 @@ use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Invoices\Application\Deposit\DepositDeductions;
 use App\Module\Invoices\Application\Deposit\DepositWording;
+use App\Module\Invoices\Application\GoodsAlreadyOut;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
+use App\Module\Invoices\Domain\Service\GoodsStillOut;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
@@ -64,6 +66,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         private UnitRepository $units,
         private ClockInterface $clock,
         private FiscalPresets $presets,
+        private GoodsAlreadyOut $goodsOut,
     ) {
     }
 
@@ -77,7 +80,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
                 $quote->getEstablishment(),
                 $quote->getCustomer(),
                 new InvoiceHeader(customerReference: $header->customerReference, notesPrinted: $header->notesPrinted, discountAmount: $header->discountAmount),
-                $this->withDepositsGivenBack($quote, $this->linesOf($quote)),
+                $this->withDepositsGivenBack($quote, $this->linesOf($quote, $this->stillOutOf($quote))),
                 ['quoteId' => $quote->getId()->toRfc4122()],
                 $actorUserId,
                 $quote->getId(),
@@ -108,7 +111,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             throw new QuoteInvoicingRefused('discountAmount', 'A quote with a discount on the whole is invoiced on a draft of its own: spread over the other lines of an invoice, it would move tax from one rate to another.', null, 'quote_discount_own_draft');
         }
         try {
-            $this->manage->appendLines($company, $invoiceId, $this->withDepositsGivenBack($quote, $this->linesOf($quote)), ['quoteId' => $quote->getId()->toRfc4122()], $actorUserId);
+            $this->manage->appendLines($company, $invoiceId, $this->withDepositsGivenBack($quote, $this->linesOf($quote, $this->stillOutOf($quote))), ['quoteId' => $quote->getId()->toRfc4122()], $actorUserId);
         } catch (InvalidInvoice $refused) {
             throw new QuoteInvoicingRefused($refused->field, $refused->getMessage(), $refused, $refused->reason, $refused->params);
         }
@@ -269,15 +272,27 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         return $lines;
     }
 
+    /** What the invoice this quote had before, credited since, left with the customer: the next one bills it, and takes none of it out again. */
+    private function stillOutOf(Quote $quote): GoodsStillOut
+    {
+        $earlier = $quote->getInvoiceId();
+
+        return $this->goodsOut->since(null === $earlier ? null : $this->invoices->ofIdInCompany($earlier, $quote->getCompany()->getId()));
+    }
+
     /**
      * The quote's lines as an invoice takes them.
      *
+     * @param GoodsStillOut|null $out what of its goods is out already, which the lines billing it say; null for its figures alone
+     *
      * @return list<InvoiceLineDetails>
      */
-    private function linesOf(Quote $quote): array
+    private function linesOf(Quote $quote, ?GoodsStillOut $out = null): array
     {
+        $leftWith = array_map(static fn (QuoteLine $line): ?Uuid => $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity()), $quote->getLines());
+
         // The quote keeps the product it offered; the invoice drafted from it names the one that product stands for now.
-        return array_map(static fn (QuoteLine $line): InvoiceLineDetails => new InvoiceLineDetails(
+        return array_map(static fn (QuoteLine $line, ?Uuid $leftWithLineId): InvoiceLineDetails => new InvoiceLineDetails(
             $line->getProduct()?->standingFor(),
             $line->getDescription(),
             $line->getQuantity(),
@@ -286,7 +301,9 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             $line->getDiscountRate(),
             array_map(static fn (QuoteLineTax $tax) => $tax->getTaxComponent(), $line->getTaxes()),
             discountAmount: $line->getDiscountAmount(),
-        ), $quote->getLines());
+            leftWithLineId: $leftWithLineId,
+            alreadyOut: null !== $leftWithLineId,
+        ), $quote->getLines(), $leftWith);
     }
 
     /**

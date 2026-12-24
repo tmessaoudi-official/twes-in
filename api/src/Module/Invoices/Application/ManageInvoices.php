@@ -32,6 +32,7 @@ use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
+use App\Module\Invoices\Domain\Service\GoodsStillOut;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceSearch;
@@ -92,6 +93,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         private ListLimits $limits,
         private ChooseReceiver $receivers,
         private ReadSetting $settings,
+        private GoodsAlreadyOut $goodsOut,
     ) {
     }
 
@@ -229,7 +231,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     public function duplicate(Company $company, Uuid $invoiceId, ?Uuid $actorUserId): Invoice
     {
         return $this->transactions->run(function () use ($company, $invoiceId, $actorUserId): Invoice {
-            $copy = Invoice::duplicateOf($this->get($company, $invoiceId), $this->clock->now());
+            $original = $this->get($company, $invoiceId);
+            $copy = Invoice::duplicateOf($original, $this->clock->now(), $this->goodsOut->since($original));
             $this->totals->checked($copy);
             $this->invoices->save($copy);
             $this->record($company, $copy->getId(), self::CREATED, ['duplicateOfInvoiceId' => $invoiceId->toRfc4122()], $actorUserId);
@@ -251,6 +254,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     public function draftFromModel(Company $company, Uuid $modelInvoiceId, array $origin): Invoice
     {
         return $this->transactions->run(function () use ($company, $modelInvoiceId, $origin): Invoice {
+            // Each invoice of a schedule is a delivery of its own: whatever became of its model, its goods leave with it.
             $copy = Invoice::duplicateOf($this->get($company, $modelInvoiceId), $this->clock->now());
             $this->totals->checked($copy);
             $this->invoices->save($copy);
@@ -547,7 +551,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         return $this->noteRoom->left($company->getId(), $invoice, array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()))))[1];
     }
 
-    /** @param array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>} $kept */
+    /** @param array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>, leftWith: array<string, string>} $kept */
     private function line(Company $company, Customer $customer, InvoiceLineInput $line, array $kept): InvoiceLineDetails
     {
         if (null !== $line->sourceDeliveryNoteLineId && !\in_array($line->sourceDeliveryNoteLineId->toRfc4122(), $kept['sources'], true)) {
@@ -569,13 +573,18 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             throw new InvalidInvoice('unitId', \sprintf('The unit %s is retired.', $unit->getCode()), 'unknown_choice');
         }
 
+        // What was found out already is so of one product counted in one unit: a line changed for another leaves for itself.
+        if (null !== $line->leftWithLineId && ($kept['leftWith'][$line->leftWithLineId->toRfc4122()] ?? null) !== (null === $product ? null : GoodsStillOut::key($product, $unit))) {
+            throw new InvalidInvoice('leftWithLineId', 'A line says its goods left with an earlier invoice only where its draft already did, for the same product in the same unit.', 'left_with_not_drafted');
+        }
+
         // A product line sent without a price starts where the screen would have started it: the customer's list price.
         $price = $line->unitPriceNet
             ?? (null === $product ? null : $this->linePrices->startingPrice($product, $customer->getId(), $line->quantity))
             ?? throw new InvalidInvoice('unitPriceNet', 'A line without a product states its price.', 'value_required');
         $description = null === $line->description || '' === TypedText::trimmed($line->description) ? ($product?->getDetails()->name ?? '') : $line->description;
 
-        return new InvoiceLineDetails($product, $description, $line->quantity, $unit, $price, $line->discountRate, $this->lineTaxes($company, $customer, $line, $product?->getDefaultTaxComponentIds(), $kept['taxes'], $kept['chargedBefore']), $line->sourceDeliveryNoteLineId, $line->lotCode, $line->returned, discountAmount: $line->discountAmount, section: $line->section, creditedLineId: $line->creditedLineId);
+        return new InvoiceLineDetails($product, $description, $line->quantity, $unit, $price, $line->discountRate, $this->lineTaxes($company, $customer, $line, $product?->getDefaultTaxComponentIds(), $kept['taxes'], $kept['chargedBefore']), $line->sourceDeliveryNoteLineId, $line->lotCode, $line->returned, discountAmount: $line->discountAmount, section: $line->section, creditedLineId: $line->creditedLineId, leftWithLineId: $line->leftWithLineId, alreadyOut: $line->alreadyOut);
     }
 
     /**
@@ -691,15 +700,19 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      * The products, units, line taxes, document taxes and delivery note lines a draft already names, by id, and for a
      * credit note the taxes its invoice charged.
      *
-     * @return array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>}
+     * @return array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>, leftWith: array<string, string>}
      */
     private static function named(?Invoice $invoice): array
     {
-        $named = ['products' => [], 'units' => [], 'taxes' => [], 'documentTaxes' => [], 'sources' => [], 'chargedBefore' => $invoice?->getCorrectedInvoice()?->chargedTaxIds() ?? []];
+        $named = ['products' => [], 'units' => [], 'taxes' => [], 'documentTaxes' => [], 'sources' => [], 'chargedBefore' => $invoice?->getCorrectedInvoice()?->chargedTaxIds() ?? [], 'leftWith' => []];
         foreach ($invoice?->getLines() ?? [] as $line) {
             $product = $line->getProduct();
             if (null !== $product) {
                 $named['products'][] = $product->getId()->toRfc4122();
+                $leftWith = $line->getLeftWithLineId();
+                if (null !== $leftWith) {
+                    $named['leftWith'][$leftWith->toRfc4122()] = GoodsStillOut::key($product, $line->getUnit());
+                }
             }
             $named['units'][] = $line->getUnit()->getId()->toRfc4122();
             $source = $line->getSourceDeliveryNoteLineId();

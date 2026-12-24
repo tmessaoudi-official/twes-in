@@ -100,6 +100,8 @@
       "above_due": "Un paiement couvre au plus ce qui reste à payer, {{amount}}.",
       "above_creditable": "Un avoir rend au plus ce que « {{reference}} » a facturé, moins ses avoirs précédents : {{amount}}.",
       "returned_credit_note_only": "Seul un avoir remet des articles en stock.",
+      "already_out_unknown": "Une ligne n’est dite déjà sortie que si elle nomme la facture avec laquelle ses produits sont partis.",
+      "left_with_not_drafted": "Une ligne ne reprend les produits partis avec une autre facture que si son brouillon les reprenait déjà, pour le même produit et la même unité.",
       "credited_line_of_invoice": "Une ligne d’avoir rend une ligne de la facture qu’il corrige.",
       "deposit_gives_no_deposit": "Une facture d’acompte ne rend aucun autre acompte.",
       "deposit_other_customer": "Une facture ne rend que les acomptes de son propre client.",

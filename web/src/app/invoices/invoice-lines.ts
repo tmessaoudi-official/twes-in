@@ -24,10 +24,13 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CustomerNamed } from '../shared/documents/document-customer';
 import { atScale } from '../shared/i18n/format';
 import { AmountPipe } from '../shared/i18n/format-pipes';
-import { type IssuedLine, IssuedLines } from '../shared/ui/issued-lines';
+import { FormatFacade } from '../shared/i18n/format-facade';
+import { type IssuedLine, IssuedLines, type LineNote } from '../shared/ui/issued-lines';
 import {
   applyProduct,
+  countsAlreadyOut,
   dropRefusedLineTaxes,
+  leftBefore,
   type LineControls,
   type LineGroup,
   lineDiscount,
@@ -38,6 +41,7 @@ import {
   namesALot,
   offeredLineTaxes,
   pickedProduct,
+  quantityLeaving,
   savedNetOf,
   sourceLeftOf,
 } from './invoice-forms';
@@ -76,6 +80,8 @@ type CheckedField = keyof Omit<
   | 'taxComponentIds'
   | 'sourceDeliveryNoteLineId'
   | 'creditedLineId'
+  | 'leftWithLineId'
+  | 'alreadyOut'
   | 'discountKind'
 >;
 
@@ -117,6 +123,7 @@ export class InvoiceLines {
   private readonly scans = inject(ProductScans);
   private readonly inventory = inject(InventoryFacade);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatFacade);
 
   readonly lines = input.required<LinesArray>();
   /** Whose company's catalogue the pickers ask; a line is never offered another company's products. */
@@ -210,11 +217,14 @@ export class InvoiceLines {
     return this.lines().controls.map((line, index) => {
       const value = line.getRawValue();
       const unit = units.get(value.unitId);
-      const notes: string[] = [];
-      if (value.sourceDeliveryNoteLineId !== '') notes.push('invoices.lines.from_delivery_note');
-      if (this.returnable() && value.returned) notes.push('invoices.lines.returned');
+      const notes: LineNote[] = [];
+      if (value.sourceDeliveryNoteLineId !== '')
+        notes.push({ key: 'invoices.lines.from_delivery_note' });
+      if (this.returnable() && value.returned) notes.push({ key: 'invoices.lines.returned' });
+      const out = countsAlreadyOut(line) ? this.alreadyOutOf(line) : null;
+      if (out !== null) notes.push(out);
       const givesBack = value.deductsInvoiceId !== '';
-      if (givesBack) notes.push('invoices.lines.gives_back');
+      if (givesBack) notes.push({ key: 'invoices.lines.gives_back' });
       return {
         description: value.description,
         reference: value.productId === '' ? null : value.productReference,
@@ -629,6 +639,43 @@ export class InvoiceLines {
     if (resolved.priceListName === null) this.listed.delete(line);
     else this.listed.set(line, { name: resolved.priceListName, price: next });
     this.revision.update((revision) => revision + 1);
+  }
+
+  /**
+   * What a line whose goods left before it is told: how much issuing takes out again, by whether it counts them out and
+   * how much of them is. Null for any other line, and for one nothing is left to count on that does not claim it.
+   */
+  protected alreadyOutOf(line: LineGroup): LineNote | null {
+    this.revision();
+    const left = leftBefore(line);
+    if (left === null) return null;
+    const none = left.stillOut === '0';
+    const params = {
+      number: left.invoice ?? '',
+      quantity: this.counted(left.stillOut, line.controls.unitId.value),
+    };
+    if (!line.controls.alreadyOut.value)
+      return none ? null : { key: 'invoices.lines.already_out_again', params };
+    if (none) return { key: 'invoices.lines.already_out_none', params };
+    return quantityLeaving(line) === '0'
+      ? { key: 'invoices.lines.already_out_whole', params }
+      : { key: 'invoices.lines.already_out_part', params };
+  }
+
+  /** Whether the line may say its goods are already out, whatever it says now. */
+  protected leftBefore(line: LineGroup): boolean {
+    this.revision();
+    return leftBefore(line) !== null;
+  }
+
+  private counted(quantity: string, unitId: string): string {
+    const { scale, name } = this.stockUnit(unitId);
+    return `${this.format.amount(quantity, scale)} ${name}`;
+  }
+
+  protected toggleAlreadyOut(line: LineGroup, checked: boolean): void {
+    line.controls.alreadyOut.setValue(checked);
+    line.controls.alreadyOut.markAsDirty();
   }
 
   protected toggleReturned(line: LineGroup, checked: boolean): void {

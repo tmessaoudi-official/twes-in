@@ -26,6 +26,7 @@ import {
   INVOICE_SHOWN_STATUSES,
   type InvoiceInput,
   type InvoiceLine,
+  type InvoiceLineInput,
   type InvoiceOptions,
   type InvoiceRow,
   OPERATION_CATEGORIES,
@@ -539,6 +540,10 @@ export interface LineControls {
    * naming one discounted by an amount gives back its share of that discount, worked out by the API.
    */
   creditedLineId: FormControl<string>;
+  /** The line of an earlier invoice its goods left with, carried as read; '' for none. */
+  leftWithLineId: FormControl<string>;
+  /** Whether those goods are taken as already out, so issuing the invoice takes none of them out again. */
+  alreadyOut: FormControl<boolean>;
   /** The lot or serial sold; asked only for a product tracked by one (docs/SPEC.md § 7, 2026-09-24 12:40 row 5). */
   lotCode: FormControl<string>;
   /** On a credit note: whether the line's goods come back to stock when it is issued. */
@@ -573,9 +578,11 @@ export function figuresReady(line: LineGroup): boolean {
   );
 }
 
-/** Whether a line asks which lot or serial it sells. */
+/** Whether a line asks which lot or serial it sells: nothing already out is asked again. */
 export function namesALot(line: LineGroup): boolean {
   const tracking = line.controls.productTracking.value;
+  // Goods already out left under their own lot or number: the line hands none over.
+  if (countsAlreadyOut(line)) return false;
   return tracking === 'lot' || tracking === 'serial';
 }
 
@@ -639,6 +646,43 @@ export function takeCustomerDiscount(
 /** The most a line taken from a delivery note may invoice, without its padding zeros; null where nothing caps it. */
 export function sourceLeftOf(line: LineGroup): string | null {
   return SOURCE_LEFT.get(line) ?? null;
+}
+
+/** Where the goods of a line left before it, as the API answered it; kept off the form's values. */
+interface LeftBefore {
+  /** What of them the line may count as out already, without its padding zeros. */
+  readonly stillOut: string;
+  /** The invoice they left with; null when the API did not say its number. */
+  readonly invoice: string | null;
+}
+
+const LEFT_BEFORE = new WeakMap<LineGroup, LeftBefore & { productId: string; unitId: string }>();
+
+/**
+ * Where the goods of a line left before it, while it still names the product and the unit they left as: changed for
+ * another, the line sells other goods, which leave with it.
+ */
+export function leftBefore(line: LineGroup): LeftBefore | null {
+  const left = LEFT_BEFORE.get(line);
+  return left !== undefined &&
+    left.productId === line.controls.productId.value &&
+    left.unitId === line.controls.unitId.value
+    ? left
+    : null;
+}
+
+/** Whether a line takes its goods as already out. */
+export function countsAlreadyOut(line: LineGroup): boolean {
+  return line.controls.alreadyOut.value && leftBefore(line) !== null;
+}
+
+/** What of a line leaves with the invoice: its quantity, less what it takes as already out; as typed where it is none. */
+export function quantityLeaving(line: LineGroup): string {
+  const quantity = typedText(line.controls.quantity.value);
+  const left = countsAlreadyOut(line) ? leftBefore(line) : null;
+  if (left === null || !QUANTITY_PATTERN.test(quantity)) return quantity;
+  const leaving = thousandths(quantity) - thousandths(left.stillOut);
+  return leaving > 0n ? plainDecimal(decimalText(leaving, 3)) : '0';
 }
 
 /** A non-negative decimal string as thousandths, so two quantities compare exactly, never as floats. */
@@ -766,7 +810,7 @@ export type { LineStock, OnHand } from '../shared/documents/line-stock';
 /**
  * What each line says of stock, from what the establishment holds of the products whose stock is kept: nothing for a
  * line naming no such product or giving a deposit back. Only a line in its product's stock unit, not taken from a
- * delivery note (which handed the goods over already), takes stock when the invoice is issued, so only such a line is
+ * delivery note (which handed the goods over already) nor already out since an invoice credited, takes stock when the invoice is issued, so only such a line is
  * told what the document leaves, and only such lines are taken off it.
  */
 export function lineStock(
@@ -774,12 +818,17 @@ export function lineStock(
   onHand: ReadonlyMap<string, OnHand>,
 ): (LineStock | null)[] {
   return stockOfLines(
-    lines.getRawValue().map((line) => ({
-      productId: line.deductsInvoiceId === '' ? line.productId : '',
-      unitId: line.unitId,
-      quantity: line.quantity,
-      takes: line.sourceDeliveryNoteLineId === '',
-    })),
+    lines.controls.map((group) => {
+      const line = group.getRawValue();
+      const leaving = quantityLeaving(group);
+      return {
+        productId: line.deductsInvoiceId === '' ? line.productId : '',
+        unitId: line.unitId,
+        quantity: countsAlreadyOut(group) ? leaving : line.quantity,
+        takes:
+          line.sourceDeliveryNoteLineId === '' && !(countsAlreadyOut(group) && leaving === '0'),
+      };
+    }),
     onHand,
   );
 }
@@ -849,6 +898,8 @@ export function lineGroup(
         nonNullable: true,
       }),
       creditedLineId: new FormControl(line?.creditedLineId ?? '', { nonNullable: true }),
+      leftWithLineId: new FormControl(line?.leftWithLineId ?? '', { nonNullable: true }),
+      alreadyOut: new FormControl(line?.alreadyOut ?? false, { nonNullable: true }),
       lotCode: new FormControl(line?.lotCode ?? '', {
         nonNullable: true,
         validators: [Validators.maxLength(LOT_CODE_LENGTH), matches(LOT_CODE_PATTERN)],
@@ -883,6 +934,14 @@ export function lineGroup(
     if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
   if (line !== null) SAVED_NET.set(group, line.net);
+  if (line?.leftWithLineId != null) {
+    LEFT_BEFORE.set(group, {
+      productId: line.productId ?? '',
+      unitId: line.unitId,
+      stillOut: plainDecimal(line.alreadyOutQuantity ?? '0'),
+      invoice: line.leftWithInvoice?.number ?? null,
+    });
+  }
   if (line?.sourceLeft != null) {
     SOURCE_LEFT.set(group, plainDecimal(line.sourceLeft));
     group.updateValueAndValidity();
@@ -1026,27 +1085,33 @@ export function invoiceInput(
     purchaseAttestationNumber: text(values['purchaseAttestationNumber']),
     purchaseAttestationDate: text(values['purchaseAttestationDate']),
     documentTaxComponentIds: [...documentTaxComponentIds],
-    lines: lines.getRawValue().map((line) => ({
-      productId: line.productId === '' ? null : line.productId,
-      description: typedText(line.description),
-      quantity: typedText(line.quantity),
-      unitId: line.unitId,
-      unitPriceNet: typedText(line.unitPriceNet),
-      ...lineDiscount(line),
-      taxComponentIds: [...line.taxComponentIds],
-      sourceDeliveryNoteLineId:
-        line.sourceDeliveryNoteLineId === '' ? null : line.sourceDeliveryNoteLineId,
-      lotCode:
-        line.productTracking === 'lot' || line.productTracking === 'serial'
-          ? text(line.lotCode)
-          : null,
-      // Only goods come back, so a line with no product never says so, whatever was ticked before the product went.
-      returned: line.returned && line.productId !== '',
-      deductsInvoiceId: line.deductsInvoiceId === '' ? null : line.deductsInvoiceId,
-      section: text(line.section),
-      creditedLineId: line.creditedLineId === '' ? null : line.creditedLineId,
-    })),
+    lines: lines.controls.map((group) => sentLine(group)),
     receivedBy,
+  };
+}
+
+/** A line as the API takes it: what its fields no longer ask is not sent. */
+function sentLine(group: LineGroup): InvoiceLineInput {
+  const line = group.getRawValue();
+  const left = leftBefore(group) !== null;
+  return {
+    productId: line.productId === '' ? null : line.productId,
+    description: typedText(line.description),
+    quantity: typedText(line.quantity),
+    unitId: line.unitId,
+    unitPriceNet: typedText(line.unitPriceNet),
+    ...lineDiscount(line),
+    taxComponentIds: [...line.taxComponentIds],
+    sourceDeliveryNoteLineId:
+      line.sourceDeliveryNoteLineId === '' ? null : line.sourceDeliveryNoteLineId,
+    lotCode: namesALot(group) ? text(line.lotCode) : null,
+    // Only goods come back, so a line with no product never says so, whatever was ticked before the product went.
+    returned: line.returned && line.productId !== '',
+    deductsInvoiceId: line.deductsInvoiceId === '' ? null : line.deductsInvoiceId,
+    section: text(line.section),
+    creditedLineId: line.creditedLineId === '' ? null : line.creditedLineId,
+    leftWithLineId: left ? line.leftWithLineId : null,
+    alreadyOut: left && line.alreadyOut,
   };
 }
 
@@ -1066,6 +1131,19 @@ export function handsGoods(
       (line.productId ?? '') !== '' &&
       (line.sourceDeliveryNoteLineId ?? '') === '' &&
       (line.deductsInvoiceId ?? '') === '',
+  );
+}
+
+/** Whether any goods left with an issued invoice itself: not those an invoice before it had already handed over. A list
+ * does not say how many those were; the API then asks for the receiver itself. */
+export function goodsLeft(lines: readonly InvoiceLine[]): boolean {
+  return handsGoods(
+    lines.filter(
+      (line) =>
+        !line.alreadyOut ||
+        (line.alreadyOutQuantity !== null &&
+          thousandths(line.quantity) > thousandths(line.alreadyOutQuantity)),
+    ),
   );
 }
 

@@ -100,6 +100,8 @@
       "above_due": "A payment is at most what is still due, {{amount}}.",
       "above_creditable": "A credit note gives back at most what “{{reference}}” invoiced, less its earlier credit notes: {{amount}}.",
       "returned_credit_note_only": "Only a credit note returns goods to stock.",
+      "already_out_unknown": "A line is already out only where it names the invoice its goods left with.",
+      "left_with_not_drafted": "A line bills goods that left with another invoice only where its draft already did, for the same product and unit.",
       "credited_line_of_invoice": "A credit note’s line gives back a line of the invoice it corrects.",
       "deposit_gives_no_deposit": "A deposit invoice gives no other deposit back.",
       "deposit_other_customer": "An invoice gives back only the deposits of its own customer.",

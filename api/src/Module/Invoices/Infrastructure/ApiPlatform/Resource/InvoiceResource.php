@@ -515,6 +515,10 @@ final class InvoiceResource
                 'returned' => ['type' => 'boolean', 'description' => 'On a credit note\'s line: its goods came back to stock when the note is issued. A credit note says so line by line, since a price correction returns nothing; any other document refuses it.'],
                 'section' => ['type' => ['string', 'null'], 'maxLength' => InvoiceLineDetails::SECTION_MAX, 'description' => 'The title of the section this line opens, which runs to the next titled line; null for a line opening none. Trimmed; blank is none. Printed, never sent in Factur-X. On a deposit given back, the titles sent are matched to its lines one for one only when every one of its lines is sent back; otherwise the titles the document already holds stay, and a deposit given back for the first time opens the first title sent.'],
                 'creditedLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'On a credit note\'s line: the line of the invoice it gives back, which a new credit note names on each line it copies. A line naming one discounted by an amount gives back its share of that discount by quantity, all that is left once the line is credited in full, whatever discount it is sent with. Null on any other line.'],
+                'leftWithLineId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'On an invoice\'s line: the line of an earlier invoice, credited without its goods coming back, that this one bills again. A draft in place of that invoice names it; a revision may keep or drop it, never add it, nor keep it for another product or unit. Null on any other line.'],
+                'alreadyOut' => ['type' => 'boolean', 'description' => 'Whether the goods of a line naming where they left are taken as already out: issuing the invoice then takes nothing of them out of stock, up to what is still out. Refused on a line naming none.'],
+                'alreadyOutQuantity' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'On a draft read by itself, how much of the goods of a line naming where they left is still out, which it may count as such; once issued, how much of the line was. Null on any other line, and in the list.'],
+                'leftWithInvoice' => ['type' => ['object', 'null'], 'readOnly' => true, 'description' => 'The invoice of `leftWithLineId`. Null on any other line, and in the list.', 'required' => ['invoiceId', 'number'], 'properties' => ['invoiceId' => ['type' => 'string', 'format' => 'uuid'], 'number' => ['type' => ['string', 'null']]]],
                 'deductsInvoiceId' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'A deposit invoice of the customer this line gives back, net and taxes as the deposit charged them. Sent on one line, it is written as one line per line of the deposit, from the deposit; what else the line says is not read. Null on any other line.'],
                 'id' => ['type' => 'string', 'format' => 'uuid', 'readOnly' => true, 'description' => 'The line, as a credit note names it. Written again on every revision of a draft.'],
                 'net' => ['type' => 'string', 'readOnly' => true],
@@ -541,6 +545,8 @@ final class InvoiceResource
         'deductsInvoiceId' => new Assert\Optional([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
         'section' => new Assert\Optional([new Assert\Type('string', groups: [self::WRITE])], groups: [self::WRITE]),
         'creditedLineId' => new Assert\Optional([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
+        'leftWithLineId' => new Assert\Optional([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
+        'alreadyOut' => new Assert\Optional([new Assert\Type('bool', groups: [self::WRITE])], groups: [self::WRITE]),
     ], allowExtraFields: true, groups: [self::WRITE])], groups: [self::WRITE])]
     #[ListLimit(ListLimits::DOCUMENT_LINES, groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
@@ -704,12 +710,13 @@ final class InvoiceResource
     public bool $offersCancel = true;
 
     /**
-     * @param bool                     $withCosts     whether the caller may read costs (product.cost.read), which each issued line froze
-     * @param array<string, string>    $sourceRoom    what a draft's lines may take of their delivery note lines, by note line id
-     * @param list<SourceDeliveryNote> $deliveryNotes the delivery notes its lines were taken from, each once, by number
-     * @param ReceiverRule|null        $receiverRule  whether its customer's invoices name who received; null on a page of the list
+     * @param bool                                                          $withCosts     whether the caller may read costs (product.cost.read), which each issued line froze
+     * @param array<string, string>                                         $sourceRoom    what a draft's lines may take of their delivery note lines, by note line id
+     * @param list<SourceDeliveryNote>                                      $deliveryNotes the delivery notes its lines were taken from, each once, by number
+     * @param ReceiverRule|null                                             $receiverRule  whether its customer's invoices name who received; null on a page of the list
+     * @param array<string, array{invoice: Invoice, quantity: string|null}> $alreadyOut    where the goods of its lines left before it, by line id; empty on a page of the list
      */
-    public static function of(Invoice $invoice, InvoiceFigures $figures, bool $withCosts = false, array $sourceRoom = [], array $deliveryNotes = [], ?ReceiverRule $receiverRule = null): self
+    public static function of(Invoice $invoice, InvoiceFigures $figures, bool $withCosts = false, array $sourceRoom = [], array $deliveryNotes = [], ?ReceiverRule $receiverRule = null, array $alreadyOut = []): self
     {
         $header = $invoice->getHeader();
         $resource = new self();
@@ -761,6 +768,10 @@ final class InvoiceResource
             'deductsInvoiceId' => $line->getDeduction()?->deposit->getId()->toRfc4122(),
             'section' => $line->getSection(),
             'creditedLineId' => $line->getCreditedLineId()?->toRfc4122(),
+            'leftWithLineId' => $line->getLeftWithLineId()?->toRfc4122(),
+            'alreadyOut' => $line->isAlreadyOut(),
+            'alreadyOutQuantity' => $alreadyOut[$line->getId()->toRfc4122()]['quantity'] ?? null,
+            'leftWithInvoice' => isset($alreadyOut[$line->getId()->toRfc4122()]) ? ['invoiceId' => $alreadyOut[$line->getId()->toRfc4122()]['invoice']->getId()->toRfc4122(), 'number' => $alreadyOut[$line->getId()->toRfc4122()]['invoice']->getNumber()] : null,
             'net' => $fixed['net'],
             'unitCost' => $withCosts ? $line->getUnitCost() : null,
         ], $invoice->getLines(), $figures->lines);
@@ -815,6 +826,8 @@ final class InvoiceResource
                 self::text($line, 'discountAmount'),
                 self::text($line, 'section'),
                 self::uuid(self::text($line, 'creditedLineId')),
+                self::uuid(self::text($line, 'leftWithLineId')),
+                true === ($line['alreadyOut'] ?? false),
             );
         }
 

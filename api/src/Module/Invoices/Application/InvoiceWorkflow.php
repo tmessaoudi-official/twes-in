@@ -98,6 +98,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         private TellCreditWatchers $creditWatchers,
         private CompanyLogo $logos,
         private PrintedWordings $wordings,
+        private GoodsAlreadyOut $goodsOut,
     ) {
     }
 
@@ -153,6 +154,9 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
             }
             // Before the series, as a mention is: an invoice that cannot name its parties takes no number.
             $this->parties->assertNamed($company, $invoice->getEstablishment(), $customer);
+            // Before who received them is asked and the stock is read: goods already out since an invoice credited are
+            // handed over by nobody and leave no stock.
+            $this->goodsOut->settle($invoice);
             // Before the series too: who received the goods an invoice hands over is printed on it, and the customer's
             // rule may have changed since the draft was saved.
             $invoice->assertReceiverRule(InvoiceReceiverSettings::ruleFor($this->settings, $customer));
@@ -282,8 +286,8 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
     }
 
     /**
-     * « Sortie sans stock enregistré », read before the series, on what the invoice sells itself: the lines a delivery
-     * note handed over left stock with that note. A sale its rule refuses, or one it asks confirmed that nobody who may
+     * « Sortie sans stock enregistré », read before the series, on what leaves with the invoice: the lines a delivery
+     * note handed over left stock with that note, and goods already out left it with an earlier invoice. A sale its rule refuses, or one it asks confirmed that nobody who may
      * confirmed, takes no number and moves nothing; a draft is never asked.
      *
      * @return list<SoldLine> what the invoice sells of its own lines, which SaleStock::takeOut takes out under the stock's
@@ -295,12 +299,12 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
     private function stockedEnough(Company $company, Invoice $invoice, ShortSaleConsent $consent): array
     {
         // What it hands over itself is said once, by the invoice: a deposit's goods leave with the final invoice.
-        $goods = array_flip(array_map(spl_object_id(...), $invoice->goodsOfItsOwn()));
+        $goods = array_flip(array_map(spl_object_id(...), $invoice->goodsLeavingWithIt()));
         $lines = [];
         foreach ($invoice->getLines() as $index => $line) {
             $product = $line->getProduct();
             if (null !== $product && isset($goods[spl_object_id($line)])) {
-                $lines[] = new SoldLine($index, $product->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode());
+                $lines[] = new SoldLine($index, $product->getId(), $line->getQuantityLeaving(), $line->getUnit()->getId(), $line->getLotCode());
             }
         }
         // No unit converts into another, so a line counted in another unit than its stock moves nothing; a company that

@@ -25,6 +25,11 @@ final readonly class NoIssuedInvoices implements IssuedInvoices
         return [];
     }
 
+    public function sharingGoods(Uuid $companyId, Uuid $invoiceId): array
+    {
+        return [];
+    }
+
     public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
     {
         return [];

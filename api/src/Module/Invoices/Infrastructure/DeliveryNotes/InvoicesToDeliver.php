@@ -67,7 +67,7 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
                 $line->getPosition(),
                 $line->getProduct() ?? throw new \LogicException('A line of goods names its product.'),
                 $line->getDescription(),
-                $line->getQuantity(),
+                $line->getQuantityLeaving(),
                 $line->getUnit(),
                 $line->getUnitPriceNet(),
                 array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),

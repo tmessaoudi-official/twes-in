@@ -38,6 +38,8 @@ const input: InvoiceInput = {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      leftWithLineId: null,
+      alreadyOut: false,
     },
   ],
 };
@@ -74,6 +76,10 @@ const issued = {
       sourceLeft: '2.500',
       productTracking: 'lot',
       lotCode: 'L-1',
+      leftWithLineId: 'l0',
+      alreadyOut: true,
+      alreadyOutQuantity: '1.000',
+      leftWithInvoice: { invoiceId: 'i0', number: 'FAC-2026-00001' },
       net: '10000.000',
     },
   ],
@@ -325,6 +331,10 @@ describe('InvoicesApi', () => {
       sourceLeft: '2.500',
       productTracking: 'lot',
       lotCode: 'L-1',
+      leftWithLineId: 'l0',
+      alreadyOut: true,
+      alreadyOutQuantity: '1.000',
+      leftWithInvoice: { invoiceId: 'i0', number: 'FAC-2026-00001' },
     });
     expect(invoice.payments[0]).toEqual({
       id: 'y1',

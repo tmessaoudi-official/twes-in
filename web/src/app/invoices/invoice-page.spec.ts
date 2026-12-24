@@ -246,6 +246,10 @@ const draft: InvoiceRow = {
       deductsInvoiceId: null,
       section: null,
       creditedLineId: null,
+      leftWithLineId: null,
+      alreadyOut: false,
+      alreadyOutQuantity: null,
+      leftWithInvoice: null,
       net: '1800.000',
     },
   ],
@@ -752,6 +756,8 @@ describe('InvoicePage', () => {
             deductsInvoiceId: null,
             section: null,
             creditedLineId: null,
+            leftWithLineId: null,
+            alreadyOut: false,
           },
         ],
       }),
@@ -1165,6 +1171,37 @@ describe('InvoicePage', () => {
     await open('i1');
     await settle();
     expect(q('line-0-stock')).not.toBeNull();
+  });
+
+  const goneLine = {
+    ...draft.lines[0],
+    leftWithLineId: 'l0',
+    alreadyOut: true,
+    alreadyOutQuantity: '1.000',
+    leftWithInvoice: { invoiceId: 'i0', number: 'FAC-2026-00001' },
+  };
+
+  it('says which line’s goods are already out, and lets it be taken off', async () => {
+    invoice.set({ ...draft, lines: [goneLine, draft.lines[0]] });
+    await open('i1');
+    await settle();
+
+    const box = () => q('line-0-already-out')?.querySelector('input') as HTMLInputElement;
+    expect(box().checked).toBe(true);
+    expect(box().getAttribute('aria-describedby')).toBe('line-0-already-out-hint');
+    expect(text('line-0-already-out-hint')).toContain('invoices.lines.already_out_whole');
+    expect(q('line-1-already-out')).toBeNull();
+
+    box().click();
+    await settle();
+    expect(text('line-0-already-out-hint')).toContain('invoices.lines.already_out_again');
+  });
+
+  it('says on an issued invoice which goods were already out', async () => {
+    invoice.set({ ...issued, lines: [goneLine] });
+    await open('i1');
+    await settle();
+    expect(text('invoice-lines-issued')).toContain('invoices.lines.already_out_whole');
   });
 
   const creditedLine = { ...draft.lines[0], discountAmount: '50.000', creditedLineId: 'l0' };
