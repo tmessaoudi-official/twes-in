@@ -102,12 +102,15 @@ export class SettingsPage implements OnInit {
   protected readonly rows = this.settings.rows;
   /** The settings the last save refused that no field of the form carries, named in the page's line. */
   protected readonly unplaced = signal<readonly FieldRefusal[]>([]);
-  protected readonly descriptor = computed(() =>
-    withTaxChoice(
-      withUnitChoice(companySettingsForm(this.settings.rows()), this.fiscal.units()),
+  protected readonly descriptor = computed(() => {
+    const form = companySettingsForm(this.settings.rows());
+    const held = this.values();
+    return withTaxChoice(
+      withUnitChoice(form, this.fiscal.units(), held),
       this.fiscal.taxes(),
-    ),
-  );
+      held,
+    );
+  });
   /** One form from the moment the chain is read: what it offers, and each save here or elsewhere, comes into it. */
   protected readonly form = keptForm({
     id: () => (this.settings.rows().length === 0 ? 'unread' : 'read'),
@@ -188,8 +191,8 @@ export class SettingsPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId && this.mayManage()) {
-      // The units name the default unit's choices, the taxes a late fee's; without them a unit stays the code it is
-      // held as and the taxes offer nothing.
+      // The units name the default unit's choices, the taxes a late fee's; without them each stays the code it is held
+      // as, and nothing else is offered.
       const fiscal = this.auth.hasPermission('fiscal.read')
         ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
         : Promise.resolve();

@@ -512,6 +512,41 @@ describe('SettingsPage', () => {
     expect(width()).toBe('3,1');
   });
 
+  it.each([
+    ['switched off since', [{ code: 'TVA19', name: 'TVA 19 %', isActive: false }]],
+    ['not read, by a role that may not or after a failure', []],
+  ])('saves the rest of the page while a late fee’s tax is %s', async (_, read) => {
+    const lineTaxes: SettingRow = {
+      ...terms,
+      key: 'late_fees.line_taxes',
+      chain: 'parties',
+      type: 'json',
+      labelKey: 'settings.late_fees.line_taxes',
+      defaultValue: [],
+      value: ['TVA19'],
+      levels: [{ level: 'company', value: ['TVA19'] }],
+      min: null,
+      max: null,
+    };
+    taxes.set(
+      read.map((tax) => ({ ...tax, kind: 'percentage_line' })) as unknown as TaxComponentRow[],
+    );
+    rows.set([terms, lineTaxes]);
+    await open();
+    const input = q('field-document__payment_terms_days') as HTMLInputElement;
+    input.value = '10';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+
+    q('record-save')!.click();
+    await settle();
+
+    expect(settings.save).toHaveBeenCalledTimes(1);
+    expect(settings.save.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ key: 'document.payment_terms_days', value: 10 }),
+    ]);
+  });
+
   it('keeps what is typed before the units and the taxes arrive', async () => {
     const unit: SettingRow = {
       ...terms,

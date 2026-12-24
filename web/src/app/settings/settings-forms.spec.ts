@@ -326,11 +326,11 @@ describe('withUnitChoice', () => {
 
   it("offers the default unit as the company's units by name, not as a code to type", () => {
     // « C62 » in a text box was a code nobody could read (sweep 2026-10-09).
-    const form = withUnitChoice(companySettingsForm([unit]), [
-      unitRow('C62', 'Pièce'),
-      unitRow('KGM', 'Kilogramme'),
-      unitRow('MTR', 'Mètre', false),
-    ]);
+    const form = withUnitChoice(
+      companySettingsForm([unit]),
+      [unitRow('C62', 'Pièce'), unitRow('KGM', 'Kilogramme'), unitRow('MTR', 'Mètre', false)],
+      { article__default_unit: 'C62' },
+    );
     const field = form.sections[0]?.fields.find((each) => each.id === 'article__default_unit');
 
     expect(field?.kind).toBe('select');
@@ -341,10 +341,24 @@ describe('withUnitChoice', () => {
     ]);
   });
 
+  it('keeps offering the default unit held once it is switched off, marked so', () => {
+    const form = withUnitChoice(
+      companySettingsForm([unit]),
+      [unitRow('C62', 'Pièce', false), unitRow('KGM', 'Kilogramme')],
+      { article__default_unit: 'C62' },
+    );
+    const field = form.sections[0]?.fields.find((each) => each.id === 'article__default_unit');
+
+    expect(field?.options).toEqual([
+      { value: 'KGM', label: 'Kilogramme', ownWords: true },
+      { value: 'C62', label: 'products.form.unit_switched_off', params: { unit: 'Pièce' } },
+    ]);
+  });
+
   it('leaves the field a code to type until the units are read, so it is never a choice of nothing', () => {
     const form = companySettingsForm([unit]);
 
-    expect(withUnitChoice(form, [])).toEqual(form);
+    expect(withUnitChoice(form, [], { article__default_unit: 'C62' })).toEqual(form);
   });
 });
 
@@ -385,13 +399,17 @@ describe('withTaxChoice', () => {
   });
 
   it("offers a late fee's taxes as the company's active line taxes by name, held as their codes", () => {
-    const form = withTaxChoice(companySettingsForm([lineTaxes]), [
-      tax('TVA19', 'TVA 19 %'),
-      tax('FODEC', 'FODEC 1 %'),
-      tax('TVA7', 'TVA 7 %', 'percentage_line', false),
-      tax('TIMBRE', 'Droit de timbre', 'fixed_document'),
-      tax('RS1', 'Retenue à la source 1 %', 'withholding_total'),
-    ]);
+    const form = withTaxChoice(
+      companySettingsForm([lineTaxes]),
+      [
+        tax('TVA19', 'TVA 19 %'),
+        tax('FODEC', 'FODEC 1 %'),
+        tax('TVA7', 'TVA 7 %', 'percentage_line', false),
+        tax('TIMBRE', 'Droit de timbre', 'fixed_document'),
+        tax('RS1', 'Retenue à la source 1 %', 'withholding_total'),
+      ],
+      { late_fees__line_taxes: ['TVA19'] },
+    );
     const field = form.sections[0]?.fields.find((each) => each.id === 'late_fees__line_taxes');
 
     expect(field?.kind).toBe('multiselect');
@@ -401,6 +419,22 @@ describe('withTaxChoice', () => {
       { value: 'FODEC', label: 'FODEC 1 %', ownWords: true },
     ]);
     expect(companySettingsValues([lineTaxes])).toEqual({ late_fees__line_taxes: ['TVA19'] });
+  });
+
+  it('keeps offering a tax held once it is switched off, marked so, and by its code while the taxes are unread', () => {
+    const held = { late_fees__line_taxes: ['TVA19'] };
+    const optionsOf = (taxes: TaxComponentRow[]) =>
+      withTaxChoice(companySettingsForm([lineTaxes]), taxes, held).sections[0]?.fields.find(
+        (each) => each.id === 'late_fees__line_taxes',
+      )?.options;
+
+    expect(
+      optionsOf([tax('TVA19', 'TVA 19 %', 'percentage_line', false), tax('FODEC', 'FODEC 1 %')]),
+    ).toEqual([
+      { value: 'FODEC', label: 'FODEC 1 %', ownWords: true },
+      { value: 'TVA19', label: 'form.tax_switched_off', params: { tax: 'TVA 19 %' } },
+    ]);
+    expect(optionsOf([])).toEqual([{ value: 'TVA19', label: 'TVA19', ownWords: true }]);
   });
 
   it('saves the codes picked and reads an unchanged pick as no change', () => {

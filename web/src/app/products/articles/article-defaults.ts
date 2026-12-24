@@ -107,6 +107,7 @@ export class ArticleDefaults {
         readOnly: !this.writable(),
       }),
       this.fiscal.units(),
+      settingsValues(this.settings.rows(), this.level()),
     ),
   );
   /** The subject by what it names: a record read again hands over a new object naming the same one. */
