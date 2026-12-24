@@ -201,10 +201,14 @@ class PaymentDeclaration implements CompanyOwned
         if (!$this->isOpen()) {
             throw new InvalidPayment('', 'This payment was already decided.', InvalidPayment::ALREADY_DECIDED);
         }
+        $note = self::trimmed($note);
+        if (null !== $note && mb_strlen($note) > DeclaredPayment::NOTE_MAX) {
+            throw new InvalidPayment('decisionNote', \sprintf('At most %d characters.', DeclaredPayment::NOTE_MAX), 'invalid_text', ['max' => DeclaredPayment::NOTE_MAX]);
+        }
         $this->status = $status->value;
         $this->decidedBy = $operatorId;
         $this->decidedAt = $now;
-        $this->decisionNote = self::trimmed($note);
+        $this->decisionNote = $note;
     }
 
     private static function trimmed(?string $value): ?string

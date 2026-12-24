@@ -333,6 +333,29 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertSame(['whole_number_between', ['min' => 1, 'max' => PaymentDeclarationResource::MAX_PERIODS]], $this->refusalOf('periods'));
     }
 
+    /** What the operator answers is as long as what the company may write, whichever way it is decided; a rejection covers no period, so it judges none. */
+    public function testAnAnswerTooLongIsSaidUnderItsFieldAndARejectionIgnoresThePeriods(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30)]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+
+        foreach (['reject', 'confirm'] as $decision) {
+            $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/'.$decision, ['decisionNote' => str_repeat('é', DeclaredPayment::NOTE_MAX + 1)]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $decision);
+            self::assertSame(['invalid_text', ['max' => DeclaredPayment::NOTE_MAX]], $this->refusalOf('decisionNote'), $decision);
+        }
+        self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'it still waits');
+
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => str_repeat('é', DeclaredPayment::NOTE_MAX), 'periods' => 0]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('rejected', $this->json()['status']);
+    }
+
     /**
      * A subscription stopped while a payment waited: confirming it would cover nothing, which is refused and said rather
      * than answered as a success. Terms put back, the same payment is confirmed; it may be rejected meanwhile.
