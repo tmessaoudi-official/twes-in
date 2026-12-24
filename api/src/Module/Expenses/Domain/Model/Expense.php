@@ -752,6 +752,31 @@ class Expense implements CompanyOwned
         return $this->withholdingRate;
     }
 
+    /**
+     * What the payment withheld on each part of the bill, in the order of getWithholdingOperations(), adding up to the
+     * amount it kept: that amount was fixed when the supplier was paid, and a part split otherwise since could be a
+     * millime off it. The difference is the largest part's.
+     *
+     * @return list<string>
+     */
+    public function getWithheldByOperation(int $currencyScale): array
+    {
+        $operations = $this->getWithholdingOperations();
+        $withheld = array_map(fn (WithholdingOperation $operation): string => $operation->withheld($this->withholdingRate ?? '0', $currencyScale), $operations);
+        $off = Decimal::of($this->withholdingAmount ?? '0')->sub(Decimal::sum(array_map(Decimal::of(...), $withheld)));
+        if ([] === $operations || 0 === $off->compare(0)) {
+            return $withheld;
+        }
+        $largest = 0;
+        foreach ($operations as $index => $operation) {
+            if (Decimal::of($operation->amountIncludingVat)->compare(Decimal::of($operations[$largest]->amountIncludingVat)) > 0) {
+                $largest = $index;
+            }
+        }
+
+        return array_values(array_replace($withheld, [$largest => self::stored(Decimal::of($withheld[$largest])->add($off))]));
+    }
+
     /** What was withheld from the supplier at payment; null when nothing was. */
     public function getWithholdingAmount(): ?string
     {

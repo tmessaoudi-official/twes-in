@@ -139,11 +139,9 @@ final readonly class DeclareTejWithholdings
         $code = $expense->getWithholdingOperationCode() ?? throw new \LogicException('A declared payment names its operation.');
         $rate = $expense->getWithholdingRate() ?? '0';
 
-        // One operation a VAT rate, each withheld on its own amount taxes included, as the payment was: the stamp is in
-        // none of them, so what the supplier was handed exceeds the declared net paid by it.
-        $operations = array_map(static function (WithholdingOperation $operation) use ($code, $expense, $rate): TejOperation {
-            $withheld = $operation->withheld($rate, 3);
-
+        // One operation a VAT rate, each withheld on its own amount taxes included, as the payment was, and in all what the
+        // payment kept: the stamp is in none of them, so what the supplier was handed exceeds the declared net paid by it.
+        $operations = array_map(static function (WithholdingOperation $operation, string $withheld) use ($code, $expense, $rate): TejOperation {
             return new TejOperation(
                 $code,
                 (int) $expense->getDate()->format('Y'),
@@ -155,7 +153,7 @@ final readonly class DeclareTejWithholdings
                 self::millimes($withheld),
                 self::millimes((string) Decimal::of($operation->amountIncludingVat)->sub(Decimal::of($withheld))),
             );
-        }, $expense->getWithholdingOperations());
+        }, $expense->getWithholdingOperations(), $expense->getWithheldByOperation(3));
         if ([] === $operations) {
             throw new \LogicException('A bill above zero has a part at a VAT rate or at none.');
         }

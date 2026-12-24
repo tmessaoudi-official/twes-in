@@ -121,6 +121,34 @@ final class DeclareTejWithholdingsTest extends TestCase
         self::assertSame(['amountNet' => 1210000, 'vatAmount' => 205900, 'amountGross' => 1415900, 'withheld' => 21239, 'netPaid' => 1394661], $certificates[0]->totals(), 'the stamp is in no operation');
     }
 
+    /**
+     * A payment made by a release that split the bill otherwise keeps what it withheld, to the millime: that is what the
+     * supplier was paid without and what the books say, so the certificate declares it, never a figure worked out again.
+     */
+    public function testACertificateDeclaresWhatThePaymentKeptNotWhatTodaysSplitWouldWithhold(): void
+    {
+        $fodec = TaxComponent::create($this->acme, 'FODEC', 'FODEC', TaxFamily::Levy, '1', null, null, true, false, null, 1, 3, $this->now);
+        $vat7 = TaxComponent::create($this->acme, 'TVA7', 'TVA7', TaxFamily::Vat, '7', null, null, false, false, null, 2, 3, $this->now);
+        // FODEC printed 8.329 where 8.328 is worked out: 1000.950 taxes included, 1 % of it 10.0095, rounded up today.
+        $bill = new ExpenseAmounts([new ExpenseAmountLine('832.806', [$this->vat19, $fodec], 3), new ExpenseAmountLine('100', [$vat7], 3)], [], ['FODEC' => '8.329']);
+        $expense = Expense::create($this->acme, new ExpenseDetails(new \DateTimeImmutable('2026-09-01'), 'Quincaillerie', 'F-78'), $bill, $this->sotumag, $this->purchases, 3, RoundingPoint::PerRateGroup, $this->now);
+        $expense->record($this->now);
+        $expense->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-10'), new \DateTimeImmutable('2026-09-20'), $this->now, '1', 3, TejOperationCode::Rs7_000002);
+        self::assertSame('11.080', $expense->getWithholdingAmount());
+        // As stored by the release that counted the printed millime apart.
+        new \ReflectionProperty(Expense::class, 'withholdingAmount')->setValue($expense, '11.079');
+        $this->stored[] = $expense;
+
+        $certificate = $this->declare(2026, 9)->certificates[0];
+
+        self::assertSame(
+            [[1000950, 10009, 990941], [107000, 1070, 105930]],
+            array_map(static fn ($operation): array => [$operation->amountGross, $operation->withheld, $operation->netPaid], $certificate->operations),
+            'the millime is the largest part\'s, what the other withheld untouched',
+        );
+        self::assertSame(11079, $certificate->totals()['withheld']);
+    }
+
     public function testTheInvoiceYearIsTheExpensesOwn(): void
     {
         $this->paid('1500', '2026-09-02', '1', TejOperationCode::Rs7_000002, '2025-12-30');
