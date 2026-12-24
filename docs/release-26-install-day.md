@@ -120,7 +120,7 @@ Reload the page after an import to see cost histories and a vendor's « Achats �
 
 ## 6. Tell the owner
 
-- « À surveiller » reads 4,013; it falls as units are confirmed and stock counted (« Compter le stock »).
+- « À surveiller » reads 4,013; it falls as units are confirmed and stock counted (« Comptage »).
 - 126 products have no price: « Produits », filter « Inactif », enter the price, switch on.
 - 1,655 prices were worked out at 19 % (« TVA à vérifier »): for another rate, fix the tax, retype the price with taxes.
 - « À vérifier » marks a doubt from the conversion: clear it once checked.

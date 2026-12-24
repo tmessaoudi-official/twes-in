@@ -73,7 +73,7 @@ If it finds something Claude cannot fix the same day, install day stays Monday a
 reads 4,013 after the import (measured on a company holding the five files, 2026-10-25): 3,974 products, every one
 imported switched on (4,100 less the 126 without a price), still to have its unit confirmed and its stock counted, and
 the 39 vendors with their « À vérifier » mark. It goes down as each product's unit is confirmed and its stock
-counted (« Compter le stock »), not by an update: the update that left barcodes and categories out of it is already in
+counted (« Comptage »), not by an update: the update that left barcodes and categories out of it is already in
 this release.
 
 Two ways to run Docker on Windows; pick one at the shop (docs/START.md § 16 compares them):
