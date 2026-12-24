@@ -16,7 +16,7 @@ import type { InboxEntry } from './notifications-types';
 import { sessionSignal } from '../shared/session/session-data';
 
 /**
- * The notification centre as signals, and the one realtime connection of the signed-in shell. The API's rows are
+ * The notification centre as signals, and the one realtime connection of the tab, which `keepConnected` opens. The API's rows are
  * the truth (docs/SPEC.md § 7, 2026-09-13): a notification carries no state here, it only says "read the centre
  * again"; a change to data goes to LiveChanges for the screens showing it (§ 7, 2026-09-17), and what a paired phone
  * sends goes to PhonePairing.
@@ -77,8 +77,12 @@ export class NotificationsFacade {
     }
   }
 
-  /** Opens the connection, closing any previous one: its token named the previous company's channel. */
-  connect(): void {
+  /**
+   * Opens the connection, closing any previous one: its token named the previous company's channel. A screen showing no
+   * centre (`centre: false`) hears only what changed: while the customer screen holds the sign-in, the API refuses it
+   * the notifications.
+   */
+  connect({ centre = true }: { readonly centre?: boolean } = {}): void {
     this.disconnect();
     const { protocol, host } = this.document.location;
     const scheme = protocol === 'https:' ? 'wss' : 'ws';
@@ -89,10 +93,10 @@ export class NotificationsFacade {
       () => this.api.realtimeToken(),
       (data) => {
         // A paired phone's scan is for the tab that lent it (docs/SPEC.md § 7, 2026-09-23 09:45), not a notification.
-        if (this.pairing.receive(data)) return;
+        if (centre && this.pairing.receive(data)) return;
         if (isChange(data)) {
           this.live.receive(data);
-        } else {
+        } else if (centre) {
           void this.refresh();
         }
       },
@@ -105,7 +109,7 @@ export class NotificationsFacade {
         // is never sent again and nothing names it, so every screen of the tab and the bell read again.
         if (connectedBefore) {
           this.live.reconnected();
-          void this.refresh();
+          if (centre) void this.refresh();
         }
         connectedBefore = true;
       },

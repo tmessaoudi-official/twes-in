@@ -12,6 +12,8 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthFacade } from '../auth/auth-facade';
+import { NotificationsFacade } from '../notifications/notifications-facade';
 import { CustomerView } from '../shared/customer-view/customer-view';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { Session } from '../shared/session/session';
@@ -60,6 +62,7 @@ describe('CustomerScreenPage', () => {
   const sfax: ScreenPlace = { id: 'e2', code: '001', name: 'Agence de Sfax', isDefault: false };
   const view = { on: vi.fn(), leave: vi.fn() };
   const router = { navigateByUrl: vi.fn() };
+  const realtime = { connect: vi.fn(), disconnect: vi.fn(), refresh: vi.fn() };
   let fixture: ComponentFixture<CustomerScreenPage>;
 
   const q = (testId: string): HTMLElement | null =>
@@ -89,6 +92,7 @@ describe('CustomerScreenPage', () => {
     view.on.mockReset().mockResolvedValue(true);
     view.leave.mockReset().mockResolvedValue(true);
     router.navigateByUrl.mockReset().mockResolvedValue(true);
+    Object.values(realtime).forEach((called) => called.mockReset());
     TestBed.configureTestingModule({
       imports: [CustomerScreenPage],
       providers: [
@@ -108,6 +112,8 @@ describe('CustomerScreenPage', () => {
             }),
           },
         },
+        { provide: AuthFacade, useExisting: Session },
+        { provide: NotificationsFacade, useValue: realtime },
         {
           provide: FormatFacade,
           useValue: {
@@ -197,10 +203,27 @@ describe('CustomerScreenPage', () => {
   });
 
   // Audit 2026-10-06, C-7: the screen faces a customer, so a price or stock changed elsewhere shows without a reload.
+  // The shell's bell holds the connection of every other screen; this one is outside the shell and holds its own.
+  it('is told of what changes elsewhere while it is open, never asking the notifications it cannot show', () => {
+    expect(realtime.connect).toHaveBeenCalledExactlyOnceWith({ centre: false });
+    expect(realtime.refresh).not.toHaveBeenCalled();
+
+    fixture.destroy();
+    expect(realtime.disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it('asks its last search again when a price, a product or the stock changes elsewhere', async () => {
     api.find.mockResolvedValue([screw]);
     await look('vis');
-    for (const kind of ['price_list', 'product', 'stock', 'delivery_note', 'invoice']) {
+    for (const kind of [
+      'price_list',
+      'product',
+      'stock',
+      'delivery_note',
+      'invoice',
+      'tax_component',
+      'company_setting',
+    ]) {
       api.find.mockClear();
       api.find.mockResolvedValue([{ ...screw, inStock: false }]);
       await announceSaved(kind, 'x1');
@@ -380,6 +403,37 @@ describe('CustomerScreenPage', () => {
       await moveToSfax();
       await settle();
       expect(q('customer-screen-failed')).toBeNull();
+    });
+
+    it('keeps the place it remembers when the list cannot be read, saying so, and names it once it can', async () => {
+      api.places.mockRejectedValue(new Error('network'));
+      storage.setItem('twes.customer-screen.place', JSON.stringify({ c1: 'e2' }));
+      await reopen();
+      expect(q('customer-screen-places-failed')).not.toBeNull();
+      api.find.mockResolvedValue([screw]);
+
+      await look('vis');
+      expect(api.find).toHaveBeenCalledWith('c1', 'vis', 'e2');
+
+      // The next answer of the API is as good a moment as any to read what it could not.
+      api.places.mockResolvedValue([main, sfax]);
+      await look('vis');
+      await settle();
+      expect(q('customer-screen-places-failed')).toBeNull();
+      expect(q('customer-screen-place')!.textContent).toContain('Agence de Sfax');
+    });
+
+    it('looks nothing up at a place it does not know when the list cannot be read, until it is read', async () => {
+      api.places.mockRejectedValue(new Error('network'));
+      await reopen();
+      expect(q('customer-screen-form')).toBeNull();
+
+      api.places.mockResolvedValue([main, sfax]);
+      q('customer-screen-places-retry')!.click();
+      await settle();
+      await settle();
+      expect(q('customer-screen-places-failed')).toBeNull();
+      expect(q('customer-screen-places')).not.toBeNull();
     });
 
     it('asks nothing of a company with one establishment', async () => {

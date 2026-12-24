@@ -21,7 +21,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { CompanyBrand } from '../company/company-brand';
+import { keepConnected } from '../notifications/live-connection';
 import { TranslatePipe } from '@ngx-translate/core';
+import { LatestRequest } from '../shared/feedback/request-state';
+import { ReadFailed } from '../shared/feedback/read-failed';
 import { CustomerView } from '../shared/customer-view/customer-view';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
@@ -44,7 +47,8 @@ import { typedText } from '../shared/form/typed-text';
  * Enter is a search like any other. Outside the shell, so it carries no menu.
  *
  * It stands at one establishment and says that establishment's stock: at a company with several, it asks where it
- * stands the first time and remembers the answer on the device, per company.
+ * stands the first time and remembers the answer on the device, per company. When the establishments cannot be read, it
+ * stands where the device remembers, and waits when it remembers none: never at the default one, unsaid.
  */
 @Component({
   selector: 'app-customer-screen-page',
@@ -58,6 +62,7 @@ import { typedText } from '../shared/form/typed-text';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    ReadFailed,
     TranslatePipe,
   ],
   templateUrl: './customer-screen-page.html',
@@ -86,6 +91,9 @@ export class CustomerScreenPage {
   protected readonly currency = computed(() => this.session.me()?.company?.currency ?? '');
   /** The establishments the screen may stand at; it asks only when there are several. */
   protected readonly places = signal<readonly ScreenPlace[]>([]);
+  /** The establishments could not be read: said with « Réessayer », and read again with the next answer of the API. */
+  protected readonly placesUnread = signal(false);
+  private readonly placeReads = new LatestRequest();
   /** Where it stands; null says the default establishment's stock, which the API reads when none is named. */
   protected readonly place = signal<string | null>(null);
   protected readonly placeName = computed(
@@ -97,14 +105,21 @@ export class CustomerScreenPage {
   protected readonly ready = signal(false);
 
   constructor() {
+    // Outside the shell, whose bell holds the connection of every other screen.
+    keepConnected({ centre: false });
     void this.holdTheSignIn();
     void this.standSomewhere();
-    // The screen faces a customer: a price, a promotion or the stock changed elsewhere shows without a reload.
+    // The screen faces a customer: a price, a promotion, a tax or the stock changed elsewhere shows without a reload.
     this.live.reloadOn(
-      ['price_list', 'product', 'stock', 'delivery_note', 'invoice'],
-      () => this.lookAgain(),
+      ['price_list', 'product', 'stock', 'delivery_note', 'invoice', 'tax_component'],
+      () => this.readAgain(),
       this.destroyRef,
     );
+  }
+
+  private async readAgain(): Promise<void> {
+    if (this.placesUnread()) await this.standSomewhere();
+    await this.lookAgain();
   }
 
   /** The last search asked again, as it stands: the words and the field are left as they are. */
@@ -123,23 +138,37 @@ export class CustomerScreenPage {
     }
   }
 
-  private async standSomewhere(): Promise<void> {
+  protected async standSomewhere(): Promise<void> {
     const companyId = this.session.me()?.company?.id;
-    let places: ScreenPlace[] = [];
+    if (companyId === undefined) {
+      this.ready.set(true);
+      return;
+    }
+    const remembered = rememberedPlace(this.storage, companyId);
     try {
-      if (companyId !== undefined) places = await this.api.places(companyId);
+      await this.placeReads.take(
+        () => this.api.places(companyId),
+        (places) => {
+          this.placesUnread.set(false);
+          this.places.set(places);
+          if (places.length > 1) {
+            if (places.some((place) => place.id === remembered)) this.place.set(remembered);
+            else this.choosing.set(true);
+          } else {
+            this.place.set(null);
+          }
+          this.ready.set(true);
+          this.focusLater();
+        },
+      );
     } catch {
-      // failure-kept: the list could not be read: with nothing to choose from, the screen says the default establishment's stock,
-      // as it does at a company with one.
+      // Said on the page, with « Réessayer ». A place deleted since is answered as not said, never as another's.
+      this.placesUnread.set(true);
+      if (remembered === null || this.ready()) return;
+      this.place.set(remembered);
+      this.ready.set(true);
+      this.focusLater();
     }
-    this.places.set(places);
-    if (places.length > 1 && companyId !== undefined) {
-      const remembered = rememberedPlace(this.storage, companyId);
-      if (places.some((place) => place.id === remembered)) this.place.set(remembered);
-      else this.choosing.set(true);
-    }
-    this.ready.set(true);
-    this.focusLater();
   }
 
   protected choose(placeId: string): void {
@@ -177,6 +206,7 @@ export class CustomerScreenPage {
       if (turn !== this.turn) return;
       this.results.set(found);
       this.failed.set(false);
+      if (this.placesUnread()) void this.standSomewhere();
       // The stock of a place deleted meanwhile is answered as not said: make sure the place is still there.
       if (placeId !== null && found.length > 0 && found.every((item) => item.inStock === null)) {
         await this.stillThere(companyId, placeId);

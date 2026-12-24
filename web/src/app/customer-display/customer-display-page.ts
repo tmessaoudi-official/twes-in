@@ -3,8 +3,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { CompanyBrand } from '../company/company-brand';
 import { TranslatePipe } from '@ngx-translate/core';
+import { keepConnected } from '../notifications/live-connection';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
+import { LatestRequest } from '../shared/feedback/request-state';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { Session } from '../shared/session/session';
 import { SettingsApi } from '../shared/settings/settings-api';
 import { typedText } from '../shared/form/typed-text';
@@ -29,18 +32,30 @@ export class CustomerDisplayPage {
   /** The company's « Afficher aussi le prix HT »: the price without tax beside the one with it, never instead. */
   protected readonly showsNet = signal(false);
 
+  private readonly reads = new LatestRequest();
+
   constructor() {
+    // Outside the shell, whose bell holds the connection of every other screen: the window stays open all day.
+    keepConnected({ centre: false });
+    void this.readShowsNet();
+    // No record is shown from the API: only a setting of the company, or of the platform, moves this.
+    inject(LiveChanges).reloadOn([], () => this.readShowsNet(), inject(DestroyRef));
+  }
+
+  private async readShowsNet(): Promise<void> {
     const companyId = this.session.me()?.company?.id;
     if (companyId === undefined) return;
-    void this.settings
-      .chain(companyId, 'articles')
-      .then((rows) =>
-        this.showsNet.set(
-          rows.find((row) => row.key === 'article.show_price_excl_tax')?.value === true,
-        ),
-      )
-      // failure-kept: A display that cannot read it keeps to the price with tax alone, which is what the law asks for.
-      .catch(() => undefined);
+    try {
+      await this.reads.take(
+        () => this.settings.chain(companyId, 'articles'),
+        (rows) =>
+          this.showsNet.set(
+            rows.find((row) => row.key === 'article.show_price_excl_tax')?.value === true,
+          ),
+      );
+    } catch {
+      // failure-kept: what it last read stands; before any answer, the price with tax alone, which is what the law asks for.
+    }
   }
 
   /** A quantity as the customer counts: the screen's decimal sign, without the zeros the unit's scale pads it with. */

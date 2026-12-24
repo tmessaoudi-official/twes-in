@@ -5,24 +5,22 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   input,
-  untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
+import { keepConnected } from './live-connection';
 import { NotificationPanel } from './notification-panel';
 import { NotificationsFacade } from './notifications-facade';
 import { Label } from '../shared/a11y/label';
 
 /**
- * The bell and the centre it opens as a panel: a row at the foot of the rail, or an icon in a phone's bar. It owns the realtime connection's lifetime:
- * open while the shell is on screen, reopened whenever the session moves to another company, closed when the shell
- * goes, taking an open panel with it.
+ * The bell and the centre it opens as a panel: a row at the foot of the rail, or an icon in a phone's bar. It keeps the
+ * realtime connection of every page inside the shell (`keepConnected`), and goes with the shell, taking an open panel
+ * with it.
  */
 @Component({
   selector: 'app-notification-bell',
@@ -45,30 +43,8 @@ export class NotificationBell {
   protected readonly badge = computed(() => (this.unread() > 9 ? '9+' : String(this.unread())));
 
   constructor() {
-    const auth = inject(AuthFacade);
-    // Signed out reads as null, apart from a session with no company: a sign-out would otherwise reconnect and refresh
-    // on a session the API has just ended, and their 401s read as a session that expired on its own.
-    // A company not proved yet is heard once it is: its channel is in the token issued after the proof.
-    const companyId = computed(() => {
-      const me = auth.me();
-      if (me === null) return null;
-      return `${me.company?.id ?? ''}|${(me.companyProof ?? null) === null ? 'proved' : 'asked'}`;
-    });
-    effect(() => {
-      const signedIn = companyId() !== null;
-      untracked(() => {
-        if (!signedIn) {
-          this.facade.disconnect();
-          return;
-        }
-        this.facade.connect();
-        void this.facade.refresh();
-      });
-    });
-    inject(DestroyRef).onDestroy(() => {
-      this.panel?.close();
-      this.facade.disconnect();
-    });
+    keepConnected({ centre: true });
+    inject(DestroyRef).onDestroy(() => this.panel?.close());
   }
 
   protected open(): void {

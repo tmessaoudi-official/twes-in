@@ -145,6 +145,22 @@ describe('NotificationsFacade', () => {
     expect(live.receive).not.toHaveBeenCalled();
   });
 
+  it('hears only what changed for a screen that shows no centre, which may not even read it', () => {
+    facade.connect({ centre: false });
+    const change = { type: 'changed', kind: 'product', id: 'p1' };
+
+    opened[0].onPublication(change);
+    opened[0].onPublication({ type: 'invitation.received', payload: {} });
+    opened[0].onPublication({ type: 'pairing' });
+    opened[0].onConnected?.();
+    opened[0].onConnected?.();
+
+    expect(live.receive).toHaveBeenCalledExactlyOnceWith(change);
+    expect(live.reconnected).toHaveBeenCalledOnce();
+    expect(pairing.receive).not.toHaveBeenCalled();
+    expect(api.list).not.toHaveBeenCalled();
+  });
+
   // Every session of the person ended: the server closes the connection for good, and the screens ask whether this
   // tab's session still stands, as they do when they hear it said; any other close says nothing.
   it('hands the screens a session ended when the server closes the connection for that reason', () => {

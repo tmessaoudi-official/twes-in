@@ -8,6 +8,10 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthFacade } from '../auth/auth-facade';
+import { NotificationsFacade } from '../notifications/notifications-facade';
+import { provideQuietFeedback } from '../shared/testing/feedback';
+import { announceSaved } from '../shared/testing/live';
 import {
   CUSTOMER_DISPLAY_CHANNEL,
   CustomerDisplay,
@@ -28,6 +32,7 @@ class StaticLoader implements TranslateLoader {
 
 describe('CustomerDisplayPage', () => {
   const settings = { chain: vi.fn() };
+  const realtime = { connect: vi.fn(), disconnect: vi.fn(), refresh: vi.fn() };
   let channels: FakeDisplayChannels;
   let fixture: ComponentFixture<CustomerDisplayPage>;
 
@@ -36,6 +41,7 @@ describe('CustomerDisplayPage', () => {
 
   beforeEach(() => {
     settings.chain.mockReset();
+    Object.values(realtime).forEach((called) => called.mockReset());
     settings.chain.mockResolvedValue([
       { key: 'article.show_price_excl_tax', value: false } as SettingRow,
     ]);
@@ -43,6 +49,7 @@ describe('CustomerDisplayPage', () => {
     TestBed.configureTestingModule({
       imports: [CustomerDisplayPage],
       providers: [
+        ...provideQuietFeedback(),
         provideTranslateService(),
         provideTranslateLoader(StaticLoader),
         { provide: CUSTOMER_DISPLAY_CHANNEL, useValue: channels.opener },
@@ -51,6 +58,8 @@ describe('CustomerDisplayPage', () => {
           provide: Session,
           useValue: { me: () => ({ company: { id: 'c1', name: 'Demo', currency: 'TND' } }) },
         },
+        { provide: AuthFacade, useExisting: Session },
+        { provide: NotificationsFacade, useValue: realtime },
         {
           provide: FormatFacade,
           useValue: { ...figuresIn(), amount: (value: string) => `~${value}` },
@@ -126,6 +135,35 @@ describe('CustomerDisplayPage', () => {
     fixture.detectChanges();
     expect(q('customer-display-net')?.textContent).toContain('~1.000 TND');
     expect(q('customer-display-line')?.textContent).toContain('~1.190 TND');
+  });
+
+  // The window stays open all day at the counter: a setting changed meanwhile reaches it.
+  it('takes up « Afficher aussi le prix HT » as soon as the company changes it, and keeps it when it cannot be read', async () => {
+    fixture = TestBed.createComponent(CustomerDisplayPage);
+    await fixture.whenStable();
+    TestBed.inject(CustomerDisplay).show({
+      name: 'Vis',
+      quantity: '2',
+      unitPrice: '1.190',
+      unitPriceNet: '1.000',
+    });
+    fixture.detectChanges();
+    expect(realtime.connect).toHaveBeenCalledExactlyOnceWith({ centre: false });
+    expect(q('customer-display-net')).toBeNull();
+
+    settings.chain.mockResolvedValue([
+      { key: 'article.show_price_excl_tax', value: true } as SettingRow,
+    ]);
+    await announceSaved('company_setting', 'x1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q('customer-display-net')?.textContent).toContain('~1.000 TND');
+
+    settings.chain.mockRejectedValue(new Error('network'));
+    await announceSaved('company_setting', 'x1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q('customer-display-net')).not.toBeNull();
   });
 
   it('shows what the sale comes to once saved', () => {

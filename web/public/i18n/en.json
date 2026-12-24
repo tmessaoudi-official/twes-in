@@ -2929,6 +2929,7 @@
     "since": "since {{date}}",
     "places_title": "Where does this screen stand?",
     "places_intro": "It will say this establishment's stock. The choice is kept on this device.",
+    "places_failed": "The list of establishments could not be read.",
     "place": "Establishment:",
     "place_change": "Change establishment"
   },

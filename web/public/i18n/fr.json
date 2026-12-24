@@ -2929,6 +2929,7 @@
     "since": "depuis le {{date}}",
     "places_title": "Où se trouve cet écran ?",
     "places_intro": "Il dira le stock de cet établissement. Ce choix est gardé sur cet appareil.",
+    "places_failed": "La liste des établissements n’a pas pu être lue.",
     "place": "Établissement :",
     "place_change": "Changer d’établissement"
   },

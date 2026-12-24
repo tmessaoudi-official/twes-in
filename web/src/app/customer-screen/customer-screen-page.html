@@ -10,6 +10,15 @@
     </button>
   </header>
 
+  @if (placesUnread()) {
+    <app-read-failed
+      testId="customer-screen-places-failed"
+      retryTestId="customer-screen-places-retry"
+      (retry)="standSomewhere()"
+    >
+      {{ 'customer_screen.places_failed' | translate }}
+    </app-read-failed>
+  }
   @if (choosing()) {
     <section class="flex flex-col gap-4" data-testid="customer-screen-places">
       <h2 class="m-0 text-heading">{{ 'customer_screen.places_title' | translate }}</h2>
