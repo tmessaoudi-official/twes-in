@@ -177,6 +177,10 @@ the withdrawn release's code at every start of the computer. On the shop's compu
 --filter label=com.docker.compose.project=twes-in --filter label=com.docker.compose.service=import-worker)` removes it; it
 holds no data, and the next update makes it again. Later releases remove such a container themselves.
 
+**The first update of a shop scheduled by v2026.10.30.1 on Linux, or with Docker Engine inside WSL.** Its systemd units
+require Docker, so while Docker is down nothing runs and nobody is told. An update cannot write them again: `twes tick`
+mails it once and `twes status` says it until `twes schedule` is run on that computer, which asks for sudo.
+
 ## Patch a release
 
 Tried in the scripts' own tests (`scripts/release/tests/tag-release.test.sh`, `publish.test.sh`,
@@ -368,10 +372,13 @@ checkout:
 
 1. `bash scripts/onprem/twes hold on`: the scheduled tick, an update and the start at boot act on nothing until the hold
    ends; without it a tick in the middle of the restore starts the installation again on a database being written back.
-2. `git checkout --detach <the release before the update>`: the code that ran on that backup. Its three images must be on
-   the computer, as step 7 fetches none: `docker image inspect <image>` for each one `~/.twes-in/releases/<commit>.env`
-   names, and `docker pull <image>` for one that was removed, before anything is stopped.
-3. `… deploy.sh --compose <values> stop`: every container stopped, no volume removed.
+2. `… deploy.sh --compose <values> stop`: every container stopped, no volume removed, while the checkout still names every
+   service of the release that runs; the one gone back to may not know them all. The three images of the release gone back
+   to must be on the computer, as step 7 fetches none: before stopping anything, `docker image inspect <image>` for each
+   one `~/.twes-in/releases/<commit>.env` names, and `docker pull <image>` for one that was removed.
+3. `git checkout --detach <the release before the update>`: the code that ran on that backup. Where the checkout had gone
+   back already, a container of the release left may still run: « A shop taken back to v2026.10.30.1 keeps a container of
+   the release it left », above, removes it.
 4. `… run --rm --no-deps restore gosu postgres pgbackrest … --set=<label> --type=immediate --target-action=promote --delta
    restore < /dev/null`: the database's volume written back to the end of that backup; `--delta` rewrites only what differs.
    If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:

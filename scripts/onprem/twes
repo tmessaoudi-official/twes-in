@@ -626,6 +626,17 @@ schedule() {
   rm -rf "$units"
   say "scheduled: twes-in-start.service at boot, twes-in-tick.timer every quarter hour, as user $account"
 }
+# Units a release up to v2026.10.30.1 wrote require Docker: while it is down they start nothing, so nobody is told, and
+# Docker starting again stops a tick midway. An update writes no unit, which takes sudo: said until schedule is run again.
+units_outdated() { grep -qsE '^Requires=(.* )?docker\.service' "${TWES_SYSTEMD_DIR:-/etc/systemd/system}"/twes-in-{start,tick}.service; }
+tell_units_outdated() {
+  units_outdated || { rm -f "$state/units-told"; return 0; }
+  [[ ! -f "$state/units-told" ]] || return 0
+  note units-told "$(now)"
+  say "the schedule was written by an older release and waits for Docker: twes schedule writes it again"
+  mail_alert "[twes-in $(hostname)] La planification est à écrire à nouveau" \
+    "Le démarrage et les contrôles de cet ordinateur sont planifiés par une version plus ancienne : quand Docker ne démarre pas, ils ne se lancent pas non plus et personne n'est prévenu. Sur cet ordinateur, lancez une fois « twes schedule » (sudo est demandé) : la planification est écrite à nouveau et rien d'autre ne change."
+}
 # The command itself, as sudo runs it, never one of this script's functions of the same name: as root, `install` was
 # twes install, which scheduled, which installed again, until bash fell over.
 as_root() { if [[ "$(id -u)" == 0 ]]; then command "$@"; else sudo "$@"; fi; }
@@ -771,13 +782,15 @@ files_tag() { # label
   kept=$(compose exec -T backup twes-backup kept "$1" 2>/dev/null) || code=$?
   case "$code" in 0) echo "${kept##* }" ;; 3) return 3 ;; *) echo before-update; return 1 ;; esac
 }
+# Stopped before the checkout moves: the release gone back to names none of the services it does not define, and their
+# containers would run on, then start with the computer, on the code just left.
 restore_commands() { # label, commit, address, the tag of the files copied with that backup
   local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values"
   cat <<EOF
 Nothing was deleted. To go back to the moment before the update, on the shop's computer, in $root:
   bash scripts/onprem/twes hold on
-  git checkout --detach $2
   $dc stop
+  git checkout --detach $2
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
   $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --include /files --target / --no-lock < /dev/null
   rm -f $state/hold
@@ -1328,6 +1341,8 @@ tick() {
   # tell it. A start step alone failing leaves it answering.
   if [[ -z "$failing" ]] || only_start_steps "$failing"; then tell_address "$address"; fi
 
+  tell_units_outdated
+
   # Before the backups' outcomes are read, and before any update, whose own backup waits for the steps' lock a served
   # copy has let go.
   check_served_copy
@@ -1584,6 +1599,7 @@ status() {
   else
     echo "off site: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
   fi
+  ! units_outdated || echo "schedule: written by an older release: twes schedule writes it again (sudo), or nothing runs while Docker is down"
   if failing=$(deep_health 1); then echo "health:   ok"; else echo "health:   failing ($failing)"; fi
   echo "demo:     $(demo_said)"
   if [[ -s "$state/self-restarts" ]]; then

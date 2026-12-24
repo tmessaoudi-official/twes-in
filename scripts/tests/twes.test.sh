@@ -453,6 +453,18 @@ out=$(twes "$d" schedule); check "a percent sign in a path is written as systemd
 d=$(mktemp -d)/'a "quoted" shop'; mkdir -p "$d"; cp -r "$(installed)"/. "$d"
 out=$(twes "$d" schedule); check "a double quote in a path: refused" $? 1 "$out" "cannot be written in a systemd unit"
 
+# Units an older release wrote ask Docker to be running: nothing here may write them again without sudo, so it is told.
+d=$(installed); twes "$d" schedule > /dev/null; sed -i 's/^Wants=.*/Requires=docker.service\nWants=network-online.target/' "$d/units/twes-in-tick.service"
+out=$(twes "$d" status); check "units an older release wrote: status says them" $? 0 "$out" "schedule: written by an older release: twes schedule"
+out=$(twes "$d" tick); check "  tick mails the developer" $? 0 "$(subject)" "à écrire à nouveau"
+check "    with the command and why" 0 0 "$(mailed)" "twes schedule"
+rm -f "$TMPDIR/mail.eml"; echo $((NOON + 900)) > "$d/etc/state/last-tick"
+out=$(AT=$((NOON + 1800)) twes "$d" tick); [[ ! -f "$TMPDIR/mail.eml" ]]; check "    once" $? 0 "$out" ""
+twes "$d" schedule > /dev/null
+out=$(twes "$d" status); [[ "$out" != *"schedule:"* ]]; check "  written again: nothing left to say" $? 0 "$out" ""
+twes "$d" tick > /dev/null; [[ ! -f "$d/etc/state/units-told" ]]; check "    and told anew if they ever come back" $? 0 "$(ls "$d/etc/state")" ""
+d=$(installed); out=$(twes "$d" tick); [[ "$(all_mailed)" != *"à écrire à nouveau"* && "$out" != *"twes schedule"* ]]; check "no unit here (Windows' tasks, macOS): nothing said" $? 0 "$out" ""
+
 # install
 d=$(bare)
 out=$(answers | twes "$d" install); check "install on a computer with nothing: done" $? 0 "$out" "installed: $NEW"
@@ -678,6 +690,8 @@ check "  from the release it left" 0 0 "$out" "git checkout --detach $(git -C "$
 check "  at this machine's address" 0 0 "$out" "LAN_HOST=192.168.1.20 bash scripts/deploy/deploy.sh --compose $d/etc/install.env stop"
 check "  then started again" 0 0 "$out" "  bash scripts/onprem/twes start"
 check "  held first, before anything is stopped" 0 0 "$(grep -m 1 '^  ' <<<"$out")" "  bash scripts/onprem/twes hold on"
+# Stopped by the release that runs: the one gone back to names none of the services it lacks, and theirs would run on.
+check "  everything stopped before the checkout, while its services are known" 0 0 "$(sed -n 's/^  //p' <<<"$out" | sed -n 2,3p | cut -c1-24 | tr '\n' '|')" "LAN_HOST=192.168.1.20 ba|git checkout --detach "
 # The steps after the checkout run the release gone back to, which may predate the hold: its file is removed by name.
 check "  the hold ended just before the start" 0 0 "$(grep -B 1 '^  bash scripts/onprem/twes start$' <<<"$out" | head -n 1)" "  rm -f $d/etc/state/hold"
 # Pasted as one block, a command reading its input would take the lines after it as that input, and they never run.
