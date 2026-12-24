@@ -465,6 +465,11 @@ describe('ReportPage', () => {
     const refused = el.querySelector('[data-testid="report-period-error"]');
     expect(refused?.textContent.trim()).toBe('Choisissez deux jours dans l’ordre.');
     expect(refused?.getAttribute('role')).toBe('alert');
+    for (const day of ['report-from', 'report-to'])
+      expect(
+        el.querySelector(`[data-testid="${day}"]`)?.getAttribute('aria-describedby')?.split(' '),
+        day,
+      ).toContain(refused!.id);
     // The figures on screen are not the period typed, so no file of them is offered under it.
     expect(el.querySelector('[data-testid="report-export"]')).toBeNull();
 

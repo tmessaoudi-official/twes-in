@@ -56,6 +56,7 @@
               <mat-form-field>
                 <mat-label>{{ grossLabel() | translate }}</mat-label>
                 <input
+                  #grossField
                   matInput
                   [formControl]="grossOf(line)"
                   appDecimal
@@ -80,6 +81,7 @@
               </mat-form-field>
               @if (grossError(line); as error) {
                 <span
+                  [appRefusalOf]="grossField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'bill-line-' + i + '-gross-error'"
@@ -90,6 +92,7 @@
               <mat-form-field>
                 <mat-label>{{ 'expenses.bill.net' | translate }}</mat-label>
                 <input
+                  #netField
                   matInput
                   formControlName="amountNet"
                   appDecimal
@@ -103,6 +106,7 @@
               </mat-form-field>
               @if (netError(line); as error) {
                 <span
+                  [appRefusalOf]="netField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'bill-line-' + i + '-net-error'"
@@ -113,6 +117,7 @@
           </div>
           <div class="flex min-w-0 flex-col sm:col-span-2">
             <app-select
+              #taxesField
               [multiple]="true"
               formControlName="taxComponentIds"
               [options]="taxOptions()"
@@ -124,6 +129,7 @@
             />
             @if (taxesError(line); as error) {
               <span
+                [appRefusalOf]="taxesField"
                 role="alert"
                 class="px-4 pb-2 text-xs text-error"
                 [attr.data-testid]="'bill-line-' + i + '-taxes-error'"
@@ -195,6 +201,7 @@
                   ><bdi>{{ tax.name }}</bdi></mat-label
                 >
                 <input
+                  #printedField
                   matInput
                   [formControlName]="tax.code"
                   appDecimal
@@ -208,6 +215,7 @@
               </mat-form-field>
               @if (printedError(tax.code); as error) {
                 <span
+                  [appRefusalOf]="printedField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'bill-printed-' + tax.code + '-error'"

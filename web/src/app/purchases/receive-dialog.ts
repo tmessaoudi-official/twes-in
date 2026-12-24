@@ -53,6 +53,7 @@ import {
   SUPPLIER_REFERENCE_MAX,
 } from './receipt-forms';
 import { typedText } from '../shared/form/typed-text';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 export interface ReceiveDialogData {
   /** The order received. */
@@ -118,6 +119,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
     RefusalPipe,
     TranslatePipe,
     QuantityPipe,
+    SaidOf,
   ],
   templateUrl: './receive-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -11,6 +11,7 @@ SAID='  <mat-error>x</mat-error>\n'
 repo() {
   local d; d=$(mktemp -d); git -C "$d" init -q; mkdir -p "$d/web/src/app/x"
   for ((i = 0; i < 14; i++)); do field "$d/web/src/app/x/f$i.html" "$SAID"; done
+  for ((i = 0; i < 50; i++)); do printf '<span [appRefusalOf]="a" class="text-xs text-error">x</span>\n'; done > "$d/web/src/app/x/tied.html"
   git -C "$d" add -A; echo "$d"
 }
 echo "refusals-said gate"
@@ -36,6 +37,16 @@ printf '<mat-form-field>\n  <input matInput [value]="v()" />\n  @if (bad()) {\n 
 out=$(bash "$GATE" --root "$d" 2>&1); check "a refusal said as a hint in red is named with its line" $? 1 "$out" "x/g.html:4 refuses a value and leaves its field grey"
 printf '<mat-form-field>\n  <input matInput [value]="v()" [appRefused]="bad()" />\n  <mat-error>x</mat-error>\n</mat-form-field>\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a field refused through appRefused and mat-error passes" $? 0 "$out" "OK — 14"
+d=$(repo); printf '<app-select #unit />\n@if (bad()) {\n  <span\n    role="alert"\n    class="px-4 text-xs text-error"\n    >x</span\n  >\n}\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a sentence under a control tied to none is named with its line" $? 1 "$out" "x/g.html:3 says why a control is refused and is tied to none"
+printf '<app-select #unit />\n<span\n  role="alert"\n  [appRefusalOf]="unit"\n  class="px-4 text-xs text-error"\n  >{{ a > b }}</span\n>\n<p class="text-xs text-on-surface-variant">x</p>\n<p class="text-error">x</p>\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "one tied passes, and neither a note nor a page's refusal is asked for one" $? 0 "$out" ", 51 sentences tied"
+printf '<!-- refusal-tied: said of the whole row -->\n<p class="text-xs text-error">x</p>\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "one saying why it speaks of no control passes" $? 0 "$out" "OK"
+printf '<!-- refusal-tied: said of the whole row -->\n<p>x</p>\n<p class="text-xs text-error">x</p>\n' > "$d/web/src/app/x/g.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a reason given for one sentence does not answer for the next" $? 1 "$out" "x/g.html:3 says why"
 d=$(repo); git -C "$d" rm -qf "$d"/web/src/app/x/f[0-4].html
 out=$(bash "$GATE" --root "$d" 2>&1); check "far fewer ruled files than written reds rather than passing over nothing" $? 1 "$out" "no longer sees"
+d=$(repo); git -C "$d" rm -qf "$d/web/src/app/x/tied.html"
+out=$(bash "$GATE" --root "$d" 2>&1); check "no sentence under a control found reds rather than passing over nothing" $? 1 "$out" "0 sentences under a control found"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

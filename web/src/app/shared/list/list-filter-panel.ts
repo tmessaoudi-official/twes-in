@@ -35,6 +35,7 @@ import type {
   ListRangeFilter,
 } from './list-types';
 import { typedText } from '../form/typed-text';
+import { SaidOf } from '../form/refused/said-of';
 
 /**
  * The « Filtres » panel of a list (docs/SPEC.md § 7, 2026-10-06): the pickers and the intervals that do not fit among
@@ -55,6 +56,7 @@ import { typedText } from '../form/typed-text';
     PickField,
     RefusedField,
     TranslatePipe,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -86,7 +88,7 @@ import { typedText } from '../form/typed-text';
       }
       @for (range of ranges(); track range.id) {
         <!-- On a phone the two ends share the panel's width, as the fields above fill it; wider, each keeps its own. -->
-        <fieldset class="flex w-full flex-wrap items-start gap-2 border-0 p-0 m-0 sm:w-auto">
+        <fieldset #both class="flex w-full flex-wrap items-start gap-2 border-0 p-0 m-0 sm:w-auto">
           <legend class="text-sm text-on-surface-variant pb-1">
             {{ range.label | translate }}
           </legend>
@@ -136,6 +138,7 @@ import { typedText } from '../form/typed-text';
           }
           @if (inverted(range)) {
             <p
+              [appRefusalOf]="both"
               class="basis-full text-sm text-error m-0"
               [attr.data-testid]="testId() + '-' + range.id + '-inverted'"
             >

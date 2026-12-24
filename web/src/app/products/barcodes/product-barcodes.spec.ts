@@ -365,6 +365,9 @@ describe('ProductBarcodesSection', () => {
       'products.barcodes.problems.supplier_required',
     );
     expect(q('product-barcode-supplier-0')?.getAttribute('aria-invalid')).toBe('true');
+    expect(q('product-barcode-supplier-0')?.getAttribute('aria-describedby')).toBe(
+      q('product-barcode-problem-0')!.id,
+    );
     expect(q('product-barcode-role-0')?.getAttribute('aria-invalid')).toBeNull();
   });
 

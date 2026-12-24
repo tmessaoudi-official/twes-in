@@ -28,6 +28,7 @@ import type { StatusTone } from '../theme/accent-theme';
 import { CountBadge, type CountKind } from '../ui/count-badge';
 import { WINDOW_CLASS } from '../ui/window-class';
 import { RefusedControl } from './refused/refused-control';
+import type { SaidUnder } from './refused/said-of';
 import { typedText } from './typed-text';
 
 /** One thing a Select offers: the value a control holds, and the words a person reads for it. */
@@ -161,7 +162,7 @@ function fold(text: string): string {
         [attr.aria-expanded]="open()"
         [attr.aria-controls]="open() ? listId : null"
         [attr.aria-labelledby]="ownLabel() ? ownLabel() + ' ' + valueId : null"
-        [attr.aria-describedby]="describedBy() || null"
+        [attr.aria-describedby]="described() || null"
         [attr.aria-required]="required() || null"
         [attr.aria-invalid]="refusal.said() || null"
         [attr.data-testid]="testId() || null"
@@ -342,12 +343,16 @@ function fold(text: string): string {
   `,
   host: { class: 'relative block min-w-0' },
 })
-export class Select implements ControlValueAccessor {
+export class Select implements ControlValueAccessor, SaidUnder {
   readonly options = input.required<readonly SelectOption[]>();
   readonly multiple = input(false);
   readonly labelledBy = input('');
   /** The ids of what explains the field, space-separated, read after its name and value. */
   readonly describedBy = input('');
+  readonly saidBy = signal<readonly string[]>([]);
+  protected readonly described = computed(() =>
+    [this.describedBy(), ...this.saidBy()].filter((id) => id !== '').join(' '),
+  );
   /** The label drawn on the control's top edge, as a Material outlined field does, for a row of such fields. */
   readonly label = input('');
   readonly labelInside = input(false);

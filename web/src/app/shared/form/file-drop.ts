@@ -16,6 +16,7 @@ import { sizeText, typeNames } from './file-limits';
 import type { FieldError } from './form-builder';
 import { typedText } from './typed-text';
 import { FormatFacade } from '../i18n/format-facade';
+import { SaidOf } from './refused/said-of';
 
 /** The files of a drop or of an input, whichever of the two list shapes it holds them in. */
 function filesOf(list: FileList | File[] | null | undefined): File[] {
@@ -35,7 +36,7 @@ function filesOf(list: FileList | File[] | null | undefined): File[] {
  */
 @Component({
   selector: 'app-file-drop',
-  imports: [MatIconModule, TranslatePipe],
+  imports: [MatIconModule, TranslatePipe, SaidOf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-w-0 flex-col gap-1' },
   template: `
@@ -63,6 +64,7 @@ function filesOf(list: FileList | File[] | null | undefined): File[] {
         >
       }
       <input
+        #file
         type="file"
         class="sr-only"
         [accept]="accept()"
@@ -73,16 +75,25 @@ function filesOf(list: FileList | File[] | null | undefined): File[] {
       />
     </label>
     @if (refusal(); as message) {
-      <span role="alert" class="px-2 text-xs text-error" data-testid="file-drop-refused"
+      <span
+        [appRefusalOf]="file"
+        role="alert"
+        class="px-2 text-xs text-error"
+        data-testid="file-drop-refused"
         ><bdi>{{ message }}</bdi></span
       >
     } @else if (refused(); as sent) {
-      <span role="alert" class="px-2 text-xs text-error" data-testid="file-drop-refused"
+      <span
+        [appRefusalOf]="file"
+        role="alert"
+        class="px-2 text-xs text-error"
+        data-testid="file-drop-refused"
         ><bdi>{{ sent.key | translate: sent.params }}</bdi></span
       >
     }
     @if (leftOut(); as names) {
       <span
+        [appRefusalOf]="file"
         role="alert"
         class="px-2 text-xs break-words text-error"
         data-testid="file-drop-left-out"

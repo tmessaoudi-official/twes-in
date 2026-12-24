@@ -148,6 +148,7 @@
                     [inputId]="'product-barcode-supplier-' + index + '-input'"
                     [testId]="'product-barcode-supplier-' + index"
                     [refused]="supplierWrong(index)"
+                    [describedBy]="supplierWrong(index) ? 'product-barcode-problem-' + index : ''"
                     [options]="supplierOptions()"
                     [ngModel]="row.supplierId"
                     [ngModelOptions]="{ standalone: true }"
@@ -169,6 +170,7 @@
             @if (problemAt(index) === 'row') {
               <p
                 class="text-sm text-error"
+                [id]="'product-barcode-problem-' + index"
                 [attr.role]="problems()[index] === null ? 'alert' : null"
                 [attr.data-testid]="'product-barcode-problem-' + index"
               >

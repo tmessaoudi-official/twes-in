@@ -17,6 +17,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { QuantityPipe } from '../shared/i18n/format-pipes';
 import { typedText } from '../shared/form/typed-text';
 import { plainDecimal } from '../shared/i18n/format';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** One line of the note as the dialog offers it: what it says, and what is still to invoice of it. */
 export interface InvoicePartLine {
@@ -54,6 +55,7 @@ export interface InvoicePartData {
     MatInputModule,
     TranslatePipe,
     QuantityPipe,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -72,6 +74,7 @@ export interface InvoicePartData {
               ><bdi>{{ line.description }}</bdi></mat-label
             >
             <input
+              #quantity
               matInput
               appDecimal
               autocomplete="off"
@@ -85,6 +88,7 @@ export interface InvoicePartData {
           </mat-form-field>
           @if (refused()[line.lineId]; as said) {
             <p
+              [appRefusalOf]="quantity"
               role="alert"
               class="px-4 text-xs text-error"
               [attr.data-testid]="'invoice-part-error-' + index"

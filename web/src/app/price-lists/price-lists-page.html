@@ -70,6 +70,7 @@
             @if (scope() === 'group') {
               <div class="flex flex-col gap-1">
                 <app-select
+                  #groupField
                   [label]="'price_lists.fields.group' | translate"
                   [labelInside]="true"
                   [options]="groupOptions()"
@@ -77,7 +78,11 @@
                   testId="price-list-group"
                 />
                 @if (refusedOf(form.controls['customerGroupId']); as error) {
-                  <p class="m-0 px-4 text-xs text-error" data-testid="price-list-group-error">
+                  <p
+                    [appRefusalOf]="groupField"
+                    class="m-0 px-4 text-xs text-error"
+                    data-testid="price-list-group-error"
+                  >
                     {{ error.key | translate: error.params }}
                   </p>
                 }
@@ -86,6 +91,7 @@
             @if (scope() === 'customer') {
               <div class="min-w-64">
                 <app-pick-field
+                  #customerField
                   [label]="'price_lists.fields.customer' | translate"
                   testId="price-list-customer"
                   [refused]="customerRefused() !== null"
@@ -96,6 +102,7 @@
                 />
                 @if (customerRefused(); as error) {
                   <p
+                    [appRefusalOf]="customerField"
                     class="m-0 px-4 pt-1 text-xs text-error"
                     data-testid="price-list-customer-error"
                   >
@@ -180,6 +187,7 @@
                 >
                   <div class="sm:col-span-5">
                     <app-pick-field
+                      #productField
                       [label]="'price_lists.prices.product' | translate"
                       [testId]="'price-row-' + i + '-product'"
                       [attr.data-wrong]="row.controls.productId.invalid || null"
@@ -192,6 +200,7 @@
                     />
                     @if (refusedOf(row.controls.productId); as error) {
                       <p
+                        [appRefusalOf]="productField"
                         class="m-0 px-4 pt-1 text-xs text-error"
                         [attr.data-testid]="'price-row-' + i + '-product-error'"
                       >

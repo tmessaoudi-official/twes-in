@@ -19,6 +19,7 @@ import {
   isPeriod,
   lastMonth,
 } from './accounting-files';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * « Export comptable »: the period, last month unless changed, and the four files an accountant takes for it, each as
@@ -34,6 +35,7 @@ import {
     MatInputModule,
     TranslatePipe,
     ListExport,
+    SaidOf,
   ],
   templateUrl: './accounting-export-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

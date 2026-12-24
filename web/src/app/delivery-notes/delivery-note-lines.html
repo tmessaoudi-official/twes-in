@@ -23,6 +23,7 @@
         <div class="grid items-start gap-x-4 gap-y-4 sm:grid-cols-4">
           <div class="sm:col-span-2">
             <app-pick-field
+              #productField
               [label]="'delivery_notes.lines.product' | translate"
               [testId]="'line-' + i + '-product'"
               [attr.data-wrong]="line.controls.productId.invalid || null"
@@ -39,6 +40,7 @@
             />
             @if (refusedAt(line, 'productId'); as error) {
               <p
+                [appRefusalOf]="productField"
                 role="alert"
                 class="px-4 pt-1 pb-2 text-xs text-error"
                 [attr.data-testid]="'line-' + i + '-product-error'"
@@ -73,6 +75,7 @@
             <mat-form-field>
               <mat-label>{{ 'delivery_notes.lines.description' | translate }}</mat-label>
               <input
+                #descriptionField
                 matInput
                 formControlName="description"
                 required
@@ -81,6 +84,7 @@
             </mat-form-field>
             @if (errorOf(line, 'description'); as error) {
               <span
+                [appRefusalOf]="descriptionField"
                 role="alert"
                 class="px-4 pt-1 pb-2 text-xs text-error"
                 [attr.data-testid]="'line-' + i + '-description-error'"
@@ -96,6 +100,7 @@
             <mat-form-field>
               <mat-label>{{ 'delivery_notes.lines.quantity' | translate }}</mat-label>
               <input
+                #quantityField
                 matInput
                 formControlName="quantity"
                 appDecimal
@@ -108,6 +113,7 @@
             </mat-form-field>
             @if (errorOf(line, 'quantity'); as error) {
               <span
+                [appRefusalOf]="quantityField"
                 role="alert"
                 class="px-4 pt-1 pb-2 text-xs text-error"
                 [attr.data-testid]="'line-' + i + '-quantity-error'"
@@ -124,6 +130,7 @@
               <mat-form-field>
                 <mat-label>{{ 'delivery_notes.lines.lot' | translate }}</mat-label>
                 <input
+                  #lotField
                   matInput
                   formControlName="lotCode"
                   autocomplete="off"
@@ -133,6 +140,7 @@
               </mat-form-field>
               @if (errorOf(line, 'lotCode'); as error) {
                 <span
+                  [appRefusalOf]="lotField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-lot-error'"
@@ -147,6 +155,7 @@
 
           <div class="flex min-w-0 flex-col">
             <app-select
+              #unitField
               formControlName="unitId"
               [required]="true"
               [label]="('delivery_notes.lines.unit' | translate) + '*'"
@@ -157,6 +166,7 @@
             />
             @if (errorOf(line, 'unitId'); as error) {
               <span
+                [appRefusalOf]="unitField"
                 role="alert"
                 class="px-4 pb-2 text-xs text-error"
                 [attr.data-testid]="'line-' + i + '-unit-error'"
@@ -172,6 +182,7 @@
             <mat-form-field>
               <mat-label>{{ 'delivery_notes.lines.unitPriceNet' | translate }}</mat-label>
               <input
+                #priceField
                 matInput
                 formControlName="unitPriceNet"
                 appDecimal
@@ -196,6 +207,7 @@
             </mat-form-field>
             @if (errorOf(line, 'unitPriceNet'); as error) {
               <span
+                [appRefusalOf]="priceField"
                 role="alert"
                 class="px-4 pb-2 text-xs text-error"
                 [attr.data-testid]="'line-' + i + '-price-error'"
@@ -236,6 +248,7 @@
             @if (taxes.length > 0) {
               <div class="twes-line-taxes">
                 <app-select
+                  #taxesField
                   [multiple]="true"
                   formControlName="taxComponentIds"
                   [options]="taxes"
@@ -245,6 +258,7 @@
                 />
                 @if (refusedAt(line, 'taxComponentIds'); as error) {
                   <p
+                    [appRefusalOf]="taxesField"
                     role="alert"
                     class="px-4 pt-1 pb-2 text-xs text-error"
                     [attr.data-testid]="'line-' + i + '-taxes-error'"

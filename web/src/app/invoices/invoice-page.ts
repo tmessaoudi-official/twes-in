@@ -120,6 +120,7 @@ import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * What an invoice will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown
@@ -172,6 +173,7 @@ const CHARGE_LEFT_OUT: Readonly<Record<ChargeLeftOutReason, string>> = {
     RecordHistory,
     StatusBadge,
     QuantityPipe,
+    SaidOf,
   ],
   templateUrl: './invoice-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

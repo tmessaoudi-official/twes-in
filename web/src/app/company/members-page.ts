@@ -47,6 +47,7 @@ import { type Actor, mayRemove } from './role-bounds';
 import { onTypedText, typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** The members list as configuration: its columns, what a person may hide, and its page sizes. */
 export const MEMBERS_LIST: ListDescriptor<MemberRow> = {
@@ -131,6 +132,7 @@ export const membersList = (roles: readonly RoleRow[]): ListDescriptor<MemberRow
     CapitalizePipe,
     DayPipe,
     MomentPipe,
+    SaidOf,
   ],
   templateUrl: './members-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

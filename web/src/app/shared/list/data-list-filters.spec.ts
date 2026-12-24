@@ -466,6 +466,8 @@ describe('DataList filters that combine', () => {
     expect(q('docs-table-filter-panel-issueDate-inverted')?.textContent).toContain(
       'list.range.inverted',
     );
+    const inverted = q('docs-table-filter-panel-issueDate-inverted')!;
+    expect(inverted.closest('fieldset')?.getAttribute('aria-describedby')).toBe(inverted.id);
     await type('docs-table-filter-panel-issueDate-to', '2026-03-31');
     expect(q('docs-table-filter-panel-issueDate-inverted')).toBeNull();
   });

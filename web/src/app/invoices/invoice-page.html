@@ -323,6 +323,7 @@
                       {{ 'invoices.fields.customerId' | translate }}
                     </label>
                     <app-pick-field
+                      #customerField
                       [label]="'invoices.fields.customerId' | translate"
                       testId="invoice-customer"
                       [labelInside]="false"
@@ -344,6 +345,7 @@
                     }
                     @if (customerMissing()) {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="invoice-customer-error"
@@ -354,6 +356,7 @@
                     @if (customerUnread()) {
                       <div class="flex flex-wrap items-center gap-2 px-2">
                         <p
+                          [appRefusalOf]="customerField"
                           role="alert"
                           class="text-xs text-error"
                           data-testid="invoice-customer-unread"
@@ -373,6 +376,7 @@
                     }
                     @if (customerRefused(); as refused) {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="invoice-customer-refused"
@@ -381,6 +385,7 @@
                       </p>
                     } @else if (error() === 'customer_unavailable') {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="invoice-customer-refused"
@@ -463,6 +468,7 @@
             </p>
             <div class="max-w-md">
               <app-select
+                #documentTaxesField
                 [multiple]="true"
                 [ngModel]="documentTaxes()"
                 (ngModelChange)="documentTaxes.set($event); documentTaxesRefused.set(null)"
@@ -476,6 +482,7 @@
               />
               @if (documentTaxesRefused(); as refused) {
                 <p
+                  [appRefusalOf]="documentTaxesField"
                   role="alert"
                   class="px-4 pt-1 text-xs text-error"
                   data-testid="document-taxes-error"

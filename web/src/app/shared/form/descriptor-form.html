@@ -41,11 +41,15 @@
                 [class.twes-field-updated]="updated().has(field.id)"
                 [attr.data-testid]="'field-wrapper-' + field.id"
               >
-                <mat-checkbox [formControlName]="field.id" [attr.data-testid]="'field-' + field.id">
+                <mat-checkbox
+                  #control
+                  [formControlName]="field.id"
+                  [attr.data-testid]="'field-' + field.id"
+                >
                   <bdi>{{ field | words }}</bdi>
                 </mat-checkbox>
                 @if (field.hint) {
-                  <span class="px-2 text-xs text-on-surface-variant">{{
+                  <span class="px-2 text-xs text-on-surface-variant" [appHintOf]="control">{{
                     field.hint | translate: field.hintParams
                   }}</span>
                 }
@@ -53,6 +57,7 @@
                   <span
                     role="alert"
                     class="px-2 text-xs text-error"
+                    [appRefusalOf]="control"
                     [attr.data-testid]="'field-error-' + field.id"
                   >
                     {{ error.key | translate: error.params }}
@@ -111,6 +116,7 @@
                 </label>
                 @if (field.kind === 'pick' && pickerFor(field); as picker) {
                   <app-pick-field
+                    #control
                     [label]="field | words"
                     [labelInside]="false"
                     [inputId]="controlId(field)"
@@ -132,6 +138,7 @@
                     <span
                       role="alert"
                       class="px-2 text-xs text-error"
+                      [appRefusalOf]="control"
                       [attr.data-testid]="'field-error-' + field.id"
                     >
                       {{ error.key | translate: error.params }}
@@ -179,6 +186,7 @@
                   @if (pickerFor(field); as picker) {
                     @if (!readOnly() && picker.searchable !== false) {
                       <app-pick-field
+                        #control
                         [label]="field | words"
                         [labelInside]="false"
                         [inputId]="controlId(field)"
@@ -192,19 +200,28 @@
                         [hint]="field.hint ? (field.hint | translate: field.hintParams) : ''"
                         (picked)="addPick(field, $event)"
                       />
+                      <ng-container
+                        *ngTemplateOutlet="picksRefused; context: { $implicit: control }"
+                      />
+                    } @else {
+                      <ng-container *ngTemplateOutlet="picksRefused" />
                     }
                   }
-                  @if (errorFor(field); as error) {
-                    <span
-                      role="alert"
-                      class="px-2 text-xs text-error"
-                      [attr.data-testid]="'field-error-' + field.id"
-                    >
-                      {{ error.key | translate: error.params }}
-                    </span>
-                  }
+                  <ng-template #picksRefused let-control>
+                    @if (errorFor(field); as error) {
+                      <span
+                        role="alert"
+                        [appRefusalOf]="control"
+                        class="px-2 text-xs text-error"
+                        [attr.data-testid]="'field-error-' + field.id"
+                      >
+                        {{ error.key | translate: error.params }}
+                      </span>
+                    }
+                  </ng-template>
                 } @else if (field.kind === 'select' || field.kind === 'multiselect') {
                   <app-select
+                    #control
                     [inputId]="controlId(field)"
                     [labelledBy]="controlId(field) + '-label'"
                     [formControlName]="field.id"
@@ -216,7 +233,7 @@
                     [testId]="'field-' + field.id"
                   />
                   @if (field.hint) {
-                    <span class="px-2 text-xs text-on-surface-variant">{{
+                    <span class="px-2 text-xs text-on-surface-variant" [appHintOf]="control">{{
                       field.hint | translate: field.hintParams
                     }}</span>
                   }
@@ -224,6 +241,7 @@
                     <span
                       role="alert"
                       class="px-2 text-xs text-error"
+                      [appRefusalOf]="control"
                       [attr.data-testid]="'field-error-' + field.id"
                     >
                       {{ error.key | translate: error.params }}
@@ -255,13 +273,14 @@
                   }
                 } @else if (field.kind === 'colour') {
                   <app-colour-field
+                    #control
                     [inputId]="controlId(field)"
                     [labelledBy]="controlId(field) + '-label'"
                     [formControlName]="field.id"
                     [testId]="'field-' + field.id"
                   />
                   @if (field.hint) {
-                    <span class="px-2 text-xs text-on-surface-variant">{{
+                    <span class="px-2 text-xs text-on-surface-variant" [appHintOf]="control">{{
                       field.hint | translate: field.hintParams
                     }}</span>
                   }
@@ -269,6 +288,7 @@
                     <span
                       role="alert"
                       class="px-2 text-xs text-error"
+                      [appRefusalOf]="control"
                       [attr.data-testid]="'field-error-' + field.id"
                     >
                       {{ error.key | translate: error.params }}

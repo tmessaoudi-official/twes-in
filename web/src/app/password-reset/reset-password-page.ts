@@ -22,6 +22,7 @@ import { heldToPasswordRule } from '../shared/password/password-rule';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * The page a reset link opens, logged out: the new password, twice. Two entries that differ never reach the API, since a
@@ -40,6 +41,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
     MatInputModule,
     MatButtonModule,
     TranslatePipe,
+    SaidOf,
   ],
   templateUrl: './reset-password-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

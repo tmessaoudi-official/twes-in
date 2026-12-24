@@ -44,6 +44,7 @@ import { typedOver } from '../shared/form/kept/typed-over';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { ScrollBox } from '../shared/ui/scroll-box';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 interface Opened {
   readonly page: LegalPage;
@@ -84,6 +85,7 @@ type ListPart =
     Select,
     TranslatePipe,
     ScrollBox,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-legal-page.html',
@@ -361,15 +363,6 @@ export class PlatformLegalPage implements OnInit {
   /** Whether an identity field holds an e-mail address: it shows an example and is held to the one e-mail rule. */
   protected addressField(placeholder: string): boolean {
     return placeholder.endsWith('.email');
-  }
-
-  /** What a reader hears after an identity field's name: its example, then what is refused in it. */
-  protected identityDescribedBy(placeholder: string): string | null {
-    const ids = [
-      ...(this.addressField(placeholder) ? [`legal-identity-${placeholder}-hint`] : []),
-      ...(this.identityError(placeholder) === null ? [] : [`legal-identity-${placeholder}-error`]),
-    ];
-    return ids.length === 0 ? null : ids.join(' ');
   }
 
   /** What is said under an identity field the screen or the API refuses, in the words every form uses. */

@@ -27,6 +27,7 @@ import { debounceTime } from 'rxjs';
 import { ScanGap } from '../scan/scan-gap';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
 import { RefusedField } from './refused-field';
+import type { SaidUnder } from './refused/said-of';
 import { typedText } from './typed-text';
 import { TYPING_PAUSE } from '../time/typing-pause';
 
@@ -88,7 +89,7 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
         [appRefused]="refused()"
         [id]="inputId()"
         [attr.data-testid]="testId()"
-        [attr.aria-describedby]="hint() === '' ? null : testId() + '-hint'"
+        [aria-describedby]="saidBy().join(' ')"
         autocomplete="off"
         (input)="clocked($event)"
         (keydown.enter)="resolve($event)"
@@ -168,7 +169,7 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
     }
   `,
 })
-export class PickField {
+export class PickField implements SaidUnder {
   readonly label = input.required<string>();
   readonly testId = input.required<string>();
   /** What the API answers for these words. It is asked once the typing stops, never on every keystroke. */
@@ -190,6 +191,8 @@ export class PickField {
    * that from, so the page that says the sentence says it here too.
    */
   readonly refused = input(false);
+  /** The sentences the page draws under the box; Material adds the hint's, drawn inside it. */
+  readonly saidBy = signal<readonly string[]>([]);
   /** Whether "none of them" is an answer: a line may name no product, a document must name a customer. */
   readonly clearable = input(false);
   readonly noneLabel = input('—');

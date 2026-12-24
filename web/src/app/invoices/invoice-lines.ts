@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { NgTemplateOutlet } from '@angular/common';
 import { everyTax, everyUnit } from '../shared/documents/retired-choices';
 import {
   afterNextRender,
@@ -57,6 +58,7 @@ import type {
 import { Label } from '../shared/a11y/label';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { lengthSaidOf } from '../shared/form/length-said';
+import { SaidOf } from '../shared/form/refused/said-of';
 import { RefusedField } from '../shared/form/refused-field';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { Select, type SelectOption } from '../shared/form/select';
@@ -111,6 +113,8 @@ type CheckedField = keyof Omit<
     DecimalInput,
     PickField,
     RefusedField,
+    SaidOf,
+    NgTemplateOutlet,
     AmountPipe,
     IssuedLines,
     LineFiguresView,

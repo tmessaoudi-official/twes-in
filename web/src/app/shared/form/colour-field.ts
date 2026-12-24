@@ -23,6 +23,7 @@ import { arrowAlongLine } from '../i18n/inline-direction';
 import { isControlKeystroke } from '../actions/shortcuts';
 import { ACCENT_PRESETS } from '../theme/accent-presets';
 import { RefusedControl } from './refused/refused-control';
+import type { SaidUnder } from './refused/said-of';
 import { typedText } from './typed-text';
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -91,6 +92,7 @@ const HEX = /^#[0-9a-f]{6}$/;
         [disabled]="disabled()"
         [attr.aria-label]="'form.colour.custom' | translate"
         [attr.aria-invalid]="refusal.said() || null"
+        [attr.aria-describedby]="saidBy().join(' ') || null"
         (input)="typed($event)"
         (blur)="touched()"
         [attr.data-testid]="testId()"
@@ -98,12 +100,13 @@ const HEX = /^#[0-9a-f]{6}$/;
     </div>
   `,
 })
-export class ColourField implements ControlValueAccessor, Validator {
+export class ColourField implements ControlValueAccessor, SaidUnder, Validator {
   private readonly direction = inject(Directionality);
   protected readonly refusal = inject(RefusedControl, { self: true });
   readonly inputId = input('');
   readonly labelledBy = input('');
   readonly testId = input('');
+  readonly saidBy = signal<readonly string[]>([]);
   protected readonly presets = ACCENT_PRESETS;
   protected readonly text = signal('');
   protected readonly disabled = signal(false);

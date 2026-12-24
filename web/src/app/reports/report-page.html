@@ -62,6 +62,7 @@
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>{{ 'reports.period.from' | translate }}</mat-label>
               <input
+                #periodDay
                 matInput
                 appDay
                 #fromField="appDay"
@@ -80,6 +81,7 @@
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>{{ 'reports.period.to' | translate }}</mat-label>
               <input
+                #periodDay
                 matInput
                 appDay
                 #toField="appDay"
@@ -159,7 +161,12 @@
         }
       </div>
       @if (daysRefused()) {
-        <p role="alert" class="m-0 text-error" data-testid="report-period-error">
+        <p
+          [appRefusalOf]="periodDays()"
+          role="alert"
+          class="m-0 text-error"
+          data-testid="report-period-error"
+        >
           {{ 'reports.period.invalid' | translate }}
         </p>
       }

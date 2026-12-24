@@ -8,6 +8,7 @@
     <mat-form-field>
       <mat-label>{{ 'accounting_export.from' | translate }}</mat-label>
       <input
+        #fromBox
         matInput
         appDay
         #fromDay="appDay"
@@ -22,6 +23,7 @@
     <mat-form-field>
       <mat-label>{{ 'accounting_export.to' | translate }}</mat-label>
       <input
+        #toBox
         matInput
         appDay
         #toDay="appDay"
@@ -59,7 +61,12 @@
       }
     </ul>
   } @else {
-    <p role="alert" class="text-error" data-testid="accounting-export-period-error">
+    <p
+      [appRefusalOf]="[fromBox, toBox]"
+      role="alert"
+      class="text-error"
+      data-testid="accounting-export-period-error"
+    >
       {{ 'accounting_export.period_invalid' | translate }}
     </p>
   }

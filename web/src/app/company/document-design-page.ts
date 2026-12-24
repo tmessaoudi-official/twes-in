@@ -59,6 +59,7 @@ import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { TYPING_PAUSE } from '../shared/time/typing-pause';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * How the company's documents print: a built-in layout, the accent, the room the logo may take and the watermark, tried on the
@@ -84,6 +85,7 @@ import { TYPING_PAUSE } from '../shared/time/typing-pause';
     Label,
     RecordBar,
     SettingRefusalLines,
+    SaidOf,
   ],
   templateUrl: './document-design-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

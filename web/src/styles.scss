@@ -474,6 +474,13 @@ html {
   }
 }
 
+// A refused checkbox's box, red as a refused field's outline: Material draws its box from no state of the control.
+.mat-mdc-checkbox:has(input[aria-invalid='true']) {
+  --mat-checkbox-unselected-icon-color: var(--mat-sys-error);
+  --mat-checkbox-unselected-hover-icon-color: var(--mat-sys-error);
+  --mat-checkbox-unselected-focus-icon-color: var(--mat-sys-error);
+}
+
 .twes-form-section-title {
   margin: 0;
   font: var(--mat-sys-title-small);

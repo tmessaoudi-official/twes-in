@@ -179,6 +179,7 @@ describe('FileDrop', () => {
     await drop(new File(['x'], 'a.pdf', { type: 'application/pdf' }));
     expect(fixture.componentInstance.got).toEqual([]);
     expect(q('file-drop-refused')!.textContent).toContain('Not accepted: PNG, JPEG, WEBP.');
+    expect(q('logo')!.getAttribute('aria-describedby')).toBe(q('file-drop-refused')!.id);
 
     const big = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });

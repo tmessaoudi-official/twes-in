@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -44,6 +45,7 @@ import { applicableValues, applyVisibility, fieldApplies } from './form-visibili
 import { RefusalFigures } from './refusal-figures';
 import { refusedError } from './refusal-words';
 import { WordsPipe, wordsOf } from '../i18n/words/words';
+import { SaidOf } from './refused/said-of';
 import { typedText } from './typed-text';
 import { LastPress } from '../a11y/last-press';
 
@@ -102,6 +104,8 @@ export interface PickSource {
     PickField,
     Select,
     RefusalPipe,
+    SaidOf,
+    NgTemplateOutlet,
     WordsPipe,
   ],
   templateUrl: './descriptor-form.html',

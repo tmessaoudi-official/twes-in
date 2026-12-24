@@ -46,6 +46,7 @@ import { refusedError } from '../shared/form/refusal-words';
 import { typedText } from '../shared/form/typed-text';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * A supplier's bill as it is printed: a line for each VAT rate, its net and the rates on it (a levy such as FODEC beside
@@ -70,6 +71,7 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
     DecimalInput,
     Select,
     AmountPipe,
+    SaidOf,
   ],
   templateUrl: './expense-bill.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

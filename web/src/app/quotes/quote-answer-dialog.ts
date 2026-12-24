@@ -35,6 +35,7 @@ import {
 import { ReceiverField } from '../shared/receivers/receiver-field';
 import { REFUSAL_REASON_MAX } from './quote-forms';
 import { typedText } from '../shared/form/typed-text';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 export interface QuoteAnswerDialogData {
   /** The quote answered. */
@@ -84,6 +85,7 @@ export interface QuoteAnswered {
     ReceiverField,
     RefusedField,
     TranslatePipe,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -129,6 +131,7 @@ export interface QuoteAnswered {
           <mat-form-field subscriptSizing="dynamic" class="w-full">
             <mat-label>{{ 'quotes.answer.reason' | translate }}</mat-label>
             <textarea
+              #reasonField
               matInput
               rows="3"
               [appRefused]="(reasonRefused() ?? reasonTooLong()) !== null"
@@ -140,6 +143,7 @@ export interface QuoteAnswered {
           </mat-form-field>
           @if (reasonRefused() ?? reasonTooLong(); as said) {
             <p
+              [appRefusalOf]="reasonField"
               role="alert"
               class="px-4 text-xs text-error"
               data-testid="quote-refusal-reason-error"

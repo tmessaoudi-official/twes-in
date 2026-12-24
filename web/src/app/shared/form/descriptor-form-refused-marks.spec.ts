@@ -44,6 +44,7 @@ const descriptor: FormDescriptor = {
         label: `marks.${kind}`,
         kind,
         required: true,
+        hint: `marks.${kind}_hint`,
         ...(['text', 'url', 'textarea'].includes(kind) ? { minLength: 3 } : {}),
         ...(kind === 'number' ? { min: 3 } : {}),
         ...(kind === 'decimal' ? { pattern: '^[0-9]+$' } : {}),
@@ -72,8 +73,8 @@ class Host {
 }
 
 /**
- * A refused field says so twice beside its sentence: its box turns red, and `aria-invalid` tells a screen reader. A
- * control the app draws itself had its sentence alone.
+ * A refused field says so three times: its box turns red, `aria-invalid` tells a screen reader, and the sentence under
+ * it is read with it. A control the app draws itself had its sentence alone, tied to nothing.
  */
 describe('the marks of a refused field, whatever draws it', () => {
   let fixture: ComponentFixture<Host>;
@@ -89,6 +90,13 @@ describe('the marks of a refused field, whatever draws it', () => {
   const outlined = (kind: FieldKind): boolean =>
     field(kind).closest('.mat-form-field-invalid') !== null ||
     field(kind).classList.contains('aria-invalid:border-error');
+
+  /** What a screen reader says after the field's name and value: the texts its `aria-describedby` names, in order. */
+  const describedBy = (kind: FieldKind): readonly string[] =>
+    (field(kind).getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter((id) => id !== '')
+      .map((id) => document.getElementById(id)?.textContent?.trim() ?? `nothing at ${id}`);
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -125,10 +133,22 @@ describe('the marks of a refused field, whatever draws it', () => {
     await settle();
 
     expect(KINDS.filter((kind) => said(kind) === null)).toEqual([]);
-    // Material draws the checkbox, and gives its box neither mark: its sentence alone says it.
-    const boxed = KINDS.filter((kind) => kind !== 'checkbox');
-    expect(boxed.filter((kind) => field(kind).getAttribute('aria-invalid') !== 'true')).toEqual([]);
-    expect(boxed.filter((kind) => !outlined(kind))).toEqual([]);
+    expect(KINDS.filter((kind) => field(kind).getAttribute('aria-invalid') !== 'true')).toEqual([]);
+    // Material draws the checkbox's own box, which the stylesheet turns red by the attribute.
+    expect(KINDS.filter((kind) => kind !== 'checkbox' && !outlined(kind))).toEqual([]);
+  });
+
+  it('reads each field with its hint, and with the sentence it is refused by', async () => {
+    expect(KINDS.filter((kind) => describedBy(kind).join() !== `marks.${kind}_hint`)).toEqual([]);
+
+    fixture.componentInstance.form.patchValue(WRONG);
+    fixture.componentInstance.form.markAllAsTouched();
+    await settle();
+
+    const unread = KINDS.filter(
+      (kind) => !describedBy(kind).includes(said(kind)?.textContent?.trim() ?? 'no sentence'),
+    );
+    expect(unread).toEqual([]);
   });
 
   it('takes the marks off once the value is right', async () => {
@@ -142,11 +162,14 @@ describe('the marks of a refused field, whatever draws it', () => {
       picks: ['p1'],
       colour: '#1f6feb',
       tel: '+21671234567',
+      checkbox: true,
     });
     await settle();
 
-    for (const kind of ['select', 'multiselect', 'pick', 'picks', 'colour', 'tel'] as const) {
+    const right = ['select', 'multiselect', 'pick', 'picks', 'colour', 'tel', 'checkbox'] as const;
+    for (const kind of right) {
       expect(field(kind).getAttribute('aria-invalid'), kind).not.toBe('true');
+      expect(describedBy(kind), kind).toEqual([`marks.${kind}_hint`]);
     }
     expect(field('text').getAttribute('aria-invalid')).toBe('true');
   });

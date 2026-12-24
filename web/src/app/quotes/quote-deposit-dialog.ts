@@ -18,6 +18,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import type { DepositShare, QuoteRow } from './quotes-types';
 import { typedText } from '../shared/form/typed-text';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** The fields a deposit's refusal names, all said under the one value the dialog asks. */
 const SHARE_FIELDS = new Set(['percentage', 'amount', 'depositPercentage', 'depositAmount']);
@@ -51,6 +52,7 @@ export interface QuoteDepositDialogData {
     MatInputModule,
     MatRadioModule,
     TranslatePipe,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -88,6 +90,7 @@ export interface QuoteDepositDialogData {
         <mat-form-field subscriptSizing="dynamic" class="w-full">
           <mat-label>{{ 'quotes.deposit.' + by() | translate }}</mat-label>
           <input
+            #valueField
             matInput
             appDecimal
             autocomplete="off"
@@ -101,7 +104,12 @@ export interface QuoteDepositDialogData {
           <mat-hint>{{ 'quotes.deposit.' + by() + '_hint' | translate }}</mat-hint>
         </mat-form-field>
         @if (valueRefused(); as said) {
-          <p role="alert" class="px-4 text-xs text-error" data-testid="quote-deposit-value-error">
+          <p
+            [appRefusalOf]="valueField"
+            role="alert"
+            class="px-4 text-xs text-error"
+            data-testid="quote-deposit-value-error"
+          >
             {{ said.key | translate: said.params }}
           </p>
         }

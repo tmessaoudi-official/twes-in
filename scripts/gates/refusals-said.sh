@@ -9,7 +9,10 @@
 # `text-error`), or `refusal-said: <where>` when it is said further on; or the file is listed below with its reason. A field
 # the screen refuses without a form control is refused as a form's field is, its outline red: `[appRefused]` on the
 # input and a `<mat-error>` (shared/form/refused-field.ts); `aria-invalid` set by hand, or a hint in red, left the
-# platform's fields grey under their refusal. Usage: refusals-said.sh [--root DIR]
+# platform's fields grey under their refusal. A sentence drawn under a control rather than in a `<mat-error>` (the small
+# red line, `text-xs text-error`) is tied to it, `[appRefusalOf]` naming the control (shared/form/refused/said-of.ts), or
+# says `refusal-tied: <why>` in a comment just before it: untied, a screen reader coming back to the field reads its name
+# and not why it is wrong. Usage: refusals-said.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -20,6 +23,7 @@ declare -A exempt=(
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
 status=0
 ruled=0
+tied=0
 for file in "${files[@]}"; do
   [[ -n "${exempt[$file]:-}" ]] && continue
   path="$root/$file"
@@ -50,9 +54,24 @@ for file in "${files[@]}"; do
       $ruled++;
       push @unsaid, 1 + (substr($_, 0, $at) =~ tr/\n//) unless $anywhere;
     }
-    print join(";", $ruled, join(" ", @unsaid), join(" ", @grey));
+    my ($tied, @loose) = (0);
+    while (/<(?!mat-error\b)[a-z][\w-]*\s(?:[^>"]|"[^"]*")*>/g) {
+      my ($element, $start) = ($&, $-[0]);
+      next unless $element =~ /\sclass="([^"]*)"/;
+      my %classes = map { $_ => 1 } split " ", $1;
+      next unless $classes{"text-xs"} && $classes{"text-error"};
+      $tied++;
+      next if $element =~ /\[appRefusalOf\]=/ || substr($_, 0, $start) =~ /<!--(?:(?!-->).)*refusal-tied: \S(?:(?!-->).)*-->\s*$/s;
+      push @loose, 1 + (substr($_, 0, $start) =~ tr/\n//);
+    }
+    print join(";", $ruled, join(" ", @unsaid), join(" ", @grey), $tied, join(" ", @loose));
   ' "$path")
-  IFS=';' read -r found unsaid grey <<<"$report"
+  IFS=';' read -r found unsaid grey sentences loose <<<"$report"
+  tied=$((tied + sentences))
+  for line in $loose; do
+    printf 'refusals-said: FAIL — %s:%d says why a control is refused and is tied to none: name the control in [appRefusalOf] (shared/form/refused/said-of.ts)\n' "$file" "$line"
+    status=1
+  done
   ((found == 0)) && continue
   ruled=$((ruled + 1))
   for line in $unsaid; do
@@ -69,5 +88,10 @@ if ((ruled < 14)); then
   printf 'refusals-said: FAIL — %d files with a ruled field found, 14 at least expected: the scan no longer sees them\n' "$ruled"
   exit 1
 fi
+# Sixty-one sentences under a control when they were tied: far fewer means their marks changed and it reads none of them.
+if ((tied < 50)); then
+  printf 'refusals-said: FAIL — %d sentences under a control found, 50 at least expected: the scan no longer sees them\n' "$tied"
+  exit 1
+fi
 ((status)) && exit 1
-printf 'refusals-said: OK — %d files with a ruled field say what they refuse (%d exempt with a reason)\n' "$ruled" "${#exempt[@]}"
+printf 'refusals-said: OK — %d files with a ruled field say what they refuse (%d exempt with a reason), %d sentences tied to their control\n' "$ruled" "${#exempt[@]}" "$tied"

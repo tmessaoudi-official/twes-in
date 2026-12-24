@@ -79,6 +79,7 @@
           <div class="twes-line-fields grid items-start gap-x-4 gap-y-4 sm:grid-cols-6">
             <div class="sm:col-span-3">
               <app-pick-field
+                #productField
                 [label]="'invoices.lines.product' | translate"
                 [testId]="'line-' + i + '-product'"
                 [attr.data-wrong]="line.controls.productId.invalid || null"
@@ -95,6 +96,7 @@
               />
               @if (refusedAt(line, 'productId'); as error) {
                 <p
+                  [appRefusalOf]="productField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-product-error'"
@@ -111,6 +113,7 @@
               <mat-form-field>
                 <mat-label>{{ 'invoices.lines.description' | translate }}</mat-label>
                 <input
+                  #descriptionField
                   matInput
                   formControlName="description"
                   required
@@ -119,6 +122,7 @@
               </mat-form-field>
               @if (errorOf(line, 'description'); as error) {
                 <span
+                  [appRefusalOf]="descriptionField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-description-error'"
@@ -134,6 +138,7 @@
               <mat-form-field>
                 <mat-label>{{ 'invoices.lines.quantity' | translate }}</mat-label>
                 <input
+                  #quantityField
                   matInput
                   formControlName="quantity"
                   appDecimal
@@ -151,6 +156,7 @@
               </mat-form-field>
               @if (errorOf(line, 'quantity'); as error) {
                 <span
+                  [appRefusalOf]="quantityField"
                   role="alert"
                   class="px-4 pt-1 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-quantity-error'"
@@ -167,6 +173,7 @@
                 <mat-form-field>
                   <mat-label>{{ 'invoices.lines.lot' | translate }}</mat-label>
                   <input
+                    #lotField
                     matInput
                     formControlName="lotCode"
                     autocomplete="off"
@@ -175,6 +182,7 @@
                 </mat-form-field>
                 @if (errorOf(line, 'lotCode'); as error) {
                   <span
+                    [appRefusalOf]="lotField"
                     role="alert"
                     class="px-4 pt-1 pb-2 text-xs text-error"
                     [attr.data-testid]="'line-' + i + '-lot-error'"
@@ -190,18 +198,16 @@
             @if (mayComeBack(line)) {
               <div class="flex min-w-0 flex-col">
                 <mat-checkbox
+                  #returnedField
                   formControlName="returned"
-                  [aria-describedby]="
-                    errorOf(line, 'returned') ? 'line-' + i + '-returned-error' : ''
-                  "
                   [attr.data-testid]="'line-' + i + '-returned'"
                   >{{ 'invoices.lines.returned' | translate }}</mat-checkbox
                 >
                 @if (errorOf(line, 'returned'); as error) {
                   <span
+                    [appRefusalOf]="returnedField"
                     role="alert"
                     class="px-4 pb-2 text-xs text-error"
-                    [id]="'line-' + i + '-returned-error'"
                     [attr.data-testid]="'line-' + i + '-returned-error'"
                     >{{ error.key | translate: error.params }}
                     @if (error.count) {
@@ -234,6 +240,7 @@
 
             <div class="flex min-w-0 flex-col">
               <app-select
+                #unitField
                 formControlName="unitId"
                 [required]="true"
                 [label]="('invoices.lines.unit' | translate) + '*'"
@@ -244,6 +251,7 @@
               />
               @if (errorOf(line, 'unitId'); as error) {
                 <span
+                  [appRefusalOf]="unitField"
                   role="alert"
                   class="px-4 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-unit-error'"
@@ -259,6 +267,7 @@
               <mat-form-field>
                 <mat-label>{{ 'invoices.lines.unitPriceNet' | translate }}</mat-label>
                 <input
+                  #priceField
                   matInput
                   formControlName="unitPriceNet"
                   appDecimal
@@ -283,6 +292,7 @@
               </mat-form-field>
               @if (errorOf(line, 'unitPriceNet'); as error) {
                 <span
+                  [appRefusalOf]="priceField"
                   role="alert"
                   class="px-4 pb-2 text-xs text-error"
                   [attr.data-testid]="'line-' + i + '-price-error'"
@@ -303,6 +313,7 @@
                       | translate: { unit: options().currency }
                   }}</mat-label>
                   <input
+                    #discountBox
                     matInput
                     formControlName="discountUnitAmount"
                     appDecimal
@@ -333,12 +344,16 @@
                     >
                   }
                 </mat-form-field>
+                <ng-container
+                  *ngTemplateOutlet="discountRefused; context: { $implicit: discountBox }"
+                />
               } @else if (byAmount(line)) {
                 <mat-form-field>
                   <mat-label>{{
                     lineAmountLabel() | translate: { unit: options().currency }
                   }}</mat-label>
                   <input
+                    #discountBox
                     matInput
                     formControlName="discountAmount"
                     appDecimal
@@ -367,10 +382,14 @@
                     }}</mat-hint>
                   }
                 </mat-form-field>
+                <ng-container
+                  *ngTemplateOutlet="discountRefused; context: { $implicit: discountBox }"
+                />
               } @else {
                 <mat-form-field>
                   <mat-label>{{ 'invoices.lines.discount_in_rate' | translate }}</mat-label>
                   <input
+                    #discountBox
                     matInput
                     formControlName="discountRate"
                     appDecimal
@@ -390,18 +409,24 @@
                     %
                   </button>
                 </mat-form-field>
+                <ng-container
+                  *ngTemplateOutlet="discountRefused; context: { $implicit: discountBox }"
+                />
               }
-              @if (errorOf(line, discountField(line)); as error) {
-                <span
-                  role="alert"
-                  class="px-4 pt-1 pb-2 text-xs text-error"
-                  [attr.data-testid]="'line-' + i + '-discount-error'"
-                  >{{ error.key | translate: error.params }}
-                  @if (error.count) {
-                    <bdi>{{ error.count }}</bdi>
-                  }
-                </span>
-              }
+              <ng-template #discountRefused let-discount>
+                @if (errorOf(line, discountField(line)); as error) {
+                  <span
+                    [appRefusalOf]="discount"
+                    role="alert"
+                    class="px-4 pt-1 pb-2 text-xs text-error"
+                    [attr.data-testid]="'line-' + i + '-discount-error'"
+                    >{{ error.key | translate: error.params }}
+                    @if (error.count) {
+                      <bdi>{{ error.count }}</bdi>
+                    }
+                  </span>
+                }
+              </ng-template>
             </div>
           </div>
 
@@ -430,6 +455,7 @@
               @if (taxes.length > 0) {
                 <div class="twes-line-taxes">
                   <app-select
+                    #taxesField
                     [multiple]="true"
                     formControlName="taxComponentIds"
                     [options]="taxes"
@@ -439,6 +465,7 @@
                   />
                   @if (refusedAt(line, 'taxComponentIds'); as error) {
                     <p
+                      [appRefusalOf]="taxesField"
                       role="alert"
                       class="px-4 pt-1 pb-2 text-xs text-error"
                       [attr.data-testid]="'line-' + i + '-taxes-error'"

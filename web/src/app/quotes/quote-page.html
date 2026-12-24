@@ -191,6 +191,7 @@
                       {{ 'quotes.fields.customerId' | translate }}
                     </label>
                     <app-pick-field
+                      #customerField
                       [label]="'quotes.fields.customerId' | translate"
                       testId="quote-customer"
                       [labelInside]="false"
@@ -212,6 +213,7 @@
                     }
                     @if (customerMissing()) {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="quote-customer-error"
@@ -222,6 +224,7 @@
                     @if (customerUnread()) {
                       <div class="flex flex-wrap items-center gap-2 px-2">
                         <p
+                          [appRefusalOf]="customerField"
                           role="alert"
                           class="text-xs text-error"
                           data-testid="quote-customer-unread"
@@ -241,6 +244,7 @@
                     }
                     @if (customerRefused(); as refused) {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="quote-customer-refused"
@@ -249,6 +253,7 @@
                       </p>
                     } @else if (error() === 'customer_unavailable') {
                       <p
+                        [appRefusalOf]="customerField"
                         role="alert"
                         class="px-2 text-xs text-error"
                         data-testid="quote-customer-refused"

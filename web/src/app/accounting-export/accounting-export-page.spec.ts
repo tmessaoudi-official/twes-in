@@ -135,6 +135,12 @@ describe('AccountingExportPage', () => {
 
     expect(exportEntry(fixture, 'accounting-export-sales-journal', 'csv')).toBeNull();
     expect(q('accounting-export-period-error')).not.toBeNull();
+    // Said of both days, so read with either.
+    TestBed.tick();
+    for (const day of ['accounting-export-from', 'accounting-export-to'])
+      expect(q(day)?.getAttribute('aria-describedby')?.split(' '), day).toContain(
+        q('accounting-export-period-error')!.id,
+      );
 
     setDay('accounting-export-from', '2024-01-01');
     setDay('accounting-export-to', '2026-01-01');

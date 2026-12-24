@@ -130,6 +130,7 @@
         >
 
         <app-select
+          #countryField
           formControlName="countryCode"
           inputId="signup-country-input"
           labelledBy="signup-country-input-label"
@@ -147,11 +148,15 @@
           </app-read-failed>
         }
         @if (form.controls.countryCode.getError('refused'); as refused) {
-          <span role="alert" class="px-2 text-xs text-error" data-testid="signup-country-error">{{
-            refused.key | translate: refused.params
-          }}</span>
+          <span
+            [appRefusalOf]="countryField"
+            role="alert"
+            class="px-2 text-xs text-error"
+            data-testid="signup-country-error"
+            >{{ refused.key | translate: refused.params }}</span
+          >
         } @else if (form.controls.countryCode.touched && form.controls.countryCode.invalid) {
-          <span role="alert" class="px-2 text-xs text-error">{{
+          <span role="alert" [appRefusalOf]="countryField" class="px-2 text-xs text-error">{{
             'signup.finish.required' | translate
           }}</span>
         }

@@ -199,6 +199,9 @@ describe('ReceiveDialog', () => {
     await settle();
 
     expect(q('receive-row-0-problem')?.textContent).toContain('purchases.receive.problems.expires');
+    expect(q('receive-row-0')?.getAttribute('aria-describedby')).toBe(
+      q('receive-row-0-problem')!.id,
+    );
     expect(confirm().disabled).toBe(true);
 
     type('receive-row-0-expires', '28/02/2027');

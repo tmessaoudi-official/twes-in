@@ -17,6 +17,7 @@ import { RefusalFigures } from '../form/refusal-figures';
 import { QuantityPipe } from '../i18n/format-pipes';
 import { typedText } from '../form/typed-text';
 import { plainDecimal } from '../i18n/format';
+import { SaidOf } from '../form/refused/said-of';
 
 /** A line a note may deliver part of: its id, what it says, and what is left to deliver of it. */
 export interface DeliverableLine {
@@ -51,6 +52,7 @@ export interface DeliverPartData {
     MatInputModule,
     TranslatePipe,
     QuantityPipe,
+    SaidOf,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -69,6 +71,7 @@ export interface DeliverPartData {
               ><bdi>{{ line.description }}</bdi></mat-label
             >
             <input
+              #quantity
               matInput
               appDecimal
               autocomplete="off"
@@ -82,6 +85,7 @@ export interface DeliverPartData {
           </mat-form-field>
           @if (refused()[line.lineId]; as said) {
             <p
+              [appRefusalOf]="quantity"
               role="alert"
               class="px-4 text-xs text-error"
               [attr.data-testid]="'deliver-part-error-' + index"

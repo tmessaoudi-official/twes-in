@@ -80,6 +80,7 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
 import { DayPipe } from '../shared/i18n/format-pipes';
 import { type Words, WordsPipe } from '../shared/i18n/words/words';
 import { LatestRequest } from '../shared/feedback/request-state';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
 
@@ -164,6 +165,7 @@ function pricesKey(
     PartConflict,
     NgTemplateOutlet,
     DayPipe,
+    SaidOf,
   ],
   templateUrl: './price-lists-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

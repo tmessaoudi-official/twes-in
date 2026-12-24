@@ -112,6 +112,7 @@ import { StockMoveFailures } from '../inventory/stock-move-failures';
 import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** What a delivery note will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown « Bientôt » beside what it offers today. */
 export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
@@ -152,6 +153,7 @@ export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
     ReceiverField,
     StatusBadge,
     RatePipe,
+    SaidOf,
   ],
   templateUrl: './delivery-note-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

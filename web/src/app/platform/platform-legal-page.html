@@ -54,26 +54,26 @@
           <label class="flex flex-col gap-1">
             <span>{{ 'platform.legal.identity.' + placeholder | translate }}</span>
             <input
+              #identityField
               class="twes-legal-editor"
               type="text"
               [value]="identityDraft()[placeholder] ?? ''"
               (input)="typedIdentity(placeholder, $event)"
               [attr.aria-invalid]="identityError(placeholder) !== null"
-              [attr.aria-describedby]="identityDescribedBy(placeholder)"
               [attr.data-testid]="'legal-identity-' + placeholder"
             />
             @if (addressField(placeholder)) {
               <span
+                [appHintOf]="identityField"
                 class="text-xs"
-                [id]="'legal-identity-' + placeholder + '-hint'"
                 [attr.data-testid]="'legal-identity-' + placeholder + '-hint'"
                 >{{ 'platform.legal.identity.email_hint' | translate }}</span
               >
             }
             @if (identityError(placeholder); as error) {
               <span
+                [appRefusalOf]="identityField"
                 class="text-xs text-error"
-                [id]="'legal-identity-' + placeholder + '-error'"
                 [attr.data-testid]="'legal-identity-' + placeholder + '-error'"
                 >{{ error.key | translate: error.params }}</span
               >

@@ -27,6 +27,7 @@ import { PurchasesFacade } from './purchases-facade';
 import type { ProductOption } from './purchases-types';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { plainDecimal } from '../shared/i18n/format';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** The fields of a line a person fills in, each with its own message when it is wrong. */
 type LineField = 'productId' | 'description' | 'quantity' | 'unitPriceNet';
@@ -46,6 +47,7 @@ type LineField = 'productId' | 'description' | 'quantity' | 'unitPriceNet';
     TranslatePipe,
     DecimalInput,
     PickField,
+    SaidOf,
   ],
   templateUrl: './purchase-order-lines.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

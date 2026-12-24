@@ -31,6 +31,7 @@ import { ReadFailed } from '../shared/feedback/read-failed';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { lengthSaidOf } from '../shared/form/length-said';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * The page a signup link opens, logged out: the account, and the company it will own. Finishing starts no session,
@@ -51,6 +52,7 @@ import { lengthSaidOf } from '../shared/form/length-said';
     Select,
     MatButtonModule,
     TranslatePipe,
+    SaidOf,
   ],
   templateUrl: './finish-signup-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

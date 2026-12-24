@@ -42,6 +42,7 @@ import type {
 } from './delivery-notes-types';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { lengthSaidOf } from '../shared/form/length-said';
+import { SaidOf } from '../shared/form/refused/said-of';
 import { RefusedField } from '../shared/form/refused-field';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { Select, type SelectOption } from '../shared/form/select';
@@ -84,6 +85,7 @@ type CheckedField = keyof Omit<
     DecimalInput,
     PickField,
     RefusedField,
+    SaidOf,
     LineSubstitutes,
     IssuedLines,
     LineFiguresView,

@@ -73,17 +73,22 @@
             {{ 'documents.accent' | translate }}
           </span>
           <app-colour-field
+            #accentField
             formControlName="accent"
             labelledBy="documents-accent-label"
             testId="documents-accent"
           />
-          <span class="text-sm text-on-surface-variant">{{
+          <span [appHintOf]="accentField" class="text-sm text-on-surface-variant">{{
             'documents.accent_hint' | translate
           }}</span>
           @if (form.controls.accent.touched && form.controls.accent.hasError('colour')) {
-            <span role="alert" class="text-xs text-error" data-testid="documents-accent-error">{{
-              'form.errors.colour' | translate
-            }}</span>
+            <span
+              [appRefusalOf]="accentField"
+              role="alert"
+              class="text-xs text-error"
+              data-testid="documents-accent-error"
+              >{{ 'form.errors.colour' | translate }}</span
+            >
           }
         </div>
 

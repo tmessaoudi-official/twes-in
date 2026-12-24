@@ -121,18 +121,18 @@
             'members.role' | translate
           }}</label>
           <app-select
+            #roleField
             inputId="member-role-input"
             labelledBy="member-role-label"
             testId="member-role"
             formControlName="role"
             [required]="true"
-            [describedBy]="roleMissing() ? 'member-role-error' : ''"
             [options]="roleOptions()"
             [translateLabels]="true"
           />
           @if (roleMissing()) {
             <span
-              id="member-role-error"
+              [appRefusalOf]="roleField"
               role="alert"
               class="px-2 text-xs text-error"
               data-testid="member-role-error"

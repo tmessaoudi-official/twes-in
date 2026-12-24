@@ -1072,6 +1072,9 @@ describe('InvoicePage', () => {
     expect(q('line-0-discount-error')?.textContent).toContain(
       'invoices.lines.errors.discount_above_line',
     );
+    expect(q('line-0-discount')?.getAttribute('aria-describedby')?.split(' ')).toContain(
+      q('line-0-discount-error')!.id,
+    );
     q('line-0-description')!.focus();
     q('document-action-save')!.click();
     await settle();
@@ -3011,6 +3014,16 @@ describe('InvoicePage', () => {
     expect(text('document-taxes-error')).toContain('TVA19 se compte sur chaque ligne.');
     for (const refused of ['line-0-taxes', 'invoice-customer', 'document-taxes'])
       expect(q(refused)?.getAttribute('aria-invalid'), refused).toBe('true');
+    // Read with its field by who comes back to it, as an error inside a field is.
+    for (const [field, sentence] of [
+      ['line-0-quantity', 'line-0-quantity-error'],
+      ['line-0-taxes', 'line-0-taxes-error'],
+      ['invoice-customer', 'invoice-customer-refused'],
+      ['document-taxes', 'document-taxes-error'],
+    ] as const)
+      expect(q(field)?.getAttribute('aria-describedby')?.split(' '), field).toContain(
+        q(sentence)!.id,
+      );
     expect(text('field-error-paymentTermsDays')).toContain(
       'Délai de paiement refusé : de 0 à 365 jours.',
     );

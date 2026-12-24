@@ -6,12 +6,14 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
-  type OnInit,
   signal,
+  type OnInit,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -61,6 +63,7 @@ import { ReadFailed } from '../shared/feedback/read-failed';
 import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ScrollBox } from '../shared/ui/scroll-box';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /**
  * What a change may move in a report: the documents, the stock, the expenses, the families, units, taxes and places its
@@ -123,6 +126,7 @@ interface TypedDays {
     RouterLink,
     TranslatePipe,
     ScrollBox,
+    SaidOf,
   ],
   templateUrl: './report-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -200,6 +204,10 @@ export class ReportPage implements OnInit {
         ? previous.value
         : asked,
   });
+  private readonly periodDayRefs = viewChildren<ElementRef<HTMLElement>>('periodDay');
+  protected readonly periodDays = computed(() =>
+    this.periodDayRefs().map((day) => day.nativeElement),
+  );
   protected readonly daysRefused = computed(() => {
     const { from, to } = this.days();
     return this.preset() === 'custom' && from !== null && to !== null && from > to;

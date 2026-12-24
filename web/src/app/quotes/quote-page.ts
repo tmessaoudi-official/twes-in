@@ -114,6 +114,7 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
 import { saidAlready } from '../shared/errors/said-already';
 import { FileRemovals } from '../shared/records/file-removals';
 import { FileSizePipe } from '../shared/files/file-size-pipe';
+import { SaidOf } from '../shared/form/refused/said-of';
 
 /** What a quote will offer once its planned modules ship, shown « Bientôt » beside what it offers today. */
 export const QUOTE_PLANNED: readonly PlannedAction[] = [
@@ -152,6 +153,7 @@ export const QUOTE_PLANNED: readonly PlannedAction[] = [
     StatusBadge,
     FileSizePipe,
     QuantityPipe,
+    SaidOf,
   ],
   providers: [{ provide: LineCatalogue, useExisting: QuotesFacade }],
   templateUrl: './quote-page.html',

@@ -32,6 +32,7 @@ import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 import { plainDecimal } from '../../shared/i18n/format';
 import { QuantityPipe } from '../../shared/i18n/format-pipes';
+import { SaidOf } from '../../shared/form/refused/said-of';
 
 /** A quantity from 0 with at most three decimals, as the API takes it; whether the unit counts that finely is its rule. */
 const QUANTITY = /^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/;
@@ -62,6 +63,7 @@ function plain(quantity: string | null): string {
     DecimalInput,
     PartConflict,
     QuantityPipe,
+    SaidOf,
   ],
   templateUrl: './product-reorder-points.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
