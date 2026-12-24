@@ -453,7 +453,7 @@ export class CustomerPage {
     if (form === null) return;
     if (form.invalid) {
       const shown = this.mainForm();
-      if (shown) shown.showErrors();
+      if (shown) this.tabs.onRecord(() => shown.showErrors());
       else form.markAllAsTouched();
       return;
     }
@@ -538,7 +538,7 @@ export class CustomerPage {
   /** Each field the API refused said on that field; the line above the form stays for what it says as a whole. */
   private showRefused(): void {
     const refused = this.facade.refusals();
-    if (refused.length > 0) this.mainForm()?.showRefused(refused);
+    if (refused.length > 0) this.tabs.onRecord(() => this.mainForm()?.showRefused(refused));
   }
 
   protected openContact(target: ContactRow | 'new'): Promise<boolean> {

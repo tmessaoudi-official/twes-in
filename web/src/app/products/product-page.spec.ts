@@ -1332,6 +1332,51 @@ describe('ProductPage', () => {
     expect(successToasts()).not.toContain('products.saved');
   });
 
+  /** Whether the field the cursor went to could take it then: a tab off screen is inert, and takes none. */
+  function cursorIn(testId: string): () => boolean {
+    let taken = false;
+    q(testId)!.addEventListener('focus', () => {
+      taken = q(testId)!.closest('[inert]') === null;
+    });
+    return () => taken;
+  }
+
+  it('opens the record’s tab on a wrong field when saving from another tab', async () => {
+    product.set(laptop);
+    await open('p1');
+    type('field-name', '');
+    await settle();
+    const inField = cursorIn('field-name');
+    await openTab('products.tabs.defaults');
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(inField()).toBe(true));
+    expect(fixture.nativeElement.querySelectorAll('[role="tab"]')[0].ariaSelected ?? '').toBe(
+      'true',
+    );
+    expect(facade.reviseProduct).not.toHaveBeenCalled();
+  });
+
+  it('opens the record’s tab on the field the API refused when saving from another tab', async () => {
+    product.set(laptop);
+    await open('p1');
+    facade.reviseProduct.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'invalid_value', params: {} }]);
+      return null;
+    });
+    type('field-name', 'Portable 15');
+    await settle();
+    const inField = cursorIn('field-name');
+    await openTab('products.tabs.defaults');
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(inField()).toBe(true));
+    expect(q('field-error-name')).not.toBeNull();
+  });
+
   it('says on its field what the creation of a product was refused for', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);

@@ -1155,6 +1155,51 @@ describe('CustomerPage', () => {
     );
   });
 
+  /** Whether the field the cursor went to could take it then: a tab off screen is inert, and takes none. */
+  function cursorIn(testId: string): () => boolean {
+    let taken = false;
+    q(testId)!.addEventListener('focus', () => {
+      taken = q(testId)!.closest('[inert]') === null;
+    });
+    return () => taken;
+  }
+
+  it('opens the record’s tab on a wrong field when saving from another tab', async () => {
+    customer.set(carthage);
+    await open('k1');
+    type('field-name', '');
+    await settle();
+    const inField = cursorIn('field-name');
+    await openTab('Contacts');
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(inField()).toBe(true));
+    expect(fixture.nativeElement.querySelectorAll('[role="tab"]')[0].ariaSelected ?? '').toBe(
+      'true',
+    );
+    expect(facade.reviseCustomer).not.toHaveBeenCalled();
+  });
+
+  it('opens the record’s tab on the field the API refused when saving from another tab', async () => {
+    customer.set(carthage);
+    await open('k1');
+    facade.reviseCustomer.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'invalid_value', params: {} }]);
+      return null;
+    });
+    type('field-name', 'Carthage SA');
+    await settle();
+    const inField = cursorIn('field-name');
+    await openTab('Contacts');
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(inField()).toBe(true));
+    expect(q('field-error-name')).not.toBeNull();
+  });
+
   it("says a refusal of a contact's save under its field", async () => {
     customer.set(carthage);
     await open('k1');

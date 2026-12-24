@@ -44,6 +44,19 @@ describe('tabOnAddress, a record page whose tab is in its address', () => {
     await vi.waitFor(() => expect(router.url).toBe('/record?from=list'));
   });
 
+  it('puts the record’s tab on view before what is wrong in it is shown, and at once when it is already there', async () => {
+    const { page, router } = await at('/record?tab=contacts');
+    page.drawn.set(['record', 'contacts']);
+    const seen: number[] = [];
+
+    page.tabs.onRecord(() => seen.push(page.tabs.index()));
+    await vi.waitFor(() => expect(seen).toEqual([0]));
+    await vi.waitFor(() => expect(router.url).toBe('/record'));
+
+    page.tabs.onRecord(() => seen.push(page.tabs.index()));
+    expect(seen).toEqual([0, 0]);
+  });
+
   it('follows its address, and keeps the tab on view as others are drawn before it', async () => {
     const { page, router } = await at('/record?tab=contacts');
     page.drawn.set(['record', 'contacts']);
