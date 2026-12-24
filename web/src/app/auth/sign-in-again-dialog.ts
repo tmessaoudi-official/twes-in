@@ -19,7 +19,7 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { ProofForm } from '../shared/step-up/proof-form';
-import type { StepUpOutcome } from '../shared/step-up/step-up-proof';
+import type { ProofAsked, StepUpOutcome } from '../shared/step-up/step-up-proof';
 import { AuthFacade } from './auth-facade';
 import { type AgainEnd, SignInAgain } from './sign-in-again';
 
@@ -85,7 +85,11 @@ export class SignInAgainDialog {
   private readonly injector = inject(Injector);
   /** Read when the session lapsed: the page's account and company, which only a sign-in as the same resumes. */
   protected readonly lapsed = this.lapsedSession();
-  protected readonly asked = this.auth.proofAsked();
+  /**
+   * What the account's step-up asks, and always the password: where the passkey alone proves who is there, it still
+   * does not sign that account in by itself.
+   */
+  protected readonly asked: ProofAsked = { ...this.auth.proofAsked(), password: true };
   protected readonly passkeySupported = this.auth.passkeySupported();
   protected readonly proving = signal(false);
   /** How the sign-in ended, held while the proof form closes. */

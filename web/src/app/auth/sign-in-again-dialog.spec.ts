@@ -66,6 +66,7 @@ describe('SignInAgainDialog', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    asked.set({ passkey: false, code: false, password: true });
     TestBed.configureTestingModule({
       imports: [SignInAgainDialog],
       providers: [
@@ -155,5 +156,17 @@ describe('SignInAgainDialog', () => {
 
     expect(close).not.toHaveBeenCalled();
     expect(q('again-unsaved')).not.toBeNull();
+  });
+
+  it('asks the password of an account its passkey alone proves, since a sign-in starts with it', async () => {
+    // What the step-up asks is read as the dialog opens.
+    asked.set({ passkey: true, code: false, password: false });
+    fixture = TestBed.createComponent(SignInAgainDialog);
+    await settle();
+    q('again-sign-in')!.click();
+    await settle();
+
+    expect(q('again-password')).not.toBeNull();
+    expect(q('again-passkey-only')).toBeNull();
   });
 });

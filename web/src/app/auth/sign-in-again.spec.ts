@@ -164,6 +164,7 @@ describe('SignInAgain', () => {
     ['account_locked', 'elsewhere'],
     ['account_disabled', 'elsewhere'],
     ['mfa_enrolment_required', 'elsewhere'],
+    ['operator_outside', 'elsewhere'],
   ] as const)('says %s as %s', async (code, outcome) => {
     const service = again();
     api.login.mockRejectedValue(new AuthRefused(code));
@@ -179,5 +180,51 @@ describe('SignInAgain', () => {
     api.login.mockRejectedValue(new AuthRefused(unknown));
 
     await expect(service.withPassword('secret', null)).resolves.toEqual(unknown);
+  });
+
+  it('keeps the page when a refusal is not one the sign-in page would explain better, saying its code', async () => {
+    const service = again();
+    api.login.mockRejectedValue(new AuthRefused('csrf_token_invalid'));
+
+    await expect(service.withPassword('secret', null)).resolves.toEqual({
+      unknown: 'csrf_token_invalid',
+    });
+  });
+
+  it('keeps the page where the installation takes no passkey alone, the password still to be tried', async () => {
+    const service = again();
+    api.passkeySignInOptions.mockRejectedValue(new AuthRefused('passkey_sign_in_off'));
+
+    await expect(service.withPasskey()).resolves.toBe('no_passkey');
+  });
+
+  it('starts the sign-in over with the password given, once the half of it kept for a passkey has lapsed', async () => {
+    const service = again();
+    api.login.mockResolvedValue('second_factor');
+    await service.withPassword('secret', null);
+    api.passkeyLoginOptions
+      .mockRejectedValueOnce(new AuthRefused('mfa_not_pending'))
+      .mockResolvedValue({});
+    passkeys.get.mockResolvedValue({ id: 'k' });
+    api.finishPasskeyLogin.mockResolvedValue(stateOf('u1', 'c1'));
+
+    await expect(service.withPasskey()).resolves.toBe('resumed');
+
+    expect(api.login).toHaveBeenCalledTimes(2);
+    expect(api.login).toHaveBeenLastCalledWith({
+      email: 'owner@example.test',
+      password: 'secret',
+    });
+  });
+
+  it('keeps the page when the half sign-in lapsed while the browser asked for the passkey', async () => {
+    const service = again();
+    api.login.mockResolvedValue('second_factor');
+    await service.withPassword('secret', null);
+    api.passkeyLoginOptions.mockReset().mockResolvedValue({});
+    passkeys.get.mockResolvedValue({ id: 'k' });
+    api.finishPasskeyLogin.mockRejectedValue(new AuthRefused('mfa_not_pending'));
+
+    await expect(service.withPasskey()).resolves.toBe('no_passkey');
   });
 });
