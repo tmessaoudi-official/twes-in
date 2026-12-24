@@ -537,7 +537,7 @@ test.describe('the drawn stock map', () => {
       expect(previewed).toHaveLength(3);
 
       await page.getByTestId('stock-repeat-save').click();
-      await expect(toast(page)).toContainText('Rayonnages créés');
+      await expect(toast(page)).toContainText('3 copies créées');
 
       // The three copies are on the plan's list, each under its own code.
       for (const at of [2, 3, 4]) {

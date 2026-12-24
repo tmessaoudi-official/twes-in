@@ -74,6 +74,7 @@ class StaticLoader implements TranslateLoader {
       inventory: {
         plan: {
           plan_of: 'Plan de {{floor}} : {{count}} rectangle(s)',
+          repeat_create: 'Créer {{count}}',
           press_hint: 'Appuyez sur un emplacement pour voir ce qu’il contient.',
           pose_rule:
             'Choisissez une forme : elle se pose au centre du plan, sélectionnée. Glissez-la ou tapez ses mesures, puis Enregistrer.',
@@ -2373,6 +2374,21 @@ describe('StockMapPage', () => {
     expect((q('stock-repeat-save') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  /** The button's words follow its count, so it is handed the copies that can be made: none while the box is empty. */
+  it('says on its button how many copies it will make, and none while the count is not one', async () => {
+    await openRepeat();
+    const said = (): string => q('stock-repeat-save')?.textContent?.trim() ?? '';
+    expect(said()).toBe('Créer 1');
+
+    type('stock-repeat-count', '3');
+    await settle();
+    expect(said()).toBe('Créer 3');
+
+    type('stock-repeat-count', '');
+    await settle();
+    expect(said()).toBe('Créer 0');
+  });
+
   /** A code with no number to count on from is the other way a repeat cannot be made, and is refused the same way. */
   it('refuses a first code with no number in it', async () => {
     await openRepeat();
@@ -2398,7 +2414,12 @@ describe('StockMapPage', () => {
       way: 'right',
       firstCode: 'R2',
     });
-    expect(successToasts()).toContain('inventory.plan.repeated');
+    // The toast counts the copies: one shape repeated once is not several.
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual({
+      kind: 'success',
+      key: 'inventory.plan.repeated',
+      params: { count: 3 },
+    });
     expect(q('stock-repeat-panel')).toBeNull();
   });
 

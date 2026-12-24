@@ -1,7 +1,7 @@
 {
   "notification_stop": {
     "title": "Ne plus recevoir cet e-mail",
-    "intro": "Ce lien arrête l’envoi par e-mail d’un seul type de notification, dans une seule société. Il reste compté par la cloche de l’application.",
+    "intro": "Ce lien arrête l’envoi par e-mail d’un seul type de notification, dans une seule entreprise. Il reste compté par la cloche de l’application.",
     "submit": "Ne plus recevoir cet e-mail",
     "done": "C’est fait : ce type de notification ne vous sera plus envoyé par e-mail. Vous pouvez le rétablir dans Mon compte › Notifications.",
     "account": "Ouvrir Mon compte › Notifications",

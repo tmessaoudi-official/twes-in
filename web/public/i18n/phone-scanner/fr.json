@@ -19,7 +19,7 @@
         "photo_unreadable": "Cette image n’a pas pu être lue. Reprenez la photo.",
         "photo_refused": "L’ordinateur n’a pas pris cette photo. Reprenez-la.",
         "not_taken": "L’ordinateur n’a pas pris cet envoi. Vérifiez-le, puis recommencez.",
-        "too_fast": "Envoyé trop vite, l’ordinateur l’a gardé pour plus tard : patientez quelques secondes, puis renvoyez."
+        "too_fast": "Envoyé trop vite : le téléphone l’a gardé, non envoyé. Patientez quelques secondes, puis renvoyez."
       },
       "refused": {
         "unknown": "Ce lien n’existe pas. Scannez à nouveau le code affiché sur l’ordinateur.",

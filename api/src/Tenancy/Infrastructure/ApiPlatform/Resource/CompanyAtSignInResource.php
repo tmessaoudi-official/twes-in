@@ -16,7 +16,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\PinCompanyAtSignInPro
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
- * « Société à l'ouverture » (docs/SPEC.md § 7, 2026-09-25 09:03): the company every sign-in of this person opens, or
+ * « Entreprise à l’ouverture » (docs/SPEC.md § 7, 2026-09-25 09:03): the company every sign-in of this person opens, or
  * null for the one they last worked in. The switcher's list says which one is pinned.
  */
 #[ApiResource(

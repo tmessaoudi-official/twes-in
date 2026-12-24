@@ -17,7 +17,7 @@
     },
     "coming": {
       "title": "Ce qui arrive",
-      "intro": "Les modules et les actions pas encore construits, marqués « Bientôt » dans les menus et les pages. Masqués tant que personne ne les montre : ce choix vaut pour toute l’installation, et chaque société, puis chaque personne, peut le changer pour elle."
+      "intro": "Les modules et les actions pas encore construits, marqués « Bientôt » dans les menus et les pages. Masqués tant que personne ne les montre : ce choix vaut pour toute l’installation, et chaque entreprise, puis chaque personne, peut le changer pour elle."
     },
     "imports": {
       "title": "Imports",
@@ -155,7 +155,7 @@
       "modes": {
         "default": "Valeur de la plateforme",
         "read_only": "Lecture seule",
-        "locked": "Fermée"
+        "locked": "Bloquée"
       },
       "stages": {
         "trial": "Essai",
@@ -167,7 +167,7 @@
       "accesses": {
         "full": "Accès complet",
         "read_only": "Lecture seule",
-        "locked": "Fermée"
+        "locked": "Bloquée"
       },
       "hold_days": "Jours d’attente de confirmation",
       "stop_title": "Ne plus gérer cette entreprise ?",
@@ -192,9 +192,9 @@
     },
     "demand": {
       "title": "Modules attendus",
-      "intro": "Combien de sociétés ont demandé à être prévenues de l’arrivée de chaque module.",
-      "companies": "Sociétés : {{count}}",
-      "empty": "Aucune société n’attend encore de module."
+      "intro": "Combien d’entreprises ont demandé à être prévenues de l’arrivée de chaque module.",
+      "companies": "Entreprises : {{count}}",
+      "empty": "Aucune entreprise n’attend encore de module."
     },
     "content": {
       "title": "Contenu de la plateforme"
@@ -370,7 +370,7 @@
     },
     "texts": {
       "title": "Textes de l’installation",
-      "intro": "Les mots de l’application, sur les écrans, dans les e-mails et sur les documents imprimés, tels que toutes les sociétés les lisent. Chacune peut encore les remplacer par les siens.",
+      "intro": "Les mots de l’application, sur les écrans, dans les e-mails et sur les documents imprimés, tels que toutes les entreprises les lisent. Chacune peut encore les remplacer par les siens.",
       "link": "Gérer les textes"
     },
     "grants": {

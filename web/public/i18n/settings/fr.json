@@ -12,9 +12,9 @@
       "passkey_sign_in": "Connexion par clé d’accès seule",
       "passkeys_on_tailnet_name": "Clés d’accès liées à l’adresse Tailscale"
     },
-    "intro": "Les valeurs par défaut de la société. Un client, un produit ou un document peut encore en décider autrement.",
-    "no_company": "Choisissez d’abord une société.",
-    "forbidden": "Modifier les paramètres de la société demande la permission des paramètres.",
+    "intro": "Les valeurs par défaut de l’entreprise. Un client, un produit ou un document peut encore en décider autrement.",
+    "no_company": "Choisissez d’abord une entreprise.",
+    "forbidden": "Modifier les paramètres de l’entreprise demande la permission des paramètres.",
     "saved": "Les paramètres ont été enregistrés.",
     "chains": {
       "parties": "Clients et documents",
@@ -28,8 +28,8 @@
       "language": "Langue des documents",
       "language_hint": "La langue dans laquelle s’impriment les factures, avoirs, devis, bons de livraison, commandes fournisseurs et relevés. Un document émis garde la sienne.",
       "printed_notes": "Notes imprimées sur les documents",
-      "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis, bons de livraison et bons de commande, sous les remarques propres au document.",
-      "how_to_pay": "Imprimer sur les factures comment payer (IBAN, BIC, numéro à rappeler)",
+      "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis, bons de livraison et commandes fournisseurs, sous les remarques propres au document.",
+      "how_to_pay": "Imprimer sur les factures et les devis comment payer (IBAN, BIC, numéro à rappeler)",
       "how_to_pay_hint": "Sous les totaux d’une facture ou d’un devis, l’IBAN et le BIC de l’entreprise, avec le numéro du document comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
       "amount_in_words": "Écrire le total en lettres sur les documents",
       "amount_in_words_hint": "Sous les totaux d’une facture, d’un avoir ou d’un devis, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ».",
@@ -114,7 +114,7 @@
       "shortage_place": "Manque compté sur",
       "shortage_place_hint": "Ce qu’aucun emplacement ne contient sort quand même et laisse un stock négatif : sur l’emplacement principal du produit, là où il vit, ou sur l’emplacement par défaut de l’établissement.",
       "quarantine_on_hand": "Quarantaine dans le stock disponible",
-      "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le point de commande et les jours restants de « À surveiller », et de celui qu’annoncent les documents, les produits de remplacement et l’écran client, ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
+      "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le seuil de réapprovisionnement et les jours restants de « À surveiller », et de celui qu’annoncent les documents, les produits de remplacement et l’écran client, ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
     },
     "customer_screen": {
       "show_stock": "Dire sur l’écran client si un produit est en stock ou non",
@@ -138,7 +138,7 @@
       "instruments_days": "À surveiller : chèques et traites signalés ce nombre de jours avant leur échéance",
       "instruments_days_hint": "Aujourd’hui compris : à 7, un chèque ou une traite apparaît dans « À surveiller » la semaine de son jour, pour être remis à temps ; une fois son jour passé, il y reste jusqu’à son encaissement.",
       "quotes_ending_days": "À surveiller : devis signalés ce nombre de jours avant la fin de leur validité",
-      "quotes_ending_days_hint": "Aujourd’hui compris : à 3, un devis envoyé sans réponse apparaît dans « À surveiller » trois jours avant sa fin ; une fois sa date passée, il y reste jusqu’à ce que le client réponde."
+      "quotes_ending_days_hint": "Aujourd’hui compris : à 3, un devis envoyé sans réponse apparaît dans « À surveiller » l’avant-veille de sa fin ; une fois sa date passée, il y reste jusqu’à ce que le client réponde."
     },
     "aged_balance": {
       "first_days": "Balance âgée : fin de la 1ʳᵉ tranche (jours)",
@@ -200,7 +200,7 @@
       "stock_map_view": "Vue du plan du stock",
       "stock_map_view_hint": "La vue sur laquelle s’ouvre le plan du stock : le plan 2D, ou le volume 3D, qui ne sert qu’à regarder. Chaque membre peut changer de vue depuis le plan.",
       "margin_basis": "Marge en pourcentage",
-      "margin_basis_hint": "Comment les écrans disent une marge en pourcentage : part du prix de vente, ou part du coût (majoration). Produits, listes de prix, « À surveiller » et révisions de prix suivent ce choix.",
+      "margin_basis_hint": "Comment les écrans disent une marge en pourcentage : part du prix de vente, ou part du coût (majoration). Produits, tarifs, « À surveiller » et révisions de prix suivent ce choix.",
       "expense_line_change": "Ligne ajoutée ou retirée d’une dépense",
       "expense_line_change_hint": "Ce que gardent les autres lignes saisies TTC : leur montant HT, ou le total saisi.",
       "receive_serials": "Saisie des numéros de série à la réception",
@@ -604,7 +604,7 @@
       }
     },
     "overrides": {
-      "title": "Valeurs fixées pour la société",
+      "title": "Valeurs fixées pour l’entreprise",
       "intro": "Réinitialiser une valeur la ramène à la valeur par défaut.",
       "reset": "Réinitialiser",
       "reset_done": "{{label}} reprend la valeur du niveau au-dessus.",
@@ -772,8 +772,8 @@
       "cost_hint": "Le coût d’achat qu’une ligne d’avoir reprend, pour la marge seulement. « À l’émission de l’avoir » : le coût du produit le jour où l’avoir est émis. « Celui de la facture » : le coût que la ligne de facture avait figé, de sorte qu’un avoir de toute la vente rend exactement sa marge. Le stock revient toujours au coût de sa sortie. Seuls les avoirs émis ensuite changent."
     },
     "price_list": {
-      "same_kind_tie": "Deux listes de prix du même type",
-      "same_kind_tie_hint": "Quand deux listes du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même produit : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les listes ajoutent un supplément. L’ordre de création des listes ne compte jamais."
+      "same_kind_tie": "Deux tarifs du même type",
+      "same_kind_tie_hint": "Quand deux tarifs du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même produit : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les tarifs ajoutent un supplément. L’ordre de création des tarifs ne compte jamais."
     },
     "accounting_export": {
       "account_codes": "Comptes dans les fichiers comptables",

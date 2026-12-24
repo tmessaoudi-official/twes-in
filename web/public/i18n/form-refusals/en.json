@@ -90,7 +90,7 @@
       "no_operation_category": "This company’s invoices state no category of operations: its country’s law asks for none.",
       "deposit_not_given_back": "A credit note gives back only the deposits the invoice it corrects gave back.",
       "source_note_line_not_drafted": "A line invoices a delivery note line only when its draft already did: an invoice of delivery notes is made from the notes.",
-      "above_uncovered": "A cheque or bill covers at most what is still due and not covered by another, {{amount}}.",
+      "above_uncovered": "A cheque or traite covers at most what is still due and not covered by another, {{amount}}.",
       "credit_note_no_discount": "A credit note gives back its share of its invoice’s discount: it takes none of its own.",
       "credit_note_customer": "A credit note goes to the customer of the invoice it corrects.",
       "notes_keep_customer": "An invoice of delivery notes stays with their customer: remove their lines first.",

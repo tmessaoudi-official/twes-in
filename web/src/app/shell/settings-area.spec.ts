@@ -33,7 +33,7 @@ class StaticLoader implements TranslateLoader {
         units: 'Unités',
         closing: 'Clôture des comptes',
         settings: 'Valeurs par défaut',
-        company_profile: 'Profil de la société',
+        company_profile: 'Profil de l’entreprise',
         company_security: 'Sécurité',
         establishments: 'Établissements',
         numbering: 'Numérotation',
@@ -45,7 +45,7 @@ class StaticLoader implements TranslateLoader {
         support_access: 'Accès du support',
         texts: 'Textes',
         sections: {
-          company: 'Société',
+          company: 'Entreprise',
           fiscal: 'Fiscalité',
           team: 'Équipe',
           customisation: 'Personnalisation',
@@ -53,7 +53,7 @@ class StaticLoader implements TranslateLoader {
       },
       shell: {
         navigation: 'Navigation principale',
-        settings_navigation: 'Paramètres de la société',
+        settings_navigation: 'Paramètres de l’entreprise',
         settings: 'Paramètres',
         settings_filter: 'Filtrer les réglages',
         settings_back: 'Tous les paramètres',
@@ -289,11 +289,11 @@ describe('SettingsArea', () => {
 
     const nav = byTestId('settings-nav');
     expect(nav?.tagName).toBe('NAV');
-    expect(nav?.getAttribute('aria-label')).toBe('Paramètres de la société');
+    expect(nav?.getAttribute('aria-label')).toBe('Paramètres de l’entreprise');
     expect(groups()).toEqual([
       [
         'settings-section-company',
-        'Société',
+        'Entreprise',
         [
           'nav-company-profile',
           'nav-company-security',
@@ -337,11 +337,11 @@ describe('SettingsArea', () => {
       'Filtrer les réglages',
     );
 
-    filter.value = 'PROFIL SOCIETE';
+    filter.value = 'PROFIL ENTREPRISE';
     filter.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(groups()).toEqual([['settings-section-company', 'Société', ['nav-company-profile']]]);
+    expect(groups()).toEqual([['settings-section-company', 'Entreprise', ['nav-company-profile']]]);
 
     // A group's name finds every setting in it.
     filter.value = 'fiscalite';

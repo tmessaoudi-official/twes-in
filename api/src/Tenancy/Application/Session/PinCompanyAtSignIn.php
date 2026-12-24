@@ -14,7 +14,7 @@ use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * « Société à l'ouverture » (docs/SPEC.md § 7, 2026-09-25 09:03): the company every sign-in of this person opens, or
+ * « Entreprise à l’ouverture » (docs/SPEC.md § 7, 2026-09-25 09:03): the company every sign-in of this person opens, or
  * none, meaning the one they last worked in. A person's own choice, so it needs no permission beyond belonging.
  */
 final readonly class PinCompanyAtSignIn

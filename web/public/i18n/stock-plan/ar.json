@@ -109,8 +109,8 @@
       "repeat_will_create": "{count, plural, zero {لا موقع مخزون} one {موقع مخزون واحد ومستطيله} two {موقعا مخزون ومستطيلاهما} few {{{count}} مواقع مخزون ومستطيلاتها} many {{{count}} موقع مخزون ومستطيلاتها} other {{{count}} موقع مخزون ومستطيلاتها}}:",
       "repeat_off_floor": "ستخرج إحدى النسخ عن الأرضية. غيّر الاتجاه أو التباعد أو العدد.",
       "repeat_incomplete": "أدخل عددًا وتباعدًا ورمزًا ينتهي برقم.",
-      "repeat_create": "إنشاء {{count}}",
-      "repeated": "أُنشئت الرفوف.",
+      "repeat_create": "{count, plural, =0 {إنشاء} zero {إنشاء} one {إنشاء النسخة} two {إنشاء النسختين} few {إنشاء {{count}} نسخ} many {إنشاء {{count}} نسخةً} other {إنشاء {{count}} نسخة}}",
+      "repeated": "{count, plural, zero {لم تُنشأ أيّ نسخة} one {أُنشئت نسخة واحدة} two {أُنشئت نسختان} few {أُنشئت {{count}} نسخ} many {أُنشئت {{count}} نسخةً} other {أُنشئت {{count}} نسخة}}.",
       "ways": {
         "up": "إلى الأعلى",
         "down": "إلى الأسفل",

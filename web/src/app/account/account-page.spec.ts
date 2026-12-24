@@ -72,10 +72,10 @@ class StaticLoader implements TranslateLoader {
         format_preview: 'Aperçu : {{ day }} · {{ amount }}',
         coming: 'Ce qui arrive',
         show_coming: 'Montrer ce qui arrive',
-        company_at_sign_in: 'Société à l’ouverture',
-        company_at_sign_in_on: 'Toujours ouvrir la même société',
-        company_at_sign_in_off: 'La dernière société utilisée s’ouvre.',
-        company_at_sign_in_pick: 'Société',
+        company_at_sign_in: 'Entreprise à l’ouverture',
+        company_at_sign_in_on: 'Toujours ouvrir la même entreprise',
+        company_at_sign_in_off: 'La dernière entreprise utilisée s’ouvre.',
+        company_at_sign_in_pick: 'Entreprise',
         shortcuts: 'Raccourcis clavier',
         shortcuts_intro: 'Une touche, sans modificateur.',
         shortcuts_restore: 'Rétablir',
@@ -137,7 +137,7 @@ const globex: CompanyOption = {
 };
 
 // docs/SPEC.md § 7, 2026-09-25 17:22 and the round-6 account boards: one page for the person's own account, where
-// the display choices, « Montrer ce qui arrive » and « Société à l'ouverture » are set.
+// the display choices, « Montrer ce qui arrive » and « Entreprise à l’ouverture » are set.
 describe('AccountPage', () => {
   const preference = signal<'auto' | 'light' | 'dark'>('auto');
   const density = signal<'comfortable' | 'compact'>('comfortable');

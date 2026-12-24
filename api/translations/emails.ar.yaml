@@ -176,7 +176,7 @@ data_checks:
     quotes_journal: 'عروض الأسعار في السجل'
     purchase_orders_numbering: 'ترقيم طلبيات المزوّدين'
     purchase_orders_journal: 'طلبيات المزوّدين في السجل'
-    expenses_arithmetic: 'حسابات المصروفات'
+    expenses_arithmetic: 'حسابات المصاريف'
     inventory_lots: 'دفعات المخزون'
     inventory_serials: 'الأرقام التسلسلية في المخزون'
     files_stored: 'الملفات المحفوظة'

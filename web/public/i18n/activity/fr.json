@@ -10,7 +10,7 @@
         "sessions_ended_by_owner": "a déconnecté les appareils d’un membre"
       },
       "company": {
-        "profile_revised": "a modifié le profil de la société",
+        "profile_revised": "a modifié le profil de l’entreprise",
         "logo_changed": "a changé le logo",
         "logo_removed": "a retiré le logo",
         "logo_restored": "a remis le logo",
@@ -70,10 +70,10 @@
         "merge_undone": "a défait la fusion de la catégorie de produits"
       },
       "price_list": {
-        "created": "a créé la liste de prix",
-        "revised": "a modifié la liste de prix",
-        "deleted": "a supprimé la liste de prix",
-        "restored": "a remis la liste de prix"
+        "created": "a créé le tarif",
+        "revised": "a modifié le tarif",
+        "deleted": "a supprimé le tarif",
+        "restored": "a remis le tarif"
       },
       "vendor": {
         "created": "a créé le fournisseur",
@@ -319,7 +319,7 @@
       "customer_group": "Groupe de clients",
       "product": "Produit",
       "product_category": "Catégorie de produits",
-      "price_list": "Liste de prix",
+      "price_list": "Tarif",
       "vendor": "Fournisseur",
       "quote": "Devis",
       "invoice": "Facture",
@@ -331,7 +331,7 @@
       "membership": "Membre",
       "invitation": "Invitation",
       "role": "Rôle",
-      "company": "Société",
+      "company": "Entreprise",
       "establishment": "Établissement",
       "numbering_series": "Numérotation",
       "tax_component": "Taxe",

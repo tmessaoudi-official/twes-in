@@ -2162,7 +2162,7 @@ export class StockMapPage implements OnInit {
   });
 
   /** How many copies the count typed asks for: a whole number from one to the limit, else none. */
-  private readonly repeatTimes = computed(() => {
+  protected readonly repeatTimes = computed(() => {
     const count = this.repeatCount();
     return Number.isInteger(count) && count >= 1 && count <= this.REPEAT_LIMIT ? count : 0;
   });
@@ -2223,8 +2223,9 @@ export class StockMapPage implements OnInit {
     if (!companyId || floor === null || drawingId === null || !this.repeatReady() || this.busy())
       return;
 
+    const count = this.repeatTimes();
     const made = await this.facade.repeatDrawing(companyId, floor.id, drawingId, {
-      count: this.repeatCount(),
+      count,
       spacing: String(this.repeatGap() ?? 0),
       way: this.repeatWay(),
       firstCode: typedText(this.repeatCode()),
@@ -2240,7 +2241,7 @@ export class StockMapPage implements OnInit {
     const back = inverseOf(stepOf(emptyDraft(floor.id), []).step, created, [], [], made, []);
     this.feedback.success(
       'inventory.plan.repeated',
-      undefined,
+      { count },
       this.takingBack(
         companyId,
         floor,

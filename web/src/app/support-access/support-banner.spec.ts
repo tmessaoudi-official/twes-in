@@ -28,7 +28,7 @@ class StaticLoader implements TranslateLoader {
     return of({
       support_access: {
         banner_support: 'Vous lisez {{company}} pour le support jusqu’au {{until}}.',
-        banner_members: 'Le support peut lire la société jusqu’au {{until}}.',
+        banner_members: 'Le support peut lire l’entreprise jusqu’au {{until}}.',
         manage: 'Gérer',
         leave: 'Quitter',
       },
@@ -159,7 +159,7 @@ describe('SupportBanner', () => {
 
   it('tells the members, and offers the owner the way to close it', () => {
     const owner = shown('owner', '2026-10-13T09:00:00+00:00');
-    expect(owner.textContent).toContain('Le support peut lire la société');
+    expect(owner.textContent).toContain('Le support peut lire l’entreprise');
     expect(owner.querySelector('[data-testid="support-banner-manage"]')?.getAttribute('href')).toBe(
       '/company/support-access',
     );

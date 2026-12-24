@@ -404,11 +404,16 @@ describe('translation files', () => {
       expect(differ.map(([key]) => key)).toEqual([]);
     });
 
-    it('chooses over the French plurals, each with the six forms Arabic counts in', () => {
+    // Arabic also chooses where a French word does not change with its count (« 1 mois », « 3 mois »), over a parameter
+    // the French fills.
+    it('chooses over every French plural, each choice with the six forms Arabic counts in', () => {
       const forms = new Intl.PluralRules('ar').resolvedOptions().pluralCategories;
       const short = arabic.filter(([key, text]) => {
         const source = french.get(key) ?? '';
-        if (choicesOf(text).join() !== choicesOf(source).join()) return true;
+        const chosen = choicesOf(text);
+        if (choicesOf(source).some((name) => !chosen.includes(name))) return true;
+        const filled = [...choicesOf(source), ...parametersOf(source)];
+        if (chosen.some((name) => !filled.includes(name))) return true;
         return [...formsOf(text).values()].some((written) =>
           forms.some((form) => !written.has(form)),
         );
@@ -847,9 +852,74 @@ describe('what a text says is what the application does', () => {
       'import.products.reorder_point_note',
       { fr: /à laquelle, ou sous laquelle,/, en: /at or under which/, ar: /عندها أو دونها/ },
     ],
+    [
+      'today is one of the days a quote is watched, so three days begin two days before its end',
+      'settings.watch.quotes_ending_days_hint',
+      {
+        fr: /à 3, .* l’avant-veille de sa fin/,
+        en: /at 3, .* two days before it ends/,
+        ar: /عند 3، .* قبل انتهائه بيومين/,
+      },
+    ],
+    [
+      'a code sent too fast is kept by the phone, which received no answer for it',
+      'scan.phone.page.too_fast',
+      {
+        fr: /le téléphone l’a gardé, non envoyé/,
+        en: /the phone kept it, unsent/,
+        ar: /احتفظ به الهاتف دون إرساله/,
+      },
+    ],
+    [
+      'how to pay is printed on quotes as on invoices',
+      'settings.document.how_to_pay',
+      { fr: /factures et les devis/, en: /invoices and quotes/, ar: /الفواتير وعروض الأسعار/ },
+    ],
+    [
+      'an administrator may change a role as well as an owner',
+      'not_allowed.ask',
+      {
+        fr: /à un propriétaire ou à un administrateur/,
+        en: /an owner or an administrator/,
+        ar: /مالكي \{\{company\}\} أو مسؤوليها/,
+      },
+    ],
+    [
+      'any shape is repeated, not racks alone, and once as well as many times',
+      'inventory.plan.repeated',
+      { fr: /one \{Copie créée\}/, en: /one \{Copy created\}/, ar: /one \{أُنشئت نسخة واحدة\}/ },
+    ],
+    [
+      'what is looked for on the plan is a product',
+      'inventory.plan.search.where',
+      { fr: /^Où il se trouve$/, en: /^Where it is$/, ar: /^أين يوجد$/ },
+    ],
   ])('%s', (_, key, said) => {
     for (const lang of WRITTEN)
       expect(text(lang, key), `${lang} ${key}`).toMatch(said[lang] ?? /$^/);
+  });
+
+  // The operators' page shows the status and the access of one company side by side: an unpaid one, which a payment opens
+  // again, is not one its owner closed, which is removed at its day. Its members read the same two words.
+  it('tells a company locked until it is paid from one its owner closed', () => {
+    const shut = { fr: /ferm|rouvr/i, en: /clos|reopen/i, ar: /غلق|إعادة فتح/ };
+    for (const lang of ['fr', 'en', 'ar'] as const) {
+      for (const key of [
+        'platform.subscription.modes.locked',
+        'platform.subscription.accesses.locked',
+        'auth.awaiting.locked',
+        'auth.awaiting.ask_owner',
+      ]) {
+        expect(text(lang, key), `${lang} ${key}`).not.toMatch(shut[lang]);
+      }
+      expect(text(lang, 'platform.companies.statuses.closed')).toMatch(shut[lang]);
+    }
+  });
+
+  // The button that refuses a company and the status it leaves say one word.
+  it('names a refused company as the button that refuses it, in English', () => {
+    expect(text('en', 'platform.companies.actions.reject')).toBe('Reject');
+    expect(text('en', 'platform.companies.statuses.refused')).toBe('Rejected');
   });
 
   // Somebody typing Arabic letters keeps « sans espace ni accent » and is refused all the same: the texts name the
@@ -939,6 +1009,25 @@ describe('counted things', () => {
     }
   });
 
+  // Arabic has six forms and says one and two in the noun itself: « 1 من الأشهر » reads « 1 of the months ». A count
+  // stands bare only where no noun follows it.
+  it('chooses the noun of every count it says, in Arabic', () => {
+    const NO_NOUN = [
+      'form.file.kb',
+      'form.file.mb',
+      'import.unchanged',
+      'nav.count',
+      'platform.legal.others_waiting',
+      'platform.legal.to_validate',
+      'platform.waiting.all',
+      'purchases.receive.serials_hint',
+    ];
+    const bare = entriesOf(load('ar')).filter(
+      ([, text]) => !choicesOf(text).includes('count') && /\{\{\s?count\s?\}\}\s+\p{L}/u.test(text),
+    );
+    expect(bare.map(([key]) => key).sort()).toEqual(NO_NOUN);
+  });
+
   it.each([
     ['fr', '1 facture · ', '2 factures · '],
     ['en', '1 invoice · ', '2 invoices · '],
@@ -1014,7 +1103,19 @@ describe('one word for one thing', () => {
       /(?<!\p{L})courri(?:er|el)s?(?!\p{L})|(?<![-\p{L}])mails?(?!\p{L})/iu,
       DEMO_MAILS,
     ],
+    ['Entreprise', 'fr', /(?<!\p{L})sociétés?(?!\p{L})/iu, []],
+    ['Tarif', 'fr', /listes? de prix/i, []],
+    ['Seuil de réapprovisionnement', 'fr', /points? de commande/i, []],
+    ['Commandes fournisseurs', 'fr', /commandes fournisseur(?!s)/i, []],
+    [
+      'Commande fournisseur',
+      'fr',
+      /bons? de commande/i,
+      // The printed document, titled « Bon de commande ».
+      ['settings.purchase_order.print_for_non_cost_readers'],
+    ],
     ['Vendor', 'en', /\bsuppliers?\b/i, []],
+    ['Traite', 'en', /\bcheques? (?:or|and) bills?\b|\bbills? of exchange\b/i, []],
     ['Home location', 'en', /\busual location/i, []],
     ['Stock plan', 'en', /\bstock map/i, []],
     ['Product', 'en', /\barticles?\b(?! \d)/i, []],
@@ -1051,6 +1152,11 @@ describe('one word for one thing', () => {
       [],
     ],
     ['حريف', 'ar', /زبون|زبائن/, []],
+    ['أقدمية المستحقات', 'ar', /أعمار الديون/, []],
+    ['حائط', 'ar', /جدار|جدران/, []],
+    ['صلاحية', 'ar', /صلوحية/, []],
+    ['مصروف', 'ar', /مصروفة|مصروفات/, []],
+    ['موافقة, the box a quote prints', 'ar', /صالح للموافقة/, []],
     ['موقع', 'ar', /(?:ال)?مكان (?:ال)?(?:افتراضي|رئيسي|مشترك)|أماكن المنتج/, []],
   ])('says « %s », never its other spelling, in %s', (_, lang, other, kept) => {
     const read = (text: string): string =>

@@ -2,11 +2,11 @@
   "records": {
     "delete": "حذف",
     "deleted_one": "حُذف « {{name}} ».",
-    "deleted_many": "حُذفت {{count}} من البطاقات.",
+    "deleted_many": "حُذفت {count, plural, zero {0 بطاقة} one {بطاقة واحدة} two {بطاقتان} few {{{count}} بطاقات} many {{{count}} بطاقةً} other {{{count}} بطاقة}}.",
     "restored_one": "أُعيد « {{name}} ».",
-    "restored_many": "أُعيدت {{count}} من البطاقات.",
+    "restored_many": "أُعيدت {count, plural, zero {0 بطاقة} one {بطاقة واحدة} two {بطاقتان} few {{{count}} بطاقات} many {{{count}} بطاقةً} other {{{count}} بطاقة}}.",
     "merged_one": "دُمج « {{name}} » في « {{kept}} ».",
-    "merged_many": "دُمجت {{count}} من البطاقات في « {{kept}} ».",
+    "merged_many": "دُمجت {count, plural, zero {0 بطاقة} one {بطاقة واحدة} two {بطاقتان} few {{{count}} بطاقات} many {{{count}} بطاقةً} other {{{count}} بطاقة}} في « {{kept}} ».",
     "merge_undone": "أُلغي الدمج في « {{kept}} ».",
     "import_restored": "استُرجع الاستيراد، ومعه مخزونه.",
     "restored_already": "أُعيد من قبل: ما حُذف موجود من جديد.",
@@ -16,7 +16,7 @@
     "used_by": "« {{name}} » وارد في {{uses}}",
     "merge": {
       "action": "دمج…",
-      "title": "دمج {{what}}",
+      "title": "دمج: {{what}}",
       "keep": "البطاقة المحتفَظ بها",
       "refused": "هذا الدمج مرفوض:",
       "main_contacts_lift": "اترك جهة اتصال رئيسية واحدة بين هذه البطاقات، أو غيِّر « دمج حرفاء لكل منهم جهة اتصال رئيسية » في إعدادات الشركة، ثم ادمج.",
@@ -51,8 +51,8 @@
       "quote_line": "{count, plural, zero {لا أسطر عروض أسعار} one {سطر عرض سعر واحد} two {سطري عرض سعر} few {{{count}} أسطر عروض أسعار} many {{{count}} سطر عرض سعر} other {{{count}} سطر عرض سعر}}",
       "delivery_note_line": "{count, plural, zero {لا أسطر وصولات تسليم} one {سطر وصل تسليم واحد} two {سطري وصل تسليم} few {{{count}} أسطر وصولات تسليم} many {{{count}} سطر وصل تسليم} other {{{count}} سطر وصل تسليم}}",
       "purchase_order_line": "{count, plural, zero {لا أسطر طلبيات لدى مزوّد} one {سطر طلبية لدى مزوّد واحد} two {سطري طلبية لدى مزوّد} few {{{count}} أسطر طلبيات لدى مزوّد} many {{{count}} سطر طلبية لدى مزوّد} other {{{count}} سطر طلبية لدى مزوّد}}",
-      "goods_receipt": "{count, plural, zero {لا استلامات للسلع} one {استلام سلع واحد} two {استلاما سلع} few {{{count}} استلامات للسلع} many {{{count}} استلام سلع} other {{{count}} استلام سلع}}",
-      "goods_receipt_line": "{count, plural, zero {لا أسطر استلام} one {سطر استلام واحد} two {سطرا استلام} few {{{count}} أسطر استلام} many {{{count}} سطر استلام} other {{{count}} سطر استلام}}",
+      "goods_receipt": "{count, plural, zero {لا استلامات للسلع} one {استلام سلع واحد} two {استلامي سلع} few {{{count}} استلامات للسلع} many {{{count}} استلام سلع} other {{{count}} استلام سلع}}",
+      "goods_receipt_line": "{count, plural, zero {لا أسطر استلام} one {سطر استلام واحد} two {سطري استلام} few {{{count}} أسطر استلام} many {{{count}} سطر استلام} other {{{count}} سطر استلام}}",
       "stock_lot": "{count, plural, zero {لا دفعات} one {دفعة واحدة} two {دفعتين} few {{{count}} دفعات} many {{{count}} دفعةً} other {{{count}} دفعة}}",
       "price_list_item": "{count, plural, zero {لا أسعار في قوائم الأسعار} one {سعر واحد في قائمة أسعار} two {سعرين في قوائم الأسعار} few {{{count}} أسعار في قوائم الأسعار} many {{{count}} سعرًا في قوائم الأسعار} other {{{count}} سعر في قوائم الأسعار}}",
       "product": "{count, plural, zero {لا منتجات} one {منتج واحد} two {منتجين} few {{{count}} منتجات} many {{{count}} منتجًا} other {{{count}} منتج}}",
@@ -77,7 +77,7 @@
       "payment_instrument": "{count, plural, zero {لا صكوك ولا كمبيالات} one {صك أو كمبيالة واحدة} two {صكين أو كمبيالتين} few {{{count}} صكوك أو كمبيالات} many {{{count}} صكًا أو كمبيالةً} other {{{count}} صك أو كمبيالة}}",
       "invoice_reminder": "{count, plural, zero {لا تذكيرات} one {تذكير واحد} two {تذكيرين} few {{{count}} تذكيرات} many {{{count}} تذكيرًا} other {{{count}} تذكير}}",
       "recurring_invoice": "{count, plural, zero {لا فواتير دورية} one {فاتورة دورية واحدة} two {فاتورتين دوريتين} few {{{count}} فواتير دورية} many {{{count}} فاتورةً دوريةً} other {{{count}} فاتورة دورية}}",
-      "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفان دوريان} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}"
+      "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفين دوريين} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}"
     },
     "placed_tables": {
       "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعين} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}"
@@ -133,14 +133,14 @@
         "quote": "{count, plural, zero {لا مسودات عروض أسعار} one {مسودة عرض سعر واحدة} two {مسودتا عرض سعر} few {{{count}} مسودات عروض أسعار} many {{{count}} مسودة عرض سعر} other {{{count}} مسودة عرض سعر}}",
         "purchase_order": "{count, plural, zero {لا مسودات طلبيات لدى مزوّد} one {مسودة طلبية واحدة لدى مزوّد} two {مسودتا طلبية لدى مزوّد} few {{{count}} مسودات طلبيات لدى مزوّد} many {{{count}} مسودة طلبية لدى مزوّد} other {{{count}} مسودة طلبية لدى مزوّد}}",
         "expense": "{count, plural, zero {لا مسودات مصاريف} one {مسودة مصروف واحدة} two {مسودتا مصروف} few {{{count}} مسودات مصاريف} many {{{count}} مسودة مصروف} other {{{count}} مسودة مصروف}}",
-        "payment_instrument": "{count, plural, zero {لا صكوك ولا كمبيالات} one {صك أو كمبيالة واحدة} two {صكين أو كمبيالتين} few {{{count}} صكوك أو كمبيالات} many {{{count}} صكًا أو كمبيالةً} other {{{count}} صك أو كمبيالة}}",
+        "payment_instrument": "{count, plural, zero {لا صكوك ولا كمبيالات} one {صك أو كمبيالة واحدة} two {صكان أو كمبيالتان} few {{{count}} صكوك أو كمبيالات} many {{{count}} صكًا أو كمبيالةً} other {{{count}} صك أو كمبيالة}}",
         "delivery_note": "{count, plural, zero {لا مسودات وصولات تسليم} one {مسودة وصل تسليم واحدة} two {مسودتا وصل تسليم} few {{{count}} مسودات وصولات تسليم} many {{{count}} مسودة وصل تسليم} other {{{count}} مسودة وصل تسليم}}",
-        "recurring_invoice": "{count, plural, zero {لا فواتير دورية} one {فاتورة دورية واحدة} two {فاتورتين دوريتين} few {{{count}} فواتير دورية} many {{{count}} فاتورةً دوريةً} other {{{count}} فاتورة دورية}}",
+        "recurring_invoice": "{count, plural, zero {لا فواتير دورية} one {فاتورة دورية واحدة} two {فاتورتان دوريتان} few {{{count}} فواتير دورية} many {{{count}} فاتورةً دوريةً} other {{{count}} فاتورة دورية}}",
         "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفان دوريان} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}",
-        "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتي أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}",
-        "customer_group": "{count, plural, zero {لا مجموعات حرفاء} one {مجموعة حرفاء واحدة} two {مجموعتي حرفاء} few {{{count}} مجموعات حرفاء} many {{{count}} مجموعة حرفاء} other {{{count}} مجموعة حرفاء}}",
-        "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعين} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}",
-        "venue_area": "{count, plural, zero {لا طوابق} one {طابق واحد من المخطط} two {طابقين من المخطط} few {{{count}} طوابق من المخطط} many {{{count}} طابقًا من المخطط} other {{{count}} طابق من المخطط}}"
+        "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}",
+        "customer_group": "{count, plural, zero {لا مجموعات حرفاء} one {مجموعة حرفاء واحدة} two {مجموعتا حرفاء} few {{{count}} مجموعات حرفاء} many {{{count}} مجموعة حرفاء} other {{{count}} مجموعة حرفاء}}",
+        "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعان} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}",
+        "venue_area": "{count, plural, zero {لا طوابق} one {طابق واحد من المخطط} two {طابقان من المخطط} few {{{count}} طوابق من المخطط} many {{{count}} طابقًا من المخطط} other {{{count}} طابق من المخطط}}"
       },
       "files": {
         "expense_attachment": "ملف مصروف",

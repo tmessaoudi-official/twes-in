@@ -35,7 +35,7 @@ class StaticLoader implements TranslateLoader {
           suspended: '{{company}} est suspendue.',
           refused: '{{company}} n’a pas été acceptée.',
           reason: 'Motif :',
-          locked: '{{company}} est fermée en attendant le règlement.',
+          locked: '{{company}} est bloquée en attendant le règlement.',
           declare_payment: 'Déclarer un règlement',
           ask_owner: 'Seul le propriétaire peut déclarer le règlement.',
           elsewhere: 'Vos autres entreprises',
@@ -228,7 +228,7 @@ describe('AwaitingApprovalPage', () => {
     expect(query('awaiting-reason')?.textContent).toContain('Matricule introuvable');
   });
 
-  it('says an unpaid company is closed until it is settled, before saying anything about its status', async () => {
+  it('says an unpaid company is locked until it is settled, before saying anything about its status', async () => {
     me.set(state('active', 'locked'));
 
     const { query } = await render();

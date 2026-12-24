@@ -11,7 +11,7 @@
         "cancelled": "Abandoned: never numbered",
         "paid": "Settled: nothing is left due",
         "credit_note": "Credit note: it is not cashed",
-        "instrument_held": "A cheque or bill of exchange is outstanding on it",
+        "instrument_held": "A cheque or traite is outstanding on it",
         "issued_after": "Issued after the payment day"
       },
       "close": "Close",

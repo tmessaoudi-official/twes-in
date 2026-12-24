@@ -267,7 +267,7 @@
       "missing_columns": "Colonnes manquantes : {{columns}}.",
       "too_many_rows": "Le fichier dépasse {{limit}} lignes. Coupez-le en plusieurs fichiers.",
       "unreadable_encoding": "L’en-tête du fichier ne se lit pas dans cet encodage : choisissez celui du fichier.",
-      "already_imported": "Ce fichier a déjà été importé, et la société refuse un même fichier deux fois. Pour le reprendre, annulez d’abord l’import précédent dans « Imports récents ».",
+      "already_imported": "Ce fichier a déjà été importé, et l’entreprise refuse un même fichier deux fois. Pour le reprendre, annulez d’abord l’import précédent dans « Imports récents ».",
       "invalid_pairing": "Ces en-têtes étaient associés à une colonne qui n’existe plus : {{columns}}. Associez-les de nouveau dans « Vos en-têtes »."
     },
     "notes_title": "À savoir",

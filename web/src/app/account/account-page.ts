@@ -95,7 +95,7 @@ const PASSWORD_PROBLEM_FIELDS: Readonly<
 /**
  * « Mon compte » (docs/SPEC.md § 7, 2026-09-25 17:22; the round-6 account boards): the person's own account, apart
  * from any company. Sécurité leads to the two-step check; Préférences holds the display choices, « Montrer ce qui
- * arrive », « Société à l'ouverture » and the keyboard shortcuts; « Cet appareil » what belongs to the device in hand,
+ * arrive », « Entreprise à l’ouverture » and the keyboard shortcuts; « Cet appareil » what belongs to the device in hand,
  * the scan's beep and the scanner gap test; « Notifications » what the bell counts, company by company. The tab is in the address (`?tab=`), so a link can open the right one.
  */
 @Component({

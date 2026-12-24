@@ -64,7 +64,7 @@ final class WorkingCompanyResource
     #[Groups([self::READ])]
     public ?string $role = null;
 
-    /** Whether every sign-in opens this company (« Société à l'ouverture »). */
+    /** Whether every sign-in opens this company (« Entreprise à l’ouverture »). */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public bool $pinned = false;

@@ -156,7 +156,7 @@ export class SettingsArea {
   }
 }
 
-/** Lower case without accents, so "societe" finds "Société". */
+/** Lower case without accents, so "securite" finds "Sécurité". */
 function normalized(text: string): string {
   return text
     .normalize('NFD')

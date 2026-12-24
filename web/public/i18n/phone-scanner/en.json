@@ -19,7 +19,7 @@
         "photo_unreadable": "This picture could not be read. Take the photo again.",
         "photo_refused": "The computer did not take this photo. Take it again.",
         "not_taken": "The computer did not take what was sent. Check it, then try again.",
-        "too_fast": "Sent too fast, so it was kept for later: wait a few seconds, then send it again."
+        "too_fast": "Sent too fast: the phone kept it, unsent. Wait a few seconds, then send it again."
       },
       "refused": {
         "unknown": "This link does not exist. Scan the code shown on the computer again.",

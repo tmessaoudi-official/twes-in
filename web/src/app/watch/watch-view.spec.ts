@@ -191,7 +191,7 @@ describe('watchRowView', () => {
   it('writes a contact to check with the record holding it and each field as its page names it', () => {
     const say = (key: string): string =>
       ({
-        'nav.company_profile': 'Profil de la société',
+        'nav.company_profile': 'Profil de l’entreprise',
         'check.reasons.kept_email': 'Adresse refusée',
         'check.reasons.kept_phone_outside_ranges': 'Téléphone hors plan',
       })[key] ?? key;
@@ -206,7 +206,7 @@ describe('watchRowView', () => {
       say,
     );
     expect([profile.cells['record'], profile.cells['reasons']]).toEqual([
-      'Profil de la société',
+      'Profil de l’entreprise',
       'Adresse refusée, Téléphone hors plan',
     ]);
     const establishment = watchRowView(

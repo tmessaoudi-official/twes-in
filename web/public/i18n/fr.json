@@ -79,10 +79,10 @@
       "refused": "{{company}} n’a pas été acceptée par l’équipe de la plateforme. Contactez-la pour en savoir plus.",
       "reason": "Motif :",
       "sign_out": "Se déconnecter",
-      "locked": "{{company}} est fermée en attendant le règlement de l’abonnement. Contactez-nous pour la rouvrir.",
+      "locked": "{{company}} est bloquée en attendant le règlement de l’abonnement. Contactez-nous pour la débloquer.",
       "declare_payment": "Déclarer un règlement",
       "closed": "{{company}} est fermée : plus rien ne s’y crée ni ne s’y modifie.",
-      "ask_owner": "Seul le propriétaire de l’entreprise peut déclarer le règlement de l’abonnement. Prévenez-le pour la rouvrir.",
+      "ask_owner": "Seul le propriétaire de l’entreprise peut déclarer le règlement de l’abonnement. Prévenez-le pour la débloquer.",
       "elsewhere": "Vos autres entreprises",
       "closed_kept": "Ses documents sont conservés jusqu’au {{day}}.",
       "reopen_until": "Vous pouvez la rouvrir jusqu’au {{moment}}.",
@@ -127,8 +127,8 @@
   },
   "permissions": {
     "company": {
-      "read": "Voir la société",
-      "settings": "Modifier les paramètres de la société",
+      "read": "Voir l’entreprise",
+      "settings": "Modifier les paramètres de l’entreprise",
       "texts": "Modifier les textes de l’application"
     },
     "customer": {
@@ -189,7 +189,7 @@
       "remove": "Supprimer et fusionner les fournisseurs"
     },
     "groups": {
-      "company": "Société",
+      "company": "Entreprise",
       "members": "Équipe",
       "fiscal": "Fiscalité"
     },
@@ -220,11 +220,11 @@
     "unread": "{{count}} {count, plural, one {notification non lue} other {notifications non lues}}",
     "unread_elsewhere": "{{count}} {count, plural, one {notification non lue} other {notifications non lues}} dans vos autres entreprises",
     "profile": {
-      "title": "Profil de la société",
-      "intro": "Ce que les documents de la société disent d’elle : identité, numéros d’immatriculation, adresse, coordonnées, banque et mentions imprimées.",
+      "title": "Profil de l’entreprise",
+      "intro": "Ce que les documents de l’entreprise disent d’elle : identité, numéros d’immatriculation, adresse, coordonnées, banque et mentions imprimées.",
       "saved": "Le profil a été enregistré.",
-      "no_company": "Choisissez d’abord une société.",
-      "forbidden": "Modifier le profil de la société demande la permission des paramètres.",
+      "no_company": "Choisissez d’abord une entreprise.",
+      "forbidden": "Modifier le profil de l’entreprise demande la permission des paramètres.",
       "sections": {
         "identity": "Identité",
         "identifiers": "Numéros d’immatriculation",
@@ -235,7 +235,7 @@
       },
       "sections_about": {
         "identity": "Le nom imprimé en tête de chaque document.",
-        "identifiers": "Exigés sur les factures dans le pays de la société.",
+        "identifiers": "Exigés sur les factures dans le pays de l’entreprise.",
         "address": "Le siège ; les établissements ont la leur.",
         "contact": "Où les clients écrivent et appellent.",
         "banking": "Où les clients paient, imprimé sous les totaux.",
@@ -274,29 +274,29 @@
       },
       "errors": {
         "invalid": "Le profil a été refusé. Vérifiez les numéros d’immatriculation, l’IBAN et le BIC.",
-        "not_found": "Société introuvable.",
+        "not_found": "Entreprise introuvable.",
         "network": "Le serveur est injoignable.",
         "forbidden": "Votre rôle dans cette entreprise ne le permet pas.",
         "logo_refused": "L’image est refusée. Envoyez un fichier PNG, JPEG ou WebP de 2 Mo et 4000 pixels de côté au plus.",
         "step_up_required": "Rien n’a changé : confirmez que c’est bien vous pour faire ce changement."
       },
       "hints": {
-        "vatOnDebits": "Cochez si la société a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Toutes ses factures porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
-        "stampOnDeclaration": "Cochez si la société paie le droit de timbre de ses factures sur sa déclaration mensuelle. Ses factures et ses notes d’avoir porteront alors la mention « Droit de timbre payé sur déclaration », le timbre restant compté dans leurs montants.",
-        "stampAuthorization": "Le numéro et la date de l’autorisation, si la société en a une (exemple : n° 1234 du 02/01/2026). Ils suivent la mention tant que la case est cochée.",
+        "vatOnDebits": "Cochez si l’entreprise a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Toutes ses factures porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
+        "stampOnDeclaration": "Cochez si l’entreprise paie le droit de timbre de ses factures sur sa déclaration mensuelle. Ses factures et ses notes d’avoir porteront alors la mention « Droit de timbre payé sur déclaration », le timbre restant compté dans leurs montants.",
+        "stampAuthorization": "Le numéro et la date de l’autorisation, si l’entreprise en a une (exemple : n° 1234 du 02/01/2026). Ils suivent la mention tant que la case est cochée.",
         "iban": "L’IBAN de l’entreprise, ou les 20 chiffres de son RIB tunisien (exemple : 10006035183598478831), gardés comme l’IBAN TN59 qui les précède."
       }
     },
     "establishments": {
       "title": "Établissements",
-      "intro": "Les lieux d’où la société émet ses documents. Chacun numérote ses documents à part ; l’un d’eux est l’établissement par défaut.",
+      "intro": "Les lieux d’où l’entreprise émet ses documents. Chacun numérote ses documents à part ; l’un d’eux est l’établissement par défaut.",
       "add": "Ajouter un établissement",
       "edit": "Modifier",
       "save": "Enregistrer",
       "cancel": "Fermer",
       "saved": "L’établissement a été enregistré.",
       "none": "Aucun établissement pour l’instant.",
-      "no_company": "Choisissez d’abord une société.",
+      "no_company": "Choisissez d’abord une entreprise.",
       "yes": "Oui",
       "no": "Non",
       "section": "Établissement",
@@ -304,7 +304,7 @@
       "copy_company_address": "Reprendre l’adresse de l’entreprise",
       "fields": {
         "code": "Code",
-        "code_hint": "La forme que lui donnent les numéros d’immatriculation du pays de la société.",
+        "code_hint": "La forme que lui donnent les numéros d’immatriculation du pays de l’entreprise.",
         "code_locked_hint": "Des documents numérotés portent ce code : il ne change plus.",
         "name": "Nom",
         "addressLine1": "Adresse",
@@ -332,7 +332,7 @@
       "cancel": "Fermer",
       "saved": "La numérotation a été enregistrée.",
       "none": "Aucune série de numérotation pour l’instant.",
-      "no_company": "Choisissez d’abord une société.",
+      "no_company": "Choisissez d’abord une entreprise.",
       "section": "Numérotation",
       "preview": "Prochain numéro : {{number}}",
       "preview_invalid": "Ce format ne peut pas encore numéroter un document.",
@@ -348,7 +348,7 @@
         "format": "Format",
         "format_hint": "Du texte autour de {YYYY}, {YY}, {MM}, {EST} (le code de l’établissement) et d’une séquence, {SEQ} ou {SEQ:5} sur cinq chiffres.",
         "nextNumber": "Reprendre à",
-        "nextNumber_hint": "Une société venant d’un autre outil continue là où elle s’était arrêtée.",
+        "nextNumber_hint": "Une entreprise venant d’un autre outil continue là où elle s’était arrêtée.",
         "nextNumber_frozen_hint": "Des documents portent déjà des numéros de cette série : elle continue d’ici, sans sauter ni répéter un numéro.",
         "resetPeriod": "Redémarre"
       },
@@ -374,7 +374,7 @@
     },
     "custom_fields": {
       "title": "Champs personnalisés",
-      "intro": "Les champs que votre société ajoute à ses clients et à ses produits. La clé et le type d’un champ sont fixés une fois déclarés ; retirez un champ plutôt que de le supprimer, les valeurs sont conservées.",
+      "intro": "Les champs que votre entreprise ajoute à ses clients et à ses produits. La clé et le type d’un champ sont fixés une fois déclarés ; retirez un champ plutôt que de le supprimer, les valeurs sont conservées.",
       "add": "Ajouter un champ",
       "section": "Champ",
       "save": "Enregistrer",
@@ -382,7 +382,7 @@
       "edit": "Modifier",
       "saved": "Le champ a été enregistré.",
       "none": "Aucun champ personnalisé pour l’instant.",
-      "no_company": "Choisissez une société pour gérer ses champs personnalisés.",
+      "no_company": "Choisissez une entreprise pour gérer ses champs personnalisés.",
       "statuses": {
         "active": "Actif",
         "retired": "Retiré"
@@ -422,10 +422,10 @@
     },
     "modules": {
       "title": "Modules",
-      "intro": "Les modules que votre société utilise. Un module désactivé quitte le menu et ses pages ne s’ouvrent plus ; ses données sont conservées et reviennent quand vous le réactivez.",
+      "intro": "Les modules que votre entreprise utilise. Un module désactivé quitte le menu et ses pages ne s’ouvrent plus ; ses données sont conservées et reviennent quand vous le réactivez.",
       "planned": "Ce qui arrive",
       "depends_on": "Nécessite :",
-      "no_company": "Choisissez une société pour gérer ses modules.",
+      "no_company": "Choisissez une entreprise pour gérer ses modules.",
       "errors": {
         "network": "Le serveur est injoignable. Réessayez.",
         "not_found": "Ce module n’existe pas.",
@@ -500,7 +500,7 @@
     "sections": {
       "sell": "Vendre",
       "manage": "Gérer",
-      "company": "Société",
+      "company": "Entreprise",
       "fiscal": "Fiscalité",
       "team": "Équipe",
       "data": "Données",
@@ -509,7 +509,7 @@
     "taxes": "Taxes",
     "units": "Unités",
     "settings": "Valeurs par défaut",
-    "company_profile": "Profil de la société",
+    "company_profile": "Profil de l’entreprise",
     "establishments": "Établissements",
     "numbering": "Numérotation des documents",
     "closing": "Clôture des comptes",
@@ -577,7 +577,7 @@
     "collapse_menu": "Réduire le menu",
     "expand_menu": "Déployer le menu",
     "settings": "Paramètres",
-    "settings_navigation": "Paramètres de la société",
+    "settings_navigation": "Paramètres de l’entreprise",
     "settings_filter": "Filtrer les réglages",
     "settings_back": "Tous les paramètres",
     "settings_none": "Aucun réglage ne correspond.",
@@ -714,7 +714,7 @@
       "invoice_recurring_stopped": "Facture récurrente mise en pause",
       "expense_recurring_drafted": "Dépense récurrente à vérifier",
       "expense_recurring_stopped": "Dépense récurrente mise en pause",
-      "subscription_payment_declared": "Règlement déclaré par une société",
+      "subscription_payment_declared": "Règlement déclaré par une entreprise",
       "subscription_payment_decided": "Réponse à votre règlement",
       "module_arrived": "Module arrivé",
       "data_check_failed": "Contrôle des données en échec",
@@ -1088,7 +1088,7 @@
     "add": "Nouvelle facture",
     "none": "Aucune facture pour l’instant.",
     "none_sentence": "Vos factures apparaîtront ici dès la première créée.",
-    "no_company": "Choisissez d’abord une société.",
+    "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouvelle facture",
     "draft_title": "Facture en brouillon",
     "credit_note_draft_title": "Avoir en brouillon",
@@ -1155,7 +1155,7 @@
       "terms_hint": "De 0 à 365 jours après l’émission. Laissé vide, le délai du client à l’émission.",
       "discount_hint": "Un montant hors taxes, réparti sur les lignes ; au plus ce que les lignes totalisent.",
       "printed_hint": "Imprimées sur la facture.",
-      "internal_hint": "Gardées dans la société, jamais imprimées.",
+      "internal_hint": "Gardées dans l’entreprise, jamais imprimées.",
       "customer_hint": "Tapez le numéro ou le nom du client ; les premiers trouvés vous sont proposés.",
       "customer_required": "Nommez le client de cette facture.",
       "no_customer_found": "Aucun client trouvé.",
@@ -1214,7 +1214,7 @@
     },
     "document_taxes": {
       "title": "Droits et retenues du document",
-      "hint": "Proposés d’après la société et le client ; ils ne s’appliquent qu’une fois, sur tout le document."
+      "hint": "Proposés d’après l’entreprise et le client ; ils ne s’appliquent qu’une fois, sur tout le document."
     },
     "totals": {
       "title": "Totaux",
@@ -1286,7 +1286,7 @@
       "open": "Portefeuille chèques et traites",
       "title": "Chèques et traites",
       "hint": "Ce qui est en portefeuille ou à la banque, l’échéance la plus proche d’abord. Ouvrez une facture pour remettre ou encaisser ses chèques et traites.",
-      "no_company": "Aucune société n’est active.",
+      "no_company": "Aucune entreprise n’est active.",
       "none": "Aucun chèque ni traite ici.",
       "fields": {
         "dueOn": "Échéance",
@@ -1414,10 +1414,10 @@
       "invalid": "Refusé. Vérifiez le client, les lignes, la remise et, pour un paiement, son montant (au plus le reste à payer) et sa date (entre l’émission et aujourd’hui).",
       "excess_to": "Dites où va l’argent déjà payé : au crédit du client ou remboursé.",
       "customer_unavailable": "Ce client a été désactivé, ou fusionné dans un autre, depuis : choisissez le client sur le brouillon (après une fusion, le client conservé), ou réactivez-le dans sa fiche.",
-      "missing_late_payment_rate": "Une facture doit indiquer le taux des pénalités de retard : renseignez-le dans Valeurs par défaut (ou dans l’onglet Valeurs par défaut du client), ou écrivez votre propre texte de pénalités dans Profil de la société.",
+      "missing_late_payment_rate": "Une facture doit indiquer le taux des pénalités de retard : renseignez-le dans Valeurs par défaut (ou dans l’onglet Valeurs par défaut du client), ou écrivez votre propre texte de pénalités dans Profil de l’entreprise.",
       "missing_exemption_reference": "Ce client est exonéré de TVA : le document doit citer le texte qui l’exonère. Renseignez-le dans l’onglet Valeurs par défaut du client, ou dans Valeurs par défaut pour tous.",
       "missing_mention": "Une mention légale de ce document ne peut pas être complétée : le document n’est pas émis.",
-      "missing_seller_identity": "Une facture doit nommer votre société comme la loi le demande : sa raison sociale, son adresse et ses numéros fiscaux (matricule fiscal, SIREN…). Complétez le Profil de la société ; la facture reste un brouillon et ne prend aucun numéro.",
+      "missing_seller_identity": "Une facture doit nommer votre entreprise comme la loi le demande : sa raison sociale, son adresse et ses numéros fiscaux (matricule fiscal, SIREN…). Complétez le Profil de l’entreprise ; la facture reste un brouillon et ne prend aucun numéro.",
       "missing_customer_identity": "Une facture doit nommer le client comme la loi le demande : son adresse de facturation et, pour une entreprise de votre pays, ses numéros fiscaux. Complétez sa fiche ; la facture reste un brouillon et ne prend aucun numéro.",
       "period_closed": "Les comptes sont clos à cette date : choisissez un jour après la clôture.",
       "missing_operation_category": "Une facture française dit la nature de ses opérations : choisissez-la dans « Nature des opérations », car une ligne sans produit ne la dit pas.",
@@ -1483,7 +1483,7 @@
         "command": "Guide : votre première facture",
         "list": {
           "title": "Vos factures",
-          "body": "Toutes les factures de la société sont ici. Tapez un numéro ou le nom d’un client pour en retrouver une."
+          "body": "Toutes les factures de l’entreprise sont ici. Tapez un numéro ou le nom d’un client pour en retrouver une."
         },
         "create": {
           "title": "Créer une facture",
@@ -1554,7 +1554,7 @@
     "add": "Nouveau bon de livraison",
     "none": "Aucun bon de livraison pour l’instant.",
     "none_sentence": "Vos bons de livraison apparaîtront ici dès le premier créé.",
-    "no_company": "Choisissez d’abord une société.",
+    "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouveau bon de livraison",
     "draft_title": "Bon de livraison en brouillon",
     "draft": "Brouillon",
@@ -1609,7 +1609,7 @@
       "copy_customer_address": "Reprendre l’adresse du client",
       "country_hint": "Deux lettres, par exemple TN.",
       "remarks_hint": "Imprimées sur le bon.",
-      "notes_hint": "Gardées dans la société, jamais imprimées.",
+      "notes_hint": "Gardées dans l’entreprise, jamais imprimées.",
       "customer_hint": "Tapez le numéro ou le nom du client ; les premiers trouvés vous sont proposés.",
       "customer_required": "Nommez le client de ce bon de livraison.",
       "no_customer_found": "Aucun client trouvé."
@@ -2404,7 +2404,7 @@
     "add": "Nouvelle dépense",
     "none": "Aucune dépense pour l’instant.",
     "none_sentence": "Vos dépenses apparaîtront ici dès la première saisie.",
-    "no_company": "Choisissez d’abord une société.",
+    "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouvelle dépense",
     "back": "Retour aux dépenses",
     "save": "Enregistrer",
@@ -2663,7 +2663,7 @@
       "before_last_day": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : le document serait daté avant le précédent. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
       "before_last_period": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : rien n’est numéroté avant le dernier mois numéroté. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
       "no_numbering_series": "L’établissement {{establishment}} n’a pas de série de numérotation pour ce document : {{documentType}}. Donnez-lui-en une dans Paramètres › Numérotation, puis recommencez.",
-      "series_number_taken": "Le numéro {{number}} est déjà porté par un autre document de la société : la série « {{documentType}} » de l’établissement {{establishment}} écrit les mêmes numéros qu’une autre. Dans Paramètres › Numérotation, faites entrer le code de l’établissement dans son format, puis recommencez."
+      "series_number_taken": "Le numéro {{number}} est déjà porté par un autre document de l’entreprise : la série « {{documentType}} » de l’établissement {{establishment}} écrit les mêmes numéros qu’une autre. Dans Paramètres › Numérotation, faites entrer le code de l’établissement dans son format, puis recommencez."
     }
   },
   "live": {
@@ -3025,7 +3025,7 @@
     },
     "fiscal-preset": {
       "heading": "Le préréglage fiscal est en construction",
-      "does": "Appliquer d’un coup les taxes, les mentions et la numérotation qu’exige le pays de la société, puis les ajuster.",
+      "does": "Appliquer d’un coup les taxes, les mentions et la numérotation qu’exige le pays de l’entreprise, puis les ajuster.",
       "meanwhile": "En attendant, les taxes se règlent une à une :",
       "meanwhile_link": "Taxes"
     },
@@ -3231,7 +3231,7 @@
   },
   "documents": {
     "title": "Modèles de documents",
-    "intro": "Choisissez comment s’impriment vos factures, avoirs, bons de livraison, devis et commandes fournisseur. Un changement vaut pour les brouillons et pour ce qui sera émis ou envoyé ensuite : l’original d’un document émis garde la présentation et le logo qu’il avait ce jour-là. Ses copies, et un devis ou une commande déjà envoyés imprimés de nouveau, les gardent aussi, sauf si « Imprimer les copies dans la mise en page du jour de l’émission » est désactivé dans les réglages de l’entreprise. Les mentions obligatoires sont imprimées quelle que soit la présentation.",
+    "intro": "Choisissez comment s’impriment vos factures, avoirs, bons de livraison, devis et commandes fournisseurs. Un changement vaut pour les brouillons et pour ce qui sera émis ou envoyé ensuite : l’original d’un document émis garde la présentation et le logo qu’il avait ce jour-là. Ses copies, et un devis ou une commande déjà envoyés imprimés de nouveau, les gardent aussi, sauf si « Imprimer les copies dans la mise en page du jour de l’émission » est désactivé dans les réglages de l’entreprise. Les mentions obligatoires sont imprimées quelle que soit la présentation.",
     "layout": "Mise en page",
     "layouts": {
       "classic": {
@@ -3250,7 +3250,7 @@
     "accent": "Couleur d’accent",
     "accent_hint": "Le texte reste lisible quelle que soit la couleur : il passe en blanc ou en noir sur les bandes, et la couleur est assombrie là où elle sert de texte.",
     "logo": "Logo",
-    "logo_link": "Le logo se change dans Profil de la société",
+    "logo_link": "Le logo se change dans Profil de l’entreprise",
     "logo_width": "Largeur",
     "logo_height": "Hauteur",
     "millimetres": "mm",
@@ -3279,13 +3279,13 @@
         "invoice": "Facture",
         "quote": "Devis",
         "delivery_note": "Bon de livraison",
-        "purchase_order": "Bon de commande"
+        "purchase_order": "Commande fournisseur"
       },
       "new": {
         "invoice": "Nouvelle facture",
         "quote": "Nouveau devis",
         "delivery_note": "Nouveau bon de livraison",
-        "purchase_order": "Nouveau bon de commande"
+        "purchase_order": "Nouvelle commande fournisseur"
       },
       "customer": "Client",
       "every_customer": "Tous les clients",
@@ -3313,7 +3313,7 @@
     "add": "Nouveau devis",
     "none": "Aucun devis pour l’instant.",
     "none_sentence": "Vos devis apparaîtront ici dès le premier créé.",
-    "no_company": "Choisissez d’abord une société.",
+    "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouveau devis",
     "draft_title": "Devis en brouillon",
     "draft": "Brouillon",
@@ -3374,7 +3374,7 @@
       "reference_hint": "La référence de la demande du client, imprimée sur le devis.",
       "discount_hint": "Un montant hors taxes, réparti sur les lignes ; au plus ce que les lignes totalisent.",
       "printed_hint": "Imprimées sur le devis.",
-      "internal_hint": "Gardées dans la société, jamais imprimées.",
+      "internal_hint": "Gardées dans l’entreprise, jamais imprimées.",
       "customer_hint": "Tapez le numéro ou le nom du client ; les premiers trouvés vous sont proposés.",
       "customer_required": "Nommez le client de ce devis.",
       "no_customer_found": "Aucun client trouvé."
@@ -3487,7 +3487,7 @@
   },
   "activity": {
     "title": "Journal d’activité",
-    "intro": "Ce qui a été fait dans la société, par qui et sur quoi. Ce qui a changé est nommé, jamais sa valeur.",
+    "intro": "Ce qui a été fait dans l’entreprise, par qui et sur quoi. Ce qui a changé est nommé, jamais sa valeur.",
     "none": "Rien dans le journal pour ces filtres.",
     "nobody": "Personne (non connecté)",
     "deleted_account": "Compte supprimé",
@@ -3535,7 +3535,7 @@
     },
     "history": {
       "title": "Historique",
-      "none": "Rien n’a encore été fait sur cette fiche, ou plus dans ce que la société conserve.",
+      "none": "Rien n’a encore été fait sur cette fiche, ou plus dans ce que l’entreprise conserve.",
       "all": "Tout voir dans le journal d’activité"
     },
     "one_record": "Le journal d’une seule fiche.",
@@ -3751,14 +3751,14 @@
     }
   },
   "data_checks": {
-    "references_company": "Références entre sociétés",
+    "references_company": "Références entre entreprises",
     "invoices_chain": "Chaîne des factures",
     "invoices_arithmetic": "Calculs des factures",
     "invoices_lines": "Lignes des factures",
     "invoices_numbering": "Numérotation des factures",
     "customers_contact_rules": "Coordonnées des clients",
     "vendors_contact_rules": "Coordonnées des fournisseurs",
-    "tenancy_contact_rules": "Coordonnées de la société",
+    "tenancy_contact_rules": "Coordonnées de l’entreprise",
     "invoices_credit_notes": "Avoirs des factures",
     "invoices_settlement": "Paiements des factures",
     "invoices_credit_balance": "Crédit des clients",
@@ -3778,12 +3778,12 @@
     "texts_forms": "Formes des textes modifiés"
   },
   "support_access": {
-    "closed": "Le support n’a pas accès à la société.",
+    "closed": "Le support n’a pas accès à l’entreprise.",
     "granted": "Accès du support ouvert jusqu’au {{until}}.",
     "ended": "Accès du support fermé.",
-    "read_only": "Le support lit la société en lecture seule : rien n’y est modifié ni exporté.",
+    "read_only": "Le support lit l’entreprise en lecture seule : rien n’y est modifié ni exporté.",
     "banner_support": "Vous lisez {{company}} pour le support, en lecture seule, jusqu’au {{until}}.",
-    "banner_members": "Le support de la plateforme peut lire la société jusqu’au {{until}}.",
+    "banner_members": "Le support de la plateforme peut lire l’entreprise jusqu’au {{until}}.",
     "manage": "Gérer",
     "reason": "Ce qui ne va pas (facultatif)",
     "reason_said": "Ce qui ne va pas :",

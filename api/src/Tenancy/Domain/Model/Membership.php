@@ -45,7 +45,7 @@ class Membership
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lastUsedAt = null;
 
-    /** « Société à l'ouverture »: the company a sign-in always opens; at most one of a person's memberships. */
+    /** « Entreprise à l’ouverture »: the company a sign-in always opens; at most one of a person's memberships. */
     #[ORM\Column(options: ['default' => false])]
     private bool $openedAtSignIn = false;
 

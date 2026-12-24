@@ -3,7 +3,7 @@
     "roles": {
       "title": "Rôles",
       "intro": "Ce que chaque rôle a le droit de faire. Les rôles fournis avec le produit se consultent mais ne se modifient pas ; créez les vôtres pour votre organisation.",
-      "no_company": "Choisissez une société pour gérer ses rôles.",
+      "no_company": "Choisissez une entreprise pour gérer ses rôles.",
       "built_in": "fourni",
       "member_count": "{{count}} {count, plural, one {membre} other {membres}}",
       "view": "Consulter",
@@ -20,7 +20,7 @@
       "errors": {
         "network": "Le serveur est injoignable. Réessayez.",
         "not_found": "Ce rôle n’existe pas.",
-        "name_taken": "Un rôle porte déjà ce nom dans cette société.",
+        "name_taken": "Un rôle porte déjà ce nom dans cette entreprise.",
         "in_use": "Des membres ont encore ce rôle. Changez leur rôle avant de le supprimer.",
         "in_use_holders": "Le rôle « {{role}} » est encore celui de : {{holders}}.",
         "in_use_holders_more": "Le rôle « {{role}} » est encore celui de : {{holders}} et d’autres.",
@@ -38,7 +38,7 @@
       "changed_since": "Le rôle « {{name}} » a été modifié entre-temps : rien n’a été supprimé. Relisez-le avant de le supprimer.",
       "deleted_by": "{{name}} a supprimé le rôle que vous aviez ouvert.",
       "deleted_someone": "Le rôle que vous aviez ouvert a été supprimé.",
-      "defaults_intro": "Ce que ce rôle décide là où il travaille, comme vendre au-delà du stock enregistré. Une valeur choisie ici l’emporte sur celles de la société et de l’établissement."
+      "defaults_intro": "Ce que ce rôle décide là où il travaille, comme vendre au-delà du stock enregistré. Une valeur choisie ici l’emporte sur celles de l’entreprise et de l’établissement."
     }
   }
 }

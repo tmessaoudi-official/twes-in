@@ -201,6 +201,9 @@ final class ApiTranslationParityTest extends TestCase
     {
         yield 'Plafond de crédit' => ['fr', '/limites? de crédit/iu', []];
         yield 'Prix de revient' => ['fr', '/coûts? de revient/iu', []];
+        yield 'Entreprise' => ['fr', '/(?<!\p{L})sociétés?(?!\p{L})/iu', []];
+        yield 'Tarif' => ['fr', '/listes? de prix/iu', []];
+        yield 'Commandes fournisseurs' => ['fr', '/commandes fournisseur(?!s)/iu', []];
         yield 'E-mail, in French' => ['fr', '/(?<!\p{L})courri(?:er|el)s?(?!\p{L})|(?<![-\p{L}])mails?(?!\p{L}|\.)/iu', []];
         yield 'Email, in English' => ['en', '/\be-mail|(?<![-\w.])mail(?:s|ed)?\b(?!\.\w)/i', []];
         yield 'Vendor' => ['en', '/\bsuppliers?\b/i', []];
@@ -209,6 +212,7 @@ final class ApiTranslationParityTest extends TestCase
         yield 'أداء' => ['ar', '/ضريبة/u', ['مجلة الضريبة']];
         yield 'وصولات التسليم' => ['ar', '/وصول (?:ال)?تسليم/u', []];
         yield 'خطايا التأخير' => ['ar', '/غرام(?:ة|ات)/u', []];
+        yield 'صلاحية' => ['ar', '/صلوحية/u', []];
         yield 'شركة' => ['ar', '/مؤسس/u', ['SIREN', 'مؤسسة البرمجيات الحرة']];
     }
 

@@ -105,7 +105,7 @@
       "company": {
         "contacts_to_check": {
           "title": "Coordonnées à vérifier",
-          "hint": "Le profil de la société ou des établissements gardent une adresse ou un téléphone que les règles d’aujourd’hui refusent, un téléphone que son pays n’attribue pas, ou un numéro d’immatriculation avec une lettre hors des valeurs connues. Corrigez-les sur leur page."
+          "hint": "Le profil de l’entreprise ou des établissements gardent une adresse ou un téléphone que les règles d’aujourd’hui refusent, un téléphone que son pays n’attribue pas, ou un numéro d’immatriculation avec une lettre hors des valeurs connues. Corrigez-les sur leur page."
         }
       },
       "quote": {

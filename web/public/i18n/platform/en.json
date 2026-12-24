@@ -46,7 +46,7 @@
         "pending": "Waiting",
         "active": "Active",
         "suspended": "Suspended",
-        "refused": "Refused",
+        "refused": "Rejected",
         "closed": "Closed"
       },
       "new": "New company",

@@ -300,7 +300,7 @@ describe('CompanyApi, the members', () => {
   });
 });
 
-// docs/SPEC.md § 7, 2026-09-25 09:03: « Société à l'ouverture », the company every sign-in opens.
+// docs/SPEC.md § 7, 2026-09-25 09:03: « Entreprise à l’ouverture », the company every sign-in opens.
 describe('CompanyApi, the company a sign-in opens', () => {
   let api: CompanyApi;
   let http: HttpTestingController;

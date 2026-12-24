@@ -120,8 +120,8 @@ class StaticLoader implements TranslateLoader {
         },
         demand: {
           title: 'Modules attendus',
-          companies: 'Sociétés : {{count}}',
-          empty: 'Aucune société n’attend encore de module.',
+          companies: 'Entreprises : {{count}}',
+          empty: 'Aucune entreprise n’attend encore de module.',
         },
         title: 'Plateforme',
         tabs: {
@@ -2809,7 +2809,7 @@ describe('PlatformPage', () => {
   it('lists the planned modules companies wait for, the most asked for first, and says when none is', async () => {
     const { fixture, query } = await render('/?tab=demand');
     fixture.detectChanges();
-    expect(query('platform-demand-empty')?.textContent).toContain('Aucune société');
+    expect(query('platform-demand-empty')?.textContent).toContain('Aucune entreprise');
 
     demand.set([
       { key: 'quotes', labelKey: 'modules.quotes', planned: 'v1', companies: 2 },
@@ -2823,7 +2823,7 @@ describe('PlatformPage', () => {
     );
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['demand-quotes']);
     expect(rows[0].textContent?.replace(/\s+/g, ' ')).toContain('Devis et commandes');
-    expect(rows[0].textContent).toContain('Sociétés : 2');
+    expect(rows[0].textContent).toContain('Entreprises : 2');
   });
 
   it('keeps a delay being typed when the platform’s settings are read again, and lets it go once that delay moved', async () => {

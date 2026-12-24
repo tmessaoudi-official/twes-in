@@ -66,7 +66,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | remise | تخفيض | |
 | prix de revient, coût | سعر الكلفة، كلفة; never « تكلفة » | |
 | marge | الهامش | |
-| liste de prix | قائمة أسعار | |
+| tarif (never « liste de prix ») | قائمة أسعار | |
 | numérotation, série | الترقيم، سلسلة الترقيم | |
 | émettre (an invoice) | إصدار | |
 | brouillon | مسودة | |
@@ -78,7 +78,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 |---|---|
 | client, clients | حريف، حرفاء |
 | fournisseur | مزوّد، مزوّدون |
-| société, entreprise | شركة, never « مؤسسة » |
+| entreprise (never « société » on a screen) | شركة, never « مؤسسة » |
 | établissement | فرع, never « مؤسسة » but in a registration number’s own part (« رقم المؤسسة ») |
 | raison sociale | الاسم الاجتماعي; « الاسم التجاري » is a trade name |
 | numéro d'immatriculation | رقم التسجيل |
@@ -88,11 +88,15 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | produit, référence | منتج، مرجع |
 | stock, emplacement, dépôt | مخزون، موقع، مخزن; « موضع » is a place drawn on the plan |
 | seuil de réapprovisionnement | عتبة إعادة التزوّد |
+| mur (of the stock plan) | حائط، حيطان, never « جدار » |
+| validité, péremption | صلاحية, never « صلوحية » |
 | inventaire | جرد |
 | lot, numéro de série | دفعة، رقم تسلسلي |
 | code-barres | رمز شريطي |
 | unité | وحدة قيس |
-| dépense, catégorie | مصروف، صنف |
+| dépense, catégorie | مصروف، مصاريف، صنف; never « مصروفة » |
+| balance âgée | أقدمية المستحقات, never « أعمار الديون » |
+| bon pour accord (a quote’s box) | موافقة |
 | rapport | تقرير |
 | document | وثيقة, never « مستند » |
 | filtre | عوامل التصفية |

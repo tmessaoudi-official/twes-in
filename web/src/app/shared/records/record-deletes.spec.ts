@@ -37,7 +37,7 @@ const FR = {
       stock_movement:
         '{{count}} {count, plural, one {mouvement de stock} other {mouvements de stock}}',
       purchase_order:
-        '{{count}} {count, plural, one {commande fournisseur} other {commandes fournisseur}}',
+        '{{count}} {count, plural, one {commande fournisseur} other {commandes fournisseurs}}',
       other: '{{count}} {count, plural, one {autre fiche} other {autres fiches}}',
     },
   },

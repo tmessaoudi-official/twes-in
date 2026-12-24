@@ -185,7 +185,7 @@ previewed first; import it only when the preview says 0 refused.
    - [ ] The invitation mail arrived (if not: `twes status`, then docs/START.md § 9, the row « … invitation mail never arrives »).
    - [ ] The owner signed in at `https://localhost` and sees the shop's company.
 3. **The company's facts, the VAT regime and the stock, before any product.** Signed in as the owner: « Paramètres »,
-   « Profil de la société »: matricule fiscal, address; « Régime de TVA »: « Régime normal » (ruled 2026-10-25 11:29:
+   « Profil de l’entreprise »: matricule fiscal, address; « Régime de TVA »: « Régime normal » (ruled 2026-10-25 11:29:
    the shop is régime réel), then « Enregistrer ». The products file writes prices with taxes; the regime decides what
    is kept as the price before taxes, so it is set first. Then « Valeurs par défaut », section « Produits »: tick
    « Suivre le stock », « Enregistrer » (ruled 2026-10-19 12:01, D10; it is read for every product whenever it is

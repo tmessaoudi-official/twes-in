@@ -1,6 +1,6 @@
 {
   "fiscal": {
-    "no_company": "Choisissez d’abord une société.",
+    "no_company": "Choisissez d’abord une entreprise.",
     "edit": "Modifier",
     "cancel": "Fermer",
     "save": "Enregistrer",
@@ -65,7 +65,7 @@
       "sort_order": "Ordre"
     },
     "errors": {
-      "code_taken": "Ce code est déjà utilisé dans cette société.",
+      "code_taken": "Ce code est déjà utilisé dans cette entreprise.",
       "invalid": "Les valeurs ont été refusées. Vérifiez que le taux, le montant et le seuil correspondent à la famille.",
       "not_found": "Introuvable.",
       "network": "Le serveur est injoignable."

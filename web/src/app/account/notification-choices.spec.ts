@@ -22,7 +22,7 @@ class StaticLoader implements TranslateLoader {
       account: {
         notifications: {
           title: 'Ce que la cloche compte',
-          intro: 'Pour chaque société, choisissez ce que la cloche compte.',
+          intro: 'Pour chaque entreprise, choisissez ce que la cloche compte.',
           account: 'Votre compte',
           kind: 'Notification',
           bell: 'Cloche',

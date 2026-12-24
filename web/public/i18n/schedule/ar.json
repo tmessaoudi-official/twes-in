@@ -38,8 +38,8 @@
       "week": "{{every}}، يوم {{weekday}}",
       "date": "{{every}}، يوم {day, plural, =1 {1} zero {{{day}}} one {{{day}}} two {{{day}}} few {{{day}}} many {{{day}}} other {{{day}}}}",
       "last_day": "{{every}}، آخر يوم من الشهر",
-      "weekday": "{{every}}، {{weekday}} {{ordinal}}",
-      "last_weekday": "{{every}}، {{weekday}} الأخير"
+      "weekday": "{{every}}، يوم {{weekday}} {{ordinal}}",
+      "last_weekday": "{{every}}، يوم {{weekday}} الأخير"
     },
     "in_month": "{{on}}، في {{month}}",
     "stopped": {

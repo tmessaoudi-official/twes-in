@@ -69,7 +69,7 @@ export class CompanyApi {
     });
   }
 
-  /** « Société à l'ouverture »: the company every sign-in opens, or null for the one last worked in. */
+  /** « Entreprise à l’ouverture »: the company every sign-in opens, or null for the one last worked in. */
   async pinAtSignIn(companyId: string | null): Promise<void> {
     await this.guard(async () => {
       await firstValueFrom(this.http.put('/api/me/company-at-sign-in', { companyId }));

@@ -121,7 +121,7 @@
       "reference_hint": "رقم وصل التسليم الخاص بالمزوّد.",
       "expected": "المنتظر: {{quantity}} {{unit}}",
       "quantity": "الكمية المستلمة",
-      "expires": "تاريخ انتهاء الصلوحية",
+      "expires": "تاريخ انتهاء الصلاحية",
       "serials": "الأرقام التسلسلية، رقم في كل سطر",
       "serials_hint": "{{count}} من أصل {{expected}} منتظرة",
       "serials_fields": "الأرقام التسلسلية",
