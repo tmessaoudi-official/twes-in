@@ -3,7 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from '../e2e/axe';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { CODES_OPERATOR_EMAIL, OPERATOR_PASSWORD, signInWithCode, workIn } from '../e2e/session';
+import {
+  CODES_OPERATOR_EMAIL,
+  FIXTURES_OPERATOR_EMAIL,
+  OPERATOR_PASSWORD,
+  signInWithCode,
+  workIn,
+} from '../e2e/session';
 import { auditScreen, type Finding } from './audit';
 import { focusFacts, type FocusFacts } from './focus';
 
@@ -386,7 +392,7 @@ async function scan(page: Page): Promise<string[]> {
 
 async function signInAs(page: Page, who: string): Promise<void> {
   if (who === 'operator') {
-    await signInWithCode(page);
+    await signInWithCode(page, FIXTURES_OPERATOR_EMAIL);
     return;
   }
   await page.goto('/login');

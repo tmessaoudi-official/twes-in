@@ -1382,12 +1382,21 @@ textarea {
   gap: 0.25rem;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain; // scroll-held: the menu, and the settings list from 1024 px, are as tall as the window
   scrollbar-width: thin;
 }
 
 .twes-rail.is-folded .twes-rail-groups {
   scrollbar-width: none;
+}
+
+// Below 1024 px « Paramètres » is the whole page: its list is as long as its entries and the page scrolls. A box of its
+// own there would take the finger and, holding its scroll, pass nothing on to the page.
+@media not all and (min-width: 1024px) {
+  .twes-settings-nav .twes-rail-groups {
+    overflow-y: visible;
+    overscroll-behavior: auto;
+  }
 }
 
 // The cookie notice: the last row of the scrolling page, held at its foot. It takes its own place in the flow, so

@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode, workIn } from '../e2e/session';
+import { FIXTURES_OPERATOR_EMAIL, signInWithCode, workIn } from '../e2e/session';
 import { type Cue, chapters, holdFor, subtitles } from './captions';
 
 // « Votre première facture », filmed: the guide is opened from Ctrl K as a person opens it, each step's narration is
@@ -25,7 +25,7 @@ const NARRATION: readonly ((key: string) => string)[] = [
 test('« Votre première facture », filmed', async ({ page, browser, baseURL }) => {
   // Everything before the camera: the session, the company, the cookie notice, and the two pages compiled once, so
   // the video opens on the first step and not on a sign-in or a cold page.
-  await signInWithCode(page);
+  await signInWithCode(page, FIXTURES_OPERATOR_EMAIL);
   await workIn(page, COMPANY);
   await forgetPresentationChoices(page);
   await page.goto('/');

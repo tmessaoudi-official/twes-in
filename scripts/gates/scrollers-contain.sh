@@ -9,7 +9,11 @@
 # same rule, or says on the declaration's line where it is positioned (`scroller-positioned: <where>`).
 # A template's box that scrolls SIDEWAYS (`overflow-x-auto`) hides a table's last column, where a document says its
 # total: it carries `appScrollBox`, which gives it the keyboard's focus and a name while part of it is out of sight, or
-# the comment right above it says how the keyboard reaches that part (`scroller-keyboard: <how>`). Reads templates,
+# the comment right above it says how the keyboard reaches that part (`scroller-keyboard: <how>`).
+# A box holding its scroll (`overscroll-behavior: contain` or `none`) holds it even with nothing of its own to scroll, in
+# Chrome since 144 and Firefox since 150: a finger laid on it then moves nothing, as on a phone's « Paramètres », whose list
+# is as long as its entries. So a style rule that holds says on the declaration's line why the page behind never has to
+# take over (`scroll-held: <why>`), and a template holds none by a class. Reads templates,
 # inline component templates and styles from the index, specs excluded. A count below the floor means the reading
 # broke, not that the scrollers went away: lower it with the change that removes one.
 # Usage: scrollers-contain.sh [--root DIR] [--min N]
@@ -30,6 +34,11 @@ result=$(cd "$root" && perl -0777 -ne '
     my ($attrs, $start) = ($1, $-[1]);
     next unless $attrs =~ /(?:^|\s)class="([^"]*)"/;
     my ($class, $at) = ($1, $-[0]);
+    for my $held (grep { /^(?:\S+:)?overscroll(?:-[xy])?-(?:contain|none)$/ } split /\s+/, $class) {
+      my $line = 1 + (substr($_, 0, $start + $at) =~ tr/\n//);
+      $line++ if substr($attrs, $at, 1) =~ /\n/;
+      print "HELD $ARGV:$line $held\n";
+    }
     my @scrolls = grep { /^(?:\S+:)?overflow(?:-[xy])?-(?:auto|scroll)$/ } split /\s+/, $class;
     next unless @scrolls;
     $checked++;
@@ -68,6 +77,13 @@ result=$(cd "$root" && perl -0777 -ne '
       next if $text =~ /scroller-positioned:\s*\S/;
       print "WRONG $ARGV:$line $declaration\n";
     }
+    while ($own =~ /(?<![\w-])(overscroll-behavior(?:-[a-z]+)?\s*:\s*[^;{}]*?\b(?:contain|none)\b)/g) {
+      my ($declaration, $offset) = ($1, $from + $-[1]);
+      my $line = 1 + (substr($source, 0, $offset) =~ tr/\n//);
+      my ($text) = (split /\n/, $source, -1)[$line - 1];
+      next if $text =~ m{scroll-held:\s*[^\s*]};
+      print "HELD $ARGV:$line $declaration\n";
+    }
   }
   END { print "CHECKED ", ($checked // 0), "\n" }
 ' "${styles[@]}" /dev/null)
@@ -83,6 +99,12 @@ mapfile -t unnamed < <(sed -n 's/^UNNAMED //p' <<<"$result")
 if ((${#unnamed[@]})); then
   printf 'scrollers-contain: FAIL — %d box(es) scrolling sideways that the keyboard cannot scroll and nothing names (fix: [appScrollBox]="<what it holds>", shared/ui/scroll-box.ts, or a comment right above, scroller-keyboard: <how the keyboard reaches the rest>):\n' "${#unnamed[@]}"
   printf '  %s\n' "${unnamed[@]}"
+  exit 1
+fi
+mapfile -t held < <(sed -n 's/^HELD //p' <<<"$result")
+if ((${#held[@]})); then
+  printf 'scrollers-contain: FAIL — %d box(es) holding their scroll, which take a finger and move nothing once their content fits (fix: let go of it, or say on the declaration why the page behind never takes over, scroll-held: <why>; a template class becomes a style rule saying it):\n' "${#held[@]}"
+  printf '  %s\n' "${held[@]}"
   exit 1
 fi
 if ((checked < min)); then

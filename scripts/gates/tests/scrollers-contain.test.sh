@@ -42,5 +42,15 @@ out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a declaration saying where 
 out=$(bash "$GATE" --root "$d" --min 5 2>&1); check "fewer than the floor is a failure, not a pass" $? 1 "$out" "fewer than the 5 expected"
 printf '.b {\n  overflow: auto; // scroller-positioned:\n}\n' > "$d/web/src/app/x/b.scss"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "the marker with no reason is not enough" $? 1 "$out" "b.scss:2"
+d=$(repo); printf '.a {\n  position: relative;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n' > "$d/web/src/app/x/a.css"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a box holding its scroll without saying why is caught at its declaration" $? 1 "$out" "web/src/app/x/a.css:4 overscroll-behavior: contain"
+printf '.a {\n  position: relative;\n  overflow-y: auto;\n  overscroll-behavior: contain; /* scroll-held: a layer over the window */\n}\n.b { overscroll-behavior: auto; }\n' > "$d/web/src/app/x/a.css"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "one saying why, and one letting go, pass" $? 0 "$out" "OK — 1 scroller"
+printf '.a {\n  overscroll-behavior-y: none; // scroll-held:\n}\n.b { position: relative; overflow: auto; }\n' > "$d/web/src/app/x/a.scss"; rm "$d/web/src/app/x/a.css"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "the reason left empty is not enough, on one axis either" $? 1 "$out" "a.scss:2 overscroll-behavior-y: none"
+printf '.b { position: relative; overflow: auto; }\n// overscroll-behavior: contain\n' > "$d/web/src/app/x/a.scss"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a comment naming the property holds nothing" $? 0 "$out" "OK — 1 scroller"
+printf '<p>a</p>\n<div class="relative overflow-y-auto lg:overscroll-y-contain"></div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 1 2>&1); check "a template's class holding a scroll is caught, behind a breakpoint too" $? 1 "$out" "a.html:2 lg:overscroll-y-contain"
 d=$(repo); out=$(bash "$GATE" --root "$d" 2>&1); check "an empty tree is below the default floor" $? 1 "$out" "0 scrollers found"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

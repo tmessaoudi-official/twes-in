@@ -10,10 +10,14 @@ import { freshTotp } from './totp';
 // session, its proofs of who is at the screen counting against the same five. A scenario about signing in itself, or
 // one that moves the session to another company, signs in afresh as a second operator, `CODES_OPERATOR_EMAIL`, so its
 // codes never take the first one's proofs. Rerunning locally inside five minutes can still meet the limit.
-// The credentials and the secret are the ones `make seed` and the CI e2e job pass to `app:seed`, the same for both.
-export const OPERATOR_EMAIL = process.env['E2E_EMAIL'] ?? 'operator@twes.local';
+// Neither is `operator@twes.local`, the one a developer signs in as by hand: an authenticator replaced there, which
+// is theirs to do, once stopped every scenario at the setup.
+// The credentials and the secret are the ones `make seed` and the CI e2e job pass to `app:seed`, the same for all.
+export const OPERATOR_EMAIL = process.env['E2E_EMAIL'] ?? 'e2e@twes.local';
 /** The operator the scenarios signing in with a code use: an owner of Demo too, seeded beside the first. */
 export const CODES_OPERATOR_EMAIL = process.env['E2E_CODES_EMAIL'] ?? 'codes@twes.local';
+/** The operator `make fixtures` gives its companies to, whom the gallery and the guide videos sign in as. */
+export const FIXTURES_OPERATOR_EMAIL = 'operator@twes.local';
 export const OPERATOR_PASSWORD = process.env['E2E_PASSWORD'] ?? 'twes-operator-dev';
 export const OPERATOR_TOTP_SECRET =
   process.env['E2E_TOTP_SECRET'] ?? 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';

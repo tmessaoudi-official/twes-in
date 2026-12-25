@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { type Page, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode, workIn } from '../e2e/session';
+import { FIXTURES_OPERATOR_EMAIL, signInWithCode, workIn } from '../e2e/session';
 
 // Row 260 slice 1b's before and after: the invoice list at 1440 and 390, and once built, with two rows selected.
 // Not part of CI: make web-tools CMD="SHOTS=before npx playwright test -c playwright.gallery.config.ts selection-shots"
@@ -28,7 +28,7 @@ test('the invoice list, before and after selection', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signInWithCode(page);
+  await signInWithCode(page, FIXTURES_OPERATOR_EMAIL);
   await workIn(page, 'Carthage Conseil');
   await forgetPresentationChoices(page);
   await page.goto('/invoices');
@@ -61,7 +61,7 @@ test('the bulk actions on an invoice selection, light and dark', async ({ page }
   test.skip(PHASE !== '1c', 'only for the 1c shots');
   mkdirSync(OUT, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signInWithCode(page);
+  await signInWithCode(page, FIXTURES_OPERATOR_EMAIL);
   await workIn(page, 'Carthage Conseil');
   await forgetPresentationChoices(page);
   for (const scheme of [

@@ -2,7 +2,12 @@
 
 import { expect, test } from '@playwright/test';
 import { invitationTokenFor } from './mailpit';
-import { OPERATOR_PASSWORD, inACompany, signIn as signInAsOperator } from './session';
+import {
+  inACompany,
+  OPERATOR_EMAIL,
+  OPERATOR_PASSWORD,
+  signIn as signInAsOperator,
+} from './session';
 import { proveIfAsked, sendProving } from './step-up';
 import { toast } from './toast';
 
@@ -46,7 +51,7 @@ test('an admin is offered nothing on an owner’s row and never the owner role',
 
   await page.getByTestId('nav-settings').click();
   await page.getByTestId('nav-members').click();
-  const ownerRow = page.getByTestId('member-operator@twes.local');
+  const ownerRow = page.getByTestId(`member-${OPERATOR_EMAIL}`);
   await expect(ownerRow).toBeVisible();
   await expect(
     ownerRow.locator(

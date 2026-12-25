@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { invitationTokenFor, mailTo } from './mailpit';
-import { OPERATOR_PASSWORD, inACompany, signIn } from './session';
+import { inACompany, OPERATOR_EMAIL, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfAsked, sendProving } from './step-up';
 import { toast } from './toast';
 import { tidiedAfterEach } from './tidy';
@@ -238,7 +238,7 @@ test('a notification mail’s stop link turns that kind’s mail off from its pa
   // Whichever language an earlier scenario left the operator in; naming this run's joiner, since others joined before.
   const mail = await mailTo(
     request,
-    'operator@twes.local',
+    OPERATOR_EMAIL,
     (subject) => subject.startsWith('Nouveau membre') || subject.startsWith('New member'),
     { naming: name },
   );

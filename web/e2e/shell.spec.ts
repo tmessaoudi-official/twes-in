@@ -6,6 +6,7 @@ import { wcagViolations } from './axe';
 import { sidewaysOverflow } from './overflow';
 import { expectHolds, pickOption } from './select';
 import { chooseLanguage } from './language';
+import { swipeUp } from './finger';
 import { tidiedAfterEach } from './tidy';
 
 const afterCase = tidiedAfterEach();
@@ -223,6 +224,47 @@ test(
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByTestId('settings-back')).toBeHidden();
     await expect(page.getByTestId('settings-index')).toBeVisible();
+  },
+);
+
+// A finger, not a wheel or a scripted scroll, which would both move the page: since Chrome 144 a box holding its scroll
+// (`overscroll-behavior: contain`) holds it with nothing to scroll of its own too, and the settings list, as long as its
+// entries on a phone, swallowed every swipe that began on one: half the settings were out of reach.
+test(
+  'a finger scrolls the settings list to its last entry, on a phone and on a small tablet',
+  { tag: '@phone' },
+  async ({ browser, browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'a finger is played through Chrome’s own DevTools protocol',
+    );
+    const context = await browser.newContext({
+      viewport: { width: 412, height: 780 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await signIn(page);
+    const panel = page.locator('.twes-shell-content');
+    const scrolled = () => panel.evaluate((el) => el.scrollTop);
+    for (const { width, height } of [
+      { width: 412, height: 780 },
+      { width: 820, height: 600 },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/company');
+      const entries = page.getByTestId('settings-groups').getByRole('link');
+      await expect(entries.last()).toBeAttached();
+      await expect(entries.last()).not.toBeInViewport();
+      expect(await scrolled()).toBe(0);
+      const box = await page.getByTestId('nav-company-profile').boundingBox();
+      if (box === null) throw new Error('the first setting is not drawn');
+      const from = { x: box.x + box.width / 2, y: height * 0.7 };
+      for (let swipe = 0; swipe < 12; swipe += 1) await swipeUp(page, from, height * 0.5);
+      await expect.poll(scrolled, `the page moved at ${width} px`).toBeGreaterThan(0);
+      await expect(entries.last()).toBeInViewport();
+    }
+    await context.close();
   },
 );
 

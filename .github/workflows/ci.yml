@@ -154,9 +154,11 @@ jobs:
       # The one-shot migrate service migrates before the api starts (infra/api/migrate.sh) and --wait holds until it is healthy;
       # the seed is data, not schema, so it stays a step: the operator the scenarios sign in as.
       - run: docker compose up -d --build --wait
-      # The operator must carry a second factor; the scenarios compute its codes from this known dev secret.
+      # The one a developer signs in as by hand, with the known dev secret, an operator having to carry a second factor.
       - run: docker compose exec -T api bin/console app:seed --operator-password=twes-operator-dev --operator-totp-secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
-      # A second one for the scenarios that sign in with a code: the first one's five in five minutes go to the proofs.
+      # The browser tests' own two, as `make seed` makes them: one whose session the scenarios share, one for those that
+      # sign in with a code, since the first one's five in five minutes go to the proofs.
+      - run: docker compose exec -T api bin/console app:seed --operator-email=e2e@twes.local --operator-name='Operator Tests' --operator-password=twes-operator-dev --operator-totp-secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
       - run: docker compose exec -T api bin/console app:seed --operator-email=codes@twes.local --operator-name='Operator Codes' --operator-password=twes-operator-dev --operator-totp-secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
       # Playwright and its Chromium run in the web-tools container on the host's network (docs/START.md § 1), so
       # 127.0.0.1:8090 is the stack's published port, as on a developer's machine.

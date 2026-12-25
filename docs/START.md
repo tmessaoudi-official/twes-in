@@ -208,14 +208,14 @@ that scripts can compute codes. You can also add it to any authenticator app to 
   `make e2e` runs, and if you are locked out, wait five minutes rather than trying again.
 - A code from a phone authenticator only works if you added **this** secret to it; a secret enrolled any other way
   is not the one the seed stored.
-- « Remplacer l’application » on this operator puts a new secret in force: from then on `make operator-code` and
-  every browser scenario signing in as the operator are refused on that stack: the seed enrols only an operator with no
-  authenticator, so only `make reset`, which wipes the stack's data, brings the known secret back. Try
-  the replacement on an invited account instead, as `web/e2e/two-factor.spec.ts` does.
-- `make seed` makes a **second operator**, `codes@twes.local`, with the same password and secret, also an owner of
-  Demo. The browser scenarios that sign in with a code use it, because the first one's budget of five also pays for
-  every proof of who is at the screen that the scenarios sharing its session give. Sign in by hand as either; locking
-  one out leaves the other free.
+- « Remplacer l’application » on this operator puts a new secret in force: from then on `make operator-code`,
+  `make gallery` and `make videos` are refused on that stack: the seed enrols only an operator with no
+  authenticator, so only `make reset`, which wipes the stack's data, brings the known secret back. The browser tests
+  go on: they sign in as operators of their own.
+- `make seed` makes **two more operators** for the browser tests, with the same password and secret, owners of Demo
+  too: `e2e@twes.local`, whose one session most scenarios share, and `codes@twes.local`, for those that sign in with a
+  code, because the first one's budget of five also pays for every proof of who is at the screen that the others give.
+  Leave both as they are; locking one out leaves the others free.
 - The operator is also the **owner of the Demo company**, so after signing in you land in Demo's home page — unless
   you have run `make fixtures`, which makes the operator a member of Demo, Carthage Conseil and Atelier Mercier.
   A sign-in picks a working company only when there is exactly one, so with the fixtures loaded you land on a
@@ -251,13 +251,13 @@ English: this file quotes the English labels. Their French counterparts:
   and read and write on every module; `member`: day-to-day work, read-only on products, stock, vendors and expenses;
   `clerk`: the till; `accountant`: read-only, with the accounting export; what each may not do is in the table below).
   The authoritative list is `SeedPlatform::BUILT_IN_ROLES` in `api/src/Tenancy/Application/Seed/SeedPlatform.php`.
-- the **operator** of § 3, with its authenticator, and a second one, `codes@twes.local`, with the same password and
-  authenticator, which the browser tests sign in with a code so the first one's codes are left to you;
+- the **operator** of § 3, with its authenticator, and the browser tests' own two, `e2e@twes.local` and
+  `codes@twes.local`, with the same password and authenticator, so the first one is left to you;
 - the **Demo** company (Tunisia, TND, French, `Africa/Tunis`), `active`, with the operator as its owner;
 - for every company: its **taxes, units, establishments and numbering series** from its country's fiscal preset
   (`api/config/fiscal/<CC>.yaml`), and the customer tax regimes of every preset.
 
-On an empty database its first run prints exactly that, and a second one adds `codes@twes.local`:
+On an empty database its first run prints exactly that, and two more add `e2e@twes.local` and `codes@twes.local`:
 
 ```
 [OK] Created: role owner, role admin, role member, role clerk, role accountant, operator operator@twes.local, authenticator for

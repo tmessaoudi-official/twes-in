@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page, test } from '@playwright/test';
 import { forgetPresentationChoices } from '../e2e/presentation';
-import { signInWithCode, workIn } from '../e2e/session';
+import { FIXTURES_OPERATOR_EMAIL, signInWithCode, workIn } from '../e2e/session';
 
 // Row 260's « before »: every menu and action surface as it is today, open, for the before/after review. Not part of
 // CI. Run against `make up` then `make fixtures`:
@@ -164,7 +164,7 @@ test('every menu and action surface, open, as it is today', async ({ page }) => 
   page.setDefaultTimeout(8_000);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signInWithCode(page);
+  await signInWithCode(page, FIXTURES_OPERATOR_EMAIL);
   await workIn(page, COMPANY);
   await forgetPresentationChoices(page);
 
