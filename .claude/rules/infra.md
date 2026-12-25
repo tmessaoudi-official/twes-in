@@ -199,3 +199,8 @@ the end of § Lessons here.
   so `make update-rehearsal` could not build it seven weeks on; it takes the images the tag names (`buildx imagetools
   create`, the same digests). In a cloud session the deep health's 20 % of disk free is out of reach (0.14 read), and the
   install is refused for it: give the check's `api-files` volume a small tmpfs, held mounted by another container.
+- A port published on every address is refused while any program listens on any single one: some of GitHub's runners keep an
+  egress proxy of their own on 127.0.0.2:443 (actions/runner-images#15496), and `onprem-check` went red there on « address
+  already in use » with nothing of ours at fault, while asking 127.0.0.1 alone found the port free. `scripts/lib/edge-ports.sh`
+  names who holds 80 and 443, and has the checks' own copy publish on 127.0.0.1 and the network address when it is such a
+  neighbour; a rerun that lands on another machine is no fix (2026-12-25).

@@ -126,10 +126,10 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
         }
     }
 
-    /** A passkey that can sign in alone, on the name in force. One made before the browser was asked says nothing of where it lives, and may well be on the device. */
+    /** A passkey that can sign in alone, at one of the installation's addresses. One made before the browser was asked says nothing of where it lives, and may well be on the device. */
     private function holdsAWayIn(User $user): bool
     {
-        foreach ($this->passkeys->of($user) as $passkey) {
+        foreach ($this->passkeys->anywhere($user) as $passkey) {
             if (false !== $passkey->isDiscoverable()) {
                 return true;
             }

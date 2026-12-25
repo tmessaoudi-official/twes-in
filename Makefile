@@ -16,7 +16,7 @@ endif
 LAN_ORIGIN := $(if $(LAN_HOST),https://$(LAN_HOST):$(or $(LAN_PORT),8443))
 COMPOSE_PROFILES ?= $(if $(LAN_HOST),lan)
 # The developer's own devices reach it from anywhere over Tailscale, at this machine's name and a port of its own
-# (scripts/dev/tailnet.sh): links, the phone's pairing and the live connection then carry that address. Empty by default.
+# (scripts/dev/tailnet.sh): links, the pairing's Tailscale way, the passkeys made there and the live connection then carry that address. Empty by default.
 TAILNET_ORIGIN := $(if $(DEV_TAILNET_HOST),https://$(DEV_TAILNET_HOST))
 # Live development by default (compose.live.yaml, docs/START.md § 1): every docker compose command below, and any a
 # recipe starts, sees the same services. Never set in .env, which a plain `docker compose` (CI's) reads too.
@@ -125,10 +125,10 @@ up:            ## start the whole stack LIVE: an edit under api/ or web/ shows w
 	@$(if $(LAN_ORIGIN),echo "From a phone on this network: $(LAN_ORIGIN) (trust once: http://$(LAN_HOST):8095/root.crt)",echo "No network address found: the phone door is off.")
 	@$(if $(DEV_TAILNET_HOST),bash scripts/dev/tailnet.sh status,:)
 
-tailnet:       ## open DEV_TAILNET_HOST (.env.local: this machine's Tailscale name and a port of its own) to your own Tailscale devices, over HTTPS; once, then make up (docs/START.md § 0)
+tailnet:       ## open DEV_TAILNET_HOST (.env.local: this machine's Tailscale name and a port of its own) and the mail inbox on the port after it to your own Tailscale devices, over HTTPS; once, then make up (docs/START.md § 0)
 	@bash scripts/dev/tailnet.sh on
 
-tailnet-off:   ## close it again: that port alone, never another application's
+tailnet-off:   ## close them again: those two ports alone, never another application's
 	@bash scripts/dev/tailnet.sh off
 
 up-images:     ## the same stack from the built images, exactly as CI runs it: nginx, the static bundle, no watcher. Every later make target follows it only with COMPOSE_FILE=compose.yaml

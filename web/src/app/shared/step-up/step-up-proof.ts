@@ -33,6 +33,8 @@ export interface ProofAsked {
   readonly code: boolean;
   /** false where the account's passkey is the second factor required of it: the passkey alone proves it */
   readonly password: boolean;
+  /** the account has no authenticator app: the code asked beside the password can only be a recovery code */
+  readonly recoveryOnly?: boolean;
 }
 
 /**

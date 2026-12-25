@@ -58,8 +58,8 @@ done
 # until the owner closes it, for the operator reading and for the members alike; opening or closing it is a toast.
 # `demo-banner` is that the session is the demo's: a made-up company whose mail never leaves and whose documents have no
 # fiscal value, true on every page until the visitor signs out.
-# `passkeys-moved-banner` is that the account holds a passkey made for another address than the installation's passkeys
-# are bound to now, which no longer works: true on every page until the person removes it; the move itself is mailed.
+# `passkeys-moved-banner` is that the account holds a passkey made for an address the installation has left, which no
+# longer works: true on every page until the person removes it.
 # `erasure-waiting` is the same state seen from « Effacer des données », said where the next erasure would be chosen.
 # `list-selection-count` is how many rows a list holds selected, changing with every box ticked: a state of the page that
 # the next action will act on, never the outcome of one.

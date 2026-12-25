@@ -25,7 +25,8 @@ const mfa = (status: Partial<MfaStatus>): MfaStatus => ({
   recoveryCodes: 10,
   passkeySignIn: false,
   passkeySignInAllowed: false,
-  passkeysElsewhere: 0,
+  passkeysHere: 0,
+  passkeysGone: 0,
   ...status,
 });
 
@@ -60,7 +61,8 @@ describe('lockoutRisk', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       }),
       true,
     ],
@@ -73,7 +75,8 @@ describe('lockoutRisk', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       }),
       true,
     ],
@@ -81,20 +84,24 @@ describe('lockoutRisk', () => {
     // A passkey made on another name cannot answer here: it stands behind nothing.
     [
       'an authenticator and a passkey of another name',
-      mfa({ passkeys: 1, passkeysElsewhere: 1 }),
+      mfa({ passkeys: 1, passkeysHere: 0, passkeysGone: 1 }),
       true,
     ],
     [
       'a passkey beside one of another name',
-      mfa({ totp: false, passkeys: 2, passkeysElsewhere: 1 }),
+      mfa({ totp: false, passkeys: 2, passkeysHere: 1, passkeysGone: 1 }),
       true,
     ],
     [
       'only passkeys of another name',
-      mfa({ totp: false, passkeys: 2, passkeysElsewhere: 2 }),
+      mfa({ totp: false, passkeys: 2, passkeysHere: 0, passkeysGone: 2 }),
       true,
     ],
-    ['two passkeys that work', mfa({ totp: false, passkeys: 3, passkeysElsewhere: 1 }), false],
+    [
+      'two passkeys that work',
+      mfa({ totp: false, passkeys: 3, passkeysHere: 2, passkeysGone: 1 }),
+      false,
+    ],
     [
       'two passkeys and no code',
       mfa({
@@ -103,7 +110,8 @@ describe('lockoutRisk', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 2,
+        passkeysGone: 0,
       }),
       false,
     ],
@@ -137,7 +145,8 @@ describe('lockoutRisk', () => {
           recoveryCodes: 0,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         }),
       ),
     ).toBeNull();
@@ -214,7 +223,8 @@ describe('MfaLockout', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       }),
       false,
     );

@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Module\Scanning\Infrastructure;
+namespace App\Tests\Unit\Shared\Infrastructure;
 
-use App\Module\Scanning\Infrastructure\Http\PhoneAddress;
+use App\Shared\Infrastructure\Http\PhoneAddresses;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class PhoneAddressTest extends TestCase
+final class PhoneAddressesTest extends TestCase
 {
     /** @return iterable<string, array{string, string|null}> */
     public static function addresses(): iterable
@@ -31,6 +31,14 @@ final class PhoneAddressTest extends TestCase
     #[DataProvider('addresses')]
     public function testOnlyAnOriginIsAnAddress(string $configured, ?string $expected): void
     {
-        self::assertSame($expected, PhoneAddress::of($configured));
+        self::assertSame($expected, (new PhoneAddresses($configured, ''))->onTheNetwork());
+        self::assertSame($expected, (new PhoneAddresses('', $configured))->overTailscale());
+    }
+
+    public function testALabelIsPrintedWithTheNetworksAddressElseTheTailscaleOne(): void
+    {
+        self::assertSame('https://192.0.2.10', (new PhoneAddresses('https://192.0.2.10', 'https://shop-pc.tail1234.ts.net'))->printed());
+        self::assertSame('https://shop-pc.tail1234.ts.net', (new PhoneAddresses('', 'https://shop-pc.tail1234.ts.net'))->printed());
+        self::assertNull((new PhoneAddresses('', ''))->printed());
     }
 }

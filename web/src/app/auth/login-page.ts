@@ -97,8 +97,10 @@ export class LoginPage {
   private readonly passkeyClient = inject(PasskeyClient);
   /** A passkey offered only where this browser, at this address, can use one. */
   protected readonly passkeysSupported = computed(() => this.passkeyClient.supported());
-  /** The address the installation's passkeys work at, when this page's is not one: said where the choice would be. */
+  /** The addresses the installation's passkeys work at, when this page's is none of them: said where the choice would be. */
   protected readonly passkeysElsewhere = computed(() => this.passkeyClient.elsewhere());
+  /** The other addresses, named once the API answers that the account's passkeys were made for one of those. */
+  protected readonly passkeyAddresses = computed(() => this.passkeyClient.otherAddresses());
   private readonly signup = inject(SignupFacade);
   /** Offered only while the platform's operators have opened signup. */
   protected readonly signupOpen = computed(() => this.signup.availability()?.enabled === true);

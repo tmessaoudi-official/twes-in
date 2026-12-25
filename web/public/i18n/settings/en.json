@@ -9,8 +9,7 @@
       "retention_extra_years": "Extra years kept after closing",
       "licensing_grace_days": "Days of grace after a subscription ends",
       "licensing_hold_days": "Days of access while a payment is confirmed",
-      "passkey_sign_in": "Sign-in with a passkey alone",
-      "passkeys_on_tailnet_name": "Passkeys bound to the Tailscale address"
+      "passkey_sign_in": "Sign-in with a passkey alone"
     },
     "intro": "The company's defaults. A customer, a product or a document may still say otherwise.",
     "no_company": "Choose a company first.",
@@ -378,12 +377,12 @@
           "fields": "One field per piece"
         },
         "page-size": {
-          "auto": "As the list offers",
           "10": "10",
           "25": "25",
           "50": "50",
           "100": "100",
-          "200": "200"
+          "200": "200",
+          "auto": "As the list offers"
         }
       },
       "delivery_note": {

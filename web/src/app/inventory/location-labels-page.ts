@@ -16,6 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { isLoopback } from '../shared/build/loopback';
 import { QrCode } from '../shared/qr/qr-code';
 import { InventoryFacade } from './inventory-facade';
 import { locationLabels } from './inventory-forms';
@@ -86,9 +87,14 @@ export class LocationLabelsPage implements OnInit {
     this.answered.set(true);
   }
 
-  /** The address a label's QR code carries: count mode at that location, on this app's own origin. */
+  /**
+   * The address a label's QR code carries: count mode at that location, where this page is open. On the computer's own
+   * localhost, which a phone would look for on itself, it is the address the installation gives for phones.
+   */
   address(id: string): string {
-    return `${this.document.location.origin}/stock/locations/${id}`;
+    const { origin, hostname } = this.document.location;
+    const phones = isLoopback(hostname) ? this.auth.me()?.phoneAddress : null;
+    return `${phones ?? origin}/stock/locations/${id}`;
   }
 
   protected print(): void {

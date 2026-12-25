@@ -54,7 +54,7 @@ final readonly class RemovePasskey implements DeclaresAuditActions
     /**
      * @throws PasskeyNotFound   when the account has no such passkey
      * @throws LastSecondFactor  when it is the last factor a company requires
-     * @throws PasskeysElsewhere when every passkey left would be one made on another name
+     * @throws PasskeysElsewhere when every passkey left would be one made on a name the installation has left
      * @throws StepUpRequired    when this sign-in has no fresh proof: a taken session must not strip the account's factors
      */
     public function handle(Uuid $userId, Uuid $passkeyId): void
@@ -86,8 +86,8 @@ final readonly class RemovePasskey implements DeclaresAuditActions
         }
 
         if (!$user->hasTotp()) {
-            $works = array_any($this->working->of($user), static fn (Passkey $one): bool => $one->getId()->equals($passkey->getId()));
-            $strands = $works && $this->working->leavesOnlyOthers($user, $passkey);
+            $works = array_any($this->working->anywhere($user), static fn (Passkey $one): bool => $one->getId()->equals($passkey->getId()));
+            $strands = $works && $this->working->leavesNoneThatWorks($user, $passkey);
             if ($this->requirement->appliesTo($user) && ($strands || 1 === $this->passkeys->countFor($user))) {
                 throw new LastSecondFactor();
             }

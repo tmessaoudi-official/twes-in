@@ -33,7 +33,8 @@
       "passkeys_none": "No passkey yet.",
       "passkeys_unread": "Your passkeys could not be read.",
       "passkeys_unsupported": "This browser cannot use passkeys.",
-      "passkeys_elsewhere": "This installation’s passkeys work only on the computer it is installed on, at {{address}}: open it there to add or use one.",
+      "passkeys_elsewhere": "This installation’s passkeys work only at {{address}}: open it there to add or use one.",
+      "passkeys_each_address": "A passkey works only at the address it is added at. To use one at {{address}} too, add one there as well.",
       "passkey_name": "Name",
       "passkey_name_hint": "So you can tell your devices apart, for example Work laptop.",
       "passkey_name_required": "Give the passkey a name.",
@@ -70,7 +71,8 @@
           "passkey_sign_in_needs_passkey": "Add a passkey the browser offers on its own first: this account's do not."
         }
       },
-      "passkey_elsewhere": "Made for another address: it no longer works. Add a new one here, then remove this one."
+      "passkey_elsewhere": "Works at {{address}}, not here.",
+      "passkey_gone": "Made for an address this installation no longer has: it no longer works. Add a new one, then remove this one."
     }
   }
 }

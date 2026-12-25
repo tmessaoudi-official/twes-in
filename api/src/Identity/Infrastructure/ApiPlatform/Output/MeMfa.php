@@ -29,8 +29,10 @@ final readonly class MeMfa
         #[ApiProperty(required: true)] public bool $passkeySignIn = false,
         /** Whether the installation lets anyone do so: the switch is offered only then. */
         #[ApiProperty(required: true)] public bool $passkeySignInAllowed = false,
-        /** The passkeys made on another name than passkeys are bound to now, which no longer work: its owner adds one again. */
-        #[ApiProperty(required: true)] public int $passkeysElsewhere = 0,
+        /** Those of them that work at the address asked at: each address of the installation has its own. */
+        #[ApiProperty(required: true)] public int $passkeysHere = 0,
+        /** Those made for a name the installation has left, which work nowhere any more: its owner adds one again. */
+        #[ApiProperty(required: true)] public int $passkeysGone = 0,
     ) {
     }
 }

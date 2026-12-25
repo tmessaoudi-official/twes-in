@@ -14,7 +14,8 @@ use App\Identity\Application\CompanyProof\EntryProof;
 
 /**
  * What a proof of who is at the screen asks, entering the working company or proving this sign-in again: the password
- * where `password` is set, the authenticator code beside it where `code` is, and a passkey instead where `passkey` is.
+ * where `password` is set, the authenticator code beside it where `code` is (a recovery code for an account with no app,
+ * whose required passkey answers only at another address), and a passkey instead where `passkey` is.
  */
 final readonly class MeCompanyProof
 {

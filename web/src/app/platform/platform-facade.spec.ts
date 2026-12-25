@@ -67,7 +67,7 @@ const SETTINGS = {
     deletionWithdrawnWhenSoleOwner: false,
   },
   showComing: false,
-  passkeys: { signInAlone: true, onTailnetName: false },
+  passkeys: { signInAlone: true },
   support: { phone: '+216 71 000 000', whatsapp: '', email: '', status_url: '' },
   delays: [
     { key: 'account.deletion_days', labelKey: 'l.a', value: 7, min: 1, max: 90 },
@@ -718,23 +718,19 @@ describe('PlatformFacade', () => {
     expect(facade.error()).toBe('network');
   });
 
-  it('moves the passkeys once the platform holds it, and keeps a refusal naming the switch for it to say', async () => {
+  it('turns the sign-in by passkey alone once the platform holds it, and keeps a refusal naming the switch', async () => {
     await facade.load();
     api.setSwitch.mockResolvedValueOnce(undefined);
 
-    expect(await facade.setSwitch('identity.passkeys_on_tailnet_name', true)).toBe(true);
-    expect(facade.passkeys()).toEqual({ signInAlone: true, onTailnetName: true });
+    expect(await facade.setSwitch('identity.passkey_sign_in', false)).toBe(true);
+    expect(facade.passkeys()).toEqual({ signInAlone: false });
 
-    const alone = {
-      field: 'identity.passkeys_on_tailnet_name',
-      reason: 'passkey_only_factor',
-      params: { count: 2 },
-    };
-    api.setSwitch.mockRejectedValueOnce(new PlatformRefused('invalid', [alone]));
-    expect(await facade.setSwitch('identity.passkeys_on_tailnet_name', false)).toBe(false);
+    const refusal = { field: 'identity.passkey_sign_in', reason: 'level_refused', params: {} };
+    api.setSwitch.mockRejectedValueOnce(new PlatformRefused('invalid', [refusal]));
+    expect(await facade.setSwitch('identity.passkey_sign_in', true)).toBe(false);
 
-    expect(facade.passkeys()).toEqual({ signInAlone: true, onTailnetName: true });
-    expect(facade.refused()).toEqual({ at: 'switch', refusals: [alone] });
+    expect(facade.passkeys()).toEqual({ signInAlone: false });
+    expect(facade.refused()).toEqual({ at: 'switch', refusals: [refusal] });
   });
 
   it('opens one subscription at a time, saves its terms and reads the companies again', async () => {

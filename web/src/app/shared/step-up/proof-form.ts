@@ -85,7 +85,9 @@ import { RefusalPipe } from '../errors/refusal-pipe';
           @if (asked().password && codeAsked()) {
             <!-- length-said: a code is compared, never kept -->
             <mat-form-field>
-              <mat-label>{{ 'step_up.code' | translate }}</mat-label>
+              <mat-label>{{
+                (asked().recoveryOnly ? 'step_up.recovery_code' : 'step_up.code') | translate
+              }}</mat-label>
               <input
                 matInput
                 type="text"
@@ -95,10 +97,14 @@ import { RefusalPipe } from '../errors/refusal-pipe';
                 [attr.data-testid]="testIds() + '-code'"
               />
               <!-- A recovery code is taken here too, as at sign-in: no digits-only keyboard, which could not type it. -->
-              <mat-hint>{{ 'auth.mfa.recovery_hint' | translate }}</mat-hint>
+              @if (!asked().recoveryOnly) {
+                <mat-hint>{{ 'auth.mfa.recovery_hint' | translate }}</mat-hint>
+              } @else if (!passkeyAsked()) {
+                <mat-hint>{{ 'step_up.recovery_hint' | translate }}</mat-hint>
+              }
             </mat-form-field>
           }
-          @if (problem(); as key) {
+          @if (said(); as key) {
             <p role="alert" class="text-error" [attr.data-testid]="testIds() + '-error'">
               {{ key | refusal: 'step_up.errors' : { retry: budget.retry() } }}
             </p>
@@ -166,6 +172,11 @@ export class ProofForm {
   protected readonly problem = signal<Exclude<StepUpOutcome, 'confirmed' | 'signed_out'> | null>(
     null,
   );
+  /** The refusal as it is said: with no app, a code refused is a recovery code, never « the one your app shows ». */
+  protected readonly said = computed(() => {
+    const problem = this.problem();
+    return this.asked().recoveryOnly && problem === 'code_refused' ? 'recovery_refused' : problem;
+  });
   /**
    * Opened by an answer asking more than the session read said, and kept open: the next attempt clears the refusal
    * before it is sent, and the code typed in a field that closed with it would be sent as none.

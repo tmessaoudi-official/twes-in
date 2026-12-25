@@ -33,7 +33,8 @@
       "passkeys_none": "Aucune clé d’accès pour l’instant.",
       "passkeys_unread": "Vos clés d’accès n’ont pas pu être lues.",
       "passkeys_unsupported": "Ce navigateur ne peut pas utiliser de clés d’accès.",
-      "passkeys_elsewhere": "Les clés d’accès de cette installation ne fonctionnent que sur l’ordinateur où elle est installée, à l’adresse {{address}} : ouvrez-la là pour en ajouter une ou vous en servir.",
+      "passkeys_elsewhere": "Les clés d’accès de cette installation ne fonctionnent qu’à l’adresse {{address}} : ouvrez-la là pour en ajouter une ou vous en servir.",
+      "passkeys_each_address": "Une clé d’accès ne fonctionne qu’à l’adresse où elle est ajoutée. Pour vous en servir aussi à l’adresse {{address}}, ajoutez-en une là-bas également.",
       "passkey_name": "Nom",
       "passkey_name_hint": "Pour distinguer vos appareils, par exemple Ordinateur du bureau.",
       "passkey_name_required": "Donnez un nom à la clé d’accès.",
@@ -46,7 +47,7 @@
       "passkey_remove_message": "La clé « {{name}} » ne permettra plus de se connecter. Pour s’en servir à nouveau, il faudra l’ajouter de nouveau.",
       "passkey_remove_last_message": "La clé « {{name}} » ne permettra plus de se connecter. C’est votre dernière méthode de vérification : la vérification en deux étapes sera désactivée pour ce compte.",
       "keep": "Garder",
-      "passkey_recovery": "Obtenir de nouveaux codes de secours avec une clé d’accès",
+      "passkey_recovery": "Nouveaux codes de secours avec une clé d’accès",
       "replace": "Remplacer l’application",
       "replace_title": "Nouvelle application d’authentification",
       "replace_intro": "Scannez ce code avec la nouvelle application. L’ancienne continue de fonctionner jusqu’à ce que vous confirmiez avec un code de la nouvelle ; vos codes de secours seront alors remplacés et vos autres sessions fermées.",
@@ -70,7 +71,8 @@
           "passkey_sign_in_needs_passkey": "Ajoutez d’abord une clé d’accès que le navigateur propose de lui-même : celles de ce compte ne le font pas."
         }
       },
-      "passkey_elsewhere": "Faite pour une autre adresse : elle ne fonctionne plus. Ajoutez-en une nouvelle ici, puis retirez celle-ci."
+      "passkey_elsewhere": "Fonctionne à l’adresse {{address}}, pas ici.",
+      "passkey_gone": "Faite pour une adresse que cette installation n’a plus : elle ne fonctionne plus. Ajoutez-en une nouvelle, puis retirez celle-ci."
     }
   }
 }

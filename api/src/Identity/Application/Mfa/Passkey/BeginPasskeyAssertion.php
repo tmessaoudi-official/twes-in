@@ -15,7 +15,7 @@ use App\Identity\Domain\Repository\UserRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Request options naming only the account's own passkeys: for the second step of a login, and for replacing the recovery
+ * Request options naming only the account's own passkeys that work at this address: for the second step of a login, and for replacing the recovery
  * codes from a session. At a login it runs after the password step, so saying that the account has no passkey tells
  * nobody anything the password did not already prove.
  */
@@ -28,14 +28,17 @@ final readonly class BeginPasskeyAssertion
     ) {
     }
 
-    /** @throws PasskeyRefused when the account has no passkey that works here */
+    /**
+     * @throws PasskeyRefused           when the account has no passkey that works
+     * @throws PasskeysOfAnotherAddress when those it has work at another address of the installation
+     */
     public function handle(Uuid $userId): string
     {
         $user = $this->users->ofId($userId) ?? throw new PasskeyRefused();
-        $ids = array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->of($user));
+        $ids = array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->here($user));
 
         if ([] === $ids) {
-            throw new PasskeyRefused();
+            throw [] === $this->passkeys->anywhere($user) ? new PasskeyRefused() : new PasskeysOfAnotherAddress();
         }
 
         return $this->ceremonies->requestOptions($ids);

@@ -15,6 +15,8 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\Mfa\Passkey\BeginPasskeyAssertion;
+use App\Identity\Application\Mfa\Passkey\PasskeyRefused;
+use App\Identity\Application\Mfa\Passkey\PasskeysOfAnotherAddress;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\ScreenProofs;
 use App\Identity\Application\StepUp\StepUpCodeRefused;
@@ -85,7 +87,9 @@ final readonly class ProveCompanyEntry implements DeclaresAuditActions
      * The options for a passkey, naming the account's own, where the company takes one.
      *
      * @throws NotAMember
-     * @throws EntryProofRefused when the company takes no passkey or the account holds none
+     * @throws EntryProofRefused        when the company takes no passkey or the account holds none
+     * @throws PasskeyRefused           when the account's passkeys work nowhere any more
+     * @throws PasskeysOfAnotherAddress when they work at another address of the installation
      */
     public function passkeyOptions(Uuid $userId, Uuid $companyId): string
     {

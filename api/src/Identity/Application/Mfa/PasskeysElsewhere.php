@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Identity\Application\Mfa;
 
 /**
- * Removing it would leave the account asked for a passkey at its next sign-in with only ones made on another name, which
- * cannot answer: those are removed first, or one that works here added.
+ * Removing it would leave the account asked for a passkey at its next sign-in with only ones made on a name the
+ * installation has left, which cannot answer: those are removed first, or one that works added.
  */
 final class PasskeysElsewhere extends \RuntimeException
 {

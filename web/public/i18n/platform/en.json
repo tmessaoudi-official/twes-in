@@ -384,7 +384,7 @@
     },
     "passkeys": {
       "title": "Passkeys",
-      "intro": "A passkey works only at the address it was made at. The installation’s are bound to its address on the shop’s computer; bound to its Tailscale address, they also work on a phone outside the shop. Moving from one to the other makes every passkey already made unusable: each person adds a new one, told by email and in the app. The move is refused while an account’s only second factor is a passkey."
+      "intro": "A passkey works only at the address it was made at. If the installation also has a Tailscale address, each person adds one at every address they use, in “My account”."
     },
     "overrides": {
       "title": "Values changed on this installation",

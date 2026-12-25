@@ -70,7 +70,7 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
                 $codes,
                 \count($passkeys),
                 $withPasskeys ? 0 : \count($held),
-                $withPasskeys ? 0 : \count($this->working->of($user)),
+                $withPasskeys ? 0 : \count($this->working->anywhere($user)),
                 $this->requirement->appliesTo($user),
             );
             if ($replaced->nothing()) {

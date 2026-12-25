@@ -414,16 +414,8 @@ export class PlatformFacade {
       const passkeys = this.passkeysSignal();
       if (key === 'presentation.show-coming') {
         this.showComingSignal.set(value);
-      } else if (
-        key === 'identity.passkey_sign_in' ||
-        key === 'identity.passkeys_on_tailnet_name'
-      ) {
-        if (passkeys !== null)
-          this.passkeysSignal.set(
-            key === 'identity.passkey_sign_in'
-              ? { ...passkeys, signInAlone: value }
-              : { ...passkeys, onTailnetName: value },
-          );
+      } else if (key === 'identity.passkey_sign_in') {
+        if (passkeys !== null) this.passkeysSignal.set({ ...passkeys, signInAlone: value });
       } else if (key === 'demo.enabled') {
         if (demo !== null) this.demoSignal.set({ ...demo, enabled: value });
       } else if (signup !== null) {

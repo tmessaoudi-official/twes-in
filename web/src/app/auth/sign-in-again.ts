@@ -145,6 +145,7 @@ function refusal(error: unknown): StepUpOutcome | AgainEnd {
     // The last two are tried again as they stand: where the installation takes no passkey by itself, the password typed
     // first makes it the second factor; and a half sign-in that lapsed while the browser asked starts over.
     case 'invalid_passkey':
+    case 'passkey_other_address':
     case 'passkey_not_found':
     case 'passkey_cancelled':
     case 'passkey_not_here':

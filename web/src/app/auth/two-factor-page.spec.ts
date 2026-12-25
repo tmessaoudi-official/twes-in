@@ -80,9 +80,13 @@ describe('TwoFactorPage', () => {
   /** What the removal's confirmation answers: yes, unless a case keeps the factor. */
   let dialog: { open: ReturnType<typeof vi.fn> };
   /** This browser at this address: passkeys work here unless a case opens the page elsewhere. */
-  let passkeyClient: { supported: () => boolean; elsewhere: () => string | null };
+  let passkeyClient: {
+    supported: () => boolean;
+    elsewhere: () => string | null;
+    otherAddresses: () => string | null;
+  };
   beforeEach(() => {
-    passkeyClient = { supported: () => true, elsewhere: () => null };
+    passkeyClient = { supported: () => true, elsewhere: () => null, otherAddresses: () => null };
   });
 
   async function render(
@@ -170,7 +174,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(facade.beginTotpEnrolment).toHaveBeenCalledTimes(1);
@@ -189,7 +194,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     facade.confirmTotpEnrolment.mockResolvedValue({
@@ -218,7 +224,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.confirmTotpEnrolment.mockResolvedValue({ ok: false, error: 'invalid_code' });
     // Pressed with the mouse: the cursor is on the button, which the wait disables.
@@ -244,7 +251,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       [],
       (begin) => begin.mockResolvedValue({ ok: false, error: null }),
@@ -263,7 +271,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(query('two-factor-enabled')).not.toBeNull();
@@ -292,7 +301,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       });
       facade.confirmTotpEnrolment.mockResolvedValue({ ok: false, error: 'invalid_code' });
 
@@ -310,7 +320,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       });
       facade.regenerateRecoveryCodes.mockResolvedValue({ ok: false, error: 'invalid_code' });
 
@@ -329,7 +340,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.regenerateRecoveryCodes.mockResolvedValue({
       ok: true,
@@ -353,7 +365,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.regenerateRecoveryCodes.mockResolvedValue({ ok: false, error: 'invalid_code' });
     rendered.query<HTMLButtonElement>('two-factor-regenerate-submit')!.focus();
@@ -373,6 +386,7 @@ describe('TwoFactorPage', () => {
     lastUsedAt: null,
     discoverable: true,
     elsewhere: false,
+    address: 'http://localhost',
   };
 
   async function addPasskey(rendered: Awaited<ReturnType<typeof render>>, name: string) {
@@ -398,7 +412,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.addPasskey.mockResolvedValue({
       ok: true,
@@ -422,7 +437,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.addPasskey.mockResolvedValue({ ok: true, passkey: laptop, recoveryCodes: [] });
 
@@ -442,7 +458,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     (document.activeElement as HTMLElement | null)?.blur();
@@ -466,7 +483,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.addPasskey.mockResolvedValue({ ok: false, error: 'passkey_cancelled' });
 
@@ -489,7 +507,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -516,7 +535,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -551,7 +571,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(query('two-factor-passkey-recovery')).toBeNull();
@@ -567,7 +588,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -581,7 +603,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 0,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         }),
       );
       return { ok: true };
@@ -605,7 +628,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
@@ -626,7 +650,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(rendered.query('two-factor-later')).toBeNull();
@@ -643,7 +668,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     };
 
     async function replaceWith(rendered: Awaited<ReturnType<typeof render>>, code: string) {
@@ -753,7 +779,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -779,7 +806,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 10,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 1,
+          passkeysGone: 0,
         }),
       );
       return { ok: true };
@@ -805,7 +833,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -826,7 +855,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       }),
     );
     await settle(rendered.fixture);
@@ -842,7 +872,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       }),
     );
     await settle(rendered.fixture);
@@ -859,7 +890,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.removeAuthenticator.mockImplementation(async () => {
       facade.me.set(
@@ -871,7 +903,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 0,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         }),
       );
       return { ok: true };
@@ -895,7 +928,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -951,7 +985,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 10,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         },
         [laptop],
       );
@@ -965,7 +1000,8 @@ describe('TwoFactorPage', () => {
             recoveryCodes: 0,
             passkeySignIn: false,
             passkeySignInAllowed: false,
-            passkeysElsewhere: 0,
+            passkeysHere: 0,
+            passkeysGone: 0,
           }),
         );
         return { ok: true };
@@ -997,7 +1033,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       [laptop],
       () => undefined,
@@ -1020,7 +1057,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.confirmTotpEnrolment.mockImplementation(async () => {
       facade.me.set(
@@ -1032,7 +1070,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 2,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         }),
       );
       return { ok: true, recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] };
@@ -1050,7 +1089,11 @@ describe('TwoFactorPage', () => {
 
   // The codes step speaks of passkeys as the page after it does: at an address that cannot use one, it names where.
   it('names on the codes step where passkeys are added when this address cannot use one', async () => {
-    passkeyClient = { supported: () => false, elsewhere: () => 'https://localhost' };
+    passkeyClient = {
+      supported: () => false,
+      elsewhere: () => 'https://localhost',
+      otherAddresses: () => 'https://localhost',
+    };
     const rendered = await render({
       enrolled: false,
       required: false,
@@ -1059,7 +1102,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.confirmTotpEnrolment.mockImplementation(async () => {
       facade.me.set(
@@ -1071,7 +1115,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 10,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: 0,
+          passkeysGone: 0,
         }),
       );
       return { ok: true, recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] };
@@ -1095,7 +1140,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -1104,7 +1150,7 @@ describe('TwoFactorPage', () => {
     rendered.query<HTMLButtonElement>('two-factor-passkey-remove')?.click();
     await settle(rendered.fixture);
 
-    expect(facade.removePasskey).toHaveBeenCalledWith('p1');
+    expect(facade.removePasskey).toHaveBeenCalledWith(laptop);
     expect(rendered.query('two-factor-passkey-error')?.textContent).toContain('Dernier facteur');
     expect(listed(rendered)).toEqual(['Work laptop']);
 
@@ -1125,7 +1171,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       [],
       (begin) =>
@@ -1149,7 +1196,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [laptop],
     );
@@ -1166,6 +1214,10 @@ describe('TwoFactorPage', () => {
     expect(stepUp.request).toHaveBeenCalledWith('step_up.intro_factors');
     expect(facade.addPasskey).toHaveBeenCalledTimes(2);
     expect(listed(rendered)).toEqual(['Work laptop', 'Phone']);
+    expect(
+      rendered.query('two-factor-passkey-form')?.querySelector('mat-error'),
+      'the emptied name is ready for another key, not refused',
+    ).toBeNull();
 
     stepUp.request.mockResolvedValueOnce(false);
     facade.removePasskey.mockResolvedValue({ ok: false, error: 'step_up_required' });
@@ -1186,7 +1238,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       [],
       (begin, proof) => {
@@ -1210,7 +1263,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       [],
       (begin, proof) => {
@@ -1237,7 +1291,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
     facade.regenerateRecoveryCodes.mockResolvedValue({ ok: false, error: 'invalid_code' });
     const code = query<HTMLInputElement>('two-factor-regenerate-code')!;
@@ -1276,7 +1331,8 @@ describe('TwoFactorPage', () => {
           recoveryCodes: 10,
           passkeySignIn: false,
           passkeySignInAllowed: false,
-          passkeysElsewhere: 0,
+          passkeysHere: enrolled ? 1 : 0,
+          passkeysGone: 0,
         },
         enrolled ? [laptop] : [],
         (begin) => begin.mockResolvedValue({ ok: false, error: 'mfa_authenticator_required' }),
@@ -1305,7 +1361,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 1,
+      passkeysGone: 0,
     };
     const unread = (error: string | UnknownRefusal | null) => () =>
       facade.listPasskeys.mockResolvedValueOnce({ ok: false, error });
@@ -1366,7 +1423,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 2,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(rendered.query('mfa-lockout-said')?.textContent).toContain('mfa_lockout.single_device');
@@ -1389,7 +1447,8 @@ describe('TwoFactorPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       [
         {
@@ -1399,6 +1458,7 @@ describe('TwoFactorPage', () => {
           lastUsedAt: null,
           discoverable: true,
           elsewhere: false,
+          address: 'http://localhost',
         },
       ],
     );
@@ -1413,7 +1473,11 @@ describe('TwoFactorPage', () => {
   });
 
   it('offers no passkey at an address that cannot use one, and says where they work', async () => {
-    passkeyClient = { supported: () => false, elsewhere: () => 'https://localhost' };
+    passkeyClient = {
+      supported: () => false,
+      elsewhere: () => 'https://localhost',
+      otherAddresses: () => 'https://localhost',
+    };
     const { query } = await render({
       enrolled: true,
       required: false,
@@ -1422,7 +1486,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 8,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
 
     expect(query('two-factor-passkeys-elsewhere')?.textContent).toContain(
@@ -1443,7 +1508,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 1,
+      passkeysGone: 0,
     });
 
     expect(query('mfa-lockout')).toBeNull();
@@ -1458,7 +1524,8 @@ describe('TwoFactorPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: true,
-      passkeysElsewhere: 0,
+      passkeysHere: 1,
+      passkeysGone: 0,
     };
 
     const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
@@ -1490,9 +1557,15 @@ describe('TwoFactorPage', () => {
       expect(rows[2].querySelector('[data-testid="two-factor-passkey-not-alone"]')).toBeNull();
     });
 
-    it('says which passkey was made for another address and no longer works', async () => {
-      const moved: PasskeySummary = { ...laptop, id: 'p0', name: 'Old key', elsewhere: true };
-      const rendered = await render({ ...ready, passkeysElsewhere: 1 }, [moved, laptop]);
+    it('says which passkey works at another address, and which at none any more', async () => {
+      const tailnet = 'https://shop-pc.tail1234.ts.net';
+      const there: PasskeySummary = { ...laptop, id: 'p0', elsewhere: true, address: tailnet };
+      const gone: PasskeySummary = { ...laptop, id: 'p2', elsewhere: true, address: null };
+      const rendered = await render({ ...ready, passkeys: 3, passkeysHere: 1, passkeysGone: 1 }, [
+        there,
+        laptop,
+        gone,
+      ]);
 
       const rows = rendered.fixture.nativeElement.querySelectorAll(
         '[data-testid="two-factor-passkey"]',
@@ -1501,11 +1574,27 @@ describe('TwoFactorPage', () => {
         rows[0].querySelector('[data-testid="two-factor-passkey-elsewhere"]')?.textContent,
       ).toContain('auth.two_factor.passkey_elsewhere');
       expect(rows[1].querySelector('[data-testid="two-factor-passkey-elsewhere"]')).toBeNull();
+      expect(
+        rows[2].querySelector('[data-testid="two-factor-passkey-elsewhere"]')?.textContent,
+      ).toContain('auth.two_factor.passkey_gone');
     });
 
+    it.each([
+      [null, false],
+      ['https://shop-pc.tail1234.ts.net', true],
+    ])(
+      'with the other addresses %s, says a passkey added here works here alone: %s',
+      async (others, said) => {
+        passkeyClient.otherAddresses = () => others;
+        const { query } = await render(ready, [laptop]);
+
+        expect(query('two-factor-passkeys-each-address') !== null).toBe(said);
+      },
+    );
+
     it('offers no switch over passkeys that no longer work here, and says it does nothing where it is on', async () => {
-      const moved: PasskeySummary = { ...laptop, elsewhere: true };
-      const off = await render({ ...ready, passkeysElsewhere: 1 }, [moved]);
+      const moved: PasskeySummary = { ...laptop, elsewhere: true, address: null };
+      const off = await render({ ...ready, passkeysHere: 0, passkeysGone: 1 }, [moved]);
 
       expect(off.query('two-factor-passkey-sign-in-on')).toBeNull();
       expect(off.query('two-factor-passkey-sign-in-needs')).not.toBeNull();

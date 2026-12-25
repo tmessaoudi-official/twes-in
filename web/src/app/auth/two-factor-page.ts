@@ -12,7 +12,13 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  type FormGroupDirective,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -98,8 +104,10 @@ export class TwoFactorPage {
   private readonly passkeyClient = inject(PasskeyClient);
   /** A passkey offered only where this browser, at this address, can use one. */
   protected readonly passkeysSupported = computed(() => this.passkeyClient.supported());
-  /** The address the installation's passkeys work at, when this page's is not one. */
+  /** The addresses the installation's passkeys work at, when this page's is none of them. */
   protected readonly passkeysElsewhere = computed(() => this.passkeyClient.elsewhere());
+  /** The installation's other addresses: a passkey added here works at none of those. */
+  protected readonly passkeyAddresses = computed(() => this.passkeyClient.otherAddresses());
   /** What the lock-out warning reads: the factors as the session holds them, a code spent or a passkey added at once. */
   protected readonly mfa = computed(() => this.auth.me()?.mfa ?? null);
   protected readonly enrolment = signal<TotpEnrolment | null>(null);
@@ -244,7 +252,7 @@ export class TwoFactorPage {
     await this.begin();
   }
 
-  protected async addPasskey(): Promise<void> {
+  protected async addPasskey(entry: FormGroupDirective): Promise<void> {
     if (this.submitting() || this.wrong(this.passkeyForm, 'two-factor-passkey-form')) return;
     this.submitting.set(true);
     this.passkeyError.set(null);
@@ -258,7 +266,8 @@ export class TwoFactorPage {
     }
     if (this.passkeysKnown()) this.passkeys.update((list) => [...list, outcome.passkey]);
     else void this.loadPasskeys();
-    this.passkeyForm.reset();
+    // The form stays for another key: its submission is forgotten too, or the emptied name would read as an error.
+    entry.resetForm();
     if (outcome.recoveryCodes.length > 0) {
       this.recoveryCodes.set(outcome.recoveryCodes);
     }
@@ -387,7 +396,7 @@ export class TwoFactorPage {
     }
     this.submitting.set(true);
     this.passkeyError.set(null);
-    const outcome = await this.proven(() => this.auth.removePasskey(passkey.id));
+    const outcome = await this.proven(() => this.auth.removePasskey(passkey));
     this.submitting.set(false);
     if (outcome.ok) {
       this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));

@@ -21,11 +21,11 @@ describe('passkeysWorkAt', () => {
 });
 
 describe('PasskeyClient', () => {
-  function client(hostname: string, place: PasskeyPlace | null): PasskeyClient {
+  function client(hostname: string, ...places: PasskeyPlace[]): PasskeyClient {
     TestBed.configureTestingModule({
       providers: [
         { provide: DOCUMENT, useValue: { location: { hostname } } },
-        { provide: HealthApi, useValue: { passkeys: () => of(place) } },
+        { provide: HealthApi, useValue: { passkeys: () => of(places) } },
       ],
     });
     const passkeys = TestBed.inject(PasskeyClient);
@@ -49,17 +49,32 @@ describe('PasskeyClient', () => {
 
     expect(passkeys.supported()).toBe(true);
     expect(passkeys.elsewhere()).toBeNull();
+    expect(passkeys.otherAddresses()).toBeNull();
   });
 
-  it('names the host itself when the API names no address', async () => {
-    const passkeys = client('10.0.0.5', { host: 'twes.example.com', address: null });
-    await passkeys.read();
+  it('offers them at each of two addresses, naming the other one, and names both at a third', async () => {
+    const own = { host: 'localhost', address: 'http://localhost:8090' };
+    const tailnet = {
+      host: 'shop-pc.tail1234.ts.net',
+      address: 'https://shop-pc.tail1234.ts.net:8444',
+    };
+    const [here, there, neither] = await Promise.all(
+      ['localhost', 'shop-pc.tail1234.ts.net', '192.168.1.20'].map(async (hostname) => {
+        TestBed.resetTestingModule();
+        const passkeys = client(hostname, own, tailnet);
+        await passkeys.read();
+        return [passkeys.supported(), passkeys.elsewhere(), passkeys.otherAddresses()];
+      }),
+    );
 
-    expect(passkeys.elsewhere()).toBe('https://twes.example.com');
+    expect(here).toEqual([true, null, tailnet.address]);
+    expect(there).toEqual([true, null, own.address]);
+    const both = `${own.address} · ${tailnet.address}`;
+    expect(neither).toEqual([false, both, both]);
   });
 
   it('leaves the browser to decide when nothing says where they work', async () => {
-    const passkeys = client('192.168.1.20', null);
+    const passkeys = client('192.168.1.20');
     await passkeys.read();
 
     expect(passkeys.supported()).toBe(true);
@@ -87,7 +102,7 @@ describe('PasskeyClient asking for a passkey', () => {
     vi.stubGlobal('PublicKeyCredential', FakeCredential);
     vi.stubGlobal('navigator', { credentials: { get: credentialsGet } });
     TestBed.configureTestingModule({
-      providers: [{ provide: HealthApi, useValue: { passkeys: () => of(null) } }],
+      providers: [{ provide: HealthApi, useValue: { passkeys: () => of([]) } }],
     });
   });
 

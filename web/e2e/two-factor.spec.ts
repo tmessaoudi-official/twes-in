@@ -112,7 +112,7 @@ test('an account turns on two-step verification, replaces its recovery codes, th
   await expect(page.getByTestId('two-factor-regenerate-code')).toBeFocused();
   await expect(page.getByTestId('two-factor-enabled')).toBeVisible();
   await expect(page.getByTestId('mfa-lockout-said')).toBeVisible();
-  // The suite talks to 127.0.0.1, an address the stack's passkeys, bound to localhost, cannot work at: the page offers
+  // The suite talks to 127.0.0.1, which is none of the addresses the stack's passkeys work at (localhost): the page offers
   // none and says where they do, rather than a ceremony the browser refuses (passkeys.spec.ts talks to localhost).
   await expect(page.getByTestId('two-factor-passkeys-elsewhere')).toContainText('localhost');
   await expect(page.getByTestId('mfa-lockout-said')).toContainText('localhost');

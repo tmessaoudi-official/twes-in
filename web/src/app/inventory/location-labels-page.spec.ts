@@ -54,7 +54,14 @@ describe('LocationLabelsPage', () => {
     error: computed(() => (readFailed() ? 'network' : null)),
     loadStockContext: vi.fn(),
   };
-  const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };
+  const phoneAddress = signal<string | null>(null);
+  const auth = {
+    me: () => ({
+      user: { id: 'u1' },
+      company: { id: 'c1', name: 'Acme' },
+      phoneAddress: phoneAddress(),
+    }),
+  };
   const print = vi.fn();
   let fixture: ComponentFixture<LocationLabelsPage>;
 
@@ -62,6 +69,7 @@ describe('LocationLabelsPage', () => {
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
 
   beforeEach(async () => {
+    phoneAddress.set(null);
     facade.loadStockContext.mockReset().mockResolvedValue(undefined);
     locations.set([site, rack]);
     readFailed.set(false);
@@ -97,11 +105,15 @@ describe('LocationLabelsPage', () => {
     expect(qr).not.toBeNull();
     expect(q(`location-label-${site.code}`)).not.toBeNull();
 
-    // The address is this app's own, the one a phone's camera opens and count mode recognises.
+    // With no address given for phones, this app's own, which count mode recognises.
     const origin = TestBed.inject(DOCUMENT).location.origin;
-    expect(
-      (fixture.componentInstance as unknown as { address(id: string): string }).address(rack.id),
-    ).toBe(`${origin}/stock/locations/${rack.id}`);
+    const address = () =>
+      (fixture.componentInstance as unknown as { address(id: string): string }).address(rack.id);
+    expect(address()).toBe(`${origin}/stock/locations/${rack.id}`);
+
+    // This spec's page is on localhost, which a phone would look for on itself: the installation names the one to print.
+    phoneAddress.set('https://192.168.1.20');
+    expect(address()).toBe(`https://192.168.1.20/stock/locations/${rack.id}`);
   });
 
   it('prints on asking, with the button left off the paper', () => {

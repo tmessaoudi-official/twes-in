@@ -43,7 +43,8 @@ const owner: SignedInState = {
     recoveryCodes: 10,
     passkeySignIn: false,
     passkeySignInAllowed: false,
-    passkeysElsewhere: 0,
+    passkeysHere: 0,
+    passkeysGone: 0,
   },
 };
 
@@ -322,7 +323,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -338,7 +340,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -356,7 +359,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -430,7 +434,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 2,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -573,7 +578,20 @@ describe('AuthFacade', () => {
       stepUpProof: { passkey: true, code: true, password: true },
     });
     await facade.load();
-    expect(facade.proofAsked()).toEqual({ passkey: true, code: true, password: true });
+    expect(facade.proofAsked()).toEqual({
+      passkey: true,
+      code: true,
+      password: true,
+      recoveryOnly: false,
+    });
+    // With no authenticator app, the code asked can only be a recovery code, and the form says so.
+    api.me.mockResolvedValueOnce({
+      ...owner,
+      mfa: { ...owner.mfa, totp: false },
+      stepUpProof: { passkey: false, code: true, password: true },
+    });
+    await facade.load();
+    expect(facade.proofAsked().recoveryOnly).toBe(true);
 
     api.stepUpWithPassword.mockResolvedValueOnce(undefined);
     expect(await facade.withPassword('le-bon', '123456')).toBe('confirmed');
@@ -602,6 +620,7 @@ describe('AuthFacade', () => {
         lastUsedAt: null,
         discoverable: true,
         elsewhere: false,
+        address: 'http://localhost',
       },
       recoveryCodes: [],
     });
@@ -611,7 +630,7 @@ describe('AuthFacade', () => {
     api.confirmTotpEnrolment.mockResolvedValue(['aaaa-bbbb']);
     const read = (): number => api.me.mock.calls.length;
     for (const change of [
-      () => facade.removePasskey('p1'),
+      () => facade.removePasskey(laptop),
       () => facade.removeAuthenticator(),
       () => facade.confirmTotpEnrolment('123456'),
     ]) {
@@ -662,6 +681,7 @@ describe('AuthFacade', () => {
       passkey: false,
       code: true,
       password: true,
+      recoveryOnly: false,
     });
 
     api.proveCompany.mockResolvedValueOnce(undefined);
@@ -707,6 +727,7 @@ describe('AuthFacade', () => {
     lastUsedAt: null,
     discoverable: true,
     elsewhere: false,
+    address: 'http://localhost',
   };
 
   it('lists the passkeys, or the refusal', async () => {
@@ -728,7 +749,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -754,7 +776,8 @@ describe('AuthFacade', () => {
       recoveryCodes: 1,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 1,
+      passkeysGone: 0,
     });
     expect(facade.needsEnrolment()).toBe(false);
   });
@@ -794,18 +817,19 @@ describe('AuthFacade', () => {
         recoveryCodes: 10,
         passkeySignIn: true,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
     });
     await facade.load();
     // The session read again after the change has not answered yet: what shows meanwhile is the patch.
     api.me.mockReturnValue(new Promise(() => undefined));
     api.removePasskey.mockRejectedValueOnce(new AuthRefused('mfa_last_factor'));
-    expect(await facade.removePasskey('p1')).toEqual({ ok: false, error: 'mfa_last_factor' });
+    expect(await facade.removePasskey(laptop)).toEqual({ ok: false, error: 'mfa_last_factor' });
     expect(facade.me()?.mfa.passkeys).toBe(1);
 
     api.removePasskey.mockResolvedValue(undefined);
-    expect(await facade.removePasskey('p1')).toEqual({ ok: true });
+    expect(await facade.removePasskey(laptop)).toEqual({ ok: true });
     expect(facade.me()?.mfa).toEqual({
       enrolled: false,
       required: false,
@@ -814,8 +838,27 @@ describe('AuthFacade', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     });
+  });
+
+  it.each([
+    ['of this address', {}, 1, 1],
+    ['of another address', { elsewhere: true, address: 'https://shop-pc.tail1234.ts.net' }, 2, 1],
+    ['of an address left', { elsewhere: true, address: null }, 2, 0],
+  ])('counts a passkey %s off where it was counted', async (_which, held, here, gone) => {
+    api.me.mockResolvedValue({
+      ...owner,
+      mfa: { ...owner.mfa, enrolled: true, passkeys: 4, passkeysHere: 2, passkeysGone: 1 },
+    });
+    await facade.load();
+    api.me.mockReturnValue(new Promise(() => undefined));
+    api.removePasskey.mockResolvedValue(undefined);
+
+    await facade.removePasskey({ ...laptop, ...held });
+
+    expect(facade.me()?.mfa).toMatchObject({ passkeys: 3, passkeysHere: here, passkeysGone: gone });
   });
 
   it('switches the sign-in with a passkey alone and keeps it, or says why it did not', async () => {
@@ -829,7 +872,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: true,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -861,7 +905,8 @@ describe('AuthFacade', () => {
         recoveryCodes: 10,
         passkeySignIn: true,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
     });
     await facade.load();
@@ -884,7 +929,8 @@ describe('AuthFacade', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 1,
+      passkeysGone: 0,
     });
   });
 

@@ -7,8 +7,8 @@ import type { Health } from '../../api/types.gen';
 
 export type ApiStatus = 'ok' | 'degraded' | 'unreachable';
 
-/** Where the installation's passkeys work: the host WebAuthn binds them to, and the address to open. */
-export type PasskeyPlace = Health['passkeys'];
+/** An address the installation's passkeys work at: the host WebAuthn binds them to there, and the address to open. */
+export type PasskeyPlace = Health['passkeys']['places'][number];
 
 /** GET /api/health as the SPA reads it: three words, never an exception. */
 @Injectable({ providedIn: 'root' })
@@ -28,13 +28,19 @@ export class HealthApi {
     );
   }
 
-  /** Where passkeys work, as the API says it, a degraded API too; null when nobody answered. */
-  passkeys(): Observable<PasskeyPlace | null> {
+  /**
+   * Where passkeys work, as the API says it, a degraded API too, its own address first; none when nobody answered, or
+   * when the release before did, which names one address alone: the page is newer than the API while an update goes on.
+   */
+  passkeys(): Observable<readonly PasskeyPlace[]> {
     return this.http.get<Health>('/api/health').pipe(
-      map((body) => body.passkeys),
-      catchError((error: HttpErrorResponse) =>
-        of((error.error as Partial<Health> | null)?.passkeys ?? null),
-      ),
+      map(placesOf),
+      catchError((error: HttpErrorResponse) => of(placesOf(error.error))),
     );
   }
+}
+
+function placesOf(body: unknown): readonly PasskeyPlace[] {
+  const passkeys = (body as { passkeys?: Partial<Health['passkeys']> } | null)?.passkeys;
+  return passkeys?.places ?? [];
 }

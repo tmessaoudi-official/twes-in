@@ -41,8 +41,9 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * The port on web-auth/webauthn-lib (MIT).
  *
  * Attestation is "none": a second factor needs proof of possession, not the make of the authenticator, and asking for
- * more makes browsers show a privacy prompt. The relying party id is configuration (`PasskeyHost`), never the request's Host header,
- * which a proxy or a client can set. Allowed origins are compared whole, scheme and port included.
+ * more makes browsers show a privacy prompt. The relying party id is one of the configured names (`PasskeyHost`), never
+ * whatever a request says, and a ceremony is checked on the name its own options asked: its answer comes from one of that
+ * name's origins, compared whole, scheme and port included.
  */
 final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
 {
@@ -59,26 +60,19 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
 
     private SerializerInterface $serializer;
 
-    private CeremonyStepManagerFactory $steps;
+    private AttestationStatementSupportManager $attestation;
 
-    /** @param list<string> $origins */
     public function __construct(
         private PasskeyHost $host,
         #[Autowire(param: 'app.product_name')]
         private string $rpName,
-        #[Autowire(param: 'app.webauthn.origins')]
-        array $origins,
         #[Autowire(param: 'app.mfa.pending_ttl')]
         string $pendingTtl,
     ) {
         $start = new \DateTimeImmutable('@0');
         $this->timeout = max(1, $start->add(new \DateInterval($pendingTtl))->getTimestamp() * 1000);
-        $attestation = AttestationStatementSupportManager::create([NoneAttestationStatementSupport::create()]);
-        $this->serializer = (new WebauthnSerializerFactory($attestation))->create();
-        $steps = new CeremonyStepManagerFactory();
-        $steps->setAllowedOrigins($origins);
-        $steps->setAttestationStatementSupportManager($attestation);
-        $this->steps = $steps;
+        $this->attestation = AttestationStatementSupportManager::create([NoneAttestationStatementSupport::create()]);
+        $this->serializer = (new WebauthnSerializerFactory($this->attestation))->create();
     }
 
     public function creationOptions(string $userHandle, string $userName, string $displayName, array $excludeCredentialIds): string
@@ -115,8 +109,9 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
                 throw new PasskeyRefused();
             }
 
-            $record = AuthenticatorAttestationResponseValidator::create($this->steps->creationCeremony())
-                ->check($credential->response, $options, $host = $this->host->current());
+            $host = $options->rp->id ?? throw new PasskeyRefused();
+            $record = AuthenticatorAttestationResponseValidator::create($this->stepsOn($host)->creationCeremony())
+                ->check($credential->response, $options, $host);
         } catch (\Exception|\TypeError $e) {
             // The credential is the client's JSON: a field of the wrong type reaches the library's denormalizers as a
             // TypeError before any check runs. Whatever the cause, the answer is the same refusal.
@@ -182,13 +177,29 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
                 throw new PasskeyRefused();
             }
 
-            $updated = AuthenticatorAssertionResponseValidator::create($this->steps->requestCeremony())
-                ->check($record, $credential->response, $options, $this->host->current(), $userHandle);
+            $host = $options->rpId ?? throw new PasskeyRefused();
+            $updated = AuthenticatorAssertionResponseValidator::create($this->stepsOn($host)->requestCeremony())
+                ->check($record, $credential->response, $options, $host, $userHandle);
         } catch (\Exception|\TypeError $e) {
             throw new PasskeyRefused('', 0, $e);
         }
 
         return $this->toJson($updated);
+    }
+
+    /** The checks of a ceremony bound to this name, which only its own addresses may answer. */
+    private function stepsOn(string $host): CeremonyStepManagerFactory
+    {
+        $origins = $this->host->originsOf($host);
+        // Asked before the installation left that name: the library would take an empty list for no check at all.
+        if ([] === $origins) {
+            throw new PasskeyRefused();
+        }
+        $steps = new CeremonyStepManagerFactory();
+        $steps->setAllowedOrigins($origins);
+        $steps->setAttestationStatementSupportManager($this->attestation);
+
+        return $steps;
     }
 
     /**

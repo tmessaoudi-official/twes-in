@@ -12,6 +12,7 @@ namespace App\Identity\Infrastructure\StepUp;
 use App\Identity\Application\CompanyProof\EntryProofRefused;
 use App\Identity\Application\Mfa\Passkey\BeginPasskeyAssertion;
 use App\Identity\Application\Mfa\Passkey\PasskeyRefused;
+use App\Identity\Application\Mfa\Passkey\PasskeysOfAnotherAddress;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpCodeRefused;
 use App\Identity\Application\StepUp\StepUpExhausted;
@@ -94,6 +95,8 @@ final readonly class StepUpController
             $options = $this->beginAssertion->handle($userId);
         } catch (PasskeyRefused) {
             return new JsonResponse(['error' => 'invalid_passkey'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (PasskeysOfAnotherAddress) {
+            return new JsonResponse(['error' => 'passkey_other_address'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->challenges->remember(self::PURPOSE, $userId, $options);

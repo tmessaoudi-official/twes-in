@@ -7,11 +7,24 @@ import { Feedback } from '../feedback/feedback';
 import { FormatFacade } from '../i18n/format-facade';
 import { tabId } from '../realtime/tab-interceptor';
 import { Session } from '../session/session';
-import { type PairingEcho, PairingApi, PairingRefused } from './pairing-api';
+import {
+  type PairingEcho,
+  PairingApi,
+  PairingRefused,
+  type ScanPairingOpened,
+} from './pairing-api';
 import { ScanBus, type ScanOutcome } from './scan-bus';
 import { SCAN_DETAILS } from './scan-details';
 import { type ScanOffer, ScanOffers } from './scan-offers';
 import { typedText } from '../form/typed-text';
+import { isLoopback } from '../build/loopback';
+import {
+  keepPhoneWay,
+  lastPhoneWay,
+  PHONE_WAY_STORAGE,
+  type PhoneLink,
+  type PhoneWay,
+} from './phone-way';
 
 /** How often the tab says it is still there; the API lets a pairing lapse after 90 seconds without a word. */
 export const HEARTBEAT_MS = 30_000;
@@ -38,8 +51,13 @@ export type PhotoTaker = (photo: File) => Promise<PhotoOutcome>;
 
 export interface PairingState {
   readonly id: string;
-  /** What the phone opens: this address, with the single-use link after `#`, which no server log or Referer carries. */
-  readonly url: string;
+  /**
+   * What the phone may open, one address for each way it can come, never none: the single-use link after `#`, which no
+   * server log or Referer carries, is the same whichever is read.
+   */
+  readonly links: readonly PhoneLink[];
+  /** The way shown, one of those. */
+  readonly way: PhoneWay;
   readonly phone: 'waiting' | 'connected' | 'expired';
 }
 
@@ -58,7 +76,8 @@ export class PhonePairing {
   private readonly session = inject(Session);
   private readonly format = inject(FormatFacade);
   private readonly feedback = inject(Feedback);
-  private readonly origin = inject(DOCUMENT).location.origin;
+  private readonly location = inject(DOCUMENT).location;
+  private readonly ways = inject(PHONE_WAY_STORAGE);
   private readonly current = signal<PairingState | null>(null);
   private companyId: string | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
@@ -110,13 +129,44 @@ export class PhonePairing {
     }
     this.companyId = companyId;
     this.heardAt = Date.now();
-    this.current.set({
-      id: opened.id,
-      // A tab on localhost shows a link no phone can follow; the API names the address a phone reaches, if any.
-      url: `${opened.address ?? this.origin}/pair#${opened.link}`,
-      phone: 'waiting',
-    });
+    const links = this.linksOf(opened);
+    this.current.set({ id: opened.id, links, way: this.wayAmong(links, opened), phone: 'waiting' });
     this.heartbeat = setInterval(() => void this.renew(), HEARTBEAT_MS);
+  }
+
+  /** Shows the link for a phone coming this way, which this computer proposes first from then on. */
+  comeBy(way: PhoneWay): void {
+    const state = this.current();
+    if (state === null || !state.links.some((link) => link.way === way)) return;
+    this.current.set({ ...state, way });
+    keepPhoneWay(this.ways, way);
+  }
+
+  /**
+   * The addresses a phone can follow. A tab on localhost shows a link no phone can: the API names the installation's
+   * address on the network, and its Tailscale one while that is on. Where it names no network one, this page's stands
+   * for it unless it is the computer's own or the Tailscale one; with nothing better, this page's all the same.
+   */
+  private linksOf(opened: ScanPairingOpened): PhoneLink[] {
+    const { origin, hostname } = this.location;
+    const own = isLoopback(hostname) || origin === opened.tailnetAddress ? null : origin;
+    const network = opened.address ?? own;
+    const links = (
+      [
+        ['network', network],
+        ['tailnet', opened.tailnetAddress],
+      ] as const
+    ).flatMap(([way, address]) =>
+      address === null ? [] : [{ way, url: `${address}/pair#${opened.link}` }],
+    );
+    return links.length > 0 ? links : [{ way: 'network', url: `${origin}/pair#${opened.link}` }];
+  }
+
+  /** The way last chosen on this computer; before any, Tailscale's on a page opened over it, else the network. */
+  private wayAmong(links: readonly PhoneLink[], opened: ScanPairingOpened): PhoneWay {
+    const first = this.location.origin === opened.tailnetAddress ? 'tailnet' : 'network';
+    const wanted = lastPhoneWay(this.ways) ?? first;
+    return links.find((link) => link.way === wanted)?.way ?? links[0].way;
   }
 
   /**

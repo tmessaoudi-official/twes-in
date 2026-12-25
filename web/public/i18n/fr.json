@@ -41,9 +41,10 @@
       "mfa_enrolment_required": "Une entreprise dont vous êtes membre exige la vérification en deux étapes. Activez-la pour continuer.",
       "mfa_already_enrolled": "La vérification en deux étapes est déjà activée pour ce compte.",
       "invalid_passkey": "Cette clé d’accès n’a pas pu être vérifiée. Réessayez ou utilisez un autre moyen de connexion.",
+      "passkey_other_address": "Vos clés d’accès ont été faites pour une autre adresse de cette application et ne fonctionnent pas ici.",
       "mfa_last_factor": "Une entreprise dont vous êtes membre exige la vérification en deux étapes : votre dernier moyen de vérification ne peut pas être supprimé.",
       "mfa_authenticator_required": "La vérification en deux étapes est exigée pour votre compte : l’application d’authentification ne peut pas être supprimée, seulement remplacée.",
-      "mfa_passkeys_elsewhere": "Les clés d’accès qui resteraient ne fonctionnent pas à l’adresse actuelle : supprimez-les d’abord, ou ajoutez une clé d’accès qui fonctionne ici.",
+      "mfa_passkeys_elsewhere": "Les clés d’accès qui resteraient ne fonctionnent plus à aucune adresse : supprimez-les d’abord, ou ajoutez une clé d’accès ici.",
       "passkey_not_found": "Cette clé d’accès n’existe plus.",
       "totp_not_enrolled": "Aucune application d’authentification n’est configurée.",
       "passkey_cancelled": "Aucune clé d’accès n’a été utilisée. Réessayez en suivant les indications de votre appareil.",
@@ -67,7 +68,7 @@
       "recovery_hint": "Plus d’accès à l’application ? Un code de secours fonctionne aussi dans ce champ.",
       "other": "Autre moyen",
       "passkey_detail": "Empreinte, visage ou clé de sécurité",
-      "passkey_elsewhere": "Votre clé d’accès fonctionne sur l’ordinateur où l’application est installée, à l’adresse {{address}}. Ici, saisissez le code de votre application ou un code de secours."
+      "passkey_elsewhere": "Vos clés d’accès fonctionnent à l’adresse {{address}}. Ici, saisissez le code de votre application ou un code de secours."
     },
     "two_factor": {
       "menu": "Vérification en deux étapes"
@@ -2797,7 +2798,14 @@
       "disconnect": "Libérer le téléphone",
       "close": "Fermer",
       "ended": "Le téléphone n’est plus relié à cet onglet",
-      "not_released": "Le téléphone n’a pas pu être libéré : il s’arrêtera de lui-même, cet onglet ne le tenant plus."
+      "not_released": "Le téléphone n’a pas pu être libéré : il s’arrêtera de lui-même, cet onglet ne le tenant plus.",
+      "way": {
+        "label": "Comment le téléphone se connecte",
+        "network": "Par le Wi-Fi du lieu",
+        "network_hint": "Le téléphone est sur le même Wi-Fi que cet ordinateur.",
+        "tailnet": "Par Tailscale",
+        "tailnet_hint": "Le téléphone est connecté au Tailscale de l’entreprise, où qu’il soit."
+      }
     },
     "too_short": "Code de {{count}} {count, plural, one {caractère} other {caractères}} non lu comme un scan : ce navigateur lit les codes à partir de {shortest, plural, one {{{shortest}} caractère} other {{{shortest}} caractères}}. Changez-le dans « Mon compte › Cet appareil »."
   },
@@ -2836,6 +2844,8 @@
     "password": "Mot de passe",
     "passkey": "Clé d’accès",
     "code": "Code de l’application d’authentification",
+    "recovery_code": "Code de secours",
+    "recovery_hint": "Votre clé d’accès ne fonctionne pas à cette adresse : un de vos codes de secours la remplace.",
     "passkey_only": "Une seconde preuve est demandée, et la vôtre est votre clé d’accès : elle suffit, sans mot de passe.",
     "passkey_unavailable": "Votre clé d’accès est demandée, et ce navigateur ne peut pas en proposer : ouvrez cette page sur l’appareil qui garde la vôtre.",
     "confirm": "Confirmer",
@@ -2846,6 +2856,7 @@
       "no_passkey": "Aucune clé d’accès n’a pu être utilisée.",
       "network": "Le serveur ne répond pas : réessayez.",
       "code_refused": "Ce code n’est pas le bon : tapez celui que votre application affiche en ce moment.",
+      "recovery_refused": "Il faut un de vos codes de secours, et chacun ne sert qu’une fois : essayez-en un autre.",
       "code_owed": "Saisissez aussi le code de votre application d’authentification, ou un code de secours.",
       "passkey_required": "Le mot de passe seul ne suffit pas ici : confirmez avec votre clé d’accès."
     },
@@ -3086,7 +3097,8 @@
         "phone": "Le lien d’un téléphone prêté comme scanner.",
         "install_later": "Que la proposition d’installer l’application, sur l’accueil, a été mise de côté sur cet appareil.",
         "text_size": "La taille du texte choisie pour cet appareil, appliquée dès l’ouverture de la page.",
-        "scan_min_length": "Le code le plus court que votre scanner lit sur cet appareil."
+        "scan_min_length": "Le code le plus court que votre scanner lit sur cet appareil.",
+        "phone_way": "Comment vos téléphones se connectent à cet ordinateur pour scanner."
       },
       "third_party": "Aucun script tiers, aucune mesure d’audience, aucune publicité."
     }

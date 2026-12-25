@@ -69,7 +69,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             'properties' => [
                 'error' => [
                     'type' => 'string',
-                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'mfa_passkeys_elsewhere', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', 'link_not_usable', 'session_not_found', 'platform_operator', 'sole_owner', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
+                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'passkey_other_address', 'mfa_last_factor', 'mfa_authenticator_required', 'mfa_passkeys_elsewhere', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', 'link_not_usable', 'session_not_found', 'platform_operator', 'sole_owner', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
                 ],
                 'done' => ['type' => 'string', 'enum' => [SessionEnd::PASSWORD_CHANGED, SessionEnd::ACCOUNT_DELETION], 'description' => 'With authentication_required: what ended the session the request carried, when its account did it'],
                 'finalAt' => ['type' => 'string', 'format' => 'date-time', 'description' => 'With account_deletion: when it is final; signing in before takes it back'],
@@ -94,11 +94,21 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                 'statusUrl' => ['type' => ['string', 'null'], 'description' => 'The public status page (support.status_url), null when none is set or the database does not answer'],
                 'passkeys' => [
                     'type' => 'object',
-                    'required' => ['host', 'address'],
-                    'description' => 'Where passkeys work: WebAuthn binds them to one host, and a page at another address cannot use them',
+                    'required' => ['places'],
+                    'description' => 'Where passkeys work: WebAuthn binds each to one host, so every address of the installation has its own, and a page at none of these cannot use any',
                     'properties' => [
-                        'host' => ['type' => 'string', 'description' => 'The relying party id passkeys are bound to'],
-                        'address' => ['type' => ['string', 'null'], 'description' => 'The first origin the API allows for them, the address to open'],
+                        'places' => [
+                            'type' => 'array',
+                            'description' => 'The installation\'s own address first',
+                            'items' => [
+                                'type' => 'object',
+                                'required' => ['host', 'address'],
+                                'properties' => [
+                                    'host' => ['type' => 'string', 'description' => 'The relying party id passkeys are bound to there'],
+                                    'address' => ['type' => 'string', 'description' => 'The address to open'],
+                                ],
+                            ],
+                        ],
                     ],
                 ],
                 'web' => [
@@ -312,14 +322,15 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
         ]);
         $schemas['Passkey'] = new \ArrayObject([
             'type' => 'object',
-            'required' => ['id', 'name', 'createdAt', 'lastUsedAt', 'discoverable', 'elsewhere'],
+            'required' => ['id', 'name', 'createdAt', 'lastUsedAt', 'discoverable', 'elsewhere', 'address'],
             'properties' => [
                 'id' => ['type' => 'string', 'format' => 'uuid'],
                 'name' => ['type' => 'string'],
                 'createdAt' => ['type' => 'string', 'format' => 'date-time'],
                 'lastUsedAt' => ['type' => ['string', 'null'], 'format' => 'date-time'],
                 'discoverable' => ['type' => ['boolean', 'null'], 'description' => 'Whether the key lives on the device and can sign in alone, as the browser said when it made it; null when it said nothing.'],
-                'elsewhere' => ['type' => 'boolean', 'description' => 'Made on another name than passkeys are bound to now (identity.passkeys_on_tailnet_name): it no longer works, and its owner adds one again.'],
+                'elsewhere' => ['type' => 'boolean', 'description' => 'Made for another address than the one asked at, where it does not work.'],
+                'address' => ['type' => ['string', 'null'], 'description' => 'The address it works at; null once the installation answers there no longer: its owner adds one again.'],
             ],
         ]);
         $schemas['PasskeyList'] = new \ArrayObject([

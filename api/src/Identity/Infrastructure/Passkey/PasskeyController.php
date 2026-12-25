@@ -17,6 +17,7 @@ use App\Identity\Application\Mfa\Passkey\FinishPasskeyLogin;
 use App\Identity\Application\Mfa\Passkey\PasskeyHost;
 use App\Identity\Application\Mfa\Passkey\PasskeyNotFound;
 use App\Identity\Application\Mfa\Passkey\PasskeyRefused;
+use App\Identity\Application\Mfa\Passkey\PasskeysOfAnotherAddress;
 use App\Identity\Application\Mfa\Passkey\RegisterPasskey;
 use App\Identity\Application\Mfa\Passkey\RemovePasskey;
 use App\Identity\Application\Mfa\PasskeysElsewhere;
@@ -154,6 +155,8 @@ final readonly class PasskeyController
             $options = $this->beginAssertion->handle($userId);
         } catch (PasskeyRefused) {
             return self::refused(Response::HTTP_UNAUTHORIZED);
+        } catch (PasskeysOfAnotherAddress) {
+            return new JsonResponse(['error' => 'passkey_other_address'], Response::HTTP_UNAUTHORIZED);
         }
 
         $this->challenges->remember(self::LOGIN, $userId, $options);
@@ -205,6 +208,8 @@ final readonly class PasskeyController
             $options = $this->beginAssertion->handle($userId);
         } catch (PasskeyRefused) {
             return self::refused(Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (PasskeysOfAnotherAddress) {
+            return new JsonResponse(['error' => 'passkey_other_address'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->challenges->remember(self::RECOVERY, $userId, $options);
@@ -252,12 +257,13 @@ final readonly class PasskeyController
         return $account->getId();
     }
 
-    /** @return array{elsewhere: bool, id: string, name: string, createdAt: string, lastUsedAt: string|null, discoverable: bool|null} */
+    /** @return array{elsewhere: bool, address: string|null, id: string, name: string, createdAt: string, lastUsedAt: string|null, discoverable: bool|null} */
     private function describe(Passkey $passkey): array
     {
         return [
-            // Made on another name than passkeys are bound to now: it no longer works, and its owner adds one again.
+            // Made for another address than this one: it works there, or nowhere once the installation has left that name.
             'elsewhere' => !$this->host->madeHere($passkey->getHost()),
+            'address' => $this->host->addressOf($passkey->getHost()),
             'id' => $passkey->getId()->toRfc4122(),
             'name' => $passkey->getName(),
             'createdAt' => $passkey->getCreatedAt()->format(\DATE_ATOM),

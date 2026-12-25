@@ -10,20 +10,24 @@ declare(strict_types=1);
 namespace App\Identity\Application\Mfa\Passkey;
 
 /**
- * The name passkeys are bound to now (WebAuthn's relying party id): the installation's own, or once its operator
- * switches, the shop's Tailscale name. A passkey works only on the name it was made on, so each one keeps it.
+ * The names passkeys are bound to (WebAuthn's relying party id), one for each address the installation answers at: its
+ * own, and beside it the Tailscale or public one where it has them. A passkey works only on the name it was made on, so
+ * each address makes and asks for its own, and each passkey keeps its name.
  */
 interface PasskeyHost
 {
-    /** The name passkeys are made and checked on now. */
+    /** The name passkeys are made and asked for on, at the address the request came to; the installation's own outside one. */
     public function current(): string;
 
-    /** Where passkeys work now, the address to open; null when the installation names none. */
-    public function address(): ?string;
+    /** @return non-empty-list<PasskeyPlace> every address passkeys work at, the installation's own first */
+    public function places(): array;
 
-    /** Whether a passkey made on this name works now; null is a passkey made before the name was kept, on the installation's own. */
+    /** Whether a passkey made on this name works at the address the request came to; null is one made before the name was kept, on the installation's own. */
     public function madeHere(?string $host): bool;
 
-    /** The installation's own name, which a passkey made before the name was kept was made on. */
-    public function installationName(): string;
+    /** Where a passkey made on this name works; null when the installation answers at that name no longer. */
+    public function addressOf(?string $host): ?string;
+
+    /** @return list<string> the origins a ceremony bound to this name may come from, none for a name that is not one of these */
+    public function originsOf(string $host): array;
 }

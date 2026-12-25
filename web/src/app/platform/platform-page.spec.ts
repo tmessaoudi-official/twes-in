@@ -75,7 +75,6 @@ class StaticLoader implements TranslateLoader {
       import: {
         rejections: {
           company_name_taken: 'Une entreprise porte déjà ce nom ici : choisissez-en un autre.',
-          passkey_only_factor: 'Refusé : un compte n’a qu’une clé d’accès comme second facteur.',
           whole_number_between: 'Attendu : un nombre entier de {{min}} à {{max}}.',
           company_closed_down:
             'Son propriétaire a fermé cette entreprise : lui seul peut la rouvrir, dans les jours prévus.',
@@ -378,7 +377,7 @@ describe('PlatformPage', () => {
   const phonesState: PlatformPhones = { key: 'platform.phones.outside_ranges', value: 'refuse' };
   const phones = signal<PlatformPhones | null>(phonesState);
   const showComing = signal<boolean | null>(false);
-  const passkeys = signal<PlatformPasskeys | null>({ signInAlone: true, onTailnetName: false });
+  const passkeys = signal<PlatformPasskeys | null>({ signInAlone: true });
   const overrides = signal<readonly PlatformOverride[]>([]);
   const busy = signal(false);
   const error = signal<PlatformError | UnknownRefusal | null>(null);
@@ -502,7 +501,7 @@ describe('PlatformPage', () => {
     overrides.set([]);
     phones.set(phonesState);
     showComing.set(false);
-    passkeys.set({ signInAlone: true, onTailnetName: false });
+    passkeys.set({ signInAlone: true });
     error.set(null);
     refused.set({ at: null, refusals: [] });
     accounts.set([account]);
@@ -1242,40 +1241,26 @@ describe('PlatformPage', () => {
     expect(facade.setSwitch).toHaveBeenCalledWith('demo.enabled', false);
   });
 
-  it('shows both passkey switches as the platform holds them and turns one', async () => {
+  it('shows whether a passkey signs in alone as the platform holds it, and turns it', async () => {
     const { fixture, switchOf } = await render();
 
     expect(switchOf('platform-passkey-sign-in').getAttribute('aria-checked')).toBe('true');
-    expect(switchOf('platform-passkeys-on-tailnet').getAttribute('aria-checked')).toBe('false');
 
-    switchOf('platform-passkeys-on-tailnet').click();
+    switchOf('platform-passkey-sign-in').click();
     await fixture.whenStable();
 
-    expect(facade.setSwitch).toHaveBeenCalledWith('identity.passkeys_on_tailnet_name', true);
+    expect(facade.setSwitch).toHaveBeenCalledWith('identity.passkey_sign_in', false);
   });
 
-  it('puts a switch the platform refused back where it was and says why beside it', async () => {
-    facade.setSwitch.mockImplementationOnce(async () => {
-      refused.set({
-        at: 'switch',
-        refusals: [
-          {
-            field: 'identity.passkeys_on_tailnet_name',
-            reason: 'passkey_only_factor',
-            params: { count: 2 },
-          },
-        ],
-      });
-      return false;
-    });
-    const { fixture, query, switchOf } = await render();
+  it('puts a switch the platform refused back where it was', async () => {
+    facade.setSwitch.mockResolvedValueOnce(false);
+    const { fixture, switchOf } = await render();
 
-    switchOf('platform-passkeys-on-tailnet').click();
+    switchOf('platform-passkey-sign-in').click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(switchOf('platform-passkeys-on-tailnet').getAttribute('aria-checked')).toBe('false');
-    expect(query('platform-passkeys-refused')).not.toBeNull();
+    expect(switchOf('platform-passkey-sign-in').getAttribute('aria-checked')).toBe('true');
   });
 
   it('draws no passkeys card where the API declares no such setting', async () => {
@@ -1827,9 +1812,9 @@ describe('PlatformPage', () => {
   it('says a refused reset under the setting it was pressed for, and no toast', async () => {
     overrides.set([
       {
-        key: 'identity.passkeys_on_tailnet_name',
-        labelKey: 'settings.platform.passkeys_on_tailnet_name',
-        value: true,
+        key: 'import.max_rows',
+        labelKey: 'settings.platform.import_max_rows',
+        value: 1200,
       },
     ]);
     facade.resetSetting.mockImplementationOnce(async () => {
@@ -1837,9 +1822,9 @@ describe('PlatformPage', () => {
         at: 'reset',
         refusals: [
           {
-            field: 'identity.passkeys_on_tailnet_name',
-            reason: 'passkey_only_factor',
-            params: { count: 1 },
+            field: 'import.max_rows',
+            reason: 'whole_number_between',
+            params: { min: 1, max: 5000 },
           },
         ],
       });
@@ -1847,15 +1832,15 @@ describe('PlatformPage', () => {
     });
     const { fixture, query } = await render();
 
-    query<HTMLButtonElement>('platform-reset-identity.passkeys_on_tailnet_name')!.click();
+    query<HTMLButtonElement>('platform-reset-import.max_rows')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
-    const line = query('platform-reset-refused-identity.passkeys_on_tailnet_name');
+    const line = query('platform-reset-refused-import.max_rows');
     expect(line?.getAttribute('role')).toBe('alert');
     // The settings' own words for the rule, never the generic « valeur refusée ».
-    expect(line?.textContent).toContain('n’a qu’une clé d’accès');
+    expect(line?.textContent).toContain('un nombre entier de 1 à 5000');
   });
 
   it('takes the status page as an address, saved as the other channels are', async () => {

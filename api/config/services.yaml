@@ -315,8 +315,8 @@ parameters:
     app.installation: '%env(APP_INSTALLATION)%'
     # The issuer an authenticator app shows beside the account.
     app.mfa.issuer: '%app.product_name%'
-    # Passkeys are bound to a relying party: the registrable domain the SPA is served under, and every exact origin
-    # (scheme, host and port) it is served from. Never derived from the request's Host header.
+    # Passkeys are bound to a relying party: the installation's own name, which its subdomains share, and beside it the
+    # host of every other exact origin (scheme, host and port) the SPA is served from. A request only chooses among them.
     app.webauthn.rp_id: '%env(APP_WEBAUTHN_RP_ID)%'
     app.webauthn.origins: '%env(csv:APP_WEBAUTHN_ORIGINS)%'
     # Realtime notifications through Centrifugo (docs/SPEC.md § 7, 2026-09-13). The token key signs the browser's

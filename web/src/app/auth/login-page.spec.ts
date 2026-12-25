@@ -60,6 +60,7 @@ class StaticLoader implements TranslateLoader {
           mfa_not_pending: 'Reconnectez-vous',
           network: 'Serveur injoignable',
           invalid_passkey: 'Clé refusée',
+          passkey_other_address: 'Clés faites pour une autre adresse.',
           passkey_sign_in_off: 'Désactivée ici',
           demo_busy: 'La démo se prépare : réessayez dans un instant.',
           demo_off: 'La démo est fermée.',
@@ -88,7 +89,8 @@ const me: Me = {
     recoveryCodes: 0,
     passkeySignIn: false,
     passkeySignInAllowed: true,
-    passkeysElsewhere: 0,
+    passkeysHere: 0,
+    passkeysGone: 0,
   },
   modules: [],
   plannedModules: [],
@@ -99,6 +101,7 @@ const me: Me = {
   support: { phone: null, whatsapp: null, email: null },
   phonesOutsideRanges: 'refuse',
   stepUpProof: { passkey: false, code: false, password: true },
+  phoneAddress: null,
 };
 
 const OPTIONS = '/api/auth/passkey-sign-in/options';
@@ -107,6 +110,7 @@ describe('LoginPage', () => {
   const passkeyClient = {
     supported: vi.fn(() => true),
     elsewhere: vi.fn((): string | null => null),
+    otherAddresses: vi.fn((): string | null => null),
     get: vi.fn(),
     offersUnderTheField: vi.fn(() => Promise.resolve(false)),
   };
@@ -659,6 +663,24 @@ describe('LoginPage', () => {
     await settle(rendered.fixture);
 
     expect(rendered.query('login-error')?.textContent).toContain('Clé refusée');
+    expect(rendered.query('mfa-form')).not.toBeNull();
+  });
+
+  it('says the account’s passkeys were made for another address, and where they work', async () => {
+    passkeyClient.otherAddresses.mockReturnValue('https://shop-pc.tail1234.ts.net');
+    const rendered = await render();
+    await passThePassword(rendered);
+
+    rendered.query<HTMLButtonElement>('mfa-passkey')?.click();
+    await rendered.fixture.whenStable();
+    rendered.http
+      .expectOne('/api/auth/mfa/passkey-login/options')
+      .flush({ error: 'passkey_other_address' }, { status: 401, statusText: 'Unauthorized' });
+    await settle(rendered.fixture);
+
+    const said = rendered.query('login-error')?.textContent;
+    expect(said).toContain('https://shop-pc.tail1234.ts.net');
+    expect(said, 'said once, with where they work').not.toContain('Clés faites pour');
     expect(rendered.query('mfa-form')).not.toBeNull();
   });
 

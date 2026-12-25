@@ -41,9 +41,10 @@
       "mfa_enrolment_required": "A company you belong to requires two-step verification. Set it up to continue.",
       "mfa_already_enrolled": "Two-step verification is already on for this account.",
       "invalid_passkey": "That passkey could not be verified. Try again, or use another way to sign in.",
+      "passkey_other_address": "Your passkeys were made for another address of this application and do not work here.",
       "mfa_last_factor": "A company you belong to requires two-step verification, so your last way to verify cannot be removed.",
       "mfa_authenticator_required": "Two-step verification is required for your account, so the authenticator app cannot be removed, only replaced.",
-      "mfa_passkeys_elsewhere": "The passkeys that would be left do not work at the current address: remove them first, or add a passkey that works here.",
+      "mfa_passkeys_elsewhere": "The passkeys that would be left no longer work at any address: remove them first, or add a passkey here.",
       "passkey_not_found": "That passkey no longer exists.",
       "totp_not_enrolled": "No authenticator app is set up.",
       "passkey_cancelled": "No passkey was used. Try again, and follow what your device asks.",
@@ -67,7 +68,7 @@
       "recovery_hint": "Lost access to the app? A recovery code works in this field too.",
       "other": "Another way",
       "passkey_detail": "Fingerprint, face or security key",
-      "passkey_elsewhere": "Your passkey works on the computer the application is installed on, at {{address}}. Here, enter your app’s code or a recovery code."
+      "passkey_elsewhere": "Your passkeys work at {{address}}. Here, enter your app’s code or a recovery code."
     },
     "two_factor": {
       "menu": "Two-step verification"
@@ -2797,7 +2798,14 @@
       "disconnect": "Let the phone go",
       "close": "Close",
       "ended": "The phone is no longer connected to this tab",
-      "not_released": "The phone could not be let go: it will stop by itself, as this tab no longer holds it."
+      "not_released": "The phone could not be let go: it will stop by itself, as this tab no longer holds it.",
+      "way": {
+        "label": "How the phone connects",
+        "network": "On this place’s Wi-Fi",
+        "network_hint": "The phone is on the same Wi-Fi as this computer.",
+        "tailnet": "With Tailscale",
+        "tailnet_hint": "The phone is signed in to the company’s Tailscale, wherever it is."
+      }
     },
     "too_short": "A code of {{count}} {count, plural, one {character} other {characters}} was not read as a scan: this browser reads codes of {shortest, plural, one {{{shortest}} character} other {{{shortest}} characters}} or more. Change it in “My account › This device”."
   },
@@ -2836,6 +2844,8 @@
     "password": "Password",
     "passkey": "Passkey",
     "code": "Authenticator app code",
+    "recovery_code": "Recovery code",
+    "recovery_hint": "Your passkey does not work at this address: one of your recovery codes takes its place.",
     "passkey_only": "A second proof is asked, and yours is your passkey: it is enough, with no password.",
     "passkey_unavailable": "Your passkey is asked, and this browser cannot offer one: open this page on the device that holds yours.",
     "confirm": "Confirm",
@@ -2846,6 +2856,7 @@
       "no_passkey": "No passkey could be used.",
       "network": "The server is not answering: try again.",
       "code_refused": "This code is not the right one: type the one your app shows right now.",
+      "recovery_refused": "One of your recovery codes is needed, and each works only once: try another one.",
       "code_owed": "Also type the code from your authenticator app, or a recovery code.",
       "passkey_required": "The password alone is not enough here: confirm with your passkey."
     },
@@ -3086,7 +3097,8 @@
         "phone": "The link of a phone lent as a scanner.",
         "install_later": "That the offer to install the app, on the home page, was put aside on this device.",
         "text_size": "The text size chosen for this device, applied as soon as the page opens.",
-        "scan_min_length": "The shortest code your scanner reads on this device."
+        "scan_min_length": "The shortest code your scanner reads on this device.",
+        "phone_way": "How your phones connect to this computer to scan."
       },
       "third_party": "No third-party script, no audience measurement, no advertising."
     }

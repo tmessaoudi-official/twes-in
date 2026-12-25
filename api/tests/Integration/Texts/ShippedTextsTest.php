@@ -28,7 +28,7 @@ final class ShippedTextsTest extends KernelTestCase
     {
         $texts = self::shipped();
 
-        self::assertStringStartsWith('Votre clé d’accès fonctionne', (string) $texts->original(new TextAddress('fr', 'screen', 'auth.mfa.passkey_elsewhere')));
+        self::assertStringStartsWith('Vos clés d’accès fonctionnent', (string) $texts->original(new TextAddress('fr', 'screen', 'auth.mfa.passkey_elsewhere')));
         self::assertSame('Vérification en deux étapes', $texts->original(new TextAddress('fr', 'screen:two-factor', 'auth.two_factor.title')));
         self::assertNull($texts->original(new TextAddress('fr', 'screen', 'auth.two_factor.title')), 'the part\'s text is not the main file\'s');
         self::assertSame('Facture', $texts->original(new TextAddress('fr', 'pdf', 'invoice.title')));

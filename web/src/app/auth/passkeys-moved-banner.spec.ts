@@ -28,8 +28,8 @@ describe('PasskeysMovedBanner', () => {
   const me = signal<unknown>(null);
   const open = vi.fn(() => Promise.resolve());
 
-  async function shown(passkeysElsewhere: number): Promise<HTMLElement> {
-    me.set({ user: { id: 'u1' }, company: { id: 'c1' }, mfa: { passkeysElsewhere } });
+  async function shown(passkeysGone: number): Promise<HTMLElement> {
+    me.set({ user: { id: 'u1' }, company: { id: 'c1' }, mfa: { passkeysGone } });
     const fixture = TestBed.createComponent(PasskeysMovedBanner);
     await fixture.whenStable();
     fixture.detectChanges();

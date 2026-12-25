@@ -9,8 +9,7 @@
       "retention_extra_years": "Années gardées en plus après fermeture",
       "licensing_grace_days": "Jours de grâce après la fin d’un abonnement",
       "licensing_hold_days": "Jours d’accès pour un paiement à confirmer",
-      "passkey_sign_in": "Connexion par clé d’accès seule",
-      "passkeys_on_tailnet_name": "Clés d’accès liées à l’adresse Tailscale"
+      "passkey_sign_in": "Connexion par clé d’accès seule"
     },
     "intro": "Les valeurs par défaut de l’entreprise. Un client, un produit ou un document peut encore en décider autrement.",
     "no_company": "Choisissez d’abord une entreprise.",
@@ -378,12 +377,12 @@
           "fields": "Un champ par pièce"
         },
         "page-size": {
-          "auto": "Selon la liste",
           "10": "10",
           "25": "25",
           "50": "50",
           "100": "100",
-          "200": "200"
+          "200": "200",
+          "auto": "Selon la liste"
         }
       },
       "delivery_note": {

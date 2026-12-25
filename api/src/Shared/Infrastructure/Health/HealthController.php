@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Health;
 
 use App\Identity\Application\Mfa\Passkey\PasskeyHost;
+use App\Identity\Application\Mfa\Passkey\PasskeyPlace;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Settings\Application\SupportSettings;
@@ -28,8 +29,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * image was built as (scripts/build-version.sh), the kernel's environment and the deployment, which the web's footer
  * shows to everyone (docs/SPEC.md § 7, the build line). The source they name is public under the AGPL already. And the
  * monitor's public status page, which the same footer links to: read only while the database answers, where it is kept.
- * And where passkeys work, the host WebAuthn binds them to and the first address the API allows, which every passkey
- * ceremony's options name already: a page opened at another address, a shop's network one, offers none that cannot work.
+ * And the addresses passkeys work at, each with the host WebAuthn binds them to there, which every passkey ceremony's
+ * options name already: a page opened at none of them, a shop's network one, offers none that cannot work.
  * And what the operator set for the page itself, which every page reads as it starts, signed out too: how many errors one
  * page load reports (app.client_errors.per_page) and how long a write whose answer never came keeps its key
  * (app.submissions.retry_minutes); and the durations a screen states, in seconds, so it never says a fixed hour the
@@ -81,7 +82,7 @@ final readonly class HealthController
                 'build' => $this->build(),
                 'deployment' => $this->releaseOnly() ? null : self::given($this->deployment),
                 'statusUrl' => $reachable ? $this->statusUrl() : null,
-                'passkeys' => ['host' => $this->passkeyHost->current(), 'address' => $this->passkeyHost->address()],
+                'passkeys' => ['places' => array_map(static fn (PasskeyPlace $place): array => ['host' => $place->host, 'address' => $place->address], $this->passkeyHost->places())],
                 'web' => [
                     'errorReportsPerPage' => $this->errorReportsPerPage,
                     'errorReportBytes' => $this->errorReportBytes,

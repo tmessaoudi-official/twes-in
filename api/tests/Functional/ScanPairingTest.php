@@ -71,6 +71,7 @@ final class ScanPairingTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertSame('https://192.0.2.10:8443', $this->json()['address'], 'api/.env.test names it, without its trailing slash');
+        self::assertSame('https://shop-pc.tail1234.ts.net', $this->json()['tailnetAddress'], 'and the Tailscale one beside it');
     }
 
     public function testTheLinkIsSingleUse(): void

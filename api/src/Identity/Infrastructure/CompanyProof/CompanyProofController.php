@@ -11,6 +11,8 @@ namespace App\Identity\Infrastructure\CompanyProof;
 
 use App\Identity\Application\CompanyProof\EntryProofRefused;
 use App\Identity\Application\CompanyProof\ProveCompanyEntry;
+use App\Identity\Application\Mfa\Passkey\PasskeyRefused;
+use App\Identity\Application\Mfa\Passkey\PasskeysOfAnotherAddress;
 use App\Identity\Application\StepUp\StepUpExhausted;
 use App\Identity\Infrastructure\Passkey\PasskeyChallenges;
 use App\Identity\Infrastructure\Security\SecurityUser;
@@ -71,6 +73,11 @@ final readonly class CompanyProofController
             return self::noSuchCompany();
         } catch (EntryProofRefused) {
             return new JsonResponse(['error' => EntryProofRefused::PASSKEY_NOT_TAKEN], Response::HTTP_FORBIDDEN);
+        } catch (PasskeyRefused) {
+            // Asked of an account whose passkeys were all made for a name the installation has left.
+            return new JsonResponse(['error' => EntryProofRefused::PASSKEY], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (PasskeysOfAnotherAddress) {
+            return new JsonResponse(['error' => 'passkey_other_address'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
         $this->challenges->remember(self::PURPOSE, $userId, $options);
 

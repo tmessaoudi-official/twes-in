@@ -23,7 +23,8 @@ use App\Tenancy\Domain\Repository\MembershipRepository;
 /**
  * What a prompt asking who is at the screen asks, one answer for the step-up and a company's entry: only the proofs the
  * account holds. The password always, but where the account's only second factor is a passkey and one is required, as
- * a password alone would be the weaker proof. The authenticator code beside the password where a second factor is
+ * a password alone would be the weaker proof; at an address where none of its passkeys answers, a recovery code beside the
+ * password instead, or the passkey this address needs could never be added. The authenticator code beside the password where a second factor is
  * required and the account has an authenticator, never in its place. A passkey wherever the account holds one that
  * works on the name in force, whatever the installation's passkey sign-in; a company's or role's own switch still decides whether one ENTERS that company.
  *
@@ -72,11 +73,12 @@ final readonly class ScreenProofs
     {
         // Counted whatever name it was made on: a password must not become enough because the installation moved.
         $passkeyIsTheFactor = $required && !$user->hasTotp() && $this->passkeys->countFor($user) > 0;
+        $answersHere = [] !== $this->working->here($user);
 
         return new EntryProof(
-            $passkeyIsTheFactor || ($passkeyTaken && [] !== $this->working->of($user)),
-            $required && $user->hasTotp(),
-            !$passkeyIsTheFactor,
+            $answersHere && ($passkeyIsTheFactor || $passkeyTaken),
+            $required && ($user->hasTotp() || ($passkeyIsTheFactor && !$answersHere)),
+            !($passkeyIsTheFactor && $answersHere),
         );
     }
 }

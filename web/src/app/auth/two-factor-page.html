@@ -290,6 +290,11 @@
           {{ 'auth.two_factor.passkeys_title' | translate }}
         </h2>
         <p>{{ 'auth.two_factor.passkeys_intro' | translate }}</p>
+        @if (passkeysSupported() && passkeyAddresses(); as address) {
+          <p class="text-sm" data-testid="two-factor-passkeys-each-address">
+            {{ 'auth.two_factor.passkeys_each_address' | translate: { address } }}
+          </p>
+        }
         @if (passkeysUnread()) {
           <app-read-failed
             testId="two-factor-passkeys-unread"
@@ -310,7 +315,11 @@
                   >
                   @if (passkey.elsewhere) {
                     <span class="text-sm opacity-80" data-testid="two-factor-passkey-elsewhere">
-                      {{ 'auth.two_factor.passkey_elsewhere' | translate }}
+                      @if (passkey.address; as address) {
+                        {{ 'auth.two_factor.passkey_elsewhere' | translate: { address } }}
+                      } @else {
+                        {{ 'auth.two_factor.passkey_gone' | translate }}
+                      }
                     </span>
                   }
                   <!-- Only where a passkey alone may sign in here: elsewhere what it cannot do changes nothing. -->
@@ -360,7 +369,8 @@
         @if (passkeysSupported()) {
           <form
             [formGroup]="passkeyForm"
-            (ngSubmit)="addPasskey()"
+            #passkeyEntry="ngForm"
+            (ngSubmit)="addPasskey(passkeyEntry)"
             class="flex flex-col gap-2"
             novalidate
             data-testid="two-factor-passkey-form"

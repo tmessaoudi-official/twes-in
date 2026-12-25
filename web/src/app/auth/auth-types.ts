@@ -30,13 +30,15 @@ export const LOGIN_ERRORS = [
   'mfa_already_enrolled',
   // Passkeys: one that does not verify, the last factor a company requires, and one already gone.
   'invalid_passkey',
+  // The account's passkeys work at another address of the installation, not at this one.
+  'passkey_other_address',
   'mfa_last_factor',
   'passkey_not_found',
   // An authenticator removal with none in force, from another tab that removed it first.
   'totp_not_enrolled',
   // An authenticator removal refused: the account must carry a second factor, so it is replaced, never removed.
   'mfa_authenticator_required',
-  // A removal refused: the passkeys left were made on another name, and the next sign-in would ask one that cannot answer.
+  // A removal refused: the passkeys left were made for an address left since, and the next sign-in would ask one that cannot answer.
   'mfa_passkeys_elsewhere',
   // A password change that did not go through (the API's own reasons).
   'current_password',
@@ -172,8 +174,10 @@ export interface MfaStatus {
   passkeySignIn: boolean;
   /** the installation lets an account switch that on */
   passkeySignInAllowed: boolean;
-  /** the passkeys made for another address than passkeys are bound to now, which no longer work */
-  passkeysElsewhere: number;
+  /** those of them that work at this page's address: each address of the installation has its own */
+  passkeysHere: number;
+  /** those made for an address the installation has left, which work nowhere any more */
+  passkeysGone: number;
 }
 
 export interface SignedInState {
@@ -198,6 +202,8 @@ export interface SignedInState {
   companyProof?: CompanyProofAsked | null;
   /** what proving this sign-in again asks of it, before an export or a change a stranger at the screen must not make */
   stepUpProof?: CompanyProofAsked;
+  /** where a phone opens the installation, for a code printed from a computer no phone reaches by its own address */
+  phoneAddress?: string | null;
   /** what becomes of a phone outside the ranges its country hands out, which every phone field reads as the API applies it */
   phonesOutsideRanges?: PhonesOutsideRanges;
 }
@@ -277,8 +283,10 @@ export interface PasskeySummary {
   lastUsedAt: string | null;
   /** whether it lives on the device and can sign in alone, as the browser said when it made it; null when it said nothing */
   discoverable: boolean | null;
-  /** made for another address than passkeys are bound to now: it no longer works */
+  /** made for another address than this page's, where it does not work */
   elsewhere: boolean;
+  /** the address it works at; null once the installation answers there no longer */
+  address: string | null;
 }
 
 export type PasskeysOutcome =

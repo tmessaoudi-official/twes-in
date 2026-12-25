@@ -26,6 +26,7 @@ use App\Settings\Application\SettingCatalog;
 use App\Tenancy\Application\Mfa\MfaRequirement;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /** The step-up's real collaborators over the doubles a unit test gives them: what it asks, and the second factor's check. */
 final class StepUpDoubles
@@ -37,7 +38,7 @@ final class StepUpDoubles
         return new ScreenProofs(
             new MfaRequirement($memberships, '', ''),
             $passkeys,
-            new WorkingPasskeys($passkeys, new ConfiguredPasskeyHost($settings, 'localhost', [], '')),
+            new WorkingPasskeys($passkeys, new ConfiguredPasskeyHost(new RequestStack(), 'localhost', ['http://localhost:8090'])),
             $settings,
             $memberships,
         );

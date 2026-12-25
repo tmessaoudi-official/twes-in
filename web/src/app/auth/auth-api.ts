@@ -414,6 +414,7 @@ function toState(me: Me): SignedInState {
       code: me.stepUpProof.code,
       password: me.stepUpProof.password,
     },
+    phoneAddress: me.phoneAddress,
     support: {
       phone: me.support.phone,
       whatsapp: me.support.whatsapp,
@@ -427,7 +428,8 @@ function toState(me: Me): SignedInState {
       recoveryCodes: me.mfa.recoveryCodes,
       passkeySignIn: me.mfa.passkeySignIn,
       passkeySignInAllowed: me.mfa.passkeySignInAllowed,
-      passkeysElsewhere: me.mfa.passkeysElsewhere,
+      passkeysHere: me.mfa.passkeysHere,
+      passkeysGone: me.mfa.passkeysGone,
     },
   };
 }
@@ -440,6 +442,7 @@ function toPasskey(passkey: Passkey): PasskeySummary {
     lastUsedAt: passkey.lastUsedAt,
     discoverable: passkey.discoverable,
     elsewhere: passkey.elsewhere,
+    address: passkey.address,
   };
 }
 

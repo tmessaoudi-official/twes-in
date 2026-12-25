@@ -43,7 +43,8 @@ describe('CompanyClosing', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     },
   });
 

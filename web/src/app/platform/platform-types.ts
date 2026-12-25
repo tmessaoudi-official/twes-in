@@ -84,16 +84,11 @@ export type PlatformSwitch =
   | 'account.deletion_withdrawn_when_sole_owner'
   | 'demo.enabled'
   | 'presentation.show-coming'
-  | 'identity.passkey_sign_in'
-  | 'identity.passkeys_on_tailnet_name';
+  | 'identity.passkey_sign_in';
 
-/**
- * The installation's passkeys as the operators set them: whether one may sign in alone, and whether they are bound to the
- * shop's Tailscale name rather than the installation's own, which every passkey made before a move stops working with.
- */
+/** The installation's passkeys as the operators set them: whether one may sign in alone. */
 export interface PlatformPasskeys {
   readonly signInAlone: boolean;
-  readonly onTailnetName: boolean;
 }
 
 /**

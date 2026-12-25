@@ -45,8 +45,10 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "passkeys bound to the network addre
 # The Tailscale and public names, once given, reach every value naming where the app is answered.
 d=$(project); edit "$d/compose.onprem.yaml" 's|DEFAULT_URI: "https://\${TAILNET_HOST:-\(\${LAN_HOST[^}]*}\)}"|DEFAULT_URI: "https://\1"|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "links left on the network address once the Tailscale name is given are named" $? 1 "$out" "DEFAULT_URI is https://192.0.2.10 with the Tailscale"
-d=$(project); edit "$d/compose.onprem.yaml" 's|PAIRING_ORIGIN: "https://\${TAILNET_HOST:-\(\${LAN_HOST[^}]*}\)}"|PAIRING_ORIGIN: "https://\1"|'
-out=$(bash "$GATE" --root "$d" 2>&1); check "a pairing left on the network address is named" $? 1 "$out" "PAIRING_ORIGIN is https://192.0.2.10 with the Tailscale"
+d=$(project); edit "$d/compose.onprem.yaml" '/^  PAIRING_TAILNET_ORIGIN: /d'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a pairing never offered over Tailscale is named" $? 1 "$out" "PAIRING_TAILNET_ORIGIN is"
+d=$(project); edit "$d/compose.onprem.yaml" 's|PAIRING_ORIGIN: "https://\(\${LAN_HOST[^}]*}\)"|PAIRING_ORIGIN: "https://${TAILNET_HOST:-\1}"|'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a pairing that leaves the shop's own network for Tailscale is named" $? 1 "$out" "PAIRING_ORIGIN is https://shop-pc.tail0000.ts.net with the Tailscale"
 d=$(project); edit "$d/compose.onprem.yaml" 's|^\(  APP_WEBAUTHN_ORIGINS: "https://localhost\)\${TAILNET_HOST:+,https://\${TAILNET_HOST}}|\1|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "passkey origins without the Tailscale name are named" $? 1 "$out" "APP_WEBAUTHN_ORIGINS is https://localhost,https://shop.example.org"
 d=$(project); edit "$d/compose.onprem.yaml" '/CENTRIFUGO_CLIENT_ALLOWED_ORIGINS/s|\${PUBLIC_HOST:+[^"]*}"|"|'

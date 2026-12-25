@@ -32,6 +32,7 @@ import type {
   PasskeyRemoved,
   PasskeySignInSwitched,
   PasskeysOutcome,
+  PasskeySummary,
   PasswordChangeOutcome,
   SignedInState,
 } from './auth-types';
@@ -281,6 +282,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
       passkey: proof.passkey,
       code: proof.code,
       password: proof.password,
+      recoveryOnly: !state.mfa.totp,
     };
   });
 
@@ -341,10 +343,16 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
 
   /** What a step-up asks of this sign-in; the password alone until the session is read. */
   readonly proofAsked = computed<ProofAsked>(() => {
-    const proof = this.stateSignal()?.stepUpProof;
-    return proof === undefined
+    const state = this.stateSignal();
+    const proof = state?.stepUpProof;
+    return state === null || proof === undefined
       ? { passkey: false, code: false, password: true }
-      : { passkey: proof.passkey, code: proof.code, password: proof.password };
+      : {
+          passkey: proof.passkey,
+          code: proof.code,
+          password: proof.password,
+          recoveryOnly: !state.mfa.totp,
+        };
   });
 
   async withPassword(password: string, code: string | null): Promise<StepUpOutcome> {
@@ -433,6 +441,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
               ...state.mfa,
               enrolled: true,
               passkeys: state.mfa.passkeys + 1,
+              passkeysHere: state.mfa.passkeysHere + 1,
               // The account's first factor issues its codes; a later passkey leaves them as they were.
               recoveryCodes:
                 added.recoveryCodes.length > 0
@@ -448,9 +457,9 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     }
   }
 
-  async removePasskey(id: string): Promise<PasskeyRemoved> {
+  async removePasskey(passkey: PasskeySummary): Promise<PasskeyRemoved> {
     try {
-      await this.api.removePasskey(id);
+      await this.api.removePasskey(passkey.id);
       // answer-order: the factor's own part merged into the one session held, whose account no answer changes.
       this.stateSignal.update((state) => {
         if (state === null) {
@@ -462,6 +471,8 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
           mfa: {
             ...state.mfa,
             passkeys,
+            passkeysHere: Math.max(0, state.mfa.passkeysHere - (passkey.elsewhere ? 0 : 1)),
+            passkeysGone: Math.max(0, state.mfa.passkeysGone - (passkey.address === null ? 1 : 0)),
             enrolled: state.mfa.totp || passkeys > 0,
             // It goes off with the last passkey, as the API does it; one left that cannot sign in alone, the session read again says.
             passkeySignIn: state.mfa.passkeySignIn && passkeys > 0,
@@ -675,6 +686,7 @@ function stepUpOutcome(error: unknown): StepUpOutcome {
     case 'network':
       return 'network';
     case 'invalid_passkey':
+    case 'passkey_other_address':
     case 'passkey_sign_in_off':
     case 'passkey_cancelled':
     case 'passkey_not_here':

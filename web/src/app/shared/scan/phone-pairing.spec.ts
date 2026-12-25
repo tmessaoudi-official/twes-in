@@ -9,6 +9,7 @@ import { Feedback } from '../feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import { tabId } from '../realtime/tab-interceptor';
 import { PairingApi, PairingRefused } from './pairing-api';
+import { PHONE_WAY_KEY } from './phone-way';
 import { HEARTBEAT_MS, PhonePairing } from './phone-pairing';
 import { type ScanOutcome, ScanBus } from './scan-bus';
 import { SCAN_DETAILS } from './scan-details';
@@ -53,6 +54,7 @@ describe('PhonePairing', () => {
         id: 'p-1',
         link: 'a'.repeat(64),
         address: null as string | null,
+        tailnetAddress: null as string | null,
       })),
       renew: vi.fn(async () => undefined),
       end: vi.fn(async () => undefined),
@@ -90,7 +92,8 @@ describe('PhonePairing', () => {
     expect(api.open).toHaveBeenCalledWith('c-1');
     expect(pairing.state()).toEqual({
       id: 'p-1',
-      url: `${location.origin}/pair#${'a'.repeat(64)}`,
+      links: [{ way: 'network', url: `${location.origin}/pair#${'a'.repeat(64)}` }],
+      way: 'network',
       phone: 'waiting',
     });
 
@@ -106,11 +109,62 @@ describe('PhonePairing', () => {
       id: 'p-2',
       link: 'b'.repeat(64),
       address: 'https://192.168.1.20:8443',
+      tailnetAddress: null,
     });
 
     await pairing.open();
 
-    expect(pairing.state()?.url).toBe(`https://192.168.1.20:8443/pair#${'b'.repeat(64)}`);
+    expect(pairing.state()?.links).toEqual([
+      { way: 'network', url: `https://192.168.1.20:8443/pair#${'b'.repeat(64)}` },
+    ]);
+  });
+
+  describe('over Tailscale too', () => {
+    const TAILNET = 'https://shop-pc.tail1234.ts.net';
+    const opened = (address: string | null) => ({
+      id: 'p-2',
+      link: 'b'.repeat(64),
+      address,
+      tailnetAddress: TAILNET,
+    });
+
+    afterEach(() => localStorage.removeItem(PHONE_WAY_KEY));
+
+    it('offers the same link both ways, the network first, and proposes the way chosen from then on', async () => {
+      api.open.mockResolvedValue(opened('https://192.168.1.20'));
+      await pairing.open();
+      expect(pairing.state()?.links).toEqual([
+        { way: 'network', url: `https://192.168.1.20/pair#${'b'.repeat(64)}` },
+        { way: 'tailnet', url: `${TAILNET}/pair#${'b'.repeat(64)}` },
+      ]);
+      expect(pairing.state()?.way).toBe('network');
+
+      pairing.comeBy('tailnet');
+      expect(pairing.state()?.way).toBe('tailnet');
+      expect(api.open).toHaveBeenCalledTimes(2);
+
+      await pairing.open();
+      expect(pairing.state()?.way).toBe('tailnet');
+    });
+
+    it('offers Tailscale alone where this tab is on localhost and no network address is named', async () => {
+      localStorage.setItem(PHONE_WAY_KEY, 'network');
+      api.open.mockResolvedValueOnce(opened(null));
+      await pairing.open();
+
+      expect(pairing.state()?.links.map((link) => link.way)).toEqual(['tailnet']);
+      expect(pairing.state()?.way).toBe('tailnet');
+    });
+
+    it('starts on Tailscale on a page opened over it', async () => {
+      api.open.mockResolvedValueOnce({
+        ...opened('https://192.168.1.20'),
+        tailnetAddress: location.origin,
+      });
+      await pairing.open();
+
+      expect(pairing.state()?.way).toBe('tailnet');
+    });
   });
 
   it('hears the phone arrive, and only for its own tab and pairing', () => {
@@ -374,7 +428,12 @@ describe('PhonePairing', () => {
       () => new Promise((_, reject) => (refuse = () => reject(new PairingRefused('ended')))),
     );
     await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
-    api.open.mockResolvedValueOnce({ id: 'p-2', link: 'b'.repeat(64), address: null });
+    api.open.mockResolvedValueOnce({
+      id: 'p-2',
+      link: 'b'.repeat(64),
+      address: null,
+      tailnetAddress: null,
+    });
     await pairing.open();
 
     refuse();
@@ -412,7 +471,8 @@ describe('PhonePairing', () => {
     api.open.mockImplementation(
       () =>
         new Promise((resolve) => {
-          answer = () => resolve({ id: 'p-3', link: 'c'.repeat(64), address: null });
+          answer = () =>
+            resolve({ id: 'p-3', link: 'c'.repeat(64), address: null, tailnetAddress: null });
         }),
     );
 
@@ -434,7 +494,8 @@ describe('PhonePairing', () => {
     api.open.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          answer = () => resolve({ id: 'p-4', link: 'd'.repeat(64), address: null });
+          answer = () =>
+            resolve({ id: 'p-4', link: 'd'.repeat(64), address: null, tailnetAddress: null });
         }),
     );
     const opened = pairing.open();
@@ -455,7 +516,8 @@ describe('PhonePairing', () => {
 
     expect(pairing.state()).toEqual({
       id: 'p-1',
-      url: `${location.origin}/pair#${'a'.repeat(64)}`,
+      links: [{ way: 'network', url: `${location.origin}/pair#${'a'.repeat(64)}` }],
+      way: 'network',
       phone: 'expired',
     });
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
@@ -481,12 +543,18 @@ describe('PhonePairing', () => {
     expect(pairing.state()?.phone).toBe('waiting');
 
     api.renew.mockRejectedValueOnce(new PairingRefused('expired'));
-    api.open.mockResolvedValueOnce({ id: 'p-2', link: 'b'.repeat(64), address: null });
+    api.open.mockResolvedValueOnce({
+      id: 'p-2',
+      link: 'b'.repeat(64),
+      address: null,
+      tailnetAddress: null,
+    });
     await pairing.ensure();
     expect(api.end).toHaveBeenCalledWith('c-1', 'p-1');
     expect(pairing.state()).toEqual({
       id: 'p-2',
-      url: `${location.origin}/pair#${'b'.repeat(64)}`,
+      links: [{ way: 'network', url: `${location.origin}/pair#${'b'.repeat(64)}` }],
+      way: 'network',
       phone: 'waiting',
     });
 

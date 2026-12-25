@@ -13,6 +13,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PhonePairingDialog } from './phone-pairing-dialog';
 import { type PairingState, PhonePairing } from './phone-pairing';
+import type { PhoneWay } from './phone-way';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -22,10 +23,15 @@ class StaticLoader implements TranslateLoader {
 
 describe('PhonePairingDialog', () => {
   const state = signal<PairingState | null>(null);
+  const oneWay = {
+    links: [{ way: 'network', url: 'https://twes.example/pair#abc' }],
+    way: 'network',
+  } as const;
   const pairing = {
     state,
+    comeBy: vi.fn((way: PhoneWay) => state.update((held) => held && { ...held, way })),
     open: vi.fn(async () => {
-      state.set({ id: 'p-1', url: 'https://twes.example/pair#abc', phone: 'waiting' });
+      state.set({ id: 'p-1', ...oneWay, phone: 'waiting' });
     }),
     end: vi.fn(() => state.set(null)),
     ensure: vi.fn(async () => {
@@ -73,7 +79,7 @@ describe('PhonePairingDialog', () => {
   });
 
   it('keeps the link already open, and says when the phone is there', async () => {
-    state.set({ id: 'p-1', url: 'https://twes.example/pair#abc', phone: 'connected' });
+    state.set({ id: 'p-1', ...oneWay, phone: 'connected' });
     await open();
 
     expect(pairing.open).not.toHaveBeenCalled();
@@ -82,7 +88,7 @@ describe('PhonePairingDialog', () => {
 
   it('says the code lapsed in place of the code, and makes a new one on request', async () => {
     await open();
-    state.set({ id: 'p-1', url: 'https://twes.example/pair#abc', phone: 'expired' });
+    state.set({ id: 'p-1', ...oneWay, phone: 'expired' });
     fixture.detectChanges();
 
     expect(q('phone-pair-qr')).toBeNull();
@@ -117,7 +123,7 @@ describe('PhonePairingDialog', () => {
 
   it('says so too when a new code could not be made in place of the lapsed one', async () => {
     await open();
-    state.set({ id: 'p-1', url: 'https://twes.example/pair#abc', phone: 'expired' });
+    state.set({ id: 'p-1', ...oneWay, phone: 'expired' });
     fixture.detectChanges();
     pairing.open.mockImplementationOnce(async () => {
       state.set(null);
@@ -142,6 +148,28 @@ describe('PhonePairingDialog', () => {
     q('phone-pair-retry')!.click();
     await fixture.whenStable();
     expect(pairing.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing of the way where there is one, and with two shows the link of the one chosen', async () => {
+    await open();
+    expect(q('phone-pair-ways')).toBeNull();
+
+    state.set({
+      id: 'p-1',
+      links: [...oneWay.links, { way: 'tailnet', url: 'https://shop-pc.tail1234.ts.net/pair#abc' }],
+      way: 'network',
+      phone: 'waiting',
+    });
+    fixture.detectChanges();
+    expect(q('phone-pair-url')?.textContent).toContain('https://twes.example/pair#abc');
+    expect(q('phone-pair-way-hint')?.textContent).toContain('scan.phone.way.network_hint');
+
+    q('phone-pair-tailnet')!.querySelector('button')!.click();
+    fixture.detectChanges();
+
+    expect(pairing.comeBy).toHaveBeenCalledExactlyOnceWith('tailnet');
+    expect(q('phone-pair-url')?.textContent).toContain('https://shop-pc.tail1234.ts.net/pair#abc');
+    expect(q('phone-pair-way-hint')?.textContent).toContain('scan.phone.way.tailnet_hint');
   });
 
   it('lets the phone go', async () => {

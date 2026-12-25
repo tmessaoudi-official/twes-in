@@ -37,33 +37,41 @@ under a plain `docker compose up`, `lan` stays off and the QR code names the com
 **The whole application from a phone.** The same door serves everything, not only the scanner: open the address
 `make up` prints at the end (`From a phone on this network: https://<address>:8443`) and sign in as on the computer,
 with the authenticator code. While `lan` is on, that address is also the application's own (`DEFAULT_URI`), so a
-mailed invitation or signup link opens on the phone as on the computer. Passkeys work on the computer only: a passkey
-belongs to a host name, and the phone reaches this machine by its address.
+mailed invitation or signup link opens on the phone as on the computer. No passkey works there: a passkey belongs to a
+host name, and the phone reaches this machine by its address (over Tailscale, below, it has a name).
 
 **From your own devices, anywhere: Tailscale.** Your Tailscale network can reach the stack at this machine's name, over
 HTTPS with a real certificate. It is one setting, empty by default, and then everything is as above:
 
 1. Write this machine's name (`tailscale status --json | jq -r .Self.DNSName`, without its last dot) and a port no other
    application of this machine uses there (`tailscale serve status` lists them) in `.env.local`:
-   `DEV_TAILNET_HOST=my-pc.tail1234.ts.net:8444`.
+   `DEV_TAILNET_HOST=my-pc.tail1234.ts.net:8444`. The next port, 8445 here, opens the mail inbox (Mailpit), so a mailed
+   link is read and followed from the same device; `DEV_TAILNET_MAIL_PORT` names another.
 2. `make tailnet`, once: Tailscale keeps it after a restart. It needs MagicDNS and HTTPS Certificates turned on in
    Tailscale's admin console (DNS), and says so when they are not.
-3. `make up`, which prints `From your Tailscale devices: https://…`.
+3. `make up`, which prints `From your Tailscale devices: https://…` for the application and for the inbox.
 
-One machine has one name, whatever runs on it, so each application takes a port of its own there and none takes the name
-without a port. `make tailnet-off` closes this port alone; empty the setting and run `make up` for the links to leave it.
-While the name is set, mailed links and the QR code carry it, so only a device signed in to that Tailscale network opens
-them; `http://localhost:8090` and the network's address keep working beside it. Passkeys still work on `localhost`
-only: sign in there with the password and the authenticator code. Nobody is held to a second factor for it, unlike a shop's
-`TAILNET_HOST` (§ 16), which is another setting. Never open it with `tailscale funnel`: the whole internet would reach a
-stack whose passwords are in this repository, and `make tailnet` refuses a port opened so (`scripts/dev/tailnet.sh`).
+One machine has one name, whatever runs on it, so each application takes ports of its own there and none takes the name
+without a port. `make tailnet-off` closes these two ports alone; empty the setting and run `make up` for the links to
+leave them. While the name is set, mailed links carry it, so only a device signed in to that Tailscale network opens them;
+`http://localhost:8090` and the network's address keep working beside it. The pairing window for a phone then offers both
+ways, this network and Tailscale, and proposes the one last used on that computer.
+
+A passkey belongs to the name it was made on, so each address has its own: make one on `http://localhost:8090` and another
+at the Tailscale address, both in « Mon compte ». The first time at the Tailscale address, sign in with the authenticator
+code or a recovery code. A shelf label printed on `localhost` carries the network's address, or the Tailscale one with no
+network, since a phone would look for `localhost` on itself.
+
+Nobody is held to a second factor for it, unlike a shop's `TAILNET_HOST` (§ 16), which is another setting. Never open
+either port with `tailscale funnel`: the whole internet would reach a stack whose passwords are in this repository, and an
+inbox with no password at all; `make tailnet` refuses a port opened so (`scripts/dev/tailnet.sh`).
 
 **The API documentation is at <http://localhost:8090/api/docs>** (or `:8091/api/docs` on the API directly). `/api`
 on its own is the entrypoint, not the documentation, and answers 401 without a session. Development only: production
 sets `enable_docs: false`, and the contract ships inside the generated TypeScript client instead.
 
-**Browse `http://localhost:8090`, not `127.0.0.1`**: passkeys are bound to `localhost` (`APP_WEBAUTHN_RP_ID`), and
-the links in the mails point to `localhost`.
+**Browse `http://localhost:8090`, not `127.0.0.1`**: on this computer passkeys are bound to `localhost`
+(`APP_WEBAUTHN_RP_ID`, the first of `APP_WEBAUTHN_ORIGINS`), which no address in figures can be.
 
 ## 1. What to install
 
@@ -1054,8 +1062,8 @@ backups in a folder of its own (`compose.backup-local.yaml`, copied off site whe
 built there: the images are pulled by the digests a release tag names (§ 14), and `scripts/onprem/twes` runs everything.
 
 **Two addresses, no name to buy.** The computer itself opens `https://localhost`, where passkeys work (a browser binds a
-passkey to a name, never to an address). At the network address the screens offer no passkey and say they work on
-this computer, at `https://localhost`, from where `/api/health` says they work (`passkeys`); there a code signs in. A phone or another computer on the shop's network opens
+passkey to a name, never to an address). At the network address the screens offer no passkey and say where they work,
+which `/api/health` lists (`passkeys.places`); there a code signs in. A phone or another computer on the shop's network opens
 `https://<this computer's address>`, which `twes` reads at each start, since a router may hand out another; a fixed one
 goes in the values as `LAN_HOST`. With no network at all, the computer alone opens `https://localhost`. The edge's
 certificates come from its own authority: a phone trusts it once, from `http://<address>/root.crt`, then opens the
@@ -1068,18 +1076,17 @@ empty for now: the application takes them everywhere it names itself, but the sh
 has no site for either yet, so a link that carried one would lead nowhere; `twes status` and each start say so of a name
 given. What they do once the edge answers them: four values, each empty while off, which `twes status` reports
 (`tailnet:`, `public:`) and `deploy.sh` refuses unless each is a bare name in lower case or a port: `TAILNET_HOST`, this
-machine's Tailscale name (`shop-pc.tail1234.ts.net`), and once given, mailed links and the phone's pairing carry it rather
-than the network address (Q6); `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
+machine's Tailscale name (`shop-pc.tail1234.ts.net`), and once given, mailed links carry it rather than the network
+address (Q6) and the window lending a phone as a scanner offers both ways, the shop's Wi-Fi and Tailscale; `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
 when empty) and `PUBLIC_HTTP_PORT` (off when empty), the ports the router forwards. Both names join the passkey and
 realtime origins and the Host the API answers (`SYMFONY_TRUSTED_HOSTS`: localhost, any IPv4 address, since the network
-address may change while a container still runs on the one before, and those names); passkeys stay on `localhost` until
-the platform's switch moves them
-(« Clés d'accès » on `/platform`, `identity.passkeys_on_tailnet_name`, off as shipped), after which they are made and
-checked on `TAILNET_HOST` and work on a phone outside the shop. Every passkey made before a move stops working, either
-way, so the switch is refused while an account's only second factor is a passkey (it names how many) and refused on
-with no `TAILNET_HOST`; once it moves, each holder of a key made on the other name is mailed (`passkeys_moved`), their
-key is marked in « Vérification en deux étapes » and a line on every page asks them to add one. `/api/health` says where
-passkeys work now. A shop
+address may change while a container still runs on the one before, and those names).
+
+Passkeys work on every one of those names, each name with its own: a person adds one at `https://localhost` and one at the
+Tailscale address, and « Vérification en deux étapes » says beside each where it works. So the first sign-in at a new
+address takes an authenticator code or a recovery code: before turning Tailscale on, whoever has passkeys alone keeps a
+recovery code at hand. A key made for a name the installation has since left (renamed in Tailscale, or turned off) works
+nowhere: it is marked so, a line on every page asks its holder to add one, and it works again if the name comes back. A shop
 installed before them gives none: off. `scripts/gates/onprem-overlay.sh` holds every value they reach. They also say
 who must carry a second factor (Q5, `MfaRequirement`): with neither, it is offered to everyone; with `TAILNET_HOST`,
 owners and admins are held at sign-in until they enrol one; with `PUBLIC_HOST`, everyone is. Wrong passwords or codes

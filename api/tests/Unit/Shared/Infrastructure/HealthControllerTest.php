@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Infrastructure;
 
 use App\Identity\Application\Mfa\Passkey\PasskeyHost;
+use App\Identity\Infrastructure\Passkey\ConfiguredPasskeyHost;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
@@ -18,6 +19,7 @@ use App\Shared\Infrastructure\Health\DatabaseProbe;
 use App\Shared\Infrastructure\Health\HealthController;
 use App\Tests\Support\InMemorySettings;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 final class HealthControllerTest extends TestCase
 {
@@ -36,7 +38,7 @@ final class HealthControllerTest extends TestCase
         self::assertSame(503, $response->getStatusCode());
         // Still says which build answers, where passkeys work and what the operator set for the page: the footer, the
         // sign-in page and every page's error reports and write keys read a degraded API too.
-        self::assertSame(['status' => 'degraded', 'database' => 'unreachable', 'build' => ['version' => '2026.10.07.5', 'commit' => 'a7adf55f', 'mode' => 'prod'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['host' => 'twes.example.com', 'address' => 'https://twes.example.com'], 'web' => ['errorReportsPerPage' => 0, 'errorReportBytes' => 8192, 'errorMessageLength' => 200, 'errorStackLength' => 1000, 'submissionRetryMinutes' => 30, 'passwordResetSeconds' => 900, 'signupSeconds' => 86400, 'stepUpSeconds' => 90, 'recordsUndoableSeconds' => 172800, 'erasureUndoableSeconds' => 7200, 'attachmentMaxBytes' => 5242880, 'attachmentTypes' => ['application/pdf'], 'attachmentsPerSubject' => 3]], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
+        self::assertSame(['status' => 'degraded', 'database' => 'unreachable', 'build' => ['version' => '2026.10.07.5', 'commit' => 'a7adf55f', 'mode' => 'prod'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['places' => [['host' => 'twes.example.com', 'address' => 'https://twes.example.com']]], 'web' => ['errorReportsPerPage' => 0, 'errorReportBytes' => 8192, 'errorMessageLength' => 200, 'errorStackLength' => 1000, 'submissionRetryMinutes' => 30, 'passwordResetSeconds' => 900, 'signupSeconds' => 86400, 'stepUpSeconds' => 90, 'recordsUndoableSeconds' => 172800, 'erasureUndoableSeconds' => 7200, 'attachmentMaxBytes' => 5242880, 'attachmentTypes' => ['application/pdf'], 'attachmentsPerSubject' => 3]], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
     }
 
     public function testAReachableDatabaseYieldsOk(): void
@@ -48,10 +50,10 @@ final class HealthControllerTest extends TestCase
             }
         };
 
-        $response = (new HealthController($probe, self::settings(new SupportSettings()), '2026.10.07.5', 'a7adf55f', 'prod', '', self::passkeysOn('localhost', null), 5, 15, 'PT1H', 'PT24H', 'PT5M', 'PT24H', 'PT24H', 16384, 500, 4000, 10485760, ['application/pdf', 'image/png'], 10))();
+        $response = (new HealthController($probe, self::settings(new SupportSettings()), '2026.10.07.5', 'a7adf55f', 'prod', '', self::passkeysOn('localhost', 'http://localhost:8090'), 5, 15, 'PT1H', 'PT24H', 'PT5M', 'PT24H', 'PT24H', 16384, 500, 4000, 10485760, ['application/pdf', 'image/png'], 10))();
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => '2026.10.07.5', 'commit' => 'a7adf55f', 'mode' => 'prod'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['host' => 'localhost', 'address' => null], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400, 'attachmentMaxBytes' => 10485760, 'attachmentTypes' => ['application/pdf', 'image/png'], 'attachmentsPerSubject' => 10]], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
+        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => '2026.10.07.5', 'commit' => 'a7adf55f', 'mode' => 'prod'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['places' => [['host' => 'localhost', 'address' => 'http://localhost:8090']]], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400, 'attachmentMaxBytes' => 10485760, 'attachmentTypes' => ['application/pdf', 'image/png'], 'attachmentsPerSubject' => 10]], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -67,7 +69,7 @@ final class HealthControllerTest extends TestCase
             }
         };
 
-        $response = (new HealthController($probe, self::settings(new SupportSettings()), '2026.10.07.5-dirty', 'a7adf55f', 'dev', 'staging', self::passkeysOn('localhost', null), 5, 15, 'PT1H', 'PT24H', 'PT5M', 'PT24H', 'PT24H', 16384, 500, 4000, 10485760, ['application/pdf', 'image/png'], 10, 'version'))();
+        $response = (new HealthController($probe, self::settings(new SupportSettings()), '2026.10.07.5-dirty', 'a7adf55f', 'dev', 'staging', self::passkeysOn('localhost', 'http://localhost:8090'), 5, 15, 'PT1H', 'PT24H', 'PT5M', 'PT24H', 'PT24H', 16384, 500, 4000, 10485760, ['application/pdf', 'image/png'], 10, 'version'))();
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
@@ -76,34 +78,10 @@ final class HealthControllerTest extends TestCase
         self::assertSame('ok', $body['status']);
     }
 
-    /** Where passkeys are bound now, as the installation's configuration or its operators' switch says. */
-    private static function passkeysOn(string $host, ?string $address): PasskeyHost
+    /** The one address the installation answers at, and the name passkeys are bound to there. */
+    private static function passkeysOn(string $host, string $address): PasskeyHost
     {
-        return new readonly class($host, $address) implements PasskeyHost {
-            public function __construct(private string $host, private ?string $address)
-            {
-            }
-
-            public function current(): string
-            {
-                return $this->host;
-            }
-
-            public function address(): ?string
-            {
-                return $this->address;
-            }
-
-            public function madeHere(?string $host): bool
-            {
-                return ($host ?? $this->host) === $this->host;
-            }
-
-            public function installationName(): string
-            {
-                return $this->host;
-            }
-        };
+        return new ConfiguredPasskeyHost(new RequestStack(), $host, [$address]);
     }
 
     private static function settings(SupportSettings ...$declared): ReadSetting

@@ -18,7 +18,7 @@ final readonly class ReplacedSecondFactors
         public int $passkeys,
         /** Left in place, and asked for at the next sign-in. */
         public int $passkeysKept,
-        /** Of those kept, the ones made on the name passkeys are bound to now: the others cannot answer. */
+        /** Of those kept, the ones that work at one of the installation's addresses: the others answer nowhere. */
         public int $passkeysThatWork,
         /** Whether the account must carry a second factor, so sets one up where none is left. */
         public bool $required,

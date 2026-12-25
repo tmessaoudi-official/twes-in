@@ -54,7 +54,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
     /**
      * @throws AuthenticatorNotEnrolled when the account has no authenticator in force
      * @throws AuthenticatorRequired    when the account must carry a second factor
-     * @throws PasskeysElsewhere        when the account's passkeys were all made on another name
+     * @throws PasskeysElsewhere        when the account's passkeys were all made on a name the installation has left
      * @throws StepUpRequired           when this sign-in has no fresh proof: a taken session must not strip the account's factors
      */
     public function handle(Uuid $userId): void
@@ -87,7 +87,7 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
             throw new AuthenticatorRequired();
         }
 
-        if ($this->passkeys->leavesOnlyOthers($user)) {
+        if ($this->passkeys->leavesNoneThatWorks($user)) {
             throw new PasskeysElsewhere();
         }
 

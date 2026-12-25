@@ -18,9 +18,9 @@ export interface LockoutRisk {
 /** Three codes or fewer left is the moment to ask for new ones, before the last goes. */
 export const FEW_RECOVERY_CODES = 3;
 
-/** The passkeys that can answer here: one made on another name is asked for and cannot. */
+/** The passkeys that still answer, at one of the installation's addresses: one made for an address left since cannot. */
 export function workingPasskeys(mfa: MfaStatus): number {
-  return Math.max(0, mfa.passkeys - mfa.passkeysElsewhere);
+  return Math.max(0, mfa.passkeys - mfa.passkeysGone);
 }
 
 export function lockoutRisk(mfa: MfaStatus): LockoutRisk | null {
@@ -104,16 +104,16 @@ export class MfaLockout {
   readonly mfa = input.required<MfaStatus>();
   /** whether this browser can make a passkey: the offer to add one is not made where it cannot */
   readonly passkeysSupported = input(true);
-  /** the address the installation's passkeys work at, when this page's is not one: the warning says where to add one */
+  /** the addresses the installation's passkeys work at, when this page's is none of them: the warning says where to add one */
   readonly passkeysElsewhere = input<string | null>(null);
   /** Whether the warning offers its actions; the recovery codes step shows its words alone. */
   readonly offers = input(true);
   /**
-   * New codes take an authenticator code or a passkey this browser can use: an account with passkeys only, on a browser
-   * that cannot use them, is not offered what it cannot do here.
+   * New codes take an authenticator code or a passkey this browser can use at this address: an account with passkeys
+   * only, none of which it can use here, is not offered what it cannot do here.
    */
   protected readonly codesRenewable = computed(
-    () => this.mfa().totp || (workingPasskeys(this.mfa()) > 0 && this.passkeysSupported()),
+    () => this.mfa().totp || (this.mfa().passkeysHere > 0 && this.passkeysSupported()),
   );
   readonly addPasskey = output();
   readonly newCodes = output();

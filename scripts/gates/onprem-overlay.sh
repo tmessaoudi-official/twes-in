@@ -126,7 +126,7 @@ edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target
 
 for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$LAN" "APP_WEBAUTHN_RP_ID=localhost" "APP_WEBAUTHN_ORIGINS=https://localhost" \
-    "PAIRING_ORIGIN=https://$LAN" "MAILER_SENDER=shop@gmail.invalid" "APP_ENV=prod"; do
+    "PAIRING_ORIGIN=https://$LAN" "PAIRING_TAILNET_ORIGIN=" "MAILER_SENDER=shop@gmail.invalid" "APP_ENV=prod"; do
     key=${pair%%=*} want=${pair#*=}
     got=$(jq -r --arg s "$service" --arg k "$key" '.services[$s].environment[$k] // "(unset)"' <<<"$config")
     [[ "$got" == "$want" ]] || problem "$service $key is $got, wanted $want"
@@ -170,15 +170,14 @@ for service in api worker demo-worker import-worker migrate edge; do
   done
 done
 # reached: the Tailscale name, once the shop's computer has joined its tailnet, and the public name, built and switched
-# off, reach every value naming where the app is answered; links and the phone's pairing carry the Tailscale name when it
-# is on, else the network address (docs/SPEC.md § 7, 2026-10-31 21:14, Q6), and passkeys stay on localhost until the
-# platform's own switch moves them (Q1). A browser names the default port in no origin, so the public name is listed with
-# and without the one the router forwards.
+# off, reach every value naming where the app is answered; links carry the Tailscale name when it is on, else the network
+# address, the phone's pairing offers both, and passkeys work on each name, localhost first. A browser names the default
+# port in no origin, so the public name is listed with and without the one the router forwards.
 TAILNET=shop-pc.tail0000.ts.net PUBLIC=shop.example.org
 reached=$(compose shop "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
   || { problem "docker compose config failed with the Tailscale and public names given: $reached"; reached='{}'; }
 for service in api worker demo-worker import-worker migrate; do
-  for pair in "DEFAULT_URI=https://$TAILNET" "PAIRING_ORIGIN=https://$TAILNET" "APP_WEBAUTHN_RP_ID=localhost" \
+  for pair in "DEFAULT_URI=https://$TAILNET" "PAIRING_ORIGIN=https://$LAN" "PAIRING_TAILNET_ORIGIN=https://$TAILNET" "APP_WEBAUTHN_RP_ID=localhost" \
     "APP_WEBAUTHN_ORIGINS=https://localhost,https://$TAILNET,https://$PUBLIC,https://$PUBLIC:8443" \
     "TAILNET_HOST=$TAILNET" "PUBLIC_HOST=$PUBLIC"; do
     key=${pair%%=*} want=${pair#*=}

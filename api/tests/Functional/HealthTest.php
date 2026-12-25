@@ -22,7 +22,7 @@ final class HealthTest extends WebTestCase
         self::assertResponseHeaderSame('content-type', 'application/json');
         $body = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         // An image built with no version (here, the test kernel) says so rather than inventing one.
-        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => null, 'commit' => null, 'mode' => 'test'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['host' => 'localhost', 'address' => 'http://localhost:8090'], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400, 'attachmentMaxBytes' => 10485760, 'attachmentTypes' => ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], 'attachmentsPerSubject' => 10]], $body);
+        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => null, 'commit' => null, 'mode' => 'test'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['places' => [['host' => 'localhost', 'address' => 'http://localhost:8090']]], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400, 'attachmentMaxBytes' => 10485760, 'attachmentTypes' => ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], 'attachmentsPerSubject' => 10]], $body);
     }
 
     /**
@@ -37,7 +37,7 @@ final class HealthTest extends WebTestCase
 
         $body = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
-        self::assertSame(['host' => 'localhost', 'address' => 'http://localhost:8090'], $body['passkeys'] ?? null, 'the relying party\'s id and the first origin the API allows');
+        self::assertSame(['places' => [['host' => 'localhost', 'address' => 'http://localhost:8090']]], $body['passkeys'] ?? null, 'the relying party\'s id and the first origin the API allows');
     }
 
     /**

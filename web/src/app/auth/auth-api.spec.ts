@@ -48,7 +48,8 @@ const owner: Me = {
     recoveryCodes: 0,
     passkeySignIn: false,
     passkeySignInAllowed: true,
-    passkeysElsewhere: 0,
+    passkeysHere: 0,
+    passkeysGone: 0,
   },
   modules: ['customers'],
   plannedModules: [
@@ -62,6 +63,7 @@ const owner: Me = {
   support: { phone: null, whatsapp: null, email: null },
   phonesOutsideRanges: 'refuse',
   stepUpProof: { passkey: false, code: false, password: true },
+  phoneAddress: 'https://192.168.1.20',
 };
 
 /** A value sent refused, as API Platform writes the violation on its field. */
@@ -277,7 +279,8 @@ describe('AuthApi', () => {
         recoveryCodes: 10,
         passkeySignIn: true,
         passkeySignInAllowed: true,
-        passkeysElsewhere: 0,
+        passkeysHere: 2,
+        passkeysGone: 0,
       },
     });
     expect((await pending).mfa).toEqual({
@@ -288,7 +291,8 @@ describe('AuthApi', () => {
       recoveryCodes: 10,
       passkeySignIn: true,
       passkeySignInAllowed: true,
-      passkeysElsewhere: 0,
+      passkeysHere: 2,
+      passkeysGone: 0,
     });
   });
 
@@ -587,6 +591,7 @@ describe('AuthApi', () => {
     lastUsedAt: null,
     discoverable: false,
     elsewhere: false,
+    address: 'http://localhost',
   };
 
   it('fetches creation options, registers the credential and lists the passkeys', async () => {

@@ -109,7 +109,7 @@ final class ReplaceSecondFactorsCommand extends Command
         $passkeys = self::passkeys($replaced->passkeysKept);
 
         return 0 === $replaced->passkeysThatWork
-            ? \sprintf('keeps %s, asked at its next sign-in, but none works at the installation\'s current address: run this again with --with-passkeys, or it cannot sign in.', $passkeys)
+            ? \sprintf('keeps %s, asked at its next sign-in, but none works at any address the installation has now: run this again with --with-passkeys, or it cannot sign in.', $passkeys)
             : \sprintf('keeps %s, asked at its next sign-in after its password: if none is at hand, run this again with --with-passkeys.', $passkeys);
     }
 

@@ -32,8 +32,11 @@ GHSA-879p-475x-rqh2 exp:2027-03-10
 GHSA-chwh-f6gm-r836 exp:2027-03-10
 #   HIGH Gotenberg (« all », a range in words, its package named without a major; patched 8.32.0): /forms/chromium/convert/url reaches loopback, private addresses and metadata, following redirects — NOT AFFECTED, read by hand: fixed in 8.32.0, ours is 9.16.0; ours also runs --chromium-allow-list=^file:///tmp/ with private and public addresses denied, on a network only the api and the workers join
 
+GHSA-84jm-m229-j23p exp:2027-01-15
+#   HIGH Gotenberg (<= 9.16.0, every image shipping LibreOffice; no fixed image yet): a crafted spreadsheet sent to /forms/libreoffice/convert runs code in the container — NOT REACHABLE: ours runs --libreoffice-disable-routes, the advisory's own workaround (compose.yaml, held by scripts/gates/lib/pdf-renderer.sh; that route answered 404 on 9.16.0, probed 2026-12-25), and nothing sends it a spreadsheet: a server and a shop publish no port of it, on a network only the api and the workers join, and development binds its port to 127.0.0.1; take the fixed image when it is out
+
 GHSA-j3fj-qppj-fmmc exp:2027-03-10
-#   MEDIUM mailpit (>= 1.28.3 as written, patched 1.30.0 by its own record): an HTML check reaches private and loopback addresses through a message's stylesheet — NOT AFFECTED: fixed in 1.30.0, the range was left open-ended; mailpit runs in development only, its ports bound to 127.0.0.1 (compose.yaml)
+#   MEDIUM mailpit (>= 1.28.3 as written, patched 1.30.0 by its own record): an HTML check reaches private and loopback addresses through a message's stylesheet — NOT AFFECTED: fixed in 1.30.0, the range was left open-ended; mailpit runs in development only, its ports bound to 127.0.0.1 (compose.yaml), its inbox open at most to the developer's own Tailscale devices (scripts/dev/tailnet.sh), never to the internet
 
 GHSA-r553-m4fv-5v97 exp:2027-01-10
-#   MEDIUM mailpit (>= 1.30.0; the advisory says both « patched 1.30.5 » and « no fixed version identified »): one SMTP DATA line past the size limit is buffered whole, memory growing — NOT REACHABLE beyond the developer's own computer: mailpit runs in development only (make up), its SMTP port bound to 127.0.0.1 (compose.yaml); read again by its date for a fixed release
+#   MEDIUM mailpit (>= 1.30.0; the advisory says both « patched 1.30.5 » and « no fixed version identified »): one SMTP DATA line past the size limit is buffered whole, memory growing — NOT REACHABLE beyond the developer's own computer: mailpit runs in development only (make up), its SMTP port bound to 127.0.0.1 (compose.yaml) and never opened to Tailscale, where scripts/dev/tailnet.sh puts the inbox's page alone; read again by its date for a fixed release

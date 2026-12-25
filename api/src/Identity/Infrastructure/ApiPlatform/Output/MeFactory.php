@@ -35,6 +35,7 @@ use App\Settings\Application\SupportSettings;
 use App\Shared\Application\Phones\PhoneNumbers;
 use App\Shared\Application\Phones\PhonePolicy;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Infrastructure\Http\PhoneAddresses;
 use App\Tenancy\Application\Mfa\MfaRequirement;
 use App\Tenancy\Application\Session\CompanyEntry;
 use App\Tenancy\Application\Session\DescribeWorkingContext;
@@ -76,6 +77,7 @@ final readonly class MeFactory
         private RecordsUndoWindow $windows,
         private PhonePolicy $phonePolicy,
         private FiscalPresets $presets,
+        private PhoneAddresses $phoneAddresses,
     ) {
     }
 
@@ -93,7 +95,7 @@ final readonly class MeFactory
             array_filter($this->catalog->all(), static fn (ModuleManifest $manifest) => null !== $manifest->planned),
         ));
 
-        return Me::of($user, $context, $this->mfaRequirement->appliesTo($user), $modules, \count($passkeys = $this->passkeys->ofUser($user)), $standing, $planned, $this->customerScreen->lockedFor($user->getId())?->toRfc4122(), $this->support(), $this->demoAccounts->isDemo($user->getId()), $this->recoveryCodes->countFor($user), true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED), $this->proofAsked($user, $context), $this->phonePolicy->keepsOutsideRanges() ? PhoneSettings::KEEP : PhoneSettings::REFUSE, $this->screenProofs->ofStepUp($user), \count(array_filter($passkeys, fn (Passkey $passkey): bool => !$this->passkeyHost->madeHere($passkey->getHost()))), $this->recordsUndoableSeconds($context), $this->eInvoicingFormats($context));
+        return Me::of($user, $context, $this->mfaRequirement->appliesTo($user), $modules, \count($passkeys = $this->passkeys->ofUser($user)), $standing, $planned, $this->customerScreen->lockedFor($user->getId())?->toRfc4122(), $this->support(), $this->demoAccounts->isDemo($user->getId()), $this->recoveryCodes->countFor($user), true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED), $this->proofAsked($user, $context), $this->phonePolicy->keepsOutsideRanges() ? PhoneSettings::KEEP : PhoneSettings::REFUSE, $this->screenProofs->ofStepUp($user), \count(array_filter($passkeys, fn (Passkey $passkey): bool => $this->passkeyHost->madeHere($passkey->getHost()))), \count(array_filter($passkeys, fn (Passkey $passkey): bool => null === $this->passkeyHost->addressOf($passkey->getHost()))), $this->recordsUndoableSeconds($context), $this->eInvoicingFormats($context), $this->phoneAddresses->printed());
     }
 
     /**

@@ -319,24 +319,6 @@
                     (change)="turn('identity.passkey_sign_in', $event)"
                     >{{ 'settings.platform.passkey_sign_in' | translate }}</mat-slide-toggle
                   >
-                  <mat-slide-toggle
-                    data-testid="platform-passkeys-on-tailnet"
-                    [checked]="passkeys.onTailnetName"
-                    (change)="turn('identity.passkeys_on_tailnet_name', $event)"
-                    >{{
-                      'settings.platform.passkeys_on_tailnet_name' | translate
-                    }}</mat-slide-toggle
-                  >
-                  @if (refusalOf('switch', 'identity.passkeys_on_tailnet_name'); as said) {
-                    <!-- read-retry: a refusal of the switch, put right by the accounts it names, not by asking again -->
-                    <p
-                      role="alert"
-                      class="text-sm text-error"
-                      data-testid="platform-passkeys-refused"
-                    >
-                      {{ said.key | translate: said.params }}
-                    </p>
-                  }
                 </div>
               </mat-card-content>
             </mat-card>

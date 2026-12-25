@@ -70,6 +70,8 @@ final readonly class Me
         #[ApiProperty(required: true, schema: ['type' => 'string', 'enum' => [PhoneSettings::REFUSE, PhoneSettings::KEEP]])] public string $phonesOutsideRanges = PhoneSettings::REFUSE,
         /** What proving this sign-in again asks of it, before an export or a change a stranger at the screen must not make. */
         #[ApiProperty(required: true)] public MeCompanyProof $stepUpProof = new MeCompanyProof(false, false, true),
+        /** Where a phone opens this installation, for a code printed from a computer whose own address no phone reaches; null when it names none. */
+        #[ApiProperty(required: true)] public ?string $phoneAddress = null,
     ) {
     }
 
@@ -79,13 +81,13 @@ final readonly class Me
      * @param list<MePlannedModule> $plannedModules    the modules not built yet, whoever is signed in
      * @param list<string>          $eInvoicingFormats the e-invoice formats the working company's invoices are written in
      */
-    public static function of(User $user, ?WorkingContext $context, bool $mfaRequired = false, array $modules = [], int $passkeys = 0, ?Standing $standing = null, array $plannedModules = [], ?string $customerScreenCompanyId = null, MeSupport $support = new MeSupport(), bool $demo = false, int $recoveryCodes = 0, bool $passkeySignInAllowed = false, ?EntryProof $companyProof = null, string $phonesOutsideRanges = PhoneSettings::REFUSE, ?EntryProof $stepUpProof = null, int $passkeysElsewhere = 0, int $recordsUndoableSeconds = 0, array $eInvoicingFormats = []): self
+    public static function of(User $user, ?WorkingContext $context, bool $mfaRequired = false, array $modules = [], int $passkeys = 0, ?Standing $standing = null, array $plannedModules = [], ?string $customerScreenCompanyId = null, MeSupport $support = new MeSupport(), bool $demo = false, int $recoveryCodes = 0, bool $passkeySignInAllowed = false, ?EntryProof $companyProof = null, string $phonesOutsideRanges = PhoneSettings::REFUSE, ?EntryProof $stepUpProof = null, int $passkeysHere = 0, int $passkeysGone = 0, int $recordsUndoableSeconds = 0, array $eInvoicingFormats = [], ?string $phoneAddress = null): self
     {
         return new self(
             new MeUser($user->getId()->toRfc4122(), $demo ? DemoAccounts::SHOWN_AS : $user->getEmail()->value, $user->getDisplayName(), $user->getLocale(), $user->isPlatformOperator(), $demo),
             null === $context ? null : new MeCompany($context->companyId, $context->name, $context->countryCode, $context->currency, $context->locale, $context->timezone, $context->status, $context->role, (null === $standing ? Access::Full : $standing->access)->value, null === $standing ? null : MeSubscription::of($standing), $context->logoVersion, null === $context->closing ? null : MeClosing::of($context->closing), $context->refused, $context->suspensionReason, $recordsUndoableSeconds, $eInvoicingFormats),
             null === $context ? [] : $context->permissions,
-            new MeMfa($user->hasTotp() || $passkeys > 0, $mfaRequired, $user->hasTotp(), $passkeys, $recoveryCodes, $user->signsInWithPasskey(), $passkeySignInAllowed, $passkeysElsewhere),
+            new MeMfa($user->hasTotp() || $passkeys > 0, $mfaRequired, $user->hasTotp(), $passkeys, $recoveryCodes, $user->signsInWithPasskey(), $passkeySignInAllowed, $passkeysHere, $passkeysGone),
             $modules,
             $plannedModules,
             $customerScreenCompanyId,
@@ -95,6 +97,7 @@ final readonly class Me
             null === $companyProof ? null : MeCompanyProof::of($companyProof),
             $phonesOutsideRanges,
             null === $stepUpProof ? new MeCompanyProof(false, false, true) : MeCompanyProof::of($stepUpProof),
+            $phoneAddress,
         );
     }
 }

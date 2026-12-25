@@ -13,7 +13,7 @@ namespace App\Identity\Application\CompanyProof;
  * What a prompt asking who is at the screen asks, a company's entry or a step-up (`StepUp/ScreenProofs` says which): the
  * password, with the authenticator code beside it where a second factor is required, or a passkey instead where one is
  * taken and the account holds one. Where a second factor is required of an account whose only one is a passkey, that
- * passkey alone: the password is not asked.
+ * passkey alone: the password is not asked, unless it answers only at another address, where the code is a recovery code.
  */
 final readonly class EntryProof
 {

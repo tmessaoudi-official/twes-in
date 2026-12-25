@@ -30,15 +30,15 @@ export interface PasskeyRequest {
 export class PasskeyClient {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
-  private readonly place = signal<PasskeyPlace | null>(null);
+  private readonly places = signal<readonly PasskeyPlace[]>([]);
 
   /**
-   * Reads once where the installation's passkeys work (the app does at start). Until it answers, and when nothing
+   * Reads once the addresses the installation's passkeys work at (the app does at start). Until it answers, and when nothing
    * answers, the browser decides alone: a degraded API does not take a sign-in factor away.
    */
   async read(): Promise<void> {
     // answer-order: asked once, as the app starts.
-    this.place.set(await firstValueFrom(this.injector.get(HealthApi).passkeys()));
+    this.places.set(await firstValueFrom(this.injector.get(HealthApi).passkeys()));
   }
 
   /** Whether a passkey can be made and used here: by this browser, at this page's address. */
@@ -46,11 +46,19 @@ export class PasskeyClient {
     return this.browserCan() && this.elsewhere() === null;
   }
 
-  /** The address the installation's passkeys work at when this page's is not one; null when they work here or nothing says. */
+  /** The addresses the installation's passkeys work at when this page's is none of them; null when they work here or nothing says. */
   elsewhere(): string | null {
-    const place = this.place();
-    if (place === null || passkeysWorkAt(this.document.location.hostname, place.host)) return null;
-    return place.address ?? `https://${place.host}`;
+    return this.places().some((place) => this.worksHere(place)) ? null : this.otherAddresses();
+  }
+
+  /** The installation's other addresses, each with passkeys of its own; null when this page's is the only one. */
+  otherAddresses(): string | null {
+    const others = this.places().filter((place) => !this.worksHere(place));
+    return others.length === 0 ? null : others.map((place) => place.address).join(' · ');
+  }
+
+  private worksHere(place: PasskeyPlace): boolean {
+    return passkeysWorkAt(this.document.location.hostname, place.host);
   }
 
   /** Whether this browser can create and use a passkey from JSON options at all. */

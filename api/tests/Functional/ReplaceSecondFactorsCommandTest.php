@@ -135,7 +135,7 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
 
         $tester = $this->replace(['email' => 'lost@twes.local', '--force' => true]);
 
-        self::assertStringContainsString('none works at the installation\'s current address', self::display($tester));
+        self::assertStringContainsString('none works at any address the installation has now', self::display($tester));
         self::assertStringContainsString('--with-passkeys', self::display($tester));
     }
 

@@ -20,7 +20,7 @@ final class WebauthnPasskeyCeremoniesTest extends TestCase
     {
         $host = $this->createStub(PasskeyHost::class);
         $host->method('current')->willReturn('localhost');
-        $ceremonies = new WebauthnPasskeyCeremonies($host, 'twes-in', ['http://localhost:8090'], 'PT2M');
+        $ceremonies = new WebauthnPasskeyCeremonies($host, 'twes-in', 'PT2M');
 
         self::assertSame(120_000, self::timeoutOf($ceremonies->creationOptions('handle', 'someone@twes.local', 'Someone', [])));
         self::assertSame(120_000, self::timeoutOf($ceremonies->requestOptions([])));

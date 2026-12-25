@@ -150,7 +150,11 @@
 
       @if (error(); as code) {
         <p role="alert" class="twes-auth-error" data-testid="login-error">
-          {{ code | refusal: 'auth.errors' : { retry: budget.retry() } }}
+          @if (code === 'passkey_other_address' && passkeyAddresses(); as address) {
+            {{ 'auth.mfa.passkey_elsewhere' | translate: { address } }}
+          } @else {
+            {{ code | refusal: 'auth.errors' : { retry: budget.retry() } }}
+          }
         </p>
       }
 

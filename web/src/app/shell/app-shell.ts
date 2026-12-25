@@ -192,9 +192,7 @@ export class AppShell {
   private readonly screen = inject(ScreenActions);
   /** Whether the person owns the working company: the erasure banner is theirs alone. */
   protected readonly owner = computed(() => this.auth.me()?.company?.role === 'owner');
-  protected readonly passkeysElsewhere = computed(
-    () => (this.auth.me()?.mfa.passkeysElsewhere ?? 0) > 0,
-  );
+  protected readonly passkeysGone = computed(() => (this.auth.me()?.mfa.passkeysGone ?? 0) > 0);
   private paletteOpen = false;
   private shortcutsOpen = false;
   private cameraOpen = false;

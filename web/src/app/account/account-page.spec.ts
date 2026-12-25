@@ -174,7 +174,8 @@ describe('AccountPage', () => {
       recoveryCodes: 10,
       passkeySignIn: false,
       passkeySignInAllowed: false,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     },
     user: { demo: false },
   });
@@ -275,7 +276,8 @@ describe('AccountPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       user: { demo: false },
     });
@@ -338,7 +340,8 @@ describe('AccountPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       user: { demo: false },
     });
@@ -357,13 +360,14 @@ describe('AccountPage', () => {
         recoveryCodes: 3,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       user: { demo: false },
     });
     // A browser that can make a passkey here, so the warning offers to add one.
     TestBed.overrideProvider(PasskeyClient, {
-      useValue: { supported: () => true, elsewhere: () => null },
+      useValue: { supported: () => true, elsewhere: () => null, otherAddresses: () => null },
     });
     const root = await render('security');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -385,7 +389,8 @@ describe('AccountPage', () => {
         recoveryCodes: 10,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 1,
+        passkeysGone: 0,
       },
       user: { demo: false },
     });
@@ -403,7 +408,8 @@ describe('AccountPage', () => {
         recoveryCodes: 0,
         passkeySignIn: false,
         passkeySignInAllowed: false,
-        passkeysElsewhere: 0,
+        passkeysHere: 0,
+        passkeysGone: 0,
       },
       user: { demo: true },
     });

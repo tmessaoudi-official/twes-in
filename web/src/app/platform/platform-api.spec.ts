@@ -438,12 +438,6 @@ describe('PlatformApi', () => {
       { key: 'demo.enabled', type: 'bool', value: false, versions: { platform: 4 } },
       { key: 'identity.passkey_sign_in', type: 'bool', value: false, versions: { platform: 2 } },
       {
-        key: 'identity.passkeys_on_tailnet_name',
-        type: 'bool',
-        value: true,
-        versions: { platform: 1 },
-      },
-      {
         key: 'presentation.show-coming',
         type: 'bool',
         chain: 'presentation',
@@ -512,7 +506,7 @@ describe('PlatformApi', () => {
         },
       },
       // The installation's passkeys: whether one signs in alone, and whether they are bound to the Tailscale name.
-      passkeys: { signInAlone: false, onTailnetName: true },
+      passkeys: { signInAlone: false },
       // Nor is the rows an imported file may hold.
       imports: {
         rows: {
@@ -569,7 +563,6 @@ describe('PlatformApi', () => {
         'presentation.show-coming': 8,
         'demo.sandboxes_max': 6,
         'identity.passkey_sign_in': 2,
-        'identity.passkeys_on_tailnet_name': 1,
         'import.max_rows': 7,
         'platform.country': 9,
         'platform.phones.outside_ranges': 10,
@@ -595,7 +588,6 @@ describe('PlatformApi', () => {
         'company.reopen_days': null,
         'demo.enabled': false,
         'identity.passkey_sign_in': false,
-        'identity.passkeys_on_tailnet_name': true,
         'presentation.show-coming': true,
         'demo.sandboxes_max': 12,
         'import.max_rows': 1200,

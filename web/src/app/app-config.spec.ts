@@ -202,7 +202,8 @@ function meIn(company: string): Me {
       recoveryCodes: 0,
       passkeySignIn: false,
       passkeySignInAllowed: true,
-      passkeysElsewhere: 0,
+      passkeysHere: 0,
+      passkeysGone: 0,
     },
     modules: [],
     plannedModules: [],
@@ -213,5 +214,6 @@ function meIn(company: string): Me {
     support: { phone: null, whatsapp: null, email: null },
     phonesOutsideRanges: 'refuse',
     stepUpProof: { passkey: false, code: false, password: true },
+    phoneAddress: null,
   };
 }

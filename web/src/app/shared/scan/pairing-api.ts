@@ -17,6 +17,7 @@ import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
 import { isUnreachable, reportedFault, unknownRefusal } from '../errors/unknown-refusal-api';
 
 export type PairingEcho = ScanPairingEcho;
+export type { ScanPairingOpened };
 
 /**
  * Why the API turned a pairing request away, or `network` when it could not be asked. `too_fast`: the API asks for

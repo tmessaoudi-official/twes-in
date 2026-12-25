@@ -16,10 +16,10 @@ use App\Module\Scanning\Application\PairingEcho;
 use App\Module\Scanning\Application\PhonePairings;
 use App\Module\Scanning\Application\PhonePhotos;
 use App\Module\Scanning\Domain\Exception\ScanPairingRefused;
+use App\Shared\Infrastructure\Http\PhoneAddresses;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,8 +43,7 @@ final readonly class ScanPairingController
         private CompanyGuard $guard,
         private Security $security,
         private UserRepository $users,
-        #[Autowire('%env(PAIRING_ORIGIN)%')]
-        private string $phoneAddress,
+        private PhoneAddresses $phone,
     ) {
     }
 
@@ -59,7 +58,7 @@ final readonly class ScanPairingController
         $user = $this->users->ofId($this->userId()) ?? throw new \LogicException('The signed-in account exists.');
         $opened = $this->pairings->open($company, $user, $tab);
 
-        return new JsonResponse(['id' => $opened->id->toRfc4122(), 'link' => $opened->link, 'address' => PhoneAddress::of($this->phoneAddress)], Response::HTTP_CREATED);
+        return new JsonResponse(['id' => $opened->id->toRfc4122(), 'link' => $opened->link, 'address' => $this->phone->onTheNetwork(), 'tailnetAddress' => $this->phone->overTailscale()], Response::HTTP_CREATED);
     }
 
     #[Route(self::PATH.'/{id}/heartbeat', name: 'api_scan_pairing_heartbeat', requirements: ['companyId' => Requirement::UUID, 'id' => Requirement::UUID], methods: ['POST'])]

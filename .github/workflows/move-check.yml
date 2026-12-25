@@ -23,6 +23,7 @@ on:
       - compose.release.yaml
       - infra/onprem/**
       - infra/postgres/**
+      - scripts/lib/edge-ports.sh
       - scripts/lib/host-needs.sh
       - scripts/onprem/**
       - scripts/release/**

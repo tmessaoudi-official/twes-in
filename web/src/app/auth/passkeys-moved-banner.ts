@@ -19,9 +19,9 @@ import { AuthFacade } from './auth-facade';
 export const PASSKEYS_MOVED_TEXTS = 'passkeys-moved';
 
 /**
- * While the account holds a passkey made for another address than the installation's passkeys are bound to now (its
- * operator moved them to the Tailscale name, or back), every page says so: a state of the account, which a mail told
- * once, so a status line rather than a toast that leaves, with the way to add one again.
+ * While the account holds a passkey made for an address the installation has left (its Tailscale name changed, or
+ * turned off), every page says so: a state of the account, so a status line rather than a toast that leaves, with the
+ * way to add one again. One made for another address still in use works there, and is said beside it on its page.
  */
 @Component({
   selector: 'app-passkeys-moved-banner',
@@ -50,14 +50,14 @@ export const PASSKEYS_MOVED_TEXTS = 'passkeys-moved';
 export class PasskeysMovedBanner {
   private readonly auth = inject(AuthFacade);
   private readonly texts = inject(TextsParts);
-  private readonly elsewhere = computed(() => (this.auth.me()?.mfa.passkeysElsewhere ?? 0) > 0);
+  private readonly gone = computed(() => (this.auth.me()?.mfa.passkeysGone ?? 0) > 0);
   private readonly worded = signal(false);
   private opening = false;
-  protected readonly shown = computed(() => this.worded() && this.elsewhere());
+  protected readonly shown = computed(() => this.worded() && this.gone());
 
   constructor() {
     effect(() => {
-      if (!this.elsewhere() || this.opening) return;
+      if (!this.gone() || this.opening) return;
       this.opening = true;
       untracked(() => void this.openWords());
     });

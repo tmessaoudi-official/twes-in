@@ -22,12 +22,15 @@ class StaticLoader implements TranslateLoader {
         intro: 'Pour quitter cette vue.',
         intro_export: 'Pour télécharger cette liste.',
         code: 'Code',
+        recovery_code: 'Code de secours',
+        recovery_hint: 'Votre clé fonctionne à une autre adresse.',
         passkey_only: 'Votre clé d’accès suffit.',
         passkey_unavailable: 'Ce navigateur n’en a pas.',
         errors: {
           refused: 'Mauvais mot de passe.',
           no_passkey: 'Aucune clé.',
           code_refused: 'Mauvais code.',
+          recovery_refused: 'Ce code de secours n’est pas le bon.',
           code_owed: 'Saisissez aussi le code.',
           passkey_required: 'Clé d’accès demandée.',
         },
@@ -199,6 +202,28 @@ describe('StepUpDialog', () => {
     q('step-up-confirm')!.click();
     await settle();
     expect(proof.withPassword).toHaveBeenCalledWith('le-bon', 'ABCDE-FGHJK');
+  });
+
+  it('asks a recovery code by its name where the account has no app and its passkeys answer elsewhere', async () => {
+    proof.proofAsked.set({ passkey: false, code: true, password: true, recoveryOnly: true });
+    await open(undefined);
+    expect(fixture.nativeElement.textContent).toContain('Code de secours');
+    expect(fixture.nativeElement.querySelector('mat-hint')?.textContent).toContain(
+      'Votre clé fonctionne à une autre adresse.',
+    );
+
+    type('le-bon');
+    q('step-up-confirm')!.click();
+    await settle();
+    expect(q('step-up-error')?.textContent).toContain('Ce code de secours n’est pas le bon.');
+  });
+
+  // The key answers here: only a code owed after the password opened the field, and nothing is wrong with the key.
+  it('does not say a passkey offered beside the recovery code fails here', async () => {
+    proof.proofAsked.set({ passkey: true, code: true, password: true, recoveryOnly: true });
+    await open(undefined);
+    expect(fixture.nativeElement.textContent).toContain('Code de secours');
+    expect(fixture.nativeElement.querySelector('mat-hint')).toBeNull();
   });
 
   it('asks only the passkey where it is the second factor required, and says a browser that has none', async () => {
