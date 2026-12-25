@@ -26,7 +26,7 @@ import {
   PairingApi,
   type PairingRefusal,
   PairingRefused,
-} from '../shared/scan/pairing-api';
+} from '../shared/scan/pairing/pairing-api';
 import { PageMemoryStorage, type SettingsStorage } from '../shared/settings/settings-facade';
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { Feedback } from '../shared/feedback/feedback';

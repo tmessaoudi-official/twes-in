@@ -71,6 +71,8 @@ case "$mode" in
     if [[ "${RELEASE_EXIT:-0}" == 0 ]]; then rm -f "$records/starting"; echo "t deployed $rev release" >> "$records/history"; else echo "t failed $rev release" >> "$records/history"; exit 1; fi ;;
   --again)
     grep -q " $rev " "$records/history" 2>/dev/null || { echo "never deployed here" >&2; exit 1; }
+    # Without the Tailscale name the shop publishes 443 on every address, refused while Tailscale holds it on its own.
+    if [[ -s "$TMPDIR/serve" && -z "$(sed -n 's/^TAILNET_HOST=//p' "$TWES_VALUES")" ]]; then echo "failed to bind host port 0.0.0.0:443/tcp: address already in use" >&2; exit 1; fi
     # AGAIN_UNLOGGED: started, its line of history lost to a full disk, which stops nothing.
     if [[ -n "${AGAIN_UNLOGGED:-}" ]]; then exit 0; elif [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
   --compose)
@@ -181,6 +183,14 @@ case "$url" in
     if [[ "$tag" == "${NEW_TAG:-none}" ]]; then failing=${FAILING_NEW:-$failing} failed=${FAILED_NEW:-$failed}; fi
     if ((reads > ${HEALTH_OK:-0})) && { [[ -n "${ALL_BAD:-}" || "$tag" == "${BAD:-none}" ]] || ((reads <= ${HEALTH_FAILS:-0})); }; then if [[ -n "$failing" ]]; then echo "{\"status\":\"failing\",\"failing\":[$failing],\"readings\":{\"failedMessages\":$failed,\"oldestWaitingSeconds\":0,\"failedStartSteps\":[]}}" > "$out"; elif [[ "${STEP_FAILS:-}" == mixed ]]; then echo '{"status":"failing","failing":["queue","startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain"],"oldestWaitingSeconds":0}}' > "$out"; elif [[ -n "${STEP_FAILS:-}" ]]; then echo '{"status":"warning","failing":["startSteps"],"readings":{"failedStartSteps":["app:invoices:seal-chain","app:platform:converge"],"oldestWaitingSeconds":0}}' > "$out"; [[ "$STEP_FAILS" == 503 ]] || { printf 200; exit 0; }; else echo '{"status":"failing","failing":["queue"]}' > "$out"; fi; printf 503
     else echo '{"status":"ok","failing":[]}' > "$out"; printf 200; fi ;;
+  http://127.0.0.1:*/api/health) [[ -z "${DOOR_SHUT:-}" ]] || exit 7; echo '{"status":"ok"}' ;;
+  # The Tailscale name answers once Tailscale has a rule for it, unless NAME_DEAD; localhost and the network's address
+  # always, unless NETWORK_DEAD (never did from here) or DOORS_LOST names one lost once the Tailscale name is given.
+  https://*.ts.net/api/health) host=${url#https://}; [[ -z "${NAME_DEAD:-}" ]] && grep -q "^${host%%/*}|" "$TMPDIR/serve" 2>/dev/null || exit 35; echo '{"status":"ok"}' ;;
+  https://localhost/api/health | https://192.168.*/api/health) host=${url#https://}; host=${host%%/*}
+    [[ -z "${NETWORK_DEAD:-}" || "$host" == localhost ]] || exit 7
+    [[ "$host" != "${DOORS_LOST:-none}" || -z "$(sed -n 's/^TAILNET_HOST=//p' "$TWES_VALUES")" ]] || exit 7
+    echo '{"status":"ok"}' ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
   smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
@@ -204,11 +214,29 @@ case "$*" in
   *) printf "%s\r\n" "${ADDRESS:-192.168.1.30}" ;;
 esac
 EOF
-# tailscale: its netcheck report, or nothing when TAILSCALE says « silent ».
+# tailscale: its netcheck report, or nothing when TAILSCALE says « silent »; its status, written over lines as the real one
+# writes it (TS_STATE, TS_NAME, TS_NO_CERTIFICATE, TS_ENDS); and serve, which keeps its rules in $TMPDIR/serve, one
+# « <name>|<where it goes> », and opens nothing when SERVE_FAILS. What it was asked is in tailscale.calls.
 cat > "$TMPDIR/bin/tailscale" <<'EOF'
 #!/usr/bin/env bash
-[[ "$*" == netcheck && "${TAILSCALE:-}" != silent ]] || exit 1
-printf '\nReport:\n\t* UDP: true\n\t* IPv4: yes, 41.226.10.20:41641\n\t* IPv6: no, but OS has support\n\t* MappingVariesByDestIP: false\n\t* Nearest DERP: Frankfurt\n'
+[[ "$*" == netcheck ]] || echo "$*" >> "$TMPDIR/tailscale.calls"
+name=${TS_NAME:-shop-pc.tail0000.ts.net}
+case "$*" in
+  netcheck) [[ "${TAILSCALE:-}" != silent ]] || exit 1
+    printf '\nReport:\n\t* UDP: true\n\t* IPv4: yes, 41.226.10.20:41641\n\t* IPv6: no, but OS has support\n\t* MappingVariesByDestIP: false\n\t* Nearest DERP: Frankfurt\n' ;;
+  "status --json --peers=false") [[ -z "${TS_SILENT:-}" ]] || exit 1
+    printf '{\r\n  "BackendState": "%s",\r\n  "Self": {\r\n    "DNSName": "%s."%s\r\n  },\r\n  "CertDomains": [%s]\r\n}\r\n' "${TS_STATE:-Running}" "$name" \
+      "${TS_ENDS:+,\"KeyExpiry\": \"${TS_ENDS}T08:00:00Z\"}" "$([[ -n "${TS_NO_CERTIFICATE:-}" ]] || printf '\r\n    "%s"\r\n  ' "$name")" ;;
+  "serve status --json") [[ -z "${SERVE_SILENT:-}" ]] || exit 1
+    [[ -s "$TMPDIR/serve" ]] || { echo '{}'; exit 0; }
+    printf '{\n  "TCP": {\n    "443": {\n      "HTTPS": true\n    }\n  },\n  "Web": {'; first=
+    while IFS='|' read -r host goes; do printf '%s\n    "%s:443": {\n      "Handlers": {\n        "/": {\n          "Proxy": "%s"\n        }\n      }\n    }' "$first" "$host" "$goes"; first=,; done < "$TMPDIR/serve"
+    printf '\n  }'; [[ -z "${FUNNEL:-}" ]] || printf ',\n  "AllowFunnel": {\n    "%s:443": true\n  }' "$name"; printf '\n}\n' ;;
+  "serve --bg --https=443 "*) [[ -z "${SERVE_FAILS:-}" ]] || { echo "serve is refused here" >&2; exit 1; }; echo "$name|${*: -1}" >> "$TMPDIR/serve" ;;
+  "serve --https=443 off") sed -i "/^$name|/d" "$TMPDIR/serve" ;;
+  "set --unattended=true") exit "${UNATTENDED_EXIT:-0}" ;;
+  *) echo "tailscale: unknown: $*" >&2; exit 2 ;;
+esac
 EOF
 # docker: its daemon answers info once DOCKER_LATE tries have been made, never when it is "never"; asked its system, it
 # names DOCKER_OS, Docker Engine's Ubuntu by default.
@@ -1404,11 +1432,107 @@ out=$(twes "$d" status)
 check "  a tailnet name given while no site of the edge answers it: said, with what to do" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $d/etc/install.env"
 check "  the public name the same" 0 0 "$out" "public:   https://shop.example.org:8443 is given, but this release's edge does not answer it: empty PUBLIC_HOST in $d/etc/install.env"
 printf 'https://{$TAILNET_HOST}, https://{$PUBLIC_HOST} {\n}\n' > "$d/twes-in/infra/onprem/Caddyfile"
-out=$(twes "$d" status)
+echo "shop-pc.tail0000.ts.net|http://127.0.0.1:8446" > "$TMPDIR/serve"; out=$(twes "$d" status); rm "$TMPDIR/serve"
 check "  the tailnet name once given and answered, which mailed links carry" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net, which mailed links carry"
 check "  the public name with its ports" 0 0 "$out" "public:   https://shop.example.org:8443 (plain HTTP off)"
 sed -i 's/^PUBLIC_HTTPS_PORT=8443$/PUBLIC_HTTPS_PORT=443/; s/^PUBLIC_HTTP_PORT=$/PUBLIC_HTTP_PORT=80/' "$d/etc/install.env"
 check "  the default port left out, plain HTTP named" 0 0 "$(twes "$d" status)" "public:   https://shop.example.org (plain HTTP on 80)"
+
+# twes tailscale on, off, status: the shop reached from its own devices anywhere.
+tailnet_shop() { # a shop whose edge answers the Tailscale name, no rule of Tailscale's made yet
+  local d; d=$(installed); printf 'http://{$TAILNET_HOST}:8446 {\n}\n' > "$d/twes-in/infra/onprem/Caddyfile"
+  rm -f "$TMPDIR/serve" "$TMPDIR/tailscale.calls"; echo "$d"
+}
+asked_tailscale() { [[ ! -f "$TMPDIR/tailscale.calls" ]] || grep -v '^status\|^serve status' "$TMPDIR/tailscale.calls" | tr '\n' '|'; }
+said_yes() { local d=$1; shift; echo yes | twes "$d" "$@"; }
+unchanged() { [[ -z "$(value_of "$1" TAILNET_HOST)" && -z "$(deployed)" && -z "$(asked_tailscale)" ]]; }
+NAME=shop-pc.tail0000.ts.net
+d=$(tailnet_shop); out=$(said_yes "$d" tailscale on); check "tailscale on: the shop opens at this computer's Tailscale name" $? 0 "$out" "Tailscale on: https://$NAME"
+check "  the name written in the values" 0 0 "$(value_of "$d" TAILNET_HOST)" "$NAME"
+check "  the installation started with it" 0 0 "$(deployed)" "--again"
+check "  Tailscale sending its visitors to the door of this computer alone" 0 0 "$(asked_tailscale)" "serve --bg --https=443 http://127.0.0.1:8446|"
+[[ "$(asked_tailscale)" != *funnel* && "$(asked_tailscale)" != *reset* && "$(asked_tailscale)" != *unattended* ]]; check "  never the internet, never every rule, nothing of Windows' on Linux" $? 0 "$(asked_tailscale)" ""
+for word in "Mailed links carry this address" "must have a second factor" "sign in with an authenticator code or" "becomes public in the registers" "up to a minute"; do
+  check "  said before or after: $word" 0 0 "$out" "$word"
+done
+check "  the door asked first, by the name it answers" 0 0 "$(cat "$TMPDIR/curl.calls")" "http://127.0.0.1:8446/api/health"
+check "    that name" 0 0 "$(cat "$TMPDIR/curl.calls")" "Host: $NAME"
+check "  then the address itself, as a link opens it" 0 0 "$(tail -n 1 "$TMPDIR/curl.calls")" "https://$NAME/api/health"
+check "  status says it open" 0 0 "$(twes "$d" tailscale status)" "https://$NAME, which mailed links carry"
+check "  and twes status with it" 0 0 "$(twes "$d" status)" "tailnet:  https://$NAME, which mailed links carry"
+out=$(twes "$d" tailscale on); check "  on again asks nothing and changes nothing" $? 0 "$out" "Tailscale on"
+[[ -z "$(deployed)" && "$(wc -l < "$TMPDIR/serve")" == 1 ]]; check "    neither started again nor opened twice" $? 0 "$(deployed)$(cat "$TMPDIR/serve")" ""
+check "  a computer whose Tailscale key ends says when, and where to turn that off" 0 0 "$(TS_ENDS=2027-06-20 twes "$d" tailscale status)" "signs this computer out on 2027-06-20"
+check "  Tailscale signed out: said" 0 0 "$(TS_STATE=NeedsLogin twes "$d" tailscale status)" "Tailscale is not connected on this computer (« NeedsLogin »)"
+check "  the computer renamed in Tailscale: said with both names" 0 0 "$(TS_NAME=till.tail0000.ts.net twes "$d" tailscale status)" "is now called till.tail0000.ts.net"
+check "  Tailscale gone: said" 0 0 "$(TWES_TAILSCALE=$TMPDIR/nowhere twes "$d" tailscale status)" "Tailscale is not on this computer any more"
+check "  opened to the internet: said loudly" 0 0 "$(FUNNEL=1 twes "$d" tailscale status)" "OPEN TO THE WHOLE INTERNET"
+check "  its rule there and the address dead all the same: said" 0 0 "$(NAME_DEAD=1 twes "$d" tailscale status)" "does not answer from this computer"
+cp "$TMPDIR/serve" "$TMPDIR/serve.kept"; rm "$TMPDIR/serve"; check "  its rule gone from Tailscale: said, with what to do" 0 0 "$(twes "$d" tailscale status)" "does not send it to the application; twes tailscale on"
+mv "$TMPDIR/serve.kept" "$TMPDIR/serve"
+out=$(TS_NAME=till.tail0000.ts.net said_yes "$d" tailscale on); check "  on after a rename takes the new name" $? 0 "$out" "It replaces https://$NAME: passkeys made there stop working"
+check "    in the values" 0 0 "$(value_of "$d" TAILNET_HOST)" "till.tail0000.ts.net"
+
+d=$(tailnet_shop); said_yes "$d" tailscale on >/dev/null; rm -f "$TMPDIR/tailscale.calls"
+out=$(echo no | twes "$d" tailscale off); check "tailscale off asks first" $? 1 "$out" "nothing changed"
+check "  and a no keeps it" 0 0 "$(value_of "$d" TAILNET_HOST)" "$NAME"
+out=$(said_yes "$d" tailscale off); check "tailscale off takes it back" $? 0 "$out" "Tailscale off"
+[[ -z "$(value_of "$d" TAILNET_HOST)" && ! -s "$TMPDIR/serve" ]]; check "  out of the values and of Tailscale" $? 0 "$(value_of "$d" TAILNET_HOST)" ""
+check "  this rule alone" 0 0 "$(asked_tailscale)" "serve --https=443 off|"
+check "  status says it off" 0 0 "$(twes "$d" tailscale status)" "off: the shop opens from its own network only"
+out=$(twes "$d" tailscale off); check "  off again asks nothing" $? 0 "$out" "Tailscale off"
+d=$(tailnet_shop); said_yes "$d" tailscale on >/dev/null; echo "$NAME|http://127.0.0.1:3000" > "$TMPDIR/serve"; rm -f "$TMPDIR/tailscale.calls"
+out=$(said_yes "$d" tailscale off); check "off while another program holds 443 there: the shop could not start, so it stays on" $? 1 "$out" "does another program hold port 443"
+[[ -z "$(asked_tailscale)" && -s "$TMPDIR/serve" ]]; check "  that program's rule is never closed" $? 0 "$(asked_tailscale)" ""
+check "  and the name is back in the values" 0 0 "$(value_of "$d" TAILNET_HOST)" "$NAME"
+d=$(tailnet_shop); said_yes "$d" tailscale on >/dev/null
+out=$(AGAIN_EXIT=1 said_yes "$d" tailscale off); check "off on an installation that does not start without it: still on" $? 1 "$out" "it is still on"
+[[ -s "$TMPDIR/serve" ]]; check "  Tailscale's rule opened again" $? 0 "$(asked_tailscale)" ""
+out=$(TS_NAME=till.tail0000.ts.net said_yes "$d" tailscale off); check "off once the computer was renamed: on first, said" $? 1 "$out" "takes the new name, then twes tailscale off"
+rm -f "$TMPDIR/serve"; out=$(TWES_TAILSCALE=$TMPDIR/nowhere said_yes "$d" tailscale off); check "off with Tailscale gone from the computer still works" $? 0 "$out" "Tailscale off"
+[[ -z "$(value_of "$d" TAILNET_HOST)" ]]; check "  the name out of the values" $? 0 "$(value_of "$d" TAILNET_HOST)" ""
+
+# Nothing is touched when it cannot be done, each with what to do.
+d=$(tailnet_shop)
+refused() { check "$1" "$2" 1 "$3" "$4"; unchanged "$d"; check "  and nothing changed" $? 0 "$(deployed)$(asked_tailscale)" ""; }
+out=$(TWES_TAILSCALE=$TMPDIR/nowhere said_yes "$d" tailscale on); refused "Tailscale absent: where to get it" $? "$out" "https://tailscale.com/download"
+out=$(TS_SILENT=1 said_yes "$d" tailscale on); refused "Tailscale not answering" $? "$out" "open it on this computer"
+out=$(TS_STATE=NeedsLogin said_yes "$d" tailscale on); refused "Tailscale signed out" $? "$out" "it says « NeedsLogin »"
+out=$(TS_NO_CERTIFICATE=1 said_yes "$d" tailscale on); refused "a network giving no certificate" $? "$out" "HTTPS Certificates"
+out=$(SERVE_SILENT=1 said_yes "$d" tailscale on); refused "its rules not read, never taken for none" $? "$out" "serve status did not answer"
+out=$(echo no | twes "$d" tailscale on); refused "anything but yes" $? "$out" "nothing changed"
+out=$(twes "$d" tailscale on); refused "nobody there to answer" $? "$out" "nothing changed"
+echo "$NAME|http://127.0.0.1:3000" > "$TMPDIR/serve"; out=$(said_yes "$d" tailscale on); refused "the name given to another program" $? "$out" "already goes to another program"
+echo "$NAME|http://127.0.0.1:8446" > "$TMPDIR/serve"; out=$(FUNNEL=1 said_yes "$d" tailscale on); refused "the name open to the internet" $? "$out" "open to the whole internet"
+rm -f "$TMPDIR/serve"; rm "$d/twes-in/infra/onprem/Caddyfile"; out=$(said_yes "$d" tailscale on); refused "a release with no site for it" $? "$out" "twes update, then twes tailscale on"
+
+# What fails on the way is taken back: no link may carry a name nothing answers.
+back() { check "$1" "$2" 1 "$3" "$4"; [[ -z "$(value_of "$d" TAILNET_HOST)" && ! -s "$TMPDIR/serve" ]]; check "  the values back as they were, nothing opened" $? 0 "$(value_of "$d" TAILNET_HOST)" ""; }
+d=$(tailnet_shop); out=$(AGAIN_EXIT=1 said_yes "$d" tailscale on); back "an installation that does not start with it" $? "$out" "did not start with $NAME"
+d=$(tailnet_shop); out=$(DOOR_SHUT=1 said_yes "$d" tailscale on); back "a door that does not answer" $? "$out" "TAILNET_DOOR_PORT"
+[[ "$(asked_tailscale)" != *"serve --bg"* ]]; check "  Tailscale never sent there" $? 0 "$(asked_tailscale)" ""
+d=$(tailnet_shop); out=$(NAME_DEAD=1 said_yes "$d" tailscale on); back "an address that does not answer though Tailscale took the rule" $? "$out" "https://$NAME does not answer from this computer"
+check "  the rule closed before the shop takes 443 on every address again" 0 0 "$(asked_tailscale)" "serve --bg --https=443 http://127.0.0.1:8446|serve --https=443 off|"
+d=$(tailnet_shop); out=$(DOORS_LOST=localhost said_yes "$d" tailscale on); back "localhost lost on the way" $? "$out" "no longer answers at https://localhost"
+d=$(tailnet_shop); out=$(DOORS_LOST=192.168.1.20 said_yes "$d" tailscale on); back "the shop's own network lost on the way" $? "$out" "or on its own network"
+d=$(tailnet_shop); out=$(NETWORK_DEAD=1 said_yes "$d" tailscale on); check "a computer that never reached itself by its network address is not held to it" $? 0 "$out" "Tailscale on"
+d=$(tailnet_shop); out=$(SERVE_FAILS=1 said_yes "$d" tailscale on); back "Tailscale refusing to open it" $? "$out" "serve is refused here"
+check "  the installation started again without it" 0 0 "$(deployed)" "--again |LAN_HOST=192.168.1.20 --again"
+d=$(tailnet_shop); printf 'TAILNET_DOOR_PORT=9446\n' >> "$d/etc/install.env"
+said_yes "$d" tailscale on >/dev/null; check "another port given for the door is the one opened" $? 0 "$(asked_tailscale)" "http://127.0.0.1:9446|"
+
+# Under WSL it is Windows' own Tailscale, never one inside Ubuntu, and it is told to stay when nobody is signed in.
+d=$(tailnet_shop); out=$(PLATFORM=wsl said_yes "$d" tailscale on); refused "under WSL, a Tailscale inside Ubuntu alone is not taken" $? "$out" "Windows' own is looked for"
+cp "$TMPDIR/bin/tailscale" "$TMPDIR/bin/tailscale.exe"
+out=$(PLATFORM=wsl said_yes "$d" tailscale on); check "under WSL, Windows' own is asked" $? 0 "$out" "Tailscale on: https://$NAME"
+check "  and stays when nobody is signed in to Windows" 0 0 "$(asked_tailscale)" "set --unattended=true|"
+out=$(PLATFORM=wsl UNATTENDED_EXIT=1 twes "$d" tailscale on); check "  a refusal of that is said, with where to tick it" $? 0 "$out" "Run unattended"
+# The door is asked from Windows, where that Tailscale runs: one Ubuntu alone reaches is no door.
+d=$(tailnet_shop); printf '#!/usr/bin/env bash\nexit 7\n' > "$TMPDIR/windows-curl"; chmod +x "$TMPDIR/windows-curl"
+out=$(PLATFORM=wsl TWES_WINDOWS_CURL=$TMPDIR/windows-curl said_yes "$d" tailscale on); back "under WSL, a door Windows does not reach" $? "$out" "does not answer at http://127.0.0.1:8446"
+rm "$TMPDIR/bin/tailscale.exe" "$TMPDIR/windows-curl"
+out=$(twes "$d" tailscale); check "tailscale alone asks for its word" $? 2 "$out" "Usage"
+rm -f "$TMPDIR/serve"
 
 out=$(twes "$d" sometimes); check "an unknown command is refused" $? 2 "$out" "Usage"
 d=$(installed); rm "$d/etc/install.env"; out=$(twes "$d" status); check "no values: refused, naming where they are looked for" $? 1 "$out" "twes install writes them"

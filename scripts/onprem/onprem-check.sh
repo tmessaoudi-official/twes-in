@@ -8,6 +8,12 @@
 #                whose root certificate plain HTTP serves for a phone, and plain HTTP sends the rest on to HTTPS,
 #                the authority's private keys beside it included, however their path is written
 #   signing in   the operator app:seed --without-company makes signs in at https://localhost
+#   tailscale    twes tailscale on opens one more door, on this computer alone, for the shop's Tailscale name: sign-in and
+#                the realtime socket pass, the journal names the device Tailscale says, the shop's network reaches neither
+#                that door nor another's address through its own, the shop starts again while Tailscale holds
+#                port 443 of its own address, and off closes it. Tailscale is played by a stand-in,
+#                or, with TWES_CHECK_TAILNET=real, is this machine's own, its name's port 443 free: https://<its name>,
+#                with its real certificate, is then asked from here, and closed at the end
 #   rollback     a second release (B), with one migration more and an api that fails its deep health: twes update
 #                backs up first, deploys B, reads it unhealthy and starts A again on B's schema, where A answers; B is
 #                written down as failed here, the operator is told in the application, and still signs in
@@ -22,7 +28,7 @@
 # The edge publishes 80 and 443, as a shop's does, so both must be free. Runs under the compose project
 # `twes-onprem-check` only, with a registry of its own on 127.0.0.1, and removes its containers, volumes, images and
 # directories at the end.
-# Usage: scripts/onprem/onprem-check.sh   (make onprem-check)
+# Usage: [TWES_CHECK_TAILNET=real] scripts/onprem/onprem-check.sh   (make onprem-check)
 set -euo pipefail
 
 PROJECT=twes-onprem-check
@@ -63,11 +69,13 @@ value() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) }
 
 cleanup() {
   local status=$? revision part
+  # Before the installation goes: left open, this machine's Tailscale name would lead to nothing.
+  [[ -z "${tailnet_open:-}" ]] || tailscale serve --https=443 off >/dev/null || echo "onprem-check: tailscale still serves port 443: tailscale serve --https=443 off" >&2
   if ((status != 0)) && [[ -f "$state/lan-host" ]]; then dc logs --no-color --tail 60 edge web api migrate backup 2>/dev/null || true; fi
   # By the project's name alone: whichever release's checkout is current, its containers and volumes go.
   docker compose -p "$PROJECT" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
-  docker rm -f "$REGISTRY_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$REGISTRY_NAME" "$PROJECT-tailscale" >/dev/null 2>&1 || true
   # Only what this check built and pulled: its two revisions' images, and whatever sits under its own prefix.
   for revision in "${revisions[@]}"; do
     for part in api web database; do docker image rm -f "twes-release-$part:$revision" >/dev/null 2>&1 || true; done
@@ -175,6 +183,75 @@ deep() {
 printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" > "$WORK/health.header"
 signs_in "installed"
 step "the operator signs in at https://localhost"
+
+# Tailscale on: what the shop's own devices reach from anywhere.
+case "${TWES_CHECK_TAILNET:-stand-in}" in
+  real)
+    export TWES_TAILSCALE=tailscale
+    tailnet=$(tailscale status --json | jq -r '.Self.DNSName | rtrimstr(".")')
+    [[ "$(tailscale serve status --json | jq -r '.TCP["443"] // "free"')" == free ]] || fail "port 443 of $tailnet is already used here (tailscale serve status)"
+    tailnet_open=yes
+    through() { curl -sS --max-time 90 "https://$tailnet$1" "${@:2}"; }
+    device=$(tailscale ip -4) ;;
+  stand-in)
+    export TWES_TAILSCALE=$WORK/tailscale
+    tailnet=shop-pc.tail0000.ts.net device=100.101.102.103
+    cat > "$TWES_TAILSCALE" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  "status --json --peers=false") echo '{"BackendState": "Running", "Self": {"DNSName": "$tailnet."}, "CertDomains": ["$tailnet"]}' ;;
+  "serve status --json") cat "$WORK/serve" 2>/dev/null || echo '{}' ;;
+  # As Tailscale does, it listens on 443 of an address of its own, which a port published on every address refuses.
+  "serve --bg --https=443 "*) docker run -d --name $PROJECT-tailscale -p 127.0.0.3:443:443 $REGISTRY_IMAGE >/dev/null || exit 1
+    echo '{"TCP": {"443": {"HTTPS": true}}, "Web": {"$tailnet:443": {"Handlers": {"/": {"Proxy": "'"\${*: -1}"'"}}}}}' > "$WORK/serve" ;;
+  "serve --https=443 off") docker rm -f $PROJECT-tailscale >/dev/null && rm "$WORK/serve" ;;
+  *) exit 2 ;;
+esac
+EOF
+    chmod +x "$TWES_TAILSCALE"
+    # What twes asks at the name itself is answered here as Tailscale would: by the door the rule names.
+    mkdir "$WORK/bin"; real_curl=$(command -v curl)
+    cat > "$WORK/bin/curl" <<EOF
+#!/usr/bin/env bash
+[[ "\$*" == *"https://$tailnet/"* && -s "$WORK/serve" ]] || exec "$real_curl" "\$@"
+exec "$real_curl" -sS --max-time 15 -H "Host: $tailnet" -H 'X-Forwarded-Proto: https' "\$(jq -r '.Web[].Handlers["/"].Proxy' "$WORK/serve")/api/health"
+EOF
+    chmod +x "$WORK/bin/curl"; PATH=$WORK/bin:$PATH
+    # As Tailscale passes a request on: the name as Host, https, and the device's address over whatever it claimed.
+    through() { curl -sS --max-time 15 -H "Host: $tailnet" -H 'X-Forwarded-Proto: https' -H "X-Forwarded-For: $device" "$(jq -r '.Web[].Handlers["/"].Proxy' "$WORK/serve")$1" "${@:2}"; } ;;
+  *) fail "TWES_CHECK_TAILNET=$TWES_CHECK_TAILNET: real, or nothing" ;;
+esac
+out=$(echo yes | twes tailscale on 2>&1) || fail "twes tailscale on: $out"
+through /api/health | grep -q '"status":"ok"' || fail "https://$tailnet does not answer"
+last_sign_in() { sql "SELECT ip FROM audit_log WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1"; }
+sign_in_through() { # what asks, the origin, then what it adds
+  local csrf; csrf=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  "$1" "$2/api/auth/login" -o /dev/null -w '%{http_code}' -H "Origin: $3" -H "csrf-token: $csrf" -H 'Content-Type: application/json' \
+    --data "{\"email\":\"$OPERATOR\",\"password\":\"$password\"}" "${@:4}"
+}
+code=$(sign_in_through through '' "https://$tailnet")
+[[ "$code" == 200 ]] || fail "signing in at https://$tailnet answered $code"
+[[ "$(last_sign_in)" == "$device" ]] || fail "the journal names $(last_sign_in) for a sign-in from $device over Tailscale"
+upgrade=$(through /connection/websocket -o /dev/null -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" -H "Origin: https://$tailnet" --max-time 3 2>/dev/null || true)
+[[ "$upgrade" == 101 ]] || fail "the realtime socket did not upgrade at https://$tailnet: $upgrade"
+# The shop's network: the door is not there, and an address claimed at its own door is not believed.
+! curl -s -o /dev/null --max-time 5 -H "Host: $tailnet" "http://$lan:8446/api/health" || fail "Tailscale's door answers on the shop's network, at http://$lan:8446"
+code=$(sign_in_through ask "https://$lan" "https://$lan" -H 'X-Forwarded-For: 100.99.99.99')
+[[ "$code" == 200 && "$(last_sign_in)" != 100.99.99.99 ]] || fail "https://$lan answered $code, and the journal took the address the client claimed: $(last_sign_in)"
+[[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H 'Host: elsewhere.example' http://127.0.0.1:8446/api/health || true)" != 200 || "$(curl -s --max-time 5 -H 'Host: elsewhere.example' http://127.0.0.1:8446/api/health)" != *status* ]] \
+  || fail "Tailscale's door answers another name"
+[[ "$(twes tailscale status)" == "https://$tailnet, which mailed links carry"* ]] || fail "twes tailscale status says: $(twes tailscale status)"
+# The computer restarted: the edge comes back while Tailscale already listens.
+dc rm -sf edge >/dev/null 2>&1
+out=$(twes start 2>&1) || fail "the shop does not start again once Tailscale listens: $out"
+through /api/health --retry 10 --retry-delay 1 --retry-all-errors | grep '"status":"ok"' >/dev/null || fail "https://$tailnet does not answer once the shop started again"
+ask "https://$lan/api/health" --retry 10 --retry-delay 1 --retry-all-errors | grep '"status":"ok"' >/dev/null || fail "https://$lan does not answer once the shop started again"
+out=$(echo yes | twes tailscale off 2>&1) || fail "twes tailscale off: $out"
+tailnet_open=
+! curl -s -o /dev/null --max-time 5 http://127.0.0.1:8446/ || fail "Tailscale's door is still open once off"
+ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://localhost no longer answers once Tailscale is off"
+step "Tailscale (${TWES_CHECK_TAILNET:-a stand-in}): signed in, the device named, the door shut to the shop, then off"
 
 # B: one migration more, and an api that fails its deep health.
 cat > "$WORK/publish/api/migrations/Version20991231000000.php" <<'PHP'

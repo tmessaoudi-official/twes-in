@@ -20,6 +20,7 @@ on:
       - compose.backup-offsite.yaml
       - compose.deploy.yaml
       - compose.onprem.yaml
+      - compose.onprem-tailnet.yaml
       - compose.release.yaml
       - infra/onprem/**
       - infra/postgres/**

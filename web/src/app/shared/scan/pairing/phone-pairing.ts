@@ -2,22 +2,22 @@
 
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { saidAlready } from '../errors/said-already';
-import { Feedback } from '../feedback/feedback';
-import { FormatFacade } from '../i18n/format-facade';
-import { tabId } from '../realtime/tab-interceptor';
-import { Session } from '../session/session';
+import { saidAlready } from '../../errors/said-already';
+import { Feedback } from '../../feedback/feedback';
+import { FormatFacade } from '../../i18n/format-facade';
+import { tabId } from '../../realtime/tab-interceptor';
+import { Session } from '../../session/session';
 import {
   type PairingEcho,
   PairingApi,
   PairingRefused,
   type ScanPairingOpened,
 } from './pairing-api';
-import { ScanBus, type ScanOutcome } from './scan-bus';
-import { SCAN_DETAILS } from './scan-details';
-import { type ScanOffer, ScanOffers } from './scan-offers';
-import { typedText } from '../form/typed-text';
-import { isLoopback } from '../build/loopback';
+import { ScanBus, type ScanOutcome } from '../scan-bus';
+import { SCAN_DETAILS } from '../scan-details';
+import { type ScanOffer, ScanOffers } from '../scan-offers';
+import { typedText } from '../../form/typed-text';
+import { isLoopback } from '../../build/loopback';
 import {
   keepPhoneWay,
   lastPhoneWay,

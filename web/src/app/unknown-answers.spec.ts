@@ -35,7 +35,7 @@ import { RecurringExpensesApi } from './recurring-expenses/recurring-expenses-ap
 import { RecurringApi } from './recurring/recurring-api';
 import { CustomFieldsApi } from './shared/custom-fields/custom-fields-api';
 import { RecordRemovalsApi } from './shared/records/record-removals-api';
-import { PairingApi } from './shared/scan/pairing-api';
+import { PairingApi } from './shared/scan/pairing/pairing-api';
 import { SettingsApi } from './shared/settings/settings-api';
 import { TextsParts } from './shared/i18n/texts-part';
 import { PAGE_FAULT } from './shared/errors/unknown-refusal';

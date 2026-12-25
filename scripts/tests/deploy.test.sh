@@ -289,11 +289,14 @@ out=$(run "$d" --compose "$e" ps); [[ "$out" != *"no site"* ]]; check "  a compo
 mkdir -p "$d/infra/onprem"; printf '# {$PUBLIC_HOST} has none yet\nhttps://{$TAILNET_HOST} {\n}\n' > "$d/infra/onprem/Caddyfile"
 git -C "$d" add -A; git -C "$d" commit -qm edge; git -C "$d" tag -f v2026.10.12.1 >/dev/null; annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
 out=$(run "$d" --release "$e"); [[ "$out" == *"running"* && "$out" != *"(TAILNET_HOST)"* && "$out" == *"(PUBLIC_HOST)"* ]]; check "  a name the edge has a site for is no longer said" $? 0 "$out" ""
+check "  the Tailscale name adding its door, on this computer alone, after the shop's own layer" 0 0 "$(called)" "-f compose.onprem.yaml -f compose.onprem-tailnet.yaml -f compose.release.yaml"
 e=$(onprem_values $'TAILNET_HOST=\nPUBLIC_HOST=\nPUBLIC_HTTPS_PORT=\nPUBLIC_HTTP_PORT=')
 out=$(run "$d" --release "$e"); check "  and with all four left empty, off" $? 0 "$out" "running"
+[[ "$(called)" != *compose.onprem-tailnet.yaml* ]]; check "  with no door for Tailscale" $? 0 "$(called)" ""
 for bad in 'TAILNET_HOST=https://shop-pc.tail0000.ts.net' 'TAILNET_HOST=shop-pc' 'TAILNET_HOST=shop-pc.example.org' \
   'TAILNET_HOST=Shop-PC.tail0000.ts.net' 'PUBLIC_HOST=shop.example.org:8443' 'PUBLIC_HOST=203.0.113.7' 'PUBLIC_HOST=shop.example.org/' \
-  'PUBLIC_HOST=-shop.example.org' 'PUBLIC_HTTPS_PORT=0' 'PUBLIC_HTTPS_PORT=65536' 'PUBLIC_HTTP_PORT=http'; do
+  'PUBLIC_HOST=-shop.example.org' 'PUBLIC_HTTPS_PORT=0' 'PUBLIC_HTTPS_PORT=65536' 'PUBLIC_HTTP_PORT=http' \
+  'TAILNET_DOOR_PORT=0' 'TAILNET_DOOR_PORT=127.0.0.1:8446'; do
   e=$(onprem_values "$bad")
   out=$(run "$d" --release "$e"); check "  $bad is refused" $? 1 "$out" "${bad%%=*}"
   [[ -z "$(called)" ]]; check "    and nothing starts" $? 0 "" ""

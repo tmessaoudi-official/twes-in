@@ -13,7 +13,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { QrCode } from '../qr/qr-code';
+import { QrCode } from '../../qr/qr-code';
 import { PhonePairing } from './phone-pairing';
 
 /**

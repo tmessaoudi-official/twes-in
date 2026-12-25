@@ -76,7 +76,9 @@ case "$(value TWES_INSTALL)" in
       '' | off) ;;
       *) refuse "$values say BACKUP_OFFSITE=$(value BACKUP_OFFSITE): on or off, nothing else" ;;
     esac
-    layers+=(compose.onprem.yaml) ;;
+    layers+=(compose.onprem.yaml)
+    # The door Tailscale passes the shop's visitors to, on this computer alone, published only once its name is given.
+    [[ -z "$(value TAILNET_HOST)" ]] || layers+=(compose.onprem-tailnet.yaml) ;;
   *) refuse "$values say TWES_INSTALL=$(value TWES_INSTALL): server or onprem, nothing else" ;;
 esac
 files=()
@@ -101,10 +103,10 @@ if [[ "$(value TWES_INSTALL)" == onprem ]]; then
   given=$(value PUBLIC_HOST)
   [[ -z "$given" || "$given" =~ ^($label\.)+[a-z]([a-z0-9-]*[a-z0-9])?$ ]] \
     || refuse "$values say PUBLIC_HOST=$given: a name alone, in lower case, such as shop.example.org, with no scheme, port or path (an address gets no certificate), or empty while the public path is off"
-  for port in PUBLIC_HTTPS_PORT PUBLIC_HTTP_PORT; do
+  for port in PUBLIC_HTTPS_PORT PUBLIC_HTTP_PORT TAILNET_DOOR_PORT; do
     given=$(value "$port")
     [[ -z "$given" ]] || { [[ "$given" =~ ^[1-9][0-9]{0,4}$ ]] && ((given <= 65535)); } \
-      || refuse "$values say $port=$given: a port from 1 to 65535, or empty (HTTPS then 443, plain HTTP off)"
+      || refuse "$values say $port=$given: a port from 1 to 65535, or empty (HTTPS then 443, plain HTTP off, Tailscale's door 8446)"
   done
   # Given while the edge has no site for it, a name is written into every mailed link and nothing answers there. Said and
   # not refused: a shop that opened yesterday opens this morning.

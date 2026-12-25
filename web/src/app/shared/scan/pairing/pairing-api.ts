@@ -9,12 +9,12 @@ import type {
   ScanPairingEcho,
   ScanPairingOpened,
   ScanPairingRefusal,
-} from '../../api/types.gen';
-import { CSRF_HEADER, csrfToken } from '../session/csrf-token';
-import { SILENT } from '../feedback/activity-interceptor';
-import { refusedFor } from '../errors/said-already';
-import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
-import { isUnreachable, reportedFault, unknownRefusal } from '../errors/unknown-refusal-api';
+} from '../../../api/types.gen';
+import { CSRF_HEADER, csrfToken } from '../../session/csrf-token';
+import { SILENT } from '../../feedback/activity-interceptor';
+import { refusedFor } from '../../errors/said-already';
+import { codeText, type UnknownRefusal } from '../../errors/unknown-refusal';
+import { isUnreachable, reportedFault, unknownRefusal } from '../../errors/unknown-refusal-api';
 
 export type PairingEcho = ScanPairingEcho;
 export type { ScanPairingOpened };

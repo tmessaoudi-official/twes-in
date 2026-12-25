@@ -10,7 +10,7 @@ import type { InboxEntry, InboxPage } from './notifications-types';
 import { notificationKey } from './notifications-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { tabId } from '../shared/realtime/tab-interceptor';
-import { PhonePairing } from '../shared/scan/phone-pairing';
+import { PhonePairing } from '../shared/scan/pairing/phone-pairing';
 import { REALTIME_CONNECTOR, type RealtimeConnector } from '../shared/realtime/realtime-connector';
 
 const added: InboxEntry = {

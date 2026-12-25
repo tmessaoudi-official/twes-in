@@ -13,7 +13,7 @@ project() {
   local d f; d=$(mktemp -d)
   mkdir -p "$d/infra/onprem" "$d/infra/lan"
   mkdir -p "$d/scripts/deploy"
-  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml infra/onprem/Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-tailnet.yaml infra/onprem/Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
     cp "$ROOT/$f" "$d/$f"
   done
   echo "$d"
@@ -57,6 +57,23 @@ d=$(project); edit "$d/compose.onprem.yaml" '/^      TAILNET_HOST: /d'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an edge never told the Tailscale name is named" $? 1 "$out" "the edge's TAILNET_HOST is (unset)"
 d=$(project); edit "$d/compose.onprem.yaml" '/^  TAILNET_HOST: /d'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an API never told the Tailscale name is named" $? 1 "$out" "api TAILNET_HOST is (unset)"
+# Tailscale's door: published on this computer alone, only once its name is given, and answered for that name alone.
+d=$(project); edit "$d/compose.onprem-tailnet.yaml" 's/"127.0.0.1:\(${TAILNET\)/"\1/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "Tailscale's door open to the shop's network is named" $? 1 "$out" "Tailscale's door"
+d=$(project); edit "$d/compose.onprem-tailnet.yaml" 's/ !override$//'
+out=$(bash "$GATE" --root "$d" 2>&1); check "443 still published on every address, where Tailscale holds it, is named" $? 1 "$out" "never on every address"
+d=$(project); edit "$d/compose.onprem-tailnet.yaml" '/LAN_HOST.*:443:443/d'
+out=$(bash "$GATE" --root "$d" 2>&1); check "the shop's own network losing its door with Tailscale is named" $? 1 "$out" "Tailscale's door"
+d=$(project); edit "$d/compose.onprem.yaml" 's/^      - "443:443"$/&\n      - "127.0.0.1:8446:8446"/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "the door published with no Tailscale name given is named" $? 1 "$out" "the edge publishes"
+d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^http:\/\/{$TAILNET_HOST}:8446 {$/http:\/\/:8446 {/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a door answering any name is named" $? 1 "$out" "for the Tailscale name alone"
+d=$(project); edit "$d/infra/onprem/Caddyfile" '/^http:\/\/{$TAILNET_HOST}:8446 {$/,/^}/{/trusted_proxies/d}'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a door that loses the device's address is named" $? 1 "$out" "trusted_proxies"
+d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^\treverse_proxy web:80$/\treverse_proxy web:80 {\n\t\ttrusted_proxies private_ranges\n\t}/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "the shop's own doors taking a phone's word for its address are named" $? 1 "$out" "claim another's address"
+d=$(project); rm "$d/compose.onprem-tailnet.yaml"
+out=$(bash "$GATE" --root "$d" 2>&1); check "the door's layer missing is named" $? 1 "$out" "found no compose.onprem-tailnet.yaml"
 # The Host the API answers: an address that changed while a container ran on the old one is still answered.
 d=$(project); edit "$d/compose.onprem.yaml" 's|\^\[0-9\]+(\\\.\[0-9\]+){3}\$\$|^${LAN_HOST}$$|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a Host pinned to the network address of one start is named" $? 1 "$out" "refuses the Host 192.0.2.77"

@@ -27,6 +27,9 @@
 #   twes schedule                  Linux, and Docker Engine inside WSL's Ubuntu: systemd units running twes start at boot
 #                                  and twes tick every quarter hour, as this account, once Docker runs (sudo asks for the
 #                                  password); with Docker Desktop, Windows' tasks are install.ps1's
+#   twes tailscale on | off | status  the shop reached from its own devices anywhere, over its private Tailscale network,
+#                                  never from the internet: on asks first, saying what changes for whom, and takes back
+#                                  what fails on the way (scripts/onprem/lib/tailscale.sh)
 #   twes export <folder> [--with-images]  everything moving the installation to another computer needs, in one archive
 #                                  written to that folder: a final backup, the backups, the values sealed with a
 #                                  passphrase asked twice, the release keys, its record and state, the authority, the
@@ -49,7 +52,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -1594,13 +1597,15 @@ doctor_network() {
   else echo "ups:       (not read: $got)"; fi
 }
 
+# shellcheck source=scripts/onprem/lib/tailscale.sh
+source "$root/scripts/onprem/lib/tailscale.sh"
 # Whether the edge of this release has a site for an outside name, by its variable.
 edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile"; }
 # Where the shop is reached from outside, each value empty while off (compose.onprem.yaml says what each one reaches).
 outside_said() {
   local tailnet public port plain
   tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST) port=$(value PUBLIC_HTTPS_PORT) plain=$(value PUBLIC_HTTP_PORT)
-  if [[ -n "$tailnet" ]] && edge_answers TAILNET_HOST; then echo "tailnet:  https://$tailnet, which mailed links carry"
+  if [[ -n "$tailnet" ]] && edge_answers TAILNET_HOST; then echo "tailnet:  $(tailscale_status)"
   elif [[ -n "$tailnet" ]]; then echo "tailnet:  https://$tailnet is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $values, then twes start"
   else echo "tailnet:  off: reached from the shop's network only"; fi
   if [[ -z "$public" ]]; then echo "public:   off"; return 0; fi
@@ -1654,6 +1659,7 @@ case "${1:-}" in
   install) [[ $# -eq 1 ]] || usage; install ;;
   schedule) [[ $# -eq 1 ]] || usage; schedule ;;
   doctor) [[ $# -eq 2 && "$2" == --network ]] || usage; doctor_network ;;
+  tailscale) [[ $# -eq 2 && "$2" =~ ^(on|off|status)$ ]] || usage; "tailscale_$2" ;;
   export) [[ $# -eq 2 || ($# -eq 3 && "$3" == --with-images) ]] || usage; source "$root/scripts/onprem/lib/export.sh"; export_installation "$2" "${3:-}" ;;
   verify-export) [[ $# -eq 2 ]] || usage; source "$root/scripts/onprem/lib/export.sh"; verify_export "$2" ;;
   import) [[ $# -eq 2 ]] || usage

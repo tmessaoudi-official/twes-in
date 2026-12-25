@@ -27,7 +27,7 @@ import { LiveChanges } from '../../shared/realtime/live-changes';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { ProductPhotos } from './product-photos-facade';
 import { PHOTO_TYPES, type ProductPhotoRow } from './product-photos-types';
-import { PhonePairing, type PhotoOutcome } from '../../shared/scan/phone-pairing';
+import { PhonePairing, type PhotoOutcome } from '../../shared/scan/pairing/phone-pairing';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 import { refusalKey } from '../../shared/errors/unknown-refusal';

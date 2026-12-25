@@ -66,11 +66,10 @@ MONITOR_URL=
 SENTRY_DSN=
 # A fixed network address, when the router reserves one for this machine; otherwise twes reads it at each start.
 # LAN_HOST=192.168.1.20
-# Reaching the shop from outside (docs/START.md § 16), each empty while off. Leave both names empty for now: twes status
-# says of one given whether this release's edge answers it. This machine's Tailscale name once it has joined the shop's
-# tailnet, such as shop-pc.tail1234.ts.net: mailed links then carry it.
+# Reaching the shop from outside (docs/START.md § 16), each empty while off. This machine's Tailscale name, such as
+# shop-pc.tail1234.ts.net, which mailed links then carry: « twes tailscale on » writes it, « off » empties it.
 TAILNET_HOST=
-# The public path: a name the router's DDNS points at the shop, and the ports the router
+# The public path, which no release answers yet (leave it empty): a name the router's DDNS points at the shop, and the ports the router
 # forwards to this machine, HTTPS (443 when empty) and plain HTTP (off when empty).
 PUBLIC_HOST=
 PUBLIC_HTTPS_PORT=443

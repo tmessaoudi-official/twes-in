@@ -5,7 +5,7 @@ skip shared/errors/unknown-refusal.ts#refusalKey unread. only for a part another
 read shared/errors/unknown-refusal.ts#unreadPart unread the part it names is said by refusalKey, under « unread. »
 skip shared/form/phone-numbers.ts#phoneRefusal import.rejections.phone_outside_ranges said under a phone field alone, which opens it as it is drawn
 skip shared/settings/setting-refusal-lines.ts#SettingRefusalLines settings.refused_line drawn once a setting was refused, whose words the settings' own reader opened with the refusal
-skip shared/scan/phone-pairing.ts#PhonePairing scan.phone.* sent to the phone, whose page opens them; what this screen says of it is in the language's own file
+skip shared/scan/pairing/phone-pairing.ts#PhonePairing scan.phone.* sent to the phone, whose page opens them; what this screen says of it is in the language's own file
 skip products/scan/product-scan-card.ts#ProductScanCard scan.phone.* sent to the phone, whose page opens them
 skip products/articles/article-defaults.ts#ArticleDefaults company.roles.defaults_intro said over a role's defaults alone, on the roles' page, which opens them
 skip shared/records/record-effects.ts#* records.* the kinds the API sends, each said by RecordEffectsSaid, which opens them first

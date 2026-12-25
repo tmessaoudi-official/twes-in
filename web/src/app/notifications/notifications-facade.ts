@@ -11,7 +11,7 @@ import {
   SESSION_ENDED_CLOSE,
   type RealtimeConnection,
 } from '../shared/realtime/realtime-connector';
-import { PhonePairing } from '../shared/scan/phone-pairing';
+import { PhonePairing } from '../shared/scan/pairing/phone-pairing';
 import { NotificationsApi } from './notifications-api';
 import type { InboxEntry } from './notifications-types';
 import { sessionSignal } from '../shared/session/session-data';

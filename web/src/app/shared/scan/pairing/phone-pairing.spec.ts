@@ -3,18 +3,18 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FormatFacade } from '../i18n/format-facade';
-import { Session, type SessionState } from '../session/session';
-import { Feedback } from '../feedback/feedback';
-import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
-import { tabId } from '../realtime/tab-interceptor';
+import { FormatFacade } from '../../i18n/format-facade';
+import { Session, type SessionState } from '../../session/session';
+import { Feedback } from '../../feedback/feedback';
+import { provideQuietFeedback, type RecordedFeedback } from '../../testing/feedback';
+import { tabId } from '../../realtime/tab-interceptor';
 import { PairingApi, PairingRefused } from './pairing-api';
 import { PHONE_WAY_KEY } from './phone-way';
 import { HEARTBEAT_MS, PhonePairing } from './phone-pairing';
-import { type ScanOutcome, ScanBus } from './scan-bus';
-import { SCAN_DETAILS } from './scan-details';
-import { ScanOffers } from './scan-offers';
-import { refusedByTheDemo } from '../testing/said-answers';
+import { type ScanOutcome, ScanBus } from '../scan-bus';
+import { SCAN_DETAILS } from '../scan-details';
+import { ScanOffers } from '../scan-offers';
+import { refusedByTheDemo } from '../../testing/said-answers';
 
 const SCAN = '0199aaaa-0000-4000-8000-000000000001';
 

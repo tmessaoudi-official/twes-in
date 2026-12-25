@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DOCUMENT, inject, InjectionToken } from '@angular/core';
-import { PageMemoryStorage, type SettingsStorage } from '../settings/settings-facade';
+import { PageMemoryStorage, type SettingsStorage } from '../../settings/settings-facade';
 
 /** How the phone reaches this installation: on the place's own network, or over its Tailscale one. */
 export type PhoneWay = 'network' | 'tailnet';

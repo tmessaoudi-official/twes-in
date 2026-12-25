@@ -1071,14 +1071,42 @@ HTTPS address. An Android phone installs it as a CA certificate from its securit
 an iPhone installs the downloaded profile, then turns on full trust under Settings > General >
 About > Certificate Trust Settings, without which Safari still warns. Mailed links name the network address.
 
-**Reached from outside: the tailnet first, the public path off** (docs/SPEC.md § 7, 2026-11-01 10:20). Leave both names
-empty for now: the application takes them everywhere it names itself, but the shop's edge (`infra/onprem/Caddyfile`)
-has no site for either yet, so a link that carried one would lead nowhere; `twes status` and each start say so of a name
-given. What they do once the edge answers them: four values, each empty while off, which `twes status` reports
-(`tailnet:`, `public:`) and `deploy.sh` refuses unless each is a bare name in lower case or a port: `TAILNET_HOST`, this
-machine's Tailscale name (`shop-pc.tail1234.ts.net`), and once given, mailed links carry it rather than the network
-address (Q6) and the window lending a phone as a scanner offers both ways, the shop's Wi-Fi and Tailscale; `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
-when empty) and `PUBLIC_HTTP_PORT` (off when empty), the ports the router forwards. Both names join the passkey and
+**Reached from the shop's own devices anywhere: Tailscale** (docs/SPEC.md § 7, 2026-11-01 10:20 and 2026-12-25). A private
+network between the devices signed in to the shop's Tailscale account: nothing is opened at the router, and nobody else,
+the internet included, reaches the shop. Off until these steps are done:
+
+1. The account. Sign up at `https://login.tailscale.com`, for the shop. Its free plan, « Personal », takes six people;
+   Tailscale offers it for « non-commercial use » (`https://tailscale.com/pricing`), words that may not
+   cover a shop's own use, and the developer chose it knowing that (docs/SPEC.md § 7, 2026-12-25).
+2. In its admin console, « DNS »: turn on MagicDNS, then HTTPS Certificates. The computer's name then goes into the public
+   registers every certificate is written in; what is behind it does not.
+3. On the shop's computer, install Tailscale from `https://tailscale.com/download` and sign in. On Windows, install it in
+   Windows, never inside Ubuntu. On Linux, let this account command it: `sudo tailscale set --operator=$USER`. A name
+   without the shop's or the owner's in it is given first, in the admin console (« Machines », the computer's menu, « Edit
+   machine name »): changed later, it takes every passkey made at it away.
+4. There too, « Disable key expiry »: otherwise Tailscale signs the computer out after 180 days, and nobody reaches the
+   shop from outside until somebody signs it in again at the counter. `twes tailscale status` says the day while it has one.
+5. Before turning it on: whoever signs in with passkeys alone keeps a recovery code at hand (below).
+6. `twes tailscale on`. It checks all of this, says what changes and for whom, asks, starts the installation again and
+   opens `https://<the computer's name>`; whatever fails on the way is taken back. `twes tailscale off` undoes it.
+7. On each phone or computer: install Tailscale, sign in to the shop's account, open that address. The first visit takes up
+   to a minute, while Tailscale fetches the certificate.
+
+Tailscale on the computer holds the certificate, renews it, and passes each request to a door of the edge published on
+127.0.0.1 alone (`compose.onprem-tailnet.yaml`, port 8446, or `TAILNET_DOOR_PORT`); the journal and the sign-in's locks
+name the device Tailscale says. While it is on, Tailscale listens on port 443 of the computer's Tailscale address, so the
+shop publishes 80 and 443 on localhost and on the network's address alone, never on every address, which would keep it
+from starting again after a restart. `on` ends by asking `https://<the computer's name>` itself, from Windows on Windows, and
+`twes tailscale status` asks it again each time. `twes tailscale` opens and closes port 443 of that name and no other rule, refuses one
+another program uses, and refuses one opened to the internet: never run `tailscale funnel` here. Tried on Linux, with
+`make onprem-check`; on Windows, that Windows' Tailscale reaches the door inside Docker is not tried yet (TODO.md, 6C).
+
+**The outside names in the values.** Four, each empty while off, which `twes status` reports (`tailnet:`, `public:`) and
+`deploy.sh` refuses unless each is a bare name in lower case or a port. `TAILNET_HOST`, which `twes tailscale on` writes:
+mailed links then carry it rather than the network address, and the window lending a phone as a scanner offers both ways,
+the shop's Wi-Fi and Tailscale. `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
+when empty) and `PUBLIC_HTTP_PORT` (off when empty), the ports the router forwards: leave it empty, the edge has no site
+for it yet, and `twes status` and each start say so of one given. Both names join the passkey and
 realtime origins and the Host the API answers (`SYMFONY_TRUSTED_HOSTS`: localhost, any IPv4 address, since the network
 address may change while a container still runs on the one before, and those names).
 
@@ -1208,6 +1236,7 @@ warning until Caddy next checked them.
 | `twes install` | asks for the shop's facts, and whether the computer stays on at night, and proposes the daily update window from that (02:00-05:00, otherwise the hour after closing, never across midnight) for `twes policy auto`; pins the release key once its fingerprint is confirmed, installs the newest release and makes the operator; on Linux and under `-Engine Wsl`, schedules as well |
 | `twes pin-key <file>` | pins a public release key: every release tag must verify against it |
 | `twes doctor --network` | what the shop's network looks like from this computer, read only and before anything is installed: the engine, the gateway, whether the address is a DHCP lease or fixed, the public address, the route out (a provider's NAT, CGNAT, or a second router, either of which no port opened at the router gets through), a public IPv6 address, UPnP, `tailscale netcheck`, Windows' sleep on mains and a battery; a probe that answers nothing says so on its own line |
+| `twes tailscale on` / `off` / `status` | the shop opened to its own Tailscale devices, or closed again, after saying what changes and asking; whatever fails on the way is taken back. `status` says whether the address opens now, and if not why |
 | `twes export <folder>` [`--with-images`] | refused while an update cut short waits (`twes start` takes it back first). What moving the installation to another computer needs, in one archive in that folder (`twes-export-<computer>-<UTC moment>.tar`, its sha256 in a file beside it): held while it reads (`twes hold`, given back however it ends), a final backup first (as `update` takes it), the backups' folder, the values sealed with a passphrase asked twice (12 characters at least; `gpg --symmetric`, never on the command line), the release keys, `releases/`, `state/`, the edge's local authority sealed the same way, and the images with `--with-images`; what it carries unsealed holds none of the installation's secrets; its MANIFEST names the release, PostgreSQL's major, the last migration, the backup's label, the key slots' names (`APP_MFA_KEY` required), the counts (`app:fiscal:inventory --summary`, which `twes import` compares) and every member's sha256, beside `counts.json` (`app:fiscal:inventory --json`), and `MANIFEST.gpg` is the MANIFEST sealed with the same passphrase. Keep the passphrase apart from the archive |
 | `twes verify-export <archive>` | the archive read back with its passphrase: the MANIFEST as sealed, every member it names present with its sha256, every required member named, nothing it does not name; prints the MANIFEST's facts |
 | `twes import <archive>` | on a computer with no installation running, the one an archive of `twes export` carries, at its release and no other: read back first as `verify-export` does (the sealed MANIFEST is its MAC), then refused before anything is written when the release is not in this checkout or is newer than it (`git pull` first), when its PostgreSQL major is not that release's database image's, when the release keys it carries do not verify the tag, when the archive holds no images (`--with-images`) and the registry does not give them, or when the checkout has local changes. Then the values (`TWES_INSTALL=onprem`; a backups' folder named there is dropped, the backups going to this computer's Docker volume), the keys, `releases/` and `state/` put back, the checkout moved to the release, every container stopped (taken again after a cut inside its start, the stack is up), the backups' folder and the edge's authority put back, the database restored to the archive's backup label (pgBackRest) and the files (restic), started, and then its issued documents' chains verified, its data checked and its counts compared with the MANIFEST's `counts` line; a check that fails holds the installation. From its first write it holds the installation, so no tick, update or start acts on half of one: cut short at any step, it says so and stays held, `twes start` and `twes hold off` refuse naming the archive (tick, update, export and status name it too), and `twes import` with the same archive takes it again from the start. It ends with what is left by hand: switch the other computer off for good, the phones, `twes schedule`, a backups' folder, Tailscale or the public name. Written down in `state/imports`. After a `twes reset` cut short, given the export that reset kept aside and no other, it takes the same computer's installation back as it was, its backups' folder where the values name it now, refused while that folder's drive is away (docs/RUNBOOK.md « A reset cut short ») |

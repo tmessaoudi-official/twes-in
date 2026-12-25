@@ -9,6 +9,8 @@
 #   reached    the Tailscale name (TAILNET_HOST) and the public one (PUBLIC_HOST), empty while off, reach every value naming
 #              where the app is answered once given: links and pairing carry the Tailscale name, the passkey, realtime
 #              origins and the edge every name; the API answers only localhost, IPv4 addresses and those names
+#   door       Tailscale's visitors come through one more port of the edge, on 127.0.0.1 alone and only once its name is
+#              given (compose.onprem-tailnet.yaml): the one site that believes the client address it is told
 #   database   api and the workers connect as the application's role; the owner's password reaches postgres and migrate only
 #   required   LAN_HOST and MAILER_SENDER have no default; each secret (the two database passwords, the mail account, the
 #              deep health's token, both backup passphrases) is a compose secret every service that needs it mounts,
@@ -55,8 +57,9 @@ values=(LAN_HOST=$LAN POSTGRES_PASSWORD=gate-postgres POSTGRES_APP_PASSWORD=gate
   MONITOR_HEARTBEAT_TOKEN=gate-heartbeat)
 bucket=(BACKUP_S3_ENDPOINT=e BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r BACKUP_S3_KEY=k BACKUP_S3_SECRET=s)
 shop=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml)
+tailnet=("${shop[@]}" compose.onprem-tailnet.yaml)
 offsite=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml)
-for f in "${offsite[@]}" infra/onprem/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+for f in "${offsite[@]}" compose.onprem-tailnet.yaml infra/onprem/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
   [[ -f "$root/$f" ]] || problem "found no $f"
 done
 ((${#problems[@]})) && finish
@@ -174,7 +177,7 @@ done
 # address, the phone's pairing offers both, and passkeys work on each name, localhost first. A browser names the default
 # port in no origin, so the public name is listed with and without the one the router forwards.
 TAILNET=shop-pc.tail0000.ts.net PUBLIC=shop.example.org
-reached=$(compose shop "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
+reached=$(compose tailnet "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
   || { problem "docker compose config failed with the Tailscale and public names given: $reached"; reached='{}'; }
 for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$TAILNET" "PAIRING_ORIGIN=https://$LAN" "PAIRING_TAILNET_ORIGIN=https://$TAILNET" "APP_WEBAUTHN_RP_ID=localhost" \
@@ -194,6 +197,19 @@ want="https://localhost https://$LAN https://$TAILNET https://$PUBLIC https://$P
 [[ "$got" == "$want" ]] || problem "centrifugo accepts origins [$got] with the Tailscale and public names given, wanted $want"
 hosts_answered "$reached" "the Tailscale and public names given" localhost=yes "$LAN=yes" 192.0.2.77=yes "$TAILNET=yes" \
   "$PUBLIC=yes" "${TAILNET^^}=yes" elsewhere.example=no "$TAILNET.elsewhere.example=no" "x$PUBLIC=no"
+# door: Tailscale, on this computer, passes the shop's visitors to one more port of the edge, which nothing else may reach:
+# the site behind it takes the client's address from who asks, and a phone of the shop's network could then sign in as
+# another. It is published on 127.0.0.1 alone, only with the name, 80 and 443 then on their own two addresses, and no other site of the edge believes that header.
+got=$(jq -r '[.services.edge.ports // [] | .[] | "\(.host_ip // "")|\(.published):\(.target)"] | sort | join(" ")' <<<"$reached")
+[[ "$got" == "127.0.0.1|443:443 127.0.0.1|80:80 127.0.0.1|8446:8446 192.0.2.10|443:443 192.0.2.10|80:80" ]] \
+  || problem "Tailscale's door: the edge publishes [$got] once its name is given, wanted 80 and 443 on 127.0.0.1 and LAN_HOST, never on every address, where Tailscale holds 443 too, and 8446 on 127.0.0.1 alone"
+door=$(sed -n '/^http:\/\/{$TAILNET_HOST}:8446 {$/,/^}$/p' "$root/infra/onprem/Caddyfile")
+if [[ -z "$door" ]]; then problem "infra/onprem/Caddyfile does not answer on port 8446 for the Tailscale name alone (http://{\$TAILNET_HOST}:8446)"
+elif ! grep -qE '^[[:space:]]*trusted_proxies private_ranges$' <<<"$door"; then
+  problem "infra/onprem/Caddyfile: Tailscale's door has no trusted_proxies private_ranges, so every device's address reads as this computer's"
+fi
+[[ "$(grep -cE '^[^#]*trusted_proxies' "$root/infra/onprem/Caddyfile")" -le "$(grep -cE '^[^#]*trusted_proxies' <<<"$door")" ]] \
+  || problem "infra/onprem/Caddyfile: a site besides Tailscale's door has trusted_proxies: a phone of the shop's network could claim another's address"
 jq -e '.services | has("mailpit") | not' <<<"$config" >/dev/null || problem "mailpit starts in a shop's installation: put it behind a profile"
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(pdf_renderer_shut_in "$config")
 jq -e '.services | has("lan") | not' <<<"$config" >/dev/null || problem "development's phone door starts in a shop's installation: the edge is the door"

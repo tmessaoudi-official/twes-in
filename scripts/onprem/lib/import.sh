@@ -177,7 +177,8 @@ What is left by hand, in this order:
   3. Schedule the start at boot and the quarter-hour tick here: twes schedule (Windows: install.ps1).
   4. The backups now go to this computer's Docker volume: name a second disk with BACKUP_DIRECTORY in $values, then
      twes start; the off-site copy follows as it was (twes status says it).
-  5. Tailscale or the public address, if the shop had one: sign this computer in, and point the name at it.
+  5. Tailscale, if the shop had it: in its admin console, « Machines », remove the old computer and give its name to this
+     one, or every passkey made at that address stops working; then twes tailscale on. The public address, if any: point it here.
 EOF
 }
 import_drive_back() { echo "plug its drive back in, or name the folder in BACKUP_DIRECTORY, in $values, if its path changed; then the same twes import again"; }

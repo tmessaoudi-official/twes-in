@@ -12,7 +12,11 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REALTIME_CONNECTOR, type RealtimeConnector } from '../shared/realtime/realtime-connector';
 import { Camera } from '../shared/scan/camera';
-import { PairingApi, type PairingRefusal, PairingRefused } from '../shared/scan/pairing-api';
+import {
+  PairingApi,
+  type PairingRefusal,
+  PairingRefused,
+} from '../shared/scan/pairing/pairing-api';
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { PageMemoryStorage } from '../shared/settings/settings-facade';
 import {

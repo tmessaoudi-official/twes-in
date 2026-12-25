@@ -46,6 +46,16 @@ https://localhost, https://{$LAN_HOST} {
 	reverse_proxy web:80
 }
 
+# The shop's Tailscale address (docs/START.md § 16): Tailscale on this computer ends its TLS and passes the request here,
+# to a port compose.onprem-tailnet.yaml publishes on 127.0.0.1 alone, and only once the name is given; without it, nothing
+# reaches this site. Tailscale writes the device's own address over whatever the device claims, so here, and here alone,
+# X-Forwarded-For is taken from who asks: the sign-in's locks and the journal then name the device, not this computer.
+http://{$TAILNET_HOST}:8446 {
+	reverse_proxy web:80 {
+		trusted_proxies private_ranges
+	}
+}
+
 # Plain HTTP: the authority's root certificate, the one file a phone needs before it trusts the address above, and
 # everything else sent on to HTTPS at the same address.
 http:// {

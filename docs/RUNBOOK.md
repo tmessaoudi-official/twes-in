@@ -528,8 +528,9 @@ operator can reset another's, so whoever runs the installation does it from the 
 Two doors to close, the network's first, then the application's.
 
 1. The network. When the device reached the shop through Tailscale, whoever administers the shop's tailnet removes it
-   from the tailnet in Tailscale's admin console (the « Machines » page, that device's menu): it no longer reaches the
-   shop at all, signed in or not. Untried here: this step is Tailscale's, not the application's.
+   from the tailnet in Tailscale's admin console (the « Machines » page, that device's menu, « Remove »): it no longer
+   reaches the shop at all, signed in or not. When the account it was signed in to was on it, change that account's
+   password too, or the phone may join again. Untried here: this step is Tailscale's, not the application's.
 2. The application. The company's owner opens « Membres », the member's « ⋮ », « Appareils connectés »: each browser
    the member is signed in on that entered this company, by browser, address and last use. « Déconnecter » ends one,
    « Tout déconnecter » all of them, after the owner proves it is them. The session ends at its next request and its

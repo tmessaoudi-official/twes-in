@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CSRF_HEADER } from '../session/csrf-token';
+import { CSRF_HEADER } from '../../session/csrf-token';
 import { PairingApi, PairingRefused } from './pairing-api';
 
 const SCAN_ID = '0199aaaa-0000-4000-8000-0000000000f1';

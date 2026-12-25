@@ -36,7 +36,7 @@ x-onprem-environment: &onprem-environment
   PAIRING_ORIGIN: "https://${LAN_HOST:?set LAN_HOST, this machine's address on the shop's network (scripts/onprem/twes reads it)}"
   PAIRING_TAILNET_ORIGIN: "${TAILNET_HOST:+https://${TAILNET_HOST}}"
   # Where the app is reached from outside, both empty while off: the Tailscale name (TAILNET_HOST, such as
-  # shop-pc.tail1234.ts.net) and the public one (PUBLIC_HOST). The edge answers neither yet (below, its environment).
+  # shop-pc.tail1234.ts.net) and the public one (PUBLIC_HOST), which the edge does not answer yet (below, its environment).
   TAILNET_HOST: "${TAILNET_HOST:-}"
   PUBLIC_HOST: "${PUBLIC_HOST:-}"
   # The Host the API answers (Symfony's own variable): localhost, any IPv4 address, since the network address may change
@@ -67,8 +67,9 @@ services:
         && rm -rf /data/caddy/certificates/local && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     environment:
       LAN_HOST: "${LAN_HOST:?set LAN_HOST, this machine's address on the shop's network (scripts/onprem/twes reads it)}"
-      # The outside names, handed over for the edge's own sites, of which infra/onprem/Caddyfile has none yet: only
-      # localhost and LAN_HOST are answered. Until it has, both stay empty; `twes status` and each start say so of one given.
+      # The outside names, for the edge's own sites: the Tailscale one is answered through a door of this computer alone
+      # (compose.onprem-tailnet.yaml, `twes tailscale on`); the public one has no site yet, so it stays empty, and `twes
+      # status` and each start say so of one given.
       TAILNET_HOST: "${TAILNET_HOST:-}"
       PUBLIC_HOST: "${PUBLIC_HOST:-}"
     volumes:

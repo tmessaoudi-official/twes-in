@@ -163,6 +163,25 @@ wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes status
       quarter hour `twes status` is healthy again and
       `wsl -d Ubuntu --cd ~ -- grep 'starting the installation again' .twes-in/state/twes.log` shows the line.
 
+### 6C. The shop from anywhere: Tailscale
+
+docs/START.md § 16, « Reached from the shop's own devices anywhere », step by step: the account, MagicDNS and HTTPS
+Certificates, Tailscale installed in Windows (never inside Ubuntu), the computer's name, « Disable key expiry ». Then:
+
+```powershell
+wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes update
+wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes tailscale on
+wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes tailscale status
+```
+
+- [ ] « Tailscale on: https://… ». If it refuses, send me what it says: that Windows' Tailscale reaches the application
+      inside Docker is the one thing no test here could try, and nothing was changed.
+- [ ] A phone on mobile data (its Wi-Fi off), Tailscale open on it, opens that address and signs in: a password, then the
+      authenticator's code, since a passkey made at `https://localhost` does not work there. Add one there: « Mon compte ».
+- [ ] The same phone with Tailscale switched off no longer opens it.
+- [ ] `https://localhost` and the shop's Wi-Fi address open as before.
+- [ ] Windows restarted and nobody signed in: three minutes later the phone still opens it.
+
 ## 7. Install day — the shop's own data, in this order
 
 Once § 6 is installed and healthy, at the shop, in Edge on `https://localhost`. The five files are this machine's

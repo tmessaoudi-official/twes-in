@@ -1,0 +1,19 @@
+# A shop reached from its own devices anywhere, over its private Tailscale network (docs/START.md § 16): the layer
+# scripts/deploy/deploy.sh adds over compose.onprem.yaml once the values name this computer in it (TAILNET_HOST), which
+# « twes tailscale on » writes. Tailscale answers https://<that name> on the computer itself, holds its certificate, and
+# passes each request to the door on 8446 (« tailscale serve »).
+# Tailscale then listens on port 443 of this computer's Tailscale address, and a port published on every address is
+# refused while any program listens on a single one: the shop would not start again after a restart of the computer, and
+# started first, it would answer in Tailscale's place. So 80 and 443 are published here on the two addresses the shop is
+# opened at, localhost and the network's, which twes reads at each start (the same one twice, with no network, is one).
+# The door is published on 127.0.0.1 alone: the site behind it takes the client's address from who asks
+# (infra/onprem/Caddyfile), which only Tailscale, on this computer, may say. Another port for a computer where 8446 is
+# taken: TAILNET_DOOR_PORT.
+services:
+  edge:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "${LAN_HOST:?set LAN_HOST}:80:80"
+      - "${LAN_HOST:?set LAN_HOST}:443:443"
+      - "127.0.0.1:${TAILNET_DOOR_PORT:-8446}:8446"

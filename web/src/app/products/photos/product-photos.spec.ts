@@ -12,7 +12,7 @@ import { of } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
 import { Feedback } from '../../shared/feedback/feedback';
 import { LiveChanges } from '../../shared/realtime/live-changes';
-import { PhonePairing, type PhotoTaker } from '../../shared/scan/phone-pairing';
+import { PhonePairing, type PhotoTaker } from '../../shared/scan/pairing/phone-pairing';
 import { Session } from '../../shared/session/session';
 import {
   provideQuietFeedback,
