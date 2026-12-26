@@ -19,6 +19,7 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
 use DoctrineMigrations\Version20261224052500;
@@ -32,6 +33,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class ImportUndoNamesItsMovementMigrationTest extends KernelTestCase
 {
+    use WritesInATransaction;
+
     private Product $drill;
     private StockLocation $shelf;
 
@@ -106,7 +109,7 @@ final class ImportUndoNamesItsMovementMigrationTest extends KernelTestCase
     private function save(StockMovement $movement): StockMovement
     {
         $this->em()->persist($movement);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $movement;
     }

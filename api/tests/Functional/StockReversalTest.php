@@ -222,7 +222,7 @@ final class StockReversalTest extends ApiTestCase
         $ordered = StockMovement::receipt($product, $location, '2', null, self::heldNow(), sourceId: Uuid::v7());
         $imported = StockMovement::receipt($product, $location, '3', null, self::heldNow());
         $imported->importedBy(Uuid::v7());
-        $repository->save($sale, $ordered, $imported);
+        self::inATransaction(static fn () => $repository->save($sale, $ordered, $imported));
 
         foreach ([[$sale, 'not_reversible'], [$ordered, 'not_reversible'], [$imported, 'import_undo']] as [$movement, $reason]) {
             $id = $movement->getId()->toRfc4122();

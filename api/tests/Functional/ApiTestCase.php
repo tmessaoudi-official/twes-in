@@ -40,6 +40,7 @@ use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\InboxDown;
 use App\Tests\Support\MailServerDown;
 use App\Tests\Support\PastFiscalGuard;
+use App\Tests\Support\WritesInATransaction;
 use App\Texts\Application\OverrideText;
 use App\Texts\Domain\Repository\TextOverrideRepository;
 use App\Texts\Domain\ValueObject\TextAddress;
@@ -73,6 +74,7 @@ abstract class ApiTestCase extends WebTestCase
 {
     use ClockSensitiveTrait;
     use PastFiscalGuard;
+    use WritesInATransaction;
 
     /** The authenticator createUser enrols; .env.test's key encrypts it. */
     protected const string AUTHENTICATOR_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';

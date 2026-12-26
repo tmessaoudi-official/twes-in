@@ -196,3 +196,21 @@ test('the fields of one row line up, whatever the length of their labels', async
   );
   await expect(page.getByTestId('settings-title')).toHaveText('Valeurs par défaut');
 });
+
+// Beside two open menus a tablet's page keeps two columns, narrower than the longest choices: each is read whole, on
+// two lines where it must be, since a choice cut short reads as another one.
+test('on a tablet, no choice of the settings is cut short', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await signIn(page);
+  await page.goto('/settings');
+  await expect(page.getByTestId('field-import__decimal_mark')).toBeVisible();
+  const choices = page.locator('.twes-form-fields app-select .twes-value');
+  await expect.poll(() => choices.count()).toBeGreaterThan(5);
+  expect(
+    await choices.evaluateAll((values) =>
+      values
+        .filter((value) => value.scrollWidth > value.clientWidth + 1)
+        .map((value) => value.textContent.trim()),
+    ),
+  ).toEqual([]);
+});

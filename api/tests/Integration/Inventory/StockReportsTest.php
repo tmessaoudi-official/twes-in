@@ -34,6 +34,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\MakesMovedDocuments;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -45,6 +46,7 @@ use Symfony\Component\Uid\Uuid;
 final class StockReportsTest extends KernelTestCase
 {
     use MakesMovedDocuments;
+    use WritesInATransaction;
 
     private Company $company;
     private Company $globex;
@@ -207,7 +209,7 @@ final class StockReportsTest extends KernelTestCase
     private function save(StockMovement $movement): StockMovement
     {
         $this->em()->persist($movement);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $movement;
     }

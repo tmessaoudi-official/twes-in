@@ -78,7 +78,8 @@ the end of § Lessons here.
   [TO=<commit>]` (`scripts/onprem/update-rehearsal.sh`, compose project `twes-update-rehearsal`, 80 and 443, about
   twenty minutes, never beside `make onprem-check`) takes the update that shop will take on its own files before each
   tag: the release out installed by `twes update`, the files imported, the commit taken by `twes update`, every table,
-  the products list and the migrations read back.
+  the products list and the migrations read back. The three ask `scripts/lib/edge-ports.sh` first, which names whoever
+  listens on 80 or 443 at any address: on some hosted runners it is GitHub's own proxy, and the job is run again.
 - The monitor (`docs/START.md` § 15), on a machine of its own: `infra/monitor/compose.yaml` (Gatus reading `/api/health/deep`
   with `MONITOR_TOKEN` and taking the backups' heartbeats, alerting by mail and Telegram on a public page whose lines hide
   their details, `gatus.yaml`; GlitchTip all-in-one with no Valkey and its PostgreSQL; a Caddy edge), values from

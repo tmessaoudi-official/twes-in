@@ -1136,7 +1136,7 @@ final class QuotesTest extends ApiTestCase
         $customer = $this->em()->find(Customer::class, $customerId) ?? throw new \LogicException('no customer');
         $contact = Contact::create($customer, new ContactDetails($firstName, $lastName, null, null, null), false, self::heldNow());
         $this->em()->persist($contact);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $contact->getId()->toRfc4122();
     }

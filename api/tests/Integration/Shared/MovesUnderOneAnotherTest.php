@@ -23,6 +23,7 @@ use App\Records\Application\RecordStore;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -34,6 +35,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class MovesUnderOneAnotherTest extends KernelTestCase
 {
+    use WritesInATransaction;
+
     private Company $company;
 
     protected function setUp(): void
@@ -102,7 +105,7 @@ final class MovesUnderOneAnotherTest extends KernelTestCase
     /** The records engine, which merges a category into another and puts a deleted one back, holds the same lock. */
     public function testTheRecordsEngineHoldsTheSameTree(): void
     {
-        static::getContainer()->get(RecordStore::class)->holdTree($this->company->getId(), 'product_category');
+        self::inATransaction(fn () => static::getContainer()->get(RecordStore::class)->holdTree($this->company->getId(), 'product_category'));
 
         self::assertSame(1, $this->held('product_category'));
     }

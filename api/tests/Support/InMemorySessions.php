@@ -61,6 +61,12 @@ final class InMemorySessions implements UserSessionRepository
         return $recorded ?? $session;
     }
 
+    public function enter(UserSession $session, array $companyIds): void
+    {
+        $session->entered($companyIds);
+        $this->save($session);
+    }
+
     public function save(UserSession $session): void
     {
         ++$this->saves;

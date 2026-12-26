@@ -602,12 +602,12 @@ final class DeliveryNotesTest extends ApiTestCase
         $customer = $this->em()->find(Customer::class, Uuid::fromString($this->customerId)) ?? throw new \LogicException('no customer');
         $contact = Contact::create($customer, new ContactDetails('Ahmed', 'Ben Salah', null, null, null), false, self::heldNow());
         $this->em()->persist($contact);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $ahmed = $contact->getId()->toRfc4122();
         $elsewhere = $this->customer('CLI-0002', 'standard');
         $theirs = Contact::create($elsewhere, new ContactDetails('Someone', 'Else', null, null, null), false, self::heldNow());
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         $receivers = function (string $customerId): array {
             $this->getJson($this->companyPath().'/delivery-note-options/customers/'.$customerId.'/receivers');
@@ -709,7 +709,7 @@ final class DeliveryNotesTest extends ApiTestCase
         $theirs = DeliveryNote::create($globex, $theirEstablishment, $theirCustomer, new DeliveryNoteHeader(), [], self::heldNow());
         $this->em()->persist($theirContact);
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $theirId = $theirs->getId()->toRfc4122();
         $theirPath = '/api/companies/'.$globex->getId()->toRfc4122().'/delivery-notes/'.$theirId;
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['delivery_note.read'], 'reader');
@@ -904,7 +904,7 @@ final class DeliveryNotesTest extends ApiTestCase
         $theirEstablishment = static::getContainer()->get(EstablishmentRepository::class)->ofCompany($globex->getId())[0];
         $theirs = DeliveryNote::create($globex, $theirEstablishment, $this->customer('CLI-0001', 'standard', company: $globex), new DeliveryNoteHeader(), [], self::heldNow());
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['delivery_note.read'], 'reader');
         $this->signedIn(['delivery_note.read', 'delivery_note.write']);
         $this->postJson($this->path(), $this->note());

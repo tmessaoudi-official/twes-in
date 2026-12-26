@@ -41,6 +41,30 @@ final class SessionRecordedOnceTest extends ApiTestCase
         self::assertTrue($record->hasEntered($globex), 'what the second had to note is noted on the record of the first');
     }
 
+    /** Two tabs entering a company each at the same moment: the later write keeps what the earlier one noted. */
+    public function testACompanyEnteredBesideAnotherRequestsIsKeptWithIt(): void
+    {
+        $user = $this->createUser('someone@twes.local', 'password-1234');
+        $this->sessions()->seen($user->getId(), 'session-a', null, 'Firefox', '203.0.113.7');
+        $read = $this->sessions()->recorded('session-a');
+        self::assertNotNull($read);
+        $acme = Uuid::v7();
+        $globex = Uuid::v7();
+        // The other tab's request, stored since this one read the record.
+        $this->em()->getConnection()->executeStatement('UPDATE user_session SET companies = ? WHERE id = ?', [json_encode([$acme->toRfc4122()], \JSON_THROW_ON_ERROR), $read->getId()->toRfc4122()]);
+
+        // It enters the other tab's company too, which its own reading does not know was noted.
+        $this->sessions()->seen($user->getId(), 'session-a', $read, 'Firefox', '203.0.113.7', [$acme, $globex]);
+
+        $this->em()->refresh($read);
+        self::assertSame([$acme->toRfc4122(), $globex->toRfc4122()], $read->getCompanies());
+
+        // Sent again, it notes nothing twice.
+        $this->sessions()->seen($user->getId(), 'session-a', $read, 'Firefox', '203.0.113.7', [$globex, $acme]);
+        $this->em()->refresh($read);
+        self::assertSame([$acme->toRfc4122(), $globex->toRfc4122()], $read->getCompanies());
+    }
+
     /** Ended from another device between the two: the second request does not bring it back. */
     public function testARecordEndedMeanwhileIsLeftEnded(): void
     {

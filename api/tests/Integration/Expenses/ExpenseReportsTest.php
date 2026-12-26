@@ -33,6 +33,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -42,6 +43,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class ExpenseReportsTest extends KernelTestCase
 {
+    use WritesInATransaction;
+
     private Company $company;
     private Vendor $steg;
     private ExpenseCategory $energy;
@@ -193,7 +196,7 @@ final class ExpenseReportsTest extends KernelTestCase
         if ($paid) {
             $expense->pay(PaymentMethod::Cash, new \DateTimeImmutable($day), $now, $now);
         }
-        static::getContainer()->get(ExpenseRepository::class)->save($expense);
+        self::inATransaction(static fn () => static::getContainer()->get(ExpenseRepository::class)->save($expense));
     }
 
     private function em(): EntityManagerInterface

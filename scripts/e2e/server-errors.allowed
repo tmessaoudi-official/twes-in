@@ -1,0 +1,4 @@
+# Server errors a browser run causes on purpose, which scripts/e2e/server-errors.sh passes over: one a line,
+# `<service> | <what the refusal prints after the count> | <why it is deliberate>`. One not met in a run is not an error:
+# each shard runs its own scenarios. An answer a scenario makes up in the browser (page.route) never reaches the server
+# and needs no line.

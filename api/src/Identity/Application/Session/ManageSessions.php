@@ -84,12 +84,12 @@ final readonly class ManageSessions implements DeclaresAuditActions
             return;
         }
         // Written only when a company is new to it or its last use is old enough to note, never on every request.
-        $entered = $known->entered($companies);
-        $due = $known->getLastSeenAt() <= $now->sub(new \DateInterval($this->touchEvery));
-        if ($due) {
-            $known->touch($now);
+        $new = array_values(array_filter($companies, static fn (Uuid $companyId): bool => !$known->hasEntered($companyId)));
+        if ([] !== $new) {
+            $this->sessions->enter($known, $new);
         }
-        if ($entered || $due) {
+        if ($known->getLastSeenAt() <= $now->sub(new \DateInterval($this->touchEvery))) {
+            $known->touch($now);
             $this->sessions->save($known);
         }
     }

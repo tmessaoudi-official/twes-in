@@ -38,5 +38,13 @@ interface UserSessionRepository
      */
     public function recordOnce(UserSession $session): ?UserSession;
 
+    /**
+     * Notes companies the session has just entered beside those its record holds now, whatever another request of the
+     * same session noted since this one read it; a session ended meanwhile is left as it is.
+     *
+     * @param list<Uuid> $companyIds
+     */
+    public function enter(UserSession $session, array $companyIds): void;
+
     public function save(UserSession $session): void;
 }
