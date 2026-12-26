@@ -11,6 +11,7 @@ import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
   provideTranslateService,
+  TranslateService,
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -2249,16 +2250,24 @@ describe('InvoicePage', () => {
       lines: [
         {
           ...draft.lines[0],
-          quantity: '6.000',
+          quantity: '1.250',
           sourceDeliveryNoteLineId: 'dl1',
-          sourceLeft: '6.000',
+          sourceLeft: '1.250',
         },
       ],
     });
     await open('i1');
 
-    expect((q('line-0-product') as HTMLInputElement).disabled).toBe(true);
     expect(text('line-0-source-left')).toContain('invoices.lines.source_left');
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation(
+      translate.getCurrentLang() ?? 'fr',
+      { 'invoices.lines.source_left': 'reste {{left}}' },
+      true,
+    );
+    await settle();
+    expect(text('line-0-source-left')).toContain('reste 1,25');
+    expect((q('line-0-product') as HTMLInputElement).disabled).toBe(true);
     expect(q('line-0-quantity-error')).toBeNull();
 
     type('line-0-quantity', '7');
@@ -2273,7 +2282,7 @@ describe('InvoicePage', () => {
     expect(document.activeElement).toBe(q('line-0-quantity'));
     expect(q('line-0-quantity')?.getAttribute('aria-invalid')).toBe('true');
 
-    type('line-0-quantity', '6');
+    type('line-0-quantity', '1');
     await settle();
     expect(q('line-0-quantity')?.getAttribute('aria-invalid')).toBe('false');
     expect(q('line-0-quantity-error')).toBeNull();

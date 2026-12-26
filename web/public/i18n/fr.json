@@ -2166,7 +2166,7 @@
       "incomplete": "Chaque ligne a besoin d’une quantité, et d’un lot pour un produit suivi.",
       "recorded": "Comptage enregistré : {{count}} {count, plural, one {ligne} other {lignes}}.",
       "at_location": "Comptage à : {{name}}.",
-      "tallied": "{{name}} : {{quantity}} {quantity, plural, one {compté} other {comptés}}.",
+      "tallied": "{{name}} : {{written}} {quantity, plural, one {compté} other {comptés}}.",
       "read_only": "Vous pouvez compter, mais pas enregistrer : l’enregistrement demande le droit d’écrire le stock."
     },
     "labels": {

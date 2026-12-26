@@ -86,7 +86,7 @@
       "reorder_point_note": "La quantité à laquelle, ou sous laquelle, le produit est à racheter, dans l’établissement de son emplacement habituel (ou le seul établissement).",
       "reference_optional_note": "Facultative. Laissée vide, le produit reçoit la suivante du format de l’entreprise, et une seconde importation le retrouve par son code-barres.",
       "location": "Emplacement du stock",
-      "location_note": "Le code de l’emplacement où va la quantité. Laissé vide : l’emplacement habituel de la ligne ou du produit, sinon l’emplacement par défaut de l’établissement s’il n’y en a qu’un.",
+      "location_note": "Le code de l’emplacement où va la quantité. Laissé vide : l’emplacement habituel de la ligne ou du produit, sinon l’emplacement par défaut de l’établissement, si l’entreprise n’a qu’un établissement.",
       "cost_price_gross": "Prix de revient TTC",
       "cost_price_gross_note": "Le coût d’une unité TVA comprise, tel que le fournisseur le facture, au plus à 4 décimales : il est ramené hors TVA au taux du produit. Une entreprise au régime forfaitaire, qui ne récupère pas la TVA, le garde tel quel.",
       "default_taxes_switch": "Donner les taxes par défaut aux nouveaux produits qui n’en nomment pas",
@@ -139,9 +139,9 @@
       "reference_or_barcode_note": "La référence du produit, ou son code-barres unitaire à sa place : importez les produits d’abord.",
       "barcode": "Code-barres unitaire",
       "barcode_note": "Le code que la douchette lit sur le produit, pour une ligne sans référence. Avec les deux, ils désignent le même produit.",
-      "location_optional_note": "Le code de l’emplacement, tel qu’il figure dans Stock. Laissé vide : l’emplacement habituel du produit, sinon l’emplacement par défaut de l’établissement s’il n’y en a qu’un.",
+      "location_optional_note": "Le code de l’emplacement, tel qu’il figure dans Stock. Laissé vide : l’emplacement habituel du produit, sinon l’emplacement par défaut de l’établissement, si l’entreprise n’a qu’un établissement.",
       "unit_cost": "Coût unitaire",
-      "unit_cost_note": "Ce qu’a coûté une unité ajoutée. Laissé vide : le coût du produit. Jamais avec une quantité comptée."
+      "unit_cost_note": "Ce qu’a coûté une unité ajoutée. Laissé vide : le coût du produit, ou le coût moyen du stock si l’entreprise l’a choisi. Jamais avec une quantité comptée."
     },
     "product_vendors": {
       "product_reference": "Référence produit",
@@ -299,7 +299,7 @@
     },
     "stock": {
       "stock_add": "Quantité à ajouter",
-      "stock_add_note": "Ce qui arrive en plus de ce qui est là : une entrée en stock, au coût du produit. Avec une virgule ou un point, dans les décimales de l’unité.",
+      "stock_add_note": "Ce qui arrive en plus de ce qui est là : une entrée en stock, au coût du produit, ou au coût moyen si l’entreprise l’a choisi. Avec une virgule ou un point, dans les décimales de l’unité.",
       "stock_count": "Quantité comptée",
       "stock_count_note": "Ce qui est là, à la place de ce que dit le stock : le même fichier importé deux fois laisse le même stock. Une seule des deux quantités par ligne.",
       "recount": "Recompter",

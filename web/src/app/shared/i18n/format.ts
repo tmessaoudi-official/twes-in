@@ -46,6 +46,16 @@ export function plainDecimal(value: string): string {
   return atScale(value, 0);
 }
 
+/**
+ * The decimals of a currency, CLDR's as the API's `IntlCurrencyScales`: three for the dinar, two for the euro, whatever
+ * the language, so none is named. Null for no currency.
+ */
+export function currencyScale(currency: string | undefined): number | null {
+  if (currency === undefined) return null;
+  const style = new Intl.NumberFormat(undefined, { style: 'currency', currency });
+  return style.resolvedOptions().maximumFractionDigits ?? null;
+}
+
 /** How many decimals a quantity carries once the zeros the API pads it with are left out: none for « 2.000 ». */
 export function decimalsOf(value: string): number {
   return (plainDecimal(value).split('.')[1] ?? '').length;

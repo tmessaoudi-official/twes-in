@@ -172,10 +172,14 @@ export function addCount(quantity: string, count: number): string {
   return match[2] === undefined ? whole : `${whole}.${match[2]}`;
 }
 
-/** What a screen says of a scan that landed on its lines: the product added, or its line's new quantity. */
+/**
+ * What a screen says of a scan that landed on its lines: the product added, or its line's new quantity, `written` as
+ * the reader reads one.
+ */
 export function placedOutcome(
   placed: ScanPlacement,
   product: { readonly name: string; readonly unitPrice: string },
+  written: (quantity: string) => string,
 ): ScanOutcome {
   const { name } = product;
   return placed.added
@@ -183,7 +187,7 @@ export function placedOutcome(
     : {
         kind: 'done',
         key: 'scan.incremented',
-        params: { name, quantity: placed.quantity },
+        params: { name, quantity: written(placed.quantity) },
         product,
         undo: placed.undo,
       };

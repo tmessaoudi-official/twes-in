@@ -238,6 +238,21 @@ final class ScanPairingTest extends ApiTestCase
         $this->assertTheWaitIsSaid(900);
     }
 
+    public function testAPhonesRequestsAreBudgetedByItsPairingAndItsKey(): void
+    {
+        $this->phone();
+        $path = '/api/scan-pairings/0199aaaa-0000-7000-8000-00000000dead/realtime-token';
+        for ($asked = 0; $asked < 240; ++$asked) {
+            $this->postJson($path, null, server: ['HTTP_X_PAIRING_KEY' => str_repeat('0', 64)]);
+        }
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $this->postJson($path, null, server: ['HTTP_X_PAIRING_KEY' => str_repeat('0', 64)]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertTheWaitIsSaid(60);
+    }
+
     /** The scanner is a module a company switches off (docs/SPEC.md § 7, 2026-10-06 21:02): then no tab and no phone is answered. */
     public function testASwitchedOffScannerAnswersNeitherTheTabNorThePhone(): void
     {

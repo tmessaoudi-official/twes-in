@@ -2166,7 +2166,7 @@
       "incomplete": "Every line needs a quantity, and a tracked product its lot.",
       "recorded": "Count recorded: {{count}} {count, plural, one {line} other {lines}}.",
       "at_location": "Counting at: {{name}}.",
-      "tallied": "{{name}}: {{quantity}} counted.",
+      "tallied": "{{name}}: {{written}} counted.",
       "read_only": "You may count, but not record: recording needs the right to write stock."
     },
     "labels": {

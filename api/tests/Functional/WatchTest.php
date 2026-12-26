@@ -312,6 +312,30 @@ final class WatchTest extends ApiTestCase
         self::assertSame(['VIS'], $this->belowZero(), 'kept again, it is listed again');
     }
 
+    /** Nothing honest clears the row of goods whose stock is no longer kept: a count, a loss or a move of them is refused. */
+    public function testAProductWhoseStockIsNoLongerKeptLeavesEveryStockSubject(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'stock.read', 'stock.write']);
+        $this->track('COLLE');
+        $this->receive('COLLE', '2', 'L-OLD', '-1 days');
+        $this->receive('COLLE', '3', 'L-SOON', '+10 days');
+        $this->receive('GANT', '10');
+        $this->deliver('GANT', '9');
+        $this->sendJson('PUT', $this->company().'/products/'.$this->products['VIS'].'/reorder-points/'.$this->establishmentId, ['quantity' => '10', 'version' => $this->storedVersion('product', $this->products['VIS'])]);
+        self::assertResponseIsSuccessful();
+        $listed = fn (): array => array_map(fn (string $kind): int => \count($this->rows($kind)), ['stock.lot_expired', 'stock.lot_expiring', 'stock.reorder_point', 'stock.running_out']);
+        self::assertSame([1, 1, 1, 1], $listed(), 'while stock is kept of them');
+
+        foreach (['VIS', 'GANT', 'COLLE'] as $reference) {
+            $this->em()->persist(new Setting(SettingAddress::product($this->managed(), Uuid::fromString($this->products[$reference])), 'article.stock_tracking', false, self::heldNow()));
+        }
+        $this->em()->flush();
+
+        self::assertSame([0, 0, 0, 0], $listed());
+        $this->getJson($this->watch());
+        self::assertSame([], $this->subjects(), 'and counted as listed');
+    }
+
     public function testTheStockTabsBelowZeroHoldsTheSubjectsRows(): void
     {
         // The subject links the stock tab's « Sous zéro » as holding the same rows: one subject, one answer. A level of a

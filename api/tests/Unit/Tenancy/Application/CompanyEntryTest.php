@@ -15,6 +15,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Support\InMemoryCompanyProofs;
+use App\Tests\Support\InMemoryCustomerScreenLock;
 use App\Tests\Support\InMemoryMemberships;
 use App\Tests\Support\SupportDoubles;
 use PHPUnit\Framework\TestCase;
@@ -77,6 +78,24 @@ final class CompanyEntryTest extends TestCase
         $clock->modify('+20 minutes');
         self::assertTrue($entry->wouldAwaitProof($this->user->getId(), $this->second->getId()), 'the live connection renews itself');
         self::assertTrue($entry->awaitsProof($this->user->getId(), $this->second->getId()), 'the bell reads every company, which is work in none');
+    }
+
+    public function testAHeldCustomerScreenStandsForItsCompanysProofAloneAndRenewsNone(): void
+    {
+        $clock = new MockClock('2026-10-29 08:00:00');
+        $screen = new InMemoryCustomerScreenLock();
+        $entry = SupportDoubles::entry($this->memberships, new InMemoryCompanyProofs(), $clock, $screen);
+        $entry->proved($this->second->getId());
+        $screen->lock($this->user->getId(), $this->second->getId());
+
+        $clock->modify('+13 hours');
+        self::assertFalse($entry->awaitsProof($this->user->getId(), $this->second->getId()));
+        self::assertFalse($entry->wouldAwaitProof($this->user->getId(), $this->second->getId()));
+        self::assertEquals([$this->first->getId()], $entry->awaitingProof($this->user->getId()), 'the screen still hears its company');
+        self::assertTrue($entry->awaitsProof($this->user->getId(), $this->first->getId()));
+
+        $screen->release();
+        self::assertTrue($entry->awaitsProof($this->user->getId(), $this->second->getId()));
     }
 
     public function testANewSignInStartsWithNothingProved(): void

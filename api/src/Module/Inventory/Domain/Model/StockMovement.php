@@ -185,6 +185,13 @@ class StockMovement implements CompanyOwned
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $importRunId = null;
 
+    /**
+     * The unit the quantity counts, the product's as it moved; none on one written before it was kept, an import's undo aside. An id
+     * rather than a relation: it is only compared, and never read to anybody.
+     */
+    #[ORM\Column(type: 'uuid', nullable: true)]
+    private ?Uuid $unitId;
+
     /** The movement this one takes back, for « Annuler ce mouvement »; each is taken back once, which the index holds. */
     #[ORM\ManyToOne(targetEntity: self::class)]
     #[ORM\JoinColumn(name: 'reverses_movement_id', nullable: true)]
@@ -211,6 +218,7 @@ class StockMovement implements CompanyOwned
         $this->lot = $lot;
         $this->kind = $kind;
         $this->quantity = $quantity;
+        $this->unitId = $product->getUnit()->getId();
         $this->sourceType = $sourceType;
         $this->sourceId = $sourceId;
         $this->recordedBy = $recordedBy;
@@ -421,6 +429,14 @@ class StockMovement implements CompanyOwned
             self::SOURCE_MOVE => null,
             default => 'not_reversible',
         };
+    }
+
+    /** Whether its product is still what moved: goods, counted in the same unit and told apart the same way. */
+    public function stillFitsItsProduct(): bool
+    {
+        return ProductKind::Goods === $this->product->getDetails()->kind
+            && (null === $this->unitId || $this->unitId->equals($this->product->getUnit()->getId()))
+            && (null === $this->lot) === (ProductTracking::None === $this->product->getTracking());
     }
 
     /** The movement this one takes back by « Annuler ce mouvement »; none for any other. */

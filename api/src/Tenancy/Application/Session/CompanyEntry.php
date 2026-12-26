@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Application\Session;
 
+use App\Identity\Application\CustomerScreen\CustomerScreenLock;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -20,12 +21,17 @@ use Symfony\Component\Uid\Uuid;
  * the sign-in when its factors are ones that company accepts. A proof holds until sign-out, for as long as it is used
  * within the idle time, and no longer than its lifetime in all. Someone in one company is never asked, and support's
  * read-only way into a company is no membership and is never asked either.
+ *
+ * A sign-in held on a company's customer screen is not asked for that company while it is held: who turned the screen to
+ * the customer had proved it, a held sign-in reaches only what that screen reads, and a customer in front of it must
+ * never be shown the clerk's password form. The hold renews nothing: once left, a proof that lapsed meanwhile is asked.
  */
 final readonly class CompanyEntry
 {
     public function __construct(
         private MembershipRepository $memberships,
         private CompanyProofs $proofs,
+        private CustomerScreenLock $customerScreen,
         private ClockInterface $clock,
         #[Autowire(param: 'app.company_proof.idle')]
         private string $idle,
@@ -63,6 +69,9 @@ final readonly class CompanyEntry
 
     private function asks(Uuid $userId, Uuid $companyId, \DateTimeImmutable $now): bool
     {
+        if (true === $this->customerScreen->lockedFor($userId)?->equals($companyId)) {
+            return false;
+        }
         if (null === $this->memberships->ofUserInCompany($userId, $companyId)) {
             return false;
         }
@@ -89,10 +98,11 @@ final readonly class CompanyEntry
             return [];
         }
         $now = $this->clock->now();
+        $held = $this->customerScreen->lockedFor($userId);
         $awaiting = [];
         foreach ($memberships as $membership) {
             $companyId = $membership->getCompany()->getId();
-            if (null === $this->standing($companyId, $now)) {
+            if (null === $this->standing($companyId, $now) && true !== $held?->equals($companyId)) {
                 $awaiting[] = $companyId;
             }
         }

@@ -10,8 +10,11 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Identity\Domain\Model\User;
+use App\Identity\Domain\ValueObject\Email;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Role;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -135,6 +138,37 @@ final class CustomerScreenLockTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->getJson($this->companyPath().'/customers');
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * A customer in front of the screen is never asked for the clerk's password, and nothing they could type would be
+     * taken: the hold itself stands for the company's proof, which a clerk of two companies gave to open the screen.
+     */
+    public function testAHeldScreenOutlastsTheCompanysProofAndLeavingItAsksForThatProofAgain(): void
+    {
+        $other = $this->createCompany('Other');
+        $clerk = $this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('clerk@twes.local')]);
+        self::assertNotNull($clerk);
+        $this->addMembership($clerk, $other, Role::OWNER);
+        $this->login('clerk@twes.local', self::PASSWORD);
+        $this->getJson($this->companyPath().'/customers');
+        self::assertResponseIsSuccessful('the sign-in opened this company, so it is proved');
+        $this->postJson($this->companyPath().'/customer-screen/lock', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->moveClock('+31 minutes');
+
+        $this->getJson($this->companyPath().'/customer-screen/products?q=x');
+        self::assertResponseIsSuccessful();
+        $this->getJson('/api/auth/me');
+        self::assertNull($this->json()['companyProof'], 'nor does the page ask for it');
+
+        $this->stepUp(self::PASSWORD);
+        $this->sendJson('DELETE', self::LOCK);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson($this->companyPath().'/customers');
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertStringContainsString('company_proof_required', $this->stringAt($this->json(), 'detail'), 'the hold left no lapsed proof standing');
     }
 
     public function testLeavingTakesAFreshProofAndSpendsIt(): void

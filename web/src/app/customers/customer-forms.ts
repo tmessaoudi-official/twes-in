@@ -25,6 +25,7 @@ import type {
 } from '../shared/form/form-types';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
+import { plainDecimal } from '../shared/i18n/format';
 import { withCustomColumns } from '../shared/list/list-view';
 import {
   CUSTOMER_KINDS,
@@ -541,7 +542,7 @@ export function customerValues(
     phone: row?.phone ?? '',
     website: row?.website ?? '',
     taxRegime: row?.taxRegime ?? options.regimes[0]?.code ?? '',
-    defaultDiscountRate: row?.defaultDiscountRate ?? '',
+    defaultDiscountRate: plainDecimal(row?.defaultDiscountRate ?? ''),
     notes: row?.notes ?? '',
     toCheck: row?.toCheck ?? false,
     checkNote: row?.checkNote ?? '',

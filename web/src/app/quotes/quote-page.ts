@@ -1433,6 +1433,7 @@ export class QuotePage {
         },
       },
       { name: product.name, unitPrice: named.unitPriceGross },
+      (quantity) => this.format.quantity(quantity),
     );
   }
 

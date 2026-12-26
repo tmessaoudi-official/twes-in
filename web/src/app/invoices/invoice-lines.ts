@@ -364,7 +364,10 @@ export class InvoiceLines {
    */
   protected leftOf(line: LineGroup): string | null {
     this.revision();
-    return this.readOnly() || this.errorOf(line, 'quantity') !== null ? null : sourceLeftOf(line);
+    const left = sourceLeftOf(line);
+    return left === null || this.readOnly() || this.errorOf(line, 'quantity') !== null
+      ? null
+      : this.format.quantity(left);
   }
 
   protected readonly figuresOf = figuresByLine(this.figures, this.lines);

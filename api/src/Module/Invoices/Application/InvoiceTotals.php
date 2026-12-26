@@ -259,7 +259,8 @@ final readonly class InvoiceTotals
      * What each line of a credit note comes to where it completes the invoice line it names, piece after piece: the
      * invoice rounded that line once and each credit note rounds its pieces, so they can come to a unit more or less
      * than the line. It takes what is left of the line's net where the difference is what that rounding can make, one
-     * unit each time the line was rounded, so a line crediting another price is never bent to the invoice's.
+     * unit each time the line was rounded, and only while every piece was credited at the line's own price and rate: a
+     * price someone changed, on this note or on one before it, is theirs, never a rounding.
      *
      * @return array<int, string> by the line's position
      */
@@ -270,9 +271,10 @@ final readonly class InvoiceTotals
             return [];
         }
         $figures = $corrected->getIssuedFigures()->lines ?? [];
-        $credited = [];
+        $credited = $priced = [];
         foreach ($corrected->getLines() as $index => $line) {
             if (null === $line->getDeduction() && isset($figures[$index])) {
+                $priced[$line->getId()->toRfc4122()] = $line;
                 $credited[$line->getId()->toRfc4122()] = [Decimal::of($line->getQuantity()), Decimal::absolute(Decimal::of($figures[$index]['net']))];
             }
         }
@@ -284,10 +286,12 @@ final readonly class InvoiceTotals
             $net[$id] = $net[$id]->add(Decimal::absolute(Decimal::of($amount)));
             ++$times[$id];
         };
+        $repriced = [];
         foreach (self::issuedSiblings($corrected, $correction) as $sibling) {
             foreach ($sibling->getLines() as $index => $line) {
                 $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
-                if (isset($credited[$id])) {
+                if (isset($credited[$id], $priced[$id])) {
+                    $repriced[$id] = ($repriced[$id] ?? false) || !self::sameTerms($line, $priced[$id]);
                     $take($id, $line->getQuantity(), $sibling->getIssuedFigures()->lines[$index]['net'] ?? '0');
                 }
             }
@@ -298,13 +302,14 @@ final readonly class InvoiceTotals
         $left = [];
         foreach ($correction->getLines() as $position => $line) {
             $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
-            if (!isset($credited[$id])) {
+            if (!isset($credited[$id], $priced[$id])) {
                 continue;
             }
+            $repriced[$id] = ($repriced[$id] ?? false) || !self::sameTerms($line, $priced[$id]);
             $own ??= $this->calculated($correction, null, false, [], [])->lines;
             $before = $net[$id];
             $take($id, $line->getQuantity(), $own[$position]->net);
-            if (0 !== $quantity[$id]->compare($credited[$id][0])) {
+            if ($repriced[$id] || 0 !== $quantity[$id]->compare($credited[$id][0])) {
                 continue;
             }
             $rest = $credited[$id][1]->sub($before);
@@ -315,6 +320,13 @@ final readonly class InvoiceTotals
         }
 
         return $left;
+    }
+
+    /** Whether a piece is credited at the invoice line's own price and discount rate; a discount given as an amount is shared by quantity. */
+    private static function sameTerms(InvoiceLine $piece, InvoiceLine $line): bool
+    {
+        return 0 === Decimal::of($piece->getUnitPriceNet())->compare(Decimal::of($line->getUnitPriceNet()))
+            && 0 === Decimal::of($piece->getDiscountRate() ?? '0')->compare(Decimal::of($line->getDiscountRate() ?? '0'));
     }
 
     /**

@@ -3094,21 +3094,40 @@ final class InvoicesTest extends ApiTestCase
             $this->getJson($this->path($id));
             self::assertSame(['paid', '0.000'], [$this->json()['status'], $this->json()['amountDue']]);
         }
+    }
 
-        // Only rounding is taken up: the last piece credited at another price keeps it.
-        $line = ['description' => 'Vis', 'quantity' => '2', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '10', 'taxComponentIds' => []];
+    /**
+     * Only rounding is taken up: a piece credited at another price keeps it, however near, and a later one at the
+     * invoice's own price gives none of it back.
+     *
+     * @param list<array{array<string, string>, string}> $pieces
+     */
+    #[DataProvider('piecesAtAnotherPrice')]
+    public function testAPieceCreditedAtAnotherPriceKeepsIt(string $quantity, array $pieces): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $line = ['description' => 'Vis', 'quantity' => $quantity, 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '10', 'taxComponentIds' => []];
         $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => [], 'lines' => [$line]]));
         $id = $this->stringAt($this->json(), 'id');
         $credited = array_column($this->arrayAt($this->json(), 'lines'), 'id')[0] ?? null;
         $this->postJson($this->path($id).'/issue', null);
-        foreach (['10' => '-10.000', '9' => '-9.000'] as $price => $net) {
+        foreach ($pieces as [$changed, $net]) {
             $this->postJson($this->path($id).'/credit-notes', ['creditNoteReason' => 'Retour']);
             $creditId = $this->stringAt($this->json(), 'id');
-            $this->sendJson('PUT', $this->path($creditId), $this->invoice(['version' => $this->storedVersion('invoice', $creditId), 'documentTaxComponentIds' => [], 'lines' => [[...$line, 'quantity' => '1', 'unitPriceNet' => (string) $price, 'creditedLineId' => $credited]]]));
+            $this->sendJson('PUT', $this->path($creditId), $this->invoice(['version' => $this->storedVersion('invoice', $creditId), 'documentTaxComponentIds' => [], 'lines' => [[...$line, 'quantity' => '1', 'creditedLineId' => $credited, ...$changed]]]));
             $this->postJson($this->path($creditId).'/issue', null);
             self::assertResponseIsSuccessful();
             self::assertSame($net, $this->json()['subtotalNet']);
         }
+    }
+
+    /** @return iterable<string, array{string, list<array{array<string, string>, string}>}> */
+    public static function piecesAtAnotherPrice(): iterable
+    {
+        yield 'far from it' => ['2', [[[], '-10.000'], [['unitPriceNet' => '9'], '-9.000']]];
+        yield 'as near as rounding' => ['1', [[['unitPriceNet' => '9.998'], '-9.998']]];
+        yield 'the first piece, then one at the price' => ['2', [[['unitPriceNet' => '9.999'], '-9.999'], [[], '-10.000']]];
+        yield 'at a rate the invoice did not give' => ['1', [[['discountRate' => '0.01'], '-9.999']]];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 import { inject, Injectable, Injector } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { currencyScale } from '../i18n/format';
 import { FormatFacade } from '../i18n/format-facade';
 import { Session } from '../session/session';
 import { sizeText, typeNames } from './file-limits';
@@ -63,11 +64,6 @@ export class RefusalFigures {
   }
 
   private currencyScale(): number | null {
-    const currency = this.injector.get(Session).me()?.company?.currency;
-    return currency === undefined
-      ? null
-      : // A currency's decimals are CLDR's for the currency, whatever the language, so none is named.
-        (new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions()
-          .maximumFractionDigits ?? null);
+    return currencyScale(this.injector.get(Session).me()?.company?.currency);
   }
 }

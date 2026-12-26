@@ -190,9 +190,7 @@ export class DocumentDesignPage implements OnInit {
     this.form.valueChanges
       .pipe(debounceTime(inject(TYPING_PAUSE)), takeUntilDestroyed())
       .subscribe(() => void this.showPreview());
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.changes.set(designChanges(this.saved(), this.chosen()).length));
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.counted());
     // Locked, the size typed sets the other from the logo's proportions, before the form's own change is told.
     const { logoWidth, logoHeight, logoKeepsProportions } = this.form.controls;
     logoWidth.valueChanges.pipe(takeUntilDestroyed()).subscribe((width) => {
@@ -290,7 +288,17 @@ export class DocumentDesignPage implements OnInit {
     this.locked.set(this.saved().logoKeepsProportions);
     this.manyCopies.set(this.saved().watermarkCopies !== '1');
     this.form.markAsPristine();
-    this.changes.set(0);
+    this.counted();
+  }
+
+  /**
+   * How many choices differ from the design saved. None: the form shows that design, somebody else's save of it since
+   * included, so what is chosen next is saved over the versions it was read at.
+   */
+  private counted(): void {
+    const changes = designChanges(this.saved(), this.chosen()).length;
+    if (changes === 0) this.versions = versionsAt(this.settings.rows(), 'company');
+    this.changes.set(changes);
   }
 
   private async load(companyId: string): Promise<void> {

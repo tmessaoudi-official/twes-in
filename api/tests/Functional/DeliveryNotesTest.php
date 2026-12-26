@@ -480,6 +480,8 @@ final class DeliveryNotesTest extends ApiTestCase
         $this->postJson($this->path($id).'/cancel', null);
         self::assertResponseIsSuccessful();
         self::assertSame('cancelled', $this->json()['status'], 'one said delivered by mistake is taken back, no invoice carrying it');
+        $this->client->request('GET', $this->path($id).'/pdf/delivered');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor does it hand out a proof that its goods arrived');
 
         $this->postJson($this->path(), $this->note());
         $this->postJson($this->path($this->stringAt($this->json(), 'id')).'/validate', null);

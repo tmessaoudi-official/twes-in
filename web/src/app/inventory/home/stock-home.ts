@@ -14,6 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
 import type { ReadFailure } from '../../shared/errors/unknown-refusal';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
+import { currencyScale } from '../../shared/i18n/format';
 import { HOME_TEXTS } from '../../shared/i18n/home-texts';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import { LiveChanges } from '../../shared/realtime/live-changes';
@@ -138,13 +139,7 @@ export class StockHome implements OnInit {
   );
   protected readonly currency = computed(() => this.auth.me()?.company?.currency ?? null);
   /** A currency's decimals are CLDR's for the currency, whatever the language. */
-  protected readonly scale = computed(() => {
-    const currency = this.currency();
-    return currency === null
-      ? null
-      : (new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions()
-          .maximumFractionDigits ?? null);
-  });
+  protected readonly scale = computed(() => currencyScale(this.currency() ?? undefined));
   /** What the stock is worth shows only while the session still holds the right to read costs, not until the next read. */
   protected readonly shown = computed(() => {
     const figures = this.figures();

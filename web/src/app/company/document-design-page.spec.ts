@@ -423,6 +423,43 @@ describe('DocumentDesignPage', () => {
     expect(width.value).toBe('60');
   });
 
+  it.each([
+    { how: 'with « Annuler les changements »', by: () => button('record-revert').click() },
+    {
+      how: 'chosen by hand',
+      by: () => (q('documents-layout-classic')?.querySelector('input') as HTMLInputElement).click(),
+    },
+  ])('saves over the design somebody saved meanwhile, once shown it $how', async ({ by }) => {
+    await open();
+    (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+    settings.load.mockImplementationOnce(async () => {
+      rows.set([
+        { ...row('document.layout', 'classic', 'classic'), versions: { company: 2 } },
+        row('document.accent', '#1f2328', '#1f6feb'),
+        row('document.logo_width', 48),
+        row('document.logo_height', 17),
+        row('document.logo_keep_proportions', true),
+        ...LOOK_ROWS,
+      ]);
+    });
+    await announceSaved('setting', 'c1');
+    await settle();
+    expect(layoutChecked()).toBe('documents-layout-compact');
+
+    by();
+    await settle();
+    expect(layoutChecked()).toBe('documents-layout-classic');
+    (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+    button('record-save').click();
+    await settle();
+
+    expect(settings.save).toHaveBeenLastCalledWith('c1', [
+      { key: 'document.layout', value: 'compact', version: 2 },
+    ]);
+  });
+
   it('goes back to the saved design, and shows it again', async () => {
     await open();
     (q('documents-layout-classic')?.querySelector('input') as HTMLInputElement).click();

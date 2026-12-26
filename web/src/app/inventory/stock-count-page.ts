@@ -38,6 +38,7 @@ import { Select } from '../shared/form/select';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { PageTabs } from '../shared/ui/page-tabs';
+import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { CountEffectNote } from './count-effect-note';
 import type { CountContext, StockLocationRow } from './inventory-types';
@@ -94,6 +95,7 @@ export class StockCountPage implements OnInit {
   private readonly feedback = inject(Feedback);
   private readonly productScans = inject(ProductScans);
   private readonly bus = inject(ScanBus);
+  private readonly format = inject(FormatFacade);
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly tabs = INVENTORY_TABS;
@@ -510,12 +512,15 @@ export class StockCountPage implements OnInit {
     }
     this.lines.set(counted.lines);
     if (known && !this.contexts().has(product.id)) void this.readContexts([product.id]);
+    const tallied = serial ? this.piecesHere(product.id) : first.now.counted;
     return {
       kind: 'done',
       key: 'inventory.count.tallied',
       params: {
         name: product.name,
-        quantity: serial ? this.piecesHere(product.id) : first.now.counted,
+        // The number chooses the plural; the figure is read as every other one.
+        quantity: tallied,
+        written: this.format.quantity(tallied),
       },
       product: { name: named.name, unitPrice: named.unitPriceGross },
       // Every line of the scan is taken back that still is as the scan left it.

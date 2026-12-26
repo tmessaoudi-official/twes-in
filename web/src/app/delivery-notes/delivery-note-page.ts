@@ -776,11 +776,11 @@ export class DeliveryNotePage {
     const current = this.current();
     return companyId && current ? this.facade.pdfUrl(companyId, current.id) : null;
   });
-  /** The copy saying who received a note delivered since, the original kept as it was issued. */
+  /** The copy saying who received a note delivered since, the original kept as it was issued; a delivery taken back has none. */
   protected readonly deliveredCopyUrl = computed(() => {
     const companyId = this.company()?.id;
     const current = this.current();
-    return companyId && current?.deliveredAt
+    return companyId && current?.deliveredAt && current.status !== 'cancelled'
       ? this.facade.deliveredCopyUrl(companyId, current.id)
       : null;
   });
@@ -970,6 +970,7 @@ export class DeliveryNotePage {
         },
       },
       { name: product.name, unitPrice: named.unitPriceGross },
+      (quantity) => this.format.quantity(quantity),
     );
   }
 

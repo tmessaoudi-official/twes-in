@@ -881,6 +881,43 @@ describe('what a text says is what the application does', () => {
       },
     ],
     [
+      'the quotes and the stock plan an erasure takes have no export of their own',
+      'data_erasure.kept',
+      {
+        fr: /^(?!.*chaque liste).*devis.*PDF.*plan.*aucune copie/,
+        en: /^(?!.*every list).*quote.*PDF.*stock plan.*no copy/,
+        ar: /^(?!.*لكلّ قائمة).*عرض سعر.*PDF.*مخطّط المخزون/,
+      },
+    ],
+    [
+      'a location left blank takes the default one of a company’s only establishment, in a products file',
+      'import.products.location_note',
+      {
+        fr: /si l’entreprise n’a qu’un établissement/,
+        en: /when the company has only one establishment/,
+        ar: /إن لم يكن للشركة سوى فرع واحد/,
+      },
+    ],
+    [
+      'a location left blank takes the default one of a company’s only establishment, in a stock file',
+      'import.opening_stock.location_optional_note',
+      {
+        fr: /si l’entreprise n’a qu’un établissement/,
+        en: /when the company has only one establishment/,
+        ar: /إن لم يكن للشركة سوى فرع واحد/,
+      },
+    ],
+    [
+      'stock added with no cost may come in at the average cost, in a stock file',
+      'import.opening_stock.unit_cost_note',
+      { fr: /coût moyen/, en: /average cost/, ar: /متوسط الكلفة/ },
+    ],
+    [
+      'stock added with no cost may come in at the average cost, in a products file',
+      'import.stock.stock_add_note',
+      { fr: /coût moyen/, en: /average cost/, ar: /متوسط الكلفة/ },
+    ],
+    [
       'today may be a schedule’s first day',
       'import.rejections.first_day_past',
       { fr: /choisissez aujourd’hui ou/, en: /choose today or/, ar: /اختر اليوم أو/ },

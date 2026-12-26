@@ -54,6 +54,7 @@ import { DecimalInput } from '../shared/form/decimal-input';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
 import { PickField, type PickOption } from '../shared/form/pick-field';
+import { atScale, currencyScale, plainDecimal } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordDeletes } from '../shared/records/record-deletes';
@@ -93,6 +94,15 @@ type ItemGroup = FormGroup<{
   unitPriceNet: FormControl<string>;
 }>;
 
+/** A saved price as its row shows it: without the zeros the API pads it with, « 10,000 » reading as ten thousand. */
+function shownItem(item: PriceListItem, scale: number): PriceListItem {
+  return {
+    ...item,
+    minQuantity: plainDecimal(item.minQuantity),
+    unitPriceNet: atScale(item.unitPriceNet, scale),
+  };
+}
+
 function itemGroup(item: PriceListItem | null): ItemGroup {
   return new FormGroup({
     productId: new FormControl(item?.productId ?? '', { nonNullable: true }),
@@ -114,14 +124,14 @@ interface EditorState {
 }
 
 /** A saved list as its editor would show it. */
-function savedState(row: PriceListRow): EditorState {
+function savedState(row: PriceListRow, scale: number): EditorState {
   return {
     name: row.name,
     validFrom: row.validFrom ?? '',
     validTo: row.validTo ?? '',
     isActive: row.isActive,
     scope: `${scopeOf(row)}|${row.customerGroupId ?? ''}|${row.customerId ?? ''}`,
-    items: pricesKey(row.items ?? []),
+    items: pricesKey((row.items ?? []).map((item) => shownItem(item, scale))),
   };
 }
 
@@ -209,6 +219,8 @@ export class PriceListsPage implements OnInit {
   protected readonly error = this.facade.error;
   protected readonly unreadParts = this.facade.unreadParts;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
+  /** The company's own currency's decimals, which every price here is written with. */
+  private readonly currencyScale = computed(() => currencyScale(this.company()?.currency) ?? 0);
 
   /** « Réessayer » on the list that could not be read: read as on opening, the activity bar showing it. */
   protected readAgain(): void {
@@ -325,7 +337,9 @@ export class PriceListsPage implements OnInit {
         field: 'items',
         saved: () => {
           const items = this.saved()?.items;
-          return items == null ? null : pricesKey(items);
+          return items == null
+            ? null
+            : pricesKey(items.map((item) => shownItem(item, this.currencyScale())));
         },
         shown: () => pricesKey(this.prices.controls.items.getRawValue()),
         take: () => {
@@ -346,7 +360,10 @@ export class PriceListsPage implements OnInit {
     this.typed();
     if (this.editing() === null) return 0;
     const row = this.saved();
-    return dirtyCount(this.shownState(), row === null ? this.opened() : savedState(row));
+    return dirtyCount(
+      this.shownState(),
+      row === null ? this.opened() : savedState(row, this.currencyScale()),
+    );
   });
   /** The editor's bar, stuck at its top: a list's prices run below the first screen. */
   protected readonly editorActions = editorActions({
@@ -522,7 +539,8 @@ export class PriceListsPage implements OnInit {
   private showPrices(row: PriceListRow): void {
     const items = this.prices.controls.items;
     items.clear();
-    for (const item of row.items ?? []) items.push(itemGroup(item));
+    for (const item of row.items ?? [])
+      items.push(itemGroup(shownItem(item, this.currencyScale())));
     void this.readFigures();
   }
 
@@ -636,8 +654,9 @@ export class PriceListsPage implements OnInit {
       shelf !== undefined &&
       (typedText(price.value) === '' || price.value === this.pickedPrices.get(row))
     ) {
-      price.setValue(shelf.unitPriceNet);
-      this.pickedPrices.set(row, shelf.unitPriceNet);
+      const picked = atScale(shelf.unitPriceNet, this.currencyScale());
+      price.setValue(picked);
+      this.pickedPrices.set(row, picked);
     }
     row.markAsDirty();
   }

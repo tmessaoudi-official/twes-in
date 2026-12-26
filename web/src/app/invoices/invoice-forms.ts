@@ -638,7 +638,7 @@ export function takeCustomerDiscount(
     const rate = line.controls.discountRate;
     if (!rate.pristine) continue;
     if (SAVED_NET.has(line) && plainDecimal(rate.value) !== given) continue;
-    rate.setValue(customer.defaultDiscountRate ?? '');
+    rate.setValue(plainDecimal(customer.defaultDiscountRate ?? ''));
   }
 }
 
@@ -896,9 +896,7 @@ export function lineGroup(
         { nonNullable: true, validators: [notBlank, matches(PRICE_PATTERN)] },
       ),
       discountRate: new FormControl(
-        line === null
-          ? (customer?.defaultDiscountRate ?? '')
-          : plainDecimal(line.discountRate ?? ''),
+        plainDecimal((line === null ? customer?.defaultDiscountRate : line.discountRate) ?? ''),
         { nonNullable: true, validators: [matches(RATE_PATTERN)] },
       ),
       discountAmount: new FormControl(
