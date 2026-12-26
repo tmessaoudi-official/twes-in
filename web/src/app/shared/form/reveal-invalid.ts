@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { afterNextRender, ElementRef, inject, Injector } from '@angular/core';
 import type { AbstractControl } from '@angular/forms';
 
 /**
@@ -23,6 +24,7 @@ export const INVALID_FIELDS: readonly string[] = [
   'app-phone-field.ng-invalid input',
   'app-pick-field[data-wrong] input',
   'input[data-wrong]',
+  'textarea[data-wrong]',
 ];
 
 /**
@@ -49,4 +51,18 @@ export function revealInvalid(
     host.querySelector<HTMLElement>(INVALID_FIELDS.join(', '));
   first?.focus();
   return true;
+}
+
+/**
+ * For a form that says the API's refusals under its fields itself: called in the injection context, it answers what
+ * puts the cursor in the first of them, as `revealInvalid` does for what is wrong before the save. It waits for the
+ * render, which marks the field and gives back the button the save held.
+ */
+export function firstWrongShown(): () => void {
+  const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  const injector = inject(Injector);
+  return () =>
+    afterNextRender(() => host.querySelector<HTMLElement>(INVALID_FIELDS.join(', '))?.focus(), {
+      injector,
+    });
 }

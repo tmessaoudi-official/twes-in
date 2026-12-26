@@ -287,6 +287,34 @@ describe('VendorPage', () => {
     expect(q('vendor-title')?.getAttribute('aria-hidden')).toBeNull();
   });
 
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined);
+    type('field-number', 'FRN-0009');
+    type('field-name', 'Sotumag');
+    await settle();
+    facade.createVendor.mockImplementationOnce(async () => {
+      type('field-name', 'Sotumag Sud');
+      return { ...sotumag, id: 'v9', version: 4 };
+    });
+    facade.reviseVendor.mockResolvedValue({ ...sotumag, id: 'v9', version: 4 });
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/vendors', 'v9'], { replaceUrl: true }),
+    );
+    expect(facade.reviseVendor).toHaveBeenCalledWith(
+      'c1',
+      'v9',
+      expect.objectContaining({ number: 'FRN-0009', name: 'Sotumag Sud' }),
+      4,
+    );
+    expect(facade.reviseVendor.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
   it('creates a vendor without registration numbers, then opens it by its identifier', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);

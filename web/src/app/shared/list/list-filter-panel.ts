@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  linkedSignal,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -68,22 +61,21 @@ import { SaidOf } from '../form/refused/said-of';
     >
       @for (pick of picks(); track pick.id) {
         @if (sources()[pick.id]; as source) {
-          @for (round of [rounds()[pick.id] ?? 0]; track round) {
-            <!-- Beside an interval, whose legend stands above its fields, a picker keeps its label inside and so stood
-                 a legend's height higher: it steps down by that height to share the fields' top. -->
-            <app-pick-field
-              class="w-full sm:w-72"
-              [class.sm:pt-6]="ranges().length > 0"
-              [label]="pick.label | translate"
-              [testId]="testId() + '-' + pick.id"
-              [search]="source.search"
-              [explainNone]="source.explainNone ?? null"
-              [value]="null"
-              [hint]="'list.pick_hint' | translate"
-              [noneFoundLabel]="'form.none_found' | translate"
-              (picked)="add(pick, $event)"
-            />
-          }
+          <!-- Beside an interval, whose legend stands above its fields, a picker keeps its label inside and so stood
+               a legend's height higher: it steps down by that height to share the fields' top. -->
+          <app-pick-field
+            class="w-full sm:w-72"
+            [class.sm:pt-6]="ranges().length > 0"
+            [label]="pick.label | translate"
+            [testId]="testId() + '-' + pick.id"
+            [search]="source.search"
+            [explainNone]="source.explainNone ?? null"
+            [value]="null"
+            [clearsAfterPick]="true"
+            [hint]="'list.pick_hint' | translate"
+            [noneFoundLabel]="'form.none_found' | translate"
+            (picked)="add(pick, $event)"
+          />
         }
       }
       @for (range of ranges(); track range.id) {
@@ -172,9 +164,6 @@ export class ListFilterPanel {
     computation: () => ({}),
   });
 
-  /** Each picker starts again from an empty box once it has taken a record: its round is what tells it so. */
-  protected readonly rounds = signal<Readonly<Record<string, number>>>({});
-
   protected ends(range: ListRangeFilter): readonly ('from' | 'to' | 'min' | 'max')[] {
     return range.kind === 'day' ? ['from', 'to'] : ['min', 'max'];
   }
@@ -231,6 +220,5 @@ export class ListFilterPanel {
     const held = filterValues(this.chosen()[pick.id]);
     if (!held.includes(option.id)) this.patch.emit({ [pick.id]: joinValues([...held, option.id]) });
     this.named.emit(option);
-    this.rounds.update((rounds) => ({ ...rounds, [pick.id]: (rounds[pick.id] ?? 0) + 1 }));
   }
 }

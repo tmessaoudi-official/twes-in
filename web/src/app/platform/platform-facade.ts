@@ -75,8 +75,8 @@ export class PlatformFacade {
 
   private readonly accountsSignal = sessionSignal<readonly PlatformAccountRow[]>([], 'person');
   private readonly accountsTotalSignal = sessionSignal(0, 'person');
-  private readonly demandSignal = sessionSignal<readonly ModuleDemandRow[]>([], 'person');
-  /** How many companies wait for each planned module, the most asked for first. */
+  private readonly demandSignal = sessionSignal<readonly ModuleDemandRow[] | null>(null, 'person');
+  /** How many companies wait for each planned module, the most asked for first; null until read. */
   readonly demand = this.demandSignal.asReadonly();
   private readonly failedSignal = sessionSignal<FailedMessagesRead>(
     { total: 0, kinds: [] },
@@ -105,8 +105,11 @@ export class PlatformFacade {
   readonly companies = this.companiesSignal.asReadonly();
   readonly companiesTotal = this.companiesTotalSignal.asReadonly();
   private companySearch: PlatformCompanySearch | null = null;
+  /** The company whose sheet is open. */
+  private sheetId: string | null = null;
+  private readonly sheetReads = new LatestRequest();
   private readonly decidedSignal = sessionSignal<PlatformCompanyRow | null>(null, 'person');
-  /** The company as the platform answered the last decision on it, which the page of companies may no longer hold. */
+  /** The company last decided on or read alone, as the platform answered it: the page of companies may not hold it. */
   readonly decided = this.decidedSignal.asReadonly();
   private accountSearch: PlatformAccountSearch | null = null;
   private readonly companyPages = new LatestRequest();
@@ -186,14 +189,33 @@ export class PlatformFacade {
    */
   async loadCompanies(search: PlatformCompanySearch): Promise<void> {
     this.companySearch = search;
-    await this.state.read(() =>
-      this.companyPages.take(
+    await this.state.read(async () => {
+      const shown = await this.companyPages.take(
         () => this.api.companies(search),
         (page) => {
           this.companiesSignal.set(page.rows);
           this.companiesTotalSignal.set(page.total);
         },
-      ),
+      );
+      return shown && this.readSheet();
+    });
+  }
+
+  /** The company whose sheet the address opens, null once it is closed. Before any list is asked for, the list reads it. */
+  async showCompany(companyId: string | null): Promise<void> {
+    this.sheetId = companyId;
+    if (this.companySearch !== null) await this.state.read(() => this.readSheet());
+  }
+
+  /** Reads the open sheet's company alone where the page of the list does not hold it, so it is shown and kept fresh. */
+  private async readSheet(): Promise<boolean> {
+    const asked = this.sheetId;
+    if (asked === null || this.companiesSignal().some((row) => row.id === asked)) return true;
+    return this.sheetReads.take(
+      () => this.api.company(asked),
+      (company) => {
+        if (company !== null) this.decidedSignal.set(company);
+      },
     );
   }
 
@@ -365,7 +387,9 @@ export class PlatformFacade {
       );
       if (companyId === null) return null;
       const invited = await this.inviteOwner(companyId, ownerEmail);
-      if (!invited) await this.quietReads.quietly(() => this.readCompanies());
+      if (!invited) {
+        await this.quietReads.quietly(() => this.readCompanies());
+      }
       return { companyId, invited };
     });
   }
@@ -400,7 +424,7 @@ export class PlatformFacade {
 
   /**
    * The switch shows the new value only once the platform holds it; whether it does. A refusal naming the switch, such
-   * as the one moving passkeys while an account holds no other factor, is kept for the switch to say beside it.
+   * as the one moving passkeys while an account holds no other factor, is kept for the page to say under it.
    *
    * answer-order: the one switch the platform just kept, merged into the settings held.
    */

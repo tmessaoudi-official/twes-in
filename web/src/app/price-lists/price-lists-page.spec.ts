@@ -312,6 +312,19 @@ describe('PriceListsPage', () => {
     expect(deletes.remove).toHaveBeenCalledWith('c1', 'price_list', [{ id: 'l2', label: 'Gros' }]);
   });
 
+  // A save from there would be refused, the list being no more.
+  it('closes the editor of a list deleted from its own row, and leaves another’s open', async () => {
+    facade.open.mockResolvedValue({ ...wholesale, items: [] });
+    const { query, settle } = await render();
+    await rowAction('edit', 'l2', settle);
+
+    await rowAction('delete', 'l1', settle);
+    expect(query('price-list-form')).not.toBeNull();
+
+    await rowAction('delete', 'l2', settle);
+    expect(query('price-list-form')).toBeNull();
+  });
+
   it('offers no way to add a list to someone who may not write', async () => {
     held.set(() => false);
 
@@ -883,11 +896,35 @@ describe('PriceListsPage', () => {
     await settle();
     expect(query('price-row-0-product-error')).not.toBeNull();
     expect(query('price-row-0-product')!.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(query('price-row-0-product'));
+    query<HTMLButtonElement>('price-list-save')!.focus();
 
     query<HTMLButtonElement>('price-list-save')!.click();
     await settle();
     expect(facade.revise).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(query('price-row-0-product'));
+    error.set(null);
+    refusals.set([]);
+  });
+
+  it('puts the cursor in the customer a list was refused for', async () => {
+    facade.open.mockResolvedValue({ ...wholesale, customerGroupId: null, customerId: 'k1' });
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'customerId', reason: 'unknown_choice', params: {} }]);
+      return 'refused';
+    });
+    const { query, settle } = await render();
+    query<HTMLButtonElement>('row-action-edit-l2')!.click();
+    await settle();
+    switchActive(query);
+    await settle();
+    query<HTMLButtonElement>('price-list-save')!.focus();
+    query<HTMLButtonElement>('price-list-save')!.click();
+    await settle();
+
+    expect(query('price-list-customer-error')).not.toBeNull();
+    expect(document.activeElement).toBe(query('price-list-customer'));
     error.set(null);
     refusals.set([]);
   });
@@ -957,6 +994,7 @@ describe('PriceListsPage', () => {
     expect(facade.create).toHaveBeenCalled();
     expect(query('price-list-form')).not.toBeNull();
     expect(query('price-list-name-error')!.textContent).toContain('Ce nom est déjà pris ici.');
+    expect(document.activeElement).toBe(query('price-list-name'));
     error.set(null);
     refusals.set([]);
   });

@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application\Merge;
 
-use App\Module\Inventory\Application\RaiseStockAlerts;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
 use App\Module\Inventory\Domain\Model\StockLot;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;
@@ -222,7 +222,8 @@ final readonly class CarryMergedStock
     }
 
     /**
-     * The lot of the product kept under the code of one merged into it: found, dated when it had no date, or opened.
+     * The lot of the product kept under the code of one merged into it: found, dated when it had no date, or opened, and
+     * released where the lot merged was.
      *
      * @throws StockNotCarried when it holds another date: one lot has one date
      */
@@ -232,12 +233,14 @@ final readonly class CarryMergedStock
         $twin = $this->lots->ofCode($kept->getId(), $lot->getCode());
         if (null === $twin) {
             $twin = StockLot::open($kept, $lot->getCode(), $lot->getExpiresOn(), $this->clock->now());
+            $twin->releasedAs($lot);
             $this->lots->save($twin);
 
             return $twin;
         }
         self::refuseDatedOtherwise($kept, $lot, $twin);
-        if ($twin->dated($lot->getExpiresOn())) {
+        $dated = $twin->dated($lot->getExpiresOn());
+        if ($twin->releasedAs($lot) || $dated) {
             $this->lots->save($twin);
         }
 

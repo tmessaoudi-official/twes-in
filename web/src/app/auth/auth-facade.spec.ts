@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { computed } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { type Observable, of, Subject } from 'rxjs';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { RequestActivity } from '../shared/feedback/request-activity';
 import { sessionSignal } from '../shared/session/session-data';
@@ -80,13 +80,19 @@ describe('AuthFacade', () => {
     leaveCustomerScreen: vi.fn(),
   };
   const client = { supported: vi.fn(), create: vi.fn(), get: vi.fn() };
-  const unsaved = { confirmLeaveBeforeNavigating: vi.fn() };
+  const unsaved = {
+    confirmLeaveBeforeNavigating: vi.fn(),
+    count: signal(0),
+    confirmLeave: vi.fn((): Observable<boolean> => of(true)),
+  };
   const activity = { sessionEnded: vi.fn() };
   let facade: AuthFacade;
 
   beforeEach(() => {
     [...Object.values(api), ...Object.values(client)].forEach((fn) => fn.mockReset());
     unsaved.confirmLeaveBeforeNavigating.mockReset().mockReturnValue(of(true));
+    unsaved.count.set(0);
+    unsaved.confirmLeave.mockReset().mockReturnValue(of(true));
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthApi, useValue: api },
@@ -640,6 +646,95 @@ describe('AuthFacade', () => {
     }
   });
 
+  // The change is not said back to the tab that made it: « Mon compte » would go on counting the code just spent.
+  it('reads the session again once a code proved who is at the screen, which may have been a recovery code', async () => {
+    api.me.mockResolvedValue(owner);
+    await facade.load();
+    api.me.mockResolvedValue({ ...owner, mfa: { ...owner.mfa, recoveryCodes: 3 } });
+    api.stepUpWithPassword.mockResolvedValue(undefined);
+
+    await facade.withPassword('le-bon', null);
+    expect(api.me).toHaveBeenCalledTimes(1);
+    await facade.withPassword('le-bon', 'aaaa-bbbb');
+
+    await vi.waitFor(() => expect(facade.me()?.mfa.recoveryCodes).toBe(3));
+  });
+
+  describe('a session read again naming another company, switched in another tab', () => {
+    const autre = { ...owner, company: { ...owner.company!, id: 'c2', name: 'Autre' } };
+    let answer: Subject<boolean>;
+
+    beforeEach(async () => {
+      answer = new Subject();
+      unsaved.confirmLeave.mockImplementation(() => answer);
+      api.me.mockResolvedValue(owner);
+      await facade.load();
+      api.me.mockResolvedValue(autre);
+    });
+
+    it('is taken at once with nothing typed', async () => {
+      await facade.checkSession();
+
+      expect(unsaved.confirmLeave).not.toHaveBeenCalled();
+      expect(facade.me()?.company?.id).toBe('c2');
+    });
+
+    it.each(['checkSession', 'refresh'] as const)(
+      'waits for the person to agree to lose what they typed, on %s()',
+      async (read) => {
+        unsaved.count.set(1);
+        await facade[read]();
+        expect(facade.me()?.company?.id).toBe('c1');
+
+        // Read again meanwhile, the question on screen answers for the latest.
+        await facade[read]();
+        expect(unsaved.confirmLeave).toHaveBeenCalledTimes(1);
+
+        answer.next(true);
+        await vi.waitFor(() => expect(facade.me()?.company?.id).toBe('c2'));
+      },
+    );
+
+    it('keeps the page of whoever stays, asks once per move, and follows once nothing is typed', async () => {
+      unsaved.count.set(1);
+      await facade.checkSession();
+      answer.next(false);
+      await Promise.resolve();
+      expect(facade.me()?.company?.id).toBe('c1');
+
+      await facade.checkSession();
+      expect(unsaved.confirmLeave).toHaveBeenCalledTimes(1);
+      expect(facade.me()?.company?.id).toBe('c1');
+
+      unsaved.count.set(0);
+      await facade.checkSession();
+      expect(facade.me()?.company?.id).toBe('c2');
+    });
+
+    it('asks nothing for a change within the company shown, nor for another person’s session', async () => {
+      unsaved.count.set(1);
+      api.me.mockResolvedValue({ ...owner, permissions: ['invoice.read'] });
+      await facade.checkSession();
+      expect(facade.me()?.permissions).toEqual(['invoice.read']);
+
+      api.me.mockResolvedValue({ ...autre, user: { ...owner.user, id: 'u-other' } });
+      await facade.checkSession();
+      expect(facade.me()?.company?.id).toBe('c2');
+      expect(unsaved.confirmLeave).not.toHaveBeenCalled();
+    });
+
+    it('lets the question go once the session ended or this tab read its own', async () => {
+      unsaved.count.set(1);
+      await facade.checkSession();
+      facade.sessionEnded();
+      answer.next(true);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(facade.me()).toBeNull();
+    });
+  });
+
   it('says how a proof of who is at the screen came out', async () => {
     api.stepUpWithPassword.mockResolvedValueOnce(undefined);
     expect(await facade.withPassword('le-bon', null)).toBe('confirmed');
@@ -1004,6 +1099,28 @@ describe('AuthFacade', () => {
     api.me.mockResolvedValue(owner);
     await facade.load();
     expect(facade.hasPermission('anything.at_all')).toBe(true);
+  });
+
+  it("judges a platform right by the operator's own flag, outside every company's grants", async () => {
+    // The API grants no company role a platform right, an owner's "*" included.
+    api.me.mockResolvedValue(owner);
+    await facade.load();
+    expect(facade.hasPermission('platform.companies')).toBe(false);
+    expect(facade.grantedByRole('platform.companies')).toBe(false);
+
+    // And an operator holds it in no company, or in one whose subscription narrows everything else.
+    const operator = { ...owner, user: { ...owner.user, isPlatformOperator: true } };
+    api.me.mockResolvedValue({ ...operator, company: null, permissions: [] });
+    await facade.load();
+    expect(facade.hasPermission('platform.companies')).toBe(true);
+    expect(facade.hasPermission('invoice.read')).toBe(false);
+
+    api.me.mockResolvedValue({
+      ...operator,
+      company: { ...owner.company!, access: 'locked' as const },
+    });
+    await facade.load();
+    expect(facade.hasPermission('platform.companies')).toBe(true);
   });
 
   it('isPlatformOperator() holds only for a signed-in platform operator', async () => {

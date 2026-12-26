@@ -109,6 +109,28 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertResponseIsSuccessful('a closed company needs no one to run it');
     }
 
+    /** Asked for and never opened, waiting or refused: no screen of it opens to hand it over from, so it holds nobody. */
+    #[DataProvider('neverOpened')]
+    public function testTheOnlyOwnerOfACompanyThePlatformNeverOpenedMayGo(string $status): void
+    {
+        $asked = $this->createCompany('Demandée SARL');
+        $this->addMembership($this->leaving, $asked, Role::OWNER);
+        $this->em()->getConnection()->executeStatement('UPDATE company SET status = ?, approved_at = NULL WHERE id = ?', [$status, $asked->getId()->toRfc4122()]);
+        $this->login(self::LEAVING, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+
+        $this->sendJson('DELETE', '/api/auth/account');
+
+        self::assertResponseIsSuccessful();
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function neverOpened(): iterable
+    {
+        yield 'waiting for the platform' => [Company::STATUS_PENDING];
+        yield 'refused by it' => [Company::STATUS_SUSPENDED];
+    }
+
     public function testTheAccountClosesAtOnceAndAMailSaysWhenItIsFinal(): void
     {
         $this->login(self::LEAVING, self::PASSWORD);

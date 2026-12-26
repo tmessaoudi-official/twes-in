@@ -358,6 +358,34 @@ describe('SettingsArea', () => {
     expect(el.textContent).toContain('Aucun réglage ne correspond.');
   });
 
+  it('opens the folded section holding what the filter finds, and folds it again once the filter is emptied', async () => {
+    const settings = TestBed.inject(SettingsFacade);
+    settings.set(PRESENTATION.foldedSections, ['settings.team']);
+    const { fixture, el, byTestId } = await render();
+    const team = () => el.querySelector('#settings-list-team') as HTMLElement;
+    const filterBy = async (words: string) => {
+      const filter = byTestId('settings-filter') as HTMLInputElement;
+      filter.value = words;
+      filter.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+
+    await filterBy('membres');
+    expect(team().hidden).toBe(false);
+    expect(byTestId('settings-fold-team')?.getAttribute('aria-expanded')).toBe('true');
+
+    // Its heading still folds what was found, for this search alone.
+    byTestId('settings-fold-team')!.click();
+    await fixture.whenStable();
+    expect(team().hidden).toBe(true);
+    await filterBy('membre');
+    expect(team().hidden).toBe(false);
+    expect(settings.value(PRESENTATION.foldedSections)()).toEqual(['settings.team']);
+
+    await filterBy(' ');
+    expect(team().hidden).toBe(true);
+  });
+
   it('lists the sections alone at /company, and offers the way back to them from a page', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/company');

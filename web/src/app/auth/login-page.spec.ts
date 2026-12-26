@@ -340,9 +340,12 @@ describe('LoginPage', () => {
   it('flags a malformed email before going on', async () => {
     const { fixture, el, query } = await render();
     type(query<HTMLInputElement>('email')!, 'not-an-email');
+    // Pressed with the mouse, which leaves the cursor on the button: it goes to the address to put right.
+    (document.activeElement as HTMLElement | null)?.blur();
     await next(fixture, query);
 
     expect(el.textContent).toContain('E-mail invalide');
+    expect(document.activeElement).toBe(query('email'));
     expect(query('password')).toBeNull();
   });
 

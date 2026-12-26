@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { CompanyAccess } from '../auth/auth-types';
 
 /**
  * A role by name — one of the built-in five, or one this company made for itself (row 104). It is a plain string
@@ -24,6 +25,8 @@ export interface CompanyOption {
   readonly supportAccessUntil: string | null;
   /** What its owner said is wrong, for a company an operator reads through support access; null otherwise. */
   readonly supportAccessReason: string | null;
+  /** What its subscription lets its members do. */
+  readonly access: CompanyAccess;
 }
 
 /** One person in the company being administered. */

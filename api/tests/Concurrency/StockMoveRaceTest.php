@@ -100,7 +100,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         $product = $this->em()->find(Product::class, Uuid::fromString($this->productId));
         self::assertNotNull($product);
         $note = $this->aDeliveryNoteAt($this->anEstablishment());
-        $this->em()->flush();
+        $this->saved();
         $taken = [new DeliveredQuantity($product->getId(), '2', $product->getUnit()->getId())];
         static::getContainer()->get(MoveStockForDeliveryNotes::class)->validated($note, $this->company->getId(), Uuid::fromString($establishment), $taken);
         self::assertSame(['3.000'], array_column($this->levels(), 'quantity'), 'the note moved before the race');
@@ -162,7 +162,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         self::assertNotNull($first);
         $product = Product::create($company, $reference, new ProductDetails('Ponceuse', null, ProductKind::Goods, '180'), $first->getUnit(), null, [], self::heldNow());
         $this->em()->persist($product);
-        $this->em()->flush();
+        $this->saved();
 
         return $product->getId()->toRfc4122();
     }
@@ -192,7 +192,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
     private function savedInvoice(): Uuid
     {
         $invoice = $this->anInvoiceAt($this->anEstablishment());
-        $this->em()->flush();
+        $this->saved();
 
         return $invoice;
     }

@@ -110,7 +110,7 @@ final class TextOverridesTest extends ApiTestCase
         $shop = $this->createCompany('Quincaillerie');
         $other = $this->createCompany('Atelier');
         $this->createUser('owner@shop.tn', self::PASSWORD, $shop);
-        $this->createUser('clerk@shop.tn', self::PASSWORD, $shop, ['company.read'], Role::MEMBER);
+        $this->createUser('clerk@shop.tn', self::PASSWORD, $shop, ['customer.read'], Role::MEMBER);
         $this->createUser('owner@other.tn', self::PASSWORD, $other);
 
         $this->login('owner@shop.tn', self::PASSWORD);

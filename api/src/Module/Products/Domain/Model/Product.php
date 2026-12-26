@@ -473,7 +473,8 @@ class Product implements CompanyOwned
     /**
      * The cost moved under a price that was kept: the product holds the cost the price was set against until someone
      * adjusts the price or keeps it. A review already open keeps its first cost, so the whole drift is shown; a first
-     * cost, a cost of nothing or a price of nothing moves no margin.
+     * cost, a price of nothing or a cost that was nothing moves no margin. A cost falling to nothing, goods given for
+     * free, holds the cost before it and shows nothing until a real cost comes.
      *
      * @return bool whether a review was opened
      */
@@ -492,9 +493,10 @@ class Product implements CompanyOwned
         return true;
     }
 
+    /** None while the cost is nothing: a margin kept over it would give the goods away. */
     public function priceReview(): ?PriceReview
     {
-        if (null === $this->priceReviewCost || null === $this->costPrice) {
+        if (null === $this->priceReviewCost || null === $this->costPrice || 0 === Decimal::of($this->costPrice)->compare(0)) {
             return null;
         }
 

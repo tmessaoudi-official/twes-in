@@ -63,6 +63,7 @@ describe('SupportBanner', () => {
       company: { id: 'c1', name: 'Carthage', timezone: 'Africa/Tunis', role, countryCode: 'TN' },
       supportAccessUntil: until,
       supportAccessReason: reason,
+      access: 'full',
     });
     const fixture = TestBed.createComponent(SupportBanner);
     fixture.detectChanges();

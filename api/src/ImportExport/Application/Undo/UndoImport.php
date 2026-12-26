@@ -84,7 +84,8 @@ final readonly class UndoImport implements DeclaresAuditActions
             $now = $this->clock->now();
 
             // Before anything goes: a record the file changed may have been pointed at one it created, which is then in use.
-            $changes = $this->changes->putBack($company, $this->imports->declaration($run->getSubject()), $this->runs->changedBy($company->getId(), $runId), $actorUserId);
+            $import = $this->imports->declaration($run->getSubject());
+            $changes = $this->changes->putBack($company, $import, $this->runs->changedBy($company->getId(), $runId), $actorUserId);
             $created = $this->runs->createdBy($company->getId(), $runId);
             $subjects = $this->records->subjects();
             $removedRows = $this->runs->removedBy($company->getId(), $runId);
@@ -117,6 +118,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             if ([] !== $removedRows) {
                 throw new \LogicException(\sprintf('An import removed rows of %s, which nothing puts back.', implode(', ', array_keys($removedRows))));
             }
+            $changes = $this->changes->tryAgain($company, $import, $changes, $actorUserId);
             // The stock last: the records gone took their own movements with them, whatever is left is taken back.
             $undoId = Uuid::v7();
             $stock = $this->stock->takeBack($company, $runId, $undoId, $actorUserId);
@@ -129,7 +131,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             $this->runs->save($run);
             $this->audit->record(new AuditEntry(RunImport::RUN_KIND, $runId, 'import.undone', $actorUserId, [], $company->getId()));
 
-            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $stock['costsKept'], $run->getUpdated(), $changes['putBack'], $changes['kept'], $changes['noted']);
+            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $stock['costsKept'], $run->getUpdated(), array_values(array_reverse($changes->records)), array_values($changes->kept), array_values($changes->noted));
         });
     }
 

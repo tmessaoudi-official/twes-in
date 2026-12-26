@@ -125,6 +125,9 @@
       "failed": "The account could not be deleted. Try again.",
       "operator": "A platform operator's account is not deleted from here: another operator can deactivate it.",
       "sole_owner": "You are the only owner of these companies: give ownership to another member, or close the company, then try again.",
+      "held": "You are the only owner of these companies, and they hold your account.",
+      "suspended": "This company is suspended: it can be neither handed over nor closed here. Ask the platform's team to reopen or close it, then try again.",
+      "locked": "This company is locked until its subscription is settled: you can close it, but not hand it over before then.",
       "hand_over": "Hand over",
       "close_company": "Close the company",
       "typed_word": "DELETE"

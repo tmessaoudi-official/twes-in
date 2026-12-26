@@ -36,6 +36,7 @@ import { daysLate, paidShare, shownStatus, stillOwed } from './invoice-forms';
 import { chaseDue } from './invoice-summary-view';
 import { InvoicesFacade } from './invoices-facade';
 import { INVOICE_STATUS_STAGES, INVOICE_STATUS_TONES, type InvoiceRow } from './invoices-types';
+import { RouteGates } from '../shell/permission-guard';
 
 /** The module a customer's record belongs to: the customer is a link only where it is switched on. */
 const CUSTOMERS_MODULE = 'customers';
@@ -67,6 +68,7 @@ const CUSTOMERS_MODULE = 'customers';
 export class InvoiceSheet {
   private readonly facade = inject(InvoicesFacade);
   private readonly auth = inject(AuthFacade);
+  private readonly gates = inject(RouteGates);
   private readonly invoiceActions = inject(InvoiceActions);
 
   readonly invoiceId = input.required<string>();
@@ -99,7 +101,13 @@ export class InvoiceSheet {
     return shown !== null && withdrawn(INVOICE_STATUS_STAGES[shown]);
   });
   protected readonly owed = computed(() => stillOwed(this.invoice()));
-  protected readonly customerLinked = computed(() => this.auth.hasModule(CUSTOMERS_MODULE));
+  /** The customer's page, or null where the module is off or this reader may not open it: the name is said either way. */
+  protected readonly customerLink = computed(() => {
+    const customer = this.invoice()?.customerId;
+    if (customer === undefined || !this.auth.hasModule(CUSTOMERS_MODULE)) return null;
+    const link = ['/customers', customer];
+    return this.gates.opens(link) ? link : null;
+  });
   protected readonly share = computed(() => {
     const invoice = this.invoice();
     return invoice ? paidShare(invoice) : 0;

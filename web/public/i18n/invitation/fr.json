@@ -17,7 +17,7 @@
       "password_too_short": "Ce mot de passe est plus court que ce que demande cette installation. Choisissez-en un plus long.",
       "password_too_long": "Ce mot de passe est trop long : choisissez-en un plus court.",
       "role_gone": "Le rôle de cette invitation n’existe plus dans l’entreprise. Demandez une nouvelle invitation.",
-      "invalid": "Demande invalide.",
+      "invalid": "Le compte n’a pas été créé : vérifiez votre nom et votre mot de passe, puis recommencez.",
       "network": "Impossible de joindre le serveur.",
       "too_many": "Trop de tentatives avec ce lien. {{retry}}"
     },

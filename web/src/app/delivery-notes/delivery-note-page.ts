@@ -32,11 +32,14 @@ import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
 import { RecordChanged } from '../shared/form/record-changed';
 import { keptForm } from '../shared/form/kept/kept-form';
 import { DocumentCustomer } from '../shared/documents/document-customer';
+import { DocumentRefusals } from '../shared/documents/document-refusals';
+import { DraftPreview } from '../shared/documents/draft-preview';
 import { AmountPipe, DayPipe, MomentPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { fillAddress, holdsAddress } from '../shared/form/address-fill';
@@ -78,14 +81,14 @@ import { Feedback } from '../shared/feedback/feedback';
 import { saidOfTheOneLeft, theOneNamed } from '../shared/feedback/undone-elsewhere';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { unsavedChanges } from '../shared/form/dirty-count';
+import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { DocumentActions } from '../shared/ui/document-actions';
 import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
-import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
+import { type ActionConfirm, kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import type { FormAnswer } from '../shared/feedback/request-state';
@@ -113,6 +116,7 @@ import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { SaidOf } from '../shared/form/refused/said-of';
+import { OpenablePipe } from '../shell/openable-pipe';
 
 /** What a delivery note will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown « Bientôt » beside what it offers today. */
 export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
@@ -127,6 +131,7 @@ export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
 @Component({
   selector: 'app-delivery-note-page',
   imports: [
+    OpenablePipe,
     ReadFailed,
     RecordColumns,
     StickyHeaderSize,
@@ -342,6 +347,10 @@ export class DeliveryNotePage {
   }
 
   protected readonly receiverChanges = unsavedChanges(this.receiver, this.savedReceiver);
+  /** Everything typed and not saved: the header, the lines, who the note is for and who receives. */
+  private readonly changes = computed(
+    () => this.headerChanges() + this.lineChanges() + this.named.changes() + this.receiverChanges(),
+  );
 
   /** The saved version the note stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
@@ -406,7 +415,10 @@ export class DeliveryNotePage {
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
   protected readonly customerShown = computed(() => pickedCustomer(this.customer()));
   /** The number the draft would carry if validated now, said on the question before validating; null until known. */
-  private readonly nextNumber = signal<string | null>(null);
+  private readonly numbering = new DraftPreview(
+    () => (this.company() && this.canValidate() ? (this.current() ?? null) : null),
+    (draft) => this.facade.nextNumber(this.company()?.id ?? '', draft.id),
+  );
 
   /**
    * What validating will do, said precisely before it is done, as an invoice's issue is: the number, who the note is
@@ -418,7 +430,7 @@ export class DeliveryNotePage {
     messageParams?: Record<string, string>;
   } {
     const current = this.current();
-    const number = this.nextNumber();
+    const number = this.numbering.value();
     const scale = this.scale();
     const unsaved = this.headerChanges() + this.lineChanges() + this.named.changes();
     if (!current || number === null || scale === null || unsaved > 0)
@@ -440,6 +452,32 @@ export class DeliveryNotePage {
       },
     };
   }
+
+  /**
+   * What cancelling does: a numbered note keeps its number, and its goods come back where the company keeps stock and the
+   * note took them out, which one handing over an invoice's goods did not.
+   */
+  private cancelMessage(): string {
+    if (this.current()?.status === 'draft') return 'delivery_notes.actions.cancel_message';
+    return this.auth.hasModule('inventory') && !this.deliversInvoice()
+      ? 'delivery_notes.actions.cancel_message_stock'
+      : 'delivery_notes.actions.cancel_message_numbered';
+  }
+
+  private validateConfirm(delivering: boolean): ActionConfirm {
+    return {
+      kind: 'corrigeable',
+      title: delivering
+        ? 'delivery_notes.actions.validate_deliver_title'
+        : 'delivery_notes.actions.validate_title',
+      ...this.validatePreview(delivering),
+      confirmLabel: delivering
+        ? 'delivery_notes.actions.validate_deliver'
+        : 'delivery_notes.actions.confirm_validate',
+      keepLabel: 'delivery_notes.actions.keep',
+    };
+  }
+
   /**
    * Where the customer's goods go, offered beside the note's own address so one part is corrected rather than all
    * typed; nothing is offered for a customer whose record holds no address.
@@ -544,6 +582,10 @@ export class DeliveryNotePage {
   });
   /** What the API refused the customer for (deactivated, merged into another), said under its picker. */
   protected readonly customerRefused = signal<FieldError | null>(null);
+  private readonly refusals = new DocumentRefusals(
+    () => [this.form(), this.lines(), this.receiver()],
+    () => this.customerRefused.set(null),
+  );
   protected readonly searchCustomers = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
@@ -577,6 +619,14 @@ export class DeliveryNotePage {
         shown: this.editable() && this.form() !== null,
       },
       {
+        id: 'revert',
+        label: 'form.revert',
+        icon: 'restart_alt',
+        disabled: busy,
+        run: () => this.revert(),
+        shown: this.editable() && this.form() !== null && this.changes() > 0,
+      },
+      {
         id: 'validate',
         shortcut: 'v',
         next: true,
@@ -587,13 +637,13 @@ export class DeliveryNotePage {
         run: () => void this.acting.run(() => this.validate()),
         shown: this.canValidate(),
         // Numbering is for good, so neither a click nor the bare key validates unasked (EFF-01, row 45).
-        confirm: {
-          kind: 'corrigeable',
-          title: 'delivery_notes.actions.validate_title',
-          ...this.validatePreview(false),
-          confirmLabel: 'delivery_notes.actions.confirm_validate',
-          keepLabel: 'delivery_notes.actions.keep',
+        confirm: this.validateConfirm(false),
+        // Another document may have taken the number since the draft was read: the question waits for the one it gets now.
+        before: async () => {
+          await this.numbering.readNow();
+          return true;
         },
+        confirmNow: () => this.validateConfirm(false),
       },
       {
         id: 'validate-deliver',
@@ -602,13 +652,12 @@ export class DeliveryNotePage {
         disabled: busy,
         run: () => void this.acting.run(() => this.validateAndDeliver()),
         shown: this.canValidate(),
-        confirm: {
-          kind: 'corrigeable',
-          title: 'delivery_notes.actions.validate_deliver_title',
-          ...this.validatePreview(true),
-          confirmLabel: 'delivery_notes.actions.validate_deliver',
-          keepLabel: 'delivery_notes.actions.keep',
+        confirm: this.validateConfirm(true),
+        before: async () => {
+          await this.numbering.readNow();
+          return true;
         },
+        confirmNow: () => this.validateConfirm(true),
       },
       {
         id: 'deliver',
@@ -701,7 +750,7 @@ export class DeliveryNotePage {
         confirm: {
           kind: 'definitif',
           title: 'delivery_notes.actions.cancel_title',
-          message: 'delivery_notes.actions.cancel_message',
+          message: this.cancelMessage(),
           subject: documentSubject(this.current()),
           confirmLabel: 'delivery_notes.actions.confirm_cancel',
           keepLabel: 'delivery_notes.actions.keep',
@@ -807,14 +856,15 @@ export class DeliveryNotePage {
   }
 
   /**
-   * A draft or a validated note is cancelled by whoever validates notes. A draft's cancel is left out where the company
+   * A draft, or a numbered note no invoice carries, is cancelled by whoever validates notes: delivered too, since a
+   * press on the wrong draft validates and delivers at once. A draft's cancel is left out where the company
    * offers it only once a delete is refused and the API says nothing names it, but only for whoever is offered its delete:
    * a validator who may not write notes keeps the one way to end it.
    */
   protected readonly canCancel = computed(() => {
     const current = this.current();
     const status = current?.status;
-    if (status === 'validated') return this.mayValidate();
+    if (status === 'validated' || status === 'delivered') return this.mayValidate();
     return (
       status === 'draft' &&
       this.mayValidate() &&
@@ -951,22 +1001,22 @@ export class DeliveryNotePage {
       },
       inject(DestroyRef),
     );
+    // An invoice's change is announced under the invoice, never under the notes it bills: a note past its draft is read
+    // again for the invoices it names, their numbers and what is left to bill. A draft bills nothing and keeps what is typed.
+    inject(LiveChanges).reloadOn(
+      ['invoice'],
+      async () => {
+        const companyId = this.company()?.id;
+        const id = this.id();
+        const current = this.current();
+        if (companyId && id !== null && current && current.status !== 'draft')
+          await this.facade.loadNote(companyId, id);
+      },
+      inject(DestroyRef),
+    );
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45): one
     // declaration, so an action cannot be offered in one of them and missing from another.
     inject(ScreenActions).declare(this.actions);
-    // Read again whenever the draft is read again: a save, another person's change, another note validated.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      const asked = companyId && current && this.canValidate() ? current : null;
-      untracked(() => {
-        this.nextNumber.set(null);
-        if (asked === null || !companyId) return;
-        void this.facade.nextNumber(companyId, asked.id).then((number) => {
-          if (this.current() === asked) this.nextNumber.set(number);
-        });
-      });
-    });
     takeInAdded({
       add: this.add,
       ready: () => {
@@ -1078,7 +1128,8 @@ export class DeliveryNotePage {
     // A contact is the customer's: named for another, it stays as a name typed.
     if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);
-    this.customerRefused.set(null);
+    this.refusals.drop();
+    if (this.error() === 'customer_unavailable') this.facade.clearError();
   }
 
   /** Shows who the saved note names, in place of what the field holds. */
@@ -1091,6 +1142,9 @@ export class DeliveryNotePage {
     return this.acting.run(() => this.saveTyped());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<DeliveryNoteRow>(this.form, this.sync);
+
   private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
@@ -1099,9 +1153,17 @@ export class DeliveryNotePage {
     if (!companyId || input === null) return;
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.create(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.create(companyId, input),
+        (made) => this.facade.revise(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('delivery_notes.saved');
+        if (this.firstSave.typedMeanwhile(showed)) {
+          this.receiverSent(created, showed);
+          await this.saveTyped();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).
         this.unsaved.savedAndLeaving();
@@ -1123,6 +1185,31 @@ export class DeliveryNotePage {
     const form = this.form();
     if (form !== null) this.sync.savedHere(form, showed);
     this.receiverKept();
+    this.refusals.drop();
+  }
+
+  /** Back to the saved note, or to what a new one opened on: its header, its lines, its customer and who receives. */
+  private revert(): void {
+    const form = this.form();
+    if (form !== null) revertToSaved(form, this.savedHeader());
+    this.named.takeSaved();
+    this.showSavedReceiver();
+    this.customerMissing.set(false);
+    this.refusals.drop();
+    this.linesVersion.update((version) => version + 1);
+  }
+
+  /**
+   * Whoever was sent is named by what the API kept, before what was typed meanwhile is saved: « Ajouter aux contacts »
+   * is done, and sent again would add them twice.
+   */
+  private receiverSent(kept: DeliveryNoteRow, sent: Shown): void {
+    if (this.receiverText() !== sent.parts.get('receivedBy')) return;
+    this.receiver()?.reset({
+      name: kept.receivedBy?.name ?? '',
+      contactId: kept.receivedBy?.contactId ?? null,
+      addToContacts: false,
+    });
   }
 
   /** Whoever was named is saved: « Ajouter aux contacts » is done, unless another name was typed meanwhile. */
@@ -1191,11 +1278,7 @@ export class DeliveryNotePage {
     );
     const unplaced = header.length > 0 ? (this.headerEditor()?.showRefused(header) ?? header) : [];
     this.refusalLine.placed(refusals, unplaced);
-    // Alone refused, « Reçu par » takes the cursor as the first wrong field of a form does: the bar pressed may lie
-    // far below it, and nothing else on screen would say why the step did not happen.
-    if (receiverPlaced && header.length === 0 && rest.length === refusals.length) {
-      this.host.nativeElement.querySelector<HTMLElement>('app-receiver-field input')?.focus();
-    }
+    this.refusals.held();
   }
 
   /** A note handing over an issued invoice's goods is never invoiced: that invoice billed them already. */
@@ -1327,6 +1410,8 @@ export class DeliveryNotePage {
             receiver: this.deliverReceiver(current),
             dropped:
               current.receiverRule === 'off' ? (current.receivedBy?.name ?? undefined) : undefined,
+            // One invoiced before its goods left is corrected through its invoice.
+            cancellable: current.status === 'validated',
             deliver: (at, receivedBy) => {
               const day = at === '' ? null : at;
               const answer = this.facade.deliver(companyId, id, day, receivedBy);
@@ -1407,30 +1492,39 @@ export class DeliveryNotePage {
     if (!companyId || note === null || this.busy()) return;
     const id = note.id;
     const target = await this.chooseTarget(companyId, note);
-    if (target === null) return;
+    if (target === null || target === 'unread') return;
     const invoiceId = await this.facade.invoice(
       companyId,
       id,
       undefined,
       target.draftId ?? undefined,
     );
-    if (invoiceId !== null) await this.router.navigate(['/invoices', invoiceId]);
-    else if (this.id() === id) await this.movedOn();
+    if (invoiceId !== null) {
+      this.feedback.success(
+        target.draftId === null ? 'delivery_notes.invoiced' : 'delivery_notes.added_to_invoice',
+      );
+      await this.router.navigate(['/invoices', invoiceId]);
+    } else if (this.id() === id) await this.movedOn();
     else saidOfTheOneLeft(this.feedback, 'delivery_notes.errors', this.facade);
   }
 
   /**
    * Where the note is invoiced: asked only when the customer has a draft in the note's establishment to add it to,
-   * otherwise it starts a new invoice as it always did. Null when the person left the question.
+   * otherwise it starts a new invoice. Null when the person left the question, `unread` when the drafts could not be
+   * read: nothing is invoiced then, as a second draft would be made without the question, and the failure is said.
    */
   private async chooseTarget(
     companyId: string,
     note: DeliveryNoteRow,
-  ): Promise<InvoiceTarget | null> {
+  ): Promise<InvoiceTarget | 'unread' | null> {
     if (note.customerId === null) return { draftId: null };
     const drafts = await this.facade.draftsOf(companyId, note.customerId, note.establishmentId);
-    // A lookup that failed is said in `error`; the note then still starts a new invoice rather than going nowhere.
-    if (drafts === null || drafts.length === 0) return { draftId: null };
+    if (drafts === null) {
+      if (this.id() !== note.id)
+        saidOfTheOneLeft(this.feedback, 'delivery_notes.errors', this.facade);
+      return 'unread';
+    }
+    if (drafts.length === 0) return { draftId: null };
     return askInvoiceTarget(
       this.dialog,
       NOTE_INVOICE_TARGET,
@@ -1454,10 +1548,14 @@ export class DeliveryNotePage {
       description: current.lines[index]?.description ?? '',
     }));
     let stale = false;
+    let added = false;
     // Where it goes is asked over the dialog, which stays as it was when the person leaves that question.
     const invoice = async (quantities: Record<string, string>): Promise<FormAnswer<string>> => {
       const target = await this.chooseTarget(companyId, current);
       if (target === null) return { refused: [] };
+      // Said on the page, which the dialog leaves in view.
+      if (target === 'unread') return null;
+      added = target.draftId !== null;
       const answer = await this.facade.invoicePart(
         companyId,
         id,
@@ -1475,8 +1573,12 @@ export class DeliveryNotePage {
         })
         .afterClosed(),
     );
-    if (invoiceId) await this.router.navigate(['/invoices', invoiceId]);
-    else if (stale) await this.sync.savedBeside();
+    if (invoiceId) {
+      this.feedback.success(
+        added ? 'delivery_notes.part_added_to_invoice' : 'delivery_notes.part_invoiced',
+      );
+      await this.router.navigate(['/invoices', invoiceId]);
+    } else if (stale) await this.sync.savedBeside();
   }
 
   protected async cancel(): Promise<void> {

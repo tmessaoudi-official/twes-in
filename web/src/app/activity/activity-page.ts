@@ -31,10 +31,11 @@ import {
   kindKey,
   recordLink,
 } from './activity-list';
-import { unnamedActorKey, type ActivitySearch } from './activity-types';
+import { type ActivityRow, unnamedActorKey, type ActivitySearch } from './activity-types';
 import { readFailureOf } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { RouteGates } from '../shell/permission-guard';
 
 /**
  * « Journal d'activité » (docs/SPEC.md § 7, 2026-09-26 23:04): what was done in the company, by whom and to which
@@ -63,6 +64,7 @@ export class ActivityPage implements OnInit {
   private readonly facade = inject(ActivityFacade);
   private readonly members = inject(MembersFacade);
   private readonly auth = inject(AuthFacade);
+  private readonly gates = inject(RouteGates);
   private readonly router = inject(Router);
 
   /** The sign-in address is offered only to a reader the API sends it to. */
@@ -78,7 +80,12 @@ export class ActivityPage implements OnInit {
   protected readonly actionKey = actionKey;
   protected readonly unnamedActorKey = unnamedActorKey;
   protected readonly kindKey = kindKey;
-  protected readonly recordLink = recordLink;
+  /** Where a line's record opens, or null: it has no page, or one this reader may not open, the journal naming them all. */
+  protected openableRecord(row: ActivityRow): unknown[] | null {
+    const link = recordLink(row);
+    return link !== null && this.gates.opens(link) ? link : null;
+  }
+
   protected readonly rowTestId = (row: { id: string }): string => `activity-${row.id}`;
 
   /** Who did it is picked among the members, for a reader allowed to see them. */

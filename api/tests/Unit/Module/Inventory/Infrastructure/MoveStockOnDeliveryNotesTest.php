@@ -19,7 +19,7 @@ use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
 use App\Module\Inventory\Infrastructure\DeliveryNotes\MoveStockOnDeliveryNotes;
 use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;

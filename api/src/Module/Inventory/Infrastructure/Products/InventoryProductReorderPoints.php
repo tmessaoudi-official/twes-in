@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Infrastructure\Products;
 
-use App\Module\Inventory\Application\KeepReorderPoints;
+use App\Module\Inventory\Application\Watch\KeepReorderPoints;
 use App\Module\Inventory\Domain\Exception\InvalidReorderPoint;
 use App\Module\Inventory\Domain\Repository\ProductReorderPointRepository;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;

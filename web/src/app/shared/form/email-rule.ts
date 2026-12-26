@@ -50,6 +50,7 @@ export const COMMON_MAIL_DOMAINS: readonly string[] = [
   'wanadoo.fr',
   'gmx.fr',
   'protonmail.com',
+  'orange.tn',
   'topnet.tn',
   'planet.tn',
   'gnet.tn',
@@ -69,6 +70,7 @@ export function emailTypo(value: string): string | null {
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const common of COMMON_MAIL_DOMAINS) {
+    if (elsewhere(domain, common)) continue;
     const distance = editDistance(domain, common);
     // One slip in a short name, two in a longer one: further than that is another domain, not a typo.
     if (distance <= (common.length > 8 ? 2 : 1) && distance < bestDistance) {
@@ -77,6 +79,20 @@ export function emailTypo(value: string): string | null {
     }
   }
   return best === null ? null : `${address.slice(0, at)}@${best}`;
+}
+
+/**
+ * The same provider in another country, « hotmail.it » beside « hotmail.fr »: a country's two letters both others are
+ * meant, where one wrong or the two swapped are a slip.
+ */
+function elsewhere(domain: string, common: string): boolean {
+  const [name, ending] = [domain.slice(0, -3), domain.slice(-3)];
+  return (
+    /^\.[a-z]{2}$/.test(ending) &&
+    /\.[a-z]{2}$/.test(common) &&
+    name === common.slice(0, -3) &&
+    editDistance(ending, common.slice(-3)) === 2
+  );
 }
 
 /** Letters added, removed, changed or two side by side swapped (the optimal string alignment distance). */

@@ -520,6 +520,25 @@ describe('StockMovementsPage', () => {
     expect(q('row-action-enter-cost-m2')).toBeNull();
   });
 
+  it('asks no cost of whoever sees costs without changing the stock, from the row or from « À surveiller »', async () => {
+    writesStock.set(false);
+    shown.set([uncosted]);
+    await settle();
+    expect(q('row-action-enter-cost-m2')).toBeNull();
+
+    facade.receiptToComplete.mockResolvedValue(uncosted);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('productId', 'p1');
+    fixture.componentRef.setInput('costOf', 'm2');
+    await settle();
+    await settle();
+    expect(document.body.querySelector('[data-testid="receipt-cost-title"]')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { costOf: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
   // A sale without stock is marked on its row, filtered or not, and leads to the count that settles it.
   it('marks a sale without stock on its row and offers the place’s count sheet to a stock writer', async () => {
     shown.set([{ ...delivered, withoutStock: true }, uncosted]);

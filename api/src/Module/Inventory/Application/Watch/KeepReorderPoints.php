@@ -7,13 +7,15 @@
 
 declare(strict_types=1);
 
-namespace App\Module\Inventory\Application;
+namespace App\Module\Inventory\Application\Watch;
 
 use App\Audit\Application\AuditEntry;
 use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Module\Inventory\Application\ProductNotInCompany;
+use App\Module\Inventory\Application\ProductsHeld;
 use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Domain\Exception\InvalidReorderPoint;
 use App\Module\Inventory\Domain\Model\ProductReorderPoint;

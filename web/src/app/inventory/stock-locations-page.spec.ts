@@ -241,6 +241,25 @@ describe('StockLocationsPage', () => {
     expect(q('stock-locations-error')).toBeNull();
   });
 
+  // A save from there would be refused, the row being no more.
+  it('closes the editor of a location deleted from its own row', async () => {
+    q('row-action-edit-l2')!.click();
+    await settle();
+    deletes.remove.mockResolvedValueOnce(false);
+    q('row-more-l2')!.click();
+    await settle();
+    inMenu('row-menu-delete-l2')!.click();
+    await settle();
+    // Refused, the row is still there to be edited.
+    expect(q('stock-location-form')).not.toBeNull();
+
+    q('row-more-l2')!.click();
+    await settle();
+    inMenu('row-menu-delete-l2')!.click();
+    await settle();
+    expect(q('stock-location-form')).toBeNull();
+  });
+
   it('renames a location where it sits, and deletes one but never the default', async () => {
     q('row-action-edit-l2')!.click();
     await settle();

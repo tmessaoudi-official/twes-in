@@ -7,8 +7,9 @@
 
 declare(strict_types=1);
 
-namespace App\Module\Inventory\Application;
+namespace App\Module\Inventory\Application\Watch;
 
+use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Settings\Application\DeclaresSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;

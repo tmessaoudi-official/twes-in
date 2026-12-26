@@ -94,8 +94,18 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
                 throw new EstablishmentCodeTaken(\sprintf('The company already has an establishment coded %s.', $code));
             }
             $now = $this->clock->now();
+            $held = $this->series->lockedOfCompany($company->getId());
             $template = $this->defaultOf($company);
             $others = [] !== $this->establishments->ofCompany($company->getId());
+
+            // A company's numbers are unique across all its establishments: a copy that counts from 1 under a format
+            // without the site code would repeat the first site's numbers, and its first issue would be refused.
+            $numbering = [];
+            foreach ($this->seriesToCopy($company, $template) as $documentType => [$format, $reset]) {
+                $format = self::fittingFormat($others && !str_contains($format, '{EST}') ? '{EST}-'.$format : $format, $code);
+                self::assertSharesNoNumber($documentType, $format, $code, $held);
+                $numbering[$documentType] = [$format, $reset];
+            }
 
             $phone = $this->keptPhone($company, $details->phone, null);
             $establishment = Establishment::create($company, $code, $details->name, false, $now);
@@ -105,13 +115,8 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             }
             $this->establishments->save($establishment);
 
-            // A company's numbers are unique across all its establishments: a copy that counts from 1 under a format
-            // without the site code would repeat the first site's numbers, and its first issue would be refused.
-            foreach ($this->seriesToCopy($company, $template) as $documentType => [$format, $reset]) {
-                if ($others && !str_contains($format, '{EST}')) {
-                    $format = '{EST}-'.$format;
-                }
-                $this->series->save(NumberingSeries::create($company, $establishment, $documentType, self::fittingFormat($format, $code), $reset, true, $now));
+            foreach ($numbering as $documentType => [$format, $reset]) {
+                $this->series->save(NumberingSeries::create($company, $establishment, $documentType, $format, $reset, true, $now));
             }
             $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $establishment->getId(), self::CREATED, $actorUserId, ['fields' => ['code', 'name', 'isDefault']], $company->getId()));
 
@@ -137,15 +142,8 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             if (null !== $holder && !$holder->getId()->equals($establishment->getId())) {
                 throw new EstablishmentCodeTaken(\sprintf('The company already has an establishment coded %s.', $code));
             }
-            if ($code !== $establishment->getCode() && $this->isCodeLocked($company, $establishment)) {
-                throw new InvalidEstablishment('code', \sprintf('Numbered documents carry the code %s: it no longer changes.', $establishment->getCode()), 'code_kept');
-            }
-            if (\strlen($code) > \strlen($establishment->getCode())) {
-                foreach ($this->series->ofCompany($company->getId()) as $series) {
-                    if ($series->getEstablishment()->getId()->equals($establishment->getId())) {
-                        self::fittingFormat($series->getFormat(), $code);
-                    }
-                }
+            if ($code !== $establishment->getCode()) {
+                $this->assertCodeMayBecome($company, $establishment, $code);
             }
             if ($establishment->isDefault() && !$details->isDefault) {
                 throw new InvalidEstablishment('isDefault', 'A company keeps one default establishment: make another one the default instead.', 'default_kept');
@@ -169,6 +167,43 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
 
             return $establishment;
         });
+    }
+
+    /**
+     * Read over the company's series held, as numbering a document holds the one it numbers from: a document being issued
+     * under the code is waited for and seen, and one issued after waits and carries the new code.
+     *
+     * @throws InvalidEstablishment
+     */
+    private function assertCodeMayBecome(Company $company, Establishment $establishment, string $code): void
+    {
+        $held = $this->series->lockedOfCompany($company->getId());
+        $own = array_filter($held, static fn (NumberingSeries $series): bool => $series->getEstablishment()->getId()->equals($establishment->getId()));
+        if (array_any($own, static fn (NumberingSeries $series): bool => $series->isNumbered())) {
+            throw new InvalidEstablishment('code', \sprintf('Numbered documents carry the code %s: it no longer changes.', $establishment->getCode()), 'code_kept');
+        }
+        $others = array_filter($held, static fn (NumberingSeries $series): bool => !$series->getEstablishment()->getId()->equals($establishment->getId()));
+        foreach ($own as $series) {
+            self::assertSharesNoNumber($series->getDocumentType(), self::fittingFormat($series->getFormat(), $code), $code, $others);
+        }
+    }
+
+    /**
+     * As `ManageNumberingSeries::revise` refuses a format, refused on the code when it is the code that would make one
+     * series print another's numbers: where it is typed, and not at the issue the number would collide on.
+     *
+     * @param array<NumberingSeries> $others
+     *
+     * @throws InvalidEstablishment
+     */
+    private static function assertSharesNoNumber(string $documentType, NumberFormat $format, string $code, array $others): void
+    {
+        foreach ($others as $other) {
+            $otherCode = $other->getEstablishment()->getCode();
+            if ($other->getDocumentType() === $documentType && $format->mayPrintAsOf(new NumberFormat($other->getFormat()), $code, $otherCode)) {
+                throw new InvalidEstablishment('code', \sprintf('Numbers of an establishment coded %s could be those of the %s series of establishment %s (%s).', $code, $documentType, $otherCode, $other->getFormat()), 'establishment_numbers_shared', ['format' => $other->getFormat(), 'establishment' => $otherCode]);
+            }
+        }
     }
 
     /**

@@ -102,6 +102,14 @@ describe('PlatformApi', () => {
     await expect(none).resolves.toBeNull();
   });
 
+  it('reads one company, null once it is gone', async () => {
+    const gone = api.company('c 2');
+    http
+      .expectOne('/api/platform/companies/c%202')
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await expect(gone).resolves.toBeNull();
+  });
+
   it('sets the terms and stops managing a company', async () => {
     const terms = {
       periodCount: 1,

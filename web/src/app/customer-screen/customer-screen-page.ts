@@ -83,8 +83,10 @@ export class CustomerScreenPage {
   private turn = 0;
 
   protected readonly words = signal('');
-  /** What the last search asked, for the line that says nothing answered it. */
-  protected readonly asked = signal('');
+  /** What the last search asked, answered or still looked up. */
+  private readonly asked = signal('');
+  /** The words the list shown answers, for the line that says nothing was found for them. */
+  protected readonly answered = signal('');
   /** The products the last search found; null before any search. */
   protected readonly results = signal<readonly ScreenProduct[] | null>(null);
   protected readonly failed = signal(false);
@@ -130,7 +132,9 @@ export class CustomerScreenPage {
     const turn = ++this.turn;
     try {
       const found = await this.api.find(companyId, words, this.place());
-      if (turn === this.turn) this.results.set(found);
+      if (turn !== this.turn) return;
+      this.answered.set(words);
+      this.results.set(found);
     } catch {
       if (turn !== this.turn) return;
       this.results.set(null);
@@ -204,6 +208,7 @@ export class CustomerScreenPage {
       const placeId = this.place();
       const found = await this.api.find(companyId, words, placeId);
       if (turn !== this.turn) return;
+      this.answered.set(words);
       this.results.set(found);
       this.failed.set(false);
       if (this.placesUnread()) void this.standSomewhere();

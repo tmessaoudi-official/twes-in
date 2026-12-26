@@ -9,10 +9,9 @@ declare(strict_types=1);
 
 namespace App\Identity\Infrastructure\Session;
 
+use App\Identity\Application\Session\SessionChanges;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserSession;
-use App\Shared\Application\LiveChange;
-use App\Shared\Application\LiveChanges;
 use App\Shared\Application\RealtimeCuts;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
@@ -30,10 +29,7 @@ use Doctrine\ORM\Events;
 #[AsDoctrineListener(event: Events::onFlush)]
 final readonly class SessionEndsSaid
 {
-    public const string KIND = 'session';
-    public const string ENDED = 'session.ended';
-
-    public function __construct(private LiveChanges $changes, private RealtimeCuts $cuts)
+    public function __construct(private SessionChanges $session, private RealtimeCuts $cuts)
     {
     }
 
@@ -61,6 +57,6 @@ final readonly class SessionEndsSaid
 
     private function said(User $user): void
     {
-        $this->changes->stage(new LiveChange(self::KIND, null, self::ENDED, null, null, forUserId: $user->getId()));
+        $this->session->said($user->getId(), SessionChanges::ENDED);
     }
 }

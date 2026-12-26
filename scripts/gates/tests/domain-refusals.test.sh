@@ -3,12 +3,14 @@
 set -uo pipefail
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # every case's fixture is made here and goes with it
 GATE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/domain-refusals.sh
+# The gate's own floor, read from it: a copy here would red each time it is raised.
+FLOOR=$(sed -n 's/^FLOOR=\([0-9]*\)$/\1/p' "$GATE"); [[ -n "$FLOOR" ]] || { echo "domain-refusals.sh says no floor"; exit 1; }
 pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 # A tree shaped like the real one: processors answering through DomainRule, as many as the gate's floor asks.
 tree() {
   local d i; d=$(mktemp -d); mkdir -p "$d/api/src/Shop"
-  for i in $(seq 1 200); do
+  for i in $(seq 1 "$FLOOR"); do
     printf '<?php\nthrow DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? %s, $refused->params, $refused);\n' "'invalid_value'" > "$d/api/src/Shop/P$i.php"
   done
   echo "$d"
@@ -54,7 +56,7 @@ d=$(tree); forward "$d/api/src/Shop/F1.php" "'quantity: A quantity is a decimal 
 out=$(DOMAIN_REFUSALS_PLAIN=1 run "$d"); check "a request's shape refused in a sentence is a plain 422 too, inline after ?? as well" $? 1 "$out" "F2.php:2"
 
 d=$(tree); rm "$d/api/src/Shop/P1.php"
-out=$(run "$d"); check "fewer DomainRule answers than the floor is refused" $? 1 "$out" "fewer than the 200"
+out=$(run "$d"); check "fewer DomainRule answers than the floor is refused" $? 1 "$out" "fewer than the $FLOOR"
 
 d=$(tree); rm -r "$d/api/src"
 out=$(run "$d"); check "a missing api/src is refused, not skipped" $? 1 "$out" "found no"

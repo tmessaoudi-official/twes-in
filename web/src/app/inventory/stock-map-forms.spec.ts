@@ -481,4 +481,17 @@ describe('typedRect', () => {
     expect(typedRect({ ...shown, height: '3' }, [stood])).toEqual({ ...stood, height: 3 });
     expect(typedRect({ ...shown, x: '3.1', height: '2.1' }, [stood])).toEqual({ ...stood, x: 3 });
   });
+
+  it('keeps the measure as it stood while its field is emptied or reads as no number, never zero', () => {
+    const stood = { x: 6, y: 5.75, width: 3.9, depth: 0.6, rotation: 45, height: 2.1 };
+    const shown = { y: '5.750', width: '3.900', depth: '0.600' };
+
+    expect(typedRect({ ...shown, x: '', rotation: null, height: '2,1m' }, [stood])).toEqual(stood);
+    expect(typedRect({ ...shown, x: '0', rotation: 0, height: '0' }, [stood])).toEqual({
+      ...stood,
+      x: 0,
+      rotation: 0,
+      height: 0,
+    });
+  });
 });

@@ -478,8 +478,8 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertEquals(self::heldNow(), $at, 'left out, the delivery is stamped now');
         self::assertSame('+00:00', $at->format('P'), 'a moment is answered in UTC');
         $this->postJson($this->path($id).'/cancel', null);
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'delivered goods are not cancelled');
-        self::assertSame(['note_not_cancellable', ['reference']], $this->refusedWholeAs());
+        self::assertResponseIsSuccessful();
+        self::assertSame('cancelled', $this->json()['status'], 'one said delivered by mistake is taken back, no invoice carrying it');
 
         $this->postJson($this->path(), $this->note());
         $this->postJson($this->path($this->stringAt($this->json(), 'id')).'/validate', null);

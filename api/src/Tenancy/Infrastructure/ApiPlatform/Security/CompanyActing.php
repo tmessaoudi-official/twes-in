@@ -50,6 +50,20 @@ final readonly class CompanyActing
     }
 
     /**
+     * Whether the account is one of the company's members, whatever its role grants, or reads it under the owner's support
+     * grant: what belongs to everyone working there (their own choices, the company's own words) asks no right of a role.
+     */
+    public function isWithin(Company $company, Uuid $accountId): bool
+    {
+        if (!$company->isActive() && !$company->isClosedDown()) {
+            return false;
+        }
+
+        return null !== $this->memberships->ofUserInCompany($accountId, $company->getId())
+            || ($company->isActive() && null !== $this->support->grantOf($accountId, $company->getId()));
+    }
+
+    /**
      * Why the company refuses the permission whoever asks, null when it does not: a closed company keeps open only what
      * it lists, and an unpaid subscription past its grace period leaves its members read-only or locked. The requested
      * permission is what is judged, so an owner's "*" passes nothing the subscription refuses.

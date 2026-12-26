@@ -5,9 +5,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
-import { ThemeFacade } from '../shared/theme/theme-facade';
-import { comingEntries } from './planned-nav';
+import { AuthFacade } from '../../auth/auth-facade';
+import { ThemeFacade } from '../../shared/theme/theme-facade';
+import { comingEntries } from '../planned-nav';
 
 /**
  * « En construction »: the one page every entry of the vision not built yet opens, saying what it will do, for which

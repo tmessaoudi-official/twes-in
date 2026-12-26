@@ -282,7 +282,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertCount(1, $this->audit->entries);
     }
 
-    public function testDeliveryIsStampedNowOnTheCompanysDayAndOnlyAValidatedNoteCancelledIsAnnounced(): void
+    public function testDeliveryIsStampedNowOnTheCompanysDayAndOnlyANumberedNoteCancelledIsAnnounced(): void
     {
         $actor = Uuid::v7();
         $delivered = $this->workflow->validate($this->company, $this->draft()->getId(), null);
@@ -301,21 +301,17 @@ final class DeliveryNoteWorkflowTest extends TestCase
         );
         $entry = $this->audit->entries[1];
         self::assertSame(['delivery_note.delivered', ['deliveryDate' => '2026-09-15'], $actor], [$entry->action, $entry->changes, $entry->actorUserId]);
-        try {
-            $this->workflow->cancel($this->company, $delivered->getId(), $actor);
-            self::fail('a delivered note was cancelled');
-        } catch (DeliveryNoteTransitionRefused $refused) {
-            self::assertSame(['note_not_cancellable', ['reference' => $delivered->getNumber()]], [$refused->reason, $refused->params]);
-        }
 
         $validated = $this->workflow->validate($this->company, $this->draft()->getId(), null);
         $this->workflow->cancel($this->company, $validated->getId(), $actor);
         $draft = $this->draft();
         $this->workflow->cancel($this->company, $draft->getId(), $actor);
+        $this->workflow->cancel($this->company, $delivered->getId(), $actor);
 
         self::assertSame([[DeliveryNoteStatus::Cancelled, 'BL-2026-09-00002'], [DeliveryNoteStatus::Cancelled, null]], [[$validated->getStatus(), $validated->getNumber()], [$draft->getStatus(), $draft->getNumber()]]);
         self::assertEquals([
             new DeliveryNoteCancelled($validated->getId(), $this->company->getId(), $validated->getEstablishment()->getId(), 'BL-2026-09-00002', $actor),
+            new DeliveryNoteCancelled($delivered->getId(), $this->company->getId(), $delivered->getEstablishment()->getId(), 'BL-2026-09-00001', $actor),
         ], \array_slice($this->events->published, 2), 'a cancelled draft announced nothing and tells nothing');
         self::assertSame(
             [['delivery_note.cancelled', [], $validated->getId()], ['delivery_note.cancelled', [], $draft->getId()]],

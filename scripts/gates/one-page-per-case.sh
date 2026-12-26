@@ -14,7 +14,7 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ceiling=99
 # Three below the spec files read today: a walk reading fewer stopped somewhere.
-floor=541
+floor=578
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

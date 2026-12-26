@@ -24,6 +24,7 @@ const acme: CompanyOption = {
   logoVersion: null,
   supportAccessUntil: null,
   supportAccessReason: null,
+  access: 'full',
 };
 const globex: CompanyOption = {
   id: 'c2',
@@ -34,6 +35,7 @@ const globex: CompanyOption = {
   logoVersion: null,
   supportAccessUntil: null,
   supportAccessReason: null,
+  access: 'full',
 };
 
 describe('CompanyFacade', () => {
@@ -161,6 +163,7 @@ describe('CompanyFacade', () => {
       role: 'support',
       supportAccessUntil: until,
       supportAccessReason: null,
+      access: 'full',
     };
 
     beforeEach(() => vi.useFakeTimers({ now: new Date('2026-10-26T10:00:00+01:00') }));

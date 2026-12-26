@@ -81,6 +81,29 @@ final class StockReversalTest extends ApiTestCase
         self::assertSame([], $this->effects(), 'a receipt that moved no cost says nothing more');
     }
 
+    /** Received on the wrong article, or before its unit was right: taken back, it no longer holds the article. */
+    public function testAProductWhoseOnlyReceiptWasTakenBackChangesItsUnitAndItsTracking(): void
+    {
+        $hour = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('HUR', $this->company->getId());
+        self::assertNotNull($hour);
+        $this->createUser('seller@twes.local', 'password-1234', $this->company, ['product.read', 'product.write', 'stock.read', 'stock.write', 'product.cost.read'], 'seller');
+        $this->login('seller@twes.local', 'password-1234');
+        $laptop = ['reference' => 'ART-001', 'name' => 'Portable', 'description' => null, 'kind' => 'goods', 'unitId' => $hour->getId()->toRfc4122(), 'unitPriceNet' => '900', 'costPrice' => '400', 'categoryId' => null, 'defaultTaxComponentIds' => [], 'customFields' => [], 'isActive' => true, 'tracking' => 'lot'];
+        $save = function () use ($laptop): void {
+            $this->sendJson('PUT', $this->path("products/{$this->laptopId}"), [...$laptop, 'version' => $this->storedVersion('product', $this->laptopId)]);
+        };
+        $wrong = $this->receive($this->site(), '4', '400');
+
+        $save();
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a receipt that stands holds the unit');
+
+        $this->postJson($this->path("stock-movements/$wrong/reversal"), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $save();
+        self::assertResponseIsSuccessful();
+        self::assertSame(['lot', $hour->getId()->toRfc4122()], [$this->json()['tracking'], $this->json()['unitId']]);
+    }
+
     public function testTheStockReportCountsAReversalInTheColumnOfWhatItTookBack(): void
     {
         $site = $this->site();

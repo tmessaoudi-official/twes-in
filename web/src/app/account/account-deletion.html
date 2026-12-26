@@ -11,7 +11,7 @@
   @if (ownedAlone().length > 0) {
     <div class="flex flex-col gap-2" data-testid="account-delete-sole-owner">
       <p role="alert" class="m-0 text-sm text-error">
-        {{ 'account.deletion.sole_owner' | translate }}
+        {{ (someOpen() ? 'account.deletion.sole_owner' : 'account.deletion.held') | translate }}
       </p>
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
         @for (company of ownedAlone(); track company.id; let i = $index) {
@@ -22,27 +22,60 @@
             <span class="font-medium"
               ><bdi>{{ company.name }}</bdi></span
             >
-            <span class="flex flex-wrap gap-2">
-              <button
-                mat-stroked-button
-                type="button"
-                (click)="open(company, '/members')"
-                [attr.data-testid]="'account-delete-company-' + i + '-hand-over'"
+            @if (company.state !== 'suspended') {
+              <span class="flex flex-wrap gap-2">
+                @if (company.state === 'open') {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="handOver(company)"
+                    [attr.data-testid]="'account-delete-company-' + i + '-hand-over'"
+                  >
+                    {{ 'account.deletion.hand_over' | translate }}
+                  </button>
+                }
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="close(company)"
+                  [attr.data-testid]="'account-delete-company-' + i + '-close'"
+                >
+                  {{ 'account.deletion.close_company' | translate }}
+                </button>
+              </span>
+            }
+            @if (company.state !== 'open') {
+              <p
+                class="m-0 w-full text-sm"
+                [attr.data-testid]="'account-delete-company-' + i + '-held'"
               >
-                {{ 'account.deletion.hand_over' | translate }}
-              </button>
-              <button
-                mat-stroked-button
-                type="button"
-                (click)="open(company, '/company/profile')"
-                [attr.data-testid]="'account-delete-company-' + i + '-close'"
-              >
-                {{ 'account.deletion.close_company' | translate }}
-              </button>
-            </span>
+                {{ 'account.deletion.' + company.state | translate }}
+              </p>
+            }
           </li>
         }
       </ul>
+      <!-- What only the platform's operators lift: whom to write to, as the waiting page says it. -->
+      @if (asksContact()) {
+        @if (channels().length > 0) {
+          <h3 class="m-0 text-sm font-medium">{{ 'help.contact.title' | translate }}</h3>
+          @for (channel of channels(); track channel.key) {
+            <a
+              mat-button
+              class="w-fit"
+              [href]="channel.href"
+              [attr.target]="channel.key === 'whatsapp' ? '_blank' : null"
+              [attr.rel]="channel.key === 'whatsapp' ? 'noopener' : null"
+              [attr.data-testid]="'account-delete-contact-' + channel.key"
+            >
+              <mat-icon aria-hidden="true">{{ channel.icon }}</mat-icon>
+              {{ 'help.contact.' + channel.key | translate }} <bdi>{{ channel.shown }}</bdi>
+            </a>
+          }
+        } @else {
+          <p class="m-0 text-sm">{{ 'auth.awaiting.no_contact' | translate }}</p>
+        }
+      }
     </div>
   }
 

@@ -3,6 +3,7 @@
 import type { FieldValue } from '../shared/form/form-types';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,12 +11,14 @@ import {
   ElementRef,
   effect,
   inject,
+  Injector,
   linkedSignal,
   OnInit,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -27,7 +30,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, map } from 'rxjs';
-import { refusalParams, refusedError, sayRefusal } from '../shared/form/refusal-words';
+import { LastPress } from '../shared/a11y/last-press';
+import { refusalParams, refusedError, sayRefusal, worded } from '../shared/form/refusal-words';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { SETTING_REFUSAL_TEXTS } from '../shared/settings/setting-refusals';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
@@ -87,22 +91,13 @@ import {
 import { subscriptionForm, subscriptionTerms, subscriptionValues } from './subscription-form';
 import { SUPPORT_CHANNELS, supportForm } from './support-form';
 
-/** A typed whole number differing from what the platform holds, and within its bounds. */
-function numberReady(held: PlatformNumber | null | undefined, typed: number | null): boolean {
+/** Whether a number typed is whole and within the bounds the platform declares. */
+function numberFits(held: PlatformNumber, typed: number): boolean {
   return (
-    held !== null &&
-    held !== undefined &&
-    typed !== null &&
-    typed !== held.value &&
     Number.isInteger(typed) &&
     (held.min === null || typed >= held.min) &&
     (held.max === null || typed <= held.max)
   );
-}
-
-/** One unsaved change where something other than the held number is typed, a field emptied or out of bounds included. */
-function numberTyped(held: PlatformNumber | null | undefined, typed: number | null): number {
-  return typed !== null && typed !== (held?.value ?? null) ? 1 : 0;
 }
 
 /** What a field says under it: a text key and its params. */
@@ -233,6 +228,7 @@ const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
     Select,
     DescriptorForm,
     RecordChanged,
+    NgTemplateOutlet,
   ],
   templateUrl: './platform-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -251,7 +247,7 @@ export class PlatformPage implements OnInit {
       id: 'create',
       label: 'platform.companies.new',
       icon: 'add',
-      run: () => this.creating.set(true),
+      run: () => this.showForm(true),
       shown: !this.creating(),
     },
   }));
@@ -318,6 +314,8 @@ export class PlatformPage implements OnInit {
         previous !== undefined && previous.source.decided !== decided ? decided : null,
         ...rows,
         previous?.value ?? null,
+        // A company read alone, which the page of the list does not hold.
+        decided,
       ];
       return known.find((row) => row?.id === id) ?? null;
     },
@@ -441,6 +439,8 @@ export class PlatformPage implements OnInit {
   /** The queue's own failed read: a refused decision is said as it is refused, by a toast. */
   protected readonly paymentsUnread = this.payments.readFailed;
   protected readonly paymentsError = this.payments.error;
+  /** A payment's decision on its way: a second press would be told as refused what the first one did. */
+  protected readonly paymentsBusy = computed(() => this.busy() || this.payments.busy());
   /** « Aucun … » is said of what was read, never of a read still on its way or that failed. */
   protected readonly noPayments = computed(
     () => this.payments.waitingRead() && !this.payments.readFailed(),
@@ -456,11 +456,17 @@ export class PlatformPage implements OnInit {
   });
   /** « Me prévenir » (row 150): the planned modules at least one company waits for, the most asked for first. */
   protected readonly awaited = computed(() =>
-    this.platform.demand().filter((row) => row.companies > 0),
+    (this.platform.demand() ?? []).filter((row) => row.companies > 0),
+  );
+  protected readonly noneAwaited = computed(
+    () => this.platform.demand() !== null && this.awaited().length === 0,
   );
   /** How many periods each waiting payment is taken to cover, by declaration; one unless the operator says otherwise. */
   protected readonly periodsFor = signal<Readonly<Record<string, number>>>({});
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly lastPress = inject(LastPress);
+  private readonly companyForm = viewChild('companyForm', { read: ElementRef<HTMLElement> });
 
   protected readonly waiting = this.platform.waiting;
   protected readonly failed = this.platform.failed;
@@ -553,25 +559,49 @@ export class PlatformPage implements OnInit {
   protected readonly delays = this.platform.delays;
   /** Every setting the operator changed, each of which « Réinitialiser » gives back to its declared default. */
   protected readonly overrides = this.platform.overrides;
-  /** The delays as typed, by key, until saved; a field never typed in shows what the platform holds. */
-  private readonly delaysTyped = typedOver<number>(() => {
-    const delays = this.platform.delays();
-    return delays === null
-      ? null
-      : Object.fromEntries(delays.map((delay) => [delay.key, delay.value]));
+  /** Every number the cards show, each saved under its own key. */
+  private readonly numbers = computed<readonly PlatformNumber[]>(() =>
+    [
+      ...(this.platform.delays() ?? []),
+      this.platform.demo()?.most ?? null,
+      this.platform.imports()?.rows ?? null,
+    ].filter((number) => number !== null),
+  );
+  /**
+   * What is typed or chosen in the cards, by key, until saved: the very text of a number, so one emptied or not yet
+   * whole stays in its box as typed. One another operator saves meanwhile shows theirs, and the screen says so.
+   */
+  private readonly settingsTyped = typedOver<string>(() => {
+    const country = this.platform.country();
+    const phones = this.platform.phones();
+    return {
+      ...Object.fromEntries(this.numbers().map((held) => [held.key, String(held.value)])),
+      ...(country === null ? {} : { [country.key]: country.value }),
+      ...(phones === null ? {} : { [phones.key]: phones.value }),
+    };
   }, 'platform.typed_replaced');
-  protected readonly delayDraft = this.delaysTyped.typed;
+  /** What a card's field shows: what is typed in it, else what the platform holds. */
+  protected typedOr(key: string, held: string | number): string {
+    return this.settingsTyped.typed()[key] ?? String(held);
+  }
+  /** The number typed over a held one, null while nothing else than what is held is typed. */
+  private numberTyped(held: PlatformNumber | null | undefined): number | null {
+    const text = held ? this.settingsTyped.typed()[held.key] : undefined;
+    const count = text === undefined ? null : typedCount(text);
+    return count === held?.value ? null : count;
+  }
+  /** What is chosen over a held value, null while nothing else than what is held is chosen. */
+  private picked(held: { readonly key: string; readonly value: string } | null): string | null {
+    const picked = held === null ? undefined : this.settingsTyped.typed()[held.key];
+    return picked === undefined || picked === held?.value ? null : picked;
+  }
   /** What differs from the platform, or null while a typed value is not a whole number within its bounds. */
   private readonly delayChanges = computed<Record<string, number> | null>(() => {
     const changes: Record<string, number> = {};
     for (const delay of this.platform.delays() ?? []) {
-      const typed = this.delayDraft()[delay.key];
-      if (typed === undefined || typed === delay.value) continue;
-      const fits =
-        Number.isInteger(typed) &&
-        (delay.min === null || typed >= delay.min) &&
-        (delay.max === null || typed <= delay.max);
-      if (!fits) return null;
+      const typed = this.numberTyped(delay);
+      if (typed === null) continue;
+      if (!numberFits(delay, typed)) return null;
       changes[delay.key] = typed;
     }
     return changes;
@@ -583,38 +613,21 @@ export class PlatformPage implements OnInit {
   protected readonly demo = this.platform.demo;
   protected readonly showComing = this.platform.showComing;
   protected readonly passkeys = this.platform.passkeys;
-  private readonly demoMostHeld = computed(() => this.platform.demo()?.most?.value ?? null);
-  /** The count as typed until saved, null when untouched: a switch turned meanwhile leaves what is typed alone. */
-  protected readonly demoMostDraft = linkedSignal<number | null, number | null>({
-    source: this.demoMostHeld,
-    computation: () => null,
-  });
   /** A typed count differing from the platform's, whole and within its bounds. */
   protected readonly demoMostReady = computed(() =>
-    numberReady(this.platform.demo()?.most, this.demoMostDraft()),
+    this.numberReady(this.platform.demo()?.most ?? null),
   );
   protected readonly imports = this.platform.imports;
-  private readonly importRowsHeld = computed(() => this.platform.imports()?.rows?.value ?? null);
-  /** The rows as typed until saved, null when untouched. */
-  protected readonly importRowsDraft = linkedSignal<number | null, number | null>({
-    source: this.importRowsHeld,
-    computation: () => null,
-  });
   protected readonly importRowsReady = computed(() =>
-    numberReady(this.platform.imports()?.rows, this.importRowsDraft()),
+    this.numberReady(this.platform.imports()?.rows ?? null),
   );
+  private numberReady(held: PlatformNumber | null): boolean {
+    const typed = this.numberTyped(held);
+    return held !== null && typed !== null && numberFits(held, typed);
+  }
   protected readonly country = this.platform.country;
-  private readonly countryHeld = computed(() => this.platform.country()?.value ?? null);
-  /** The country picked until saved, null when untouched. */
-  protected readonly countryDraft = linkedSignal<string | null, string | null>({
-    source: this.countryHeld,
-    computation: () => null,
-  });
   /** A country picked that differs from the platform's. */
-  protected readonly countryReady = computed(() => {
-    const picked = this.countryDraft();
-    return picked !== null && picked !== this.countryHeld();
-  });
+  protected readonly countryReady = computed(() => this.picked(this.platform.country()) !== null);
   /** The countries the platform may be set to, the presets' own, each as every screen names a country. */
   protected readonly countryChoices = computed<SelectOption[]>(() =>
     countriesNamed(this.presetCountries(), this.screen()).map(({ code, label }) => ({
@@ -624,20 +637,8 @@ export class PlatformPage implements OnInit {
     })),
   );
   protected readonly phones = this.platform.phones;
-  private readonly phonesHeld = computed(() => this.platform.phones()?.value ?? null);
-  /** The policy picked until saved, null when untouched. */
-  protected readonly phonesDraft = linkedSignal<
-    PhonesOutsideRanges | null,
-    PhonesOutsideRanges | null
-  >({
-    source: this.phonesHeld,
-    computation: () => null,
-  });
   /** A policy picked that differs from the platform's. */
-  protected readonly phonesReady = computed(() => {
-    const picked = this.phonesDraft();
-    return picked !== null && picked !== this.phonesHeld();
-  });
+  protected readonly phonesReady = computed(() => this.picked(this.platform.phones()) !== null);
   /** The two policies the ruling names, refusing first, as the API declares them. */
   protected readonly phonesChoices: readonly SelectOption[] = (['refuse', 'keep'] as const).map(
     (policy) => ({
@@ -730,14 +731,9 @@ export class PlatformPage implements OnInit {
    * reloading it loses all of them alike, so the page is held while any holds something.
    */
   private readonly cardChanges = computed(() => {
-    const delayDraft = this.delayDraft();
-    const delaysTyped = (this.platform.delays() ?? []).filter(
-      (delay) => delay.key in delayDraft && !Object.is(delayDraft[delay.key], delay.value),
-    ).length;
+    // One unsaved change for each number typed otherwise than held, one emptied or out of bounds included.
     return (
-      delaysTyped +
-      numberTyped(this.platform.demo()?.most, this.demoMostDraft()) +
-      numberTyped(this.platform.imports()?.rows, this.importRowsDraft()) +
+      this.numbers().filter((held) => this.numberTyped(held) !== null).length +
       (this.countryReady() ? 1 : 0) +
       (this.phonesReady() ? 1 : 0) +
       (this.creating() ? filled([this.companyName(), this.ownerEmail()]) : 0) +
@@ -774,7 +770,10 @@ export class PlatformPage implements OnInit {
     inject(ScreenActions).declare(this.sheetActions);
     effect(() => {
       const shown = this.openedId();
-      untracked(() => void this.leaveTerms(shown));
+      untracked(() => {
+        void this.platform.showCompany(shown);
+        void this.leaveTerms(shown);
+      });
     });
   }
 
@@ -808,11 +807,8 @@ export class PlatformPage implements OnInit {
    * What a number's field says under it: why what is typed cannot be saved, else what the platform refused it with,
    * else nothing (its bounds are hinted instead).
    */
-  protected numberSaid(
-    held: PlatformNumber | null | undefined,
-    typed: number | null | undefined,
-  ): FieldVerdict | null {
-    return numberVerdict(held, typed) ?? (held ? this.refusalOf('settings', held.key) : null);
+  protected numberSaid(held: PlatformNumber): FieldVerdict | null {
+    return numberVerdict(held, this.numberTyped(held)) ?? this.refusalOf('settings', held.key);
   }
 
   /** The refusal the platform answered a field written from that place with, in the screens' words. */
@@ -928,9 +924,37 @@ export class PlatformPage implements OnInit {
     );
   }
 
+  /** Why the platform did not take each switch last turned, said under it: the page's own line may be out of sight. */
+  protected readonly switchesRefused = signal<Readonly<Record<string, FieldError | null>>>({});
+
   /** A switch the platform did not take goes back where it was, rather than showing a value nothing holds. */
   protected async turn(key: PlatformSwitch, event: MatSlideToggleChange): Promise<void> {
-    if (!(await this.platform.setSwitch(key, event.checked))) event.source.checked = !event.checked;
+    this.switchesRefused.update((held) => ({ ...held, [key]: null }));
+    if (await this.platform.setSwitch(key, event.checked)) return;
+    event.source.checked = !event.checked;
+    const said = this.takeRefusal();
+    this.switchesRefused.update((held) => ({ ...held, [key]: said }));
+  }
+
+  /** What the page's line would say of the write just refused, taken off it to be said where it was asked from. */
+  private takeRefusal(): FieldError | null {
+    const [refusal] = this.platform.refused().refusals;
+    const said =
+      refusal === undefined || !worded(this.translate, refusal) || this.platform.error() === null
+        ? this.errorSaid()
+        : refusedError(this.translate, refusal);
+    this.platform.clearError();
+    return said;
+  }
+
+  /**
+   * An action refused on a company or an account, wherever down the page its row is: said as a toast, the page's line
+   * being out of sight. A proof the operator gave up is said by the line, which stays until something is done.
+   */
+  private actionRefused(): void {
+    if (this.platform.error() === 'step_up_required') return;
+    const said = this.takeRefusal();
+    if (said !== null) this.feedback.failure(said.key, said.params);
   }
 
   /** The address a tab opens: its own name and none of the words another list left behind. */
@@ -956,9 +980,12 @@ export class PlatformPage implements OnInit {
     void this.platform.loadAccounts(accountSearch(query));
   }
 
-  /** Done, the toast names the person and says the word its question said; refused, the page says why as before. */
+  /** Done, the toast names the person and says the word its question said; refused, it says why. */
   protected async act(row: PlatformAccountRow, action: AccountAction): Promise<void> {
-    if (!(await this.platform.actOnAccount(row.id, action))) return;
+    if (!(await this.platform.actOnAccount(row.id, action))) {
+      this.actionRefused();
+      return;
+    }
     const key = `platform.accounts.done.${ACCOUNT_DONE[action]}`;
     const params = { name: row.displayName };
     const kind = this.accountsList()
@@ -969,6 +996,19 @@ export class PlatformPage implements OnInit {
     } else {
       this.feedback.effect(key, params, kind);
     }
+  }
+
+  /** Shows the form opening a company, the cursor in its first field when a press asked for it, or folds it. */
+  protected showForm(shown: boolean): void {
+    this.creating.set(shown);
+    if (!shown) return;
+    afterNextRender(
+      () => {
+        const form = this.companyForm()?.nativeElement;
+        if (form !== undefined) this.lastPress.focusFirstField(form);
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -988,7 +1028,15 @@ export class PlatformPage implements OnInit {
       return;
     }
     const outcome = await this.platform.openCompany(name, this.companyCountry(), email);
-    if (outcome === null) return;
+    if (outcome === null) {
+      const at = this.platform.refused();
+      if (at.at !== 'new-company') return;
+      if (at.refusals.some((refusal) => refusal.field === 'name'))
+        this.focusOnceDrawn('platform-company-name');
+      else if (at.refusals.some((refusal) => refusal.field === 'email'))
+        this.focusOnceDrawn('platform-company-owner');
+      return;
+    }
     this.companyName.set('');
     this.ownerEmail.set('');
     this.creating.set(false);
@@ -1027,7 +1075,11 @@ export class PlatformPage implements OnInit {
     if (await this.platform.inviteOwner(company.id, email)) {
       this.feedback.success('platform.companies.invited', { email });
       this.ownerEmails.update((typed) => ({ ...typed, [company.id]: '' }));
+      return;
     }
+    const held = this.platform.refused();
+    if (held.at === `owner:${company.id}` && held.refusals.some(({ field }) => field === 'email'))
+      this.focusOnceDrawn(`owner-email-${company.name}`);
   }
 
   /**
@@ -1071,6 +1123,11 @@ export class PlatformPage implements OnInit {
   private saidOnceLeft(): void {
     if (this.destroyRef.destroyed)
       saidOfTheOneLeft(this.feedback, 'platform.errors', this.platform);
+  }
+
+  /** The same once the answer is drawn: the button pressed lost the cursor while it waited for it. */
+  private focusOnceDrawn(testId: string): void {
+    afterNextRender(() => this.focus(testId), { injector: this.injector });
   }
 
   /** Puts the cursor in the field a refusal was said under; a company's name may hold any character, so no selector. */
@@ -1129,62 +1186,76 @@ export class PlatformPage implements OnInit {
     this.subscriptionGroup.set(buildFormGroup(this.subscriptionDescriptor, values));
   }
 
-  protected typedDelay(key: string, event: Event): void {
-    const count = typedCount((event.target as HTMLInputElement).value);
-    this.delaysTyped.type(key, count);
-    this.platform.forgetRefusal(key);
-  }
-
-  protected typedDemoMost(event: Event): void {
-    const count = typedCount((event.target as HTMLInputElement).value);
-    this.demoMostDraft.set(count);
-    this.forget(this.platform.demo()?.most?.key);
+  /** Typed or chosen in a card: what the platform refused it with no longer says what it holds. */
+  protected typeSetting(key: string, value: string): void {
+    this.settingsTyped.type(key, value);
+    this.forget(key);
   }
 
   protected async saveDemoMost(): Promise<void> {
-    const typed = this.demoMostDraft();
-    if (!this.demoMostReady() || typed === null) return;
-    if (await this.platform.saveDemoMost(typed)) {
-      this.feedback.success('platform.demo.saved');
-    } else {
-      this.savedSince();
-    }
-  }
-
-  protected typedImportRows(event: Event): void {
-    const count = typedCount((event.target as HTMLInputElement).value);
-    this.importRowsDraft.set(count);
-    this.forget(this.platform.imports()?.rows?.key);
+    const held = this.platform.demo()?.most ?? null;
+    const typed = this.numberTyped(held);
+    if (held === null || typed === null || !this.demoMostReady()) return;
+    await this.saveTyped(
+      [held.key],
+      () => this.platform.saveDemoMost(typed),
+      'platform.demo.saved',
+    );
   }
 
   protected async saveImportRows(): Promise<void> {
-    const typed = this.importRowsDraft();
-    if (!this.importRowsReady() || typed === null) return;
-    if (await this.platform.saveImportRows(typed)) {
-      this.feedback.success('platform.imports.saved');
-    } else {
-      this.savedSince();
-    }
+    const held = this.platform.imports()?.rows ?? null;
+    const typed = this.numberTyped(held);
+    if (held === null || typed === null || !this.importRowsReady()) return;
+    await this.saveTyped(
+      [held.key],
+      () => this.platform.saveImportRows(typed),
+      'platform.imports.saved',
+    );
   }
 
   protected async saveCountry(): Promise<void> {
-    const picked = this.countryDraft();
-    if (!this.countryReady() || picked === null) return;
-    if (await this.platform.saveCountry(picked)) {
-      this.feedback.success('platform.country.saved');
-    } else {
-      this.savedSince();
-    }
+    const held = this.platform.country();
+    const picked = this.picked(held);
+    if (held === null || picked === null) return;
+    await this.saveTyped(
+      [held.key],
+      () => this.platform.saveCountry(picked),
+      'platform.country.saved',
+    );
   }
 
   protected async savePhones(): Promise<void> {
-    const picked = this.phonesDraft();
-    if (!this.phonesReady() || picked === null) return;
-    if (await this.platform.savePhones(picked)) {
-      this.feedback.success('platform.phones.saved');
-    } else {
-      this.savedSince();
-    }
+    const held = this.platform.phones();
+    const picked = this.picked(held);
+    if (held === null || picked === null) return;
+    await this.saveTyped(
+      [held.key],
+      () => this.platform.savePhones(picked as PhonesOutsideRanges),
+      'platform.phones.saved',
+    );
+  }
+
+  protected async saveDelays(): Promise<void> {
+    const changes = this.delayChanges();
+    if (changes === null) return;
+    await this.saveTyped(
+      Object.keys(changes),
+      () => this.platform.saveDelays(changes),
+      'platform.delays.saved',
+    );
+  }
+
+  /** One card's save: what is typed again before it answers stays typed over what was saved. */
+  private async saveTyped(
+    keys: readonly string[],
+    save: () => Promise<boolean>,
+    done: string,
+  ): Promise<void> {
+    const typed = this.settingsTyped.typed();
+    const sent = Object.fromEntries(keys.map((key) => [key, typed[key] ?? '']));
+    if (await this.settingsTyped.saving(sent, save)) this.feedback.success(done);
+    else this.savedSince();
   }
 
   /**
@@ -1216,16 +1287,6 @@ export class PlatformPage implements OnInit {
           }),
       },
     );
-  }
-
-  protected async saveDelays(): Promise<void> {
-    const changes = this.delayChanges();
-    if (changes === null) return;
-    if (await this.delaysTyped.saving(changes, () => this.platform.saveDelays(changes))) {
-      this.feedback.success('platform.delays.saved');
-    } else {
-      this.savedSince();
-    }
   }
 
   protected async saveSupport(values: FormValues): Promise<void> {
@@ -1263,8 +1324,9 @@ export class PlatformPage implements OnInit {
   protected async saveSubscription(companyId: string, values: FormValues): Promise<void> {
     // The version the panel stands on, not the last read: terms read again and not yet merged are not what it shows.
     const version = this.subscriptionSync.version() ?? 0;
+    const showed = this.subscriptionSync.sending();
     if (await this.platform.saveSubscription(companyId, subscriptionTerms(values), version)) {
-      this.showTerms(this.subscription());
+      this.subscriptionSync.savedHere(this.subscriptionGroup(), showed);
       this.feedback.success('platform.subscription.saved');
     } else if (this.platform.error() === 'record_changed') {
       this.platform.clearError();
@@ -1311,7 +1373,7 @@ export class PlatformPage implements OnInit {
     }
   }
 
-  /** Opened, the toast names the company with the word its question said; refused, the page says why as before. */
+  /** Opened, the toast names the company with the word its question said; refused, it says why. */
   private async approve(company: PlatformCompanyRow): Promise<void> {
     const done = company.status === 'suspended' && company.opened ? 'restored' : 'approved';
     if (await this.platform.approve(company.id)) {
@@ -1320,6 +1382,8 @@ export class PlatformPage implements OnInit {
         { name: company.name },
         this.companyKind('approve'),
       );
+    } else {
+      this.actionRefused();
     }
   }
 
@@ -1343,6 +1407,8 @@ export class PlatformPage implements OnInit {
         { name: company.name },
         this.companyKind(verb === 'change_reason' ? 'change_reason' : 'suspend'),
       );
+    } else {
+      this.actionRefused();
     }
   }
 

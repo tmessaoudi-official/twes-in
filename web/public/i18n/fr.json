@@ -218,6 +218,8 @@
   "company": {
     "choose": "Choisir une entreprise",
     "switch_failed": "Cette entreprise n’a pas pu s’ouvrir : vous travaillez toujours dans la même. Réessayez dans un instant.",
+    "moved_elsewhere": "L’entreprise ouverte a changé hors de cet onglet : vous travaillez maintenant dans {{company}}.",
+    "moved_out": "{{company}} n’est plus ouverte : vous l’avez quittée hors de cet onglet, ou vous n’y avez plus accès. Choisissez une entreprise pour continuer.",
     "unread": "{{count}} {count, plural, one {notification non lue} other {notifications non lues}}",
     "unread_elsewhere": "{{count}} {count, plural, one {notification non lue} other {notifications non lues}} dans vos autres entreprises",
     "profile": {
@@ -502,6 +504,7 @@
     "empty": "Aucune notification.",
     "mark_all": "Tout marquer comme lu",
     "empty_unread": "Aucune notification non lue.",
+    "unread_older": "Vos notifications non lues sont plus anciennes que les dernières, seules affichées ici. « Tout marquer comme lu » les marque aussi.",
     "failed": "Les notifications n’ont pas pu être lues à l’instant ; réessayez dans un moment.",
     "mark_failed": "Le marquage comme lu n’a pas abouti : ce qui était non lu le reste.",
     "close": "Fermer les notifications",
@@ -1457,7 +1460,7 @@
     "read_only": "Vous pouvez consulter les bons de livraison, pas les modifier.",
     "fixed_notes": {
       "validated": "Ce bon est numéroté et ne change plus ; il peut encore être livré, annulé et imprimé.",
-      "delivered": "Ce bon est livré et ne change plus ; il attend sa facture et peut encore être imprimé.",
+      "delivered": "Ce bon est livré et ne change plus ; il attend sa facture, et peut encore être annulé et imprimé.",
       "cancelled": "Ce bon est annulé et ne change plus ; il peut encore être imprimé."
     },
     "invoiced_note": "Ce bon figure sur une facture émise : il ne s’annule plus, et peut encore être imprimé.",
@@ -1560,6 +1563,9 @@
       "cancel": "Annuler le bon",
       "cancel_title": "Annuler ce bon ?",
       "cancel_message": "Un bon annulé ne peut plus être validé ni facturé.",
+      "cancel_message_numbered": "Son numéro n’est pas redonné. Un bon annulé ne peut plus être livré ni facturé.",
+      "cancel_message_stock": "Ses produits reviennent en stock et son numéro n’est pas redonné. Un bon annulé ne peut plus être livré ni facturé.",
+      "deliver_way_back": "Une erreur se corrige en annulant le bon, tant qu’aucune facture ne le porte.",
       "confirm_cancel": "Annuler le bon",
       "keep": "Garder le bon",
       "pdf": "Télécharger le PDF",
@@ -1570,8 +1576,8 @@
       "confirm_validate": "Valider",
       "validate_deliver": "Valider et livrer",
       "validate_deliver_title": "Valider et livrer ce bon ?",
-      "validate_deliver_message": "Il reçoit son numéro et il est livré aujourd’hui.",
-      "validate_deliver_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et il sera livré aujourd’hui.",
+      "validate_deliver_message": "Il reçoit son numéro et il est livré aujourd’hui. Tant qu’aucune facture ne le porte, une erreur se corrige en annulant le bon.",
+      "validate_deliver_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et il sera livré aujourd’hui. Tant qu’aucune facture ne le porte, une erreur se corrige en annulant le bon.",
       "on_map": "Voir sur le plan",
       "correct_receiver": "Corriger qui a reçu…",
       "pdf_delivered": "Copie livrée (PDF)"
@@ -1588,6 +1594,10 @@
     "validated_delivered": "Le bon {{number}} a été validé et livré à {{party}} : {{total}} {{currency}}.",
     "delivered": "Le bon {{number}} a été livré à {{party}} : {{total}} {{currency}}.",
     "receiver_corrected": "Qui a reçu le bon est corrigé.",
+    "invoiced": "Le bon est devenu une facture en brouillon.",
+    "added_to_invoice": "Le bon a été ajouté à la facture en brouillon.",
+    "part_invoiced": "Les quantités choisies sont devenues une facture en brouillon.",
+    "part_added_to_invoice": "Les quantités choisies ont été ajoutées à la facture en brouillon.",
     "cancelled": "Le bon a été annulé.",
     "suggest": {
       "invoice": "Facturer ce bon"
@@ -1599,13 +1609,15 @@
       "skipped_title": "{count, plural, =0 {Aucun bon laissé de côté} one {Un bon sélectionné est laissé de côté} other {{{count}} bons sélectionnés sont laissés de côté}}",
       "invoice_rest": "{count, plural, one {Facturer l’autre} other {Facturer les {{count}} autres}}",
       "drafted_each": "{count, plural, one {Un brouillon de facture créé} other {{{count}} brouillons de facture créés, un par client et établissement}}.",
+      "invoiced": "{count, plural, one {Le bon est devenu} other {Les {{count}} bons sont devenus}} une facture en brouillon.",
+      "added_to_invoice": "{count, plural, one {Le bon a été ajouté} other {Les {{count}} bons ont été ajoutés}} à la facture en brouillon.",
       "close": "Fermer",
       "check_failed": "La sélection n’a pas pu être vérifiée. Réessayez.",
       "unknown": "Bon inconnu",
       "reasons": {
         "not_found": "Introuvable : supprimé entre-temps, ou plus accessible",
         "draft": "Brouillon : pas encore validé",
-        "cancelled": "Annulé : rien n’a été remis",
+        "cancelled": "Annulé : rien n’est à facturer",
         "invoiced": "Déjà facturé : sa facture est émise",
         "nothing_left": "Déjà sur une facture, brouillon compris : plus rien à facturer",
         "other_customer": "D’un autre client : une facture ne s’adresse qu’à un seul",
@@ -1949,7 +1961,7 @@
       "reversed": "Ce mouvement est déjà annulé.",
       "count_again": "Un comptage ne s’annule pas : comptez de nouveau pour corriger le stock.",
       "import_undo": "Ce mouvement vient d’un import : annulez l’import depuis « Imports récents ».",
-      "not_reversible": "Ce mouvement suit un document ou une commande ; il se corrige depuis ce document.",
+      "not_reversible": "Ce mouvement suit un document ou une commande et ne s’annule pas seul : corrigez le document s’il le permet, ou comptez l’emplacement pour remettre le stock juste.",
       "counted_since": "Cet emplacement a été compté depuis ce mouvement : le comptage a déjà fixé le stock. Comptez de nouveau pour le corriger.",
       "below_zero": "Annuler ce mouvement laisserait l’emplacement sous zéro : les articles en sont déjà partis.",
       "serial_in_stock": "Ce numéro de série est déjà en stock ailleurs : il ne peut pas revenir ici."

@@ -4,8 +4,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input } f
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
-import { gatedPage, RouteGates } from './permission-guard';
+import { AuthFacade } from '../../auth/auth-facade';
+import { gatedPage, RouteGates } from '../permission-guard';
 
 /**
  * Where a page the person may not open sends them (hunt P-2): it says which page, whether their role or the company's

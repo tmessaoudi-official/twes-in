@@ -243,6 +243,7 @@ describe('AppShell', () => {
   const auth = {
     me: me.asReadonly(),
     answers: signal(0).asReadonly(),
+    needsEnrolment: () => false,
     subscription: computed(() => me()?.company?.subscription ?? null),
     access: computed(() => me()?.company?.access ?? 'full'),
     companyClosed: computed(() => {
@@ -265,7 +266,7 @@ describe('AppShell', () => {
     current: computed(() => me()?.company ?? null),
     canSwitch: signal(false).asReadonly(),
     switching: signal(false).asReadonly(),
-    movedHere: () => false,
+    movedHere: vi.fn(() => false),
     load: vi.fn(async () => []),
     switchTo: vi.fn(),
   };
@@ -948,6 +949,45 @@ describe('AppShell', () => {
     expect(CountingPage.built).toBe(before + 1);
   });
 
+  it('names the company now open when another tab switched it, and says nothing of a switch made here', async () => {
+    const { fixture } = await render();
+    const said = () =>
+      (TestBed.inject(Feedback) as RecordedFeedback).said.filter((toast) =>
+        toast.key.startsWith('company.moved'),
+      );
+    me.set({ ...owner, company: { ...owner.company!, legalName: 'Demo SARL' } as never });
+    await fixture.whenStable();
+    expect(said()).toEqual([]);
+
+    me.set({ ...owner, company: { ...owner.company!, id: 'c2', name: 'Autre' } });
+    await fixture.whenStable();
+    expect(said()).toEqual([
+      { kind: 'notice', key: 'company.moved_elsewhere', params: { company: 'Autre' } },
+    ]);
+
+    companies.movedHere.mockReturnValueOnce(true);
+    me.set(owner);
+    await fixture.whenStable();
+    expect(said()).toHaveLength(1);
+
+    me.set({ ...owner, company: null });
+    await fixture.whenStable();
+    expect(said()[1]).toMatchObject({
+      kind: 'notice',
+      key: 'company.moved_out',
+      params: { company: 'Demo' },
+    });
+  });
+
+  it('leaves the support banner to say that a company read under support was closed to the operator', async () => {
+    me.set({ ...owner, company: { ...owner.company!, role: 'support' } });
+    const { fixture } = await render();
+    me.set({ ...owner, company: null });
+    await fixture.whenStable();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+  });
+
   it('reads the session and the switcher’s list again when the company or a membership changes', async () => {
     // A new logo reached the session at once but the switcher drew the list read when the shell opened, until a reload.
     await render();
@@ -1393,6 +1433,24 @@ describe('AppShell', () => {
       a.querySelector('span')?.textContent?.trim(),
     );
     expect(labels).toEqual(['Accueil', 'Clients', 'Produits']);
+  });
+
+  it('keeps Ctrl K from opening the palette over a window already open', async () => {
+    await render();
+    const dialog = TestBed.inject(MatDialog);
+    dialog.open(BlankPage);
+    const press = new KeyboardEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(press);
+
+    expect(dialog.openDialogs.map((open) => open.componentRef?.componentType)).toEqual([BlankPage]);
+    // The browser's own Ctrl K, its address bar, stays off the window too.
+    expect(press.defaultPrevented).toBe(true);
+    dialog.closeAll();
   });
 
   it('opens the command palette with Ctrl K or ⌘ K, offering only what the user may do', async () => {

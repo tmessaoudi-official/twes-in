@@ -89,7 +89,7 @@
       } @else if (results(); as products) {
         @if (products.length === 0) {
           <p class="m-0 text-xl opacity-80" data-testid="customer-screen-none">
-            {{ 'customer_screen.none' | translate: { words: asked() } }}
+            {{ 'customer_screen.none' | translate: { words: answered() } }}
           </p>
         } @else {
           <ul class="m-0 flex list-none flex-col gap-4 p-0" data-testid="customer-screen-results">

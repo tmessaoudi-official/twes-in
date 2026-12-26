@@ -18,9 +18,12 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
+use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\ActWhileTakenOffTheCompany;
+use App\Tests\Concurrency\Support\Steps\InviteAtARoleBeingDeleted;
 use App\Tests\Concurrency\Support\Steps\LeaveACompanyOwnerless;
 use App\Tests\Concurrency\Support\Steps\LowerOrRemoveAnOwner;
+use App\Tests\Concurrency\Support\Steps\OpenACompany;
 use App\Tests\Concurrency\Support\Steps\OpenToSupport;
 use App\Tests\Concurrency\Support\Steps\SwitchAModule;
 use App\Tests\Functional\ApiTestCase;
@@ -145,6 +148,34 @@ final class CompanyRulesRaceTest extends ApiTestCase
         $this->em()->clear();
         $on = static::getContainer()->get(ModuleStates::class)->enabledKeys($this->company->getId());
         self::assertSame(\in_array('invoices', $on, true), \in_array('customers', $on, true), implode(', ', $on));
+    }
+
+    /** The invitation would be left at no role, its link refused, with nobody told. */
+    public function testARoleSomebodyIsBeingInvitedAtIsNotDeleted(): void
+    {
+        $role = new Role('Comptoir', ['user.read'], $this->company, self::heldNow());
+        $this->em()->persist($role);
+        $this->em()->flush();
+        $email = 'counter-'.bin2hex(random_bytes(6)).'@twes.local';
+
+        $outcomes = Race::run(InviteAtARoleBeingDeleted::class, 2, [
+            'company' => $this->company->getId()->toRfc4122(), 'owner' => $this->ali->getUser()->getId()->toRfc4122(),
+            'role' => $role->getId()->toRfc4122(), 'named' => 'Comptoir', 'email' => $email, 'signal' => Signal::draw(),
+        ]);
+
+        self::assertOneDone($outcomes);
+        self::assertStringContainsString($email, $outcomes[1]->message, self::said($outcomes));
+        self::assertSame($role->getId()->toRfc4122(), $this->em()->getConnection()->fetchOne('SELECT role_id FROM invitation WHERE email = ?', [$email]));
+    }
+
+    public function testTwoCompaniesOfOneNameOpenedAtOnceLeaveOne(): void
+    {
+        $name = 'Jumelle '.bin2hex(random_bytes(6));
+
+        $outcomes = Race::run(OpenACompany::class, 2, ['name' => $name, 'signal' => Signal::draw()]);
+
+        self::assertOneDone($outcomes);
+        self::assertSame(1, Rows::int($this->em()->getConnection()->fetchOne('SELECT count(*) FROM company WHERE name = ?', [$name])));
     }
 
     /**

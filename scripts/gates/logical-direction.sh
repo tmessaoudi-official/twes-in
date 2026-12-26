@@ -7,6 +7,8 @@
 # unless its line says why it must keep its side:
 # `physical-direction: <why>` (a stock plan, drawn in its own space, is one). An icon that points a way along the line
 # (back, forward, chevrons, send) carries `mat-icon-rtl-mirror`, which Material turns over in right-to-left.
+# A shadow has no logical offset: one drawn sideways (the bar at a row's start) takes its offset from a custom property
+# that a `:dir(rtl)` rule turns over.
 # Not seen: styles a component's TypeScript writes inline, overlay positions built in code, and an icon named through
 # a binding; those are reviewed by hand. Specs and the generated API types are left out.
 # Usage: logical-direction.sh [--root DIR]
@@ -73,6 +75,37 @@ done < <(find "$root/web/src" \( -name '*.scss' -o -name '*.css' \) -type f -pri
       (my $code = $_) =~ s/^\s+|\s+$//g;
       print "$ARGV:$.: $code\n" if $apart;
       close ARGV if eof;')
+
+# A shadow's sideways offset, read whole however many lines it is written over: a length other than nought stays on its
+# side in Arabic, and a custom property is taken only where a `:dir(rtl)` rule somewhere in the styles sets it again.
+while IFS= read -r found; do
+  problems+=("${found#"$root/"}")
+done < <(find "$root/web/src" \( -name '*.scss' -o -name '*.css' \) -type f -print0 \
+  | xargs -0 -r perl -0777 -e '
+      my %text = map { my $file = $_; open(my $in, "<", $file) or (); ($file => $in ? scalar <$in> : "") } @ARGV;
+      my %turned;
+      for my $css (values %text) {
+        while ($css =~ /:dir\(rtl\)[^{};]*\{([^{}]*)\}/g) {
+          my $rule = $1;
+          $turned{$1} = 1 while $rule =~ /(--[\w-]+)\s*:/g;
+        }
+      }
+      for my $file (sort keys %text) {
+        my $css = $text{$file};
+        while ($css =~ /(?<![\w-])(box-shadow|--[\w-]*shadow[\w-]*)\s*:([^;{}]*);([^\n]*)/g) {
+          my ($value, $rest, $at) = ($2, $3, $-[0]);
+          next if "$value$rest" =~ /physical-direction:\s*\w/;
+          for my $shadow (split /,(?![^(]*\))/, $value) {
+            $shadow =~ s/^\s*(?:inset\s+)?//;
+            my ($x, $y) = split /\s+(?![^(]*\))/, $shadow;
+            next unless defined $y && $y =~ /^(?:-?[\d.]|var\(|calc\()/;
+            next if $x =~ /^-?0(?:\.0+)?[a-z]*$/;
+            next if $x =~ /^var\((--[\w-]+)\)$/ && $turned{$1};
+            my $n = 1 + (substr($css, 0, $at) =~ tr/\n//);
+            print "$file:$n: a shadow drawn sideways by $x, on the same side in Arabic\n";
+          }
+        }
+      }')
 
 # An icon element may spread over several lines once formatted, so each is read whole and named at its opening line.
 while IFS= read -r found; do

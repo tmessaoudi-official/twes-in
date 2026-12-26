@@ -35,6 +35,12 @@ final class OpenSpoutReader implements SpreadsheetReader
     /** « DOCTYPE » in EBCDIC, the same in every one of its code pages (the « <! » before it is not). */
     private const string EBCDIC_DOCTYPE = "\xC4\xD6\xC3\xE3\xE8\xD7\xC5";
 
+    /** « <?xm » in EBCDIC, by which libxml2 knows a part written so before it reads what encoding it names. */
+    private const string EBCDIC_XML = "\x4C\x6F\xA7\x94";
+
+    /** The encodings a part may name: those that write « <!DOCTYPE » in its own ASCII bytes, NUL bytes aside. */
+    private const string PLAIN_ENCODING = '/^(?:utf-8|utf-16(?:le|be)?|us-ascii|ascii|iso-8859-\d{1,2}|windows-125\d)$/iD';
+
     /**
      * @param int    $maxInflatedBytes what a workbook's parts may inflate to, together: a few kilobytes of zip can hold gigabytes
      * @param string $copies           where a CSV in another encoding is written out in UTF-8 while it is read; empty for
@@ -91,7 +97,7 @@ final class OpenSpoutReader implements SpreadsheetReader
 
         if (SpreadsheetFormat::Xlsx === $format) {
             $this->refuseWhatInflatesTooFar($path);
-            self::refuseDeclaredDocumentTypes($path);
+            $this->refuseDeclaredDocumentTypes($path);
             XlsxSheetBounds::refuseWiderThanASheet($path);
         }
 
@@ -150,8 +156,9 @@ final class OpenSpoutReader implements SpreadsheetReader
     }
 
     /**
-     * Read from the zip's own directory, before anything is inflated. A directory that understates a part is caught
-     * by the zip library itself, which refuses a part whose bytes do not match what it declared.
+     * Read from the zip's own directory, before anything is inflated. The directory is what the file says of itself: one
+     * that understates a part is caught by `refuseDeclaredDocumentTypes`, which counts what it reads, since the zip
+     * library hands such a part over whole.
      *
      * @throws UnreadableSpreadsheet
      */
@@ -167,7 +174,7 @@ final class OpenSpoutReader implements SpreadsheetReader
             for ($index = 0; $index < $zip->numFiles; ++$index) {
                 $inflated += (int) ($zip->statIndex($index)['size'] ?? 0);
                 if ($inflated > $this->maxInflatedBytes) {
-                    throw new UnreadableSpreadsheet(\sprintf('"%s" inflates to more than %d bytes.', basename($path), $this->maxInflatedBytes));
+                    throw $this->inflatesTooFar($path);
                 }
             }
         } finally {
@@ -181,11 +188,13 @@ final class OpenSpoutReader implements SpreadsheetReader
      * workbook any of whose parts declares one is refused before anything parses it. Every part is read, whatever its
      * name, since a relationship may name a sheet anything. Read a piece at a time, the end of each piece carried into
      * the next, with NUL bytes dropped so that a part in UTF-16 or UTF-32 reads as ASCII would; EBCDIC, which libxml2
-     * also recognises, is looked for by its own bytes. Called after `refuseWhatInflatesTooFar`, which bounds the reading.
+     * also recognises, is looked for by its own bytes. A part naming an encoding that writes ASCII otherwise (UTF-7) is
+     * refused, as this search would not see a declaration in it. The bytes read are counted, so nothing past the limit
+     * is inflated here, nor by the readers after it.
      *
      * @throws UnreadableSpreadsheet
      */
-    private static function refuseDeclaredDocumentTypes(string $path): void
+    private function refuseDeclaredDocumentTypes(string $path): void
     {
         $zip = new \ZipArchive();
         if (true !== $zip->open($path, \ZipArchive::RDONLY)) {
@@ -193,6 +202,7 @@ final class OpenSpoutReader implements SpreadsheetReader
             return;
         }
         try {
+            $left = $this->maxInflatedBytes;
             for ($index = 0; $index < $zip->numFiles; ++$index) {
                 $part = $zip->getStreamIndex($index);
                 if (false === $part) {
@@ -200,7 +210,7 @@ final class OpenSpoutReader implements SpreadsheetReader
                     throw new UnreadableSpreadsheet(\sprintf('"%s" has a part that cannot be read.', basename($path)));
                 }
                 try {
-                    self::refuseADeclarationIn($part, $path);
+                    $left = $this->refuseADeclarationIn($part, $path, $left);
                 } finally {
                     fclose($part);
                 }
@@ -213,11 +223,13 @@ final class OpenSpoutReader implements SpreadsheetReader
     /**
      * @param resource $part
      *
+     * @return int how many bytes the parts after this one may still inflate to
+     *
      * @throws UnreadableSpreadsheet
      */
-    private static function refuseADeclarationIn($part, string $path): void
+    private function refuseADeclarationIn($part, string $path, int $left): int
     {
-        $carried = '';
+        $carried = null;
         while (!feof($part)) {
             // A part whose compressed bytes are damaged makes the zip stream warn (« Zlib error: data error ») and
             // hand over what it could: refused as unreadable, rather than scanned short or turned into an error.
@@ -235,13 +247,49 @@ final class OpenSpoutReader implements SpreadsheetReader
             if (false === $piece || $damaged) {
                 throw new UnreadableSpreadsheet(\sprintf('"%s" has a part that cannot be read.', basename($path)));
             }
-            $text = $carried.str_replace("\0", '', $piece);
+            $left -= \strlen($piece);
+            if ($left < 0) {
+                throw $this->inflatesTooFar($path);
+            }
+            $text = ($carried ?? '').str_replace("\0", '', $piece);
             if (false !== stripos($text, '<!DOCTYPE') || str_contains($text, self::EBCDIC_DOCTYPE)) {
                 throw new UnreadableSpreadsheet(\sprintf('"%s" declares a document type.', basename($path)), reason: UnreadableSpreadsheet::DOCUMENT_TYPE);
+            }
+            if (null === $carried && !self::readsAsAscii($text)) {
+                throw new UnreadableSpreadsheet(\sprintf('"%s" has a part in an encoding no spreadsheet application writes.', basename($path)));
             }
             // The longer needle less one byte: a declaration cut between two pieces is found whole in the next.
             $carried = substr($text, -(\strlen('<!DOCTYPE') - 1));
         }
+
+        return $left;
+    }
+
+    /**
+     * Whether a part starting so writes its markup in ASCII's own bytes, NUL bytes aside, and nothing it could hold is
+     * hidden from the search above. An XML declaration not closed in the first piece hides what it names: refused too.
+     */
+    private static function readsAsAscii(string $start): bool
+    {
+        if (str_starts_with($start, self::EBCDIC_XML)) {
+            return false;
+        }
+        $start = preg_replace('/^(?:\xEF\xBB\xBF|\xFF\xFE|\xFE\xFF)/', '', $start) ?? '';
+        if (!str_starts_with($start, '<?xml')) {
+            return true;
+        }
+        $end = strpos($start, '?>');
+        if (false === $end) {
+            return false;
+        }
+        preg_match_all('/encoding\s*=\s*["\']([^"\']*)["\']/', substr($start, 0, $end), $named);
+
+        return array_all($named[1], static fn (string $encoding): bool => 1 === preg_match(self::PLAIN_ENCODING, $encoding));
+    }
+
+    private function inflatesTooFar(string $path): UnreadableSpreadsheet
+    {
+        return new UnreadableSpreadsheet(\sprintf('"%s" inflates to more than %d bytes.', basename($path), $this->maxInflatedBytes));
     }
 
     /** A number shown as a percentage, read as it showed: 0.05 is « 5% ». */

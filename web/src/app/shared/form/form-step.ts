@@ -7,16 +7,19 @@ import type { FieldRefusal } from './field-refusals';
 import type { FieldError } from './form-builder';
 import type { RefusalFigures } from './refusal-figures';
 import { refusedError } from './refusal-words';
+import { firstWrongShown } from './reveal-invalid';
 
 /**
  * A form that asks for a step and stays open when the API refuses it, a dialog's as the receipt's does or one inline:
- * each refusal said under its field, the first that no field takes said on the form's own line in its reason's words.
- * A step kept, or one that failed otherwise (said by the page), is for the form to close on.
+ * each refusal said under its field, where the cursor goes, the first that no field takes said on the form's own line in
+ * its reason's words. A step kept, or one that failed otherwise (said by the page), is for the form to close on. Made in
+ * a field of the form's component, whose element holds the fields.
  */
 export class FormStep {
   readonly busy = signal(false);
   /** What the last refusal said that no field of the form took. */
   readonly unplaced = signal<FieldError | null>(null);
+  private readonly showFirstWrong = firstWrongShown();
 
   constructor(
     private readonly translate: TranslateService,
@@ -48,7 +51,9 @@ export class FormStep {
     refusals: readonly FieldRefusal[],
     place: (refusals: readonly FieldRefusal[]) => readonly FieldRefusal[],
   ): void {
-    const [first] = place(refusals);
+    const left = place(refusals);
+    const [first] = left;
+    if (left.length < refusals.length) this.showFirstWrong();
     this.unplaced.set(first === undefined ? null : this.wordsOf(first));
   }
 

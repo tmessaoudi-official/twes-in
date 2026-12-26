@@ -174,9 +174,10 @@ final class ImportFuzzCorpus
             $files[] = new FuzzFile('xlsx document type in '.$where, 'f.xlsx', self::zip($parts), declaresDoctype: true);
         }
 
-        // The zip's directory understating what a part inflates to: the zip library refuses the part's bytes.
+        // The zip's directory understating what a part inflates to: the reader counts what it reads, not what is said.
         $understated = self::zip(self::parts(self::sheet([['number', 'name'], ['1', str_repeat('y', 5000)]])));
         $files[] = new FuzzFile('xlsx directory understating a size', 'f.xlsx', self::understated($understated));
+        $files[] = new FuzzFile('xlsx document type hidden in UTF-7', 'f.xlsx', self::workbook(self::sheetXml('<row r="1"><c r="A1" t="s"><v>0</v></c></row>'), extra: ['xl/sharedStrings.xml' => '<?xml version="1.0" encoding="UTF-7"?>+ADwAIQ-D+AE8-CTYPE sst [+ADwAIQ-ENTITY e "x"+AD4]+AD4-<sst xmlns="'.self::MAIN.'"><si><t>x</t></si></sst>']));
 
         // A part whose bytes no longer match its checksum: the zip library warns as it reads it.
         $parts = self::parts(self::sheetXml('<row r="1"><c r="A1" s="1"><v>0.5</v></c></row>'));

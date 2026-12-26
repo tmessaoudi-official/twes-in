@@ -82,6 +82,47 @@ final class PlatformReachTest extends ApiTestCase
         }
     }
 
+    /** The account is refused, not the path alone: an operator holds operations that are not under /api/platform. */
+    public function testAnOperatorsSessionTakenOutsideIsEnded(): void
+    {
+        $this->signedInAsOperatorFrom('192.168.1.20');
+        $this->getJson('/api/auth/me');
+        self::assertResponseIsSuccessful();
+
+        $this->from(self::OUTSIDE);
+        $this->getJson('/api/auth/me');
+        self::assertResponseStatusCodeSame(401);
+
+        $this->from('192.168.1.20');
+        $this->getJson('/api/auth/me');
+        self::assertResponseStatusCodeSame(401, 'a session seen outside is ended, not paused');
+    }
+
+    public function testAnOperatorsSessionTakenOutsideOpensNoCompany(): void
+    {
+        $this->signedInAsOperatorFrom('192.168.1.20');
+        $this->stepUp('password-1234');
+        $before = $this->em()->getConnection()->fetchOne('SELECT count(*) FROM company');
+
+        $this->from(self::OUTSIDE);
+        $this->postJson('/api/companies', ['name' => 'Ouverte du dehors', 'countryCode' => 'TN', 'currency' => 'TND', 'locale' => 'fr', 'timezone' => 'Africa/Tunis']);
+
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame($before, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM company'));
+    }
+
+    public function testTheShopsOwnStaffKeepTheirSessionOutside(): void
+    {
+        $this->createUser('owner@example.test', 'password-1234', $this->createCompany('Boutique'));
+        $this->from('192.168.1.20');
+        $this->login('owner@example.test', 'password-1234');
+
+        $this->from(self::OUTSIDE);
+        $this->getJson('/api/auth/me');
+
+        self::assertResponseIsSuccessful();
+    }
+
     /** The address is the one the edge forwarded, never the hop's own: every request reaches the API from a private one. */
     public function testTheAddressJudgedIsTheForwardedOne(): void
     {

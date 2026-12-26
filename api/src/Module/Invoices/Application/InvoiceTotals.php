@@ -189,7 +189,7 @@ final readonly class InvoiceTotals
         $completes = self::completes($corrected, $siblings, $base);
         $discount = $this->documentDiscountGivenBack($corrected, $siblings, $base, $completes);
         $totals = $this->calculate($invoice, $discount, $completes);
-        $left = $completes ? $this->taxesLeft($corrected, $siblings, $totals) : [];
+        $left = $completes ? $this->taxesLeft($invoice, $corrected, $siblings, $totals) : [];
 
         return [] === $left ? $totals : $this->calculate($invoice, $discount, $completes, $left);
     }
@@ -198,13 +198,14 @@ final readonly class InvoiceTotals
      * What is left of each percentage tax its invoice charged, for the credit note completing it: the invoice rounded
      * each tax once over its lines and each credit note rounds its own, so taken alone the credit notes can come to a
      * unit more or less than the invoice charged. Only where the difference is what that rounding can make, one unit a
-     * credit note at most, so a note crediting other figures is never bent to the invoice's.
+     * credit note at most, or one a line carrying the tax where each line rounds its own, so a note crediting other
+     * figures is never bent to the invoice's.
      *
      * @param list<Invoice> $siblings
      *
      * @return array<string, string>
      */
-    private function taxesLeft(Invoice $corrected, array $siblings, DocumentTotals $totals): array
+    private function taxesLeft(Invoice $correction, Invoice $corrected, array $siblings, DocumentTotals $totals): array
     {
         $scale = $this->scales->of($corrected->getCompany()->getCurrency());
         $left = [];
@@ -218,17 +219,102 @@ final readonly class InvoiceTotals
                 }
             }
         }
-        $reach = Decimal::of((string) (\count($siblings) + 1))->div((new Number(10))->pow($scale), $scale);
         $given = [];
         foreach ($totals->taxes as $tax) {
             $amount = $left[$tax->code] ?? null;
             $gap = null === $amount ? null : Decimal::absolute(Decimal::absolute(Decimal::of($tax->amount))->sub($amount));
-            if (null !== $gap && 0 !== $gap->compare(0) && $gap->compare($reach) <= 0 && $amount->compare(0) >= 0) {
+            if (null !== $gap && 0 !== $gap->compare(0) && $gap->compare(self::units($this->roundings([$correction, ...$siblings], $tax->code), $scale)) <= 0 && $amount->compare(0) >= 0) {
                 $given[$tax->code] = Decimal::format($amount, $scale);
             }
         }
 
         return $given;
+    }
+
+    /**
+     * How many times these credit notes rounded a tax: once each, or once a line carrying it.
+     *
+     * @param list<Invoice> $creditNotes
+     */
+    private function roundings(array $creditNotes, string $code): int
+    {
+        $times = 0;
+        foreach ($creditNotes as $creditNote) {
+            $times += RoundingPoint::PerLine !== $this->pointOf($creditNote) ? 1 : \count(array_filter(
+                $creditNote->getLines(),
+                static fn (InvoiceLine $line): bool => array_any($line->getTaxes(), static fn (InvoiceLineTax $tax): bool => $tax->getCode() === $code),
+            ));
+        }
+
+        return $times;
+    }
+
+    /** That many of the currency's smallest unit. */
+    private static function units(int $count, int $scale): Number
+    {
+        return Decimal::of((string) $count)->div((new Number(10))->pow($scale), $scale);
+    }
+
+    /**
+     * What each line of a credit note comes to where it completes the invoice line it names, piece after piece: the
+     * invoice rounded that line once and each credit note rounds its pieces, so they can come to a unit more or less
+     * than the line. It takes what is left of the line's net where the difference is what that rounding can make, one
+     * unit each time the line was rounded, so a line crediting another price is never bent to the invoice's.
+     *
+     * @return array<int, string> by the line's position
+     */
+    private function lineNetsLeft(Invoice $correction): array
+    {
+        $corrected = InvoiceType::CreditNote === $correction->getType() ? $correction->getCorrectedInvoice() : null;
+        if (null === $corrected) {
+            return [];
+        }
+        $figures = $corrected->getIssuedFigures()->lines ?? [];
+        $credited = [];
+        foreach ($corrected->getLines() as $index => $line) {
+            if (null === $line->getDeduction() && isset($figures[$index])) {
+                $credited[$line->getId()->toRfc4122()] = [Decimal::of($line->getQuantity()), Decimal::absolute(Decimal::of($figures[$index]['net']))];
+            }
+        }
+        $quantity = array_fill_keys(array_keys($credited), Decimal::zero());
+        $net = $quantity;
+        $times = array_fill_keys(array_keys($credited), 1);
+        $take = static function (string $id, string $pieces, string $amount) use (&$quantity, &$net, &$times): void {
+            $quantity[$id] = $quantity[$id]->add(Decimal::of($pieces));
+            $net[$id] = $net[$id]->add(Decimal::absolute(Decimal::of($amount)));
+            ++$times[$id];
+        };
+        foreach (self::issuedSiblings($corrected, $correction) as $sibling) {
+            foreach ($sibling->getLines() as $index => $line) {
+                $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
+                if (isset($credited[$id])) {
+                    $take($id, $line->getQuantity(), $sibling->getIssuedFigures()->lines[$index]['net'] ?? '0');
+                }
+            }
+        }
+
+        $scale = $this->scales->of($corrected->getCompany()->getCurrency());
+        $own = null;
+        $left = [];
+        foreach ($correction->getLines() as $position => $line) {
+            $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
+            if (!isset($credited[$id])) {
+                continue;
+            }
+            $own ??= $this->calculated($correction, null, false, [], [])->lines;
+            $before = $net[$id];
+            $take($id, $line->getQuantity(), $own[$position]->net);
+            if (0 !== $quantity[$id]->compare($credited[$id][0])) {
+                continue;
+            }
+            $rest = $credited[$id][1]->sub($before);
+            $gap = Decimal::absolute($rest->sub(Decimal::absolute(Decimal::of($own[$position]->net))));
+            if (0 !== $gap->compare(0) && $gap->compare(self::units($times[$id], $scale)) <= 0 && $rest->compare(0) >= 0) {
+                $left[$position] = Decimal::format($rest, $scale);
+            }
+        }
+
+        return $left;
     }
 
     /**
@@ -465,8 +551,18 @@ final readonly class InvoiceTotals
     /** @param array<string, string> $taxesLeft */
     private function calculate(Invoice $invoice, ?string $documentDiscount, bool $completes = false, array $taxesLeft = []): DocumentTotals
     {
+        return $this->calculated($invoice, $documentDiscount, $completes, $taxesLeft, $this->lineNetsLeft($invoice));
+    }
+
+    /**
+     * @param array<string, string> $taxesLeft
+     * @param array<int, string>    $netsLeft  by the line's position
+     */
+    private function calculated(Invoice $invoice, ?string $documentDiscount, bool $completes, array $taxesLeft, array $netsLeft): DocumentTotals
+    {
         $company = $invoice->getCompany();
-        $lines = array_map(static fn (InvoiceLine $line): LineInput => new LineInput(
+        $documentLines = $invoice->getLines();
+        $lines = array_map(static fn (InvoiceLine $line, int $position): LineInput => new LineInput(
             $line->getQuantity(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
@@ -474,7 +570,8 @@ final readonly class InvoiceTotals
             null !== $line->getDeduction(),
             self::deducted($line),
             $line->getDiscountAmount(),
-        ), $invoice->getLines());
+            $netsLeft[$position] ?? null,
+        ), $documentLines, array_keys($documentLines));
         $corrected = InvoiceType::CreditNote === $invoice->getType() ? $invoice->getCorrectedInvoice() : null;
         $remaining = null === $corrected ? null : $this->remainingWithholdings($corrected, $invoice);
         $stamps = null === $corrected ? null : $this->stampsGivenBack($corrected, $invoice, $completes);

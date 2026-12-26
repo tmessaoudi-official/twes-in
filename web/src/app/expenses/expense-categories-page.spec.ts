@@ -305,6 +305,28 @@ describe('ExpenseCategoriesPage', () => {
     expect(q('row-more-k2')).toBeNull();
   });
 
+  // A save from there would be refused, the row being no more.
+  it('closes the editor of a category deleted from its own row', async () => {
+    await create();
+    const anywhere = (testId: string) =>
+      document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    q('row-action-edit-k2')!.click();
+    await settle();
+    deletes.remove.mockResolvedValueOnce(false);
+    q('row-more-k2')!.click();
+    await settle();
+    anywhere('row-menu-delete-k2')!.click();
+    await settle();
+    // Refused, the row is still there to be edited.
+    expect(q('expense-category-form')).not.toBeNull();
+
+    q('row-more-k2')!.click();
+    await settle();
+    anywhere('row-menu-delete-k2')!.click();
+    await settle();
+    expect(q('expense-category-form')).toBeNull();
+  });
+
   it('deletes a category from its « ⋮ » without asking, the toast offering to take it back', async () => {
     await create();
     q('row-more-k2')!.click();

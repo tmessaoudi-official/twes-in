@@ -47,6 +47,7 @@ import { NotificationBell } from '../notifications/notification-bell';
 import { Label } from '../shared/a11y/label';
 import { RouteFocus } from '../shared/a11y/route-focus';
 import { runAction } from '../shared/actions/run-action';
+import type { SignedInState } from '../auth/auth-types';
 import type { ActionConfirm, ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CookieNotice } from '../shared/legal/cookie-notice';
@@ -340,6 +341,8 @@ export class AppShell {
   protected readonly initials = computed(() => initialsOf(this.me()?.user.displayName ?? ''));
   /** Which company the open screen was built for; the outlet is keyed on it. */
   protected readonly workingCompany = computed(() => this.me()?.company?.id ?? null);
+  /** The session this tab last showed, to tell a company switched elsewhere from the one it opened on. */
+  private shown: SignedInState | null = null;
   /** Whether the working company, just entered, waits for this sign-in to prove itself: its pages are not drawn until it has. */
   protected readonly entryAsked = inject(CompanyEntry).blocking;
   /**
@@ -525,6 +528,10 @@ export class AppShell {
     // `reloadOn`: it reads no screen's data, so a shared default moved (`SETTINGS_MOVED`) is no reason to ask.
     // reconnect-read: a connection back reads the session through the `reloadOn` above, which asks it as this does.
     inject(LiveChanges).on(['session'], () => void this.auth.checkSession(), inject(DestroyRef));
+    effect(() => {
+      const me = this.me();
+      untracked(() => this.sayMoved(me));
+    });
     // A company suspended, closed or locked while one of its screens is open: the guard runs only on a navigation, so
     // every request would answer a refusal until the next one. The shell goes to the page that says why at once; a
     // form with unsaved changes still asks first.
@@ -535,20 +542,37 @@ export class AppShell {
   }
 
   /**
+   * Another company open than the one this tab showed, which it did not switch itself: the page was built again for it,
+   * so the person is told which. A company read under support's access and closed is the support banner's to say.
+   */
+  private sayMoved(me: SignedInState | null): void {
+    const { shown } = this;
+    this.shown = me;
+    if (shown === null || me === null || shown.user.id !== me.user.id) return;
+    if (shown.company?.id === me.company?.id || this.companies.movedHere()) return;
+    if (me.company) {
+      this.feedback.notice('company.moved_elsewhere', { company: me.company.name });
+    } else if (shown.company && shown.company.role !== 'support') {
+      this.feedback.notice('company.moved_out', { company: shown.company.name });
+    }
+  }
+
+  /**
    * `[` collapses or expands the sidebar in a window wide enough for labels, unless someone is typing, a menu or dialog is open, or another shortcut
    * is meant. The key already says a `[` was typed, however the keyboard types it: AltGr on a French PC reports Ctrl
    * and Alt together, Option on a French Mac reports Alt alone. Only Meta, or Ctrl without Alt, is a shortcut.
    */
   protected onKeydown(event: KeyboardEvent): void {
-    // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, a field included, as in most tools that have one. AltGr
-    // reports Ctrl and Alt together and types a character, so it is not the shortcut.
+    // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, a field included, as in most tools that have one, but over
+    // a window: a command run there would leave the page under a question still asked. AltGr reports Ctrl and Alt
+    // together and types a character, so it is not the shortcut.
     if (
       event.key.toLowerCase() === 'k' &&
       !event.defaultPrevented &&
       (event.metaKey || (event.ctrlKey && !event.altKey))
     ) {
       event.preventDefault();
-      this.openCommands();
+      if (this.dialog.openDialogs.length === 0) this.openCommands();
       return;
     }
     // A scanner typing a code with no field focused opens what the code names (docs/SPEC.md § 7, 2026-09-23 01:10).

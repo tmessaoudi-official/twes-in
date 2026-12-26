@@ -132,6 +132,7 @@ test('an expense is filed with its VAT and receipt, recorded, then paid', async 
   expect(await wcagViolations(page)).toEqual([]);
 
   await page.getByTestId('record-record').click();
+  await page.getByTestId('confirm-run').click();
   await expect(page.getByTestId('expense-fixed')).toBeVisible();
   await expect(page.getByTestId('expense-detach-recu.pdf')).toHaveCount(0);
   await page.getByTestId('field-paymentMethod').click();
@@ -286,6 +287,7 @@ test('a draft recorded without a category says so on its category', async ({ pag
   created = page.url().split('/').at(-1) ?? null;
 
   await page.getByTestId('record-record').click();
+  await page.getByTestId('confirm-run').click();
   await expect(page.getByTestId('field-error-categoryId')).toContainText(
     'Cette case doit être remplie.',
   );

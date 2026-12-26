@@ -35,6 +35,7 @@ import type {
   StockOptions,
   StockProductOption,
 } from './inventory-types';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { StockCountPage } from './stock-count-page';
 
 class StaticLoader implements TranslateLoader {
@@ -130,6 +131,14 @@ describe('StockCountPage', () => {
     pickProducts: vi.fn(async (_companyId: string, asked: PickAsked) =>
       'ids' in asked ? products.filter((each) => asked.ids.includes(each.id)) : products,
     ),
+    productNamed: vi.fn(
+      async (
+        _companyId: string,
+        productId: string,
+      ): Promise<{ product: StockProductOption | null } | { failure: ReadFailure }> => ({
+        product: products.find((each) => each.id === productId) ?? null,
+      }),
+    ),
     record: vi.fn(),
     clearError: vi.fn(),
     countContexts: vi.fn(),
@@ -171,6 +180,7 @@ describe('StockCountPage', () => {
     facade.loadStockContext.mockReset().mockResolvedValue(undefined);
     facade.record.mockReset().mockResolvedValue(true);
     facade.pickProducts.mockClear();
+    facade.productNamed.mockClear();
     facade.countContexts.mockReset().mockResolvedValue([]);
     scans.named.mockReset().mockResolvedValue(null);
     TestBed.configureTestingModule({
@@ -440,6 +450,24 @@ describe('StockCountPage', () => {
     await settle();
     expect(q('stock-count-empty')).not.toBeNull();
     expect(q('stock-count-asked-gone')?.textContent).toContain('count_sheet.asked_gone');
+  });
+
+  it('says the product asked could not be read, never that it is gone, and opens its line on « Réessayer »', async () => {
+    facade.productNamed.mockResolvedValueOnce({ failure: 'network' });
+    fixture = TestBed.createComponent(StockCountPage);
+    fixture.componentRef.setInput('location', rack.id);
+    fixture.componentRef.setInput('product', 'p1');
+    await settle();
+    await settle();
+
+    expect(q('stock-count-asked-gone')).toBeNull();
+    expect(q('stock-count-asked-unread')?.textContent).toContain('count_sheet.asked_unread');
+    q('stock-count-asked-retry')!.click();
+    await settle();
+    await settle();
+
+    expect(q('stock-count-asked-unread')).toBeNull();
+    expect(q('stock-count-0')?.textContent).toContain('Vis 6x40');
   });
 
   it('asks a lot of a tracked product whose label named none, and records every line as a count', async () => {

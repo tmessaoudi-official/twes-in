@@ -24,7 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
 import { Label } from '../../shared/a11y/label';
 import { Feedback } from '../../shared/feedback/feedback';
-import { typedCount } from '../../shared/form/count-input';
+import { CountInput } from '../../shared/form/count-input';
 import { PartConflict } from '../../shared/form/part-conflict';
 import { Select } from '../../shared/form/select';
 import { dirtyCount } from '../../shared/form/dirty-count';
@@ -58,6 +58,7 @@ import { RefusalPipe } from '../../shared/errors/refusal-pipe';
     MatIconModule,
     MatInputModule,
     FormsModule,
+    CountInput,
     Select,
     TranslatePipe,
     Label,
@@ -222,6 +223,14 @@ export class ProductBarcodesSection implements OnInit {
   });
 
   private readonly companyId = computed(() => this.auth.me()?.company?.id ?? null);
+  /** The suppliers the saved codes name, which the choice holds though switched off since. */
+  private readonly named = computed(() => [
+    ...new Set(
+      this.saved()
+        .map((row) => row.supplierId)
+        .filter((id) => id !== null),
+    ),
+  ]);
   /** A supplier's code is read and written with product.cost.read (docs/SPEC.md § 7, 2026-09-23 slice 5). */
   private readonly mayName = computed(
     () =>
@@ -238,7 +247,7 @@ export class ProductBarcodesSection implements OnInit {
       async () => {
         const companyId = this.companyId();
         if (companyId !== null && !this.readOnly() && this.mayName()) {
-          await this.facade.loadSuppliers(companyId);
+          await this.facade.loadSuppliers(companyId, this.named());
         }
       },
       inject(DestroyRef),
@@ -248,7 +257,7 @@ export class ProductBarcodesSection implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.companyId();
     if (companyId !== null && !this.readOnly() && this.mayName()) {
-      await this.facade.loadSuppliers(companyId);
+      await this.facade.loadSuppliers(companyId, this.named());
     }
   }
 
@@ -274,11 +283,9 @@ export class ProductBarcodesSection implements OnInit {
     this.edit(index, (row) => withRole(row, role));
   }
 
-  /** A pack's quantity as typed in a text field: « 1,5 » is one and a half, said as out of range rather than lost. */
-  protected readonly typedCount = typedCount;
-
-  protected setQuantity(index: number, quantity: number): void {
-    this.edit(index, (row) => ({ ...row, quantity: Number.isNaN(quantity) ? 0 : quantity }));
+  /** What is typed as a pack's quantity: emptied, it is no number, said as out of range and never written as one. */
+  protected setQuantity(index: number, quantity: number | null): void {
+    this.edit(index, (row) => ({ ...row, quantity: quantity ?? Number.NaN }));
   }
 
   protected setSupplier(index: number, supplierId: string | null): void {

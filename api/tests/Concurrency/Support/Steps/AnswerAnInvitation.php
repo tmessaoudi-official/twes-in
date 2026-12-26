@@ -25,7 +25,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * One open invitation, or two of one company, met by two people at once, each by their own act of `acts`: `accept`, by
  * whoever holds the link `tokens[i]`, who makes an account; `withdraw` or `replace`, by the company's owner `owner`, who takes it back or invites
- * the same address again as a plain member.
+ * the same address again as a plain member; `first`, by the operator `owner`, who invites that address as the company's first owner.
  */
 final class AnswerAnInvitation implements RaceStep
 {
@@ -37,6 +37,7 @@ final class AnswerAnInvitation implements RaceStep
             'accept' => $container->get(AcceptInvitation::class)->handle(new AcceptRequest(RacerContext::mine($arguments, 'tokens', $index), 'Sonia', $text('password')))->roleName,
             'withdraw' => self::withdrawn($container, $company, Uuid::fromString($text('invitation')), $owner),
             'replace' => $container->get(InviteToCompany::class)->handle(new InviteRequest($company, $text('email'), Role::MEMBER), $owner)->roleName,
+            'first' => $container->get(InviteToCompany::class)->handleForPlatform(new InviteRequest($company, $text('email'), Role::OWNER), $owner)->roleName,
             default => throw new \LogicException('The race names no act on the invitation.'),
         };
 

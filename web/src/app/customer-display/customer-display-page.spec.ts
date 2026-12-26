@@ -56,7 +56,10 @@ describe('CustomerDisplayPage', () => {
         { provide: SettingsApi, useValue: settings },
         {
           provide: Session,
-          useValue: { me: () => ({ company: { id: 'c1', name: 'Demo', currency: 'TND' } }) },
+          useValue: {
+            me: () => ({ company: { id: 'c1', name: 'Demo', currency: 'TND' } }),
+            needsEnrolment: () => false,
+          },
         },
         { provide: AuthFacade, useExisting: Session },
         { provide: NotificationsFacade, useValue: realtime },

@@ -26,6 +26,7 @@ import { ProductScans } from '../products/scan/product-scans';
 import { Label } from '../shared/a11y/label';
 import { Feedback } from '../shared/feedback/feedback';
 import { RefusalLine } from '../shared/documents/refusal-line';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
@@ -107,6 +108,8 @@ export class StockCountPage implements OnInit {
   private readonly asked = signal<CountLine | null>(null);
   /** The product the address named is no longer there, so its line cannot open: said rather than an empty sheet. */
   protected readonly askedGone = signal(false);
+  /** Why the product the address named could not be read: said as such, « Réessayer » opening its line. */
+  protected readonly askedUnread = signal<ReadFailure | null>(null);
 
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('stock.write'));
@@ -253,22 +256,29 @@ export class StockCountPage implements OnInit {
       this.destroyRef,
     );
     await this.readPlaces(companyId);
-    await this.openAsked(companyId);
+    await this.openAsked();
   }
 
   /**
    * The product the address named, at the place it named, as a line of the sheet, after what was scanned while it was
    * read; a product no longer there (deleted, merged away since the link was drawn) is said, never an empty sheet.
    */
-  private async openAsked(companyId: string): Promise<void> {
+  protected async openAsked(): Promise<void> {
+    const companyId = this.company()?.id;
     const productId = this.product();
     const locationId = this.location();
-    if (!productId || !locationId || !this.mayWrite()) return;
+    if (!companyId || !productId || !locationId || !this.mayWrite()) return;
     // A place that is gone is said by the page: a line there would have nowhere to be recorded.
     const places = this.facade.locations();
     if (this.placesRead() && !places.some((place) => place.id === locationId)) return;
-    const [product] = await this.facade.pickProducts(companyId, { ids: [productId] });
-    if (product === undefined || product.id !== productId) {
+    this.askedUnread.set(null);
+    const answer = await this.facade.productNamed(companyId, productId);
+    if ('failure' in answer) {
+      this.askedUnread.set(answer.failure);
+      return;
+    }
+    const { product } = answer;
+    if (product === null) {
       this.askedGone.set(true);
       return;
     }

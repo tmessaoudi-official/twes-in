@@ -134,29 +134,40 @@ final readonly class NumberFormat
     /**
      * Whether a number this format prints for an establishment coded `$code` could be one `$other` prints for one coded
      * `$otherCode`, whatever the sequences and days come to: two series of one document type must never share one. Both
-     * are walked together a character at a time, each a row of characters and runs of digits. A month is taken as any
-     * two digits and a sequence as any digits from its padding on, so a pair kept apart by that difference alone is
-     * taken as sharing: a refusal to spare, never a collision let through.
+     * are walked together a character at a time, each a row of characters and runs of digits, one place in each at a
+     * time: the pairs of places are few, where the sets of places each could be in double with every digit. A month is
+     * taken as any two digits and a sequence as any digits from its padding on, so a pair kept apart by that difference
+     * alone is taken as sharing: a refusal to spare, never a collision let through.
      */
     public function mayPrintAsOf(self $other, string $code, string $otherCode): bool
     {
         $one = self::shape($this->pattern, $code);
         $two = self::shape($other->pattern, $otherCode);
         $alphabet = array_unique([...str_split('0123456789'), ...array_filter(array_column([...$one, ...$two], 0), is_string(...))]);
-        /** @var list<array{list<array{int, int}>, list<array{int, int}>}> $pending */
-        $pending = [[self::settled($one, [[0, 0]]), self::settled($two, [[0, 0]])]];
+        $pending = [[[0, 0], [0, 0]]];
         $seen = [];
         while ([] !== $pending) {
             [$here, $there] = array_pop($pending);
-            if (self::ended($one, $here) && self::ended($two, $there)) {
+            $key = implode(':', [...$here, ...$there]);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            if ($here === [\count($one), 0] && $there === [\count($two), 0]) {
                 return true;
             }
+            // A run read to its least may be left with nothing more read, in either.
+            if (self::mayLeave($one, $here)) {
+                $pending[] = [[$here[0] + 1, 0], $there];
+            }
+            if (self::mayLeave($two, $there)) {
+                $pending[] = [$here, [$there[0] + 1, 0]];
+            }
             foreach ($alphabet as $char) {
-                $next = [self::step($one, $here, $char), self::step($two, $there, $char)];
-                $key = json_encode($next, \JSON_THROW_ON_ERROR);
-                if ([] !== $next[0] && [] !== $next[1] && !isset($seen[$key])) {
-                    $seen[$key] = true;
-                    $pending[] = $next;
+                $onward = self::step($one, $here, (string) $char);
+                $along = self::step($two, $there, (string) $char);
+                if (null !== $onward && null !== $along) {
+                    $pending[] = [$onward, $along];
                 }
             }
         }
@@ -194,70 +205,42 @@ final readonly class NumberFormat
     }
 
     /**
-     * Where a walk may stand once it has read a character more: past a character, or one digit further into a run,
-     * counted up to its least only when it has no bound, so the walk stays finite.
+     * Where a walk standing at `$place` goes on to by reading `$char`: past a character, or one digit further into a run,
+     * counted up to its least only when it has no bound, so the walk stays finite. Null where it cannot read it.
      *
      * @param list<array{string|null, int, int}> $shape
-     * @param list<array{int, int}>              $states
+     * @param array{int, int}                    $place
      *
-     * @return list<array{int, int}>
+     * @return array{int, int}|null
      */
-    private static function step(array $shape, array $states, string $char): array
+    private static function step(array $shape, array $place, string $char): ?array
     {
-        $next = [];
-        foreach ($states as [$at, $read]) {
-            if (!isset($shape[$at])) {
-                continue;
-            }
-            [$wanted, $least, $most] = $shape[$at];
-            if (null !== $wanted) {
-                if ($char === $wanted) {
-                    $next[] = [$at + 1, 0];
-                }
-            } elseif (ctype_digit($char) && $read < $most) {
-                $next[] = [$at, \PHP_INT_MAX === $most ? min($read + 1, $least) : $read + 1];
-            }
+        [$at, $read] = $place;
+        if (!isset($shape[$at])) {
+            return null;
+        }
+        [$wanted, $least, $most] = $shape[$at];
+        if (null !== $wanted) {
+            return $char === $wanted ? [$at + 1, 0] : null;
+        }
+        if (!ctype_digit($char) || $read >= $most) {
+            return null;
         }
 
-        return self::settled($shape, $next);
+        return [$at, \PHP_INT_MAX === $most ? min($read + 1, $least) : $read + 1];
     }
 
     /**
-     * The places a walk may stand, with every run read to its least also left behind.
+     * Whether a walk stands in a run of digits it has read to its least.
      *
      * @param list<array{string|null, int, int}> $shape
-     * @param list<array{int, int}>              $states
-     *
-     * @return list<array{int, int}>
+     * @param array{int, int}                    $place
      */
-    private static function settled(array $shape, array $states): array
+    private static function mayLeave(array $shape, array $place): bool
     {
-        $settled = [];
-        while ([] !== $states) {
-            [$at, $read] = array_pop($states);
-            $key = $at.':'.$read;
-            if (isset($settled[$key])) {
-                continue;
-            }
-            $settled[$key] = [$at, $read];
-            if (isset($shape[$at]) && null === $shape[$at][0] && $read >= $shape[$at][1]) {
-                $states[] = [$at + 1, 0];
-            }
-        }
-        ksort($settled);
+        [$at, $read] = $place;
 
-        return array_values($settled);
-    }
-
-    /**
-     * Whether a walk may stand at the end of what it reads.
-     *
-     * @param list<array{string|null, int, int}> $shape
-     * @param list<array{int, int}>              $states
-     */
-    private static function ended(array $shape, array $states): bool
-    {
-        return \in_array([\count($shape), 0], $states, true);
+        return isset($shape[$at]) && null === $shape[$at][0] && $read >= $shape[$at][1];
     }
 
     /** @return list<string> literal runs and `{…}` tokens, in order */

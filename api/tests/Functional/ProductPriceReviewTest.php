@@ -172,6 +172,26 @@ final class ProductPriceReviewTest extends ApiTestCase
         self::assertContains(['costPrice', 'unitPriceNet'], $this->revisedFields());
     }
 
+    /** Goods received for free leave the price alone, however the company moves its prices, and the next real cost moves it from the last one. */
+    public function testAReceiptForFreeLeavesThePriceAndTheNextOneMovesIt(): void
+    {
+        $this->companyChooses($this->company, 'article.price_on_cost_change', 'follow');
+        $this->companyChooses($this->company, 'stock.cost_on_receive', 'last');
+        $this->signedIn(['company.read', 'product.read', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->receive('1000');
+        $this->receive('0');
+
+        $this->getJson($this->path());
+        self::assertSame(['0.0000', '1250.0000', null], [$this->json()['costPrice'] ?? null, $this->json()['unitPriceNet'] ?? null, $this->review()]);
+        $this->getJson($this->path('watch/product.margin_moved'));
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->jsonList());
+
+        $this->receive('1100');
+        $this->getJson($this->path());
+        self::assertSame(['1100.0000', '1375.0000'], [$this->json()['costPrice'] ?? null, $this->json()['unitPriceNet'] ?? null]);
+    }
+
     /** A company keeping the margin's amount (article.price_follow_keeps) is offered, and followed at, the price plus the cost's move. */
     public function testACompanyKeepingTheMarginsAmountMovesThePriceByWhatTheCostMoved(): void
     {

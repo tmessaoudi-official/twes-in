@@ -595,7 +595,10 @@ export class InvoiceLines {
     }));
   };
 
-  /** A pack scanned into the line enters the pieces it holds; a single piece leaves the quantity as it is. */
+  /**
+   * A pack scanned into the line enters the pieces it holds, priced for that many as when they are typed; a single
+   * piece leaves the quantity as it is.
+   */
   protected async scannedInto(line: LineGroup, code: string): Promise<void> {
     const productId = line.controls.productId.value;
     if (productId === '') return;
@@ -603,6 +606,7 @@ export class InvoiceLines {
     if (pieces === null || line.controls.productId.value !== productId) return;
     line.controls.quantity.setValue(String(pieces));
     line.markAsDirty();
+    void this.reprice(line);
   }
 
   protected chooseProduct(line: LineGroup, option: PickOption | null): void {

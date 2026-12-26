@@ -24,6 +24,17 @@
       </p>
     }
 
+    @if (askedUnread(); as failure) {
+      <app-read-failed
+        testId="stock-count-asked-unread"
+        [failure]="failure"
+        retryTestId="stock-count-asked-retry"
+        (retry)="openAsked()"
+      >
+        {{ 'count_sheet.asked_unread' | translate }}
+      </app-read-failed>
+    }
+
     @if (placeGone()) {
       <p role="alert" class="m-0 max-w-prose text-error" data-testid="stock-count-place-gone">
         {{ 'count_sheet.place_gone' | translate }}

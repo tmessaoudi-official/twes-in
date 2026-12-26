@@ -20,6 +20,9 @@ interface RoleRepository
     /** A role the company may use: a built-in one or its own; null for a role of another company. */
     public function ofIdForCompany(Uuid $roleId, Uuid $companyId): ?Role;
 
+    /** The same, its row held until the transaction this runs in ends; outside a transaction it refuses. */
+    public function lockedOfIdForCompany(Uuid $roleId, Uuid $companyId): ?Role;
+
     /** The same by name, which is how a member is invited and how an invitation names the role it was sent for. */
     public function ofNameForCompany(string $name, Uuid $companyId): ?Role;
 

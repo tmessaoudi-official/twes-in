@@ -196,7 +196,7 @@ case "$url" in
   smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
 esac
 EOF
-printf '#!/usr/bin/env bash\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
+printf '#!/usr/bin/env bash\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
 # powershell.exe: Windows' address, or asked its clock, Windows' time in seconds (WINDOWS_NOW, else the case's own); asked
 # one of twes doctor's network probes, what its variable says, and nothing at all when it says « silent ».
 cat > "$TMPDIR/bin/powershell.exe" <<'EOF'
@@ -373,6 +373,13 @@ out=$(NO_ROUTE=1 twes "$d" start); check "no network: this computer alone, said 
 check "  at 127.0.0.1" 0 0 "$(deployed)" "LAN_HOST=127.0.0.1 --again"
 echo 'LAN_HOST=192.168.1.99' >> "$d/etc/install.env"
 out=$(twes "$d" start); check "an address fixed in the values wins" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
+# With Tailscale on, the ports are published on that address: one this computer does not have would keep localhost shut.
+echo 'TAILNET_HOST=shop-pc.tail0000.ts.net' >> "$d/etc/install.env"
+out=$(NO_ROUTE=1 twes "$d" start); check "  with Tailscale on and the network down: this computer alone, still open" $? 0 "$(deployed)" "LAN_HOST=127.0.0.1 --again"
+check "    said" 0 0 "$out" "192.168.1.99 (LAN_HOST in $d/etc/install.env) is not this computer's now"
+out=$(ADDRESS=192.168.1.99 twes "$d" tick); check "    the network back: at the fixed address again" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
+out=$(PLATFORM=wsl ADDRESS=192.168.1.99 twes "$d" start); check "    Windows' own asked under WSL" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
+out=$(PLATFORM=wsl ADDRESS=192.168.1.42 twes "$d" start); check "      another now: at that one" $? 0 "$(deployed)" "LAN_HOST=192.168.1.42 --again"
 d=$(installed)
 out=$(DOCKER_LATE=2 twes "$d" start); check "Docker still starting at logon: waited for, then started" $? 0 "$out" "Docker answered after 2 tries"
 check "  then the release" 0 0 "$(deployed)" "--again"
@@ -743,6 +750,15 @@ out=$(twes "$d" start); check "gone back by hand to before an update: said it is
 check "  written down so" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
 echo $((NOON + 900)) > "$d/etc/state/last-tick"
 out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$OLD" ]]; check "  the night's window leaves it where the restore put it" $? 0 "$(at_tag "$d") $out" "applied only by hand"
+# A release from before « twes tailscale » publishes 443 on every address, which Tailscale's rule would keep it from.
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); echo 'TAILNET_HOST=shop-pc.tail0000.ts.net' >> "$d/etc/install.env"
+out=$(twes "$d" restore-commands); check "restore-commands to a release without Tailscale, the shop on it: its rule closed after the stop, before the checkout" $? 0 \
+  "$(sed -n 's/^  //p' <<<"$out" | grep -A 1 ' stop$' | tail -n 1)" "tailscale serve --https=443 off < /dev/null"
+check "  said" 0 0 "$out" "https://shop-pc.tail0000.ts.net stays shut until the next update, then twes tailscale on"
+git -C "$d/twes-in" checkout -q --detach "$OLD"; : > "$d/twes-in/compose.onprem-tailnet.yaml"; git -C "$d/twes-in" add compose.onprem-tailnet.yaml
+git -C "$d/twes-in" -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false commit -qm layer
+echo "$NEW $(git -C "$d/twes-in" rev-parse HEAD) $LABEL" > "$d/etc/state/last-update"
+out=$(twes "$d" restore-commands); [[ "$out" == *"git checkout --detach"* && "$out" != *"serve --https"* ]]; check "  to one that has it: Tailscale left as it is" $? 0 "$out" ""
 # The release gone back to runs its own script, which may never write that down: the commands printed do, before it runs.
 d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); twes "$d" policy auto 13:00-15:00 >/dev/null
 sed -n 's/^  //p' <<<"$(twes "$d" restore-commands)" > "$d/block"
@@ -1452,7 +1468,7 @@ check "  the name written in the values" 0 0 "$(value_of "$d" TAILNET_HOST)" "$N
 check "  the installation started with it" 0 0 "$(deployed)" "--again"
 check "  Tailscale sending its visitors to the door of this computer alone" 0 0 "$(asked_tailscale)" "serve --bg --https=443 http://127.0.0.1:8446|"
 [[ "$(asked_tailscale)" != *funnel* && "$(asked_tailscale)" != *reset* && "$(asked_tailscale)" != *unattended* ]]; check "  never the internet, never every rule, nothing of Windows' on Linux" $? 0 "$(asked_tailscale)" ""
-for word in "Mailed links carry this address" "must have a second factor" "sign in with an authenticator code or" "becomes public in the registers" "up to a minute"; do
+for word in "Mailed links carry this address" "must have a second factor" "sign in with an authenticator code or" "becomes public in the registers" "may take some minutes"; do
   check "  said before or after: $word" 0 0 "$out" "$word"
 done
 check "  the door asked first, by the name it answers" 0 0 "$(cat "$TMPDIR/curl.calls")" "http://127.0.0.1:8446/api/health"
@@ -1481,6 +1497,8 @@ out=$(said_yes "$d" tailscale off); check "tailscale off takes it back" $? 0 "$o
 check "  this rule alone" 0 0 "$(asked_tailscale)" "serve --https=443 off|"
 check "  status says it off" 0 0 "$(twes "$d" tailscale status)" "off: the shop opens from its own network only"
 out=$(twes "$d" tailscale off); check "  off again asks nothing" $? 0 "$out" "Tailscale off"
+echo "$NAME|http://127.0.0.1:3000" > "$TMPDIR/serve"; rm -f "$TMPDIR/tailscale.calls"
+out=$(FUNNEL=1 twes "$d" tailscale off); check "  another program this computer opens to the internet: left as it is" $? 0 "[$(asked_tailscale)]$(cat "$TMPDIR/serve")" "[]$NAME|"
 d=$(tailnet_shop); said_yes "$d" tailscale on >/dev/null; echo "$NAME|http://127.0.0.1:3000" > "$TMPDIR/serve"; rm -f "$TMPDIR/tailscale.calls"
 out=$(said_yes "$d" tailscale off); check "off while another program holds 443 there: the shop could not start, so it stays on" $? 1 "$out" "does another program hold port 443"
 [[ -z "$(asked_tailscale)" && -s "$TMPDIR/serve" ]]; check "  that program's rule is never closed" $? 0 "$(asked_tailscale)" ""
@@ -1817,7 +1835,11 @@ out=$(AT=$((NOON + 900)) ALL_BAD=1 OUTCOMES="due-age -60 ran\n" LATE="copy 99999
 check "  unhealthy at its first tick: told, whatever was open there" $? 0 "$(told)" "installation.unhealthy check=queue"
 [[ "$(told)" != *backup_stopped* ]]; check "  no backup called late, nor the schedule silent, for the time the other computer counted" $? 0 "$(told)" ""
 check "  and says no copy leaves this computer, told on the other that day" 0 0 "$(subject)" "Aucune copie des sauvegardes hors de cet ordinateur"
-n=$(bare "$src/twes-in"); out=$(printf 'not it\n' | importing "$n" import "$a"); check "  a wrong passphrase refused" $? 1 "$out" "the passphrase does not open the MANIFEST"
+d=$(installed); echo 'LAN_HOST=192.168.1.99' >> "$d/etc/install.env"; of=$(mktemp -d); exporting "$d" export "$of"
+n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$(archive_in "$of")"); check "  the other computer's fixed address not kept: this one's own" $? 0 "$(cat "$n/etc/state/lan-host")[$(value_of "$n" LAN_HOST)]" "192.168.1.20[]"
+check "    said, with what to do" 0 0 "$out" "The other computer's fixed address was not kept"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); out=$(printf 'not it\n' | importing "$n" import "$a"); check "  a wrong passphrase refused" $? 1 "$out" "the passphrase does not open the MANIFEST"
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 cp "$a" "$o/forged.tar"; repacked "$o/forged.tar" 'sed -i "s/^postgres-major 18$/postgres-major 17/" MANIFEST'
 n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | importing "$n" import "$o/forged.tar"); check "  a MANIFEST changed without the passphrase refused" $? 1 "$out" "the MANIFEST was changed after it was sealed"

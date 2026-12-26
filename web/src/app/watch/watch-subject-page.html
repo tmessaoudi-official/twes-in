@@ -47,9 +47,9 @@
       <p class="text-sm text-on-surface-variant">
         {{ hint() | translate }}
       </p>
-      @if (current.elsewhere; as ways) {
+      @if (current.elsewhere.length > 0) {
         <div class="flex flex-wrap gap-x-6 gap-y-1">
-          @for (elsewhere of ways; track elsewhere.link) {
+          @for (elsewhere of current.elsewhere; track elsewhere.link) {
             <a
               [routerLink]="elsewhere.link"
               [queryParams]="elsewhere.query ?? null"

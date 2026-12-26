@@ -147,9 +147,10 @@ export interface ListDescriptor<Row> {
   /**
    * What opens the record, as a `routerLink` array. The column named by `linkColumn` becomes a real link — so a
    * middle click, a copied address and a screen reader's link list all work, which an `(click)` handler on the row
-   * gives none of. Selecting text and the row's own controls never open it (design review finding 1).
+   * gives none of. Selecting text and the row's own controls never open it (design review finding 1). Null for a row
+   * whose page its reader may not open: its name is written, and links nowhere.
    */
-  link?: (row: Row) => unknown[];
+  link?: (row: Row) => unknown[] | null;
   /**
    * What the record's link carries in the address, merged into the list's own (its page, search and filters), or null
    * for a plain address: a list whose record opens as a sheet over it links to itself with the record named

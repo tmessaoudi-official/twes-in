@@ -197,6 +197,7 @@ describe('ClosingPage', () => {
       /^Date refusée : le .*14.* au plus tard\.$/,
     );
     expect(q('closing-error')).toBeNull();
+    expect(document.activeElement).toBe(q('closing-day'));
 
     const input = q('closing-day') as HTMLInputElement;
     input.value = '2026-10-13';

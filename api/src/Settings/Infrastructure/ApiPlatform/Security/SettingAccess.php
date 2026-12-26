@@ -13,6 +13,7 @@ use ApiPlatform\Validator\Exception\ValidationException;
 use App\Settings\Application\ArticleSubjects;
 use App\Settings\Application\PartySubjects;
 use App\Settings\Application\SettingContext;
+use App\Settings\Domain\ValueObject\SettingChain;
 use App\Settings\Domain\ValueObject\SettingDefinition;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
@@ -26,8 +27,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Who may read and change settings in a company. Anyone the company lets read it reads its settings and keeps
- * their own preferences; a default shared with others, for the whole company or for a role, needs
+ * Who may read and change settings in a company. Anyone the company lets read it reads its settings; a customer's
+ * defaults are read by whoever reads customers too, a product's by whoever reads products, and every member reads and keeps
+ * their own preferences, whatever their role; a default shared with others, for the whole company or for a role, needs
  * `company.settings`. A customer's or a customer group's settings are read with `customer.read` and changed with
  * `customer.write`, a product's or a product category's with `product.read` and `product.write`, naming that one
  * subject. Another company's settings and subjects answer 404, like everything behind CompanyGuard.
@@ -56,6 +58,27 @@ final readonly class SettingAccess
         return $this->guard->companyForActing($companyId, self::READ);
     }
 
+    /**
+     * The company one chain is read in, null for every chain at once: a customer's defaults by whoever reads customers and
+     * a product's by whoever reads products, since their forms are filled from them, and what a person sees of the
+     * application by every member.
+     */
+    public function companyToReadChain(Uuid $companyId, ?SettingChain $chain): Company
+    {
+        return match ($chain) {
+            SettingChain::Presentation => $this->companyOfMember($companyId),
+            SettingChain::Parties => $this->guard->companyForActingUnderAny($companyId, [self::READ, self::PARTIES_READ]),
+            SettingChain::Articles => $this->guard->companyForActingUnderAny($companyId, [self::READ, self::ARTICLES_READ]),
+            default => $this->companyToRead($companyId),
+        };
+    }
+
+    /** The company as one of its members, whatever their role: what a change asks first, before the right its level needs. */
+    public function companyOfMember(Uuid $companyId): Company
+    {
+        return $this->guard->companyForMember($companyId, self::READ);
+    }
+
     /** The level a company's setting is written at, as the request names it: one of a company's, refused on `level` otherwise. */
     public static function levelOf(string $named): SettingLevel
     {
@@ -73,8 +96,12 @@ final readonly class SettingAccess
             throw self::notACompanyLevel();
         }
 
+        // One's own choice asks no right of the role: a person keeps their language wherever they work.
+        if (SettingLevel::User === $level) {
+            return $this->companyOfMember($companyId);
+        }
+
         return $this->guard->companyForActing($companyId, match ($level) {
-            SettingLevel::User => self::READ,
             SettingLevel::CustomerGroup, SettingLevel::Customer => self::PARTIES_WRITE,
             SettingLevel::ProductCategory, SettingLevel::Product => self::ARTICLES_WRITE,
             default => self::SHARE,

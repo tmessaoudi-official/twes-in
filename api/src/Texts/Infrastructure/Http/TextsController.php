@@ -77,7 +77,7 @@ final readonly class TextsController
     #[Route('/api/companies/{companyId}/texts/{language}', name: 'api_company_texts', requirements: self::REQUIREMENTS, methods: ['GET'])]
     public function company(Request $request, string $companyId, string $language): Response
     {
-        return $this->screens($request, $this->companyFor($companyId, TextsPermission::READ), $language);
+        return $this->screens($request, $this->guard->companyForMember(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), TextsPermission::READ), $language);
     }
 
     #[Route('/api/platform/texts/{language}/catalogue', name: 'api_platform_text_catalogue', requirements: self::REQUIREMENTS, defaults: ['_api_respond' => true], methods: ['GET'])]

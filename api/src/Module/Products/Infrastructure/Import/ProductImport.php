@@ -145,10 +145,8 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
 
     /** What the inventory answers for: where goods lie, the reorder point and the stock, compared through its ports. */
     private const array STOCK_COLUMNS = ['home_location', 'reorder_point', 'stock_add', 'stock_count', 'location'];
-    private const array YES = ['yes', 'y', 'true', '1', 'oui', 'o'];
     /** A kind by its code or as the screen names it, in French and in English. */
     private const array KINDS = ['goods' => 'goods', 'bien' => 'goods', 'biens' => 'goods', 'service' => 'service', 'services' => 'service'];
-    private const array NO = ['no', 'n', 'false', '0', 'non'];
     /** How many pieces a pack holds, as `BarcodeLine` holds it. */
     private const array PACK_BOUNDS = ['min' => 2, 'max' => BarcodeLine::QUANTITY_MAX];
     /** How stock is told apart, by its code or as the screen says it, in French and in English. */
@@ -661,6 +659,9 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         }, '0');
         $productKind = null === $kind ? ($held->kind ?? ProductKind::Goods) : $faults->read(static fn (): ProductKind => ProductKind::tryFrom(self::KINDS[mb_strtolower(TypedText::trimmed($kind))] ?? '') ?? throw new RowRejected('kind', 'A product is "goods" or a "service".', 'not_one_of', ['choices' => implode(', ', array_column(ProductKind::cases(), 'value'))]), ProductKind::Goods);
 
+        // Read before the unit, which a category gives by default to a product the file names none for.
+        $categoryId = $faults->read(fn (): ?Uuid => $this->categoryId($company, $record, $current, $context), $current?->getCategory()?->getId());
+
         return new ProductInput(
             // Left out, a new product is given the next of the company's format and a product found by its code keeps its own.
             $record->value('reference') ?? $current?->getReference() ?? '',
@@ -673,10 +674,10 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
                 $seesCosts ? $faults->read(fn (): ?string => $this->costOf($company, $record, $taxIds, $context, $notes)) ?? ($record->empties('cost_price') ? null : $held?->costPrice) : $held?->costPrice,
                 $record->or('substitution_group', $held?->substitutionGroup),
             ),
-            $faults->read(fn (): Uuid => $this->unitId($company, $record, $current, $context), Uuid::v7()),
-            $faults->read(fn (): ?Uuid => $this->categoryId($company, $record, $current, $context), $current?->getCategory()?->getId()),
+            $faults->read(fn (): Uuid => $this->unitId($company, $record, $current, $categoryId, $context), Uuid::v7()),
+            $categoryId,
             false === $taxIds ? [] : $taxIds,
-            $unpriced ? false : $faults->read(static fn (): ?bool => self::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
+            $unpriced ? false : $faults->read(static fn (): ?bool => ImportCells::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
             $this->customValues($company, $record, $current, $faults, $context),
             $codes,
             // Left blank, the product keeps its own; a new one follows what its category or company says.
@@ -947,22 +948,23 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     }
 
     /** The unit the row names by code. A product is sold in one, so a row creating one names it. */
-    private function unitId(Company $company, ImportRecord $record, ?Product $current, ImportContext $context): Uuid
+    private function unitId(Company $company, ImportRecord $record, ?Product $current, ?Uuid $categoryId, ImportContext $context): Uuid
     {
         $code = $record->value('unit_code');
         if (null !== $current && null === $code) {
             return $current->getUnit()->getId();
         }
-        // A new product the row gives no unit is sold in the company's default one, and asks for it to be confirmed.
-        $code ??= $this->defaultUnit($company);
+        // A new product the row gives no unit is sold in its category's default one, else the company's, as the form
+        // proposes, and asks for it to be confirmed.
+        $code ??= $this->defaultUnit($company, $categoryId, $context);
 
         return $context->once('unit:'.$code, fn (): ?Uuid => $this->units->ofCodeInCompany($code, $company->getId())?->getId())
             ?? throw new RowRejected('unit_code', \sprintf('The company has no unit coded "%s".', $code), 'unknown_unit', ['code' => $code]);
     }
 
-    private function defaultUnit(Company $company): string
+    private function defaultUnit(Company $company, ?Uuid $categoryId, ImportContext $context): string
     {
-        return $this->settings->text(new SettingContext($company), self::DEFAULT_UNIT);
+        return $context->once('default_unit:'.$categoryId?->toRfc4122(), fn (): string => $this->settings->text(new SettingContext($company, productCategoryId: $categoryId), self::DEFAULT_UNIT));
     }
 
     private function categoryId(Company $company, ImportRecord $record, ?Product $current, ImportContext $context): ?Uuid
@@ -1055,7 +1057,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         return null === $current
             && null === $record->value('unit_price_net') && null === $record->value('unit_price_gross')
             && $context->ticked(self::UNPRICED_INACTIVE)
-            && (null === $active || !\in_array(mb_strtolower(TypedText::trimmed($active)), self::YES, true));
+            && true !== ImportCells::saysYes($active ?? '');
     }
 
     /**
@@ -1117,7 +1119,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             $values[$field->getKey()] = $faults->read(static fn (): string|int|float|bool => match ($field->getType()) {
                 CustomFieldType::Number => ImportCells::number($record, $column) ?? throw new RowRejected($column, 'A number.', 'not_a_number'),
                 CustomFieldType::Date => ImportCells::day($cell, $record->notation->days),
-                CustomFieldType::Bool => self::yesNo($record, $column) ?? throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
+                CustomFieldType::Bool => ImportCells::yesNo($record, $column) ?? throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
                 default => $cell,
             }, $cell);
         }
@@ -1214,21 +1216,5 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         $choices = $field->getChoices();
 
         return [] === $choices ? null : (string) reset($choices);
-    }
-
-    /** @throws RowRejected when the cell is neither a yes nor a no */
-    private static function yesNo(ImportRecord $record, string $column): ?bool
-    {
-        $cell = $record->value($column);
-        if (null === $cell) {
-            return null;
-        }
-        $cell = mb_strtolower($cell);
-
-        return match (true) {
-            \in_array($cell, self::YES, true) => true,
-            \in_array($cell, self::NO, true) => false,
-            default => throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
-        };
     }
 }

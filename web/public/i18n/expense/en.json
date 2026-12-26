@@ -111,6 +111,14 @@
       "keep": "Change nothing",
       "corrected": "The expense’s vendor was corrected.",
       "undo_refused": "{{why}} The vendor was not put back as before."
-    }
+    },
+    "record": {
+      "title": "Record this expense?",
+      "message": "It goes into the books for {{total}}, taxes included, and no longer changes. It can then be paid, and a late receipt attached.",
+      "confirm": "Record in the books",
+      "keep": "Keep the draft"
+    },
+    "recorded_said": "The expense is recorded in the books.",
+    "paid_said": "The expense is paid."
   }
 }

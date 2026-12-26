@@ -252,7 +252,7 @@ mutants:       ## SPEC=<file in the tree>: each mutant written in, its test run,
 mutants: tools-image web-tools-image
 	@MUTANTS_TOOLS='$(TOOLS)' MUTANTS_WEB_TOOLS='$(WEB_TOOLS)' MUTANTS_NPM_INSTALL='$(NPM_INSTALL)' bash scripts/mutants/mutants.sh host $(SPEC)
 
-gate:          ## everything CI checks except e2e: both halves' static checks, the api suite, the web suite and build, the licences
+gate:          ## everything CI checks except e2e, stress, audit and the production image: both halves' static checks, the api suite, the web suite and build, the licences
 	@# One after the other: side by side, each suite taking every processor, 41 web specs timed out at a load of 15 on 8
 	@# processors; given half each, one still did, and the whole took as long as in turn (about 15 minutes either way).
 	@# The OpenAPI document first and once, which the web half reads without exporting it again.

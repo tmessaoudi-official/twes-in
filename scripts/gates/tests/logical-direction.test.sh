@@ -50,6 +50,23 @@ done
 d=$(tree); printf '.twes-y {\n  padding: 0.25rem calc(1rem + 2px) 0.5rem calc(1rem + 2px);\n  margin: 0 auto;\n  border-radius: 1rem 1rem 0 0;\n}\n' > "$d/web/src/app/shared/y.scss"
 out=$(run "$d"); check "a shorthand giving both sides the same passes" $? 0 "$out" "OK"
 
+for shadow in 'box-shadow: inset 3px 0 0 red;' 'box-shadow: 0 1px 2px red, -2px 0 0 red;' '--twes-shadow-9: 0.25rem 0 0 red;' 'box-shadow: var(--bar) 0 0 red;'; do
+  d=$(tree); printf '.twes-y {\n  %s\n}\n' "$shadow" > "$d/web/src/app/shared/y.scss"
+  out=$(run "$d"); check "the sideways shadow '$shadow', the same in both directions, is refused" $? 1 "$out" "y.scss:2"
+done
+
+d=$(tree); printf '.twes-y {\n  box-shadow:\n    inset 3px 0 0 red,\n    var(--twes-shadow-1);\n}\n' > "$d/web/src/app/shared/y.scss"
+out=$(run "$d"); check "a sideways shadow written over several lines is refused" $? 1 "$out" "y.scss:2"
+
+d=$(tree); printf ':root {\n  --bar: 3px;\n}\n:root:dir(rtl) {\n  --bar: -3px;\n}\n.twes-y {\n  box-shadow:\n    inset var(--bar) 0 0 red,\n    var(--twes-shadow-1);\n}\n' > "$d/web/src/app/shared/y.scss"
+out=$(run "$d"); check "a sideways shadow whose offset turns over in Arabic passes" $? 0 "$out" "OK"
+
+d=$(tree); printf '.twes-y {\n  box-shadow: 0 1px 2px -1px rgb(0 0 0 / 0.1), inset 0 -2px 0 transparent;\n  --twes-shadow-2: none;\n}\n' > "$d/web/src/app/shared/y.scss"
+out=$(run "$d"); check "a shadow straight above or below passes" $? 0 "$out" "OK"
+
+d=$(tree); printf '.twes-y {\n  box-shadow: inset 3px 0 0 red; /* physical-direction: a plan is drawn in its own space */\n}\n' > "$d/web/src/app/shared/y.scss"
+out=$(run "$d"); check "a sideways shadow saying why may stay" $? 0 "$out" "OK"
+
 d=$(tree); printf '.twes-z {\n  left: 0;\n}\n' >> "$d/web/src/styles.scss"
 out=$(run "$d"); check "the global styles are read too" $? 1 "$out" "styles.scss:6"
 

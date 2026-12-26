@@ -229,6 +229,7 @@ describe('FinishSignupPage', () => {
       'Ce nom est déjà pris : choisissez-en un autre.',
     );
     expect(query('signup-finish-error')).toBeNull();
+    expect(document.activeElement).toBe(query('signup-company'));
 
     type(query<HTMLInputElement>('signup-company')!, 'Nouvelle Société Sfax');
     fixture.detectChanges();

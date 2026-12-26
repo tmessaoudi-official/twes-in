@@ -62,6 +62,8 @@ export interface InvoiceRights {
   remove: boolean;
   issue: boolean;
   pay: boolean;
+  /** Reading customers, whom what was paid too much goes back to: the API asks it beside `pay`. */
+  readsCustomers: boolean;
   credit: boolean;
   recurring: boolean;
   /** Whether the company's preset writes Factur-X. */
@@ -116,8 +118,12 @@ export const invoiceMay = {
   remove: (invoice: InvoiceRow, rights: InvoiceRights) =>
     invoiceMay.abandon(invoice, rights) && rights.remove,
   pay: (invoice: InvoiceRow, rights: InvoiceRights) => stillOwed(invoice) && rights.pay,
-  /** Money paid beyond an invoice is kept to the customer's credit once the invoice is paid in full, never before. */
-  overpay: (invoice: InvoiceRow, rights: InvoiceRights) => paidInFull(invoice) && rights.pay,
+  /**
+   * Money paid beyond an invoice is kept to the customer's credit once the invoice is paid in full, never before; it is
+   * the customer's, so it takes the right to read them too, as the API asks.
+   */
+  overpay: (invoice: InvoiceRow, rights: InvoiceRights) =>
+    paidInFull(invoice) && rights.pay && rights.readsCustomers,
   /**
    * A credit note takes at most what the invoice asked to be paid less its earlier credit notes, as the API counts it:
    * paid in full, goods returned are still credited, and what was paid beyond is the customer's again.
@@ -212,6 +218,7 @@ export class InvoiceActions {
       remove: this.auth.hasPermission('invoice.remove'),
       issue: this.auth.hasPermission('invoice.issue'),
       pay: this.auth.hasPermission('payment.write'),
+      readsCustomers: this.auth.hasPermission('customer.read'),
       credit: this.auth.hasPermission('invoice.credit'),
       recurring: this.auth.hasModule(RECURRING_MODULE),
       facturX: formats.includes('factur_x'),

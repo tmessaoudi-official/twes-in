@@ -9,6 +9,20 @@
     </p>
   }
 
+  <!-- Why the platform did not take the switch just above. -->
+  <ng-template #switchRefused let-key>
+    @if (switchesRefused()[key]; as said) {
+      <!-- read-retry: the switch, back where it was, is what asks again -->
+      <p
+        role="alert"
+        class="max-w-prose text-sm text-error"
+        [attr.data-testid]="'platform-switch-refused-' + key"
+      >
+        {{ said.key | translate: said.params }}
+      </p>
+    }
+  </ng-template>
+
   <!-- Swiped sideways like every feature's tabs (PageTabs), the open one kept in view. -->
   <nav
     mat-tab-nav-bar
@@ -230,6 +244,9 @@
                   (change)="turn('signup.enabled', $event)"
                   >{{ 'platform.signup.enabled' | translate }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="switchRefused; context: { $implicit: 'signup.enabled' }"
+                />
                 <mat-slide-toggle
                   data-testid="platform-approval-required"
                   [checked]="signup()?.approvalRequired ?? true"
@@ -237,6 +254,12 @@
                   (change)="turn('signup.approval_required', $event)"
                   >{{ 'platform.signup.approval_required' | translate }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="
+                    switchRefused;
+                    context: { $implicit: 'signup.approval_required' }
+                  "
+                />
                 <mat-slide-toggle
                   data-testid="platform-resuspend-updates-reason"
                   [checked]="signup()?.resuspendUpdatesReason ?? false"
@@ -244,6 +267,12 @@
                   (change)="turn('approval.resuspend_updates_reason', $event)"
                   >{{ 'platform.signup.resuspend_updates_reason' | translate }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="
+                    switchRefused;
+                    context: { $implicit: 'approval.resuspend_updates_reason' }
+                  "
+                />
                 <mat-slide-toggle
                   data-testid="platform-deletion-withdrawn-when-sole-owner"
                   [checked]="signup()?.deletionWithdrawnWhenSoleOwner ?? false"
@@ -253,6 +282,12 @@
                     'platform.signup.deletion_withdrawn_when_sole_owner' | translate
                   }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="
+                    switchRefused;
+                    context: { $implicit: 'account.deletion_withdrawn_when_sole_owner' }
+                  "
+                />
               </div>
             </mat-card-content>
           </mat-card>
@@ -270,6 +305,9 @@
                   (change)="turn('demo.enabled', $event)"
                   >{{ 'settings.platform.demo_enabled' | translate }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="switchRefused; context: { $implicit: 'demo.enabled' }"
+                />
                 @if (demo()?.most; as most) {
                   <mat-form-field>
                     <mat-label>{{ most.labelKey | translate }}</mat-label>
@@ -277,12 +315,12 @@
                       matInput
                       type="text"
                       inputmode="numeric"
-                      [value]="demoMostDraft() ?? most.value"
-                      (input)="typedDemoMost($event)"
-                      [appRefused]="numberSaid(most, demoMostDraft()) !== null"
+                      [value]="typedOr(most.key, most.value)"
+                      (input)="typeSetting(most.key, typed($event))"
+                      [appRefused]="numberSaid(most) !== null"
                       data-testid="platform-demo-most"
                     />
-                    @if (numberSaid(most, demoMostDraft()); as said) {
+                    @if (numberSaid(most); as said) {
                       <mat-error data-testid="platform-demo-most-error">{{
                         said.key | translate: said.params
                       }}</mat-error>
@@ -319,6 +357,12 @@
                     (change)="turn('identity.passkey_sign_in', $event)"
                     >{{ 'settings.platform.passkey_sign_in' | translate }}</mat-slide-toggle
                   >
+                  <ng-container
+                    *ngTemplateOutlet="
+                      switchRefused;
+                      context: { $implicit: 'identity.passkey_sign_in' }
+                    "
+                  />
                 </div>
               </mat-card-content>
             </mat-card>
@@ -337,6 +381,12 @@
                   (change)="turn('presentation.show-coming', $event)"
                   >{{ 'settings.presentation.show_coming' | translate }}</mat-slide-toggle
                 >
+                <ng-container
+                  *ngTemplateOutlet="
+                    switchRefused;
+                    context: { $implicit: 'presentation.show-coming' }
+                  "
+                />
               </div>
             </mat-card-content>
           </mat-card>
@@ -354,12 +404,12 @@
                       matInput
                       type="text"
                       inputmode="numeric"
-                      [value]="importRowsDraft() ?? rows.value"
-                      (input)="typedImportRows($event)"
-                      [appRefused]="numberSaid(rows, importRowsDraft()) !== null"
+                      [value]="typedOr(rows.key, rows.value)"
+                      (input)="typeSetting(rows.key, typed($event))"
+                      [appRefused]="numberSaid(rows) !== null"
                       data-testid="platform-import-rows"
                     />
-                    @if (numberSaid(rows, importRowsDraft()); as said) {
+                    @if (numberSaid(rows); as said) {
                       <mat-error data-testid="platform-import-rows-error">{{
                         said.key | translate: said.params
                       }}</mat-error>
@@ -394,11 +444,21 @@
                     [label]="'platform.country.label' | translate"
                     [labelInside]="true"
                     [options]="countryChoices()"
-                    [ngModel]="countryDraft() ?? held.value"
-                    (ngModelChange)="countryDraft.set($event)"
+                    [ngModel]="typedOr(held.key, held.value)"
+                    (ngModelChange)="typeSetting(held.key, $event)"
                     [ngModelOptions]="{ standalone: true }"
+                    [refused]="refusalOf('settings', held.key) !== null"
+                    [describedBy]="
+                      refusalOf('settings', held.key) ? 'platform-country-refused' : ''
+                    "
                     testId="platform-country-select"
                   />
+                  @if (refusalOf('settings', held.key); as said) {
+                    <!-- read-retry: a refusal of what is chosen, put right by another choice -->
+                    <p id="platform-country-refused" role="alert" class="text-sm text-error">
+                      {{ said.key | translate: said.params }}
+                    </p>
+                  }
                   <button
                     mat-flat-button
                     type="button"
@@ -425,11 +485,19 @@
                     [labelInside]="true"
                     [options]="phonesChoices"
                     [translateLabels]="true"
-                    [ngModel]="phonesDraft() ?? held.value"
-                    (ngModelChange)="phonesDraft.set($event)"
+                    [ngModel]="typedOr(held.key, held.value)"
+                    (ngModelChange)="typeSetting(held.key, $event)"
                     [ngModelOptions]="{ standalone: true }"
+                    [refused]="refusalOf('settings', held.key) !== null"
+                    [describedBy]="refusalOf('settings', held.key) ? 'platform-phones-refused' : ''"
                     testId="platform-phones-select"
                   />
+                  @if (refusalOf('settings', held.key); as said) {
+                    <!-- read-retry: a refusal of what is chosen, put right by another choice -->
+                    <p id="platform-phones-refused" role="alert" class="text-sm text-error">
+                      {{ said.key | translate: said.params }}
+                    </p>
+                  }
                   <button
                     mat-flat-button
                     type="button"
@@ -493,12 +561,12 @@
                       matInput
                       type="text"
                       inputmode="numeric"
-                      [value]="delayDraft()[delay.key] ?? delay.value"
-                      (input)="typedDelay(delay.key, $event)"
-                      [appRefused]="numberSaid(delay, delayDraft()[delay.key]) !== null"
+                      [value]="typedOr(delay.key, delay.value)"
+                      (input)="typeSetting(delay.key, typed($event))"
+                      [appRefused]="numberSaid(delay) !== null"
                       [attr.data-testid]="'platform-delay-' + delay.key"
                     />
-                    @if (numberSaid(delay, delayDraft()[delay.key]); as said) {
+                    @if (numberSaid(delay); as said) {
                       <mat-error [attr.data-testid]="'platform-delay-' + delay.key + '-error'">{{
                         said.key | translate: said.params
                       }}</mat-error>
@@ -621,7 +689,7 @@
             <button
               mat-flat-button
               type="button"
-              (click)="creating.set(!creating())"
+              (click)="showForm(!creating())"
               data-testid="platform-company-new"
             >
               {{ 'platform.companies.new' | translate }}
@@ -629,7 +697,7 @@
           </div>
 
           @if (creating()) {
-            <mat-card appearance="outlined">
+            <mat-card appearance="outlined" #companyForm>
               <mat-card-content>
                 <div class="mt-4 flex flex-wrap items-center gap-3">
                   <mat-form-field class="min-w-0 flex-1" subscriptSizing="dynamic">
@@ -1060,7 +1128,7 @@
                     <button
                       mat-flat-button
                       type="button"
-                      [disabled]="busy()"
+                      [disabled]="paymentsBusy()"
                       (click)="askConfirmPayment(payment)"
                       [attr.data-testid]="'payment-confirm-' + payment.id"
                     >
@@ -1069,7 +1137,7 @@
                     <button
                       mat-stroked-button
                       type="button"
-                      [disabled]="busy()"
+                      [disabled]="paymentsBusy()"
                       (click)="askRejectPayment(payment)"
                       [attr.data-testid]="'payment-reject-' + payment.id"
                     >
@@ -1110,7 +1178,7 @@
                 </li>
               }
             </ul>
-          } @else {
+          } @else if (noneAwaited()) {
             <p data-testid="platform-demand-empty">{{ 'platform.demand.empty' | translate }}</p>
           }
         </section>

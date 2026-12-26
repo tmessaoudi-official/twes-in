@@ -13,6 +13,7 @@ import {
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import {
@@ -108,8 +109,17 @@ export class CustomFieldsPage implements OnInit {
   protected readonly rowTestId = (row: CustomFieldDefinition): string => `custom-field-${row.key}`;
 
   protected readonly entities = CUSTOM_FIELD_ENTITIES;
-  /** The kind of record whose fields are shown and declared. */
-  protected readonly entity = signal<CustomFieldEntity>('customer');
+  private readonly router = inject(Router);
+  /**
+   * The kind of record whose fields are shown and declared, named in the address beside the row open (`?entity=product`):
+   * a reload or a link sent to a colleague looks for that row among its own kind. The first kind is the page's own
+   * address.
+   */
+  protected readonly entity = signal<CustomFieldEntity>(
+    CUSTOM_FIELD_ENTITIES.find(
+      (each) => each === inject(ActivatedRoute).snapshot.queryParamMap.get('entity'),
+    ) ?? CUSTOM_FIELD_ENTITIES[0],
+  );
   protected readonly editing = signal<CustomFieldDefinition | 'new' | null>(null);
   protected readonly descriptor = computed(() => {
     const editing = this.editing();
@@ -168,14 +178,18 @@ export class CustomFieldsPage implements OnInit {
 
   protected async show(entity: CustomFieldEntity): Promise<void> {
     const companyId = this.company()?.id;
-    const left = await this.sync.leaving(() => {
-      this.editing.set(null);
-      this.facade.clearError();
-      this.entity.set(entity);
+    if (!(await this.sync.leaving(() => undefined))) return;
+    // One address says both, before the editor closes: closing it writes the address too, and the later of two
+    // navigations made at once is worked out without the other's part.
+    await this.router.navigate([], {
+      queryParams: { entity: entity === CUSTOM_FIELD_ENTITIES[0] ? null : entity, open: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
-    if (left && companyId) {
-      await this.facade.load(companyId, entity);
-    }
+    this.editing.set(null);
+    this.facade.clearError();
+    this.entity.set(entity);
+    if (companyId) await this.facade.load(companyId, entity);
   }
 
   protected add(): void {

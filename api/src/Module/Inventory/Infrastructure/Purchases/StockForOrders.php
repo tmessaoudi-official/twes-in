@@ -14,7 +14,7 @@ use App\Module\Inventory\Application\OrderedGoods;
 use App\Module\Inventory\Application\OrderedGoodsRefused;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptDocuments;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\ValueObject\CostBasis;
 use App\Module\Inventory\Domain\ValueObject\CostOnReceive;

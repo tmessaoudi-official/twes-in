@@ -16,6 +16,8 @@ import {
 } from '../shared/settings/settings-facade';
 import { Session } from '../shared/session/session';
 import { AuthFacade } from '../auth/auth-facade';
+import { FormatFacade } from '../shared/i18n/format-facade';
+import { figuresIn } from '../shared/testing/format';
 import { ReceiptPlacement } from './receipt-placement';
 import type { Part } from './split-receipt';
 
@@ -74,6 +76,7 @@ describe('ReceiptPlacement', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: AuthFacade, useValue: { me: () => null } },
         { provide: Session, useExisting: AuthFacade },
+        { provide: FormatFacade, useValue: figuresIn() },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
       ],
@@ -84,12 +87,12 @@ describe('ReceiptPlacement', () => {
     fixture.componentInstance.partsChange.subscribe((parts) => changes.push(parts));
   });
 
-  it('says what is left to place, in whole thousandths, until it reaches nothing', async () => {
+  it('says what is left to place as a person reads it, in whole thousandths, until it reaches nothing', async () => {
     await show('10', [
       { locationId: 'l1', quantity: '0.1' },
       { locationId: 'l2', quantity: '0.2' },
     ]);
-    expect(q('placement-status')!.textContent).toContain('Il reste 9.7 à placer');
+    expect(q('placement-status')!.textContent).toContain('Il reste 9,700 à placer');
 
     await show('0.3', [
       { locationId: 'l1', quantity: '0.1' },
@@ -100,7 +103,12 @@ describe('ReceiptPlacement', () => {
 
   it('says by how much it is over, and asks for the quantity received when there is none', async () => {
     await show('5', [{ locationId: 'l1', quantity: '6' }]);
+    expect(q('placement-status')!.textContent).toContain('Il y a 1,000 de trop');
+
+    fixture.componentRef.setInput('decimals', 0);
+    await settle();
     expect(q('placement-status')!.textContent).toContain('Il y a 1 de trop');
+    fixture.componentRef.setInput('decimals', 3);
 
     await show('', [{ locationId: 'l1', quantity: '6' }]);
     expect(q('placement-status')!.textContent).toContain('Saisissez la quantité reçue');

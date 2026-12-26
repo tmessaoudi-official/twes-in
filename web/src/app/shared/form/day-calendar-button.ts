@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   inject,
   Injectable,
+  Injector,
   input,
   OnDestroy,
   signal,
@@ -64,11 +67,12 @@ class TranslatedDatepickerIntl extends MatDatepickerIntl {
 /**
  * The calendar beside a day field: a button that opens Material's calendar over the page and hands the day chosen to
  * the field, which shows it in the company's format. The calendar is the standalone `mat-calendar`, with the locale's
- * own first day of the week.
+ * own first day of the week. It opens far from its button in the page's order, so the cursor goes in with it and stays
+ * until a day is chosen or Escape gives it back.
  */
 @Component({
   selector: 'app-day-calendar-button',
-  imports: [MatButtonModule, MatIconModule, MatCalendar, Label, TranslatePipe],
+  imports: [CdkTrapFocus, MatButtonModule, MatIconModule, MatCalendar, Label, TranslatePipe],
   providers: [
     { provide: DateAdapter, useClass: DayAdapter },
     { provide: MAT_DATE_FORMATS, useValue: MAT_NATIVE_DATE_FORMATS },
@@ -83,6 +87,8 @@ class TranslatedDatepickerIntl extends MatDatepickerIntl {
       #opener
       [disabled]="field().disabled()"
       [appLabel]="'form.calendar.open' | translate"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="open()"
       (click)="toggle()"
       data-testid="day-calendar-open"
     >
@@ -90,6 +96,10 @@ class TranslatedDatepickerIntl extends MatDatepickerIntl {
     </button>
     <ng-template #panel>
       <div
+        cdkTrapFocus
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'form.calendar.calendar' | translate"
         class="w-full rounded-card border border-outline bg-surface shadow-lg"
         data-testid="day-calendar"
       >
@@ -109,7 +119,10 @@ export class DayCalendarButton implements OnDestroy {
   private readonly container = inject(ViewContainerRef);
   private readonly opener = viewChild.required('opener', { read: ElementRef<HTMLElement> });
   private readonly panel = viewChild.required<TemplateRef<unknown>>('panel');
+  private readonly calendar = viewChild(MatCalendar);
+  private readonly injector = inject(Injector);
   private ref: OverlayRef | null = null;
+  protected readonly open = signal(false);
   protected readonly selected = signal<Date | null>(null);
   protected readonly startAt = signal<Date>(new Date());
 
@@ -140,6 +153,8 @@ export class DayCalendarButton implements OnDestroy {
       panelClass: 'twes-day-calendar-panel',
     });
     this.ref.attach(new TemplatePortal(this.panel(), this.container));
+    this.open.set(true);
+    afterNextRender(() => this.calendar()?.focusActiveCell(), { injector: this.injector });
     this.ref.outsidePointerEvents().subscribe((event) => {
       if (!origin.contains(event.target as Node)) this.close();
     });
@@ -165,5 +180,6 @@ export class DayCalendarButton implements OnDestroy {
   private close(): void {
     this.ref?.dispose();
     this.ref = null;
+    this.open.set(false);
   }
 }

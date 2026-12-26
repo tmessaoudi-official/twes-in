@@ -717,6 +717,13 @@ html {
   // s3 sits above everything: preview, palette, dialogs (design direction § 1.3).
   --twes-shadow-3:
     0 0 0 1px oklch(0.2 0.03 262 / 0.08), 0 32px 64px -16px oklch(0.25 0.05 262 / 0.38);
+
+  // The accent bar where a selected row or destination starts: an inset shadow, which has no logical side of its own.
+  --twes-start-bar: 3px;
+}
+
+:root:dir(rtl) {
+  --twes-start-bar: -3px;
 }
 
 // First paint: every theme role of our own before the theme facade writes them, at the default accent, light, on the
@@ -930,7 +937,7 @@ textarea {
   .mdc-list-item--activated {
     background-color: var(--mat-sys-surface);
     box-shadow:
-      inset 3px 0 0 var(--twes-accent-text),
+      inset var(--twes-start-bar) 0 0 var(--twes-accent-text),
       var(--twes-shadow-1);
 
     .mdc-list-item__primary-text {
@@ -1734,7 +1741,7 @@ app-cookie-notice {
 .twes-rail-member.is-current {
   background-color: var(--mat-sys-surface);
   box-shadow:
-    inset 3px 0 0 var(--twes-accent-text),
+    inset var(--twes-start-bar) 0 0 var(--twes-accent-text),
     var(--twes-shadow-1);
 }
 
@@ -2442,7 +2449,7 @@ li.twes-row-selected.twes-list-card {
 
 tr.twes-row-active > td:first-child,
 li.twes-row-active.twes-list-card {
-  box-shadow: inset 3px 0 0 var(--twes-accent-indicator);
+  box-shadow: inset var(--twes-start-bar) 0 0 var(--twes-accent-indicator);
 }
 
 tr.twes-row-new > td,

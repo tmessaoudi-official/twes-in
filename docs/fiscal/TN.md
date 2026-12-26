@@ -131,7 +131,10 @@ discount exactly and never to more. A credit note takes no document discount of 
 Each percentage tax goes the same way: the invoice rounds a rate's tax once over its lines and each credit note rounds
 its own, so the credit notes of its lines one by one could come to a millime more than it charged and the last be
 refused; the credit note completing the invoice takes what is left of each tax instead, where the difference is no
-more than that rounding (one smallest unit a credit note), and a credit note taxing other figures keeps its own.
+more than that rounding (one smallest unit a credit note, or one a line carrying the tax where the company rounds VAT
+line by line), and a credit note taxing other figures keeps its own. A line returned piece by piece goes the same way:
+the credit note completing the line takes what is left of its net, where the difference is no more than one smallest
+unit each time the line was rounded, and a line credited at another price keeps its own.
 Arithmetic, not a text: unvalidated.
 
 **The credit note's own stamp, not offered yet (C107).** The ruling of 2026-11-18 11:25 names a third value,

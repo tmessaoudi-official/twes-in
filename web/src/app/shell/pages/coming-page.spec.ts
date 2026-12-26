@@ -9,9 +9,9 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import type { PlannedModule } from '../auth/auth-types';
-import { ThemeFacade } from '../shared/theme/theme-facade';
+import { AuthFacade } from '../../auth/auth-facade';
+import type { PlannedModule } from '../../auth/auth-types';
+import { ThemeFacade } from '../../shared/theme/theme-facade';
 import { ComingPage } from './coming-page';
 
 class StaticLoader implements TranslateLoader {

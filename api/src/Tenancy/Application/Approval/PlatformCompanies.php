@@ -60,6 +60,14 @@ final readonly class PlatformCompanies
         return $found->map(fn (Company $company): PlatformCompanyView => $this->viewWith($company, $owners[$company->getId()->toRfc4122()] ?? [], $invited[$company->getId()->toRfc4122()] ?? []));
     }
 
+    /** One company, whatever page of the list holds it; null when it is gone or the list leaves it out. */
+    public function ofId(Uuid $companyId): ?PlatformCompanyView
+    {
+        $company = $this->companies->ofId($companyId);
+
+        return null === $company || $this->demos->isDemo($companyId) ? null : $this->viewOf($company);
+    }
+
     public function viewOf(Company $company): PlatformCompanyView
     {
         $owners = [];

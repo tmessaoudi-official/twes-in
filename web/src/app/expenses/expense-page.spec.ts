@@ -222,6 +222,17 @@ describe('ExpensePage', () => {
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
 
+  const over = (testId: string): HTMLElement | null =>
+    document.body.querySelector(`.cdk-overlay-container [data-testid="${testId}"]`);
+
+  /** « Comptabiliser », answered yes: the question comes once what is typed is saved. */
+  async function record(): Promise<void> {
+    q('record-record')!.click();
+    await vi.waitFor(() => expect(over('confirm-run')).not.toBeNull());
+    over('confirm-run')!.click();
+    await settle();
+  }
+
   /** An entry of the bar's « ⋮ », where a destructive action always sits; null when the page offers none. */
   async function menuEntry(id: string): Promise<HTMLElement | null> {
     q('record-more')?.click();
@@ -406,6 +417,34 @@ describe('ExpensePage', () => {
     expect(successToasts()).toContain('expenses.saved');
   });
 
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined);
+    type('field-description', 'Gasoil');
+    type('bill-line-0-gross', '100,5');
+    await pick('field-vendorId', 'FRN-1 · Sotumag');
+    facade.createExpense.mockImplementationOnce(async () => {
+      type('field-description', 'Gasoil, camion');
+      return { ...draft, id: 'e9', version: 4 };
+    });
+    facade.reviseExpense.mockResolvedValue({ ...draft, id: 'e9', version: 4 });
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/expenses', 'e9'], { replaceUrl: true }),
+    );
+    expect(facade.reviseExpense).toHaveBeenCalledWith(
+      'c1',
+      'e9',
+      expect.objectContaining({ description: 'Gasoil, camion' }),
+      4,
+    );
+    expect(facade.reviseExpense.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
   // docs/SPEC.md § 7, 2026-09-27 18:34: expenses stand without the Vendors module.
   it('asks who was paid in words while Vendors is off, and keeps the vendor a draft already names', async () => {
     auth.hasModule.mockImplementation((module: string) => module !== 'vendors');
@@ -484,13 +523,43 @@ describe('ExpensePage', () => {
     expect(document.activeElement).toBe(q('field-description'));
   });
 
+  it('asks before it records a draft, by its button as by its key, naming what goes for good, then says it is done', async () => {
+    expense.set(draft);
+    await open('e1');
+    facade.reviseExpense.mockImplementationOnce(async () => {
+      const saved = { ...draft, version: 2, description: 'Gasoil, camion', amountGross: '142.800' };
+      expense.set(saved);
+      return saved;
+    });
+    type('field-description', 'Gasoil, camion');
+    q('record-record')!.click();
+    await vi.waitFor(() => expect(over('confirm-run')).not.toBeNull());
+
+    expect(facade.recordExpense).not.toHaveBeenCalled();
+    expect(over('confirm-kind')?.getAttribute('data-kind')).toBe('definitif');
+    // The question quotes what was just saved, not what the draft held before.
+    expect(over('dialog-subject')?.textContent).toContain('Gasoil, camion');
+    expect(over('dialog-subject')?.textContent).toContain('Sotumag');
+    expect(TestBed.inject(ScreenActions).next()?.confirmNow?.().messageParams).toEqual({
+      total: expect.stringContaining('142,800'),
+    });
+
+    over('confirm-run')!.click();
+    await vi.waitFor(() => expect(facade.recordExpense).toHaveBeenCalledWith('c1', 'e1'));
+    await vi.waitFor(() =>
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+        expect.objectContaining({ key: 'expenses.recorded_said', effect: 'definitif' }),
+      ),
+    );
+  });
+
   it('saves what the form shows before recording a draft, and stops if that is refused', async () => {
     expense.set(draft);
     await open('e1');
     expect(q('expense-gross')?.textContent).toContain('TND');
 
     type('bill-line-0-net', '120');
-    q('record-record')!.click();
+    await record();
     await settle();
     expect(facade.reviseExpense).toHaveBeenCalledWith(
       'c1',
@@ -558,7 +627,7 @@ describe('ExpensePage', () => {
       expense.set({ ...draft, version: 2, reference: 'FA-77' }),
     );
 
-    q('record-record')!.click();
+    await record();
     await settle();
     await vi.waitFor(() => expect((q('field-reference') as HTMLInputElement).value).toBe('FA-77'));
     expect(facade.recordExpense).not.toHaveBeenCalled();
@@ -602,6 +671,9 @@ describe('ExpensePage', () => {
       'c1',
       'e1',
       expect.objectContaining({ paymentMethod: 'transfer' }),
+    );
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+      expect.objectContaining({ key: 'expenses.paid_said', effect: 'definitif' }),
     );
   });
 
@@ -1296,6 +1368,34 @@ describe('ExpensePage', () => {
     expect(facade.reviseExpense).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['the header', 'the bill', 'reference', 'bill-line-0-net', '121'],
+    ['the bill', 'the header', 'lines[0].amountNet', 'field-reference', 'F-88'],
+  ])(
+    'asks the API again once what it refused in %s is mended in %s',
+    async (_refused, _mended, field, mended, value) => {
+      expense.set(draft);
+      await open('e1');
+      facade.reviseExpense.mockImplementationOnce(async () => {
+        error.set('invalid');
+        refusals.set([{ field, reason: 'value_required', params: {} }]);
+        return null;
+      });
+      type('bill-line-0-net', '120');
+      await settle();
+      q('record-save')!.click();
+      await settle();
+      expect(fixture.nativeElement.textContent).toContain('Cette case doit être remplie.');
+
+      type(mended, value);
+      await settle();
+      expect(fixture.nativeElement.textContent).not.toContain('Cette case doit être remplie.');
+      q('record-save')!.click();
+      await settle();
+      expect(facade.reviseExpense).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('says on its field that recording needs a category', async () => {
     expense.set(draft);
     await open('e1');
@@ -1304,7 +1404,7 @@ describe('ExpensePage', () => {
       refusals.set([{ field: 'categoryId', reason: 'value_required', params: {} }]);
       return null;
     });
-    q('record-record')!.click();
+    await record();
     // Saved first, then recorded: two answers come back before the refusal is said.
     await settle();
     await settle();
@@ -1872,6 +1972,25 @@ describe('ExpensePage', () => {
     q('expense-retry')!.click();
 
     expect(facade.loadExpense).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('reads again the vendor a failed read left unnamed, with the expense « Réessayer » reads', async () => {
+    const saved = { ...draft, vendorId: 'v1', vendorName: 'Sotumag' };
+    facade.pickVendors.mockResolvedValueOnce([]);
+    expense.set(saved);
+    await open('e1');
+    const shown = () => (q('field-vendorId') as HTMLInputElement).value;
+    expect(shown()).toBe('');
+    error.set('network');
+    readFailed.set(true);
+    await settle();
+    facade.loadExpense.mockImplementationOnce(async () => expense.set({ ...saved }));
+
+    q('expense-retry')!.click();
+    await settle();
+    await settle();
+
+    expect(shown()).toContain('Sotumag');
   });
 
   it('takes what « Réessayer » read of the open expense into its form, and counts nothing nobody typed', async () => {

@@ -218,6 +218,8 @@
   "company": {
     "choose": "Choose a company",
     "switch_failed": "That company could not open: you are still working in the same one. Try again in a moment.",
+    "moved_elsewhere": "The open company was changed outside this tab: you are now working in {{company}}.",
+    "moved_out": "{{company}} is no longer open: you left it outside this tab, or no longer have access to it. Choose a company to go on.",
     "unread": "{{count}} unread {count, plural, one {notification} other {notifications}}",
     "unread_elsewhere": "{{count}} unread {count, plural, one {notification} other {notifications}} in your other companies",
     "profile": {
@@ -502,6 +504,7 @@
     "empty": "No notifications.",
     "mark_all": "Mark all as read",
     "empty_unread": "No unread notifications.",
+    "unread_older": "Your unread notifications are older than the latest ones, the only ones shown here. “Mark all as read” marks them too.",
     "failed": "The notifications could not be read just now; try again in a moment.",
     "mark_failed": "Marking as read did not go through: what was unread still is.",
     "close": "Close notifications",
@@ -1457,7 +1460,7 @@
     "read_only": "You can read delivery notes but not change them.",
     "fixed_notes": {
       "validated": "This note is numbered and no longer changes; it can still be delivered, cancelled and printed.",
-      "delivered": "This note is delivered and no longer changes; it waits for its invoice and can still be printed.",
+      "delivered": "This note is delivered and no longer changes; it waits for its invoice, and can still be cancelled and printed.",
       "cancelled": "This note is cancelled and no longer changes; it can still be printed."
     },
     "invoiced_note": "This note is on an issued invoice: it can no longer be cancelled, and can still be printed.",
@@ -1560,6 +1563,9 @@
       "cancel": "Cancel the note",
       "cancel_title": "Cancel this delivery note?",
       "cancel_message": "A cancelled note cannot be validated or invoiced again.",
+      "cancel_message_numbered": "Its number is not given again. A cancelled note can no longer be delivered or invoiced.",
+      "cancel_message_stock": "Its items come back into stock and its number is not given again. A cancelled note can no longer be delivered or invoiced.",
+      "deliver_way_back": "A mistake is corrected by cancelling the note, while no invoice carries it.",
       "confirm_cancel": "Cancel the note",
       "keep": "Keep the note",
       "pdf": "Download the PDF",
@@ -1570,8 +1576,8 @@
       "confirm_validate": "Validate",
       "validate_deliver": "Validate and deliver",
       "validate_deliver_title": "Validate and deliver this note?",
-      "validate_deliver_message": "It receives its number and is delivered today.",
-      "validate_deliver_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and delivered today.",
+      "validate_deliver_message": "It receives its number and is delivered today. While no invoice carries it, a mistake is corrected by cancelling the note.",
+      "validate_deliver_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and delivered today. While no invoice carries it, a mistake is corrected by cancelling the note.",
       "on_map": "See on the plan",
       "correct_receiver": "Correct who received…",
       "pdf_delivered": "Delivered copy (PDF)"
@@ -1588,6 +1594,10 @@
     "validated_delivered": "Note {{number}} was validated and delivered to {{party}}: {{total}} {{currency}}.",
     "delivered": "Note {{number}} was delivered to {{party}}: {{total}} {{currency}}.",
     "receiver_corrected": "Who received the note is corrected.",
+    "invoiced": "The note became a draft invoice.",
+    "added_to_invoice": "The note was added to the draft invoice.",
+    "part_invoiced": "The quantities chosen became a draft invoice.",
+    "part_added_to_invoice": "The quantities chosen were added to the draft invoice.",
     "cancelled": "The note was cancelled.",
     "suggest": {
       "invoice": "Invoice this note"
@@ -1599,13 +1609,15 @@
       "skipped_title": "{count, plural, =0 {No note left out} one {One selected note is left out} other {{{count}} selected notes are left out}}",
       "invoice_rest": "{count, plural, one {Invoice the other one} other {Invoice the other {{count}}}}",
       "drafted_each": "{count, plural, one {One draft invoice made} other {{{count}} draft invoices made, one per customer and establishment}}.",
+      "invoiced": "{count, plural, one {The note} other {The {{count}} notes}} became a draft invoice.",
+      "added_to_invoice": "{count, plural, one {The note was} other {The {{count}} notes were}} added to the draft invoice.",
       "close": "Close",
       "check_failed": "The selection could not be checked. Try again.",
       "unknown": "Unknown note",
       "reasons": {
         "not_found": "Not found: deleted meanwhile, or no longer accessible",
         "draft": "Draft: not validated yet",
-        "cancelled": "Cancelled: nothing was handed over",
+        "cancelled": "Cancelled: nothing is left to invoice",
         "invoiced": "Already invoiced: its invoice is issued",
         "nothing_left": "Already on an invoice, a draft included: nothing left to invoice",
         "other_customer": "Another customer's: an invoice is addressed to one only",
@@ -1949,7 +1961,7 @@
       "reversed": "This movement is already taken back.",
       "count_again": "A count is not taken back: count again to correct the stock.",
       "import_undo": "This movement came from an import: undo the import from “Recent imports”.",
-      "not_reversible": "This movement follows a document or an order; it is corrected from that document.",
+      "not_reversible": "This movement follows a document or an order and is not undone on its own: correct the document where it allows it, or count the location to put the stock right.",
       "counted_since": "This place was counted since this movement: the count already set the stock. Count again to correct it.",
       "below_zero": "Taking this movement back would leave the place below zero: the goods have already left it.",
       "serial_in_stock": "This serial number is already in stock elsewhere: it cannot come back here."

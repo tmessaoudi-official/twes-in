@@ -125,6 +125,9 @@
       "failed": "Le compte n’a pas pu être supprimé. Réessayez.",
       "operator": "Un compte d’opérateur de la plateforme ne se supprime pas d’ici : un autre opérateur peut le désactiver.",
       "sole_owner": "Vous êtes le seul propriétaire de ces entreprises : donnez la propriété à un autre membre, ou fermez l’entreprise, puis recommencez.",
+      "held": "Vous êtes le seul propriétaire de ces entreprises, et elles retiennent votre compte.",
+      "suspended": "Cette entreprise est suspendue : elle ne peut être ni transmise ni fermée ici. Demandez à l’équipe de la plateforme de la rouvrir ou de la fermer, puis recommencez.",
+      "locked": "Cette entreprise est bloquée en attendant le règlement de l’abonnement : vous pouvez la fermer, mais pas la transmettre avant ce règlement.",
       "hand_over": "Transmettre",
       "close_company": "Fermer l’entreprise",
       "typed_word": "SUPPRIMER"

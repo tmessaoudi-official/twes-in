@@ -11,6 +11,7 @@ namespace App\Tenancy\Infrastructure\Doctrine;
 
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\RoleRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -33,6 +34,17 @@ final readonly class DoctrineRoleRepository implements RoleRepository
         }
 
         return $role->isBuiltIn() || true === $role->getCompany()?->getId()->equals($companyId) ? $role : null;
+    }
+
+    public function lockedOfIdForCompany(Uuid $roleId, Uuid $companyId): ?Role
+    {
+        $role = $this->ofIdForCompany($roleId, $companyId);
+        if (null !== $role) {
+            // The whole row again, as it is once whoever was writing it, or naming it, is done.
+            $this->entityManager->refresh($role, LockMode::PESSIMISTIC_WRITE);
+        }
+
+        return $role;
     }
 
     public function forCompany(Uuid $companyId): array

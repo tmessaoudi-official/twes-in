@@ -15,6 +15,7 @@ use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /** The platform's companies list at scale (docs/SPEC.md § 7): a page at a time, searched, narrowed and sorted in the database. */
 final class PlatformCompaniesTest extends ApiTestCase
@@ -150,6 +151,29 @@ final class PlatformCompaniesTest extends ApiTestCase
             $this->getJson(self::PATH.$query);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $query);
         }
+    }
+
+    /** A sheet reloaded by its address: the page of the list may not hold its company. */
+    public function testOneCompanyIsReadByItsIdAsTheListSaysIt(): void
+    {
+        $company = $this->company('Alpha', owner: 'karim@nord.example')->getId()->toRfc4122();
+        $this->signedInAsOperator();
+        $this->getJson(self::PATH);
+        $row = $this->jsonList()[0];
+
+        $this->getJson(self::PATH.'/'.$company);
+        self::assertResponseIsSuccessful();
+        $read = $this->json();
+        self::assertSame(array_filter($row, self::isAField(...), \ARRAY_FILTER_USE_KEY), array_filter($read, self::isAField(...), \ARRAY_FILTER_USE_KEY));
+        self::assertSame(['karim@nord.example'], $read['owners']);
+
+        $this->getJson(self::PATH.'/'.Uuid::v7()->toRfc4122());
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    private static function isAField(string $key): bool
+    {
+        return !str_starts_with($key, '@');
     }
 
     /** Workflow hunt, F3's second member: an owner invitation sent from here, open or run out lately, is said on its row. */

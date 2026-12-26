@@ -37,6 +37,11 @@ the end of § Lessons here; one about writing a test goes to
   a row lock or a `pg_advisory_xact_lock` written in SQL throws outside a transaction, as Doctrine's own locks do, since it
   would be let go with its statement. It counts the transactions begun through DBAL, so never open one in raw SQL. A test
   writing through a repository does so in `self::inATransaction(…)` (`Tests/Support/WritesInATransaction`).
+- A write decided on a row read before it is refused or decided again when that row moved: `Shared/Infrastructure/Doctrine/Meeting/`
+  names the failures two writes meeting give (`TwoWritesMet`, answered « busy » by `BusyListener`, tried again by an import run),
+  and an `onFlush` listener that finds what it was decided on changed throws `ChangedMeanwhile`, as Inventory's
+  `MovedAsTheProductIs` does for a movement and its product's unit, kind and tracking. A rule on a value no unique index holds
+  (a company's name, an open invitation) takes an advisory lock named after it first. Each has its race in `api/tests/Concurrency`.
 - Logs (docs/SPEC.md § 7, 2026-09-17): one file per channel and day under `api/var/log` in development; in production
   JSON through `fingers_crossed` into `Shared/Infrastructure/Logging/ChannelStreams`, on STDERR, or one file per
   channel under `LOG_DIRECTORY` when self-hosted, rotated by `infra/self-hosted/logrotate.conf` (its test rotates for

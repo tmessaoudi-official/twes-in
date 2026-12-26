@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -29,7 +31,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { refusedError, worded } from '../shared/form/refusal-words';
-import { revealInvalid } from '../shared/form/reveal-invalid';
+import { firstWrongShown, revealInvalid } from '../shared/form/reveal-invalid';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
@@ -96,6 +98,15 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   supplierReference: 'inventory.stock.fields.supplierReference',
 };
 
+/** The end of the test id each field of a row is found by. */
+const ROW_BOXES: Readonly<Record<string, string>> = {
+  quantity: 'quantity',
+  locationId: 'place',
+  lotCode: 'lot',
+  lotExpiresOn: 'expires',
+  unitCost: 'cost',
+};
+
 /**
  * The goods that came against an order: the day, the vendor's delivery reference, and for each line still expected how
  * much came, where it goes and the lot it came in. It records the receipt itself and stays open on a refusal, so what
@@ -156,6 +167,8 @@ export class ReceiveDialog {
   private readonly translate = inject(TranslateService);
   private readonly figures = inject(RefusalFigures);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly showFirstWrong = firstWrongShown();
   /** Who received, empty: nothing is prefilled; null where the company's receipts name nobody. */
   protected readonly receiver =
     this.data.receiver === undefined ? null : receiverForm(null, this.data.receiver.required);
@@ -292,6 +305,7 @@ export class ReceiveDialog {
           ),
         });
         receiver.controls.name.markAsTouched();
+        this.showFirstWrong();
         return;
       }
       if (outcome.code === null) return;
@@ -310,8 +324,38 @@ export class ReceiveDialog {
             ? refusedError(this.translate, refusal, refusal.params, this.figures)
             : null,
       });
+      this.showRefused(place.row, place.field);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * The cursor in the field the API refused, once the screen says it: the button pressed lies below every row. A serial
+   * number refused is in the row's column of them, and a field the row does not show leaves the cursor in its first.
+   */
+  private showRefused(row: number | null, field: string | null): void {
+    const of = (start: string) => `[data-testid="receive-row-${row}${start}"]`;
+    const boxes =
+      row === null
+        ? field === 'receivedOn'
+          ? ['[data-testid="receive-day"]']
+          : field === 'supplierReference'
+            ? ['[data-testid="receive-reference"]']
+            : []
+        : [
+            of(`-${ROW_BOXES[field ?? ''] ?? field}`),
+            of('-serials'),
+            of('-serial-0'),
+            `${of('')} input`,
+          ];
+    afterNextRender(
+      () =>
+        boxes
+          .map((box) => this.host.querySelector<HTMLElement>(box))
+          .find((box) => box !== null)
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 }

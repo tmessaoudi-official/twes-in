@@ -136,20 +136,40 @@ class StockLot implements CompanyOwned
      * Lets an expired lot leave after all: a person looked at the goods and decided. Only an expired lot is released,
      * and once: the first decision is the one on record.
      *
+     * @param \DateTimeImmutable $now   the moment kept
+     * @param \DateTimeImmutable $today the company's day it is judged on
+     *
      * @return bool whether this released it
      *
      * @throws InvalidStockMovement
      */
-    public function release(Uuid $actor, \DateTimeImmutable $now): bool
+    public function release(Uuid $actor, \DateTimeImmutable $now, \DateTimeImmutable $today): bool
     {
         if (null !== $this->releasedAt) {
             return false;
         }
-        if (null === $this->expiresOn || $now->format('Y-m-d') <= $this->expiresOn->format('Y-m-d')) {
+        if (null === $this->expiresOn || $today->format('Y-m-d') <= $this->expiresOn->format('Y-m-d')) {
             throw new InvalidStockMovement('lot', \sprintf('The lot %s of %s is still in date: only an expired lot is released.', $this->code, $this->product->getReference()), reason: 'lot_in_date', params: ['lot' => $this->code, 'reference' => $this->product->getReference()]);
         }
         $this->releasedAt = $now;
         $this->releasedBy = $actor;
+
+        return true;
+    }
+
+    /**
+     * Takes the decision made on the same lot of a product merged into this one's: one code and one date are one batch,
+     * and what a person decided on it holds for all of it, as it does for goods received under it later.
+     *
+     * @return bool whether this released it
+     */
+    public function releasedAs(self $merged): bool
+    {
+        if (null !== $this->releasedAt || null === $merged->releasedAt) {
+            return false;
+        }
+        $this->releasedAt = $merged->releasedAt;
+        $this->releasedBy = $merged->releasedBy;
 
         return true;
     }

@@ -149,6 +149,32 @@ final class SessionEndsSaidTest extends ApiTestCase
         self::assertSame($this->everySubjectOf($nadia), $this->publisher->disconnected);
     }
 
+    /** « Mon compte » warns before the last factor goes: a tab left open on the old ones warned of nothing. */
+    public function testAFactorThatMovedIsSaidToThePersonOnceAChange(): void
+    {
+        $nadia = $this->createUser('nadia@acme.test', self::PASSWORD);
+        $this->login('nadia@acme.test', self::PASSWORD);
+        $this->getJson('/api/auth/me');
+        self::assertSame([], $this->saidTo($nadia), 'signing in moves none');
+
+        $this->stepUp(self::PASSWORD);
+        $this->postJson('/api/auth/mfa/enrolment', []);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->saidTo($nadia), 'an authenticator not confirmed is not in force');
+        $this->postJson('/api/auth/mfa/enrolment/confirm', ['code' => self::authenticatorCode($this->stringAt($this->json(), 'secret'))]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['session.factors_changed'], array_column($this->saidTo($nadia), 'action'), 'the authenticator and its codes, said once');
+        self::assertSame([], $this->publisher->disconnected, 'nobody is signed out by it');
+
+        $codes = $this->json()['recoveryCodes'] ?? null;
+        self::assertIsArray($codes);
+        $this->client->getCookieJar()->clear();
+        $this->login('nadia@acme.test', self::PASSWORD);
+        $this->postJson('/api/auth/mfa/verify', ['code' => $codes[0]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['session.factors_changed', 'session.factors_changed'], array_column($this->saidTo($nadia), 'action'), 'a recovery code spent is one fewer');
+    }
+
     /**
      * The tab that ended the sessions is named as their origin, so it alone, still signed in, does not ask again.
      *

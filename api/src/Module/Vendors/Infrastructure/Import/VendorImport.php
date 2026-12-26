@@ -94,9 +94,6 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
         'notes' => 'notes',
     ];
 
-    private const array YES = ['yes', 'y', 'true', '1', 'oui', 'o'];
-    private const array NO = ['no', 'n', 'false', '0', 'non'];
-
     public function __construct(
         private FiscalPresets $presets,
         private ManageVendors $manage,
@@ -293,7 +290,7 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
     {
         $held = $current?->getProfile();
         // A « yes » puts the name in doubt, a « no » takes the doubt away, a blank leaves it as it is.
-        $doubt = $faults->read(static fn (): ?bool => self::yesNo($record, 'name_doubtful'));
+        $doubt = $faults->read(static fn (): ?bool => ImportCells::yesNo($record, 'name_doubtful'));
         $identifiers = $held->identifiers ?? [];
         foreach ($this->presets->get($company->getFiscalPreset())->identifiers as $identifier) {
             $identifiers[$identifier->key] = $record->or($identifier->key, $identifiers[$identifier->key] ?? null);
@@ -315,7 +312,7 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
                 $record->or('notes', $held?->notes),
                 $faults->read(fn (): ?Uuid => $this->expenseCategoryId($company, $record, $held), $held?->defaultExpenseCategoryId),
             ),
-            $faults->read(static fn (): ?bool => self::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
+            $faults->read(static fn (): ?bool => ImportCells::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
             $this->marks->marked($aside, $faults->read(static fn (): ?CheckMark => ImportCells::checkMark($record, 'to_check')), $current?->getCheckMark(), $this->labels($company)),
             false === $doubt ? false : null,
             true === $doubt,
@@ -475,22 +472,6 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
     private static function country(?string $cell): ?string
     {
         return null === $cell ? null : mb_strtoupper($cell);
-    }
-
-    /** @throws RowRejected when the cell is neither a yes nor a no */
-    private static function yesNo(ImportRecord $record, string $column): ?bool
-    {
-        $cell = $record->value($column);
-        if (null === $cell) {
-            return null;
-        }
-        $cell = mb_strtolower($cell);
-
-        return match (true) {
-            \in_array($cell, self::YES, true) => true,
-            \in_array($cell, self::NO, true) => false,
-            default => throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
-        };
     }
 
     /** @throws RowRejected when the cell is not a whole number */

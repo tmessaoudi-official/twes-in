@@ -25,6 +25,7 @@ import { announceSaved } from '../shared/testing/live';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -125,6 +126,17 @@ describe('VendorPurchasesSection', () => {
     expect(undated).not.toContain('facture');
     // Everything is on screen: nothing more to show.
     expect(q('vendor-purchases-more')).toBeNull();
+  });
+
+  it('names a product without a link for whoever may not open it', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockImplementation(
+      ([page]) => page !== '/products',
+    );
+    api.purchases.mockResolvedValue({ rows: [line('b1', null, null, null)], total: 1 });
+    await open();
+
+    expect(q('vendor-purchase-b1')?.textContent).toContain('Produit b1');
+    expect(q('vendor-purchase-b1')?.querySelector('a')).toBeNull();
   });
 
   // Only an import of past purchases, its undo or its restore moves the lines; each names its product as it is called

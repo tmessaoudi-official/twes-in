@@ -243,6 +243,25 @@ describe('CustomerGroupsPage', () => {
     );
   });
 
+  // A save from there would be refused, the row being no more.
+  it('closes the editor of a group deleted from its own row', async () => {
+    q('row-action-edit-g1')!.click();
+    await settle();
+    deletes.remove.mockResolvedValueOnce(false);
+    q('row-more-g1')!.click();
+    await settle();
+    inMenu('row-menu-delete-g1')!.click();
+    await settle();
+    // Refused, the row is still there to be edited.
+    expect(q('customer-group-form')).not.toBeNull();
+
+    q('row-more-g1')!.click();
+    await settle();
+    inMenu('row-menu-delete-g1')!.click();
+    await settle();
+    expect(q('customer-group-form')).toBeNull();
+  });
+
   it('renames a group and deletes one by its identifier', async () => {
     q('row-action-edit-g1')!.click();
     await settle();

@@ -84,7 +84,7 @@ export class EstablishmentsPage implements OnInit {
     return holdsAddress(address, ESTABLISHMENT_ADDRESS_FIELDS) ? address : null;
   });
 
-  /** An establishment is closed through its form rather than deleted, so editing is its one action. */
+  /** Editing is an establishment's one action: nothing closes or deletes one. */
   protected readonly list = computed<ListDescriptor<EstablishmentRow>>(() => ({
     // Only where « Modifier » is offered: a reader opens no editor.
     ...(this.mayManage() ? this.address : {}),

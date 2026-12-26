@@ -88,6 +88,15 @@ abstract class SaleRaceTestCase extends ApiTestCase
         return $this->stringAt($this->json(), 'id');
     }
 
+    /**
+     * Writes what a case made by hand in a transaction, as every use case does: a document names a customer or a product,
+     * which is held while it is written, and a lock outside a transaction is refused.
+     */
+    protected function saved(): void
+    {
+        $this->em()->wrapInTransaction(static fn (): null => null);
+    }
+
     protected function vendor(): string
     {
         $company = $this->em()->find(Company::class, $this->company->getId());

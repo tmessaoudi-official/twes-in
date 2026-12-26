@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  type ElementRef,
   inject,
+  Injector,
   type OnInit,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -94,6 +98,7 @@ export class PlatformLegalPage implements OnInit {
   protected readonly facade = inject(PlatformLegalFacade);
   private readonly feedback = inject(Feedback);
   private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
   private readonly session = inject(Session, { optional: true });
   /** The platform's policy for a phone outside its country's ranges, read as the API reads it; « refuse » unless said. */
   private readonly phonesOutsideRanges = computed(
@@ -120,11 +125,14 @@ export class PlatformLegalPage implements OnInit {
   /** Until the open page's history arrives, which then fills the editor: anything typed sooner would be replaced. */
   protected readonly loading = signal(false);
   protected readonly previewing = signal(false);
+  private readonly bodyInput = viewChild<ElementRef<HTMLTextAreaElement>>('bodyInput');
   /** The texts typed and not published, by page and language. */
   private readonly drafts = signal<ReadonlyMap<string, Draft>>(new Map());
   /** The version the text in the editor started from, which tells a text left as it was from one being written. */
   private readonly from = signal<Draft['from']>(null);
 
+  /** Whether where the pages stand was read: the API lists every page in every language, one never written included. */
+  protected readonly read = computed(() => this.facade.overview().length > 0);
   protected readonly statuses = computed(
     () => new Map(this.facade.overview().map((row) => [key(row.page, row.language), row])),
   );
@@ -146,7 +154,7 @@ export class PlatformLegalPage implements OnInit {
   protected readonly languageOptions = computed<SelectOption[]>(() =>
     languageChoices(LEGAL_LANGUAGES, 'legal-overview-language').map((option) => ({
       ...option,
-      count: this.waiting().get(option.value)?.length ?? 0,
+      count: this.read() ? (this.waiting().get(option.value)?.length ?? 0) : null,
       countKind: 'waiting',
       countLabel: 'platform.legal.to_validate',
     })),
@@ -314,9 +322,14 @@ export class PlatformLegalPage implements OnInit {
     return opened !== null && opened.page === page && opened.language === language;
   }
 
+  /** The page last pressed: an earlier press still reading fills nothing, though it named the same page. */
+  private openings = 0;
+
   protected async open(page: LegalPage, language: LegalLanguage): Promise<void> {
     const leaving = this.opened();
-    if (leaving !== null) {
+    const turn = ++this.openings;
+    // Still loading, the editor is empty and what was typed for its page is among the drafts already.
+    if (leaving !== null && !this.loading()) {
       const left = this.changed() ? this.draft() : null;
       this.drafts.update((drafts) => kept(drafts, key(leaving.page, leaving.language), left));
     }
@@ -325,7 +338,7 @@ export class PlatformLegalPage implements OnInit {
     this.startFrom(null);
     this.loading.set(true);
     await this.facade.open(page, language);
-    if (!this.isOpen(page, language)) return;
+    if (turn !== this.openings) return;
     const draft = this.drafts().get(key(page, language));
     if (draft === undefined) this.startFrom(this.latest());
     else this.show(draft);
@@ -373,11 +386,8 @@ export class PlatformLegalPage implements OnInit {
 
   protected async saveIdentity(): Promise<void> {
     this.identityTried.set(true);
-    const first = this.identityFields().find((placeholder) =>
-      this.identityRefused().has(placeholder),
-    );
-    if (first !== undefined) {
-      document.querySelector<HTMLElement>(`[data-testid="legal-identity-${first}"]`)?.focus();
+    if (this.identityRefused().size > 0) {
+      this.focusIdentityRefused();
       return;
     }
     this.retyped.set(new Set());
@@ -387,6 +397,17 @@ export class PlatformLegalPage implements OnInit {
     );
     if (outcome === 'saved') this.feedback.success('platform.legal.identity.saved');
     else if (outcome === 'saved_since') this.feedback.failure('live.saved_since');
+    // Once drawn: the button pressed lost the cursor while it waited for the answer.
+    else afterNextRender(() => this.focusIdentityRefused(), { injector: this.injector });
+  }
+
+  /** Puts the cursor in the first field of the identity refused, by the screen or by the API; none, it stays. */
+  private focusIdentityRefused(): void {
+    const first = this.identityFields().find((placeholder) =>
+      this.identityRefused().has(placeholder),
+    );
+    if (first === undefined) return;
+    document.querySelector<HTMLElement>(`[data-testid="legal-identity-${first}"]`)?.focus();
   }
 
   protected typed(event: Event): void {
@@ -460,7 +481,12 @@ export class PlatformLegalPage implements OnInit {
   protected async publish(): Promise<void> {
     const opened = this.opened();
     const sent = this.text();
-    if (opened === null || !(await this.facade.write(sent))) return;
+    if (opened === null) return;
+    if (!(await this.facade.write(sent))) {
+      if (this.facade.bodyRefusal() !== null && this.isOpen(opened.page, opened.language))
+        this.showBodyRefused();
+      return;
+    }
     const page = key(opened.page, opened.language);
     if (this.isOpen(opened.page, opened.language)) {
       this.drafts.update((drafts) => kept(drafts, page, null));
@@ -472,6 +498,12 @@ export class PlatformLegalPage implements OnInit {
       this.drafts.update((drafts) => kept(drafts, page, null));
     }
     this.feedback.success('platform.legal.published');
+  }
+
+  /** Why a text was refused is said under it, so a preview gives way to the editor, the cursor in it. */
+  private showBodyRefused(): void {
+    this.previewing.set(false);
+    afterNextRender(() => this.bodyInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Validates the version the editor shows, never one another operator published while it was read. */

@@ -378,6 +378,22 @@ describe('DataList filters that combine', () => {
     );
   });
 
+  it('keeps the cursor in the picker of the filters once a record is added, its box empty for the next', async () => {
+    await mount();
+    q('list-filters')!.click();
+    await settle();
+    const box = q('docs-table-filter-panel-customer') as HTMLInputElement;
+    box.focus();
+    await settle();
+
+    q(`docs-table-filter-panel-customer-option-${CARTHAGE}`)!.click();
+    await settle();
+
+    expect(last().filters).toEqual({ customer: CARTHAGE });
+    expect(document.activeElement).toBe(q('docs-table-filter-panel-customer'));
+    expect((q('docs-table-filter-panel-customer') as HTMLInputElement).value).toBe('');
+  });
+
   it('keeps an interval end once it is a day or an amount, and not while it is half typed', async () => {
     await mount();
     q('list-filters')!.click();

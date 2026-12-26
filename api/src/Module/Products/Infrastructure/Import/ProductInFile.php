@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Products\Infrastructure\Import;
 
+use App\ImportExport\Application\ImportCells;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Model\ProductBarcode;
 use App\Module\Products\Domain\ValueObject\Barcode;
@@ -54,9 +55,8 @@ final class ProductInFile
             'supplier_code' === $column => self::held($product, BarcodeRole::Supplier, $supplierCode)?->getCode() ?? '',
             'default_tax_codes' === $column => implode(',', array_map(static fn (string $id): string => $taxCodes[$id] ?? '', $product->getDefaultTaxComponentIds())),
             'active' === $column => $product->isActive() ? 'yes' : 'no',
-            // The note a person left; a mark without one writes nothing, which the import reads as « keep the mark ».
-            'to_check' === $column => $product->getCheckMark()->note ?? '',
-            str_starts_with($column, ProductImport::CUSTOM_PREFIX) => self::custom($product->getCustomFields()[substr($column, \strlen(ProductImport::CUSTOM_PREFIX))] ?? null),
+            'to_check' === $column => ImportCells::ofCheckMark($product->getCheckMark()),
+            str_starts_with($column, ProductImport::CUSTOM_PREFIX) => ImportCells::ofCustomValue($product->getCustomFields()[substr($column, \strlen(ProductImport::CUSTOM_PREFIX))] ?? null),
             default => '',
         };
     }
@@ -90,14 +90,5 @@ final class ProductInFile
         }
 
         return null;
-    }
-
-    private static function custom(string|int|float|bool|null $value): string
-    {
-        return match (true) {
-            null === $value => '',
-            \is_bool($value) => $value ? 'yes' : 'no',
-            default => (string) $value,
-        };
     }
 }

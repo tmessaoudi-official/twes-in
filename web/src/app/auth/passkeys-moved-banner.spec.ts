@@ -65,6 +65,14 @@ describe('PasskeysMovedBanner', () => {
     );
   });
 
+  it('goes once the session read again says a passkey made for this address is held', async () => {
+    const el = await shown(1);
+    me.set({ user: { id: 'u1' }, company: { id: 'c1' }, mfa: { passkeysGone: 0 } });
+    await vi.waitFor(() =>
+      expect(el.querySelector('[data-testid="passkeys-moved-banner"]')).toBeNull(),
+    );
+  });
+
   it('says nothing, and opens no words, while every passkey works', async () => {
     const el = await shown(0);
 

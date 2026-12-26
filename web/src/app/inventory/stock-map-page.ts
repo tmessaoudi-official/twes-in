@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,7 +32,8 @@ import { map } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback, type FeedbackAction } from '../shared/feedback/feedback';
 import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
-import { typedCount } from '../shared/form/count-input';
+import { CountInput } from '../shared/form/count-input';
+import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { PickField, type PickOption } from '../shared/form/pick-field';
@@ -70,6 +72,7 @@ import {
   newDrawingValues,
   newRect,
   placeOfValues,
+  MEASURES,
   typedRect,
   floorForm,
   floorInput,
@@ -314,6 +317,9 @@ interface PlanLayer {
 @Component({
   selector: 'app-stock-map-page',
   imports: [
+    FormsModule,
+    CountInput,
+    DecimalInput,
     ReadFailed,
     PageTabs,
     MatButtonModule,
@@ -1371,6 +1377,27 @@ export class StockMapPage implements OnInit {
   }
 
   /**
+   * Whether the open shape's form holds a measure that cannot be saved as typed, emptied or no number: its first wrong
+   * field is then shown and holds the cursor. What the API refused does not count: another shape may have settled it.
+   */
+  private showUnreadable(): boolean {
+    for (const [group, editor] of [
+      [this.drawingFormGroup(), this.drawingEditor()],
+      [this.structureFormGroup(), this.structureEditor()],
+    ] as const) {
+      const wrong = MEASURES.some((field) =>
+        Object.keys(group?.controls[field]?.errors ?? {}).some((error) => error !== 'refused'),
+      );
+      if (!wrong || editor === undefined) continue;
+      editor.showErrors();
+
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
    * « Enregistrer »: the floor's whole draft in one request, all of it or none of it. Its toast's « Annuler » takes the
    * whole step back, the places it created included, which held nothing yet.
    */
@@ -1380,6 +1407,7 @@ export class StockMapPage implements OnInit {
     const draft = this.draft();
     const count = changeCount(draft);
     if (!companyId || floor === null || count === 0 || this.busy()) return;
+    if (this.showUnreadable()) return;
 
     const savedDrawings = this.facade.drawings();
     const savedStructures = this.facade.structures();
@@ -2121,7 +2149,8 @@ export class StockMapPage implements OnInit {
   protected readonly mayRepeat = computed(
     () => this.planChanges() === 0 && !isNewKey(this.selectedId() ?? ''),
   );
-  protected readonly repeatCount = signal(1);
+  /** The count as the field holds it: null once emptied, a number not whole or infinite where what is typed is none. */
+  protected readonly repeatCount = signal<number | null>(1);
   protected readonly repeatSpacing = signal('');
   protected readonly repeatWay = signal<PlanWay>('down');
   protected readonly repeatCode = signal('');
@@ -2177,13 +2206,15 @@ export class StockMapPage implements OnInit {
   /** How many copies the count typed asks for: a whole number from one to the limit, else none. */
   protected readonly repeatTimes = computed(() => {
     const count = this.repeatCount();
-    return Number.isInteger(count) && count >= 1 && count <= this.REPEAT_LIMIT ? count : 0;
+    return count !== null && Number.isInteger(count) && count >= 1 && count <= this.REPEAT_LIMIT
+      ? count
+      : 0;
   });
 
   /** What the count typed is refused for, said in the summary; null while it is empty or fits. */
   protected readonly repeatCountSaid = computed((): FieldError | null => {
     const count = this.repeatCount();
-    if (Number.isNaN(count)) return null;
+    if (count === null) return null;
     if (!Number.isInteger(count)) return { key: 'import.rejections.not_a_whole_number' };
     if (count < 1) return { key: 'form.errors.min', params: { min: 1 } };
     if (count > this.REPEAT_LIMIT)
@@ -2212,16 +2243,7 @@ export class StockMapPage implements OnInit {
       this.repeatGap() !== null,
   );
 
-  /** The three boxes write into signals, so the preview follows what is typed rather than what was last saved. */
-  protected setRepeatCount(event: Event): void {
-    // Typed in a text field: « 1,5 » is one and a half, refused as not whole rather than read as one or as nothing.
-    this.repeatCount.set(typedCount((event.target as HTMLInputElement).value));
-  }
-
-  protected setRepeatSpacing(event: Event): void {
-    this.repeatSpacing.set((event.target as HTMLInputElement).value);
-  }
-
+  /** The code writes into its signal, as the two figures do, so the preview follows what is typed. */
   protected setRepeatCode(event: Event): void {
     this.repeatCode.set((event.target as HTMLInputElement).value);
   }

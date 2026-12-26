@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Label } from '../shared/a11y/label';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { Select, type SelectOption } from '../shared/form/select';
+import { AmountPipe } from '../shared/i18n/format-pipes';
 import type { StatusTone } from '../shared/theme/accent-theme';
 import { StatusBadge } from '../shared/ui/status-badge';
 import {
@@ -39,6 +40,7 @@ const TONES: Record<ReturnType<typeof placement>['state'], StatusTone> = {
     MatButtonModule,
     MatIconModule,
     TranslatePipe,
+    AmountPipe,
     Label,
     DecimalInput,
     Select,

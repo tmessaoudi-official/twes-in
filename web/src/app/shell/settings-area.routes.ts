@@ -37,7 +37,7 @@ export const SETTINGS_AREA_ROUTES: Routes = guardUnsaved([
     // A settings entry not built yet opens beside the settings list (docs/SPEC.md § 7, 2026-09-25 17:22).
     path: 'company/coming/:key',
     title: 'titles.coming',
-    loadComponent: () => import('./coming-page').then((m) => m.ComingPage),
+    loadComponent: () => import('./pages/coming-page').then((m) => m.ComingPage),
   },
   {
     path: 'company/roles',

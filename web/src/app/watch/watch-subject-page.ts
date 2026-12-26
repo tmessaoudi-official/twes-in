@@ -19,9 +19,16 @@ import { AuthFacade } from '../auth/auth-facade';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DataList } from '../shared/list/data-list';
 import type { EmptyState, ListQuery } from '../shared/list/list-types';
+import { RouteGates } from '../shell/permission-guard';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { WatchFacade } from './watch-facade';
-import { hintKey, permittedList, subjectView, withMarginBasis } from './watch-subjects';
+import {
+  hintKey,
+  permittedElsewhere,
+  permittedList,
+  subjectView,
+  withMarginBasis,
+} from './watch-subjects';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { WATCHED_KINDS } from './watch-types';
 import { watchRowView } from './watch-view';
@@ -45,6 +52,7 @@ export class WatchSubjectPage implements OnInit {
   protected readonly emptyState: EmptyState = { icon: 'visibility', title: 'watch.none' };
   private readonly facade = inject(WatchFacade);
   private readonly auth = inject(AuthFacade);
+  private readonly gates = inject(RouteGates);
   /** Whether the reader reads a margin as a share of the price or of the cost. */
   private readonly marginBasis = inject(SettingsFacade).value(PRESENTATION.marginBasis);
   private readonly format = inject(FormatFacade);
@@ -68,8 +76,13 @@ export class WatchSubjectPage implements OnInit {
       ? undefined
       : {
           ...view,
+          elsewhere: permittedElsewhere(view, (commands) => this.gates.opens(commands)),
           list: withMarginBasis(
-            permittedList(view, (permission) => this.auth.hasPermission(permission)),
+            permittedList(
+              view,
+              (permission) => this.auth.hasPermission(permission),
+              (commands) => this.gates.opens(commands),
+            ),
             this.marginBasis(),
           ),
         };

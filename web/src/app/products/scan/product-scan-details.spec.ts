@@ -55,6 +55,11 @@ const level = (extra: Partial<StockLevelRow>): StockLevelRow => ({
 describe('ProductScanDetails', () => {
   const scans = { named: vi.fn() };
   const inventory = { levels: vi.fn() };
+  const auth = {
+    me: () => ({ company: { id: 'c-1', timezone: 'Africa/Tunis' } }),
+    hasModule: vi.fn(),
+    hasPermission: vi.fn(),
+  };
 
   function details(): ProductScanDetails {
     TestBed.resetTestingModule();
@@ -83,10 +88,7 @@ describe('ProductScanDetails', () => {
         }),
         { provide: ProductScans, useValue: scans },
         { provide: InventoryApi, useValue: inventory },
-        {
-          provide: AuthFacade,
-          useValue: { me: () => ({ company: { id: 'c-1', timezone: 'Africa/Tunis' } }) },
-        },
+        { provide: AuthFacade, useValue: auth },
         {
           provide: FormatFacade,
           useValue: { ...figuresIn(), day: (v: string) => `d:${v}`, decimal: (v: string) => v },
@@ -99,6 +101,22 @@ describe('ProductScanDetails', () => {
   beforeEach(() => {
     scans.named.mockReset().mockResolvedValue(scan());
     inventory.levels.mockReset().mockResolvedValue({ rows: [], total: 0 });
+    auth.hasModule.mockReset().mockReturnValue(true);
+    auth.hasPermission.mockReset().mockReturnValue(true);
+  });
+
+  // The stock's read is refused to a role reading products alone, and its refusal would take every other line with it.
+  it('says the pack to whoever may not read the stock, and asks nothing of the stock', async () => {
+    scans.named.mockResolvedValue(scan({ quantity: 6 }));
+    inventory.levels.mockRejectedValue(new Error('refused'));
+
+    auth.hasPermission.mockImplementation((right: string) => right !== 'stock.read');
+    expect(await details().of('x')).toEqual(['A pack of 6']);
+
+    auth.hasPermission.mockReturnValue(true);
+    auth.hasModule.mockReturnValue(false);
+    expect(await details().of('x')).toEqual(['A pack of 6']);
+    expect(inventory.levels).not.toHaveBeenCalled();
   });
 
   it('says what a pack holds and the use-by date a GS1 code carried', async () => {

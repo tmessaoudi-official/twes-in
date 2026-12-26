@@ -95,6 +95,28 @@ final class VatRoundingPointTest extends ApiTestCase
         self::assertSame('-0.008', $this->totalTax('invoices', $creditNoteDraftedBefore));
     }
 
+    /** Three lines of two pieces returned by halves: each half rounds three times, three millimes more than was charged. */
+    public function testCreditNotesByHalvesGiveBackTheVatRoundedLineByLine(): void
+    {
+        $this->companyChooses($this->company, self::KEY, 'per_line');
+        $line = [...$this->lines()[0], 'quantity' => '2', 'unitPriceNet' => '12.450'];
+        $invoice = $this->draftInvoice([$line, $line, $line]);
+        $credited = array_column($this->arrayAt($this->json(), 'lines'), 'id');
+        $this->postJson($this->companyPath().'/invoices/'.$invoice.'/issue', []);
+        self::assertSame(['14.193', '88.893'], [$this->json()['totalTax'], $this->json()['amountDue']]);
+
+        foreach (['-7.098', '-7.095'] as $tax) {
+            $creditNote = $this->draftCreditNote($invoice);
+            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$creditNote, $this->invoiceBody(array_map(static fn (mixed $id): array => [...$line, 'quantity' => '1', 'creditedLineId' => $id], $credited)) + ['version' => $this->storedVersion('invoice', $creditNote)]);
+            self::assertResponseIsSuccessful();
+            $this->postJson($this->companyPath().'/invoices/'.$creditNote.'/issue', []);
+            self::assertResponseIsSuccessful('the credit note fits what is left');
+            self::assertSame($tax, $this->json()['totalTax']);
+        }
+        $this->getJson($this->companyPath().'/invoices/'.$invoice);
+        self::assertSame(['paid', '0.000'], [$this->json()['status'], $this->json()['amountDue']]);
+    }
+
     /** Cancelling a draft edits nothing on it: it goes on reading what it came to, whatever the company chooses since. */
     public function testADraftGivenUpKeepsWhatItCameTo(): void
     {
@@ -182,9 +204,23 @@ final class VatRoundingPointTest extends ApiTestCase
         return $id;
     }
 
-    private function draftInvoice(): string
+    /** @param list<array<string, mixed>>|null $lines */
+    private function draftInvoice(?array $lines = null): string
     {
-        $this->postJson($this->companyPath().'/invoices', [
+        $this->postJson($this->companyPath().'/invoices', $this->invoiceBody($lines ?? $this->lines()));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $lines
+     *
+     * @return array<string, mixed>
+     */
+    private function invoiceBody(array $lines): array
+    {
+        return [
             'customerId' => $this->customerId,
             'establishmentId' => null,
             'supplyDate' => null,
@@ -194,11 +230,8 @@ final class VatRoundingPointTest extends ApiTestCase
             'notesInternal' => null,
             'discountAmount' => null,
             'documentTaxComponentIds' => [],
-            'lines' => $this->lines(),
-        ]);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-
-        return $this->stringAt($this->json(), 'id');
+            'lines' => $lines,
+        ];
     }
 
     private function draftCreditNote(string $invoice): string

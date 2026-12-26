@@ -121,6 +121,21 @@ describe('permissionGuard', () => {
     );
   });
 
+  it('says whether a link leads to a page the person may open, by every page declared above it', () => {
+    const gates = TestBed.inject(RouteGates);
+    expect(gates.opens(['/vendors', 'v1'])).toBe(true);
+    // No guard reads it: nothing here refuses it.
+    expect(gates.opens(['/nowhere'])).toBe(true);
+
+    state.set({ company: company('clerk'), permissions: ['sale.write'], modules: ['vendors'] });
+    expect(gates.opens(['/vendors', 'v1'])).toBe(false);
+    expect(gates.opens(['/vendors'])).toBe(false);
+    expect(gates.opens(['/vendors-map'])).toBe(true);
+
+    state.set({ company: company('admin'), permissions: ['*'], modules: [] });
+    expect(gates.opens(['/vendors', 'v1'])).toBe(false);
+  });
+
   it('leaves an open page that switching company no longer allows (hunt P-2)', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/vendors/v1');

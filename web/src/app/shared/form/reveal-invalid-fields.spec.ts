@@ -16,10 +16,6 @@ const fs = process.getBuiltinModule('fs');
 
 /** Pickers whose value no save checks through a control, or that a page names to `revealInvalid` itself (`missing`). */
 const HELD_ELSEWHERE: Readonly<Record<string, string>> = {
-  'delivery-notes/delivery-note-page.html': 'the customer, named as missing',
-  'invoices/invoice-page.html': 'the customer, named as missing',
-  'quotes/quote-page.html': 'the customer, named as missing',
-  'price-lists/price-lists-page.html': 'the customer, named as missing',
   'inventory/stock-map-page.html': 'a search',
   'products/scan/product-scan-card.html': 'the product a code goes to, whose button waits for it',
   'shared/documents/add-to-dialog.ts': 'whom a document is for, whose button waits for it',

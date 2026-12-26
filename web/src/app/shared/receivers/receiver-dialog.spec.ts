@@ -106,10 +106,12 @@ describe('ReceiverDialog', () => {
     });
     await open();
     await type('Leila Ben Ali');
+    q('receiver-dialog-save')!.focus();
     q('receiver-dialog-save')!.click();
     await settle();
 
     expect(close).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('receiver-dialog-name'));
     // Said under the name (its words are the texts' to give), never above the form.
     expect(q('receiver-dialog-error')?.textContent).toContain('import.rejections.');
     expect(q('receiver-dialog-refused')).toBeNull();

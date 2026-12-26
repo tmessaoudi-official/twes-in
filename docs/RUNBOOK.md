@@ -373,9 +373,12 @@ checkout:
 1. `bash scripts/onprem/twes hold on`: the scheduled tick, an update and the start at boot act on nothing until the hold
    ends; without it a tick in the middle of the restore starts the installation again on a database being written back.
 2. `… deploy.sh --compose <values> stop`: every container stopped, no volume removed, while the checkout still names every
-   service of the release that runs; the one gone back to may not know them all. The three images of the release gone back
-   to must be on the computer, as step 7 fetches none: before stopping anything, `docker image inspect <image>` for each
-   one `~/.twes-in/releases/<commit>.env` names, and `docker pull <image>` for one that was removed.
+   service of the release that runs; the one gone back to may not know them all. With `twes tailscale` on and a release
+   without `compose.onprem-tailnet.yaml` to go back to, then `tailscale serve --https=443 off` (`tailscale.exe` under WSL):
+   that release publishes 443 on every address, and does not start while Tailscale holds it. The commands printed say it.
+   The three images of the release gone back to must be on the computer, as step 7 fetches none: before stopping
+   anything, `docker image inspect <image>` for each one `~/.twes-in/releases/<commit>.env` names, and
+   `docker pull <image>` for one that was removed.
 3. `git checkout --detach <the release before the update>`: the code that ran on that backup. Where the checkout had gone
    back already, a container of the release left may still run: « A shop taken back to v2026.10.30.1 keeps a container of
    the release it left », above, removes it.
@@ -428,7 +431,8 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
 1. On the new computer, Docker and the checkout as for an install (docs/START.md § 16), but before `twes install` put
    the escrowed values back at `~/.twes-in/install.env`, mode 600, from the password manager. Without them install draws
    new passphrases, and every backup is unreadable.
-2. In those values, `BACKUP_DIRECTORY` names an empty folder on the new backup drive and `BACKUP_FOLDER_ID=` is blank.
+2. In those values, `BACKUP_DIRECTORY` names an empty folder on the new backup drive and `BACKUP_FOLDER_ID=` is blank;
+   `LAN_HOST=` and `TAILNET_HOST=` are blank too: they are the lost computer's address and its name in Tailscale.
 3. `bash scripts/onprem/twes install`: it asks only what the values lack (the operator: give any, the restore replaces
    them), pins the release key and starts the newest release on an empty database.
 4. `bash scripts/onprem/twes hold on` (install scheduled the quarter-hour tick, which would otherwise start the stack again
@@ -451,6 +455,8 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    the folder brought back carried its mark).
 9. Tell the shop the window: what was written after the last off-site copy (an hour of the computer being on at most)
    is gone, and an invoice issued in it leaves a gap in its series to explain to their accountant.
+10. Tailscale, if the shop had it: in its admin console, « Machines », remove the lost computer, so it reaches nothing any
+   more, and give its name to this one, or every passkey made at that address stops working; then `twes tailscale on`.
 
 ## Prune a shop's off-site copy
 
@@ -491,7 +497,7 @@ reading the old file.
 | `REALTIME_TOKEN_KEY` | open realtime connections are dropped and reconnect with a new token | new value, redeploy (api and Centrifugo restart together) | on the check stack (the old token refused by Centrifugo, a new one taken) |
 | `REALTIME_API_KEY` | nothing visible | new value, redeploy | on the check stack (the old key refused by Centrifugo's API, the new one taken) |
 | `POSTGRES_PASSWORD` | nothing visible if done in this order | `docker compose … exec postgres psql -U twes -d twes -c "ALTER ROLE twes PASSWORD '<new>'"`, then the values, then redeploy | on the check stack (the old password refused, the deployment healthy) |
-| `POSTGRES_APP_PASSWORD` | nothing visible: the migrate service sets the application role's password before api and worker start | new value, redeploy | untried |
+| `POSTGRES_APP_PASSWORD` | nothing visible: the migrate service sets the application role's password before api and worker start | new value, redeploy | on the check stack (the old password refused, the deployment healthy) |
 | `BACKUP_FILES_PASSPHRASE` | nothing, done in place: restic keeps its repository and changes the key that opens it | `docker compose … exec backup flock /tmp/twes-backup.lock twes-secrets restic key passwd` (under the steps' lock, so no scheduled step meets it; it asks for the new passphrase), then the values, then redeploy; the escrowed copy is replaced | untried |
 | `BACKUP_DATABASE_PASSPHRASE` | a new one means a new repository: pgBackRest 2.59 has no command that re-encrypts one (`pgbackrest help` lists none) | new passphrase in the values and a new `BACKUP_S3_PREFIX` (such as `2026b/`), redeploy, `docker compose … exec backup twes-backup init` then `twes-backup full`; keep the old prefix and its passphrase in escrow for 14 days, when its last backup expires, then delete it from the bucket | untried |
 | `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy both | untried |

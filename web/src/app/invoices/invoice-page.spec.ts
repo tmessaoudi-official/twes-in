@@ -60,6 +60,7 @@ import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import type { ReceiverContact } from '../shared/receivers/receiver';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -730,6 +731,33 @@ describe('InvoicePage', () => {
     expect(q('invoice-customer')?.getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined);
+    await pick('invoice-customer', 'CLI-2 · Méditerranée');
+    await pick('line-0-product', 'ART-1 · Conception');
+    facade.create.mockImplementationOnce(async () => {
+      type('line-0-quantity', '7');
+      return { ...draft, id: 'i9', version: 4 };
+    });
+    facade.revise.mockResolvedValue({ ...draft, id: 'i9', version: 4 });
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/invoices', 'i9'], { replaceUrl: true }),
+    );
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'i9',
+      expect.objectContaining({ lines: [expect.objectContaining({ quantity: '7' })] }),
+      4,
+    );
+    expect(facade.revise.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
   it('drafts an invoice for a customer, with the document taxes it would be charged, then opens it', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);
@@ -834,6 +862,32 @@ describe('InvoicePage', () => {
     expect(scans.piecesPerScan).toHaveBeenCalledWith('13017620422000', 'p1');
     expect((q('line-0-quantity') as HTMLInputElement).value).toBe('12');
     expect((q('line-0-description') as HTMLInputElement).value).toBe('Conception');
+  });
+
+  it('prices a line for the pieces of the pack scanned into it, not for the one it started with', async () => {
+    modulesOn.add('price_lists');
+    facade.productPrice.mockImplementation(
+      async (_company: string, _product: string, _customer: string | null, quantity: string) => ({
+        unitPriceNet: quantity === '12' ? '8.0000' : '10.0000',
+        priceListName: 'Gros',
+      }),
+    );
+    await open(undefined);
+    await pick('invoice-customer', 'CLI-2 · Méditerranée');
+    scans.piecesPerScan.mockResolvedValue(12);
+    const field = q('line-0-product') as HTMLInputElement;
+    field.dispatchEvent(new Event('focusin'));
+    for (const at of [...'13017620422000'].keys()) typeIn(field, '13017620422000'.slice(0, at + 1));
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(async () => {
+      await settle();
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('12');
+    });
+    await settle();
+
+    expect((q('line-0-price') as HTMLInputElement).value).toBe('8,000');
   });
 
   it('leaves the quantity typed on a line when the code scanned into it is a single piece', async () => {
@@ -2129,6 +2183,23 @@ describe('InvoicePage', () => {
     expect(q('invoice-delivery-note-n2')?.getAttribute('href')).toBe('/delivery-notes/n2');
   });
 
+  it('names its delivery notes without a link for whoever may not open them', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockImplementation(
+      ([page]) => page !== '/delivery-notes',
+    );
+    invoice.set({
+      ...issued,
+      deliveryNotes: [{ deliveryNoteId: 'n1', number: 'BL-2026-00004' }],
+      deliveredBy: [{ deliveryNoteId: 'n9', number: 'BL-2026-00009', status: 'delivered' }],
+    });
+    await open('i1');
+
+    expect(q('invoice-delivery-notes')?.textContent).toContain('BL-2026-00004');
+    expect(q('invoice-delivery-notes')?.querySelector('a')).toBeNull();
+    expect(q('invoice-delivered-by-0')?.textContent).toContain('BL-2026-00009');
+    expect(q('invoice-delivered-by-0')?.querySelector('a')).toBeNull();
+  });
+
   it('says nothing of delivery notes when its lines were taken from none', async () => {
     invoice.set({ ...draft, deliveryNotes: [] });
     await open('i1');
@@ -3028,6 +3099,89 @@ describe('InvoicePage', () => {
       'Délai de paiement refusé : de 0 à 365 jours.',
     );
     expect(q('invoice-error')).toBeNull();
+  });
+
+  // A discount above the total is mended by a quantity as well as by itself, and a line's tax by the header's regime.
+  it.each([
+    ['the header', 'the lines', 'paymentTermsDays', 'line-0-quantity', '4'],
+    ['a line', 'the header', 'lines[0].quantity', 'field-paymentTermsDays', '45'],
+  ])(
+    'asks the API again once what it refused in %s is mended in %s',
+    async (_refused, _mended, field, mended, value) => {
+      invoice.set(draft);
+      await open('i1');
+      refusedOn('revise', { field, reason: 'unknown_reason', params: {} });
+      type('line-0-quantity', '3');
+      await settle();
+      q('document-action-save')!.click();
+      await settle();
+      await vi.waitFor(() =>
+        expect(fixture.nativeElement.textContent).toContain('Valeur refusée.'),
+      );
+
+      type(mended, value);
+      await settle();
+      expect(fixture.nativeElement.textContent).not.toContain('Valeur refusée.');
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([
+    ['a line', 'lines[0].quantity', 'line-0-quantity'],
+    ['the customer', 'customerId', 'invoice-customer'],
+    ['the document’s taxes', 'documentTaxComponentIds', 'document-taxes'],
+  ])('puts the cursor on %s the API refused', async (_what, field, testId) => {
+    invoice.set(draft);
+    await open('i1');
+    refusedOn('revise', { field, reason: 'unknown_reason', params: {} });
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q(testId)));
+  });
+
+  it('no longer says the customer and the taxes refused once « Rétablir » puts the saved ones back', async () => {
+    invoice.set(draft);
+    await open('i1');
+    refusedOn(
+      'revise',
+      { field: 'customerId', reason: 'customer_deactivated', params: { number: 'C-0042' } },
+      { field: 'documentTaxComponentIds', reason: 'tax_on_line', params: { tax: 'TVA19' } },
+    );
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('invoice-customer-refused')).not.toBeNull());
+
+    revertAction()!.run!();
+    await settle();
+    expect(q('invoice-customer-refused')).toBeNull();
+    expect(q('document-taxes-error')).toBeNull();
+  });
+
+  it('no longer says the customer refused once the same save is kept', async () => {
+    invoice.set(draft);
+    await open('i1');
+    refusedOn('revise', {
+      field: 'customerId',
+      reason: 'customer_deactivated',
+      params: { number: 'C-0042' },
+    });
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('invoice-customer-refused')).not.toBeNull());
+
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(successToasts()).toContain('invoices.saved'));
+    expect(q('invoice-customer-refused')).toBeNull();
   });
 
   it('says under its box that a line gives no goods back, and leads the next save to it', async () => {

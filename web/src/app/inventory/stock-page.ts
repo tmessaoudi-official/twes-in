@@ -80,7 +80,7 @@ import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { addCount } from '../shared/scan/scan-lines';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
-import type { NotRead } from '../shared/errors/unknown-refusal';
+import type { NotRead, ReadFailure } from '../shared/errors/unknown-refusal';
 
 /** A scan made while a movement then refused was saved: filled over it, it would take away what was refused, unread. */
 const NOT_RECORDED: ScanOutcome = { kind: 'refused', key: 'inventory.scan.not_recorded' };
@@ -234,6 +234,18 @@ export class StockPage implements OnInit {
       })),
     ),
     { initialValue: { operation: null, product: null, location: null, lot: null } },
+  );
+  /** What became of the product the address names, where it could not be put on the form; said until one is chosen. */
+  protected readonly askedMissing = signal<'gone' | NotRead | null>(null);
+  protected readonly askedGone = computed(
+    () => this.productMissing() && this.askedMissing() === 'gone',
+  );
+  protected readonly askedUnread = computed((): ReadFailure | null => {
+    const missing = this.askedMissing();
+    return this.productMissing() && missing !== null && missing !== 'gone' ? missing.failure : null;
+  });
+  private readonly productMissing = computed(
+    () => this.operation() !== null && this.product() === null,
   );
   /** The address last opened, so a reload of the locations or a live change never opens it again over what is typed. */
   private askedOpened: string | null = null;
@@ -836,6 +848,7 @@ export class StockPage implements OnInit {
     }
     this.facade.clearError();
     this.product.set(null);
+    this.askedMissing.set(null);
     this.dropSplit();
     this.operation.set(operation);
   }
@@ -921,18 +934,50 @@ export class StockPage implements OnInit {
       control?.setValue(locationId);
       control?.markAsDirty();
     }
-    if (productId !== null) {
-      const held: unknown = form.get('productId')?.value;
-      const [product] = await this.facade.pickProducts(companyId, { ids: [productId] });
-      if (product === undefined || this.operation() !== operation) return;
-      // A product chosen or scanned meanwhile is the person's later word.
-      if ((this.form() ?? form).get('productId')?.value !== held) return;
-      this.known.set(product.id, product);
-      (this.form() ?? form).get('productId')?.setValue(product.id);
-      // Read again: a tracked product's lot has its field once the form is.
-      if (lot !== null) this.form()?.get('lotCode')?.setValue(lot);
+    this.started.set(form.getRawValue());
+    if (productId !== null) await this.putAsked(companyId, operation, productId, lot);
+  }
+
+  /** « Réessayer » under a product that could not be read: read again, and put on the form as it now stands. */
+  protected readAsked(): void {
+    const companyId = this.company()?.id;
+    const operation = this.operation();
+    const { product, lot } = this.asked();
+    if (companyId && operation !== null && product !== null) {
+      void this.putAsked(companyId, operation, product, lot);
     }
-    this.started.set(this.form()?.getRawValue() ?? null);
+  }
+
+  /** Puts on the open form the product the address names, and its lot; one gone or not read is said over the form. */
+  private async putAsked(
+    companyId: string,
+    operation: StockOperation,
+    productId: string,
+    lot: string | null,
+  ): Promise<void> {
+    const held: unknown = this.form()?.get('productId')?.value;
+    this.askedMissing.set(null);
+    const answer = await this.facade.productNamed(companyId, productId);
+    // A product chosen or scanned meanwhile is the person's later word.
+    const form = this.form();
+    if (form === null || this.operation() !== operation || form.get('productId')?.value !== held) {
+      return;
+    }
+    if ('failure' in answer || answer.product === null) {
+      this.askedMissing.set('failure' in answer ? answer : 'gone');
+      return;
+    }
+    const before = form.getRawValue();
+    const begun = this.started() ?? before;
+    const typed = Object.keys(before).filter((id) => before[id] !== begun[id]);
+    this.known.set(answer.product.id, answer.product);
+    form.get('productId')?.setValue(answer.product.id);
+    // Read again: a tracked product's lot has its field once the form is.
+    if (lot !== null) this.form()?.get('lotCode')?.setValue(lot);
+    // What the address put there is a start; what was typed while it was read stays unsaved work.
+    const now: FormValues = { ...this.form()?.getRawValue() };
+    for (const id of typed) now[id] = begun[id];
+    this.started.set(now);
   }
 
   /** Whether the movement being saved was recorded, for a scan made meanwhile; true with none on its way. */

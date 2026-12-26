@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { type AbstractControl, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,6 +11,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { TextOutcome } from './texts-facade';
 import type { SavedText, TextRefusalCode } from './texts-types';
+import { firstWrongShown, revealInvalid } from '../shared/form/reveal-invalid';
 import { typedText } from '../shared/form/typed-text';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { TEXT_MAX_LENGTH } from './text-rules';
@@ -128,6 +129,8 @@ export interface TextDialogData {
 export class TextDialog {
   protected readonly ref = inject<MatDialogRef<TextDialog, SavedText | null>>(MatDialogRef);
   protected readonly data = inject<TextDialogData>(MAT_DIALOG_DATA);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly showFirstWrong = firstWrongShown();
   protected readonly lengthSaidOf = lengthSaidOf;
   protected readonly value = new FormControl(this.data.value, {
     nonNullable: true,
@@ -150,10 +153,7 @@ export class TextDialog {
 
   protected async save(): Promise<void> {
     if (this.saving()) return;
-    if (this.value.invalid) {
-      this.value.markAsTouched();
-      return;
-    }
+    if (revealInvalid(this.value, this.host)) return;
     this.saving.set(true);
     const outcome = await this.data.save(this.value.value);
     this.saving.set(false);
@@ -165,6 +165,7 @@ export class TextDialog {
     this.refusal.set(outcome.refusal);
     this.value.setErrors({ refused: true });
     this.value.markAsTouched();
+    this.showFirstWrong();
   }
 }
 

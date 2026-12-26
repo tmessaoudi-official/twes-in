@@ -124,6 +124,7 @@ describe('TextDialog', () => {
 
     expect(close).not.toHaveBeenCalled();
     expect(q('text-dialog-refusal')?.textContent?.trim()).toBe('Gardez les repères.');
+    expect(document.activeElement).toBe(q('text-dialog-value'));
     expect((q('text-dialog-value') as HTMLTextAreaElement).value).toBe('Facture');
     type('Facture %number%');
     expect(q('text-dialog-refusal')).toBeNull();
@@ -188,6 +189,7 @@ describe('TextDialog', () => {
 
     expect(save).not.toHaveBeenCalled();
     expect(q('text-dialog-refusal')?.textContent?.trim()).toBe('Écrivez un texte.');
+    expect(document.activeElement).toBe(q('text-dialog-value'));
   });
 
   it('stays open and says nothing more of a refusal already said elsewhere', async () => {

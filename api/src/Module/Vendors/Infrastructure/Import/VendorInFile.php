@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Vendors\Infrastructure\Import;
 
+use App\ImportExport\Application\ImportCells;
 use App\Module\Vendors\Domain\Model\Vendor;
 
 /**
@@ -41,7 +42,7 @@ final class VendorInFile
             'expense_category' => null === $profile->defaultExpenseCategoryId ? '' : ($categories[$profile->defaultExpenseCategoryId->toRfc4122()] ?? ''),
             'notes' => $profile->notes ?? '',
             'active' => $vendor->isActive() ? 'yes' : 'no',
-            'to_check' => $vendor->getCheckMark()->note ?? '',
+            'to_check' => ImportCells::ofCheckMark($vendor->getCheckMark()),
             'name_doubtful' => $vendor->isNameDoubtful() ? 'yes' : 'no',
             default => $profile->identifiers[$column] ?? '',
         };

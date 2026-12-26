@@ -70,6 +70,12 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
         return $this->entityManager->getRepository(Company::class)->findOneBy(['name' => $name]);
     }
 
+    public function holdName(string $name): void
+    {
+        // No row carries a name nobody has yet, and a unique index would stop an installation already holding two.
+        $this->entityManager->getConnection()->executeQuery('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['company:'.$name])->free();
+    }
+
     public function all(): array
     {
         return $this->entityManager->getRepository(Company::class)->findBy([], ['name' => 'ASC']);

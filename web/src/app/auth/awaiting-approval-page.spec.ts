@@ -135,6 +135,7 @@ describe('AwaitingApprovalPage', () => {
     logoVersion: null,
     supportAccessUntil: null,
     supportAccessReason: null,
+    access: 'full',
   });
   const closing = { close: vi.fn(async () => true) };
   const listed = signal<readonly CompanyOption[]>([]);

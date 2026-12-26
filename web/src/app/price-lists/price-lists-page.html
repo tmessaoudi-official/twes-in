@@ -95,6 +95,7 @@
                   [label]="'price_lists.fields.customer' | translate"
                   testId="price-list-customer"
                   [refused]="customerRefused() !== null"
+                  [attr.data-wrong]="customerRefused() !== null || null"
                   [search]="searchCustomers"
                   [value]="customer()"
                   [noneFoundLabel]="'price_lists.no_customer_found' | translate"

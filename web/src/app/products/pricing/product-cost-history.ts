@@ -18,6 +18,7 @@ import { LiveChanges } from '../../shared/realtime/live-changes';
 import { ProductCostHistory } from './product-cost-history-facade';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
+import { OpenablePipe } from '../../shell/openable-pipe';
 
 /**
  * Every change of what the product costs the company, the latest first: the cost before and after, what moved it, and
@@ -27,6 +28,7 @@ import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-product-cost-history',
   imports: [
+    OpenablePipe,
     RefusalPipe,
     ReadFailed,
     TranslatePipe,

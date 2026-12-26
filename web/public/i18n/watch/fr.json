@@ -4,7 +4,8 @@
       "invoices": {
         "instruments_due": {
           "title": "Chèques et traites à échéance",
-          "hint": "Des chèques et traites qui arrivent bientôt à échéance (dans les jours réglés dans les paramètres), ou dont le jour est passé, et qui sont encore en portefeuille ou remis en banque. Remettez-les, puis encaissez-les."
+          "hint": "Des chèques et traites qui arrivent bientôt à échéance (dans les jours réglés dans les paramètres), ou dont le jour est passé, et qui sont encore en portefeuille ou remis en banque. Remettez-les, puis encaissez-les.",
+          "hint_reader": "Des chèques et traites qui arrivent bientôt à échéance (dans les jours réglés dans les paramètres), ou dont le jour est passé, et qui sont encore en portefeuille ou remis en banque. Les remettre et les encaisser revient à quelqu’un qui peut enregistrer les paiements."
         },
         "late_customer": {
           "title": "Clients en retard de paiement",
@@ -44,11 +45,13 @@
         },
         "receipt_cost_to_complete": {
           "title": "Coûts de réception à compléter",
-          "hint": "Des réceptions saisies par quelqu’un qui ne voit pas les coûts : leur coût reste à saisir."
+          "hint": "Des réceptions saisies par quelqu’un qui ne voit pas les coûts : leur coût reste à saisir.",
+          "hint_reader": "Des réceptions saisies par quelqu’un qui ne voit pas les coûts : leur coût reste à saisir. Le saisir revient à quelqu’un qui peut aussi modifier le stock."
         },
         "move_failed": {
           "title": "Stock non mis à jour",
-          "hint": "Des documents dont le stock n’a pas bougé quand ils ont été validés, émis ou annulés. Ouvrez chacun : « Remettre le stock à jour » le fait bouger, ou « C’est réglé » s’il a été corrigé autrement."
+          "hint": "Des documents dont le stock n’a pas bougé quand ils ont été validés, émis ou annulés. Ouvrez chacun : « Remettre le stock à jour » le fait bouger, ou « C’est réglé » s’il a été corrigé autrement.",
+          "hint_reader": "Des documents dont le stock n’a pas bougé quand ils ont été validés, émis ou annulés. Le remettre à jour revient à quelqu’un qui peut modifier le stock."
         }
       },
       "members": {
@@ -60,35 +63,41 @@
       "expenses": {
         "amount_to_check": {
           "title": "Montants à vérifier",
-          "hint": "Des brouillons préparés par une dépense récurrente au montant variable. Vérifiez chaque montant sur la facture, puis comptabilisez la dépense."
+          "hint": "Des brouillons préparés par une dépense récurrente au montant variable. Vérifiez chaque montant sur la facture, puis comptabilisez la dépense.",
+          "hint_reader": "Des brouillons préparés par une dépense récurrente au montant variable. Vérifier chaque montant sur la facture et comptabiliser la dépense revient à quelqu’un qui peut modifier les dépenses."
         }
       },
       "product": {
         "margin_moved": {
           "title": "Marges à revoir",
-          "hint": "Une réception a changé le prix de revient sous un prix de vente resté le même : ajustez le prix ou gardez-le."
+          "hint": "Une réception a changé le prix de revient sous un prix de vente resté le même : ajustez le prix ou gardez-le.",
+          "hint_reader": "Une réception a changé le prix de revient sous un prix de vente resté le même. Ajuster le prix ou le garder revient à quelqu’un qui peut modifier les produits."
         },
         "to_check": {
           "title": "Produits à vérifier",
-          "hint": "Un produit marqué « À vérifier », ou auquel il manque ce qu’un produit demande ici : complétez sa fiche."
+          "hint": "Un produit marqué « À vérifier », ou auquel il manque ce qu’un produit demande ici : complétez sa fiche.",
+          "hint_reader": "Un produit marqué « À vérifier », ou auquel il manque ce qu’un produit demande ici. Compléter sa fiche revient à quelqu’un qui peut modifier les produits."
         }
       },
       "vendor": {
         "to_check": {
           "title": "Fournisseurs à vérifier",
-          "hint": "Un fournisseur marqué « À vérifier », ou dont un fichier n’était pas sûr du nom : revoyez sa fiche."
+          "hint": "Un fournisseur marqué « À vérifier », ou dont un fichier n’était pas sûr du nom : revoyez sa fiche.",
+          "hint_reader": "Un fournisseur marqué « À vérifier », ou dont un fichier n’était pas sûr du nom. Revoir sa fiche revient à quelqu’un qui peut modifier les fournisseurs."
         }
       },
       "customer": {
         "to_check": {
           "title": "Clients à vérifier",
-          "hint": "Un client marqué « À vérifier », ou une entreprise sans le numéro qu’une facture lui demande : complétez sa fiche."
+          "hint": "Un client marqué « À vérifier », ou une entreprise sans le numéro qu’une facture lui demande : complétez sa fiche.",
+          "hint_reader": "Un client marqué « À vérifier », ou une entreprise sans le numéro qu’une facture lui demande. Compléter sa fiche revient à quelqu’un qui peut modifier les clients."
         }
       },
       "delivery_note": {
         "to_validate": {
           "title": "Bons à valider",
-          "hint": "Des bons de livraison en brouillon, avec leurs lignes, que personne n’a enregistrés depuis plusieurs heures : relisez chacun, puis validez-le."
+          "hint": "Des bons de livraison en brouillon, avec leurs lignes, que personne n’a enregistrés depuis plusieurs heures : relisez chacun, puis validez-le.",
+          "hint_reader": "Des bons de livraison en brouillon, avec leurs lignes, que personne n’a enregistrés depuis plusieurs heures. Les relire et les valider revient à quelqu’un qui peut aussi modifier les bons de livraison."
         },
         "regime_refuses_tax": {
           "title": "Bons portant une taxe exclue",

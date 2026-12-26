@@ -52,14 +52,22 @@
             <span>{{ 'delivery_notes.on_invoices' | translate }}</span>
             <span class="twes-dot-list">
               @for (invoice of note.invoices; track invoice.invoiceId) {
-                <a
-                  class="underline"
-                  [routerLink]="['/invoices', invoice.invoiceId]"
-                  [attr.data-testid]="'delivery-note-invoice-' + invoice.invoiceId"
-                  ><bdi>{{
-                    invoice.number ?? ('delivery_notes.invoice_draft' | translate)
-                  }}</bdi></a
-                >
+                @if (['/invoices', invoice.invoiceId] | openable; as link) {
+                  <a
+                    class="underline"
+                    [routerLink]="link"
+                    [attr.data-testid]="'delivery-note-invoice-' + invoice.invoiceId"
+                    ><bdi>{{
+                      invoice.number ?? ('delivery_notes.invoice_draft' | translate)
+                    }}</bdi></a
+                  >
+                } @else {
+                  <span
+                    ><bdi>{{
+                      invoice.number ?? ('delivery_notes.invoice_draft' | translate)
+                    }}</bdi></span
+                  >
+                }
               }
             </span>
           </p>
@@ -67,25 +75,29 @@
         @if (note.quote; as quote) {
           <p class="flex flex-wrap gap-x-1 text-sm" data-testid="delivery-note-quote">
             <span>{{ 'deliveries.of_quote' | translate }}</span>
-            <a
-              class="underline"
-              [routerLink]="['/quotes', quote.quoteId]"
-              data-testid="delivery-note-quote-link"
-              ><bdi>{{ quote.number ?? ('deliveries.quote_unnumbered' | translate) }}</bdi></a
-            >
+            @if (['/quotes', quote.quoteId] | openable; as link) {
+              <a class="underline" [routerLink]="link" data-testid="delivery-note-quote-link"
+                ><bdi>{{ quote.number ?? ('deliveries.quote_unnumbered' | translate) }}</bdi></a
+              >
+            } @else {
+              <bdi>{{ quote.number ?? ('deliveries.quote_unnumbered' | translate) }}</bdi>
+            }
           </p>
         }
         @if (note.invoice; as invoice) {
           <p class="flex flex-wrap gap-x-1 text-sm" data-testid="delivery-note-invoice">
             <span>{{ 'invoice_deliveries.of_invoice' | translate }}</span>
-            <a
-              class="underline"
-              [routerLink]="['/invoices', invoice.invoiceId]"
-              data-testid="delivery-note-invoice-link"
-              ><bdi>{{
+            @if (['/invoices', invoice.invoiceId] | openable; as link) {
+              <a class="underline" [routerLink]="link" data-testid="delivery-note-invoice-link"
+                ><bdi>{{
+                  invoice.number ?? ('invoice_deliveries.invoice_unnumbered' | translate)
+                }}</bdi></a
+              >
+            } @else {
+              <bdi>{{
                 invoice.number ?? ('invoice_deliveries.invoice_unnumbered' | translate)
-              }}</bdi></a
-            >
+              }}</bdi>
+            }
           </p>
         }
         @if (deliversInvoice()) {
@@ -234,6 +246,7 @@
                       [labelInside]="false"
                       inputId="delivery-note-customer-input"
                       [refused]="customerMissing() || customerRefused() !== null"
+                      [attr.data-wrong]="customerMissing() || customerRefused() !== null || null"
                       [search]="searchCustomers"
                       [value]="customerShown()"
                       [disabled]="!editable()"

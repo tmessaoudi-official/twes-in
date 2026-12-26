@@ -65,7 +65,7 @@
       }
     </ng-template>
     <ng-template appDataListCell="record" let-row>
-      @if (recordLink(row); as link) {
+      @if (openableRecord(row); as link) {
         <a [routerLink]="link" class="underline" data-testid="activity-record">
           {{ kindKey(row.entityType) ?? row.entityType | translate }}
         </a>

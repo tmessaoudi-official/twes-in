@@ -103,15 +103,23 @@ final class StockLotTest extends TestCase
         self::assertFalse($lot->deliverableOn(new \DateTimeImmutable('2026-09-21')));
         self::assertTrue(StockLot::open($this->glue, 'L2', null, $this->now)->deliverableOn(new \DateTimeImmutable('2099-01-01')), 'a lot without a date never expires');
 
-        self::assertTrue($lot->release($actor, new \DateTimeImmutable('2026-09-23')));
+        try {
+            $lot->release($actor, new \DateTimeImmutable('2026-09-20 23:30:00', new \DateTimeZone('UTC')), new \DateTimeImmutable('2026-09-20'));
+            self::fail('A lot was released on its last day.');
+        } catch (InvalidStockMovement $refused) {
+            self::assertSame('lot_in_date', $refused->reason);
+        }
+        // Half past eleven at night in Tunis: judged on the company's day, kept as the moment it was.
+        $now = new \DateTimeImmutable('2026-09-23 22:30:00', new \DateTimeZone('UTC'));
+        self::assertTrue($lot->release($actor, $now, $now->setTimezone(new \DateTimeZone('Africa/Tunis'))));
         self::assertTrue($lot->deliverableOn(new \DateTimeImmutable('2026-09-23')));
-        self::assertSame([$actor, '2026-09-23'], [$lot->getReleasedBy(), $lot->getReleasedAt()?->format('Y-m-d')]);
-        self::assertFalse($lot->release(Uuid::v7(), new \DateTimeImmutable('2026-09-24')), 'released once, by whoever did');
+        self::assertSame([$actor, '2026-09-23 22:30:00'], [$lot->getReleasedBy(), $lot->getReleasedAt()?->format('Y-m-d H:i:s')]);
+        self::assertFalse($lot->release(Uuid::v7(), $now, new \DateTimeImmutable('2026-09-24')), 'released once, by whoever did');
         self::assertSame($actor, $lot->getReleasedBy());
 
         $good = StockLot::open($this->glue, 'L3', new \DateTimeImmutable('2027-01-31'), $this->now);
         try {
-            $good->release($actor, new \DateTimeImmutable('2026-09-23'));
+            $good->release($actor, $now, new \DateTimeImmutable('2026-09-23'));
             self::fail('A lot still in date was released.');
         } catch (InvalidStockMovement $refused) {
             self::assertSame('lot', $refused->field);

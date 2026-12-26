@@ -73,9 +73,25 @@ final class CompanyHeldWritesTest extends ApiTestCase
     {
         $version = $this->savedSinceRead();
 
-        static::getContainer()->get(RequireSecondFactor::class)->handle($this->company, true, $this->owner->getId());
+        static::getContainer()->get(RequireSecondFactor::class)->handle($this->company, true, $this->owner->getId(), static fn () => self::fail('adding protection asks for no proof'));
 
         self::assertSame([true, $version + 2], [$this->stored('mfa_required'), $this->storedVersion('company', $this->id())]);
+    }
+
+    /** Required since it was read: ending it is judged on the row held, and proved, though what was read said it was off. */
+    public function testEndingASecondFactorRequiredSinceItWasReadIsProved(): void
+    {
+        $this->savedSinceRead('mfa_required = true');
+        $require = static::getContainer()->get(RequireSecondFactor::class);
+
+        try {
+            $require->handle($this->company, false, $this->owner->getId(), static fn () => throw new \DomainException('prove it'));
+            self::fail('ended unproved');
+        } catch (\DomainException $asked) {
+            self::assertSame('prove it', $asked->getMessage());
+        }
+
+        self::assertTrue($this->stored('mfa_required'), 'nothing is written before the proof');
     }
 
     public function testClosingAPeriodIsWrittenOverASaveMadeSince(): void

@@ -24,12 +24,16 @@
           }}</span>
           <span class="text-sm opacity-80">
             {{ 'purchase_history.bought' | translate }} ·
-            <a
-              class="underline"
-              [routerLink]="['/vendors', bought.vendorId]"
-              [attr.data-testid]="'product-cost-change-' + row.id + '-vendor'"
-              ><bdi>{{ bought.vendorName }}</bdi></a
-            >
+            @if (['/vendors', bought.vendorId] | openable; as link) {
+              <a
+                class="underline"
+                [routerLink]="link"
+                [attr.data-testid]="'product-cost-change-' + row.id + '-vendor'"
+                ><bdi>{{ bought.vendorName }}</bdi></a
+              >
+            } @else {
+              <bdi>{{ bought.vendorName }}</bdi>
+            }
             ·
             {{
               bought.day === null ? ('purchase_history.undated' | translate) : (bought.day | day)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,6 +9,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   OnInit,
   signal,
   untracked,
@@ -23,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RoleKeyPipe } from '../shared/i18n/role-key';
 import { AuthFacade } from '../auth/auth-facade';
 import { Label } from '../shared/a11y/label';
+import { LastPress } from '../shared/a11y/last-press';
 import { Feedback } from '../shared/feedback/feedback';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { CapitalizePipe } from '../shared/i18n/capitalize-pipe';
@@ -92,6 +95,10 @@ export class RolesPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  private readonly lastPress = inject(LastPress);
+  private readonly editor = viewChild<ElementRef<HTMLElement>>('editor');
+  private readonly editorTitle = viewChild<ElementRef<HTMLElement>>('editorTitle');
 
   protected readonly roles = this.facade.roles;
   protected readonly groups = this.facade.groups;
@@ -280,7 +287,25 @@ export class RolesPage implements OnInit {
       // A shipped role is named in the screen's language; its stored name is a key nobody may change (audit V-18).
       this.draftName.set(row.builtIn ? this.shippedName(row.name) : row.name);
       this.ticksSignal.set(new Set(row.permissions));
+      this.takeCursor();
     });
+  }
+
+  /**
+   * The editor stands under the whole list, off a phone's screen: the press that opened it takes the cursor to its name,
+   * or to its title for a role nobody may change, whose first box could be greyed.
+   */
+  private takeCursor(): void {
+    afterNextRender(
+      () => {
+        const editor = this.editor()?.nativeElement;
+        if (editor === undefined) return;
+        // The name's control is enabled a microtask after it is drawn, as every ngModel's.
+        if (this.editable()) queueMicrotask(() => this.lastPress.focusFirstField(editor));
+        else this.editorTitle()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** The open role's saved name, as the list shows it; not what is being typed. */
@@ -302,6 +327,7 @@ export class RolesPage implements OnInit {
       this.openId.set(RolesPage.NEW);
       this.draftName.set('');
       this.ticksSignal.set(new Set());
+      this.takeCursor();
     });
   }
 

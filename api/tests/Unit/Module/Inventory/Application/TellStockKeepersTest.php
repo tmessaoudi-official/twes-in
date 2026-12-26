@@ -11,7 +11,7 @@ namespace App\Tests\Unit\Module\Inventory\Application;
 
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;

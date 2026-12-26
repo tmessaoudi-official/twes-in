@@ -11,6 +11,7 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Licensing\Application\CompanyAccess;
 use App\Tenancy\Application\Member\NotAMember;
 use App\Tenancy\Application\Session\DescribeWorkingContext;
 use App\Tenancy\Application\Session\SwitchWorkingCompany;
@@ -25,6 +26,7 @@ final readonly class SwitchCompanyProcessor implements ProcessorInterface
     public function __construct(
         private SwitchWorkingCompany $switchCompany,
         private DescribeWorkingContext $describe,
+        private CompanyAccess $access,
         private CompanyGuard $guard,
     ) {
     }
@@ -47,6 +49,7 @@ final readonly class SwitchCompanyProcessor implements ProcessorInterface
         $resource->name = $working->name;
         $resource->status = $working->status;
         $resource->role = $working->role;
+        $resource->access = $this->access->accessOf(Uuid::fromString($working->companyId))->value;
 
         return $resource;
     }

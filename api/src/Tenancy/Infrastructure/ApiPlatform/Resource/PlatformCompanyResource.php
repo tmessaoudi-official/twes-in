@@ -11,6 +11,7 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
@@ -22,13 +23,14 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanySearch;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\DecideCompanyApprovalProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Provider\PlatformCompanyCollectionProvider;
+use App\Tenancy\Infrastructure\ApiPlatform\State\Provider\PlatformCompanyProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The companies, as the platform's operators review them, a page at a time (docs/SPEC.md § 7, lists at scale):
  * searched by name or owner address, narrowed by status and country and sorted in the database; the ones waiting for
- * approval are ?status=pending, oldest first with order[createdAt]=asc, and the two decisions on one. Only an operator reaches any of it.
+ * approval are ?status=pending, oldest first with order[createdAt]=asc, one read by its id, whatever page holds it, and the two decisions on one. Only an operator reaches any of it.
  */
 #[ApiResource(
     shortName: 'PlatformCompany',
@@ -49,6 +51,13 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'order[status]' => new QueryParameter(schema: self::DIRECTION),
                 'order[createdAt]' => new QueryParameter(schema: self::DIRECTION),
             ],
+        ),
+        new Get(
+            uriTemplate: '/platform/companies/{companyId}',
+            name: 'platform_company',
+            provider: PlatformCompanyProvider::class,
+            security: 'is_granted("platform.company.approve")',
+            normalizationContext: ['groups' => [self::READ]],
         ),
         new Post(
             uriTemplate: '/platform/companies/{companyId}/approve',

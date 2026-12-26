@@ -36,6 +36,8 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { Select, type SelectOption } from '../shared/form/select';
 import { keptForm } from '../shared/form/kept/kept-form';
 import { DocumentCustomer } from '../shared/documents/document-customer';
+import { DocumentRefusals } from '../shared/documents/document-refusals';
+import { DraftPreview } from '../shared/documents/draft-preview';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
@@ -63,6 +65,7 @@ import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { placedOutcome, scanIntoLines, scannedLot } from '../shared/scan/scan-lines';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import { linePriced } from '../shared/customer-display/line-price';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -80,7 +83,6 @@ import {
   type CustomerOption,
   type InvoiceInput,
   type InvoiceRow,
-  type IssuePreview,
   OPERATION_CATEGORIES,
   type OperationCategory,
   type Payment,
@@ -121,6 +123,7 @@ import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
 import { SaidOf } from '../shared/form/refused/said-of';
+import { OpenablePipe } from '../shell/openable-pipe';
 
 /**
  * What an invoice will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown
@@ -147,6 +150,7 @@ const CHARGE_LEFT_OUT: Readonly<Record<ChargeLeftOutReason, string>> = {
 @Component({
   selector: 'app-invoice-page',
   imports: [
+    OpenablePipe,
     ReadFailed,
     RecordColumns,
     StickyHeaderSize,
@@ -617,6 +621,13 @@ export class InvoicePage {
   protected readonly customerRefused = signal<FieldError | null>(null);
   /** What the API refused the document's taxes for, said under them. */
   protected readonly documentTaxesRefused = signal<FieldError | null>(null);
+  private readonly refusals = new DocumentRefusals(
+    () => [this.form(), this.lines(), this.receiver()],
+    () => {
+      this.customerRefused.set(null);
+      this.documentTaxesRefused.set(null);
+    },
+  );
   protected readonly searchCustomers = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
@@ -712,7 +723,7 @@ export class InvoicePage {
           if (!(await this.saveBeforeIssue())) return false;
           // The question says what to put right first, so it waits for what issuing gives now: the draft just saved, or a
           // tax whose mention was written since.
-          await this.readPreview();
+          await this.numbering.readNow();
           return true;
         },
         confirmNow: () => this.issueConfirm(),
@@ -772,17 +783,10 @@ export class InvoicePage {
    * The number the draft would carry if issued now, with what it would state its operations are where the law asks,
    * said on the question before issuing; null until known.
    */
-  private readonly nextNumber = computed(() => {
-    const read = this.previewRead();
-    return read !== null && read.of === this.current() ? read.preview : null;
-  });
-  /** What the API answered of the draft as it was read, which says nothing of the draft read since. */
-  private readonly previewRead = signal<{
-    readonly of: InvoiceRow;
-    readonly preview: IssuePreview | null;
-  } | null>(null);
-  /** The read on its way, which the question waits for rather than ask for another. */
-  private previewReading: { readonly of: InvoiceRow; readonly done: Promise<void> } | null = null;
+  private readonly numbering = new DraftPreview(
+    () => (this.company() && this.canIssue() ? (this.current() ?? null) : null),
+    (draft) => this.facade.nextNumber(this.company()?.id ?? '', draft.id),
+  );
   /** The category of operations chosen in the form, saved or not; null for « from the lines » or no such field. */
   private readonly chosenOperations = computed<OperationCategory | null>(() => {
     this.typed();
@@ -797,7 +801,7 @@ export class InvoicePage {
    */
   private issuePreview(): { message: string; messageParams?: Record<string, string> } {
     const current = this.current();
-    const preview = this.nextNumber();
+    const preview = this.numbering.value();
     const scale = this.scale();
     const creditNote = this.isCreditNote();
     if (!current || preview === null || scale === null)
@@ -824,27 +828,9 @@ export class InvoicePage {
     };
   }
 
-  /** Reads what issuing the draft on screen would give it now, asking once while an answer is on its way. */
-  private async readPreview(): Promise<void> {
-    const companyId = this.company()?.id;
-    const of = this.current();
-    if (!companyId || !of) return;
-    if (this.previewReading?.of !== of) {
-      const reading = {
-        of,
-        done: this.facade.nextNumber(companyId, of.id).then((preview) => {
-          if (this.previewReading === reading) this.previewReading = null;
-          if (this.current() === of) this.previewRead.set({ of, preview });
-        }),
-      };
-      this.previewReading = reading;
-    }
-    await this.previewReading.done;
-  }
-
   /** The taxes at 0 % that would be issued without the exemption the law asks, named: issuing is never refused for it. */
   private exemptionWarning(): Pick<ActionConfirm, 'warning'> {
-    const taxes = this.nextNumber()?.taxesWithoutExemption ?? [];
+    const taxes = this.numbering.value()?.taxesWithoutExemption ?? [];
     return taxes.length === 0
       ? {}
       : {
@@ -906,6 +892,20 @@ export class InvoicePage {
     const form = this.form();
     if (form !== null) this.sync.savedHere(form, showed);
     this.receiverKept();
+    this.refusals.drop();
+  }
+
+  /**
+   * Whoever was sent is named by what the API kept, before what was typed meanwhile is saved: « Ajouter aux contacts »
+   * is done, and sent again would add them twice.
+   */
+  private receiverSent(kept: InvoiceRow, sent: Shown): void {
+    if (this.receiverText() !== sent.parts.get('receivedBy')) return;
+    this.receiver()?.reset({
+      name: kept.receivedBy?.name ?? '',
+      contactId: kept.receivedBy?.contactId ?? null,
+      addToContacts: false,
+    });
   }
 
   /** Whoever was named is saved: « Ajouter aux contacts » is done, unless another name was typed meanwhile. */
@@ -977,11 +977,11 @@ export class InvoicePage {
     );
     const unplaced = header.length > 0 ? (this.headerEditor()?.showRefused(header) ?? header) : [];
     this.refusalLine.placed(refusals, unplaced);
-    // Alone refused, « Reçu par » takes the cursor as the first wrong field of a form does: the bar pressed may lie
-    // far below it, and nothing else on screen would say why the step did not happen.
-    if (receiverPlaced && header.length === 0 && rest.length === refusals.length) {
-      this.host.nativeElement.querySelector<HTMLElement>('app-receiver-field input')?.focus();
+    // A select of the document's own, which no wrong field above it leads the cursor to.
+    if (this.documentTaxesRefused() !== null) {
+      this.host.nativeElement.querySelector<HTMLElement>('[data-testid="document-taxes"]')?.focus();
     }
+    this.refusals.held();
   }
 
   private readonly rights = computed(() => this.invoiceActions.rights());
@@ -1150,13 +1150,6 @@ export class InvoicePage {
       },
       inject(DestroyRef),
     );
-    // Read again whenever the draft is read again: a save, another person's change, another document issued.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      const asked = companyId && current && this.canIssue() ? current : null;
-      if (asked !== null) untracked(() => void this.readPreview());
-    });
     const scans = inject(ScanBus);
     scans.handle((scan) => this.scanned(scan));
     // What the customer has to their credit, read again each time the document is.
@@ -1315,6 +1308,12 @@ export class InvoicePage {
     this.named.readAgain();
   }
 
+  /** The document's taxes chosen: what was refused may be right by now. */
+  protected chooseDocumentTaxes(chosen: readonly string[]): void {
+    this.documentTaxes.set(chosen);
+    this.refusals.drop();
+  }
+
   /** Naming another customer charges the document what that customer would be charged, and discounts its lines so. */
   protected chooseCustomer(option: PickOption | null): void {
     const before = this.customer();
@@ -1322,7 +1321,7 @@ export class InvoicePage {
     // A contact is the customer's: named for another, it stays as a name typed.
     if (customer?.id !== before?.id) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);
-    this.customerRefused.set(null);
+    this.refusals.drop();
     if (this.error() === 'customer_unavailable') this.facade.clearError();
     const options = this.options();
     this.documentTaxes.set(options === null ? [] : defaultDocumentTaxes(options, customer));
@@ -1359,6 +1358,9 @@ export class InvoicePage {
     return this.acting.run(() => this.saveTyped());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<InvoiceRow>(this.form, this.sync);
+
   private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
@@ -1367,9 +1369,17 @@ export class InvoicePage {
     if (!companyId || input === null) return;
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.create(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.create(companyId, input),
+        (made) => this.facade.revise(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('invoices.saved');
+        if (this.firstSave.typedMeanwhile(showed)) {
+          this.receiverSent(created, showed);
+          await this.saveTyped();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).
         this.unsaved.savedAndLeaving();
@@ -1486,6 +1496,7 @@ export class InvoicePage {
     this.named.takeSaved();
     this.showSavedReceiver();
     this.customerMissing.set(false);
+    this.refusals.drop();
     this.linesVersion.update((version) => version + 1);
     this.documentTaxes.set(this.savedDocumentTaxes());
   }

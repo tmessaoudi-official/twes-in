@@ -11,8 +11,8 @@ namespace App\Module\Inventory\Infrastructure\Import;
 
 use App\ImportExport\Application\Undo\ImportedStock;
 use App\ImportExport\Application\Undo\ImportNotRestored;
-use App\Module\Inventory\Application\RaiseStockAlerts;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Shared\Application\LiveChange;

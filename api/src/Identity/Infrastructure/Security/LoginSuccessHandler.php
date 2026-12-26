@@ -13,6 +13,7 @@ use App\Identity\Application\CompanyProof\CompanyEntryProofs;
 use App\Identity\Application\Login\SignInFactors;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Identity\Infrastructure\ApiPlatform\Output\MeFactory;
+use App\Identity\Infrastructure\Session\PostgresSessionHandler;
 use App\Tenancy\Application\Session\ChooseWorkingCompany;
 use App\Tenancy\Application\Session\CompanyEntry;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -48,6 +49,8 @@ final readonly class LoginSuccessHandler implements AuthenticationSuccessHandler
             throw new \LogicException('The main firewall authenticates SecurityUser only.');
         }
         $this->entry->signedIn();
+        // The session's data outlives its new id: a demo's longer idle limit is not the next account's.
+        $request->getSession()->remove(PostgresSessionHandler::IDLE_LIMIT);
         $opened = $this->chooseWorkingCompany->for($account->getId());
         // The company the sign-in opens is proved by the sign-in itself when it was made with what that company takes;
         // otherwise it asks its own proof as any other company does.

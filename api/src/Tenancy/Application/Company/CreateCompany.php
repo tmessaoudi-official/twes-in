@@ -56,6 +56,7 @@ final readonly class CreateCompany implements DeclaresAuditActions
     public function handle(NewCompany $request, ?Uuid $actorUserId): Company
     {
         return $this->transactions->run(function () use ($request, $actorUserId): Company {
+            $this->companies->holdName($request->name);
             $preset = $this->creatable($request);
             $company = Company::pending(
                 $request->name,

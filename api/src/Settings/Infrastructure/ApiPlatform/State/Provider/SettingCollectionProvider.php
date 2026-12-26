@@ -28,7 +28,9 @@ final readonly class SettingCollectionProvider implements ProviderInterface
     /** @return list<SettingResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        $company = $this->access->companyToRead(CompanyPath::identifier($uriVariables, 'companyId'));
+        $companyId = CompanyPath::identifier($uriVariables, 'companyId');
+        $asked = \is_array($context['filters'] ?? null) ? self::filter($context['filters'], 'chain') : null;
+        $company = $this->access->companyToReadChain($companyId, null === $asked ? null : SettingChain::tryFrom($asked));
         $filters = \is_array($context['filters'] ?? null) ? $context['filters'] : [];
         $settingContext = $this->access->contextOf($company, self::filter($filters, 'customerId'), self::filter($filters, 'customerGroupId'), self::filter($filters, 'productId'), self::filter($filters, 'productCategoryId'), self::filter($filters, 'establishmentId'), self::filter($filters, 'roleId'));
         $mayShare = $this->access->mayShare($company);

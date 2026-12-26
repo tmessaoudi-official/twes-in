@@ -61,7 +61,7 @@ final class LotPickingTest extends TestCase
         self::assertSame([['OCTOBER', '2.000']], $this->taken($picked->taken));
         self::assertSame('3.000', $picked->short);
 
-        $expired->lot->release(Uuid::v7(), $this->today);
+        $expired->lot->release(Uuid::v7(), $this->today, $this->today);
         $released = LotPicking::firstExpiring($candidates, '5', $this->today);
         self::assertSame([['AUGUST', '4.000'], ['OCTOBER', '1.000']], $this->taken($released->taken));
         self::assertSame('0.000', $released->short);

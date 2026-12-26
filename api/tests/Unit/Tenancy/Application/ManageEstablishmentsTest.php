@@ -20,6 +20,7 @@ use App\Tenancy\Domain\Exception\InvalidEstablishment;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Model\NumberingSeries;
+use App\Tenancy\Domain\ValueObject\NumberFormat;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryEstablishments;
@@ -71,7 +72,7 @@ final class ManageEstablishmentsTest extends TestCase
     {
         $default = $this->manage->list($this->company)[0];
         $invoices = $this->seriesOf($default, 'invoice');
-        $invoices->revise(new \App\Tenancy\Domain\ValueObject\NumberFormat('F{EST}{YY}-{SEQ:4}'), $invoices->getResetPeriod(), 40, new \DateTimeImmutable());
+        $invoices->revise(new NumberFormat('F{EST}{YY}-{SEQ:4}'), $invoices->getResetPeriod(), 40, new \DateTimeImmutable());
 
         $sfax = $this->manage->create($this->company, self::details('001', 'Agence de Sfax', city: 'Sfax'), null);
 
@@ -90,7 +91,7 @@ final class ManageEstablishmentsTest extends TestCase
     {
         $default = $this->manage->list($this->company)[0];
         $invoices = $this->seriesOf($default, 'invoice');
-        $invoices->revise(new \App\Tenancy\Domain\ValueObject\NumberFormat('FAC-{YYYY}-{SEQ:5}'), $invoices->getResetPeriod(), 1, new \DateTimeImmutable());
+        $invoices->revise(new NumberFormat('FAC-{YYYY}-{SEQ:5}'), $invoices->getResetPeriod(), 1, new \DateTimeImmutable());
 
         $sfax = $this->manage->create($this->company, self::details('001', 'Agence de Sfax', city: 'Sfax'), null);
 
@@ -146,6 +147,31 @@ final class ManageEstablishmentsTest extends TestCase
 
         $this->manage->revise($this->company, $head->getId(), self::details('000', 'Siège social', isDefault: true), null);
         self::assertSame('Siège social', $head->getName());
+    }
+
+    /** A format may hold by hand the code another establishment takes later: said where the code is typed, not at an issue. */
+    public function testACodeThatWouldMakeTwoSeriesPrintTheSameNumbersIsRefused(): void
+    {
+        $sousse = $this->manage->create($this->company, self::details('003', 'Agence de Sousse'), null);
+        $invoices = $this->seriesOf($sousse, 'invoice');
+        $invoices->revise(new NumberFormat(str_replace('{EST}', '002', $invoices->getFormat())), $invoices->getResetPeriod(), 1, new \DateTimeImmutable());
+        $sfax = $this->manage->create($this->company, self::details('004', 'Agence de Sfax'), null);
+
+        foreach ([
+            'a new one' => fn () => $this->manage->create($this->company, self::details('002', 'Agence de Bizerte'), null),
+            'one given another code' => fn () => $this->manage->revise($this->company, $sfax->getId(), self::details('002', 'Agence de Sfax'), null),
+        ] as $case => $write) {
+            try {
+                $write();
+                self::fail($case.' took a code that repeats another establishment\'s numbers');
+            } catch (InvalidEstablishment $refused) {
+                self::assertSame('code', $refused->field, $case);
+                self::assertSame('establishment_numbers_shared', $refused->reason, $case);
+                self::assertSame(['format' => $invoices->getFormat(), 'establishment' => '003'], $refused->params, $case);
+            }
+        }
+        self::assertSame('004', $sfax->getCode());
+        self::assertSame('005', $this->manage->revise($this->company, $sfax->getId(), self::details('005', 'Agence de Sfax'), null)->getCode(), 'a code nobody wrote is free');
     }
 
     public function testTheDefaultCannotStepDownWithoutASuccessor(): void

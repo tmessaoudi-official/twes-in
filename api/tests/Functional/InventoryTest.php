@@ -623,10 +623,18 @@ final class InventoryTest extends ApiTestCase
         $this->getJson($this->path('stock-movements').'?productId='.$this->laptopId);
         self::assertSame([['in', 'delivery_note', $noteId], ['out', 'delivery_note', $noteId], ['in', 'receipt', null]], array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
 
+        $delivered = $this->validatedNote($customerId, '4');
+        $this->postJson($this->path('delivery-notes', $delivered).'/deliver', []);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['6.000'], array_column($this->levels(), 'quantity'));
+        $this->postJson($this->path('delivery-notes', $delivered).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'one said delivered by mistake gives its goods back');
+
         $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
         $this->em()->flush();
         $this->validatedNote($customerId, '2');
-        self::assertEquals(3, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement'), 'a company with inventory off moves no stock');
+        self::assertEquals(5, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement'), 'a company with inventory off moves no stock');
         $this->getJson($this->path('stock-levels'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }

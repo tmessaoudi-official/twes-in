@@ -17,7 +17,7 @@
       "password_too_short": "That password is shorter than this installation asks. Choose a longer one.",
       "password_too_long": "This password is too long: choose a shorter one.",
       "role_gone": "The role this invitation was sent for no longer exists in the company. Ask for a new invitation.",
-      "invalid": "Invalid request.",
+      "invalid": "The account was not created: check your name and your password, then try again.",
       "network": "The server could not be reached.",
       "too_many": "Too many attempts with this link. {{retry}}"
     },

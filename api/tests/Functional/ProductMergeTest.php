@@ -648,6 +648,31 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(['4.000', '2027-01-31'], $this->lotOf($merged, 'L-1'));
     }
 
+    /** What a person decided on an expired lot holds for the batch, under whichever product people now name. */
+    public function testAnExpiredLotReleasedStaysReleasedUnderTheProductKept(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-L'], $this->products['VIS-L2']];
+        $this->received($merged, '4', '1.000', 'L-1', '2026-01-31');
+        $this->received($kept, '1', '1.000', 'L-2', '2026-01-31');
+        $this->received($merged, '2', '1.000', 'L-2', '2026-01-31');
+        $this->received($merged, '2', '1.000', 'L-3', '2026-01-31');
+        $connection = $this->em()->getConnection();
+        foreach (['L-1', 'L-2'] as $code) {
+            $lotId = $connection->fetchOne('SELECT id::text FROM stock_lot WHERE product_id = ? AND code = ?', [$merged, $code]);
+            self::assertIsString($lotId);
+            $this->postJson($this->path('stock-lots/'.$lotId.'/release'), null);
+            self::assertResponseIsSuccessful();
+        }
+        $this->receivedEarlier();
+
+        $this->merged($kept, [$merged]);
+
+        $released = static fn (string $product): array => $connection->fetchAllKeyValue('SELECT code, released_by::text || released_at::text FROM stock_lot WHERE product_id = ? ORDER BY code', [$product]);
+        self::assertSame($released($merged), $released($kept), 'by whom and when, as decided');
+        self::assertSame(['L-1' => true, 'L-2' => true, 'L-3' => false], array_map(static fn (mixed $by): bool => null !== $by, $released($kept)));
+    }
+
     /** A serial number is one piece: the product kept holding it already, the two pieces are the shop's to sort out. */
     public function testASerialNumberTheProductKeptAlreadyHoldsRefusesTheMerge(): void
     {

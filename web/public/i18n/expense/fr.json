@@ -111,6 +111,14 @@
       "keep": "Ne rien changer",
       "corrected": "Fournisseur de la dépense corrigé.",
       "undo_refused": "{{why}} Le fournisseur n’a pas été remis comme avant."
-    }
+    },
+    "record": {
+      "title": "Comptabiliser cette dépense ?",
+      "message": "Elle entre dans les comptes pour {{total}}, taxes comprises, et ne change plus. Elle pourra être payée, et un justificatif tardif joint.",
+      "confirm": "Comptabiliser",
+      "keep": "Garder le brouillon"
+    },
+    "recorded_said": "La dépense est comptabilisée.",
+    "paid_said": "La dépense est payée."
   }
 }

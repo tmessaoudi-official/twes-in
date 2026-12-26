@@ -481,8 +481,10 @@ export class DescriptorForm {
       .sections.flatMap((section) => section.fields)
       .find((field) => this.form().controls[field.id]?.invalid);
     if (!first) return;
+    const field = `[data-testid="field-${first.id}"]`;
+    // Material's checkbox takes no cursor itself: the box inside it does.
     this.host.nativeElement
-      .querySelector<HTMLElement>(`[data-testid="field-${first.id}"]`)
+      .querySelector<HTMLElement>(`mat-checkbox${field} input, ${field}:not(mat-checkbox)`)
       ?.focus();
   }
 }

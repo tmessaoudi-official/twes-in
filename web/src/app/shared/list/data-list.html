@@ -628,10 +628,10 @@
               <!-- A plain value sits in a box of its own direction, so one cut short keeps its start in sight in a
                    screen of the other direction, and one with no letter of its own (a phone, a code) keeps its
                    order; an end column's box sits at the cell's end. -->
-              @if (column.id === linkColumnId() && descriptor().link; as link) {
+              @if (column.id === linkColumnId() ? rowLink(row) : null; as link) {
                 @if (cellTemplates().get(column.id); as template) {
                   <a
-                    [routerLink]="link(row)"
+                    [routerLink]="link"
                     [queryParams]="descriptor().linkQuery?.(row) ?? null"
                     [queryParamsHandling]="descriptor().linkQuery?.(row) ? 'merge' : null"
                     class="twes-row-link"
@@ -641,7 +641,7 @@
                   </a>
                 } @else {
                   <a
-                    [routerLink]="link(row)"
+                    [routerLink]="link"
                     [queryParams]="descriptor().linkQuery?.(row) ?? null"
                     [queryParamsHandling]="descriptor().linkQuery?.(row) ? 'merge' : null"
                     class="twes-row-link twes-value"
@@ -811,9 +811,9 @@
 <!-- What a card leads with: the column that names the record, a real link when the list has one, and the cell's
      own template when it declared one — a number beside its type, a name beside a badge. -->
 <ng-template #cardTitle let-row let-column="column" let-slotted="slotted">
-  @if (descriptor().link; as link) {
+  @if (rowLink(row); as link) {
     <a
-      [routerLink]="link(row)"
+      [routerLink]="link"
       [queryParams]="descriptor().linkQuery?.(row) ?? null"
       [queryParamsHandling]="descriptor().linkQuery?.(row) ? 'merge' : null"
       class="twes-row-link"

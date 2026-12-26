@@ -49,7 +49,7 @@ import { LineCatalogue } from '../invoices/line-catalogue';
 import { taxNames } from '../invoices/tax-names';
 import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
-import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
+import { type ActionConfirm, kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
@@ -64,12 +64,15 @@ import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
-import { unsavedChanges } from '../shared/form/dirty-count';
+import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
 import { FileDrop } from '../shared/form/file-drop';
 import { WebParameters } from '../shared/build/web-parameters';
 import { keptForm } from '../shared/form/kept/kept-form';
 import { DocumentCustomer } from '../shared/documents/document-customer';
+import { DocumentRefusals } from '../shared/documents/document-refusals';
+import { DraftPreview } from '../shared/documents/draft-preview';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -435,9 +438,19 @@ export class QuotePage {
     return linesArray(current?.lines ?? [], options, this.customer()).getRawValue();
   });
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
+  /** Everything typed and not saved: the header, the lines and who the quote is for. */
+  private readonly changes = computed(
+    () => this.headerChanges() + this.lineChanges() + this.named.changes(),
+  );
 
   /** The number the draft would carry if sent now, said on the question before sending; null until known. */
-  private readonly nextNumber = signal<string | null>(null);
+  private readonly numbering = new DraftPreview(
+    () =>
+      this.company() && this.current()?.status === 'draft' && this.mayWrite()
+        ? (this.current() ?? null)
+        : null,
+    (draft) => this.facade.nextNumber(this.company()?.id ?? '', draft.id),
+  );
 
   /**
    * What sending will do, said precisely before it is done, as an invoice's issue is: the number, who it is for and
@@ -446,10 +459,9 @@ export class QuotePage {
    */
   private sendPreview(): { message: string; messageParams?: Record<string, string> } {
     const current = this.current();
-    const number = this.nextNumber();
+    const number = this.numbering.value();
     const scale = this.scale();
-    const unsaved = this.headerChanges() + this.lineChanges() + this.named.changes();
-    if (!current || number === null || scale === null || unsaved > 0)
+    if (!current || number === null || scale === null || this.changes() > 0)
       return { message: 'quotes.actions.send_message' };
     return {
       message: 'quotes.actions.send_message_numbered',
@@ -460,6 +472,16 @@ export class QuotePage {
           `${this.format.amount(current.total, scale)} ${this.options()?.currency ?? ''}`,
         ),
       },
+    };
+  }
+
+  private sendConfirm(): ActionConfirm {
+    return {
+      kind: 'corrigeable',
+      title: 'quotes.actions.send_title',
+      ...this.sendPreview(),
+      confirmLabel: 'quotes.actions.confirm_send',
+      keepLabel: 'quotes.actions.keep',
     };
   }
 
@@ -489,6 +511,10 @@ export class QuotePage {
   });
   /** What the API refused the customer for (deactivated, merged into another), said under its picker. */
   protected readonly customerRefused = signal<FieldError | null>(null);
+  private readonly refusals = new DocumentRefusals(
+    () => [this.form(), this.lines()],
+    () => this.customerRefused.set(null),
+  );
   protected readonly searchCustomers = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
@@ -524,6 +550,14 @@ export class QuotePage {
         shown: this.editable() && this.form() !== null,
       },
       {
+        id: 'revert',
+        label: 'form.revert',
+        icon: 'restart_alt',
+        disabled: busy,
+        run: () => this.revert(),
+        shown: this.editable() && this.form() !== null && this.changes() > 0,
+      },
+      {
         id: 'send',
         next: true,
         label: 'quotes.actions.send',
@@ -534,13 +568,13 @@ export class QuotePage {
         shown: status === 'draft' && this.mayWrite(),
         // Numbering is for good and the content is fixed from then on, but a quote not yet answered is classed without
         // follow-up, its number kept, as a validated delivery note is cancelled: corrected, not final.
-        confirm: {
-          kind: 'corrigeable',
-          title: 'quotes.actions.send_title',
-          ...this.sendPreview(),
-          confirmLabel: 'quotes.actions.confirm_send',
-          keepLabel: 'quotes.actions.keep',
+        confirm: this.sendConfirm(),
+        // Another document may have taken the number since the draft was read: the question waits for the one it gets now.
+        before: async () => {
+          await this.numbering.readNow();
+          return true;
         },
+        confirmNow: () => this.sendConfirm(),
       },
       {
         id: 'accept',
@@ -822,19 +856,6 @@ export class QuotePage {
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
     });
-    // Read again whenever the draft is read again: a save, another person's change, another quote sent.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      const asked = companyId && current?.status === 'draft' && this.mayWrite() ? current : null;
-      untracked(() => {
-        this.nextNumber.set(null);
-        if (asked === null || !companyId) return;
-        void this.facade.nextNumber(companyId, asked.id).then((number) => {
-          if (this.current() === asked) this.nextNumber.set(number);
-        });
-      });
-    });
     // Waits for the new quote and its options only, then forgets the customer from the address.
     effect(() => {
       const customerId = this.customerId();
@@ -876,7 +897,7 @@ export class QuotePage {
     const before = this.customer();
     const customer = this.named.choose(option?.id ?? null);
     this.customerMissing.set(customer === null);
-    this.customerRefused.set(null);
+    this.refusals.drop();
     if (this.error() === 'customer_unavailable') this.facade.clearError();
     const lines = this.lines();
     if (lines !== null && customer !== null) takeCustomerDiscount(lines, before, customer);
@@ -897,6 +918,9 @@ export class QuotePage {
     return this.acting.run(() => this.saveTyped());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<QuoteRow>(this.form, this.sync);
+
   private async saveTyped(): Promise<void> {
     const companyId = this.company()?.id;
     if (this.named.reading() !== null) await this.named.reading();
@@ -905,9 +929,16 @@ export class QuotePage {
     if (!companyId || input === null) return;
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.create(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.create(companyId, input),
+        (made) => this.facade.revise(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('quotes.saved');
+        if (this.firstSave.typedMeanwhile(showed)) {
+          await this.saveTyped();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work.
         this.unsaved.savedAndLeaving();
         this.handedOver = true;
@@ -927,6 +958,17 @@ export class QuotePage {
   private revisedHere(showed: Shown): void {
     const form = this.form();
     if (form !== null) this.sync.savedHere(form, showed);
+    this.refusals.drop();
+  }
+
+  /** Back to the saved quote, or to what a new one opened on: its header, its lines and its customer. */
+  private revert(): void {
+    const form = this.form();
+    if (form !== null) revertToSaved(form, this.savedHeader());
+    this.named.takeSaved();
+    this.customerMissing.set(false);
+    this.refusals.drop();
+    this.linesVersion.update((version) => version + 1);
   }
 
   /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
@@ -972,6 +1014,7 @@ export class QuotePage {
     const header = rest.filter((each) => each.field !== 'customerId');
     const unplaced = header.length > 0 ? (this.headerEditor()?.showRefused(header) ?? header) : [];
     this.refusalLine.placed(refusals, unplaced);
+    this.refusals.held();
   }
 
   protected async send(): Promise<void> {
@@ -1104,7 +1147,7 @@ export class QuotePage {
     if (!companyId || quote === null || this.busy()) return;
     const id = quote.id;
     const target = await this.chooseTarget(companyId, quote);
-    if (target === null) return;
+    if (target === null || target === 'unread') return;
     const invoiced =
       target.draftId === null
         ? await this.facade.invoice(companyId, id)
@@ -1123,13 +1166,21 @@ export class QuotePage {
   /**
    * Where the quote is invoiced: asked only when its customer has a draft in its establishment to add it to, otherwise
    * it starts a new invoice as it always did. A quote with a discount on the whole always does: spread over another
-   * document's lines it would move tax between rates, which the API refuses. Null when the person left the question.
+   * document's lines it would move tax between rates, which the API refuses. Null when the person left the question,
+   * `unread` when the drafts could not be read: nothing is invoiced then, as a second draft would be made without the
+   * question, and the failure is said.
    */
-  private async chooseTarget(companyId: string, quote: QuoteRow): Promise<InvoiceTarget | null> {
+  private async chooseTarget(
+    companyId: string,
+    quote: QuoteRow,
+  ): Promise<InvoiceTarget | 'unread' | null> {
     if (hasWholeDiscount(quote.discountAmount)) return { draftId: null };
     const drafts = await this.facade.draftsOf(companyId, quote.customerId, quote.establishmentId);
-    // A lookup that failed is said in `error`; the quote then still starts a new invoice rather than going nowhere.
-    if (drafts === null || drafts.length === 0) return { draftId: null };
+    if (drafts === null) {
+      if (this.id() !== quote.id) saidOfTheOneLeft(this.feedback, 'quotes.errors', this.facade);
+      return 'unread';
+    }
+    if (drafts.length === 0) return { draftId: null };
     return askInvoiceTarget(
       this.dialog,
       QUOTE_INVOICE_TARGET,
@@ -1173,7 +1224,8 @@ export class QuotePage {
 
   /**
    * Whether « Livrer » is offered: an accepted quote not invoiced whole, with no discount on its total and no deposit
-   * that stands (which only the invoice of the whole shares out or gives back), something left to deliver, and the right to.
+   * that stands (which only the invoice of the whole shares out or gives back), something left to deliver, and the right to:
+   * delivering writes a note and only reads the quote, so it asks no right to write quotes, as the API asks none.
    */
   protected readonly deliverable = computed(() => {
     const quote = this.current();
@@ -1184,7 +1236,6 @@ export class QuotePage {
       !hasWholeDiscount(quote.discountAmount) &&
       quote.deposits.every((deposit) => !deposit.stands) &&
       quote.deliveries.some((line) => /[1-9]/.test(line.left)) &&
-      this.mayWrite() &&
       this.mayDeliver()
     );
   });

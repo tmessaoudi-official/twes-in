@@ -102,13 +102,15 @@
         <h2 id="legal-texts-title" class="text-heading">
           {{ 'platform.legal.texts' | translate }}
         </h2>
-        <p class="text-sm" data-testid="legal-waiting">
-          @if (waitingTotal() === 0) {
-            {{ 'platform.legal.all_validated' | translate }}
-          } @else {
-            {{ 'platform.legal.waiting' | translate: { count: waitingTotal() } }}
-          }
-        </p>
+        @if (read()) {
+          <p class="text-sm" data-testid="legal-waiting">
+            @if (waitingTotal() === 0) {
+              {{ 'platform.legal.all_validated' | translate }}
+            } @else {
+              {{ 'platform.legal.waiting' | translate: { count: waitingTotal() } }}
+            }
+          </p>
+        }
       </div>
       <app-select
         class="w-full max-w-72"
@@ -121,68 +123,70 @@
         testId="legal-overview-language"
       />
     </div>
-    <div class="relative overflow-x-auto" [appScrollBox]="'platform.legal.texts' | translate">
-      <table class="twes-legal-table twes-stack-table" data-testid="legal-overview">
-        <thead>
-          <tr>
-            <th scope="col">{{ 'platform.legal.page' | translate }}</th>
-            <th scope="col" [attr.lang]="language()">
-              <bdi>{{ names[language()] }}</bdi>
-            </th>
-            <th scope="col">{{ 'platform.legal.others' | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (page of pages; track page) {
-            @let row = statusOf(page, language());
-            @let other = others().get(page)!;
+    @if (read()) {
+      <div class="relative overflow-x-auto" [appScrollBox]="'platform.legal.texts' | translate">
+        <table class="twes-legal-table twes-stack-table" data-testid="legal-overview">
+          <thead>
             <tr>
-              <th scope="row">{{ 'legal.pages.' + page | translate }}</th>
-              <td [attr.data-label]="names[language()]">
-                <button
-                  mat-button
-                  type="button"
-                  [attr.aria-pressed]="isOpen(page, language())"
-                  (click)="open(page, language())"
-                  [attr.data-testid]="'legal-cell-' + page + '-' + language()"
-                >
-                  @if (row === undefined || !row.written || row.publishedOn === null) {
-                    {{ 'platform.legal.none' | translate }}
-                  } @else if (row.validated) {
-                    {{ 'platform.legal.validated' | translate: { date: row.publishedOn | day } }}
-                  } @else {
-                    {{ 'platform.legal.draft' | translate: { date: row.publishedOn | day } }}
-                  }
-                </button>
-                @if (row?.draftChanged) {
-                  <span class="block text-xs" [attr.data-testid]="'legal-shipped-' + page">{{
-                    'platform.legal.draft_changed' | translate
-                  }}</span>
-                }
-              </td>
-              <td
-                [attr.data-label]="'platform.legal.others' | translate"
-                [attr.data-testid]="'legal-others-' + page"
-              >
-                @if (other.count === 0) {
-                  {{ 'platform.legal.others_done' | translate }}
-                } @else {
-                  {{ 'platform.legal.others_waiting' | translate: { count: other.count } }}
-                  @for (part of other.parts; track $index) {
-                    @if (part.kind === 'language') {
-                      <bdi [attr.lang]="part.language">{{ part.name }}</bdi>
+              <th scope="col">{{ 'platform.legal.page' | translate }}</th>
+              <th scope="col" [attr.lang]="language()">
+                <bdi>{{ names[language()] }}</bdi>
+              </th>
+              <th scope="col">{{ 'platform.legal.others' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (page of pages; track page) {
+              @let row = statusOf(page, language());
+              @let other = others().get(page)!;
+              <tr>
+                <th scope="row">{{ 'legal.pages.' + page | translate }}</th>
+                <td [attr.data-label]="names[language()]">
+                  <button
+                    mat-button
+                    type="button"
+                    [attr.aria-pressed]="isOpen(page, language())"
+                    (click)="open(page, language())"
+                    [attr.data-testid]="'legal-cell-' + page + '-' + language()"
+                  >
+                    @if (row === undefined || !row.written || row.publishedOn === null) {
+                      {{ 'platform.legal.none' | translate }}
+                    } @else if (row.validated) {
+                      {{ 'platform.legal.validated' | translate: { date: row.publishedOn | day } }}
                     } @else {
-                      <!-- value-direction: what joins the languages of the list, in the screen's language -->
-                      {{ part.text }}
+                      {{ 'platform.legal.draft' | translate: { date: row.publishedOn | day } }}
+                    }
+                  </button>
+                  @if (row?.draftChanged) {
+                    <span class="block text-xs" [attr.data-testid]="'legal-shipped-' + page">{{
+                      'platform.legal.draft_changed' | translate
+                    }}</span>
+                  }
+                </td>
+                <td
+                  [attr.data-label]="'platform.legal.others' | translate"
+                  [attr.data-testid]="'legal-others-' + page"
+                >
+                  @if (other.count === 0) {
+                    {{ 'platform.legal.others_done' | translate }}
+                  } @else {
+                    {{ 'platform.legal.others_waiting' | translate: { count: other.count } }}
+                    @for (part of other.parts; track $index) {
+                      @if (part.kind === 'language') {
+                        <bdi [attr.lang]="part.language">{{ part.name }}</bdi>
+                      } @else {
+                        <!-- value-direction: what joins the languages of the list, in the screen's language -->
+                        {{ part.text }}
+                      }
                     }
                   }
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   </section>
 
   @if (opened(); as current) {
@@ -240,6 +244,7 @@
         <label class="flex flex-col gap-1">
           <span>{{ 'platform.legal.body' | translate }}</span>
           <textarea
+            #bodyInput
             class="twes-legal-editor"
             rows="20"
             [value]="text()"

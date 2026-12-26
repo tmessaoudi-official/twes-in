@@ -11,8 +11,8 @@ namespace App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use App\Module\Inventory\Application\KeepReorderPoints;
 use App\Module\Inventory\Application\ProductNotInCompany;
+use App\Module\Inventory\Application\Watch\KeepReorderPoints;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Resource\ProductReorderPointResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
