@@ -18,7 +18,7 @@ while (($#)); do
     *) echo "coming-gated: unknown argument $1" >&2; exit 2 ;;
   esac
 done
-exempt=(web/src/app/shell/coming-page.html web/src/app/shell/command-palette.html)
+exempt=(web/src/app/shell/pages/coming-page.html web/src/app/shell/command-palette.html)
 mapfile -t sites < <(cd "$root" && git ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$' | xargs -r grep -l 'shell\.soon' 2>/dev/null)
 if ((${#sites[@]} == 0)); then
   echo "coming-gated: FAIL — no template draws the « Bientôt » chip (shell.soon): the gate would pass over nothing"

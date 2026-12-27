@@ -17,7 +17,7 @@
 
 import_installation() { # archive
   local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake='' undone=''
-  local folder folder_id images_from='twes export --with-images on the other computer, or the network here' kept='the other computer still has it all'
+  local folder folder_id fixed='' images_from='twes export --with-images on the other computer, or the network here' kept='the other computer still has it all'
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
   [[ ! -f "$state/import-in-progress" ]] || retake=1
   [[ ! -f "$state/reset-in-progress" ]] || undone=$(sed -n 1p "$state/reset-in-progress")
@@ -111,6 +111,13 @@ import_installation() { # archive
     set_value BACKUP_DIRECTORY ''
     set_value BACKUP_FOLDER_ID ''
   fi
+  # Nor is the address its router kept for it: this computer's own is read at each start until one is fixed here.
+  if [[ -z "$undone" && -n "$(value LAN_HOST)" ]]; then
+    fixed="
+     The other computer's fixed address was not kept: once the router keeps one for this computer, give it as LAN_HOST in
+     $values, then twes start."
+    set_value LAN_HOST ''
+  fi
   mkdir -p "$keys" "$records"; chmod 700 "$keys"
   cp -a "$import_work/keys/." "$keys/"
   tar -xOf "$archive" releases.tar | tar -C "$records" -xf -
@@ -173,7 +180,7 @@ import_installation() { # archive
 What is left by hand, in this order:
   1. Switch the other computer's installation off for good (on it: twes hold on): two installations would number the
      same series twice.
-  2. The shop's phones and tills: open https://$(cat "$state/lan-host") once; the authority they trust came along.
+  2. The shop's phones and tills: open https://$(cat "$state/lan-host") once; the authority they trust came along.$fixed
   3. Schedule the start at boot and the quarter-hour tick here: twes schedule (Windows: install.ps1).
   4. The backups now go to this computer's Docker volume: name a second disk with BACKUP_DIRECTORY in $values, then
      twes start; the off-site copy follows as it was (twes status says it).

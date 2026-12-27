@@ -112,6 +112,8 @@ SET=(env)
 mkdir "$TMPDIR/none"; for tool in bash env dirname jq printf; do ln -s "$(type -P "$tool")" "$TMPDIR/none/$tool"; done
 out=$(DEV_TAILNET_HOST="$NAME:8444" PATH="$TMPDIR/none" bash "$SCRIPT" on 2>&1); check "no Tailscale here: named before anything" $? 2 "$out" "tailscale"
 out=$(DEV_TAILNET_HOST="$NAME:8444" PATH="$TMPDIR/none" bash "$SCRIPT" status 2>&1); check "  and make up goes on" $? 0 "$out" "tailscale"
+mkdir "$TMPDIR/no-jq"; for tool in bash dirname env; do ln -s "$(type -P "$tool")" "$TMPDIR/no-jq/$tool"; done; printf '#!/bin/sh\n' > "$TMPDIR/no-jq/tailscale"; chmod +x "$TMPDIR/no-jq/tailscale"
+out=$(DEV_TAILNET_HOST="$NAME:8444" PATH="$TMPDIR/no-jq" bash "$SCRIPT" status 2>&1); check "  without jq too, said" $? 0 "$out" "jq is not installed here"
 
 # The Makefile: the name is read from the shell, then from .env.local, which git ignores.
 mkdir "$TMPDIR/tree"; cp "$ROOT/Makefile" "$TMPDIR/tree/Makefile"

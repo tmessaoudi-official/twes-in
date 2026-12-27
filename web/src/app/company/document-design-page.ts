@@ -262,7 +262,7 @@ export class DocumentDesignPage implements OnInit {
     const changes = designChanges(this.saved(), chosen);
     if (!companyId || this.busy() || this.form.invalid || changes.length === 0) return;
     if (await this.settings.save(companyId, versioned(changes, this.versions))) {
-      this.adopt(savedDesign(this.settings.rows()));
+      this.adopt(savedDesign(this.settings.rows()), chosen);
       this.feedback.success('documents.saved');
     } else if (this.settings.error() === 'record_changed') {
       // The form shows the design as it is now saved. What is saved is what was chosen here when this save was sent
@@ -305,15 +305,26 @@ export class DocumentDesignPage implements OnInit {
     }
   }
 
-  /** Takes a design as the saved one and shows it, without asking for a second preview. */
-  private adopt(design: DocumentDesign): void {
+  /**
+   * Takes a design as the saved one and shows it, without asking for a second preview. What was chosen since `sent`,
+   * while its save was on its way, stays chosen over it.
+   */
+  private adopt(design: DocumentDesign, sent: DocumentDesign = this.chosen()): void {
+    const now = this.chosen();
+    const since = (Object.keys(now) as (keyof DocumentDesign)[]).filter(
+      (key) => !Object.is(now[key], sent[key]),
+    );
+    const shown = {
+      ...design,
+      ...Object.fromEntries(since.map((key) => [key, now[key]])),
+    } as DocumentDesign;
     this.saved.set(design);
     this.versions = versionsAt(this.settings.rows(), 'company');
-    this.form.setValue({ ...design }, { emitEvent: false });
-    this.locked.set(design.logoKeepsProportions);
-    this.manyCopies.set(design.watermarkCopies !== '1');
-    this.form.markAsPristine();
-    this.changes.set(0);
+    this.form.setValue({ ...shown }, { emitEvent: false });
+    this.locked.set(shown.logoKeepsProportions);
+    this.manyCopies.set(shown.watermarkCopies !== '1');
+    if (since.length === 0) this.form.markAsPristine();
+    this.changes.set(designChanges(design, shown).length);
   }
 
   private chosen(): DocumentDesign {

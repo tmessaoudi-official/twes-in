@@ -29,6 +29,7 @@ import { ActivityFacade } from './activity-facade';
 import { ActivityPage } from './activity-page';
 import type { ActivityRow } from './activity-types';
 import { exportEntry } from '../shared/testing/list-export';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -176,6 +177,17 @@ describe('ActivityPage', () => {
     expect(row?.querySelector('[data-testid="activity-record"]')?.getAttribute('href')).toBe(
       '/invoices/i1',
     );
+  });
+
+  it('names a record without a link for whoever may not open it', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockReturnValue(false);
+    fixture = TestBed.createComponent(ActivityPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q('activity-a1')?.textContent).toContain('a émis la facture');
+    expect(q('activity-a1')?.querySelector('[data-testid="activity-record"]')).toBeNull();
   });
 
   it('shows an action it cannot say as recorded, and nobody when no one was signed in', () => {

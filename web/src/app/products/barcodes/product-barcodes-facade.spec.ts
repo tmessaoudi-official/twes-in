@@ -13,7 +13,7 @@ const unit: ProductBarcode = { role: 'unit', code: '3017620422003', quantity: 1,
 describe('ProductBarcodes', () => {
   const api = { replaceBarcodes: vi.fn(), product: vi.fn() };
   const products = { barcodesSaved: vi.fn() };
-  const vendors = { vendors: vi.fn() };
+  const vendors = { vendors: vi.fn(), vendor: vi.fn() };
   let facade: ProductBarcodes;
 
   beforeEach(() => {
@@ -21,6 +21,7 @@ describe('ProductBarcodes', () => {
     api.product.mockReset();
     products.barcodesSaved.mockReset();
     vendors.vendors.mockReset();
+    vendors.vendor.mockReset();
     TestBed.configureTestingModule({
       providers: [
         ProductBarcodes,
@@ -77,6 +78,27 @@ describe('ProductBarcodes', () => {
 
     expect(facade.refusal()).toBeNull();
     expect(facade.busy()).toBe(false);
+  });
+
+  it('names the supplier of a saved code though a switch off left it out of the active ones', async () => {
+    vendors.vendors.mockResolvedValue({
+      rows: [{ id: 'v1', number: 'F-1', name: 'Quincaillerie', isActive: true }],
+      total: 1,
+    });
+    vendors.vendor.mockResolvedValue({
+      id: 'v9',
+      number: 'F-9',
+      name: 'Visserie',
+      isActive: false,
+    });
+
+    await facade.loadSuppliers('c1', ['v1', 'v9']);
+
+    expect(vendors.vendor.mock.calls).toEqual([['c1', 'v9']]);
+    expect(facade.suppliers()).toEqual([
+      { id: 'v1', label: 'F-1 · Quincaillerie' },
+      { id: 'v9', label: 'F-9 · Visserie' },
+    ]);
   });
 
   /** The product page says it and reads the product again; this tab says nothing of its own. */
@@ -168,7 +190,7 @@ describe('ProductBarcodes', () => {
       }),
     );
 
-    await facade.loadSuppliers('c1');
+    await facade.loadSuppliers('c1', []);
 
     expect(facade.suppliers()).toHaveLength(130);
     expect(facade.suppliers().at(-1)).toEqual({ id: 'v130', label: 'F-130 · Fournisseur 130' });
@@ -176,11 +198,11 @@ describe('ProductBarcodes', () => {
 
   it('names the vendors when they could not be read for the supplier choice, and the network only when it was', async () => {
     vendors.vendors.mockRejectedValueOnce(new VendorsRefused('invalid'));
-    await facade.loadSuppliers('c1');
+    await facade.loadSuppliers('c1', []);
     expect(facade.refusal()?.code).toEqual({ unread: 'vendors', code: 'invalid' });
 
     vendors.vendors.mockRejectedValueOnce(new VendorsRefused('network'));
-    await facade.loadSuppliers('c1');
+    await facade.loadSuppliers('c1', []);
     expect(facade.refusal()?.code).toBe('network');
   });
 });

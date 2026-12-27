@@ -248,7 +248,7 @@ English: this file quotes the English labels. Their French counterparts:
 `make seed` runs `bin/console app:seed` inside the `api` container. It creates exactly this, and nothing else:
 
 - the five built-in **roles** and their permissions (`owner`: everything; `admin`: company settings, members,
-  and read and write on every module; `member`: day-to-day work, read-only on products, stock, vendors and expenses;
+  and read and write on every module, but neither the accounting export nor the wording of the company's texts; `member`: day-to-day work, read-only on products, stock, vendors and expenses;
   `clerk`: the till; `accountant`: read-only, with the accounting export; what each may not do is in the table below).
   The authoritative list is `SeedPlatform::BUILT_IN_ROLES` in `api/src/Tenancy/Application/Seed/SeedPlatform.php`.
 - the **operator** of § 3, with its authenticator, and the browser tests' own two, `e2e@twes.local` and
@@ -348,7 +348,7 @@ companies:
 | Role | Address | Password | What it may not do |
 |---|---|---|---|
 | `owner` | `owner@twes.local` | `twes-role-test-2026` | Nothing inside the company — it holds the wildcard `*`. It is never a platform operator. |
-| `admin` | `admin@twes.local` | `twes-role-test-2026` | Grant the owner role, or remove an owner or another admin. It grants the admin role unless the company chose « L’admin donne le rôle admin » off (Paramètres), which keeps that role to the owners. |
+| `admin` | `admin@twes.local` | `twes-role-test-2026` | Grant the owner role, or remove an owner or another admin; open « Export comptable »; word the company's texts. It grants the admin role unless the company chose « L’admin donne le rôle admin » off (Paramètres), which keeps that role to the owners. |
 | `member` | `member@twes.local` | `twes-role-test-2026` | Issue an invoice, record a payment, validate a delivery note, or see the members. Read-only on products, stock, vendors and expenses. |
 | `clerk` (« Caissier / Vendeur ») | `clerk@twes.local` | `twes-role-test-2026` | Draft or issue a credit note, validate a delivery note, delete or merge a customer, see a product's cost, or touch settings, members and roles. It issues invoices, records their payments, drafts delivery notes, adds and corrects customers, and receives what was ordered from a supplier. |
 | `accountant` (« Comptable », read-only) | `accountant@twes.local` | `twes-role-test-2026` | Write anything: no document, payment, expense, customer, setting or closing. It reads the invoices, credit notes, delivery notes, quotes, expenses, customers, vendors and the fiscal setup, and downloads « Export comptable »'s journals. No product, stock, member or role. |
@@ -526,7 +526,8 @@ what was there (`--json`: scope, who, when, the counts), as the journal goes wit
 
 ## 7. Run the checks
 
-These are exactly CI's jobs (`.github/workflows/ci.yml`). They need § 1's host toolchain.
+These are CI's jobs (`.github/workflows/ci.yml`), which alone also checks the production image. They run in the
+toolchain's containers.
 
 ```sh
 make gate-licences    # every line of scripts/gate/licences.list: the gates and each gate's own test, four at a time, every red named
@@ -536,6 +537,7 @@ make gate             # the three above
 make gate-docs        # the gates of that list alone, none of their tests or the suites: a change touching only docs/SPEC.md, docs/plans or docs/research
 make gate-stamps      # the Decisions Log stamps alone
 make stress           # the race tests (api/tests/Concurrency) on their own database, twes_test_stress, as CI's api job runs them
+make audit            # known vulnerabilities in what is shipped, Composer's packages and npm's, as CI's licences job runs it
 make rc-lane          # the API on PHP's release candidate and Symfony's next minor, on a copy: var/rc-lane/summary.md
 make e2e              # Playwright against the running stack (make up first)
 ```

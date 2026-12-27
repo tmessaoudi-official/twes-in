@@ -75,21 +75,21 @@
               <button
                 type="button"
                 class="twes-fold-heading"
-                [attr.aria-expanded]="folds.isOpen(group.section)"
+                [attr.aria-expanded]="isOpen(group.section)"
                 [attr.aria-controls]="'settings-list-' + group.section"
-                (click)="folds.toggle(group.section)"
+                (click)="toggle(group.section)"
                 [attr.data-testid]="'settings-fold-' + group.section"
               >
                 <span>{{ 'nav.sections.' + group.section | translate }}</span>
                 <mat-icon aria-hidden="true">{{
-                  folds.isOpen(group.section) ? 'expand_less' : 'expand_more'
+                  isOpen(group.section) ? 'expand_less' : 'expand_more'
                 }}</mat-icon>
               </button>
             }
           </h2>
           <mat-nav-list
             [id]="'settings-list-' + group.section"
-            [hidden]="!rail() && !folds.isOpen(group.section)"
+            [hidden]="!rail() && !isOpen(group.section)"
             [attr.aria-labelledby]="'settings-section-' + group.section"
           >
             @for (entry of group.entries; track entry.key) {

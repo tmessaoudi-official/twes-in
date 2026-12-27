@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { RouteGates } from '../shell/permission-guard';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { groupByDay, relativeTime } from './notification-days';
@@ -57,6 +58,7 @@ type Filter = 'all' | 'unread';
 export class NotificationPanel {
   private readonly facade = inject(NotificationsFacade);
   private readonly auth = inject(AuthFacade);
+  private readonly gates = inject(RouteGates);
   private readonly format = inject(FormatFacade);
   private readonly translate = inject(TranslateService);
   private readonly texts = inject(TextsParts);
@@ -71,6 +73,14 @@ export class NotificationPanel {
   protected readonly markFailed = this.facade.markFailed;
   protected readonly filters: readonly Filter[] = ['all', 'unread'];
   protected readonly filter = signal<Filter>('all');
+  /**
+   * What an empty list says. The API answers the latest entries and counts every unread one, so none unread among those
+   * held is « none » only when the count says so too.
+   */
+  protected readonly emptyKey = computed(() => {
+    if (this.filter() === 'all') return 'notifications.empty';
+    return this.unread() > 0 ? 'notifications.unread_older' : 'notifications.empty_unread';
+  });
   /** Moves once a minute, so "il y a 5 minutes" keeps up while the panel stays open. */
   private readonly now = signal(new Date());
 
@@ -104,7 +114,9 @@ export class NotificationPanel {
       rows: group.entries.map((entry) => {
         const record = notificationRecord(entry.type);
         const part = sentenceTexts(entry, record);
-        const allowed = record.permission === null || this.auth.hasPermission(record.permission);
+        const allowed =
+          (record.permission === null || this.auth.hasPermission(record.permission)) &&
+          (record.route === null || this.gates.opens([record.route]));
         return {
           entry,
           icon: record.icon,

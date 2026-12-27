@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application\Reversal;
 
-use App\Module\Inventory\Application\RaiseStockAlerts;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\StockMovementNotFound;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Exception\StockMovementNotTakenBack;
 use App\Module\Inventory\Domain\Model\StockMovement;

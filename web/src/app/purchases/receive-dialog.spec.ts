@@ -270,6 +270,30 @@ describe('ReceiveDialog', () => {
     },
   );
 
+  it.each([
+    ['a quantity', 'lines[0].quantity', 'receive-row-0-quantity'],
+    ['a place', 'lines[0].locationId', 'receive-row-0-place'],
+    ['a cost', 'lines[0].unitCost', 'receive-row-0-cost'],
+    ['a serial number', 'lines[2].lotCode', 'receive-row-1-serials'],
+    ['the day', 'receivedOn', 'receive-day'],
+    ['the reference', 'supplierReference', 'receive-reference'],
+    ['who received', 'receivedBy', 'receive-receiver-name'],
+  ])('puts the cursor on %s the API refused', async (_what, field, testId) => {
+    receive.mockResolvedValue({
+      code: 'invalid',
+      field,
+      refusal: { field, reason: 'unknown_choice', params: {} },
+    });
+    await open({ receiver: { required: false, members: Promise.resolve([]) } });
+    type('receive-row-1-serials', 'SN1\nSN2');
+    await settle();
+    confirm().focus();
+    confirm().click();
+    await settle();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q(testId)));
+  });
+
   it('stays open with no line of its own on a refusal already said elsewhere', async () => {
     receive.mockResolvedValue({ code: null, field: null, refusal: null });
     await open();

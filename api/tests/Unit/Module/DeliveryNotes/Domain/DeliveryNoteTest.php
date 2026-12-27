@@ -338,7 +338,7 @@ final class DeliveryNoteTest extends TestCase
      * The delivery is a moment, kept to the second in UTC: its day is the company's, so half past midnight in Tunis is
      * the issue day although it is still the day before in UTC, and nothing is delivered after now.
      */
-    public function testAValidatedNoteIsDeliveredAtAMomentFromItsIssueDayToNowAndThenNeverCancelled(): void
+    public function testAValidatedNoteIsDeliveredAtAMomentFromItsIssueDayToNowAndNeverAgain(): void
     {
         $note = $this->validated($this->customer, new DeliveryNoteHeader(new \DateTimeImmutable('2026-09-30')));
         self::assertNull($note->getDeliveredAt(), 'the day a validated note expects is not a delivery');
@@ -361,10 +361,13 @@ final class DeliveryNoteTest extends TestCase
         $abandoned->cancel($this->now);
         $cancelled = $this->validated($this->customer, new DeliveryNoteHeader());
         $cancelled->cancel($later);
+        $invoiced = $this->validated($this->customer, new DeliveryNoteHeader());
+        $invoiced->markInvoiced(Uuid::v7(), $later);
+        $invoicedNumber = ['reference' => $invoiced->getNumber() ?? self::fail('a validated note is numbered')];
         $cancelledNumber = ['reference' => $cancelled->getNumber() ?? self::fail('a validated note is numbered')];
         foreach ([
             'deliver again' => [static fn () => $note->deliver($later, $later, ReceiverRule::Optional), 'note_delivered_already', $number],
-            'cancel' => [static fn () => $note->cancel($later), 'note_not_cancellable', $number],
+            'cancel an invoiced note' => [static fn () => $invoiced->cancel($later), 'note_not_cancellable', $invoicedNumber],
             'deliver a cancelled note' => [static fn () => $cancelled->deliver($later, $later, ReceiverRule::Optional), 'note_not_validated', $cancelledNumber],
             'cancel again' => [static fn () => $cancelled->cancel($later), 'note_cancelled_already', $cancelledNumber],
             'deliver a draft, which has no number to be named by' => [static fn () => $draft->deliver($later, $later, ReceiverRule::Optional), 'note_draft_not_validated', []],
@@ -407,6 +410,13 @@ final class DeliveryNoteTest extends TestCase
         self::assertSame([DeliveryNoteStatus::Cancelled, 'BL-2026-00001'], [$note->getStatus(), $note->getNumber()]);
         self::assertEquals($later, $note->getUpdatedAt());
         self::assertEquals([new DeliveryNoteCancelled($note->getId(), $this->company->getId(), $this->establishment()->getId(), 'BL-2026-00001')], $note->releaseEvents());
+
+        $delivered = $this->validated($this->customer, new DeliveryNoteHeader());
+        $delivered->deliver($later, $later, ReceiverRule::Optional);
+        $delivered->releaseEvents();
+        $delivered->cancel($later);
+        self::assertSame(DeliveryNoteStatus::Cancelled, $delivered->getStatus());
+        self::assertCount(1, $delivered->releaseEvents(), 'one said delivered by mistake brings its goods back too');
     }
 
     public function testANumberedNoteKeepsTheOnePdfItWasIssuedWith(): void

@@ -20,6 +20,8 @@ import { TwoFactorPage } from './two-factor-page';
 import { provideStillAppearance } from '../shared/testing/appearance';
 import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedback';
 import { Feedback } from '../shared/feedback/feedback';
+import { LiveChanges } from '../shared/realtime/live-changes';
+import { NotificationsFacade } from '../notifications/notifications-facade';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -64,6 +66,7 @@ function signedIn(mfa: MfaStatus): SignedInState {
 describe('TwoFactorPage', () => {
   let facade: {
     me: ReturnType<typeof signal<SignedInState | null>>;
+    needsEnrolment: () => boolean;
     beginTotpEnrolment: ReturnType<typeof vi.fn>;
     confirmTotpEnrolment: ReturnType<typeof vi.fn>;
     regenerateRecoveryCodes: ReturnType<typeof vi.fn>;
@@ -75,7 +78,12 @@ describe('TwoFactorPage', () => {
     beginTotpReplacement: ReturnType<typeof vi.fn>;
     confirmTotpReplacement: ReturnType<typeof vi.fn>;
     switchPasskeySignIn: ReturnType<typeof vi.fn>;
+    checkSession: ReturnType<typeof vi.fn>;
   };
+  let live: { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> };
+  /** What the tab's connection hears said to this person. */
+  const said = (change: { kind: string; action: string }) =>
+    TestBed.inject(LiveChanges).receive({ type: 'changed', id: null, actor: null, ...change });
   let stepUp: { request: ReturnType<typeof vi.fn> };
   /** What the removal's confirmation answers: yes, unless a case keeps the factor. */
   let dialog: { open: ReturnType<typeof vi.fn> };
@@ -100,6 +108,10 @@ describe('TwoFactorPage', () => {
   ) {
     facade = {
       me: signal<SignedInState | null>(signedIn(mfa)),
+      needsEnrolment: () => {
+        const held = facade.me()?.mfa;
+        return held !== undefined && held.required && !held.enrolled;
+      },
       beginTotpEnrolment: vi.fn().mockResolvedValue({
         ok: true,
         enrolment: { secret: SECRET, provisioningUri: URI },
@@ -120,7 +132,9 @@ describe('TwoFactorPage', () => {
       }),
       confirmTotpReplacement: vi.fn(),
       switchPasskeySignIn: vi.fn(),
+      checkSession: vi.fn(),
     };
+    live = { connect: vi.fn(), disconnect: vi.fn() };
     stepUp = { request: vi.fn().mockResolvedValue(true) };
     dialog = { open: vi.fn(() => ({ afterClosed: () => of(true) })) };
     shapeBegin(facade.beginTotpEnrolment, stepUp.request);
@@ -130,6 +144,7 @@ describe('TwoFactorPage', () => {
         provideRouter([]),
         { provide: AuthFacade, useValue: facade },
         { provide: Session, useExisting: AuthFacade },
+        { provide: NotificationsFacade, useValue: live },
         { provide: PasskeyClient, useValue: passkeyClient },
         { provide: StepUp, useValue: stepUp },
         { provide: MatDialog, useValue: dialog },
@@ -1018,6 +1033,137 @@ describe('TwoFactorPage', () => {
       );
     },
   );
+
+  /** An account holding both factors, so that one taken away leaves the other. */
+  const both: MfaStatus = {
+    enrolled: true,
+    required: false,
+    totp: true,
+    passkeys: 1,
+    recoveryCodes: 10,
+    passkeySignIn: false,
+    passkeySignInAllowed: false,
+    passkeysHere: 1,
+    passkeysGone: 0,
+  };
+
+  // A definitive act on what protects the account: only the last factor's removal said it was done.
+  it('says a factor taken away while another stays, and one added beside another', async () => {
+    const rendered = await render(both, [laptop]);
+    const said = () =>
+      (TestBed.inject(Feedback) as RecordedFeedback).said.map(({ kind, key, params }) => ({
+        kind,
+        key,
+        params,
+      }));
+    facade.addPasskey.mockResolvedValue({
+      ok: true,
+      passkey: { ...laptop, id: 'p2', name: 'Phone' },
+      recoveryCodes: [],
+    });
+    await addPasskey(rendered, 'Phone');
+    expect(said()).toEqual([
+      expect.objectContaining({
+        kind: 'success',
+        key: 'auth.two_factor.passkey_added',
+        params: { name: 'Phone' },
+      }),
+    ]);
+
+    facade.removePasskey.mockResolvedValue({ ok: true });
+    rendered.query<HTMLButtonElement>('two-factor-passkey-remove')!.click();
+    await settle(rendered.fixture);
+    expect(said().at(-1)).toMatchObject({
+      kind: 'success',
+      key: 'auth.two_factor.passkey_removed',
+      params: { name: 'Work laptop' },
+    });
+
+    facade.removeAuthenticator.mockImplementation(async () => {
+      facade.me.set(signedIn({ ...both, totp: false }));
+      return { ok: true };
+    });
+    rendered.query<HTMLButtonElement>('two-factor-app-remove')!.click();
+    await settle(rendered.fixture);
+    expect(said().at(-1)).toMatchObject({
+      kind: 'success',
+      key: 'auth.two_factor.app_removed',
+    });
+    expect(said()).toHaveLength(3);
+  });
+
+  // One signal held the page's buttons and worded them too: a passkey going away read as codes being generated.
+  it('says work under way only on the button that was pressed, the others held back in their own words', async () => {
+    const rendered = await render(both, [laptop]);
+    facade.removePasskey.mockReturnValue(new Promise(() => undefined));
+    rendered.query<HTMLButtonElement>('two-factor-passkey-remove')!.click();
+    await settle(rendered.fixture);
+
+    const words = (id: string) => rendered.query<HTMLButtonElement>(id)!.textContent!.trim();
+    expect(rendered.query<HTMLButtonElement>('two-factor-regenerate-submit')!.disabled).toBe(true);
+    expect(words('two-factor-regenerate-submit')).toBe('auth.two_factor.regenerate');
+    expect(words('two-factor-passkey-add')).toBe('auth.two_factor.passkey_add');
+  });
+
+  it('says the codes are being made on the button that asked for them', async () => {
+    const rendered = await render(both, [laptop]);
+    facade.regenerateRecoveryCodes.mockReturnValue(new Promise(() => undefined));
+    await regenerate(rendered, '123456');
+
+    expect(rendered.query('two-factor-regenerate-submit')!.textContent!.trim()).toBe(
+      'auth.two_factor.regenerating',
+    );
+    expect(rendered.query('two-factor-passkey-add')!.textContent!.trim()).toBe(
+      'auth.two_factor.passkey_add',
+    );
+  });
+
+  // The same person on another device: the page stands outside the shell, where nothing else hears it for them.
+  it.each([
+    [
+      'once one was added or removed on another device',
+      () => said({ kind: 'session', action: 'session.changed' }),
+    ],
+    // What was said while the connection was away is not said again.
+    ['once a lost connection is back', () => TestBed.inject(LiveChanges).reconnected()],
+  ])('shows the factors as they now are %s', async (_when, heard) => {
+    const rendered = await render(both, [laptop]);
+    expect(live.connect).toHaveBeenCalledWith({ centre: false });
+    facade.checkSession.mockImplementation(async () =>
+      facade.me.set(signedIn({ ...both, totp: false, recoveryCodes: 9 })),
+    );
+    facade.listPasskeys.mockResolvedValue({
+      ok: true,
+      passkeys: [laptop, { ...laptop, id: 'p2', name: 'Phone' }],
+    });
+
+    heard();
+    await vi.waitFor(() => expect(listed(rendered)).toEqual(['Work laptop', 'Phone']));
+    expect(rendered.query('two-factor-regenerate-form')).toBeNull();
+    expect(rendered.query('two-factor-app-start')).not.toBeNull();
+  });
+
+  // The API refuses such an account everything but its enrolment, the connection's token included.
+  it('asks for no connection until an account that must set a factor up has one', async () => {
+    const rendered = await render({ ...both, required: true, enrolled: false, totp: false });
+    expect(live.connect).not.toHaveBeenCalled();
+
+    facade.me.set(signedIn({ ...both, required: true }));
+    await settle(rendered.fixture);
+    expect(live.connect).toHaveBeenCalledWith({ centre: false });
+  });
+
+  it('offers to start again, asking nothing unasked, once the last factor went on another device', async () => {
+    const rendered = await render(both, [laptop]);
+    facade.checkSession.mockImplementation(async () =>
+      facade.me.set(signedIn({ ...both, enrolled: false, totp: false, passkeys: 0 })),
+    );
+    facade.listPasskeys.mockResolvedValue({ ok: true, passkeys: [] });
+
+    said({ kind: 'session', action: 'session.changed' });
+    await vi.waitFor(() => expect(rendered.query('two-factor-app-start')).not.toBeNull());
+    expect(facade.beginTotpEnrolment).not.toHaveBeenCalled();
+  });
 
   // Mon compte's warning sends its action here: the cursor lands where it is done, and nothing is done for the person.
   it.each([

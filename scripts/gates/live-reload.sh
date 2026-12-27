@@ -27,7 +27,7 @@ declare -A exempt=(
   [web/src/app/inventory/location-labels-page.ts]="a sheet of labels read once for the printer"
   [web/src/app/account/account-page.ts]="reads the person's companies, which the shell reads again on every membership, company and grant change"
   [web/src/app/account/connected-devices.ts]="a device signing in is recorded outside any unit of work, so no change is said of it: read when opened"
-  [web/src/app/auth/two-factor-page.ts]="the person's own passkeys and factors, changed by them alone, and every change mailed to them"
+  [web/src/app/auth/two-factor-page.ts]="hears the session itself (LiveChanges.on), standing outside the shell, and reads its passkeys again with it"
   [web/src/app/auth/login-page.ts]="signed out, with no live connection: reads whether sign-up is open"
   [web/src/app/signup/signup-page.ts]="signed out, with no live connection: reads whether sign-up is open"
   [web/src/app/signup/finish-signup-page.ts]="signed out, with no live connection: reads the link it was opened from"
@@ -136,6 +136,7 @@ SHOWN = {
     'productLabel': 'product',
     'productReference': 'product',
     'modelNumber': 'invoice',
+    'invoices': 'invoice',
     'establishmentCode': 'establishment',
     'establishmentName': 'establishment',
     'locationCode': 'stock_location',

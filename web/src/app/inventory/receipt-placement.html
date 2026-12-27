@@ -59,7 +59,10 @@
         </button>
       }
       <app-status-badge [tone]="tone()" data-testid="placement-status" role="status">
-        {{ 'inventory.placement.' + stand().state | translate: { left: stand().left } }}
+        {{
+          'inventory.placement.' + stand().state
+            | translate: { left: stand().left | amount: decimals() }
+        }}
       </app-status-badge>
     }
   </div>

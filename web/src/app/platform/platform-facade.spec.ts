@@ -119,6 +119,7 @@ describe('PlatformFacade', () => {
     accounts: vi.fn(),
     actOnAccount: vi.fn(),
     companies: vi.fn(),
+    company: vi.fn(),
     createCompany: vi.fn(),
     inviteOwner: vi.fn(),
     withdrawOwnerInvitation: vi.fn(),
@@ -225,6 +226,34 @@ describe('PlatformFacade', () => {
     expect(facade.readFailed()).toBe(false);
     expect(facade.refused().at).toBe('owner:c9');
     expect(facade.busy()).toBe(false);
+  });
+
+  it('reads alone the company of an open sheet its page does not hold, and again with the list', async () => {
+    const outside = { ...row, id: 'c9', name: 'Globex' };
+    api.company.mockResolvedValue(outside);
+    await facade.showCompany('c9');
+    expect(api.company).not.toHaveBeenCalled();
+
+    await facade.loadCompanies(LIST);
+    expect(facade.companies()).toEqual([row]);
+    expect(facade.decided()).toEqual(outside);
+
+    api.company.mockResolvedValue({ ...outside, status: 'active' });
+    await facade.refresh();
+    expect(facade.decided()).toEqual({ ...outside, status: 'active' });
+
+    api.company.mockClear();
+    await facade.showCompany(row.id);
+    await facade.showCompany(null);
+    await facade.refresh();
+    expect(api.company).not.toHaveBeenCalled();
+  });
+
+  it('holds no demand until it was read', async () => {
+    expect(facade.demand()).toBeNull();
+    api.moduleDemand.mockRejectedValue(new PlatformRefused('network'));
+    await facade.load();
+    expect(facade.demand()).toBeNull();
   });
 
   it('keeps a refused write said while the lists are read again after another operator’s change', async () => {

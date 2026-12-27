@@ -524,6 +524,17 @@ describe('translation files', () => {
     }
   });
 
+  // « Demande invalide. », one noun and no more, names neither what is wrong nor what to do, as other refusals do.
+  it('never answers a refusal with a bare « invalide »', () => {
+    const bare = /^(?:\p{L}+ (?:invalide|غير صالحة?)|Invalid \p{L}+)\.?$/u;
+    for (const lang of WRITTEN) {
+      const said = entriesOf(load(lang)).filter(
+        ([key, text]) => /(^|\.)(errors|refused)\./.test(key) && bare.test(text),
+      );
+      expect(said, lang).toEqual([]);
+    }
+  });
+
   it('every auth error code the API can answer has a message', () => {
     const codes = [
       'invalid_credentials',

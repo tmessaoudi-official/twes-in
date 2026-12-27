@@ -23,6 +23,7 @@ import { ProductCostHistory } from './product-cost-history-facade';
 import type { ProductCostChangeRow } from '../products-types';
 import { announceSaved } from '../../shared/testing/live';
 import { provideQuietFeedback } from '../../shared/testing/feedback';
+import { RouteGates } from '../../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -177,6 +178,17 @@ describe('ProductCostHistorySection', () => {
     expect(undated).toContain('date inconnue');
     expect(undated).not.toContain('facture');
     expect(undated).not.toContain('quantité');
+  });
+
+  it('names the vendor of a past purchase without a link for whoever may not open it', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockImplementation(
+      ([page]) => page !== '/vendors',
+    );
+    rows.set([bought('b1', '1.9000', null, null, null)]);
+    await open();
+
+    expect(q('product-cost-change-b1')?.textContent).toContain('Sotumag');
+    expect(q('product-cost-change-b1')?.querySelector('a')).toBeNull();
   });
 
   // A past purchase names its vendor as it is called today: one renamed elsewhere is read again too.

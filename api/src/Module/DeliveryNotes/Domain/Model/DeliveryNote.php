@@ -446,17 +446,18 @@ class DeliveryNote implements CompanyOwned
     }
 
     /**
-     * A draft or a validated note that will not be delivered. A validated note keeps its number, which is never given
-     * again, and records `delivery_note.cancelled`. Either keeps where its VAT was rounded, so it goes on reading what it
-     * came to.
+     * A draft or a validated note that will not be delivered, or one said delivered by mistake: a press on the wrong
+     * draft validates and delivers at once, and an invoice for goods never sold is no way back. A numbered note keeps its
+     * number, which is never given again, and records `delivery_note.cancelled`, which brings its goods back. Each keeps
+     * where its VAT was rounded, so it goes on reading what it came to.
      *
      * @throws DeliveryNoteTransitionRefused
      */
     public function cancel(\DateTimeImmutable $now, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null): void
     {
         $was = $this->status;
-        if (DeliveryNoteStatus::Draft !== $was && DeliveryNoteStatus::Validated !== $was) {
-            $refused = \sprintf('The delivery note %s is %s: only a draft or a validated note is cancelled.', $this->reference(), $was->value);
+        if (!\in_array($was, [DeliveryNoteStatus::Draft, DeliveryNoteStatus::Validated, DeliveryNoteStatus::Delivered], true)) {
+            $refused = \sprintf('The delivery note %s is %s: only a note no invoice carries is cancelled.', $this->reference(), $was->value);
             throw match (true) {
                 null === $this->number => new DeliveryNoteTransitionRefused($refused, 'note_draft_cancelled'),
                 DeliveryNoteStatus::Cancelled === $was => new DeliveryNoteTransitionRefused($refused, 'note_cancelled_already', ['reference' => $this->number]),
@@ -467,8 +468,8 @@ class DeliveryNote implements CompanyOwned
         $this->vatRoundingPoint ??= $vatRoundingPoint;
         $this->status = DeliveryNoteStatus::Cancelled;
         $this->updatedAt = $now;
-        if (DeliveryNoteStatus::Validated === $was) {
-            $this->events[] = new DeliveryNoteCancelled($this->id, $this->company->getId(), $this->establishment->getId(), $this->number ?? throw new \LogicException('A validated delivery note has a number.'), $actorId);
+        if (DeliveryNoteStatus::Draft !== $was) {
+            $this->events[] = new DeliveryNoteCancelled($this->id, $this->company->getId(), $this->establishment->getId(), $this->number ?? throw new \LogicException('A numbered delivery note has a number.'), $actorId);
         }
     }
 

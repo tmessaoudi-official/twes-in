@@ -226,7 +226,7 @@ export class InvoiceInstruments {
     if (this.busy()) return;
     const label = [row.number, row.bank].filter((part) => part !== null && part !== '').join(' ');
     const gone = await this.deletes.remove(this.companyId(), 'payment_instrument', [
-      { id: row.id, label: label === '' ? row.amount : label },
+      { id: row.id, label: label === '' ? this.format.amount(row.amount, this.scale()) : label },
     ]);
     if (gone) await this.facade.load(this.companyId(), this.invoiceId());
   }

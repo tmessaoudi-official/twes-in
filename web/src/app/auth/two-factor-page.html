@@ -102,7 +102,7 @@
                   data-testid="two-factor-replace-submit"
                 >
                   {{
-                    (submitting()
+                    (acting() === 'replace'
                       ? 'auth.two_factor.confirming'
                       : 'auth.two_factor.replace_confirm'
                     ) | translate
@@ -160,8 +160,10 @@
                 data-testid="two-factor-regenerate-submit"
               >
                 {{
-                  (submitting() ? 'auth.two_factor.regenerating' : 'auth.two_factor.regenerate')
-                    | translate
+                  (acting() === 'regenerate'
+                    ? 'auth.two_factor.regenerating'
+                    : 'auth.two_factor.regenerate'
+                  ) | translate
                 }}
               </button>
             </form>
@@ -255,7 +257,7 @@
               data-testid="two-factor-submit"
             >
               {{
-                (submitting() ? 'auth.two_factor.confirming' : 'auth.two_factor.confirm')
+                (acting() === 'confirm' ? 'auth.two_factor.confirming' : 'auth.two_factor.confirm')
                   | translate
               }}
             </button>
@@ -405,8 +407,10 @@
               data-testid="two-factor-passkey-add"
             >
               {{
-                (submitting() ? 'auth.two_factor.passkey_adding' : 'auth.two_factor.passkey_add')
-                  | translate
+                (acting() === 'passkey_add'
+                  ? 'auth.two_factor.passkey_adding'
+                  : 'auth.two_factor.passkey_add'
+                ) | translate
               }}
             </button>
           </form>

@@ -52,13 +52,14 @@ export class ProductBarcodes {
   /**
    * The company's active suppliers a supplier's code may name, every one: the choice says nothing of one it leaves
    * out. Asked only where the vendors module is on and the person may read vendors: the screen decides, since only it
-   * knows both.
+   * knows both. `named` are those the saved codes name: one switched off since is read by itself, so its code says whose
+   * it is.
    */
-  async loadSuppliers(companyId: string): Promise<void> {
+  async loadSuppliers(companyId: string, named: readonly string[]): Promise<void> {
     try {
       await this.supplierReads.take(
-        () =>
-          everyRow((page, itemsPerPage) =>
+        async () => {
+          const active = await everyRow((page, itemsPerPage) =>
             this.vendors.vendors(companyId, {
               page,
               itemsPerPage,
@@ -68,7 +69,13 @@ export class ProductBarcodes {
               intervals: {},
               order: null,
             }),
-          ),
+          );
+          const off = named.filter((id) => !active.some((vendor) => vendor.id === id));
+          return [
+            ...active,
+            ...(await Promise.all(off.map((id) => this.vendors.vendor(companyId, id)))),
+          ];
+        },
         (vendors) =>
           this.suppliersSignal.set(
             vendors.map((vendor) => ({

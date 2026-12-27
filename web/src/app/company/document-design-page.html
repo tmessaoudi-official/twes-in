@@ -81,13 +81,18 @@
           <span [appHintOf]="accentField" class="text-sm text-on-surface-variant">{{
             'documents.accent_hint' | translate
           }}</span>
-          @if (form.controls.accent.touched && form.controls.accent.hasError('colour')) {
+          @if (form.controls.accent.touched && form.controls.accent.invalid) {
             <span
               [appRefusalOf]="accentField"
               role="alert"
               class="text-xs text-error"
               data-testid="documents-accent-error"
-              >{{ 'form.errors.colour' | translate }}</span
+              >{{
+                (form.controls.accent.hasError('required')
+                  ? 'form.errors.required'
+                  : 'form.errors.colour'
+                ) | translate
+              }}</span
             >
           }
         </div>

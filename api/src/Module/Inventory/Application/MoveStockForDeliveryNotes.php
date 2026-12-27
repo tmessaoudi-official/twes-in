@@ -13,6 +13,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\Returns\GoodsReturned;
 use App\Module\Inventory\Application\StockSettings\StockPlaceSettings;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Model\ProductHomeLocation;
 use App\Module\Inventory\Domain\Model\StockLocation;

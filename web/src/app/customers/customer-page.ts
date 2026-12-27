@@ -23,6 +23,7 @@ import { keptForm } from '../shared/form/kept/kept-form';
 import { withdrawnChoices } from '../shared/custom-fields/custom-fields';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RecordChanged } from '../shared/form/record-changed';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord } from '../shared/form/live-record';
 import { editedId, listRecord } from '../shared/form/list-record';
 import { editorOnAddress } from '../shared/list/editor-address';
@@ -45,7 +46,7 @@ import { CustomerStatementView } from './customer-statement';
 import { CustomerAccountView } from './customer-account';
 import { RecordHistory } from '../activity/record-history';
 import { PartyDefaults } from './party-defaults';
-import type { ContactRow } from './customers-types';
+import type { ContactRow, CustomerRow } from './customers-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
@@ -402,8 +403,10 @@ export class CustomerPage {
         label: 'customers.actions.new_quote',
         icon: 'request_quote',
         run: () => void this.newQuote(),
+        // A customer switched off is refused on a new quote.
         shown:
           this.standing() &&
+          this.current()?.isActive === true &&
           this.auth.hasPermission('quote.write') &&
           this.auth.hasModule('quotes'),
       },
@@ -465,6 +468,9 @@ export class CustomerPage {
     if (form !== null) revertToSaved(form, this.savedValues());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<CustomerRow>(this.form, this.sync);
+
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const options = this.facade.options();
@@ -485,11 +491,16 @@ export class CustomerPage {
     // Read before the question: a save made by another person while it is open is refused, never written over.
     const version = this.sync.version();
     if (id === null) {
-      const created = await this.facade.createCustomer(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.createCustomer(companyId, input),
+        (made) => this.facade.reviseCustomer(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
-        // Its next step, to whoever may take it.
+        // Its next step, to whoever may take it; one created switched off is refused on an invoice.
         const next =
-          this.auth.hasModule('invoices') && this.auth.hasPermission('invoice.write')
+          created.isActive &&
+          this.auth.hasModule('invoices') &&
+          this.auth.hasPermission('invoice.write')
             ? {
                 key: 'customers.suggest.invoice',
                 run: () =>
@@ -499,6 +510,10 @@ export class CustomerPage {
               }
             : undefined;
         this.feedback.success('customers.saved', {}, next);
+        if (this.firstSave.typedMeanwhile(sent)) {
+          this.saveFromBar();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).
         this.unsaved.savedAndLeaving();

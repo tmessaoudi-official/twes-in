@@ -76,10 +76,10 @@ final readonly class RestoreUndoneImport implements RemovalRestored, DeclaresAud
             }
             // Once the records are back, so a change pointing at one the file created finds it.
             $changes = $this->changes->putBack($company, $this->imports->declaration($run->getSubject()), $this->runs->changedBy($company->getId(), $run->getId()), $actorUserId, forward: true);
-            if ([] !== $changes['kept']) {
-                $this->saying->said(new Effect(self::CHANGES_KEPT, $run->getId(), ['count' => \count($changes['kept'])]));
+            if ([] !== $changes->kept) {
+                $this->saying->said(new Effect(self::CHANGES_KEPT, $run->getId(), ['count' => \count($changes->kept)]));
             }
-            $noted = array_values(array_unique(array_column($changes['noted'], 'label')));
+            $noted = array_values(array_unique(array_column($changes->noted, 'label')));
             if ([] !== $noted) {
                 $this->saying->said(new Effect(self::CHANGES_NOTED, $run->getId(), ['count' => \count($noted), 'names' => implode(', ', \array_slice($noted, 0, self::NAMED)).(\count($noted) > self::NAMED ? '…' : '')]));
             }

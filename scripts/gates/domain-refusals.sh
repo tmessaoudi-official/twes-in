@@ -10,7 +10,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 # Three under the answers built today: losing more (the helper renamed, a module no longer read) would leave part of the
 # tree unchecked. Raised as they grow, since an old floor lets a whole module go.
-FLOOR=200
+FLOOR=213
 # A plain 422 (`new UnprocessableEntityHttpException(…)`) carries no reason and, mostly, no field a page can place: a
 # domain message forwarded, or a request's shape refused in an English sentence. Each answers through DomainRule::refused
 # instead. None is left: the count is held at 0, so one coming back reds; a token a screen reads on purpose says why on

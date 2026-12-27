@@ -28,6 +28,16 @@ describe('emailTypo', () => {
     expect(emailTypo('Ali.Ben@Yahooo.fr')).toBe('Ali.Ben@yahoo.fr');
   });
 
+  it('leaves a provider of another country alone, whose ending no slip of a key writes', () => {
+    expect(emailTypo('ali@orange.tn')).toBeNull();
+    expect(emailTypo('ali@hotmail.it')).toBeNull();
+    expect(emailTypo('ali@outlook.es')).toBeNull();
+    // Its letters swapped, or one of them wrong, is the slip it was.
+    expect(emailTypo('ali@hotmail.rf')).toBe('ali@hotmail.fr');
+    expect(emailTypo('ali@outlook.ft')).toBe('ali@outlook.fr');
+    expect(emailTypo('ali@ornage.tn')).toBe('ali@orange.tn');
+  });
+
   it('offers nothing for a common domain, another domain, or what is no address yet', () => {
     expect(emailTypo('ali@gmail.com')).toBeNull();
     expect(emailTypo('compta@quincaillerie-sfax.tn')).toBeNull();

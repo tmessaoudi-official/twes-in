@@ -152,6 +152,7 @@ describe('InvoiceActions', () => {
       'invoice.issue',
       'invoice.credit',
       'payment.write',
+      'customer.read',
     ]) {
       granted.add(permission);
     }
@@ -259,6 +260,14 @@ describe('InvoiceActions', () => {
     expect(
       credits({ ...paid, total: '119.000', netToPay: '117.810', amountCredited: '117.800' }),
     ).toBe(true);
+  });
+
+  it('offers « Trop-perçu » only to who takes payments and reads customers, as the API asks both', () => {
+    const overpays = () => onPage(paid).includes('record-overpayment:rare');
+    expect(overpays()).toBe(true);
+    granted.delete('customer.read');
+    expect(overpays(), 'no right to read customers').toBe(false);
+    expect(onPage(due), 'a payment asks nothing of the customer').toContain('record-payment:next');
   });
 
   it('offers nothing a person may not do', () => {

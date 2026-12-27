@@ -32,6 +32,7 @@ import type {
   StockOptions,
   StockProductOption,
 } from './inventory-types';
+import type { ReadFailure } from '../shared/errors/unknown-refusal';
 import { StockPage } from './stock-page';
 import { ProductScans } from '../products/scan/product-scans';
 import type { FieldRefusal } from '../shared/form/field-refusals';
@@ -184,6 +185,14 @@ describe('StockPage', () => {
     ),
     pickProducts: vi.fn(async (_companyId: string, asked: PickAsked) =>
       'ids' in asked ? products.filter((each) => asked.ids.includes(each.id)) : products,
+    ),
+    productNamed: vi.fn(
+      async (
+        _companyId: string,
+        productId: string,
+      ): Promise<{ product: StockProductOption | null } | { failure: ReadFailure }> => ({
+        product: products.find((each) => each.id === productId) ?? null,
+      }),
     ),
     pickVendors: vi.fn(async () => [{ id: 'v1', number: 'F-001', name: 'Ben Salah' }]),
     receiptCost: vi.fn(),
@@ -420,7 +429,7 @@ describe('StockPage', () => {
     await vi.waitFor(() => expect(form().get('productId')!.value).toBe('p2'));
     await settle();
 
-    expect(facade.pickProducts).toHaveBeenCalledWith('c1', { ids: ['p2'] });
+    expect(facade.productNamed).toHaveBeenCalledWith('c1', 'p2');
     expect(form().get('locationId')!.value).toBe('l2');
     expect((q('field-productId') as HTMLInputElement).value).toContain('ART-2');
     expect(unsaved.count()).toBe(0);
@@ -436,6 +445,38 @@ describe('StockPage', () => {
       [],
       expect.objectContaining({ queryParams: { operation: null }, queryParamsHandling: 'merge' }),
     );
+  });
+
+  it('says the product the address names is gone, until another is chosen', async () => {
+    await addressed('operation=count&product=p-gone&location=l2');
+    await settle();
+
+    expect(q('stock-asked-gone')?.textContent).toContain('asked_product.gone');
+    expect(form().get('locationId')!.value).toBe('l2');
+
+    await pick('field-productId', 'ART-1 · Portable');
+    expect(q('stock-asked-gone')).toBeNull();
+  });
+
+  it('says the product the address names could not be read, and names it on « Réessayer », what was typed kept', async () => {
+    const unsaved = TestBed.inject(UnsavedChanges);
+    facade.productNamed.mockResolvedValueOnce({ failure: 'network' });
+    await addressed('operation=count&product=p2&location=l2');
+    await settle();
+
+    expect(q('stock-asked-gone')).toBeNull();
+    expect(q('stock-asked-unread')?.textContent).toContain('asked_product.unread');
+    expect(unsaved.count()).toBe(0);
+    type('field-quantity', '4');
+    await settle();
+    expect(unsaved.count()).toBe(1);
+    q('stock-asked-retry')!.click();
+    await vi.waitFor(() => expect(form().get('productId')!.value).toBe('p2'));
+    await settle();
+
+    expect(q('stock-asked-unread')).toBeNull();
+    expect(form().get('quantity')!.value).toBe('4');
+    expect(unsaved.count()).toBe(1);
   });
 
   it('moves and writes off the lot of the row it is asked from', async () => {

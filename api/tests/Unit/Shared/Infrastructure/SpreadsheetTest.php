@@ -421,6 +421,82 @@ final class SpreadsheetTest extends TestCase
         iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
     }
 
+    /** The zip library hands over a part whole whatever the directory says of its size: only what is read can be counted. */
+    public function testAWorkbookWhoseDirectoryUnderstatesAPartIsRefusedOnceItInflatesTooFar(): void
+    {
+        $path = $this->path('xlsx');
+        (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['number', 'name'], ['A-1', 'Alpha']]);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        $zip->addFromString('xl/padding.xml', str_repeat(' ', self::MAX_INFLATED_BYTES));
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        $directory = strrpos($bytes, "PK\x01\x02");
+        self::assertIsInt($directory);
+        file_put_contents($path, substr_replace($bytes, pack('V', 1000), $directory + 24, 4));
+        self::assertTrue($zip->open($path));
+        self::assertSame(1000, $zip->statName('xl/padding.xml')['size'] ?? null, 'the directory says a thousand bytes');
+        $zip->close();
+
+        $this->expectException(UnreadableSpreadsheet::class);
+        $this->expectExceptionMessage('inflates to more than');
+        iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
+    }
+
+    /** An encoding that writes « <! » in other bytes hides a document type from the search for one: no part may name it. */
+    #[DataProvider('hidingEncodings')]
+    public function testAPartInAnEncodingThatCouldHideADocumentTypeIsRefusedBeforeItIsParsed(string $xml): void
+    {
+        $path = $this->path('xlsx');
+        (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['number', 'name'], ['A-1', 'Alpha']]);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        self::assertTrue($zip->addFromString('xl/sharedStrings.xml', $xml));
+        $zip->close();
+
+        try {
+            iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
+            self::fail('a part in an encoding no spreadsheet application writes was read');
+        } catch (UnreadableSpreadsheet $refused) {
+            self::assertNull($refused->getPrevious(), 'refused by the scan, not by a parser that met it');
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function hidingEncodings(): iterable
+    {
+        $hidden = '+ADwAIQ-D+AE8-CTYPE sst [+ADwAIQ-ENTITY e "Alpha"+AD4]+AD4-<sst/>';
+
+        yield 'UTF-7' => ['<?xml version="1.0" encoding="UTF-7"?>'.$hidden];
+        yield 'UTF-7 in single quotes, spaced out' => ["<?xml version='1.0' encoding = 'utf-7' ?>".$hidden];
+        yield 'UTF-7 named in UTF-16' => ["\xFF\xFE".mb_convert_encoding('<?xml version="1.0" encoding="UTF-7"?>'.$hidden, 'UTF-16LE', 'UTF-8')];
+        yield 'named past the first piece read' => ['<?xml version="1.0"'.str_repeat(' ', OpenSpoutReader::SCAN_CHUNK).'encoding="UTF-7"?>'.$hidden];
+        yield 'EBCDIC, whatever it goes on to name' => ["\x4C\x6F\xA7\x94\x93\x40\x6F\x6E\x4C\xA2\xA2\xA3\x61\x6E"];
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function plainEncodings(): iterable
+    {
+        yield 'none' => ['<?xml version="1.0"?>'];
+        yield 'UTF-8 in lower case' => ['<?xml version="1.0" encoding="utf-8" standalone="yes"?>'];
+        yield 'UTF-8 after its mark' => ["\xEF\xBB\xBF".'<?xml version="1.0" encoding="UTF-8"?>'];
+        yield 'an older application\'s' => ['<?xml version="1.0" encoding="ISO-8859-1"?>'];
+        yield 'an older Windows application\'s' => ['<?xml version="1.0" encoding="windows-1252"?>'];
+    }
+
+    #[DataProvider('plainEncodings')]
+    public function testAPartInAnEncodingThatHidesNothingIsRead(string $declaration): void
+    {
+        $path = $this->path('xlsx');
+        (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['number', 'name'], ['A-1', 'Alpha']]);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        self::assertTrue($zip->addFromString('docProps/app.xml', $declaration.'<Properties/>'));
+        $zip->close();
+
+        self::assertSame([1 => ['number', 'name'], 2 => ['A-1', 'Alpha']], iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx)));
+    }
+
     public function testAWorkbookWithinTheLimitIsRead(): void
     {
         $path = $this->path('xlsx');

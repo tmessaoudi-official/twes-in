@@ -391,6 +391,35 @@ describe('CustomerPage', () => {
     expect(await plannedInMenu()).toEqual([]);
   });
 
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined);
+    type('field-number', 'CLI-0009');
+    type('field-name', 'Carthage Conseil');
+    type('field-identifier__matricule_fiscal', '1234567A/B/M/000');
+    await settle();
+    facade.createCustomer.mockImplementationOnce(async () => {
+      type('field-name', 'Carthage Conseil SARL');
+      return { ...carthage, id: 'k9', version: 4 };
+    });
+    facade.reviseCustomer.mockResolvedValue({ ...carthage, id: 'k9', version: 4 });
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/customers', 'k9'], { replaceUrl: true }),
+    );
+    expect(facade.reviseCustomer).toHaveBeenCalledWith(
+      'c1',
+      'k9',
+      expect.objectContaining({ number: 'CLI-0009', name: 'Carthage Conseil SARL' }),
+      4,
+    );
+    expect(facade.reviseCustomer.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
   it('creates a customer, then opens it by its identifier', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);
@@ -442,6 +471,21 @@ describe('CustomerPage', () => {
     expect(navigate).toHaveBeenLastCalledWith(['/invoices/new'], {
       queryParams: { billTo: 'k9' },
     });
+  });
+
+  it('offers no invoice for a customer created switched off, who is not invoiced', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    facade.createCustomer.mockResolvedValueOnce({ ...carthage, id: 'k9', isActive: false });
+    await open(undefined);
+    type('field-number', 'CLI-0009');
+    type('field-name', 'Carthage Conseil');
+    type('field-identifier__matricule_fiscal', '1234567A/B/M/000');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(successToasts()).toContain('customers.saved'));
+    expect(offeredNext()).toBeNull();
   });
 
   it('offers no invoice when the invoices module is off or invoicing is not allowed', async () => {
@@ -1587,6 +1631,16 @@ describe('CustomerPage', () => {
     await open('k1');
     expect(await menuEntry('delete')).toBeNull();
     expect(q('record-save')).not.toBeNull();
+  });
+
+  it('offers no quote for a customer switched off, whom a new one may not name', async () => {
+    modules.add('quotes');
+    customer.set({ ...carthage, isActive: false });
+    await open('k1');
+
+    expect(q('record-save')).not.toBeNull();
+    expect(q('record-new-quote')).toBeNull();
+    expect(await menuEntry('new-quote')).toBeNull();
   });
 
   it('offers no delete while a customer is new', async () => {

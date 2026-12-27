@@ -107,14 +107,14 @@ export class StockMovementsPage {
 
   /** Whether a receipt's cost is about to be asked, its dialog not open yet. */
   private preparingCost = false;
-  /** A receipt left « à compléter » takes its cost here, from whoever may read costs (audit 2026-10-06, C challenge 9). */
+  /** A receipt left « à compléter » takes its cost here, from whoever may read costs and change the stock. */
   private readonly enterCostAction: RowAction<StockMovementListRow> = {
     id: 'enter-cost',
     label: 'inventory.receipt_cost.enter_of',
     labelParams: (row) => ({ name: row.productLabel }),
     icon: 'request_quote',
     run: (row) => void this.enterCost(row),
-    shown: (row) => row.costToComplete && this.auth.hasPermission('product.cost.read'),
+    shown: (row) => row.costToComplete && this.mayEnterCosts(),
   };
   /** A loss's files — the photo of what broke, the complaint for a theft — opened by any reader of the movements. */
   private readonly lossFilesAction: RowAction<StockMovementListRow> = {
@@ -219,6 +219,11 @@ export class StockMovementsPage {
     void this.start();
   }
 
+  /** The API records a cost for whoever may see costs AND change the stock: asked of anyone else, it would be refused. */
+  private mayEnterCosts(): boolean {
+    return this.auth.hasPermission('product.cost.read') && this.auth.hasPermission('stock.write');
+  }
+
   /**
    * The receipt « À surveiller » named, looked up wherever it sits in the list, so the question says which receipt it
    * is for; nothing is asked once it no longer waits for its cost.
@@ -226,6 +231,10 @@ export class StockMovementsPage {
   private async costFromWatch(movementId: string, productId: string): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
+    if (!this.mayEnterCosts()) {
+      this.forgetCostOf();
+      return;
+    }
     const receipt = await this.facade.receiptToComplete(companyId, productId, movementId);
     if (receipt === null) {
       this.forgetCostOf();

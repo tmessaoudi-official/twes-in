@@ -57,6 +57,7 @@ import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { TYPING_PAUSE } from '../shared/time/typing-pause';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -320,6 +321,12 @@ describe('DeliveryNotePage', () => {
     fixture.detectChanges();
   }
 
+  /** The question before a number is given, which waits for the number the draft would take now. */
+  async function asked(): Promise<void> {
+    await settle();
+    await vi.waitFor(() => expect(over('confirm-message')).not.toBeNull());
+  }
+
   function type(testId: string, value: string): void {
     typeIn(q(testId) as HTMLInputElement, value);
   }
@@ -565,12 +572,31 @@ describe('DeliveryNotePage', () => {
 
       expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'n1');
       q(`document-action-${action}`)!.click();
-      await settle();
+      await asked();
 
       const message = over('confirm-message')?.textContent ?? '';
       expect(message).toContain(said);
       expect(message).toContain('Carthage');
       expect(message).toMatch(/2\s?975/);
+    },
+  );
+
+  // Another note numbered while this one stood open took the number read as it opened.
+  it.each(['validate', 'validate-deliver'])(
+    'asks before %s with the number the draft would carry now, not the one read as it opened',
+    async (action) => {
+      facade.nextNumber.mockResolvedValue('BL-2026-00012');
+      note.set(draft);
+      await open('n1');
+      expect(facade.nextNumber).toHaveBeenCalledOnce();
+
+      facade.nextNumber.mockResolvedValue('BL-2026-00013');
+      q(`document-action-${action}`)!.click();
+      await asked();
+
+      await vi.waitFor(() =>
+        expect(over('confirm-message')?.textContent).toContain('N° BL-2026-00013'),
+      );
     },
   );
 
@@ -582,7 +608,7 @@ describe('DeliveryNotePage', () => {
     type('line-0-quantity', '3');
     await settle();
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
 
     expect(over('confirm-message')?.textContent ?? '').not.toContain('BL-2026-00012');
   });
@@ -871,6 +897,20 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-customer-error')).toBeNull();
   });
 
+  it('drops the refusal of a customer switched off once another is picked', async () => {
+    note.set(draft);
+    await open('n1');
+    error.set('customer_unavailable');
+    await settle();
+    expect(q('delivery-note-error')).not.toBeNull();
+
+    facade.clearError.mockClear().mockImplementationOnce(() => error.set(null));
+    await pick('delivery-note-customer', 'CLI-2 · Export SA');
+
+    expect(facade.clearError).toHaveBeenCalled();
+    expect(q('delivery-note-error')).toBeNull();
+  });
+
   it('asks for the customer under the heading of its own section', async () => {
     await open(undefined);
     q('document-action-save')!.click();
@@ -899,6 +939,57 @@ describe('DeliveryNotePage', () => {
     await settle();
     expect(facade.create).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(q('line-0-quantity'));
+  });
+
+  it('saves what was typed while the first save was on its way into the record it made, whoever received added once to the contacts', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    granted.add('customer.write');
+    await open(undefined);
+    await pick('delivery-note-customer', 'CLI-1 · Carthage');
+    await pick('line-0-product', 'ART-1 · Portable 14"');
+    type('delivery-note-receiver-name', 'Karim Jaziri');
+    await settle();
+    q('delivery-note-receiver-add')!.querySelector('input')!.click();
+    await settle();
+    facade.create.mockImplementationOnce(async () => {
+      type('line-0-quantity', '7');
+      return {
+        ...draft,
+        id: 'n9',
+        version: 4,
+        receivedBy: { name: 'Karim Jaziri', contactId: 'ct9' },
+      };
+    });
+    facade.revise.mockResolvedValue({
+      ...draft,
+      id: 'n9',
+      version: 4,
+      receivedBy: { name: 'Karim Jaziri', contactId: 'ct9' },
+    });
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/delivery-notes', 'n9'], { replaceUrl: true }),
+    );
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'n9',
+      expect.objectContaining({
+        lines: [expect.objectContaining({ quantity: '7' })],
+        receivedBy: { contactId: 'ct9', name: null, addToContacts: false },
+      }),
+      4,
+    );
+    expect(facade.revise.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+    expect(facade.create).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({
+        receivedBy: { contactId: null, name: 'Karim Jaziri', addToContacts: true },
+      }),
+    );
   });
 
   it('drafts a note for a customer with a line filled from a product, then opens it', async () => {
@@ -1012,6 +1103,35 @@ describe('DeliveryNotePage', () => {
     expect((q('line-0-quantity') as HTMLInputElement).value).toBe('12');
   });
 
+  it('prices a line for the pieces of the pack scanned into it, not for the one it started with', async () => {
+    modules.add('price_lists');
+    facade.productPrice.mockReset().mockImplementation((async (
+      _company: string,
+      _product: string,
+      _customer: string | null,
+      quantity: string,
+    ) => ({
+      unitPriceNet: quantity === '12' ? '8.0000' : '10.0000',
+      priceListName: 'Gros',
+    })) as unknown as () => Promise<unknown>);
+    await open(undefined);
+    await pick('delivery-note-customer', 'CLI-1 · Carthage');
+    scans.piecesPerScan.mockResolvedValue(12);
+    const field = q('line-0-product') as HTMLInputElement;
+    field.dispatchEvent(new Event('focusin'));
+    for (const at of [...'13017620422000'].keys()) typeIn(field, '13017620422000'.slice(0, at + 1));
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(async () => {
+      await settle();
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('12');
+    });
+    await settle();
+
+    expect((q('line-0-price') as HTMLInputElement).value).toBe('8,000');
+  });
+
   it('shows a line’s price with a decimal comma, and sends a typed comma as a point', async () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);
@@ -1080,7 +1200,7 @@ describe('DeliveryNotePage', () => {
 
     type('line-0-quantity', '4');
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     // Numbering is for good, so neither a click nor the bare key V validates unasked (EFF-01).
     expect(facade.reviseAndValidate).not.toHaveBeenCalled();
     over('confirm-run')!.click();
@@ -1116,7 +1236,7 @@ describe('DeliveryNotePage', () => {
     expect(q('document-action-validate')).not.toBeNull();
     type('line-0-quantity', '5');
     q('document-action-validate-deliver')!.click();
-    await settle();
+    await asked();
     expect(facade.reviseValidateAndDeliver).not.toHaveBeenCalled();
     expect(over('confirm-run')?.textContent).toContain('delivery_notes.actions.validate_deliver');
     over('confirm-run')!.click();
@@ -1169,7 +1289,7 @@ describe('DeliveryNotePage', () => {
       note.set(draft);
       await open('n1');
       q(`document-action-${action}`)!.click();
-      await settle();
+      await asked();
       over('confirm-run')!.click();
       await settle();
 
@@ -1189,7 +1309,7 @@ describe('DeliveryNotePage', () => {
       await open('n1');
       for (let press = 0; press < 2; press++) {
         q(`document-action-${action}`)!.click();
-        await settle();
+        await asked();
         over('confirm-run')!.click();
         await settle();
       }
@@ -1217,7 +1337,7 @@ describe('DeliveryNotePage', () => {
       await open('n1');
       type('line-0-quantity', '3');
       q(`document-action-${action}`)!.click();
-      await settle();
+      await asked();
       over('confirm-run')!.click();
       await settle();
 
@@ -1252,7 +1372,7 @@ describe('DeliveryNotePage', () => {
     await open('n1');
     type('line-0-quantity', '3');
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1277,6 +1397,90 @@ describe('DeliveryNotePage', () => {
       note.set({ ...draft, version: 2, customerReference: 'BC-7' }),
     );
   }
+
+  /** The next save is refused for that field. */
+  function refusedOn(field: string): void {
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field, reason: 'unknown_reason', params: {} }]);
+      return null;
+    });
+  }
+
+  it.each([
+    ['the header', 'the lines', 'customerReference', 'line-0-quantity', '4'],
+    ['a line', 'the header', 'lines[0].quantity', 'field-customerReference', 'BC-9'],
+    ['« Reçu par »', 'the lines', 'receivedBy', 'line-0-quantity', '4'],
+  ])(
+    'asks the API again once what it refused in %s is mended in %s',
+    async (_refused, _mended, field, mended, value) => {
+      note.set(draft);
+      await open('n1');
+      refusedOn(field);
+      type('line-0-quantity', '3');
+      await settle();
+      q('document-action-save')!.click();
+      await settle();
+      await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledOnce());
+
+      type(mended, value);
+      await settle();
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('puts the cursor on the line field the API refused', async () => {
+    note.set(draft);
+    await open('n1');
+    refusedOn('lines[0].quantity');
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q('line-0-quantity')));
+  });
+
+  it('no longer says the customer refused once the same save is kept', async () => {
+    note.set(draft);
+    await open('n1');
+    refusedOn('customerId');
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('delivery-note-customer-refused')).not.toBeNull());
+
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(successToasts()).toContain('delivery_notes.saved'));
+    expect(q('delivery-note-customer-refused')).toBeNull();
+  });
+
+  it('puts the saved header, lines and receiver back on « Rétablir »', async () => {
+    note.set({ ...draft, receivedBy: { name: 'Sami Trabelsi', contactId: 'ct1' } });
+    await open('n1');
+    const revert = () =>
+      TestBed.inject(ScreenActions)
+        .actions()
+        .find((each) => each.id === 'revert');
+    expect(revert()).toBeUndefined();
+    type('field-customerReference', 'BC-12');
+    type('line-0-quantity', '7');
+    type('delivery-note-receiver-name', 'Mme Ben Salah');
+    await settle();
+    expect(revert()).toBeDefined();
+
+    revert()!.run!();
+    await settle();
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('');
+    expect((q('line-0-quantity') as HTMLInputElement).value).toBe('2');
+    expect((q('delivery-note-receiver-name') as HTMLInputElement).value).toBe('Sami Trabelsi');
+    expect(revert()).toBeUndefined();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
 
   it('says each refusal of a save under its field: a line’s on its line, the customer, the header', async () => {
     note.set(draft);
@@ -1434,7 +1638,7 @@ describe('DeliveryNotePage', () => {
       savedSinceBy(call);
 
       q(`document-action-${action}`)!.click();
-      await settle();
+      await asked();
       over('confirm-run')!.click();
       await settle();
       await vi.waitFor(() =>
@@ -1468,12 +1672,12 @@ describe('DeliveryNotePage', () => {
     );
 
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     error.set(null);
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -1663,7 +1867,7 @@ describe('DeliveryNotePage', () => {
 
     expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
   });
 
@@ -1723,7 +1927,7 @@ describe('DeliveryNotePage', () => {
       receiverRule: 'off',
     });
     await open('n1');
-    expect(await inMenu('document-menu-')).toEqual([]);
+    expect(await inMenu('document-menu-')).toEqual(['document-menu-cancel']);
     facade.loadNote.mockImplementation(async () => {
       note.set({ ...validated, status: 'delivered', deliveryDate: '2026-09-20' });
     });
@@ -1733,7 +1937,10 @@ describe('DeliveryNotePage', () => {
     await settle();
 
     expect(facade.loadNote.mock.calls.slice(reads)).toEqual([['c1', 'n1']]);
-    expect(await inMenu('document-menu-')).toEqual(['document-menu-correct-receiver']);
+    expect(await inMenu('document-menu-')).toEqual([
+      'document-menu-correct-receiver',
+      'document-menu-cancel',
+    ]);
   });
 
   it('takes the header and lines another person saved into a quiet draft', async () => {
@@ -2026,6 +2233,63 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-invoices')).toBeNull();
   });
 
+  it('names its invoices and its quote without a link for whoever may not open them', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockImplementation(
+      ([page]) => page !== '/invoices' && page !== '/quotes',
+    );
+    note.set({
+      ...validated,
+      invoices: [{ invoiceId: 'i1', number: 'FAC-2026-10-00007', status: 'issued' }],
+      quote: { quoteId: 'q1', number: 'DEV-2026-10-00003' },
+      invoice: { invoiceId: 'i9', number: 'FAC-2026-10-00009' },
+    });
+    await open('n1');
+
+    for (const [place, number] of [
+      ['delivery-note-invoices', 'FAC-2026-10-00007'],
+      ['delivery-note-quote', 'DEV-2026-10-00003'],
+      ['delivery-note-invoice', 'FAC-2026-10-00009'],
+    ]) {
+      expect(q(place)?.textContent, place).toContain(number);
+      expect(q(place)?.querySelector('a'), place).toBeNull();
+    }
+  });
+
+  // An invoice's change is announced under the invoice, never under the notes it bills.
+  it('reads a validated note again when an invoice changes, and names the invoice just made from it', async () => {
+    note.set(validated);
+    await open('n1');
+    expect(q('delivery-note-invoice-i5')).toBeNull();
+    facade.loadNote.mockImplementation(async () => {
+      note.set({
+        ...validated,
+        invoices: [{ invoiceId: 'i5', number: 'FAC-2026-00012', status: 'issued' }],
+      });
+    });
+    facade.loadNote.mockClear();
+
+    await announceSaved('invoice', 'i5', null, 'invoice.issued');
+    await settle();
+
+    expect(facade.loadNote).toHaveBeenCalledWith('c1', 'n1');
+    expect(q('delivery-note-invoice-i5')?.textContent).toContain('FAC-2026-00012');
+    expect(noticeToasts()).toEqual([]);
+  });
+
+  it('never reads a draft note again for an invoice, which cannot bill it, and keeps what was typed', async () => {
+    note.set(draft);
+    await open('n1');
+    type('field-customerReference', 'BC-9');
+    await settle();
+    facade.loadNote.mockClear();
+
+    await announceSaved('invoice', 'i5', null, 'invoice.issued');
+    await settle();
+
+    expect(facade.loadNote).not.toHaveBeenCalled();
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-9');
+  });
+
   it('links to the quote it delivers, and says nothing of a quote when it delivers none', async () => {
     note.set({ ...validated, quote: { quoteId: 'q1', number: 'DEV-2026-10-00003' } });
     await open('n1');
@@ -2071,13 +2335,43 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-fixed')?.textContent).toContain('attend sa facture');
     expect(q('delivery-note-fixed')?.textContent).not.toContain('livré.');
     // Who received is put right after the delivery; a cancelled note keeps it as it was.
-    expect(await inMenu('document-menu-')).toEqual(['document-menu-correct-receiver']);
+    expect(await inMenu('document-menu-')).toEqual([
+      'document-menu-correct-receiver',
+      'document-menu-cancel',
+    ]);
 
     note.set({ ...validated, status: 'cancelled' });
     await settle();
     expect(q('delivery-note-fixed')?.textContent).toContain('Annulé, il peut encore être imprimé');
     expect(q('document-action-deliver')).toBeNull();
     expect(await inMenu('document-menu-')).toEqual([]);
+  });
+
+  // A press on the wrong draft validates and delivers at once: its goods come back as a validated note's do.
+  it.each([
+    ['its goods back in stock', ['inventory'], 'cancel_message_stock'],
+    ['its number alone where no stock is kept', [], 'cancel_message_numbered'],
+  ])('cancels a delivered note, saying first %s', async (_what, kept, message) => {
+    modules.delete('inventory');
+    for (const module of kept) modules.add(module);
+    note.set({ ...validated, status: 'delivered', deliveredAt: '2026-09-20T13:05:00+00:00' });
+    await open('n1');
+    q('document-more')!.click();
+    await settle();
+    over('document-menu-cancel')!.click();
+    await asked();
+    expect(over('confirm-message')?.textContent).toContain(`delivery_notes.actions.${message}`);
+    over('confirm-run')!.click();
+    await settle();
+    expect(facade.cancel).toHaveBeenCalledWith('c1', 'n1');
+    await vi.waitFor(() => expect(effectToasts()).toEqual(['delivery_notes.cancelled:definitif']));
+  });
+
+  it('offers no cancel of a delivered note to who may not validate one', async () => {
+    granted.delete('delivery_note.validate');
+    note.set({ ...validated, status: 'delivered' });
+    await open('n1');
+    expect(await inMenu('document-menu-')).toEqual(['document-menu-correct-receiver']);
   });
 
   // docs/SPEC.md § 7, 2026-09-24 22:51: E runs the state's next step, whichever document it is.
@@ -2194,6 +2488,33 @@ describe('DeliveryNotePage', () => {
       );
       expect(over('add-to-title')).toBeNull();
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/invoices', 'i7']));
+      expect(successToasts().at(-1)).toBe('delivery_notes.invoiced');
+    });
+
+    it('invoices nothing when the drafts could not be read, and says so, whole or in part', async () => {
+      facade.draftsOf.mockImplementation(async () => {
+        error.set('network');
+        return null;
+      });
+      facade.left.mockResolvedValue({
+        lines: [{ lineId: 'l1', quantity: '10.000', invoiced: '0.000', left: '10.000' }],
+      });
+      note.set(validated);
+      await open('n1');
+
+      q('document-action-invoice')!.click();
+      await settle();
+      await settle();
+      expect(facade.invoice).not.toHaveBeenCalled();
+      expect(q('delivery-note-error')).not.toBeNull();
+
+      q('document-action-invoice-part')!.click();
+      await settle();
+      over('invoice-part-confirm')!.click();
+      // The dialog leaves the page's own line in view, which says why.
+      await vi.waitFor(() => expect(over('invoice-part-confirm')).toBeNull());
+      expect(facade.invoicePart).not.toHaveBeenCalled();
+      expect(q('delivery-note-error')).not.toBeNull();
     });
 
     it('offers the drafts beside a new invoice, and adds the note to the one chosen', async () => {
@@ -2215,6 +2536,7 @@ describe('DeliveryNotePage', () => {
         expect(facade.invoice).toHaveBeenCalledWith('c1', 'n1', undefined, 'd1'),
       );
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/invoices', 'd1']));
+      expect(successToasts().at(-1)).toBe('delivery_notes.added_to_invoice');
     });
 
     it('starts a new invoice when that is the one chosen, and does nothing when the question is left', async () => {
@@ -2256,6 +2578,9 @@ describe('DeliveryNotePage', () => {
 
       await vi.waitFor(() =>
         expect(facade.invoicePart).toHaveBeenCalledWith('c1', 'n1', { l1: '10' }, 'd2'),
+      );
+      await vi.waitFor(() =>
+        expect(successToasts().at(-1)).toBe('delivery_notes.part_added_to_invoice'),
       );
     });
 
@@ -2371,7 +2696,7 @@ describe('DeliveryNotePage', () => {
     note.set(draft);
     await open('n1');
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() => expect(offeredNext()?.key).toBe('delivery_notes.suggest.invoice'));
@@ -2556,7 +2881,7 @@ describe('DeliveryNotePage', () => {
     note.set(draft);
     await open('n1');
     q('document-action-validate')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() =>

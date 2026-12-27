@@ -11,8 +11,13 @@
     "home": "Its place:",
     "new_lot": "New lot: {{lot}} will be opened when recorded."
   },
+  "asked_product": {
+    "gone": "The product asked for no longer exists: it was deleted or merged since. Choose another one, or scan it.",
+    "unread": "The product asked for could not be read: the form is open without it."
+  },
   "count_sheet": {
     "asked_gone": "The product to count no longer exists: it was deleted or merged since. Scan or type the code of what is here.",
+    "asked_unread": "The line of the product to count is not open: this product could not be read.",
     "place_gone": "This location no longer exists: it was deleted. Choose the location to count, or scan its label.",
     "place_first": "Choose the location to count first, or scan its label: nothing was added.",
     "place_unknown": "This label is of no location of the company: deleted since, or another company’s. Nothing changed.",

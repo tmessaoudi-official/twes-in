@@ -480,6 +480,25 @@ Cheville 10 mm,6191234567897
         self::assertSame(['H87', false, true], [$confirmed->getUnit()->getCode(), \in_array(ProductCheckReason::UnitToConfirm, $confirmed->checkReasons(self::everything()), true), $confirmed->awaitsCount()]);
     }
 
+    /** A product the file gives no unit is sold in its category's default one, as the form proposes, else in the company's. */
+    public function testAProductWithoutAUnitTakesItsCategorysDefaultOne(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $now = self::heldNow();
+        $category = ProductCategory::create($company, 'Vrac', null, $now);
+        $this->em()->persist($category);
+        $this->em()->persist(new Setting(SettingAddress::productCategory($company, $category->getId()), 'article.default_unit', 'KGM', $now));
+        $this->em()->flush();
+
+        $this->import("reference,name,unit_price_net,category\nART-1,Sable,1,Vrac\nART-2,Vis,1,\n");
+
+        $this->assertImportStands();
+        self::assertSame(['KGM', 'C62'], [$this->productOf('ART-1')->getUnit()->getCode(), $this->productOf('ART-2')->getUnit()->getCode()]);
+        self::assertContains(ProductCheckReason::UnitToConfirm, $this->productOf('ART-1')->checkReasons(self::everything()), 'a unit the file does not name is still to confirm');
+    }
+
     /** A note in « to_check » marks the product with it; a blank cell keeps the mark; a note past its maximum is the cell's refusal. */
     public function testTheToCheckColumnMarksAProductWithItsNoteAndABlankCellKeepsIt(): void
     {

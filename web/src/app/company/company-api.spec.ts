@@ -343,6 +343,7 @@ describe('CompanyApi, the company a sign-in opens', () => {
         role: 'support',
         supportAccessUntil: '2026-10-27T10:00:00+01:00',
         supportAccessReason: 'La facture du 3 mars',
+        access: 'full',
       },
     ]);
     expect(

@@ -40,6 +40,19 @@ final class DemoSandboxRemovalTest extends ApiTestCase
         self::assertSame(7200, static::getContainer()->getParameter('app.demo.idle_ttl'));
     }
 
+    /** Signed in over the demo in the same browser, a sign-in page left open in another tab: the limit was the visitor's. */
+    public function testARealAccountSignedInOverTheDemoHasItsOwnIdleLimit(): void
+    {
+        $this->createUser('owner@example.test', 'password-1234', $this->createCompany('Boutique'));
+        $this->entered();
+
+        $this->login('owner@example.test', 'password-1234');
+        self::assertResponseIsSuccessful();
+        $this->getJson('/api/auth/me');
+
+        self::assertFalse($this->client->getRequest()->getSession()->has(PostgresSessionHandler::IDLE_LIMIT));
+    }
+
     public function testASandboxInUseIsKeptAndIsTakenAwayOnceItsVisitorSignsOut(): void
     {
         $company = $this->entered();

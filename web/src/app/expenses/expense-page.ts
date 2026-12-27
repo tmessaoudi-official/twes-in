@@ -22,6 +22,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import type { PickOption } from '../shared/form/pick-field';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import { RecordChanged } from '../shared/form/record-changed';
@@ -81,13 +82,15 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { RecordDeletes } from '../shared/records/record-deletes';
-import type { ScreenAction } from '../shared/actions/screen-action';
+import { type ActionConfirm, kindAmong, type ScreenAction } from '../shared/actions/screen-action';
+import { typedText } from '../shared/form/typed-text';
 import { RecordBar } from '../shared/form/record-bar';
 import { FileDrop } from '../shared/form/file-drop';
 import { WebParameters } from '../shared/build/web-parameters';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { wordsOf } from '../shared/documents/dialog-subject';
+import { DocumentRefusals } from '../shared/documents/document-refusals';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
@@ -302,6 +305,8 @@ export class ExpensePage {
     const { vendorId, vendorName } = this.current() ?? { vendorId: null, vendorName: null };
     return vendorId === null ? null : { id: vendorId, code: '', name: vendorName ?? '' };
   });
+  /** Moved by « Réessayer », which reads again the vendor the form names. */
+  private readonly vendorReads = signal(0);
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly known = new Map<string, ExpenseVendorOption>();
   protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
@@ -393,6 +398,7 @@ export class ExpensePage {
     effect((onCleanup) => {
       const form = this.form();
       const companyId = this.company()?.id;
+      this.vendorReads();
       if (form === null || !companyId) return;
       const show = (vendorId: unknown): void => {
         if (typeof vendorId !== 'string' || vendorId === '') {
@@ -502,6 +508,11 @@ export class ExpensePage {
         disabled: busy,
         run: () => void this.record(),
         shown: may && this.current() != null,
+        // Recorded, it no longer changes, so neither a click nor the bare key records unasked. What is typed is saved
+        // first: the question quotes the total that goes into the books.
+        confirm: this.recordConfirm(),
+        before: () => this.saveBeforeRecord(),
+        confirmNow: () => this.recordConfirm(),
       },
       {
         id: 'pay',
@@ -645,6 +656,7 @@ export class ExpensePage {
   private readonly mainForm = viewChild<DescriptorForm>('mainForm');
   /** The bill beside it, which says a line's refusal under that line. */
   private readonly billView = viewChild(ExpenseBill);
+  private readonly refusals = new DocumentRefusals(() => [this.form(), this.bill()]);
   /** The payment's form, which says what the payment was refused on. */
   private readonly paymentView = viewChild<DescriptorForm>('paymentForm');
   private readonly classifyView = viewChild<DescriptorForm>('classifyForm');
@@ -680,6 +692,7 @@ export class ExpensePage {
   protected revert(): void {
     const form = this.form();
     if (form !== null) revertToSaved(form, this.savedValues());
+    this.refusals.drop();
     this.billVersion.update((version) => version + 1);
   }
 
@@ -699,6 +712,9 @@ export class ExpensePage {
     };
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<ExpenseRow>(this.form, this.sync);
+
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
@@ -707,9 +723,16 @@ export class ExpensePage {
     if (input === null) return;
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.createExpense(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.createExpense(companyId, input),
+        (made) => this.facade.reviseExpense(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('expenses.saved');
+        if (this.firstSave.typedMeanwhile(showed)) {
+          this.saveFromBar();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).
         this.unsaved.savedAndLeaving();
@@ -722,6 +745,7 @@ export class ExpensePage {
     ) {
       const form = this.form();
       if (form !== null) this.sync.savedHere(form, showed);
+      this.refusals.drop();
       this.feedback.success('expenses.saved');
     } else {
       await this.refused(showed);
@@ -766,6 +790,48 @@ export class ExpensePage {
       refused,
       bill === undefined ? left : bill.showRefused(left, left.length === refused.length),
     );
+    this.refusals.held();
+  }
+
+  /** The question « Comptabiliser » asks, naming who was paid, for what, and how much. */
+  private recordConfirm(): ActionConfirm {
+    const current = this.current();
+    return {
+      kind: 'definitif',
+      title: 'expenses.record.title',
+      message: 'expenses.record.message',
+      messageParams: {
+        total: current
+          ? typedText(
+              `${this.format.amount(current.amountGross, this.options()?.currencyScale ?? null)} ${current.currency}`,
+            )
+          : '',
+      },
+      subject: wordsOf(current?.description, current?.vendorName ?? current?.payee),
+      confirmLabel: 'expenses.record.confirm',
+      keepLabel: 'expenses.record.keep',
+    };
+  }
+
+  /** Saves what is typed before recording is asked about. False, and nothing is asked, when the form or the API refuses. */
+  private async saveBeforeRecord(): Promise<boolean> {
+    const companyId = this.company()?.id;
+    const id = this.id();
+    const form = this.form();
+    if (!companyId || id === null || form === null || this.busy() || this.wrong(form)) return false;
+    const showed = this.sync.sending();
+    const input = this.inputOf(form.getRawValue());
+    if (input === null) return false;
+    if (this.changes() === 0) return true;
+    if ((await this.facade.reviseExpense(companyId, id, input, this.sync.version())) === null) {
+      await this.refused(showed);
+      return false;
+    }
+    const since = this.sync.typedSince(form, showed);
+    this.sync.savedHere(form, showed);
+    this.refusals.drop();
+    // Typed while the save was on its way: saved too, so the question quotes all of it.
+    return since ? this.saveBeforeRecord() : true;
   }
 
   /** Saves what the form shows first, so what is recorded is what was read on screen. */
@@ -785,12 +851,15 @@ export class ExpensePage {
     }
     const since = this.sync.typedSince(form, showed);
     this.sync.savedHere(form, showed);
+    this.refusals.drop();
     // Typed while the save was on its way: saved too, or recording would leave it behind.
     if (since) {
       await this.record();
       return;
     }
+    const kind = kindAmong(this.recordActions(), 'record');
     if ((await this.facade.recordExpense(companyId, id)) === null) await this.refused(showed);
+    else if (kind !== undefined) this.feedback.effect('expenses.recorded_said', {}, kind);
   }
 
   protected async pay(values: FormValues): Promise<void> {
@@ -815,7 +884,10 @@ export class ExpensePage {
       const refused = this.facade.refusals();
       const form = this.paymentView();
       this.refusalLine.placed(refused, form === undefined ? refused : form.showRefused(refused));
+      return;
     }
+    // Nothing takes a payment back once recorded.
+    this.feedback.effect('expenses.paid_said', {}, 'definitif');
   }
 
   protected async classify(values: FormValues): Promise<void> {
@@ -904,13 +976,15 @@ export class ExpensePage {
     }
   }
 
-  /** « Réessayer », offered only after a read failed: read again as on opening, an open record merged into its form. */
+  /**
+   * « Réessayer », offered only after a read failed: read again as on opening, an open record merged into its form, the
+   * vendor the form names too, whose own read may be the one that failed.
+   */
   protected readAgain(): void {
-    if (this.current() !== null) {
-      void this.sync.readAgain();
-      return;
-    }
     const companyId = this.company()?.id;
-    if (companyId) void this.facade.loadExpense(companyId, this.id());
+    if (!companyId) return;
+    if (this.current() !== null) void this.sync.readAgain();
+    else void this.facade.loadExpense(companyId, this.id());
+    this.vendorReads.update((reads) => reads + 1);
   }
 }

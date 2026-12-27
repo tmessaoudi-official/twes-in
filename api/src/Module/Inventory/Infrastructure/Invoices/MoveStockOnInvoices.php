@@ -15,7 +15,7 @@ use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\Returns\GoodsReturned;
 use App\Module\Inventory\Application\SourceDeliveryNotes;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Invoices\Domain\ValueObject\InvoicedQuantity;

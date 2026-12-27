@@ -12,7 +12,7 @@ namespace App\Module\Inventory\Infrastructure\Inbox;
 use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Infrastructure\Module\InventoryModule;
 
 /**

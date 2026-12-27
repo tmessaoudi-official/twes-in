@@ -213,6 +213,12 @@ describe('PurchaseOrderPage', () => {
     fixture.detectChanges();
   }
 
+  /** The question before a number is given, which waits for the number the draft would take now. */
+  async function asked(): Promise<void> {
+    await settle();
+    await vi.waitFor(() => expect(over('confirm-message')).not.toBeNull());
+  }
+
   function type(testId: string, value: string): void {
     const input = q(testId) as HTMLInputElement;
     input.value = value;
@@ -369,6 +375,34 @@ describe('PurchaseOrderPage', () => {
     expect(successToasts()).toContain('purchases.saved');
   });
 
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined, 'v1');
+    await pick('purchase-line-0-product', 'VIS-6 · Vis 6 mm');
+    type('purchase-line-0-quantity', '100');
+    await settle();
+    facade.create.mockImplementationOnce(async () => {
+      type('purchase-line-0-quantity', '120');
+      return { ...orderIn('draft'), id: 'o9', version: 4 };
+    });
+    facade.revise.mockResolvedValue({ ...orderIn('draft'), id: 'o9', version: 4 });
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/purchases', 'o9'], { replaceUrl: true }),
+    );
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'o9',
+      expect.objectContaining({ lines: [expect.objectContaining({ quantity: '120' })] }),
+      4,
+    );
+    expect(facade.revise.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
   it('takes the next product’s cost when the product of a line is corrected, but keeps a price typed', async () => {
     const bolts = { ...screws, id: 'p2', reference: 'BOU-8', name: 'Boulon 8 mm' };
     facade.pickProducts.mockResolvedValue([
@@ -475,11 +509,27 @@ describe('PurchaseOrderPage', () => {
 
       expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'o1');
       q('document-action-send')!.click();
-      await settle();
+      await asked();
 
       expect((over('confirm-message')?.textContent ?? '').replace(/\s/g, ' ')).toContain(said);
     },
   );
+
+  // Another order numbered while this one stood open took the number read as it opened.
+  it('asks before sending with the number the draft would carry now, not the one read as it opened', async () => {
+    facade.nextNumber.mockResolvedValue('BCF-2026-12-00004');
+    order.set(orderIn('draft'));
+    await open('o1');
+    expect(facade.nextNumber).toHaveBeenCalledOnce();
+
+    facade.nextNumber.mockResolvedValue('BCF-2026-12-00005');
+    q('document-action-send')!.click();
+    await asked();
+
+    await vi.waitFor(() =>
+      expect(over('confirm-message')?.textContent).toContain('N° BCF-2026-12-00005'),
+    );
+  });
 
   it('duplicates an order of any state and opens the copy, saying so', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -508,7 +558,7 @@ describe('PurchaseOrderPage', () => {
     expect(await offered()).toEqual(['cancel', 'delete', 'duplicate', 'pdf', 'save', 'send']);
 
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -539,7 +589,7 @@ describe('PurchaseOrderPage', () => {
     order.set(orderIn('draft'));
     await open('o1');
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await vi.waitFor(() =>
       expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.action?.key).toBe(
@@ -563,7 +613,7 @@ describe('PurchaseOrderPage', () => {
     await open('o1');
 
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -826,6 +876,23 @@ describe('PurchaseOrderPage', () => {
     });
     await settle();
     expect(q('purchase-line-0-vendor-code')?.textContent).toContain('CF-778');
+  });
+
+  it('drops the refusal of a vendor taken away once another is picked', async () => {
+    facade.pickVendors.mockResolvedValue([
+      sotumag,
+      { ...sotumag, id: 'v2', number: 'FRN-0002', name: 'Carthage Fournitures' },
+    ]);
+    order.set(orderIn('draft'));
+    await open('o1');
+    error.set('vendor_unavailable');
+    await settle();
+    expect(q('purchase-order-error')).not.toBeNull();
+
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    await pick('field-vendorId', 'FRN-0002 · Carthage Fournitures');
+
+    expect(q('purchase-order-error')).toBeNull();
   });
 
   it('reads again the vendor a failed read left unnamed, with the order « Réessayer » reads', async () => {
@@ -1208,6 +1275,95 @@ describe('PurchaseOrderPage', () => {
     );
     expect(q('purchase-line-0-refused')).toBeNull();
     expect(q('purchase-order-error')).toBeNull();
+  });
+
+  /** The next save is refused for that field, the facade naming it as the API does. */
+  function refusedOn(field: string): void {
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refused.set(field);
+      refusals.set([{ field, reason: 'quantity_above_zero', params: {} }]);
+      return null;
+    });
+  }
+
+  it.each([
+    ['the header', 'the lines', 'remarksPrinted', 'purchase-line-0-quantity', '4'],
+    ['a line', 'the header', 'lines[0].quantity', 'field-remarksPrinted', 'Livrer au dépôt'],
+  ])(
+    'asks the API again once what it refused in %s is mended in %s',
+    async (_refused, _mended, field, mended, value) => {
+      order.set(orderIn('draft'));
+      await open('o1');
+      refusedOn(field);
+      type('purchase-line-0-quantity', '3');
+      await settle();
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledOnce();
+
+      type(mended, value);
+      await settle();
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('says a line put right is refused no more, neither under its field nor on the line as a whole', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    refusedOn('lines[0].quantity');
+    type('purchase-line-0-quantity', '0');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    expect(q('purchase-line-0-quantity-error')).not.toBeNull();
+    // The bar pressed may lie far below the line.
+    await vi.waitFor(() => expect(document.activeElement).toBe(q('purchase-line-0-quantity')));
+
+    type('purchase-line-0-quantity', '8');
+    await settle();
+    expect(q('purchase-line-0-quantity-error')).toBeNull();
+    expect(q('purchase-line-0-refused')).toBeNull();
+  });
+
+  it('never says the line after a refused one removed is refused', async () => {
+    const [line] = orderIn('draft').lines;
+    order.set({ ...orderIn('draft'), lines: [line!, { ...line!, id: 'l2' }] });
+    await open('o1');
+    refusedOn('lines[0].quantity');
+    type('purchase-line-0-quantity', '0');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    q('purchase-line-0-remove')!.click();
+    await settle();
+    expect(q('purchase-line-1-quantity')).toBeNull();
+    expect(q('purchase-line-0-refused')).toBeNull();
+  });
+
+  it('puts the saved header, vendor and lines back on « Rétablir »', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    const revert = () =>
+      TestBed.inject(ScreenActions)
+        .actions()
+        .find((each) => each.id === 'revert');
+    expect(revert()).toBeUndefined();
+    type('field-remarksPrinted', 'Livrer au dépôt');
+    type('purchase-line-0-quantity', '7');
+    await settle();
+    expect(revert()).toBeDefined();
+
+    revert()!.run!();
+    await settle();
+    expect((q('field-remarksPrinted') as HTMLInputElement).value).toBe('');
+    expect((q('purchase-line-0-quantity') as HTMLInputElement).value).toBe('100');
+    expect((q('field-vendorId') as HTMLInputElement).value).toContain('Sotumag');
+    expect(revert()).toBeUndefined();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
   });
 
   it('says above the form, in its own words, a refusal no field takes, and nothing there once the fields say it all', async () => {

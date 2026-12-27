@@ -9,6 +9,7 @@ import {
   provideTranslateLoader,
   provideTranslateService,
   TranslateLoader,
+  TranslateService,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,6 +111,7 @@ describe('CustomerScreenPage', () => {
               user: { id: 'u1' },
               company: { id: 'c1', currency: 'TND' },
             }),
+            needsEnrolment: () => false,
           },
         },
         { provide: AuthFacade, useExisting: Session },
@@ -235,6 +237,24 @@ describe('CustomerScreenPage', () => {
   it('asks nothing again before a first search', async () => {
     await announceSaved('price_list', 'x1');
     expect(api.find).not.toHaveBeenCalled();
+  });
+
+  it('says nothing was found for the words that were answered, not for those still looked up', async () => {
+    const words = vi.spyOn(TestBed.inject(TranslateService), 'getParsedResult');
+    const said = (): unknown =>
+      words.mock.calls.filter(([key]) => key === 'customer_screen.none').at(-1)?.[1];
+    api.find.mockResolvedValueOnce([]);
+    await look('vis');
+    expect(said()).toEqual({ words: 'vis' });
+
+    let slow: (rows: ScreenProduct[]) => void = () => undefined;
+    api.find.mockReturnValueOnce(new Promise<ScreenProduct[]>((resolve) => (slow = resolve)));
+    await look('ecrou');
+    expect(said()).toEqual({ words: 'vis' });
+
+    slow([]);
+    await settle();
+    expect(said()).toEqual({ words: 'ecrou' });
   });
 
   it('does not search for nothing', async () => {

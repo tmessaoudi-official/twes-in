@@ -3,6 +3,8 @@
 set -uo pipefail
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # every case's fixture is made here and goes with it
 GATE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/outcomes-as-toasts.sh
+# The gate's own floor, read from it: a copy here would red each time it is raised.
+FLOOR=$(sed -n 's/^floor=\([0-9]*\)$/\1/p' "$GATE"); [[ -n "$FLOOR" ]] || { echo "outcomes-as-toasts.sh says no floor"; exit 1; }
 pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 repo() { local d; d=$(mktemp -d); git -C "$d" init -q; mkdir -p "$d/web/src/app/x"; echo "$d"; }
@@ -24,5 +26,5 @@ out=$(run "$d"); check "a bound test id whose end is no page state is caught" $?
 d=$(repo); out=$(run "$d"); check "an empty tree is reported, not read as a pass over nothing" $? 1 "$out" "read 0 status line(s), below the floor of 1"
 d=$(repo); printf '<p role="status" data-testid="login-expired">x</p>\n<app-read-failed testId="signup-sent" />\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(run "$d" "login-expired signup-sent"); check "a page state no status line carries any more is named, its reason gone with it" $? 1 "$out" "signup-sent"
-out=$(bash "$GATE" --root "$d" 2>&1); check "fewer lines than the tree holds today are refused" $? 1 "$out" "below the floor of 39"
+out=$(bash "$GATE" --root "$d" 2>&1); check "fewer lines than the tree holds today are refused" $? 1 "$out" "below the floor of $FLOOR"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

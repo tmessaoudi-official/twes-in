@@ -67,6 +67,31 @@ final readonly class CompanyGuard
         if (null === $company || !$this->roleGrants($company, $permission)) {
             throw new NotFoundHttpException('No such company.');
         }
+
+        return $this->entered($company, $permission);
+    }
+
+    /**
+     * The company a member is in, whatever their role grants, for what belongs to everyone who works there: their own
+     * choices and the company's own words. The permission is only what the company's state and its subscription are judged
+     * by, so a role made for one screen, without `company.read`, still keeps its own language.
+     *
+     * @throws NotFoundHttpException     when the company is absent or none of the caller's business
+     * @throws AccessDeniedHttpException as companyForActing does
+     */
+    public function companyForMember(Uuid $companyId, string $judgedAs): Company
+    {
+        $company = $this->companies->ofId($companyId);
+        if (null === $company || !$this->acting->isWithin($company, $this->account()->getId())) {
+            throw new NotFoundHttpException('No such company.');
+        }
+
+        return $this->entered($company, $judgedAs);
+    }
+
+    /** @throws AccessDeniedHttpException when the sign-in has not proved this company yet, or the company refuses whoever asks */
+    private function entered(Company $company, string $permission): Company
+    {
         $this->mustBeProved($company);
         // Only a member reaches this point, so saying why does not tell a stranger the company exists.
         $refusal = $this->acting->refusal($company, $permission);

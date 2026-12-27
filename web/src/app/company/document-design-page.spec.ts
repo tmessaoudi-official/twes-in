@@ -292,6 +292,53 @@ describe('DocumentDesignPage', () => {
     expect(button('record-save').disabled).toBe(true);
   });
 
+  it('keeps what is chosen while a save is on its way, unsaved over the design just saved', async () => {
+    await open();
+    (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+    let answered: (kept: boolean) => void = () => undefined;
+    settings.save.mockImplementationOnce(async () => {
+      const kept = await new Promise<boolean>((resolve) => (answered = resolve));
+      rows.update((held) =>
+        held.map((one) =>
+          one.key === 'document.layout' ? row('document.layout', 'classic', 'compact') : one,
+        ),
+      );
+      return kept;
+    });
+    button('record-save').click();
+    await settle();
+
+    const width = q('documents-logo-width') as HTMLInputElement;
+    width.value = '60';
+    width.dispatchEvent(new Event('input'));
+    await settle();
+    answered(true);
+    await settle();
+
+    expect((q('documents-logo-width') as HTMLInputElement).value).toBe('60');
+    expect(layoutChecked()).toBe('documents-layout-compact');
+    // The width typed, and the height the lock set from it.
+    expect(q('record-changes')?.dataset['count']).toBe('2');
+    expect(successToasts()).toEqual(['documents.saved']);
+  });
+
+  it('says an accent is needed when its field was emptied, rather than saving nothing unsaid', async () => {
+    await open();
+    const accent = fixture.nativeElement.querySelector(
+      'app-colour-field input:not([type="color"])',
+    ) as HTMLInputElement;
+    accent.value = '';
+    accent.dispatchEvent(new Event('input'));
+    await settle();
+
+    button('record-save').click();
+    await settle();
+
+    expect(settings.save).not.toHaveBeenCalled();
+    expect(q('documents-accent-error')?.textContent).toContain('form.errors.required');
+  });
+
   it('after a save refused as made since, shows the design as now saved, says nothing was, and saves on it next', async () => {
     await open();
     settings.save.mockImplementationOnce(async () => {

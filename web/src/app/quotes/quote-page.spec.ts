@@ -310,6 +310,12 @@ describe('QuotePage', () => {
     fixture.detectChanges();
   }
 
+  /** The question before a number is given, which waits for the number the draft would take now. */
+  async function asked(): Promise<void> {
+    await settle();
+    await vi.waitFor(() => expect(over('confirm-message')).not.toBeNull());
+  }
+
   function typeIn(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
     input.value = value;
     input.dispatchEvent(new Event('input'));
@@ -644,12 +650,28 @@ describe('QuotePage', () => {
 
     expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'q1');
     q('document-action-send')!.click();
-    await settle();
+    await asked();
 
     const message = over('confirm-message')?.textContent ?? '';
     expect(message).toContain('N° DEV-2026-10-00007');
     expect(message).toContain('Carthage');
     expect(message).toMatch(/595/);
+  });
+
+  // Another quote numbered while this one stood open took the number read as it opened.
+  it('asks before sending with the number the draft would carry now, not the one read as it opened', async () => {
+    facade.nextNumber.mockResolvedValue('DEV-2026-10-00007');
+    quote.set(draft);
+    await open('q1');
+    expect(facade.nextNumber).toHaveBeenCalledOnce();
+
+    facade.nextNumber.mockResolvedValue('DEV-2026-10-00008');
+    q('document-action-send')!.click();
+    await asked();
+
+    await vi.waitFor(() =>
+      expect(over('confirm-message')?.textContent).toContain('N° DEV-2026-10-00008'),
+    );
   });
 
   // The draft names its customer by id: the picker and the question before the number follow the name they go by today.
@@ -667,7 +689,7 @@ describe('QuotePage', () => {
 
     expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-1 · Carthage Groupe');
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     expect(over('confirm-message')?.textContent).toContain('Carthage Groupe');
   });
 
@@ -737,7 +759,7 @@ describe('QuotePage', () => {
     typeIn(q('line-0-quantity') as HTMLInputElement, '3');
     await settle();
     q('document-action-send')!.click();
-    await settle();
+    await asked();
 
     expect(over('confirm-message')?.textContent ?? '').not.toContain('DEV-2026-10-00007');
   });
@@ -748,7 +770,7 @@ describe('QuotePage', () => {
 
     typeIn(q('line-0-quantity') as HTMLInputElement, '3');
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     // The number is for good, so neither a click nor the bare key sends unasked.
     expect(facade.reviseAndSend).not.toHaveBeenCalled();
     over('confirm-run')!.click();
@@ -790,6 +812,61 @@ describe('QuotePage', () => {
       quote.set({ ...draft, version: 2, customerReference: 'BC-7' }),
     );
   }
+
+  /** The next save is refused for that field. */
+  function refusedOn(field: string, reason = 'unknown_reason'): void {
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field, reason, params: {} }]);
+      return null;
+    });
+  }
+
+  it('asks the API again once what it refused in the header is mended in the lines', async () => {
+    quote.set(draft);
+    await open('q1');
+    refusedOn('customerReference');
+    typeIn(q('line-0-quantity') as HTMLInputElement, '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('field-error-customerReference')).not.toBeNull());
+
+    typeIn(q('line-0-quantity') as HTMLInputElement, '4');
+    await settle();
+    expect(q('field-error-customerReference')).toBeNull();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts the cursor on the line field the API refused', async () => {
+    quote.set(draft);
+    await open('q1');
+    refusedOn('lines[0].quantity');
+    typeIn(q('line-0-quantity') as HTMLInputElement, '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q('line-0-quantity')));
+  });
+
+  it('no longer says the customer refused once the same save is kept', async () => {
+    quote.set(draft);
+    await open('q1');
+    refusedOn('customerId');
+    typeIn(q('line-0-quantity') as HTMLInputElement, '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('quote-customer-refused')).not.toBeNull());
+
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(successToasts()).toContain('quotes.saved'));
+    expect(q('quote-customer-refused')).toBeNull();
+  });
 
   it('says each refusal of a save under its field: a line’s on its line, the customer under its picker', async () => {
     quote.set(draft);
@@ -884,7 +961,7 @@ describe('QuotePage', () => {
     });
 
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -930,7 +1007,7 @@ describe('QuotePage', () => {
     savedSinceBy('reviseAndSend');
 
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     await vi.waitFor(() =>
@@ -962,12 +1039,12 @@ describe('QuotePage', () => {
     );
 
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
     error.set(null);
     q('document-action-send')!.click();
-    await settle();
+    await asked();
     over('confirm-run')!.click();
     await settle();
 
@@ -996,6 +1073,68 @@ describe('QuotePage', () => {
     option!.click();
     await settle();
     expect(q('line-0-lot')).toBeNull();
+  });
+
+  it('saves what was typed while the first save was on its way into the record it made, before opening it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined, 'k1');
+    await vi.waitFor(() =>
+      expect(facade.pickCustomers).toHaveBeenCalledWith('c1', { ids: ['k1'] }),
+    );
+    await settle();
+    typeIn(q('line-0-description') as HTMLInputElement, 'Pose');
+    typeIn(q('line-0-price') as HTMLInputElement, '40');
+    facade.create.mockImplementationOnce(async () => {
+      typeIn(q('line-0-price') as HTMLInputElement, '45');
+      return { ...draft, id: 'q9', version: 4 };
+    });
+    facade.revise.mockResolvedValue({ ...draft, id: 'q9', version: 4 });
+    q('document-action-save')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/quotes', 'q9'], { replaceUrl: true }),
+    );
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'q9',
+      expect.objectContaining({ lines: [expect.objectContaining({ unitPriceNet: '45' })] }),
+      4,
+    );
+    expect(facade.revise.mock.invocationCallOrder[0]).toBeLessThan(
+      navigate.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
+  it('makes one quote however often its save is pressed again, once what was typed meanwhile is refused', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await open(undefined, 'k1');
+    await vi.waitFor(() =>
+      expect(facade.pickCustomers).toHaveBeenCalledWith('c1', { ids: ['k1'] }),
+    );
+    await settle();
+    typeIn(q('line-0-description') as HTMLInputElement, 'Pose');
+    typeIn(q('line-0-price') as HTMLInputElement, '40');
+    facade.create.mockImplementationOnce(async () => {
+      typeIn(q('line-0-price') as HTMLInputElement, '45');
+      return { ...draft, id: 'q9', version: 4 };
+    });
+    facade.revise.mockResolvedValue({ ...draft, id: 'q9', version: 4 });
+    refusedOn('lines[0].unitPriceNet');
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(q('line-0-price-error')).not.toBeNull());
+    expect(navigate).not.toHaveBeenCalledWith(['/quotes', 'q9'], { replaceUrl: true });
+
+    typeIn(q('line-0-price') as HTMLInputElement, '50');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/quotes', 'q9'], { replaceUrl: true }),
+    );
+    expect(facade.create).toHaveBeenCalledOnce();
+    expect(facade.revise).toHaveBeenCalledTimes(2);
   });
 
   it('starts a new quote for the customer the address names, and opens it once saved', async () => {
@@ -1444,6 +1583,21 @@ describe('QuotePage', () => {
       );
     });
 
+    it('invoices nothing when the drafts could not be read, and says so', async () => {
+      facade.draftsOf.mockImplementation(async () => {
+        error.set('network');
+        return null;
+      });
+      quote.set(accepted);
+      await open('q1');
+
+      q('document-action-invoice')!.click();
+      await settle();
+      await settle();
+      expect(facade.invoice).not.toHaveBeenCalled();
+      expect(q('quote-error')).not.toBeNull();
+    });
+
     it('offers the drafts beside a new invoice, and adds the quote to the one chosen', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       facade.draftsOf.mockResolvedValue(drafts);
@@ -1721,6 +1875,15 @@ describe('QuotePage', () => {
       expect(facade.deliver).toHaveBeenCalledWith('c1', 'q1', null);
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/delivery-notes', 'n9']));
       expect(successToasts()).toContain('deliveries.drafted');
+    });
+
+    it('offers « Livrer » to a storekeeper who writes notes and only reads quotes, as the API does', async () => {
+      granted.delete('quote.write');
+      quote.set(toDeliver);
+      await open('q1');
+
+      expect(q('document-action-deliver')).not.toBeNull();
+      expect(q('document-action-deliver-part')).not.toBeNull();
     });
 
     it('delivers a part: only the lines with something left, for the quantity given', async () => {
@@ -2453,6 +2616,28 @@ describe('QuotePage', () => {
       expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-12');
       expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
       expect(q('field-establishmentId')?.textContent).toContain('Siège de Sfax');
+    });
+
+    it('puts the saved header, lines and customer back on « Rétablir »', async () => {
+      quote.set(draft);
+      await open('q1');
+      const revert = () =>
+        TestBed.inject(ScreenActions)
+          .actions()
+          .find((each) => each.id === 'revert');
+      expect(revert()).toBeUndefined();
+      type('field-customerReference', 'BC-12');
+      type('line-0-quantity', '7');
+      await pick('quote-customer', 'CLI-2 · Export SA');
+      expect(revert()).toBeDefined();
+
+      revert()!.run!();
+      await settle();
+      expect((q('field-customerReference') as HTMLInputElement).value).toBe('');
+      expect(q('line-0-quantity') as HTMLInputElement).toHaveProperty('value', '2');
+      expect((q('quote-customer') as HTMLInputElement).value).toContain('Carthage');
+      expect(revert()).toBeUndefined();
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
     });
 
     it('keeps the customer picked and not saved yet when the draft is read again, and saves them', async () => {

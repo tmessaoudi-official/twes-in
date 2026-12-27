@@ -997,6 +997,33 @@ describe('ProductPage', () => {
       expect(successToasts()).toEqual(['products.saved']);
     });
 
+    it('keeps the reference given when what was typed meanwhile is saved into the product just made', async () => {
+      await open(undefined);
+      facade.createProduct.mockImplementationOnce(async () => {
+        type('field-name', 'Souris sans fil');
+        return { ...laptop, id: 'p9', version: 4, reference: 'ART-00043' };
+      });
+      facade.reviseProduct.mockResolvedValue({
+        ...laptop,
+        id: 'p9',
+        version: 4,
+        reference: 'ART-00043',
+      });
+      await fillAndSave();
+
+      await vi.waitFor(() =>
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/products', 'p9'], {
+          replaceUrl: true,
+        }),
+      );
+      expect(facade.reviseProduct).toHaveBeenCalledWith(
+        'c1',
+        'p9',
+        expect.objectContaining({ reference: 'ART-00043', name: 'Souris sans fil' }),
+        4,
+      );
+    });
+
     it('names the reference given when another save took the one shown', async () => {
       facade.createProduct.mockResolvedValue({ ...laptop, id: 'p9', reference: 'ART-00043' });
       await open(undefined);
@@ -1392,7 +1419,11 @@ describe('ProductPage', () => {
     q('record-save')!.click();
     await settle();
 
-    expect(q('field-error-name')?.textContent).toContain('Texte refusé : 200 caractères au plus.');
+    await vi.waitFor(() =>
+      expect(q('field-error-name')?.textContent).toContain(
+        'Texte refusé : 200 caractères au plus.',
+      ),
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -1698,6 +1729,12 @@ describe('ProductPage', () => {
     expect(q('product-merged-away-open')?.getAttribute('href')).toBe('/products/p1');
     expect(q('record-save')).toBeNull();
     expect(await menuEntry('delete')).toBeNull();
+    // Its defaults are those of the product kept: a form here would be refused at every save.
+    const tabs = [
+      ...(fixture.nativeElement.querySelectorAll('[role="tab"]') as NodeListOf<HTMLElement>),
+    ].map((tab) => tab.textContent?.trim());
+    expect(tabs).toContain('products.tabs.barcodes');
+    expect(tabs).not.toContain('products.tabs.defaults');
     // Labels and « Ajouter à… » may sit in the bar rather than its menu: the declaration is what says either way.
     const declared = TestBed.inject(ScreenActions)
       .actions()

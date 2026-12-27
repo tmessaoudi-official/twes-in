@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use App\Licensing\Domain\ValueObject\Access;
 use App\Tenancy\Application\Company\CompanySummary;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\SwitchCompanyProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Provider\WorkingCompanyProvider;
@@ -84,7 +85,12 @@ final class WorkingCompanyResource
     #[Groups([self::READ])]
     public ?string $supportAccessReason = null;
 
-    public static function of(CompanySummary $summary): self
+    /** What its subscription lets its members do; a closed company, whose subscription is judged no more, has `full`. */
+    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['full', 'read_only', 'locked']])]
+    #[Groups([self::READ])]
+    public string $access = 'full';
+
+    public static function of(CompanySummary $summary, Access $access): self
     {
         $resource = new self();
         $resource->companyId = $summary->companyId;
@@ -95,6 +101,7 @@ final class WorkingCompanyResource
         $resource->logoVersion = $summary->logoVersion;
         $resource->supportAccessUntil = $summary->supportAccessUntil?->format(\DateTimeInterface::ATOM);
         $resource->supportAccessReason = $summary->supportAccessReason;
+        $resource->access = $access->value;
 
         return $resource;
     }

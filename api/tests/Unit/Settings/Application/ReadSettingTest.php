@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Settings\Application;
 
-use App\Module\Inventory\Application\StockWatchSettings;
+use App\Module\Inventory\Application\Watch\StockWatchSettings;
 use App\Module\Invoices\Application\AgedBalanceSettings;
 use App\Settings\Application\PresentationSettings;
 use App\Settings\Application\ReadSetting;

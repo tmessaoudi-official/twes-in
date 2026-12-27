@@ -10,6 +10,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
+import { FormatFacade } from '../../shared/i18n/format-facade';
 import { LiveChanges } from '../../shared/realtime/live-changes';
 import { RecordDeletes } from '../../shared/records/record-deletes';
 import { Session } from '../../shared/session/session';
@@ -294,6 +295,18 @@ describe('InvoiceInstruments', () => {
     ]);
     expect(api.list).toHaveBeenCalledWith('c1', 'f1');
     expect(changes).toEqual([]);
+  });
+
+  it('names one with no number nor bank by its amount, written as the screen writes it', async () => {
+    await show([{ ...held, number: null, bank: null, amount: '1250.000' }]);
+    q('instrument-i1-delete')!.click();
+    await settle();
+
+    const written = TestBed.inject(FormatFacade).amount('1250.000', 3);
+    expect(written).not.toBe('1250.000');
+    expect(deletes.remove).toHaveBeenCalledWith('c1', 'payment_instrument', [
+      { id: 'i1', label: written },
+    ]);
   });
 
   it('reads its instruments again when one is deleted or put back, here or elsewhere', async () => {

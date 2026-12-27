@@ -17,12 +17,14 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
 import { vendorForm, vendorInput, vendorValues } from './vendor-forms';
 import { VendorsFacade } from './vendors-facade';
+import type { VendorRow } from './vendors-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
@@ -267,6 +269,9 @@ export class VendorPage {
     if (form !== null) revertToSaved(form, this.savedValues());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<VendorRow>(this.form, this.sync);
+
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const options = this.facade.options();
@@ -275,9 +280,16 @@ export class VendorPage {
     const input = vendorInput(values, options, this.current()?.defaultExpenseCategoryId ?? null);
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.createVendor(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.createVendor(companyId, input),
+        (made) => this.facade.reviseVendor(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('vendors.saved');
+        if (this.firstSave.typedMeanwhile(sent)) {
+          this.saveFromBar();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).
         this.unsaved.savedAndLeaving();

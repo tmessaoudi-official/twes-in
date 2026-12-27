@@ -260,6 +260,25 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertSame([], array_values(array_filter($permissions, fn (string $permission): bool => !$this->company->permitsWhileClosedDown($permission))));
     }
 
+    /** The account page closes a locked company from its waiting page, whichever company the person works in. */
+    public function testThePersonsCompaniesSayWhatTheirSubscriptionLetsThemDo(): void
+    {
+        $this->login('owner@twes.local', self::PASSWORD);
+        $access = function (): mixed {
+            $this->getJson('/api/me/companies');
+            self::assertResponseIsSuccessful();
+            $company = array_values($this->json())[0] ?? null;
+            self::assertIsArray($company);
+
+            return $company['access'] ?? null;
+        };
+        self::assertSame('full', $access(), 'a company licensing does not manage');
+
+        $this->em()->getConnection()->executeStatement("INSERT INTO subscription (id, company_id, period_count, period_unit, paid_until, grace_days, unpaid_mode, created_at, updated_at) VALUES (gen_random_uuid(), ?, 1, 'month', '2020-01-31', 0, 'locked', ?, ?)", [$this->company->getId()->toRfc4122(), self::apiNow(), self::apiNow()]);
+
+        self::assertSame('locked', $access());
+    }
+
     /** A lapsed subscription locks a working company out; a closed one pays for nothing, so its session says nothing of it. */
     public function testTheSessionOfAClosedCompanySaysNothingOfASubscriptionThatLapsed(): void
     {

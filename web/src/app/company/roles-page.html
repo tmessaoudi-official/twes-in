@@ -89,14 +89,14 @@
   }
 
   @if (editorOpen()) {
-    <form class="flex flex-col gap-5" (ngSubmit)="save()" data-testid="role-editor">
+    <form #editor class="flex flex-col gap-5" (ngSubmit)="save()" data-testid="role-editor">
       <!-- The editor's save stays beside its title while the matrix scrolls under it. -->
       <div
         appStickyHeader
         class="twes-document-header flex flex-wrap items-center justify-between gap-4"
         data-testid="role-editor-header"
       >
-        <h2 class="text-heading">
+        <h2 #editorTitle class="text-heading" tabindex="-1" data-testid="role-editor-title">
           {{
             (creating() ? 'company.roles.new' : 'company.roles.editing')
               | translate: { name: openName() }

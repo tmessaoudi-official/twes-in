@@ -292,12 +292,25 @@ export class ProductCategoriesPage implements OnInit {
       })
     ) {
       this.selected.set([]);
+      // The editor of one merged away goes with it; that of the one kept stays.
+      const editing = editedId(this.editing());
+      if (candidates.some((merged) => merged.id === editing)) {
+        await this.facade.loadCategories(companyId);
+        if (!this.facade.categories().some((kept) => kept.id === editing)) this.editing.set(null);
+      }
     }
   }
 
   protected async remove(row: ProductCategoryRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
-    await this.deletes.remove(companyId, 'product_category', [{ id: row.id, label: row.name }]);
+    const gone = await this.deletes.remove(companyId, 'product_category', [
+      { id: row.id, label: row.name },
+    ]);
+    // Its editor goes with it: a save from there would be refused, the row being no more.
+    if (gone && editedId(this.editing()) === row.id) {
+      this.editing.set(null);
+      this.facade.clearError();
+    }
   }
 }

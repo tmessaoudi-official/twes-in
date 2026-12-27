@@ -122,14 +122,13 @@ final readonly class RemindLateInvoices
                 'customer' => $row['customerName'],
                 'stage' => $stage,
                 'days_late' => $daysLate,
-                'amount_due' => Decimal::format(Decimal::of($row['amountDue']), $scale),
                 'currency' => $company->getCurrency(),
                 'scale' => $scale,
                 'company' => $company->getName(),
             ];
             $charged = !isset($fees[$row['invoiceId']->toRfc4122()]);
             try {
-                if ($this->transactions->run(fn (): bool => $this->remind($company, $reminder, $charged, $row['amountDue'], $payload))) {
+                if ($this->transactions->run(fn (): bool => $this->remind($company, $reminder, $charged, $scale, $payload))) {
                     ++$recorded;
                 }
             } catch (\Throwable $failure) {
@@ -141,13 +140,20 @@ final readonly class RemindLateInvoices
     }
 
     /**
-     * Records the stage, drafts the fee it charges and tells whoever issues invoices; false where another run already did.
+     * Records the stage, drafts the fee it charges and tells whoever issues invoices; false where another run already did,
+     * or where nothing is due any more: the list was read once for the whole pass, and the fees drafted before this one
+     * leave the time for a payment or a credit note. The invoice is held, so its amount is the one the fee is taken on.
      *
      * @param bool                      $charged whether a fee may be drafted on it: never on a fee
      * @param array<string, string|int> $payload
      */
-    private function remind(Company $company, InvoiceReminder $reminder, bool $charged, string $amountDue, array $payload): bool
+    private function remind(Company $company, InvoiceReminder $reminder, bool $charged, int $scale, array $payload): bool
     {
+        $amountDue = $this->invoices->lockedOfIdInCompany($reminder->getInvoiceId(), $company->getId())?->getIssuedFigures()?->amountDue;
+        if (null === $amountDue || Decimal::of($amountDue)->compare(0) <= 0) {
+            return false;
+        }
+        $payload['amount_due'] = Decimal::format(Decimal::of($amountDue), $scale);
         if (!$this->reminders->recordOnce($reminder)) {
             return false;
         }

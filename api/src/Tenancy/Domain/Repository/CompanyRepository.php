@@ -27,6 +27,9 @@ interface CompanyRepository
 
     public function ofName(string $name): ?Company;
 
+    /** Holds the name until the transaction this runs in ends: another opening a company under it waits, and then finds it. */
+    public function holdName(string $name): void;
+
     /** @return list<Company> every company, by name */
     public function all(): array;
 

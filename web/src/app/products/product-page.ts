@@ -21,6 +21,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { withdrawnChoices } from '../shared/custom-fields/custom-fields';
 import { DescriptorForm, type PickSource } from '../shared/form/descriptor-form';
 import type { PickOption } from '../shared/form/pick-field';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { keptForm } from '../shared/form/kept/kept-form';
@@ -39,7 +40,7 @@ import { ProductCostHistory } from './pricing/product-cost-history-facade';
 import { ProductCostHistorySection } from './pricing/product-cost-history';
 import { ProductPriceReviewNotice } from './pricing/product-price-review';
 import { CheckPanel, type CheckItem } from '../shared/check/check-panel';
-import type { PriceReviewDecision, ProductVendor } from './products-types';
+import type { PriceReviewDecision, ProductRow, ProductVendor } from './products-types';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { RecordHistory } from '../activity/record-history';
 import { ProductSubstitutes } from './substitutes/product-substitutes-facade';
@@ -378,11 +379,11 @@ export class ProductPage {
     return current;
   });
 
-  /** The subject of the defaults panel: the product once it exists. */
+  /** The subject of the defaults panel: the product once it exists; one merged away has the defaults of the one kept. */
   protected readonly defaultsSubject = computed(
     () => {
       const current = this.current();
-      return current ? { productId: current.id } : null;
+      return current && this.mergedAway() === null ? { productId: current.id } : null;
     },
     { equal: (a, b) => a?.productId === b?.productId },
   );
@@ -628,6 +629,9 @@ export class ProductPage {
     if (form !== null) revertToSaved(form, this.savedValues());
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<ProductRow>(this.form, this.sync);
+
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const options = this.facade.options();
@@ -652,9 +656,16 @@ export class ProductPage {
       const proposal = this.proposal();
       const kept = this.proposalReserved() && typed.reference === proposal;
       const generated = !kept && (typed.reference === '' || typed.reference === proposal);
-      const created = await this.facade.createProduct(
-        companyId,
-        generated ? { ...typed, reference: '' } : typed,
+      const created = await this.firstSave.keep(
+        () => this.facade.createProduct(companyId, generated ? { ...typed, reference: '' } : typed),
+        // Made already, it was given its reference: the one shown is only what was proposed.
+        (made) =>
+          this.facade.reviseProduct(
+            companyId,
+            made.id,
+            generated ? { ...typed, reference: made.reference } : typed,
+            made.version,
+          ),
       );
       if (created !== null) {
         this.reserved = null;
@@ -665,6 +676,10 @@ export class ProductPage {
           });
         } else {
           this.feedback.success('products.saved');
+        }
+        if (this.firstSave.typedMeanwhile(sent)) {
+          this.saveFromBar();
+          return;
         }
         // It exists now: going to it is not leaving unsaved work, though the form still holds what was
         // typed and the record holds what the API answered (row 45's leave guard, 2026-09-20).

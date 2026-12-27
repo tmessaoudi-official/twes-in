@@ -12,6 +12,7 @@ namespace App\Tests\Unit\Module\Products\Domain;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\MarginKept;
+use App\Module\Products\Domain\ValueObject\PriceReview;
 use App\Module\Products\Domain\ValueObject\ProductCheckReason;
 use App\Module\Products\Domain\ValueObject\ProductCheckScope;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
@@ -106,6 +107,24 @@ final class ProductPriceReviewTest extends TestCase
         self::assertFalse($first->openPriceReview(null, $this->now), 'a first cost moves no margin');
         self::assertFalse($first->openPriceReview('0', $this->now), 'nor does a cost of nothing');
         self::assertNull($first->priceReview());
+    }
+
+    /** Goods given for free: the margin kept over a cost of nothing is a price of nothing, so none is offered nor followed. */
+    public function testACostFallingToNothingShowsNoReviewUntilARealCostComes(): void
+    {
+        $product = $this->product('18.462', '12');
+        $product->reviseCost('0', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        self::assertNull($product->priceReview());
+
+        $product->reviseCost('13', $this->now);
+        self::assertFalse($product->openPriceReview('0.0000', $this->now), 'the one before is still open');
+        self::assertEquals(new PriceReview('12.0000', '13.0000', '18.4620'), $product->priceReview(), 'against the last real cost');
+
+        $product->reviseCost('0', $this->now);
+        self::assertNull($product->priceReview(), 'a review already open waits too');
+        $product->reviseCost('12', $this->now);
+        self::assertNull($product->priceReview(), 'the cost came back: nothing moved');
     }
 
     public function testTheCostComingBackClosesTheReview(): void

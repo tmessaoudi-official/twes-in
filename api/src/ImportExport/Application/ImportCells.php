@@ -31,6 +31,11 @@ final class ImportCells
     /** How far a binary float may stray from the decimal it stands for, relative to it: Excel keeps 15 digits. */
     private const string FLOAT_NOISE = '0.000000001';
 
+    /** What people write for yes and no, in capitals or not. */
+    private const array YES = ['yes', 'y', 'true', '1', 'oui', 'o'];
+
+    private const array NO = ['no', 'n', 'false', '0', 'non'];
+
     /** The most digits a binary float is written with, by a spreadsheet as by PHP, for it to read back the same. */
     private const int FLOAT_DIGITS = 17;
 
@@ -160,8 +165,49 @@ final class ImportCells
     }
 
     /**
-     * « À vérifier » as a row writes it, the same for every subject: its note sets the mark with that note, and a blank
-     * cell keeps the mark as it is.
+     * A cell answering yes or no, null when it is blank.
+     *
+     * @throws RowRejected when the cell is neither a yes nor a no
+     */
+    public static function yesNo(ImportRecord $record, string $column): ?bool
+    {
+        $cell = $record->value($column);
+
+        return null === $cell ? null : self::saysYes($cell) ?? throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no');
+    }
+
+    /** Whether a cell says yes, or no; null when it says something else. */
+    public static function saysYes(string $cell): ?bool
+    {
+        $cell = mb_strtolower(TypedText::trimmed($cell));
+
+        return match (true) {
+            \in_array($cell, self::YES, true) => true,
+            \in_array($cell, self::NO, true) => false,
+            default => null,
+        };
+    }
+
+    /** A custom field's value as a file writes it, a number with every digit it is kept with: a cast stops at fourteen. */
+    public static function ofCustomValue(string|int|float|bool|null $value): string
+    {
+        return match (true) {
+            null === $value => '',
+            \is_bool($value) => $value ? 'yes' : 'no',
+            \is_float($value) => json_encode($value, \JSON_THROW_ON_ERROR),
+            default => (string) $value,
+        };
+    }
+
+    /** « À vérifier » as a file writes it: its note, « yes » for a mark without one, blank for no mark. */
+    public static function ofCheckMark(CheckMark $mark): string
+    {
+        return $mark->marked ? $mark->note ?? 'yes' : '';
+    }
+
+    /**
+     * « À vérifier » as a row writes it, the same for every subject: its note sets the mark with that note, a bare « yes »
+     * sets it without one, « no » takes it off, and a blank cell keeps the mark as it is.
      *
      * @throws RowRejected when the note is longer than a mark keeps
      */
@@ -171,6 +217,10 @@ final class ImportCells
         if (null === $note) {
             // A blank keeps the mark, but in a row that empties it: an import taken back puts back a record unmarked.
             return $record->empties($column) ? new CheckMark(false) : null;
+        }
+        $bare = self::saysYes($note);
+        if (null !== $bare) {
+            return new CheckMark($bare);
         }
         $refusal = CheckMark::noteRefusal($note);
         if (null !== $refusal) {

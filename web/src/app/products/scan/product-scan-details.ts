@@ -34,7 +34,10 @@ export class ProductScanDetails implements ScanDetails {
     const lines: string[] = [];
     if (scan.quantity > 1) lines.push(this.say('pack', { count: scan.quantity }));
     if (scan.useBy !== null) lines.push(this.say('use_by', { date: this.format.day(scan.useBy) }));
-    lines.push(...(await this.stockLines(companyId, scan.productId, scan.reference)));
+    // Asked of whoever may read the stock alone: the refusal would take the lines above with it.
+    if (this.auth.hasModule('inventory') && this.auth.hasPermission('stock.read')) {
+      lines.push(...(await this.stockLines(companyId, scan.productId, scan.reference)));
+    }
     return lines;
   }
 

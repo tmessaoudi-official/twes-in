@@ -18,6 +18,7 @@ import { TextsParts } from '../shared/i18n/texts-part';
 import { VendorPurchases } from './vendor-purchases-facade';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { OpenablePipe } from '../shell/openable-pipe';
 
 /**
  * A vendor's « Achats »: every line the company bought from it, as its past purchases were imported, the newest day
@@ -27,6 +28,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-vendor-purchases',
   imports: [
+    OpenablePipe,
     RefusalPipe,
     ReadFailed,
     TranslatePipe,

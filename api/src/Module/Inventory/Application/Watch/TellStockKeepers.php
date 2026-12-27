@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Module\Inventory\Application;
+namespace App\Module\Inventory\Application\Watch;
 
 use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;

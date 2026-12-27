@@ -47,6 +47,27 @@ final class CustomFieldsTest extends ApiTestCase
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'custom_field.revised'"));
     }
 
+    /** A role made for one screen, without `company.read`: its form reads the fields before it saves anything. */
+    public function testWhoReadsAKindOfRecordReadsItsFieldsAndNoOther(): void
+    {
+        $this->createUser('shelves@twes.local', 'password-1234', $this->company, ['product.read'], 'shelves');
+        $this->signedIn(['customer.read', 'customer.write']);
+
+        $this->getJson($this->path().'?entity=customer');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->jsonList());
+        foreach (['product', 'robot'] as $other) {
+            $this->getJson($this->path().'?entity='.$other);
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $other);
+        }
+
+        $this->login('shelves@twes.local', 'password-1234');
+        $this->getJson($this->path().'?entity=product');
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path().'?entity=customer');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testAMemberReadsTheFieldsButDeclaresNone(): void
     {
         $this->signedIn(['company.read', 'customer.read']);

@@ -11,6 +11,7 @@ namespace App\Tests\Architecture;
 
 use App\Audit\Domain\Model\AuditLog;
 use App\Demo\Domain\Model\DemoMail;
+use App\Demo\Domain\Model\DemoSandbox;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Identity\Domain\Model\Passkey;
 use App\Identity\Domain\Model\PasswordAddressLock;
@@ -57,6 +58,7 @@ final class CompanyColumnTest extends KernelTestCase
 
     /** What carries a company_id the company filter leaves alone, and why. */
     private const array NOT_SCOPED = [
+        DemoSandbox::class => 'company_id is null until the worker opens its company; read across companies, by the worker and by a visitor\'s claim',
         Membership::class => 'attaches an account to each of its companies, and is read across them: the switcher, the second-factor rule',
         SupportGrant::class => "an owner's « Accès support », read across companies by an operator's switcher and before a company is resolved",
         Role::class => 'company_id is null for the built-in roles every company shares',
@@ -95,7 +97,7 @@ final class CompanyColumnTest extends KernelTestCase
             if ($owned && (false !== $nullable || $named)) {
                 $misMarked[] = $class;
             }
-            if (!$owned && false === $nullable && !$named) {
+            if (!$owned && null !== $nullable && !$named) {
                 $unscoped[] = $class;
             }
         }

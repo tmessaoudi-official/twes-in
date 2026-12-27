@@ -41,18 +41,22 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
+use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\ApplyCustomerCredit;
 use App\Tests\Concurrency\Support\Steps\ChangeCost;
 use App\Tests\Concurrency\Support\Steps\DecidePaymentDeclaration;
 use App\Tests\Concurrency\Support\Steps\DeleteRecords;
+use App\Tests\Concurrency\Support\Steps\FollowByLotsWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\IssueOrMergeCustomer;
 use App\Tests\Concurrency\Support\Steps\MoveUnderTheOther;
+use App\Tests\Concurrency\Support\Steps\PayWhileReminding;
 use App\Tests\Concurrency\Support\Steps\ReceiveLot;
 use App\Tests\Concurrency\Support\Steps\RunRecurring;
 use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
 use App\Tests\Concurrency\Support\Steps\UndoImportRun;
 use App\Tests\Concurrency\Support\Steps\UndoMergeWhileSending;
 use App\Tests\Concurrency\Support\Steps\WriteWhileMerging;
+use App\Tests\Support\PastFiscalGuard;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -92,9 +96,15 @@ use Symfony\Component\Uid\Uuid;
  * | Invoices ManageInvoices::duplicate (FOR UPDATE, the delivery notes a copy  | GoodsAlreadyOutRaceTest, two copies made                    | a delivery note billed once                             |
  * |   bills again)                                                             |                                                             |                                                         |
  * | Tenancy AcceptInvitation (FOR UPDATE, the company a first owner opens)     | InvitationRaceTest, two first owners                        | a waiting company opened once, by one owner             |
+ * | Tenancy DoctrineRoleRepository::lockedOfIdForCompany (FOR UPDATE)          | CompanyRulesRaceTest, a role somebody is invited at         | no invitation left at no role                           |
+ * | Tenancy DoctrineCompanyRepository::holdName (advisory, the name)           | CompanyRulesRaceTest, two companies of one name             | one company opened under a name                         |
+ * | Inventory MovedAsTheProductIs, through ProductsAsRead (FOR KEY SHARE)      | testGoodsReceivedWithNoLotWhileTheirProductIsFollowedBy…    | no stock without a lot on a product followed by lots    |
+ * | Invoices RemindLateInvoices::remind (FOR UPDATE, the late invoice)         | testAnInvoicePaidWhileItsReminderIsDueIsNotReminded         | nobody is reminded, nor charged, for what was just paid |
  */
 final class LockSitesRaceTest extends SaleRaceTestCase
 {
+    use PastFiscalGuard;
+
     private const string OWNER_PASSWORD = 'password-1234';
 
     protected function saleWithoutStock(): string
@@ -184,6 +194,29 @@ final class LockSitesRaceTest extends SaleRaceTestCase
             "SELECT SUM(m.quantity) FROM stock_movement m JOIN stock_lot l ON l.id = m.lot_id WHERE m.product_id = ? AND l.code = 'SN-0001'",
             [$product],
         )), 'the serial number in stock once');
+    }
+
+    /** Received as the product was, the goods would have no lot and nobody could give them one. */
+    public function testGoodsReceivedWithNoLotWhileTheirProductIsFollowedByLotsAreRefused(): void
+    {
+        $product = $this->serialProduct(ProductTracking::None);
+
+        $outcomes = Race::run(FollowByLotsWhileReceiving::class, 2, ['company' => $this->companyId(), 'product' => $product, 'location' => $this->defaultPlace(), 'signal' => Signal::draw()]);
+
+        $this->oneWonOneRefused($outcomes, 'was changed since this movement of it was decided');
+        self::assertSame(0, $this->rows('SELECT count(*) FROM stock_movement WHERE product_id = ?', $product));
+    }
+
+    /** The pass reads the late invoices once: a payment recorded while it goes through them is heard. */
+    public function testAnInvoicePaidWhileItsReminderIsDueIsNotReminded(): void
+    {
+        $invoice = $this->issued($this->draft('invoices', $this->customer()));
+        $this->em()->wrapInTransaction(fn (): int|string => $this->pastFiscalGuard('places an issued invoice\'s due day in the past, where the reminders read it', 'UPDATE invoice SET due_date = :day WHERE id = :id', ['day' => self::dayOf($this->company, '-20 days'), 'id' => $invoice]));
+
+        $outcomes = Race::run(PayWhileReminding::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'amount' => $this->due($invoice), 'day' => self::dayOf($this->company), 'signal' => Signal::draw()]);
+
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame(0, $this->rows('SELECT count(*) FROM invoice_reminder WHERE invoice_id = ?', $invoice));
     }
 
     /** A loss taken back brings the piece back while somebody receives it again: whichever holds its number first wins. */
@@ -457,12 +490,12 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
     }
 
-    private function serialProduct(): string
+    private function serialProduct(ProductTracking $tracking = ProductTracking::Serial): string
     {
         $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
         self::assertNotNull($piece);
         $product = Product::create($this->freshCompany(), 'ART-SN', new ProductDetails('Meuleuse', null, ProductKind::Goods, '400'), $piece, null, [], self::heldNow());
-        $product->track(ProductTracking::Serial, self::heldNow());
+        $product->track($tracking, self::heldNow());
         $this->em()->persist($product);
         $this->em()->flush();
 

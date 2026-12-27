@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   isDevMode,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -26,6 +27,7 @@ import { filter, map } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import { Label } from '../shared/a11y/label';
+import { typedText } from '../shared/form/typed-text';
 import { LegalFooter } from '../shared/legal/legal-footer';
 import { NavScroller } from '../shared/ui/nav-scroller';
 import { CutTooltip } from '../shared/ui/cut-tooltip';
@@ -146,7 +148,34 @@ export class SettingsArea {
     );
   });
   /** Each section folds from its heading, like the main menu's (docs/SPEC.md § 7, 2026-09-26 12:05, row 152). */
-  protected readonly folds = sectionFolds('settings', this.currentSection);
+  private readonly folds = sectionFolds('settings', this.currentSection);
+  /**
+   * The sections folded among what the filter finds, for these words alone: what it finds shows whatever the person
+   * folded before, and what they fold while searching is not remembered.
+   */
+  private readonly foldedWhileFiltering = linkedSignal<string, ReadonlySet<string>>({
+    source: this.query,
+    computation: () => new Set(),
+  });
+  private readonly filtering = computed(() => typedText(this.query()) !== '');
+
+  protected isOpen(section: string): boolean {
+    return this.filtering()
+      ? !this.foldedWhileFiltering().has(section)
+      : this.folds.isOpen(section);
+  }
+
+  protected toggle(section: string): void {
+    if (!this.filtering()) {
+      this.folds.toggle(section);
+      return;
+    }
+    this.foldedWhileFiltering.update((folded) => {
+      const next = new Set(folded);
+      if (!next.delete(section)) next.add(section);
+      return next;
+    });
+  }
 
   /** The rail's search icon unfolds the list with the filter ready to type in. */
   protected filterFromRail(): void {

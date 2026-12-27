@@ -40,9 +40,6 @@ final class WritePermissionSweepTest extends ApiTestCase
     private const array ASKED = [
         'company.read' => [
             'POST /import-runs/{runId}/undo-job',
-            'PUT /settings',
-            'DELETE /settings/{key}',
-            'PUT /settings/{key}',
         ],
         'company.settings' => [
             'POST /close-down',
@@ -301,6 +298,9 @@ final class WritePermissionSweepTest extends ApiTestCase
 
     /** The routes that ask no permission, each with why. */
     private const array ASKED_NONE = [
+        'PUT /settings' => 'one\'s own choices are every member\'s; a value shared with others asks the right of its level',
+        'DELETE /settings/{key}' => 'the same, one of them reset',
+        'PUT /settings/{key}' => 'the same, one of them',
         'POST /proof' => 'a member proves who they are before any right of theirs is read',
         'POST /proof/passkey' => 'the same, with a passkey',
         'POST /proof/passkey/options' => 'the same, before the passkey answers',

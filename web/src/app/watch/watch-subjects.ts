@@ -33,18 +33,47 @@ export interface WatchSubjectView {
   readonly actionPermissions?: Readonly<Record<string, string>>;
 }
 
-/** The list a reader is offered: the subject's, less each action whose permission the reader lacks. */
+/**
+ * The list a reader is offered: the subject's, less each action whose permission the reader lacks, and less every link
+ * to a page they may not open (`opens`). A subject is seen by the right of what it watches, its rows may lead to another
+ * record's page (a product, from the invoices), and a link that answers « not allowed » is no way in: such a row is
+ * written without one, judged row by row since one subject may name records of several kinds.
+ */
 export function permittedList(
   view: WatchSubjectView,
   may: (permission: string) => boolean,
+  opens: (commands: readonly unknown[]) => boolean,
 ): ListDescriptor<WatchRowView> {
   const needs = view.actionPermissions ?? {};
-  const actions = view.list.actions ?? [];
-  const kept = actions.filter((action) => {
-    const permission = needs[action.id];
-    return permission === undefined || may(permission);
-  });
-  return kept.length === actions.length ? view.list : { ...view.list, actions: kept };
+  const { link, actions = [] } = view.list;
+  const open = (commands: unknown[] | null | undefined): unknown[] | null =>
+    commands && opens(commands) ? commands : null;
+  return {
+    ...view.list,
+    ...(link === undefined ? {} : { link: (row: WatchRowView) => open(link(row)) }),
+    actions: actions
+      .filter((action) => {
+        const permission = needs[action.id];
+        return permission === undefined || may(permission);
+      })
+      .map((action) =>
+        action.link === undefined
+          ? action
+          : {
+              ...action,
+              shown: (row: WatchRowView) =>
+                (action.shown?.(row) ?? true) && open(action.link?.(row)) !== null,
+            },
+      ),
+  };
+}
+
+/** The ways elsewhere a reader is offered: those whose screen they may open. */
+export function permittedElsewhere(
+  view: WatchSubjectView,
+  opens: (commands: readonly unknown[]) => boolean,
+): readonly WatchElsewhere[] {
+  return (view.elsewhere ?? []).filter((way) => opens([way.link]));
 }
 
 /** The columns of a margin as a share of the price, and of the same margin as a share of the cost. */
@@ -385,6 +414,7 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ],
       actions: [OPEN_INVOICE],
     },
+    actionPermissions: { 'open-invoice': 'payment.write' },
     elsewhere: [{ link: '/instruments', label: 'invoices.portfolio.open' }],
   },
   'invoices.late_customer': {
@@ -502,6 +532,7 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ],
       actions: [OPEN_DOCUMENT],
     },
+    actionPermissions: { 'open-document': 'stock.write' },
   },
   'stock.receipt_cost_to_complete': {
     icon: 'request_quote',
@@ -520,6 +551,8 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ],
       actions: [ENTER_RECEIPT_COST],
     },
+    // Seen by whoever reads costs; entering one writes the receipt's movement.
+    actionPermissions: { 'enter-cost': 'stock.write' },
   },
   // A margin a receipt's cost moved under a kept price: settled on the product, beside its form.
   'product.margin_moved': {
@@ -533,6 +566,7 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ]),
       actions: [REVIEW_PRICE],
     },
+    actionPermissions: { 'review-price': 'product.write' },
   },
   // Marked by a person or lacking what a product needs here: completed on its page, where each reason is named.
   'product.to_check': {
@@ -542,16 +576,19 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       cell('reasons', { priority: 'high', hideable: false }),
       cell('note'),
     ]),
+    actionPermissions: { 'open-product': 'product.write' },
   },
   // Marked by a person or named by a file unsure of it: seen to on the vendor's page.
   'vendor.to_check': {
     icon: 'fact_check',
     list: checkList('vendor-to-check', 'vendor', '/vendors', OPEN_VENDOR),
+    actionPermissions: { 'open-vendor': 'vendor.write' },
   },
   // Marked by a person or a business without the number its invoices need: completed on the customer's page.
   'customer.to_check': {
     icon: 'fact_check',
     list: checkList('customer-to-check', 'customer', '/customers', OPEN_CUSTOMER),
+    actionPermissions: { 'open-customer': 'customer.write' },
   },
   'stock.lot_expiring': {
     icon: 'event_note',
@@ -577,6 +614,8 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ],
       actions: [OPEN_DELIVERY_NOTE],
     },
+    // Seen by whoever may validate; the page's « Valider » also writes the note.
+    actionPermissions: { 'open-delivery-note': 'delivery_note.write' },
     elsewhere: [
       { link: '/delivery-notes', label: 'watch.elsewhere.drafts', query: { status: 'draft' } },
     ],
@@ -648,6 +687,7 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
       ],
       actions: [OPEN_EXPENSE],
     },
+    actionPermissions: { 'open-expense': 'expense.write' },
   },
 };
 

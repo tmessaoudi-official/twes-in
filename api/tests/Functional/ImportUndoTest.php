@@ -873,6 +873,65 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame([['unit', '8000000000019', 1, null]], $this->codes());
     }
 
+    /** A code the file takes off one product and gives to the next goes back to the first: the last row is undone first. */
+    public function testACodeAFileMovedFromOneProductToAnotherGoesBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '6191234567897', 1, null]]);
+        $this->imported('products', "reference,name,unit_code,unit_price_net,barcode\nP-TWO,Clou,H87,1,8000000000026\n");
+        $run = $this->imported('products', "reference,name,barcode\nP-OLD,Marteau,8000000000019\nP-TWO,Clou,6191234567897\n", 'upsert');
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([], $this->json()['changesKept']);
+        self::assertSame(['P-OLD' => '6191234567897', 'P-TWO' => '8000000000026'], $this->em()->getConnection()->fetchAllKeyValue('SELECT p.reference, b.code FROM product p JOIN product_barcode b ON b.product_id = p.id ORDER BY p.reference'));
+    }
+
+    /** A code the file gave to a product it created is free once that product is gone: the undo tries it again then. */
+    public function testACodeAFileMovedToAProductItCreatedGoesBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '6191234567897', 1, null]]);
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,barcode\nP-OLD,Marteau XL,,15,8000000000019\nP-NEW,Clou,H87,1,6191234567897\n", 'upsert');
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['P-OLD Marteau XL'], []], [$this->json()['changesPutBack'], $this->json()['changesKept']]);
+        self::assertSame(['Marteau', '12.0000'], $this->productCells('name', 'unit_price_net'));
+        self::assertSame([['unit', '6191234567897', 1, null]], $this->codes());
+    }
+
+    /** One product two rows name, by its reference then by its code: what the second changed goes back before the first. */
+    public function testAProductTwoRowsChangedGoesBackToWhatItWasBeforeTheFirst(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '6191234567897', 1, null]]);
+        $run = $this->imported('products', "reference,name,barcode\nP-OLD,Marteau XL,\n,Marteau XXL,6191234567897\n", 'upsert');
+        self::assertSame(['Marteau XXL'], $this->productCells('name'));
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([], $this->json()['changesKept']);
+        self::assertSame(['Marteau'], $this->productCells('name'));
+    }
+
+    /** A mark somebody set with no note is a mark all the same: the undo of a file that gave it one leaves it standing. */
+    public function testAMarkWithoutANoteIsPutBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->em()->getConnection()->executeStatement('UPDATE product SET to_check = true, check_note = NULL WHERE id = ?', [$this->productId]);
+        $run = $this->imported('products', "reference,name,to_check\nP-OLD,Marteau,prix à relire\n", 'upsert');
+        self::assertSame([true, 'prix à relire'], $this->productCells('to_check', 'check_note'));
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([true, null], $this->productCells('to_check', 'check_note'));
+    }
+
     /**
      * A code the product's own pack was given since is refused as a unit's, and stays the pack's; the name put back beside
      * it is written and in the journal as any revision is.

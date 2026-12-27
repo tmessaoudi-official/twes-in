@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Inventory\Infrastructure\Watch;
 
 use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
-use App\Module\Inventory\Application\StockWatchSettings;
+use App\Module\Inventory\Application\Watch\StockWatchSettings;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
 use App\Module\Inventory\Domain\ValueObject\StockMovementKind;

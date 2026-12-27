@@ -6,6 +6,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -50,6 +51,8 @@ import {
   type UnknownRefusal,
 } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { LiveChanges } from '../shared/realtime/live-changes';
+import { keepConnected } from '../notifications/live-connection';
 
 /**
  * Two-step verification for the signed-in account: an authenticator app, passkeys, and the recovery codes behind both.
@@ -93,8 +96,8 @@ export class TwoFactorPage {
   /**
    * The account must carry a second factor: an operator's, or a member's of any company requiring one. Read live, so a
    * requirement switched on or off elsewhere withdraws or offers the authenticator's removal at once.
-   * session-followed: what it reads is the person's own factors, changed on this page; inside the shell a company's
-   * requirement changed is heard there, and standing alone before the first factor, the page has one thing to do.
+   * session-followed: the page hears itself what is said of the session (`heardElsewhere`), standing outside the shell,
+   * which hears it for every other page.
    */
   protected readonly required = computed(() => this.auth.me()?.mfa.required === true);
   /** Any factor in force; read live, so a passkey added on this page counts at once. */
@@ -133,7 +136,9 @@ export class TwoFactorPage {
   protected readonly replaceForm = new FormGroup({
     code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
-  protected readonly submitting = signal(false);
+  /** The act under way: it holds every button back, and is said only on the one that was pressed. */
+  protected readonly acting = signal<FactorAct | null>(null);
+  protected readonly submitting = computed(() => this.acting() !== null);
   /**
    * The sign-in with a passkey alone, offered where the installation allows it, and shown to an account that has it on
    * wherever it is, so it can always be switched off. It takes the authenticator beside a passkey that works here, which the API checks.
@@ -165,11 +170,27 @@ export class TwoFactorPage {
   protected readonly groupedReplacementSecret = computed(() => grouped(this.replacement()?.secret));
 
   constructor() {
+    keepConnected({ centre: false });
+    const live = inject(LiveChanges);
+    const destroyRef = inject(DestroyRef);
+    live.on(['session'], () => void this.heardElsewhere(), destroyRef);
+    live.onReconnected(() => void this.heardElsewhere(), destroyRef);
     if (!this.enrolled()) {
       void this.begin();
     }
     // Once the passkeys are read, read or not, the « Nouveaux codes » of a passkey-only account is on the page.
     void this.loadPasskeys().then(() => this.land());
+  }
+
+  /**
+   * The person changed their factors on another device, or a company its requirement: the session says which are in
+   * force and the list which passkeys. With none left, setting one up is offered, never started unasked.
+   */
+  private async heardElsewhere(): Promise<void> {
+    await this.auth.checkSession();
+    if (this.auth.me() === null) return;
+    if (!this.enrolled() && this.enrolment() === null) this.notStarted.set(true);
+    await this.loadPasskeys();
   }
 
   /**
@@ -200,10 +221,10 @@ export class TwoFactorPage {
 
   protected async confirm(): Promise<void> {
     if (this.submitting() || this.wrong(this.form, 'two-factor-form')) return;
-    this.submitting.set(true);
+    this.acting.set('confirm');
     this.error.set(null);
     const outcome = await this.auth.confirmTotpEnrolment(typedCode(this.form.controls.code.value));
-    this.submitting.set(false);
+    this.acting.set(null);
     this.form.reset();
     if (outcome.ok) {
       this.recoveryCodes.set(outcome.recoveryCodes);
@@ -216,12 +237,12 @@ export class TwoFactorPage {
 
   protected async regenerate(): Promise<void> {
     if (this.submitting() || this.wrong(this.regenerateForm, 'two-factor-regenerate-form')) return;
-    this.submitting.set(true);
+    this.acting.set('regenerate');
     this.error.set(null);
     const outcome = await this.auth.regenerateRecoveryCodes(
       typedCode(this.regenerateForm.controls.code.value),
     );
-    this.submitting.set(false);
+    this.acting.set(null);
     this.regenerateForm.reset();
     if (outcome.ok) {
       this.recoveryCodes.set(outcome.recoveryCodes);
@@ -236,10 +257,10 @@ export class TwoFactorPage {
     if (this.submitting()) {
       return;
     }
-    this.submitting.set(true);
+    this.acting.set('passkey_codes');
     this.passkeyError.set(null);
     const outcome = await this.auth.regenerateRecoveryCodesWithPasskey();
-    this.submitting.set(false);
+    this.acting.set(null);
     if (outcome.ok) {
       this.recoveryCodes.set(outcome.recoveryCodes);
     } else {
@@ -254,11 +275,11 @@ export class TwoFactorPage {
 
   protected async addPasskey(entry: FormGroupDirective): Promise<void> {
     if (this.submitting() || this.wrong(this.passkeyForm, 'two-factor-passkey-form')) return;
-    this.submitting.set(true);
+    this.acting.set('passkey_add');
     this.passkeyError.set(null);
     const name = typedText(this.passkeyForm.controls.name.value);
     const outcome = await this.proven(() => this.auth.addPasskey(name));
-    this.submitting.set(false);
+    this.acting.set(null);
     if (!outcome.ok) {
       // The name stays, so trying again after a cancelled prompt is one click; a declined proof changed nothing to say.
       this.passkeyError.set(outcome.error === 'step_up_required' ? null : outcome.error);
@@ -270,6 +291,8 @@ export class TwoFactorPage {
     entry.resetForm();
     if (outcome.recoveryCodes.length > 0) {
       this.recoveryCodes.set(outcome.recoveryCodes);
+    } else {
+      this.feedback.success('auth.two_factor.passkey_added', { name: outcome.passkey.name });
     }
   }
 
@@ -278,10 +301,10 @@ export class TwoFactorPage {
     if (this.submitting()) {
       return;
     }
-    this.submitting.set(true);
+    this.acting.set('passkey_sign_in');
     this.signInError.set(null);
     const outcome = await this.proven(() => this.auth.switchPasskeySignIn(enabled));
-    this.submitting.set(false);
+    this.acting.set(null);
     if (outcome.ok) {
       this.feedback.success(
         enabled
@@ -320,15 +343,17 @@ export class TwoFactorPage {
     if (!sure) {
       return;
     }
-    this.submitting.set(true);
+    this.acting.set('app_remove');
     this.removeError.set(null);
     const outcome = await this.proven(() => this.auth.removeAuthenticator());
-    this.submitting.set(false);
+    this.acting.set(null);
     if (outcome.ok) {
       this.regenerateForm.reset();
       if (!this.enrolled()) {
         this.feedback.success('auth.two_factor.check_off_done');
         await this.begin();
+      } else {
+        this.feedback.success('auth.two_factor.app_removed');
       }
     } else if (outcome.error !== 'step_up_required') {
       this.removeError.set(outcome.error);
@@ -340,10 +365,10 @@ export class TwoFactorPage {
     if (this.submitting()) {
       return;
     }
-    this.submitting.set(true);
+    this.acting.set('replace_start');
     this.replaceError.set(null);
     const outcome = await this.proven(() => this.auth.beginTotpReplacement());
-    this.submitting.set(false);
+    this.acting.set(null);
     if (outcome.ok) {
       this.replaceForm.reset();
       this.replacement.set(outcome.enrolment);
@@ -354,12 +379,12 @@ export class TwoFactorPage {
 
   protected async confirmReplacement(): Promise<void> {
     if (this.submitting() || this.wrong(this.replaceForm, 'two-factor-replace-form')) return;
-    this.submitting.set(true);
+    this.acting.set('replace');
     this.replaceError.set(null);
     const outcome = await this.auth.confirmTotpReplacement(
       typedCode(this.replaceForm.controls.code.value),
     );
-    this.submitting.set(false);
+    this.acting.set(null);
     this.replaceForm.reset();
     if (outcome.ok) {
       this.replacement.set(null);
@@ -394,16 +419,18 @@ export class TwoFactorPage {
     if (!sure) {
       return;
     }
-    this.submitting.set(true);
+    this.acting.set('passkey_remove');
     this.passkeyError.set(null);
     const outcome = await this.proven(() => this.auth.removePasskey(passkey));
-    this.submitting.set(false);
+    this.acting.set(null);
     if (outcome.ok) {
       this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
       // That was the last factor: the page is back where an account with none starts.
       if (!this.enrolled()) {
         this.feedback.success('auth.two_factor.check_off_done');
         await this.begin();
+      } else {
+        this.feedback.success('auth.two_factor.passkey_removed', { name: passkey.name });
       }
     } else if (outcome.error !== 'step_up_required') {
       this.passkeyError.set(outcome.error);
@@ -520,6 +547,18 @@ export class TwoFactorPage {
     if (this.passkeysUnread() === null) this.land();
   }
 }
+
+/** What the page can be doing, one act at a time. */
+type FactorAct =
+  | 'confirm'
+  | 'regenerate'
+  | 'passkey_codes'
+  | 'passkey_add'
+  | 'passkey_remove'
+  | 'passkey_sign_in'
+  | 'app_remove'
+  | 'replace_start'
+  | 'replace';
 
 /** A secret in groups of four, which is how people copy a key by hand. */
 function grouped(secret: string | undefined): string {

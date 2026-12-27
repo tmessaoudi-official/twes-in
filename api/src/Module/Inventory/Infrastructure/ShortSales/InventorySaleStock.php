@@ -13,7 +13,7 @@ use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\ShortSales\LineInOtherUnitSettings;
 use App\Module\Inventory\Application\ShortSales\NamedLotSettings;
 use App\Module\Inventory\Application\ShortSales\SaleWithoutStockSettings;
-use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;

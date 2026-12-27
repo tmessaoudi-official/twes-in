@@ -112,13 +112,11 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
         'notes' => 'notes',
     ];
 
-    private const array YES = ['yes', 'y', 'true', '1', 'oui', 'o'];
     /** A kind by its code or as the screen names it, in French and in English. */
     private const array KINDS = [
         'company' => 'company', 'entreprise' => 'company', 'société' => 'company', 'societe' => 'company',
         'individual' => 'individual', 'particulier' => 'individual',
     ];
-    private const array NO = ['no', 'n', 'false', '0', 'non'];
 
     public function __construct(
         private FiscalPresets $presets,
@@ -343,7 +341,7 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
             $faults->read(fn (): ?Uuid => $this->groupId($company, $record, $current), $current?->getGroup()?->getId()),
             $record->or('tax_regime_code', $current?->getTaxRegime()->getCode()) ?? 'standard',
             $faults->read(fn (): array => $this->taxIds($company, $record, $current), []),
-            $faults->read(static fn (): ?bool => self::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
+            $faults->read(static fn (): ?bool => ImportCells::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
             $this->customValues($company, $record, $current, $faults),
             identifiersMayFollow: true,
             mark: $this->marks->marked($aside, $faults->read(static fn (): ?CheckMark => ImportCells::checkMark($record, 'to_check')), $current?->getCheckMark(), $this->labels($company)),
@@ -519,7 +517,7 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
             $values[$field->getKey()] = $faults->read(static fn (): string|int|float|bool => match ($field->getType()) {
                 CustomFieldType::Number => ImportCells::number($record, $column) ?? throw new RowRejected($column, 'A number.', 'not_a_number'),
                 CustomFieldType::Date => ImportCells::day($cell, $record->notation->days),
-                CustomFieldType::Bool => self::yesNo($record, $column) ?? throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
+                CustomFieldType::Bool => ImportCells::yesNo($record, $column) ?? throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
                 default => $cell,
             }, $cell);
         }
@@ -644,21 +642,5 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
     private static function country(?string $cell): ?string
     {
         return null === $cell ? null : mb_strtoupper($cell);
-    }
-
-    /** @throws RowRejected when the cell is neither a yes nor a no */
-    private static function yesNo(ImportRecord $record, string $column): ?bool
-    {
-        $cell = $record->value($column);
-        if (null === $cell) {
-            return null;
-        }
-        $cell = mb_strtolower($cell);
-
-        return match (true) {
-            \in_array($cell, self::YES, true) => true,
-            \in_array($cell, self::NO, true) => false,
-            default => throw new RowRejected($column, 'Yes or no.', 'not_yes_or_no'),
-        };
     }
 }

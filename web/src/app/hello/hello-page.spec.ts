@@ -281,6 +281,7 @@ describe('HelloPage', () => {
         logoVersion: null,
         supportAccessUntil: null,
         supportAccessReason: null,
+        access: 'full',
       },
       {
         id: 'c2',
@@ -291,6 +292,7 @@ describe('HelloPage', () => {
         logoVersion: null,
         supportAccessUntil: null,
         supportAccessReason: null,
+        access: 'full',
       },
     ]);
     me.set({ ...owner, company: null, permissions: [] });

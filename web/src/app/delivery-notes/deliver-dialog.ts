@@ -62,6 +62,8 @@ export interface DeliverDialogData {
    * says the name is not kept, as the API records nobody.
    */
   dropped?: string;
+  /** Whether the note, once delivered, may still be cancelled: said, or a wrong press would seem to be for good. */
+  cancellable?: boolean;
   /**
    * Marks the note delivered at the moment written, '' for now, received by whoever is named; null keeps whoever the
    * note names. The dialog stays open on a refusal.
@@ -96,6 +98,11 @@ export interface DeliverDialogData {
       <app-dialog-subject [of]="data.subject" />
     </h2>
     <mat-dialog-content>
+      @if (data.cancellable) {
+        <p class="text-sm text-on-surface-variant" data-testid="deliver-way-back">
+          {{ 'delivery_notes.actions.deliver_way_back' | translate }}
+        </p>
+      }
       <div class="flex flex-wrap gap-3 pt-2">
         <mat-form-field subscriptSizing="dynamic" class="min-w-48 flex-1">
           <mat-label>{{ 'delivery_notes.actions.delivered_on' | translate }}</mat-label>

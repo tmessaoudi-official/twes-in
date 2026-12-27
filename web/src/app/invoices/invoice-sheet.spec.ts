@@ -25,6 +25,7 @@ import {
 import { InvoiceSheet } from './invoice-sheet';
 import { InvoicesFacade } from './invoices-facade';
 import type { InvoiceOptions, InvoiceRow } from './invoices-types';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -268,6 +269,15 @@ describe('InvoiceSheet', () => {
 
   it('names the customer without a link where the customers module is off', async () => {
     modules.clear();
+    await open();
+    expect(text('invoice-sheet-customer')).toContain('Groupe Carthage Médias');
+    expect(q('invoice-sheet-customer')?.getAttribute('href')).toBeNull();
+  });
+
+  it('names the customer without a link to whoever may not open customers', async () => {
+    vi.spyOn(TestBed.inject(RouteGates), 'opens').mockImplementation(
+      ([page]) => page !== '/customers',
+    );
     await open();
     expect(text('invoice-sheet-customer')).toContain('Groupe Carthage Médias');
     expect(q('invoice-sheet-customer')?.getAttribute('href')).toBeNull();

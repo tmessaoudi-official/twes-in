@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -133,8 +133,8 @@ describe('CustomFieldsPage', () => {
   it('switches to the fields of products and declares one for them', async () => {
     expect(q('custom-fields-entity-customer')?.getAttribute('aria-pressed')).toBe('true');
     q('custom-fields-entity-product')!.click();
+    await vi.waitFor(() => expect(facade.load).toHaveBeenLastCalledWith('c1', 'product'));
     await settle();
-    expect(facade.load).toHaveBeenLastCalledWith('c1', 'product');
     expect(q('custom-fields-entity-product')?.getAttribute('aria-pressed')).toBe('true');
 
     q('custom-field-add')!.click();
@@ -149,6 +149,37 @@ describe('CustomFieldsPage', () => {
         expect.objectContaining({ entity: 'product', key: 'warranty' }),
       ),
     );
+  });
+
+  // The row opened was named in the address, its kind was not: a reload searched it among the customers' fields.
+  it('names the kind shown in the address, and opens there a field of that kind', async () => {
+    const router = TestBed.inject(Router);
+    q('custom-fields-entity-product')!.click();
+    await vi.waitFor(() => expect(router.url).toBe('/?entity=product'));
+    await settle();
+    q('custom-fields-entity-customer')!.click();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+    await settle();
+
+    const warranty = { ...sector, id: 'f9', key: 'warranty', entity: 'product' as const };
+    facade.load.mockImplementation(async (_company: string, entity: string) =>
+      fields.set(entity === 'product' ? [warranty] : [sector]),
+    );
+    fixture.destroy();
+    await router.navigateByUrl('/?entity=product&open=f9');
+    fixture = TestBed.createComponent(CustomFieldsPage);
+    await settle();
+    await settle();
+    expect(facade.load).toHaveBeenLastCalledWith('c1', 'product');
+    expect(q('custom-fields-entity-product')?.getAttribute('aria-pressed')).toBe('true');
+    expect((q('field-label') as HTMLInputElement | null)?.value).toBe('Secteur');
+    expect(router.url).toBe('/?entity=product&open=f9');
+
+    // Another kind closes the field with it: one address, never the kind of one and the row of the other.
+    q('custom-fields-entity-customer')!.click();
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+    await settle();
+    expect(q('field-label')).toBeNull();
   });
 
   it("loads and shows the company's custom fields", () => {

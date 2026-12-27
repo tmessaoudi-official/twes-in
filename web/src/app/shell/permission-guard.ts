@@ -77,6 +77,24 @@ export class RouteGates {
     return this.auth.grantedByRole(page.permission) ? 'subscription' : 'role';
   }
 
+  /**
+   * Whether the page a link leads to opens for this person: every declaration on the way to it (`/stock`, then
+   * `/stock/count`) is judged as its guard will judge it. A link to a page that only answers « not allowed » is not
+   * offered; a page no guard declares opens.
+   */
+  opens(commands: readonly unknown[]): boolean {
+    let path = '';
+    return commands
+      .join('/')
+      .split('/')
+      .filter((part) => part !== '')
+      .every((part) => {
+        path += `/${part}`;
+        const page = gatedPage(path);
+        return page === null || this.refusal(page) === null;
+      });
+  }
+
   admit(page: GatedPage, url: string): true | UrlTree {
     const refusal = this.refusal(page);
     if (refusal === null) return true;

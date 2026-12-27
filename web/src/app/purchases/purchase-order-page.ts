@@ -24,7 +24,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { OneAtATime } from '../shared/actions/one-at-a-time';
 import type { PlannedAction } from '../shared/actions/planned-actions';
-import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
+import { type ActionConfirm, kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
 import { documentOutcome } from '../shared/feedback/document-outcome';
@@ -36,12 +36,15 @@ import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { wordsOf } from '../shared/documents/dialog-subject';
+import { DocumentRefusals } from '../shared/documents/document-refusals';
+import { DraftPreview } from '../shared/documents/draft-preview';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError } from '../shared/form/refusal-words';
-import { unsavedChanges } from '../shared/form/dirty-count';
+import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
 import { keptForm } from '../shared/form/kept/kept-form';
+import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { followPickedNames } from '../shared/realtime/picked-names';
@@ -251,8 +254,12 @@ export class PurchaseOrderPage {
     return current === undefined ? null : linesArray(current?.lines ?? null).getRawValue();
   });
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
+  private readonly changes = computed(() => this.headerChanges() + this.lineChanges());
   /** The number the draft would carry if sent now, said on the question before sending; null until known. */
-  private readonly nextNumber = signal<string | null>(null);
+  private readonly numbering = new DraftPreview(
+    () => (this.company() && this.canSend() ? (this.current() ?? null) : null),
+    (draft) => this.facade.nextNumber(this.company()?.id ?? '', draft.id),
+  );
 
   /**
    * What sending will do, said precisely before it is done, as an invoice's issue is: the number, the vendor and,
@@ -261,8 +268,8 @@ export class PurchaseOrderPage {
    */
   private sendPreview(): { message: string; messageParams?: Record<string, string> } {
     const current = this.current();
-    const number = this.nextNumber();
-    if (!current || number === null || this.headerChanges() + this.lineChanges() > 0)
+    const number = this.numbering.value();
+    if (!current || number === null || this.changes() > 0)
       return { message: 'purchases.actions.send_message' };
     const currency = this.company()?.currency;
     if (current.totalNet === null || currency === undefined)
@@ -279,6 +286,16 @@ export class PurchaseOrderPage {
           `${this.format.amount(current.totalNet, current.currencyScale)} ${currency}`,
         ),
       },
+    };
+  }
+
+  private sendConfirm(): ActionConfirm {
+    return {
+      kind: 'corrigeable',
+      title: 'purchases.actions.send_title',
+      ...this.sendPreview(),
+      confirmLabel: 'purchases.actions.send',
+      keepLabel: 'purchases.actions.keep',
     };
   }
 
@@ -330,10 +347,16 @@ export class PurchaseOrderPage {
     const number = current.recordedVendorNumber ?? this.vendor()?.number ?? null;
     return { vendorId: number === null ? current.vendorName : `${number} · ${current.vendorName}` };
   });
+  /** Something changed since that refusal: the line it names by its place may be right by now, or gone. */
+  private readonly lineMended = signal(false);
+  private readonly refusals = new DocumentRefusals(
+    () => [this.form(), this.lines()],
+    () => this.lineMended.set(true),
+  );
   /** Where the last save was refused on a line, by line and field. */
   protected readonly refusedLine = computed(() => {
     const field = this.facade.refused();
-    if (field === null) return null;
+    if (field === null || this.lineMended()) return null;
     const place = refusedPlace(field);
     return place.line === null ? null : place;
   });
@@ -391,6 +414,14 @@ export class PurchaseOrderPage {
         shown: this.editable() && this.form() !== null,
       },
       {
+        id: 'revert',
+        label: 'form.revert',
+        icon: 'restart_alt',
+        disabled: busy,
+        run: () => this.revert(),
+        shown: this.editable() && this.form() !== null && this.changes() > 0,
+      },
+      {
         id: 'send',
         next: true,
         label: 'purchases.actions.send',
@@ -399,13 +430,13 @@ export class PurchaseOrderPage {
         disabled: busy,
         run: () => void this.send(),
         shown: this.canSend(),
-        confirm: {
-          kind: 'corrigeable',
-          title: 'purchases.actions.send_title',
-          ...this.sendPreview(),
-          confirmLabel: 'purchases.actions.send',
-          keepLabel: 'purchases.actions.keep',
+        confirm: this.sendConfirm(),
+        // Another document may have taken the number since the draft was read: the question waits for the one it gets now.
+        before: async () => {
+          await this.numbering.readNow();
+          return true;
         },
+        confirmNow: () => this.sendConfirm(),
       },
       {
         id: 'receive',
@@ -531,19 +562,6 @@ export class PurchaseOrderPage {
   constructor() {
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet.
     inject(ScreenActions).declare(this.actions);
-    // Read again whenever the draft is read again: a save, another person's change, another order sent.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      const asked = companyId && current && this.canSend() ? current : null;
-      untracked(() => {
-        this.nextNumber.set(null);
-        if (asked === null || !companyId) return;
-        void this.facade.nextNumber(companyId, asked.id).then((number) => {
-          if (this.current() === asked) this.nextNumber.set(number);
-        });
-      });
-    });
     takeInAdded({
       add: this.add,
       ready: () => {
@@ -598,7 +616,10 @@ export class PurchaseOrderPage {
       untracked(() => show(form.controls['vendorId']?.value));
       const subscription = form.controls['vendorId']?.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(show);
+        .subscribe((vendorId) => {
+          show(vendorId);
+          if (this.error() === 'vendor_unavailable') this.facade.clearError();
+        });
       onCleanup(() => subscription?.unsubscribe());
     });
     // The products the order names, read once per order: a line shows its product and its unit before any search. A
@@ -647,6 +668,9 @@ export class PurchaseOrderPage {
     this.vendorAsked.update((asked) => asked + 1);
   }
 
+  /** What the first save made, which what is typed meanwhile is saved into. */
+  private readonly firstSave = new FirstSave<PurchaseOrderRow>(this.form, this.sync);
+
   protected async save(): Promise<void> {
     const companyId = this.company()?.id;
     const showed = this.sync.sending();
@@ -654,9 +678,16 @@ export class PurchaseOrderPage {
     if (!companyId || input === null) return;
     const id = this.id();
     if (id === null) {
-      const created = await this.facade.create(companyId, input);
+      const created = await this.firstSave.keep(
+        () => this.facade.create(companyId, input),
+        (made) => this.facade.revise(companyId, made.id, input, made.version),
+      );
       if (created !== null) {
         this.feedback.success('purchases.saved');
+        if (this.firstSave.typedMeanwhile(showed)) {
+          await this.save();
+          return;
+        }
         // It exists now: going to it is not leaving unsaved work.
         this.unsaved.savedAndLeaving();
         await this.router.navigate(['/purchases', created.id], { replaceUrl: true });
@@ -686,6 +717,15 @@ export class PurchaseOrderPage {
       lines.markAsUntouched();
     }
     if (form !== null) this.sync.savedHere(form, showed);
+    this.refusals.drop();
+  }
+
+  /** Back to the saved order, or to what a new one opened on: its header, the vendor with it, and its lines. */
+  private revert(): void {
+    const form = this.form();
+    if (form !== null) revertToSaved(form, this.savedHeader());
+    this.refusals.drop();
+    this.linesVersion.update((version) => version + 1);
   }
 
   /** Reads the document again when a step was refused for the state it has moved to, and says so; null otherwise. */
@@ -720,10 +760,13 @@ export class PurchaseOrderPage {
    * form. The line above the form stays for what is refused as a whole.
    */
   private showRefused(refusals: readonly FieldRefusal[]): void {
-    if (refusals.length === 0) return;
+    this.lineMended.set(false);
+    // Held even with no field named: the line said as a whole is put right by a change too.
+    if (refusals.length === 0) return this.refusals.held();
     const header = this.linesEditor()?.showRefused(refusals) ?? refusals;
     const unplaced = header.length > 0 ? (this.headerEditor()?.showRefused(header) ?? header) : [];
     this.refusalLine.placed(refusals, unplaced);
+    this.refusals.held();
   }
 
   protected async send(): Promise<void> {

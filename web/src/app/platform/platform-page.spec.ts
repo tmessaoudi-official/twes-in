@@ -43,6 +43,7 @@ import type {
 import { AuthFacade } from '../auth/auth-facade';
 import { Session } from '../shared/session/session';
 import { EndOtherSessions } from '../account/end-other-sessions';
+import { LastPress } from '../shared/a11y/last-press';
 import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedback';
@@ -387,7 +388,7 @@ describe('PlatformPage', () => {
   const subscription = signal<PlatformSubscriptionRow | null>(null);
   const waitingPayments = signal<readonly WaitingPayment[]>([declared]);
   const openedSubscription = signal<string | null>(null);
-  const demand = signal<readonly ModuleDemandRow[]>([]);
+  const demand = signal<readonly ModuleDemandRow[] | null>([]);
   const failed = signal<FailedMessagesRead>({ total: 0, kinds: [] });
   const waitingTotal = signal(1);
   const companiesTotal = signal(1);
@@ -444,6 +445,7 @@ describe('PlatformPage', () => {
     load: vi.fn(),
     refresh: vi.fn(async () => undefined),
     decided: decided.asReadonly(),
+    showCompany: vi.fn<(companyId: string | null) => Promise<void>>(async () => undefined),
     approve: vi.fn(),
     reject: vi.fn(),
     setSwitch: vi.fn(),
@@ -472,10 +474,12 @@ describe('PlatformPage', () => {
   const paymentsError = signal<SubscriptionError | UnknownRefusal | null>(null);
   const paymentRefusals = signal<readonly FieldRefusal[]>([]);
   const paymentsRead = signal(true);
+  const paymentsBusy = signal(false);
   const paymentsUnread = signal(false);
   const payments = {
     waiting: waitingPayments.asReadonly(),
     waitingRead: paymentsRead.asReadonly(),
+    busy: paymentsBusy.asReadonly(),
     error: paymentsError.asReadonly(),
     readFailed: paymentsUnread.asReadonly(),
     refusals: paymentRefusals.asReadonly(),
@@ -613,6 +617,20 @@ describe('PlatformPage', () => {
       fixture.detectChanges();
     }
     expect(TestBed.inject(UnsavedChanges).count()).toBe(3);
+    facade.saveSubscription.mockImplementationOnce(async () => {
+      subscription.set({
+        periodCount: 1,
+        periodUnit: 'year',
+        trialEndsOn: null,
+        paidThrough: '2026-12-31',
+        price: null,
+        currency: null,
+        graceDays: null,
+        unpaidMode: 'locked',
+        version: 1,
+      } as unknown as PlatformSubscriptionRow);
+      return true;
+    });
     query('subscription-save')!.click();
     await fixture.whenStable();
     expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
@@ -634,6 +652,44 @@ describe('PlatformPage', () => {
   });
 
   // Terms the API refused said « corrigez les champs marqués » above a form where nothing was marked.
+  it('keeps a term typed while the terms are being saved, unsaved over those just saved', async () => {
+    openedSubscription.set('c1');
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    const type = (id: string, typed: string) => {
+      const field = query<HTMLInputElement>(id)!;
+      field.value = typed;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    let answered: (kept: boolean) => void = () => undefined;
+    facade.saveSubscription.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => (answered = resolve)),
+    );
+    type('field-price', '50');
+    type('field-paidThrough', '31/12/2027');
+    query<HTMLButtonElement>('subscription-save')!.click();
+    await vi.waitFor(() => expect(facade.saveSubscription).toHaveBeenCalled());
+
+    type('field-price', '60');
+    subscription.set({
+      periodCount: 1,
+      periodUnit: 'month',
+      trialEndsOn: null,
+      paidThrough: '2027-12-31',
+      price: '50.000',
+      currency: null,
+      graceDays: null,
+      unpaidMode: null,
+      version: 1,
+    } as unknown as PlatformSubscriptionRow);
+    answered(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(query<HTMLInputElement>('field-price')!.value).toBe('60');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
   it('says each term the API refused under its own field', async () => {
     const { fixture, query } = await render('/?tab=companies&company=c1');
     openedSubscription.set('c1');
@@ -1263,6 +1319,80 @@ describe('PlatformPage', () => {
     expect(switchOf('platform-passkey-sign-in').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('says why a switch was refused in its own card, and not again above the tabs', async () => {
+    facade.setSwitch.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refused.set({
+        at: 'switch',
+        refusals: [{ field: '', reason: 'company_closed_down', params: {} }],
+      });
+      return false;
+    });
+    facade.clearError.mockImplementation(() => error.set(null));
+    const { fixture, query, switchOf } = await render();
+
+    switchOf('platform-passkey-sign-in').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(query('platform-passkeys')?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Son propriétaire a fermé cette entreprise',
+    );
+    expect(query('platform-coming')?.querySelector('[role="alert"]')).toBeNull();
+    expect(query('platform-error')).toBeNull();
+  });
+
+  it('says why a country or a phone policy was refused beside it', async () => {
+    const { fixture, query } = await render();
+    refused.set({
+      at: 'settings',
+      refusals: [
+        { field: 'platform.country', reason: 'value_required', params: {} },
+        { field: 'platform.phones.outside_ranges', reason: 'value_required', params: {} },
+      ],
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    for (const card of ['platform-country', 'platform-phones'])
+      expect(query(card)?.querySelector('[role="alert"]')?.textContent).toContain(
+        'Cette case doit être remplie.',
+      );
+  });
+
+  it.each([
+    ['approve', 'approve'],
+    ['suspend', 'reject'],
+  ] as const)(
+    'says a refused %s as a toast, wherever on the page its company is',
+    async (action, call) => {
+      facade[call].mockImplementationOnce(async () => {
+        error.set('conflict');
+        refused.set({
+          at: 'decision',
+          refusals: [{ field: '', reason: 'company_closed_down', params: {} }],
+        });
+        return false;
+      });
+      facade.clearError.mockImplementation(() => error.set(null));
+      const { fixture, query } = await render();
+
+      query('waiting-Nouvelle Société')!
+        .querySelector<HTMLButtonElement>(`[data-testid="document-action-${action}"]`)!
+        .click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await answer(fixture, 'run');
+      await vi.waitFor(() =>
+        expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+          { kind: 'failure', key: 'import.rejections.company_closed_down', params: {} },
+        ]),
+      );
+      fixture.detectChanges();
+      expect(query('platform-error')).toBeNull();
+    },
+  );
+
   it('draws no passkeys card where the API declares no such setting', async () => {
     passkeys.set(null);
     const { query } = await render();
@@ -1354,6 +1484,64 @@ describe('PlatformPage', () => {
     expect(query('platform-delay-company.reopen_days-error')?.textContent?.trim()).toBe(
       'Indiquez un nombre.',
     );
+  });
+
+  it('leaves in a number field exactly what is typed, emptied or no number', async () => {
+    const { fixture, query } = await render();
+    for (const id of [
+      'platform-demo-most',
+      'platform-import-rows',
+      'platform-delay-account.deletion_days',
+    ]) {
+      const field = query<HTMLInputElement>(id)!;
+      for (const typed of ['', '1,', 'x']) {
+        field.value = typed;
+        field.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(field.value).toBe(typed);
+      }
+    }
+  });
+
+  it('says that what was typed or chosen gave way when another operator saved that setting', async () => {
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said.map((one) => one.key);
+    const { fixture, query } = await render();
+    const type = (id: string, typed: string) => {
+      const field = query<HTMLInputElement>(id)!;
+      field.value = typed;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const choose = async (select: string, option: string) => {
+      query<HTMLButtonElement>(select)!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      document.body.querySelector<HTMLElement>(`[data-testid="${option}"]`)!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    type('platform-demo-most', '40');
+    demo.set({ ...demoState, most: { ...demoState.most!, value: 25 } });
+    await fixture.whenStable();
+    expect(said()).toEqual(['platform.typed_replaced']);
+    expect(query<HTMLInputElement>('platform-demo-most')!.value).toBe('25');
+
+    type('platform-import-rows', '400');
+    imports.set({ rows: { ...importsState.rows!, value: 2500 } });
+    await fixture.whenStable();
+    expect(said()).toHaveLength(2);
+
+    await choose('platform-country-select', 'platform-country-select-FR');
+    country.set({ ...countryState, choices: ['FR', 'TN', 'MA'], value: 'MA' });
+    await fixture.whenStable();
+    expect(said()).toHaveLength(3);
+
+    await choose('platform-phones-select', 'platform-phones-select-keep');
+    phones.set({ ...phonesState, value: 'keep' });
+    await fixture.whenStable();
+    expect(said()).toHaveLength(4);
   });
 
   it('says each value the platform refused under its own field, until it is typed again', async () => {
@@ -2197,6 +2385,93 @@ describe('PlatformPage', () => {
     });
   });
 
+  it('opens the sheet its address names though the page of the list does not hold that company', async () => {
+    facade.showCompany.mockImplementationOnce(async (companyId: string | null) => {
+      decided.set({ ...row, id: companyId ?? '', name: 'Globex', owners: [] });
+    });
+    const { fixture, query } = await render('/?tab=companies&company=c9');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(query('owner-email-Globex')).not.toBeNull();
+    });
+    expect(facade.showCompany).toHaveBeenCalledWith('c9');
+  });
+
+  it('opens the sheet of a company just opened that the page of the list does not hold', async () => {
+    const { fixture, query } = await render('/?tab=companies');
+    facade.openCompany.mockImplementationOnce(async () => {
+      decided.set({ ...row, id: 'c9', name: 'Globex', owners: [] });
+      return { companyId: 'c9', invited: false };
+    });
+    query<HTMLButtonElement>('platform-company-new')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    for (const [field, typed] of [
+      ['platform-company-name', 'Globex'],
+      ['platform-company-owner', 'nadia@example.test'],
+    ] as const) {
+      const input = query<HTMLInputElement>(field)!;
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+    }
+    query<HTMLButtonElement>('platform-company-create')!.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(query<HTMLInputElement>('owner-email-Globex')?.value).toBe('nadia@example.test');
+    });
+  });
+
+  it('takes the cursor to the name when the form opening a company is asked for', async () => {
+    TestBed.inject(LastPress);
+    const { fixture, query } = await render('/?tab=companies');
+    document.body.append(fixture.nativeElement as HTMLElement);
+
+    const opener = query<HTMLButtonElement>('platform-company-new')!;
+    opener.focus();
+    opener.click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(query('platform-company-name'));
+  });
+
+  it('puts the cursor in the field the platform refused a new company or an owner on', async () => {
+    companies.set([{ ...row, owners: [] }]);
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    query<HTMLButtonElement>('platform-company-new')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const type = (id: string, typed: string) => {
+      const field = query<HTMLInputElement>(id)!;
+      field.value = typed;
+      field.dispatchEvent(new Event('input'));
+    };
+    type('platform-company-name', 'Globex');
+    type('platform-company-owner', 'nadia@example.test');
+    facade.openCompany.mockImplementationOnce(async () => {
+      refused.set({
+        at: 'new-company',
+        refusals: [{ field: 'name', reason: 'company_name_taken', params: {} }],
+      });
+      return null;
+    });
+    query<HTMLButtonElement>('platform-company-create')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(query('platform-company-name'));
+
+    type('owner-email-Nouvelle Société', 'karim@example.test');
+    facade.inviteOwner.mockImplementationOnce(async () => {
+      refused.set({
+        at: 'owner:c1',
+        refusals: [{ field: 'email', reason: 'invalid_email', params: {} }],
+      });
+      return false;
+    });
+    query<HTMLButtonElement>('invite-owner-Nouvelle Société')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(query('owner-email-Nouvelle Société'));
+  });
+
   it('lists a page of companies with their status, and reads the next one the list asks for', async () => {
     companiesTotal.set(130);
 
@@ -2458,6 +2733,7 @@ describe('PlatformPage', () => {
         logoVersion: null,
         supportAccessUntil: '2026-09-17T12:00:00+00:00',
         supportAccessReason: null,
+        access: 'full',
       },
     ]);
     const { query } = await render('/');
@@ -2511,6 +2787,15 @@ describe('PlatformPage', () => {
   });
 
   // A count the API would refuse was put back to one unseen, and the dialog confirmed one period.
+  it('takes no second decision on a payment while the first is on its way', async () => {
+    paymentsBusy.set(true);
+    const { query } = await render('/?tab=payments');
+
+    expect(query<HTMLButtonElement>('payment-confirm-p1')!.disabled).toBe(true);
+    expect(query<HTMLButtonElement>('payment-reject-p1')!.disabled).toBe(true);
+    paymentsBusy.set(false);
+  });
+
   it('says under the periods why they cannot be confirmed, and confirms nothing until they can', async () => {
     const { fixture, query } = await render('/?tab=payments');
     const periods = query<HTMLInputElement>('payment-periods-p1')!;
@@ -2829,6 +3114,7 @@ describe('PlatformPage', () => {
       logoVersion: null,
       supportAccessUntil: until,
       supportAccessReason: null,
+      access: 'full',
     });
 
     it('lists the companies support may read, and opens one read-only from there', async () => {
@@ -2855,6 +3141,7 @@ describe('PlatformPage', () => {
         {
           ...grant('c3', 'Atlas', '2026-10-27T10:00:00+01:00'),
           supportAccessReason: 'La facture du 3 mars',
+          access: 'full',
         },
         grant('c4', 'Carthage', '2026-10-27T10:00:00+01:00'),
       ]);
@@ -2916,6 +3203,13 @@ describe('PlatformPage', () => {
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['demand-quotes']);
     expect(rows[0].textContent?.replace(/\s+/g, ' ')).toContain('Devis et commandes');
     expect(rows[0].textContent).toContain('Entreprises : 2');
+  });
+
+  it('says no company waits for a module only once the demand was read', async () => {
+    demand.set(null);
+    const { query } = await render('/?tab=demand');
+
+    expect(query('platform-demand-empty')).toBeNull();
   });
 
   it('keeps a delay being typed when the platform’s settings are read again, and lets it go once that delay moved', async () => {

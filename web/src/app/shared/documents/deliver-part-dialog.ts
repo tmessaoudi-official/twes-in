@@ -12,6 +12,7 @@ import type { FormAnswer } from '../feedback/request-state';
 import type { FieldRefusal } from '../form/field-refusals';
 import type { FieldError } from '../form/form-builder';
 import { DecimalInput } from '../form/decimal-input';
+import { RefusedField } from '../form/refused-field';
 import { FormStep } from '../form/form-step';
 import { RefusalFigures } from '../form/refusal-figures';
 import { QuantityPipe } from '../i18n/format-pipes';
@@ -50,6 +51,7 @@ export interface DeliverPartData {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    RefusedField,
     TranslatePipe,
     QuantityPipe,
     SaidOf,
@@ -75,6 +77,8 @@ export interface DeliverPartData {
               matInput
               appDecimal
               autocomplete="off"
+              [appRefused]="refused()[line.lineId] !== undefined"
+              [attr.data-wrong]="refused()[line.lineId] ? true : null"
               [ngModel]="quantities()[line.lineId]"
               (ngModelChange)="onQuantity(line.lineId, $event)"
               [attr.data-testid]="'deliver-part-quantity-' + index"

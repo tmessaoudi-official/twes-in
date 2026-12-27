@@ -12,13 +12,16 @@ namespace App\Tests\Unit\Fiscal\Domain;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
+use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
+use App\Fiscal\Domain\Calculation\LineTotals;
 use App\Fiscal\Domain\Calculation\Rate;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use BcMath\Number;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -173,6 +176,45 @@ final class DocumentCalculatorTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('What is left of a tax is given to a correction entered net of tax only.');
         (new DocumentCalculator())->calculate(new DocumentInput(3, true, TaxBasis::Inclusive, RoundingPoint::PerRateGroup, [new LineInput('1', '39.669', null, [$this->vat('19')])], taxesLeft: ['TVA' => '6.333']));
+    }
+
+    /**
+     * Three pieces at 10.005 less 10 %: each credited alone rounds to 9.005, three of them 27.015 where the invoice
+     * charged 27.014. The note completing the line comes to what is left, its discount taking the difference where the
+     * rate made it, its gross where no discount did.
+     */
+    public function testACorrectionCompletingALineComesToWhatIsLeftOfIt(): void
+    {
+        $lines = $this->correction([
+            new LineInput('1', '10.005', '10', [$this->vat('19')], netLeft: '9.004'),
+            new LineInput('1', '10.005', null, [$this->vat('19')], netLeft: '10.004'),
+            new LineInput('1', '10.005', null, [$this->vat('19')], discountAmount: '1.001', netLeft: '9.003'),
+        ])->lines;
+
+        self::assertSame([['-10.005', '-1.001', '-9.004'], ['-10.004', '0.000', '-10.004'], ['-10.004', '-1.001', '-9.003']], array_map(static fn (LineTotals $line): array => [$line->amount, $line->discount, $line->net], $lines));
+    }
+
+    /** @return iterable<string, array{bool, TaxBasis, LineInput}> */
+    public static function linesNothingIsLeftOf(): iterable
+    {
+        $vat = [TaxInput::percentage('TVA', Rate::fromPercentage('19'))];
+        yield 'an invoice' => [false, TaxBasis::Exclusive, new LineInput('1', '10.000', null, $vat, netLeft: '9.999')];
+        yield 'a note entered taxes included' => [true, TaxBasis::Inclusive, new LineInput('1', '10.000', null, $vat, netLeft: '9.999')];
+        yield 'a deposit taken off' => [true, TaxBasis::Exclusive, new LineInput('1', '10.000', null, $vat, deduction: true, deductedTaxes: ['TVA' => '1.900'], netLeft: '9.999')];
+    }
+
+    #[DataProvider('linesNothingIsLeftOf')]
+    public function testWhatIsLeftOfALineIsRefusedAnywhereElse(bool $credit, TaxBasis $basis, LineInput $line): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('What is left of a line is given to a line sold, on a correction entered net of tax only.');
+        (new DocumentCalculator())->calculate(new DocumentInput(3, $credit, $basis, RoundingPoint::PerRateGroup, [new LineInput('1', '50.000', null, $line->taxes), $line]));
+    }
+
+    /** @param list<LineInput> $lines */
+    private function correction(array $lines): DocumentTotals
+    {
+        return (new DocumentCalculator())->calculate(new DocumentInput(3, true, TaxBasis::Exclusive, RoundingPoint::PerRateGroup, $lines));
     }
 
     private function vat(string $rate): TaxInput

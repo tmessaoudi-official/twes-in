@@ -275,6 +275,45 @@ describe('ProductCategoriesPage', () => {
     expect(facade.createCategory).toHaveBeenCalledWith('c1', { name: 'Services', parentId: null });
   });
 
+  // A save from there would be refused, the row being no more.
+  it('closes the editor of a category deleted from its own row', async () => {
+    q('row-action-edit-k3')!.click();
+    await settle();
+    deletes.remove.mockResolvedValueOnce(false);
+    q('row-more-k3')!.click();
+    await settle();
+    inMenu('row-menu-delete-k3')!.click();
+    await settle();
+    // Refused, the row is still there to be edited.
+    expect(q('product-category-form')).not.toBeNull();
+
+    q('row-more-k3')!.click();
+    await settle();
+    inMenu('row-menu-delete-k3')!.click();
+    await settle();
+    expect(q('product-category-form')).toBeNull();
+  });
+
+  it.each([
+    ['closes the editor of a category merged into another', 'k3', false],
+    ['keeps the editor of the category the others are merged into', 'k2', true],
+  ])('%s', async (_what, edited, stays) => {
+    q(`row-action-edit-${edited}`)!.click();
+    await settle();
+    await tick('k2');
+    await tick('k3');
+    facade.loadCategories.mockImplementationOnce(async () =>
+      categories.update((held) => held.filter((row) => row.id !== 'k3')),
+    );
+    expect(q('product-category-form')).not.toBeNull();
+
+    q('product-categories-merge')!.click();
+    await settle();
+    await settle();
+
+    expect(q('product-category-form') !== null).toBe(stays);
+  });
+
   it('renames a category keeping its parent, and deletes one without asking', async () => {
     q('row-action-edit-k2')!.click();
     await settle();

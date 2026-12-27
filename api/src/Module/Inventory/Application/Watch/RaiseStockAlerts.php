@@ -7,8 +7,9 @@
 
 declare(strict_types=1);
 
-namespace App\Module\Inventory\Application;
+namespace App\Module\Inventory\Application\Watch;
 
+use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\ProductReorderPointRepository;

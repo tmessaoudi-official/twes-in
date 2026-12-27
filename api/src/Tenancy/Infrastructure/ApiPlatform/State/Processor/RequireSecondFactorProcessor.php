@@ -34,10 +34,8 @@ final readonly class RequireSecondFactorProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): CompanySecurityResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
-        if ($company->isMfaRequired() && !$data->mfaRequired) {
-            $this->proof->demand($this->guard->account()->getId());
-        }
-        $this->require->handle($company, $data->mfaRequired, $this->guard->account()->getId());
+        $callerId = $this->guard->account()->getId();
+        $this->require->handle($company, $data->mfaRequired, $callerId, fn () => $this->proof->demand($callerId));
 
         return CompanySecurityResource::of($company, true);
     }

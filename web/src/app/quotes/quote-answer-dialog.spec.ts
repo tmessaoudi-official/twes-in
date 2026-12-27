@@ -12,6 +12,7 @@ import { of } from 'rxjs';
 import { formatDay } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { QuoteAnswerDialog, type QuoteAnswerDialogData } from './quote-answer-dialog';
+import { REFUSAL_REASON_MAX } from './quote-forms';
 import { Session } from '../shared/session/session';
 
 class StaticLoader implements TranslateLoader {
@@ -162,6 +163,31 @@ describe('QuoteAnswerDialog', () => {
     expect(ref.close).not.toHaveBeenCalled();
     expect(q('quote-receiver-error')?.textContent).toContain('« Reçu par » est désactivé');
     expect(q('quote-answer-refused')).toBeNull();
+  });
+
+  it.each([
+    ['answeredOn', 'quote-answered-on'],
+    ['refusalReason', 'quote-refusal-reason'],
+    ['receivedBy', 'quote-receiver-name'],
+  ])('puts the cursor on the field the API refused: %s', async (field, testId) => {
+    const { q, confirm } = await open({ kind: 'refuse', receiver: { required: false, contacts } });
+    answer.mockResolvedValue({ refused: [{ field, reason: 'lines_required', params: {} }] });
+    q('quote-answer-confirm')!.focus();
+    await confirm();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q(testId)));
+  });
+
+  it('puts the cursor on a reason too long to be sent, rather than doing nothing', async () => {
+    const { q, confirm, fixture } = await open({ kind: 'refuse' });
+    const reason = q<HTMLTextAreaElement>('quote-refusal-reason')!;
+    reason.value = 'x'.repeat(REFUSAL_REASON_MAX + 1);
+    reason.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await confirm();
+
+    expect(answer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(reason);
   });
 
   it('says a day that is not one under its field, stays open and puts the cursor there', async () => {

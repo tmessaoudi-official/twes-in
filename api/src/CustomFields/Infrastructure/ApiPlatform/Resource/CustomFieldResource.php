@@ -31,8 +31,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The fields a company adds to one kind of record. Every member reads them (company.read), because the screens that
- * show those records render them; declaring and revising one takes company.settings. A field is retired, never deleted.
+ * The fields a company adds to one kind of record. Whoever reads the company or that kind of record reads them, because
+ * the screens that show those records render them; declaring and revising one takes company.settings. A field is retired, never deleted.
  */
 #[ApiResource(
     shortName: 'CustomField',

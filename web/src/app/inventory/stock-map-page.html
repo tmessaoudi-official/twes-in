@@ -1899,10 +1899,10 @@
                         <input
                           class="rounded-lg border border-outline-variant p-2 tabular-nums"
                           type="text"
-                          inputmode="numeric"
-                          autocomplete="off"
-                          [value]="repeatCount()"
-                          (input)="setRepeatCount($event)"
+                          appCount
+                          name="repeatCount"
+                          [ngModel]="repeatCount()"
+                          (ngModelChange)="repeatCount.set($event)"
                           data-testid="stock-repeat-count"
                         />
                       </label>
@@ -1910,9 +1910,10 @@
                         {{ 'inventory.plan.repeat_spacing' | translate }}
                         <input
                           class="rounded-lg border border-outline-variant p-2 tabular-nums"
-                          inputmode="decimal"
-                          [value]="repeatSpacing()"
-                          (input)="setRepeatSpacing($event)"
+                          appDecimal
+                          name="repeatSpacing"
+                          [ngModel]="repeatSpacing()"
+                          (ngModelChange)="repeatSpacing.set($event)"
                           data-testid="stock-repeat-spacing"
                         />
                       </label>

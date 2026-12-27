@@ -515,6 +515,7 @@ function toOption(row: WorkingCompanyWorkingCompanyRead): CompanyOption {
     logoVersion: row.logoVersion ?? null,
     supportAccessUntil: row.supportAccessUntil ?? null,
     supportAccessReason: row.supportAccessReason ?? null,
+    access: row.access,
   };
 }
 

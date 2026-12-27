@@ -93,7 +93,7 @@ final class ImportRaceTest extends SaleRaceTestCase
         $job = $this->stringAt($this->json(), 'id');
 
         $invoice = $this->anInvoiceAt(static::getContainer()->get(EstablishmentRepository::class)->ofCompany($this->company->getId())[0] ?? self::fail('the company has no establishment'));
-        $this->em()->flush();
+        $this->saved();
 
         $outcomes = Race::run(ImportWhileSelling::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'job' => $job, 'products' => [$this->productId, $second], 'place' => $place, 'establishment' => $this->establishment(), 'invoice' => $invoice->toRfc4122()]);
 
@@ -147,7 +147,7 @@ final class ImportRaceTest extends SaleRaceTestCase
         self::assertNotNull($piece);
         $product = Product::create($company, $reference, new ProductDetails('Ponceuse', null, ProductKind::Goods, '180'), $piece, null, [], self::heldNow());
         $this->em()->persist($product);
-        $this->em()->flush();
+        $this->saved();
 
         return $product->getId()->toRfc4122();
     }

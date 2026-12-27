@@ -248,13 +248,13 @@ export const routes: Routes = [
         path: 'not-allowed',
         title: 'titles.not_allowed',
         ...textsPart('not-allowed'),
-        loadComponent: () => import('./shell/not-allowed-page').then((m) => m.NotAllowedPage),
+        loadComponent: () => import('./shell/pages/not-allowed-page').then((m) => m.NotAllowedPage),
       },
       {
         // What the vision holds and is not built yet (docs/SPEC.md § 7, 2026-09-25 17:22).
         path: 'coming/:key',
         title: 'titles.coming',
-        loadComponent: () => import('./shell/coming-page').then((m) => m.ComingPage),
+        loadComponent: () => import('./shell/pages/coming-page').then((m) => m.ComingPage),
       },
       {
         path: 'customers',

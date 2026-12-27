@@ -16,6 +16,7 @@ use App\ImportExport\Application\Notation\DecimalMark;
 use App\ImportExport\Application\Notation\ImportNotation;
 use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
+use App\Shared\Domain\ValueObject\CheckMark;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -103,6 +104,39 @@ final class ImportCellsTest extends TestCase
     public function testACustomNumberIsKeptAsItIsWritten(string $cell, int|float $kept): void
     {
         self::assertSame($kept, ImportCells::number($this->row(['count' => $cell]), 'count'));
+    }
+
+    /** What an export writes, and what an undo compares with, reads back as the very number the field holds. */
+    #[DataProvider('exactNumbers')]
+    public function testACustomNumberIsWrittenBackWithEveryDigitItIsKeptWith(string $cell, int|float $kept): void
+    {
+        self::assertEquals($kept, ImportCells::number($this->row(['count' => ImportCells::ofCustomValue($kept)]), 'count'), $cell);
+    }
+
+    public function testADecimalOfMoreThanFourteenDigitsIsWrittenWhole(): void
+    {
+        self::assertSame(['123456789012.345', '0.1', '12', 'yes', 'no', ''], array_map(ImportCells::ofCustomValue(...), [123456789012.345, 0.1, 12, true, false, null]));
+    }
+
+    /** @return iterable<string, array{CheckMark, string}> */
+    public static function checkMarks(): iterable
+    {
+        yield 'with its note' => [new CheckMark(true, 'prix à relire'), 'prix à relire'];
+        yield 'without one' => [new CheckMark(true), 'yes'];
+    }
+
+    #[DataProvider('checkMarks')]
+    public function testAMarkIsReadBackAsItWasWritten(CheckMark $mark, string $cell): void
+    {
+        self::assertSame($cell, ImportCells::ofCheckMark($mark));
+        self::assertEquals($mark, ImportCells::checkMark($this->row(['to_check' => $cell]), 'to_check'));
+    }
+
+    public function testANoTakesTheMarkOffAndABlankKeepsIt(): void
+    {
+        self::assertSame('', ImportCells::ofCheckMark(new CheckMark(false)));
+        self::assertEquals(new CheckMark(false), ImportCells::checkMark($this->row(['to_check' => 'Non']), 'to_check'));
+        self::assertNull(ImportCells::checkMark($this->row(['to_check' => '']), 'to_check'));
     }
 
     /** @return iterable<string, array{string}> */

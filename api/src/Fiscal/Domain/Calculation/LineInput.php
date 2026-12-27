@@ -18,6 +18,8 @@ final readonly class LineInput
      * @param bool                  $deduction      what a deposit invoice already invoiced, subtracted here with its taxes
      * @param array<string, string> $deductedTaxes  on a deduction, what the deposit charged of each of its taxes, by code
      * @param string|null           $discountAmount the line's whole discount as an amount, in place of a rate; never negative
+     * @param string|null           $netLeft        what the line comes to net of tax on the correction completing the line it
+     *                                              credits, in place of rounding its own share; never negative
      */
     public function __construct(
         public string $quantity,
@@ -27,6 +29,7 @@ final readonly class LineInput
         public bool $deduction = false,
         public array $deductedTaxes = [],
         public ?string $discountAmount = null,
+        public ?string $netLeft = null,
     ) {
     }
 }

@@ -43,6 +43,15 @@ final class DocumentCalculator
                 null !== $line->discountAmount => Decimal::of($line->discountAmount)->mul($sign),
                 default => Decimal::zero(),
             };
+            if (null !== $line->netLeft) {
+                // The unit this line's rounding makes too many or too few is the rate's, or the amount's where no rate took any.
+                $net = Decimal::of($line->netLeft)->mul($sign);
+                if (null !== $line->discountRate && 0 !== $discount->compare(0) && $amount->sub($net)->mul($sign)->compare(0) >= 0) {
+                    $discount = $amount->sub($net);
+                } else {
+                    $amount = $net->add($discount);
+                }
+            }
             $amounts[] = $amount;
             $discounts[] = $discount;
             $typed[] = $amount->sub($discount);
@@ -408,6 +417,12 @@ final class DocumentCalculator
         }
         $seen = [];
         foreach ($document->lines as $i => $line) {
+            if (null !== $line->netLeft) {
+                if (!$document->credit || $line->deduction || TaxBasis::Inclusive === $document->basis) {
+                    throw new \LogicException('What is left of a line is given to a line sold, on a correction entered net of tax only.');
+                }
+                $this->fitsScale($line->netLeft, $document->scale, \sprintf('Line %d: what is left of it', $i + 1));
+            }
             if (Decimal::of($line->quantity)->compare(0) < 0 || Decimal::of($line->unitPrice)->compare(0) < 0) {
                 throw new InvalidDocument(\sprintf('Line %d: a quantity or a unit price is never negative; a credit note carries the sign.', $i + 1));
             }

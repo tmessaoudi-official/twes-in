@@ -79,6 +79,22 @@ export class PlatformApi {
     });
   }
 
+  /** One company as the list says it, whatever page holds it; null when it is gone. */
+  async company(companyId: string): Promise<PlatformCompanyRow | null> {
+    try {
+      return toRow(
+        await firstValueFrom(
+          this.http.get<PlatformCompanyPlatformCompanyRead>(
+            `/api/platform/companies/${encodeURIComponent(companyId)}`,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 404) return null;
+      throw refusedFor(error, new PlatformRefused(codeOf(error, 'refused')));
+    }
+  }
+
   /** Opens a company, which waits for its first owner; answers its identifier. A name already taken is refused. */
   createCompany(company: NewCompany): Promise<string> {
     const body: CompanyCompanyWrite = { ...company };

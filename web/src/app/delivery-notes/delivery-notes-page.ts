@@ -109,7 +109,7 @@ export class DeliveryNotesPage implements OnInit {
   protected readonly scale = computed(() => this.facade.options()?.currencyScale ?? null);
   protected readonly total = this.facade.total;
   protected readonly error = this.facade.error;
-  /** A row's step refused for its note's state (cancelling one delivered since) said in its reason's words. */
+  /** A row's step refused for its note's state (cancelling one invoiced since) said in its reason's words. */
   protected readonly refusalLine = new RefusalLine(
     this.facade.refusals,
     'delivery_notes.errors.',

@@ -11,6 +11,8 @@ namespace App\Module\Inventory\Application;
 
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;

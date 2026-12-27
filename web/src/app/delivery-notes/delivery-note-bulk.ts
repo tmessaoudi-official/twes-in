@@ -95,6 +95,12 @@ export class DeliveryNoteBulk {
         taken,
         target.draftId ?? undefined,
       );
+      this.feedback.success(
+        target.draftId === null
+          ? 'delivery_notes.bulk.invoiced'
+          : 'delivery_notes.bulk.added_to_invoice',
+        { count: taken.length },
+      );
       await this.router.navigate(['/invoices', invoiceId]);
     } catch (error) {
       const code = error instanceof DeliveryNotesRefused ? error.code : failureOf(error);

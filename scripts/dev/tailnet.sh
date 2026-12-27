@@ -34,7 +34,9 @@ if ! [[ "$mail" =~ ^[1-9][0-9]{0,4}$ ]] || ((mail > 65535 || mail == port)); the
 fi
 [[ "$act" != valid ]] || exit 0
 
-if [[ "$act" == status ]] && ! type -P tailscale >/dev/null; then refuse "DEV_TAILNET_HOST is given and tailscale is not installed here"; fi
+if [[ "$act" == status ]]; then
+  for tool in tailscale jq; do type -P "$tool" >/dev/null || refuse "DEV_TAILNET_HOST is given and $tool is not installed here"; done
+fi
 bash "$root/scripts/lib/host-needs.sh" tailnet jq tailscale || exit 2
 # What each port opens, the application first: its address, where it goes, and the setting that moves it.
 ports=("$port" "$mail")

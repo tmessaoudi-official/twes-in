@@ -271,6 +271,69 @@ describe('PlatformLegalPage', () => {
     expect(body().value).toBe('## Éditeur\n\ntwes');
   });
 
+  it('keeps a text typed and not published when its cell is pressed twice before the history arrives', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    await type('Un texte pas encore publié.');
+    let arrive: () => void = () => undefined;
+    facade.open = vi.fn(() => new Promise<void>((resolve) => (arrive = resolve)));
+
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    arrive();
+    await settle();
+
+    expect(body().value).toBe('Un texte pas encore publié.');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
+  it('goes back from the preview to the text the API refused, the cursor in it and why under it', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    await type('Un texte trop long.');
+    q('legal-preview-toggle')!.click();
+    await settle();
+    facade.write = vi.fn(async () => {
+      facade.bodyRefusal.set({ field: 'body', reason: 'invalid_text', params: { max: 200000 } });
+      return false;
+    });
+
+    q('legal-publish')!.click();
+    await settle();
+
+    expect(q('legal-body-error')?.textContent).toContain('Au plus 200');
+    expect(body().value).toBe('Un texte trop long.');
+    expect(document.activeElement).toBe(body());
+  });
+
+  it('puts the cursor in the first field of the identity the API refused', async () => {
+    await render();
+    const name = q('legal-identity-host.name') as HTMLInputElement;
+    name.value = 'Hébergeur';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    facade.saveIdentity = vi.fn(async () => {
+      facade.identityRefusals.set([{ field: 'host.name', reason: 'invalid_text', params: {} }]);
+      return 'refused';
+    });
+
+    q('legal-identity-save')!.click();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q('legal-identity-host.name')));
+  });
+
+  it('counts no page as waiting while where they stand has not been read', async () => {
+    facade.overview.set([]);
+    await render();
+
+    expect(q('legal-waiting')).toBeNull();
+    expect(q('legal-overview')).toBeNull();
+  });
+
   // Languages grow: one row per page whatever their number, the chosen language's status and what waits in the others.
   it("reads the platform's country again when another operator moves it, keeping the identity typed", async () => {
     await render();

@@ -9,6 +9,7 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { LastPress } from '../shared/a11y/last-press';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
@@ -241,6 +242,26 @@ describe('RolesPage', () => {
 
     expect(q('role-editor')).not.toBeNull();
     expect(q('role-defaults')).toBeNull();
+  });
+
+  it('takes the cursor into the editor a press opened, its name to change or its title to read', async () => {
+    TestBed.inject(LastPress);
+    await open();
+    document.body.append(fixture.nativeElement as HTMLElement);
+    const press = async (testId: string) => {
+      q(testId)!.focus();
+      q(testId)!.click();
+      await settle();
+    };
+
+    await press('role-open-barista');
+    expect(document.activeElement).toBe(q('role-name'));
+
+    await press('role-open-member');
+    expect(document.activeElement).toBe(q('role-editor-title'));
+
+    await press('role-new');
+    expect(document.activeElement).toBe(q('role-name'));
   });
 
   it('offers editing and deleting for a custom role only', async () => {

@@ -3,7 +3,13 @@
 import ar from '../../../public/i18n/watch/ar.json';
 import en from '../../../public/i18n/watch/en.json';
 import fr from '../../../public/i18n/watch/fr.json';
-import { hintKey, WATCH_SUBJECTS, withMarginBasis } from './watch-subjects';
+import {
+  hintKey,
+  permittedElsewhere,
+  permittedList,
+  WATCH_SUBJECTS,
+  withMarginBasis,
+} from './watch-subjects';
 import type { WatchRowView } from './watch-view';
 
 /** The text at a dotted key of a texts file, or undefined. */
@@ -48,6 +54,76 @@ describe('hintKey', () => {
     expect(hintKey('stock.reorder_point', () => false)).toBe(
       'watch.subjects.stock.reorder_point.hint',
     );
+  });
+});
+
+describe('a subject its reader may only look at', () => {
+  // What each subject asks takes a right its own reading does not give: without it, the hint says who does it.
+  it.each([
+    ['invoices.instruments_due', 'open-invoice', 'payment.write'],
+    ['stock.move_failed', 'open-document', 'stock.write'],
+    ['stock.receipt_cost_to_complete', 'enter-cost', 'stock.write'],
+    ['product.margin_moved', 'review-price', 'product.write'],
+    ['product.to_check', 'open-product', 'product.write'],
+    ['vendor.to_check', 'open-vendor', 'vendor.write'],
+    ['customer.to_check', 'open-customer', 'customer.write'],
+    ['delivery_note.to_validate', 'open-delivery-note', 'delivery_note.write'],
+    ['expenses.amount_to_check', 'open-expense', 'expense.write'],
+  ])('%s says who does it, and offers « %s » to whoever holds %s alone', (kind, action, right) => {
+    const view = WATCH_SUBJECTS[kind]!;
+    const without = (permission: string): boolean => permission !== right;
+    expect(hintKey(kind, without)).toBe(`watch.subjects.${kind}.hint_reader`);
+    expect(hintKey(kind, () => true)).toBe(`watch.subjects.${kind}.hint`);
+
+    const offered = (may: (permission: string) => boolean): string[] =>
+      (permittedList(view, may, () => true).actions ?? []).map((one) => one.id);
+    expect(offered(() => true)).toContain(action);
+    expect(offered(without)).not.toContain(action);
+  });
+});
+
+describe('a subject naming records its reader may not open', () => {
+  const row = (kind: string, params: Record<string, string> = {}): WatchRowView => ({
+    id: '0',
+    row: { kind, subjectId: 's1', params },
+    cells: {},
+  });
+  const closed = (route: string) => (commands: readonly unknown[]) => commands[0] !== route;
+
+  it('links neither the row nor its action to a page the role refuses', () => {
+    const unsold = row('invoices.unsold_products');
+    const view = WATCH_SUBJECTS['invoices.unsold_products']!;
+    const open = permittedList(
+      view,
+      () => true,
+      () => true,
+    );
+    expect(open.link?.(unsold)).toEqual(['/products', 's1']);
+    expect(open.actions?.[0]?.shown?.(unsold)).toBe(true);
+
+    const refused = permittedList(view, () => true, closed('/products'));
+    expect(refused.link?.(unsold)).toBeNull();
+    expect(refused.actions?.map((action) => action.shown?.(unsold))).toEqual([false]);
+  });
+
+  it('judges each row by the page it leads to', () => {
+    const list = permittedList(
+      WATCH_SUBJECTS['stock.move_failed']!,
+      () => true,
+      closed('/invoices'),
+    );
+    const note = row('stock.move_failed', { move: 'delivery_note_validated' });
+    const invoice = row('stock.move_failed', { move: 'invoice_issued' });
+    expect([list.link?.(note), list.link?.(invoice)]).toEqual([['/delivery-notes', 's1'], null]);
+    expect(list.actions?.[0]?.shown?.(note)).toBe(true);
+    expect(list.actions?.[0]?.shown?.(invoice)).toBe(false);
+  });
+
+  it('leaves out the ways elsewhere its reader may not open', () => {
+    const view = WATCH_SUBJECTS['delivery_note.to_validate']!;
+    expect(permittedElsewhere(view, () => true)).toEqual(view.elsewhere);
+    expect(permittedElsewhere(view, () => false)).toEqual([]);
+    expect(permittedElsewhere(WATCH_SUBJECTS['invoices.late_customer']!, () => true)).toEqual([]);
   });
 });
 

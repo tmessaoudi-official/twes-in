@@ -18,7 +18,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * The platform's endpoints and the deep health, reached on a shop's computer from outside its network (`ShopNetwork`),
  * are not there: 404, as a path that does not exist, before the firewall reads a session, so a stolen session cookie
  * finds nothing either, nor does a percent-escaped spelling of the path, read as the router reads it (`RoutedPath`).
- * The operators' sign-in is refused by `UserChecker`, on every way in.
+ * The operators' sign-in is refused by `UserChecker`, on every way in, and a session of theirs carried outside is ended
+ * by `OperatorSessionReach`, whatever path it asks for.
  */
 #[AsEventListener(event: KernelEvents::REQUEST, priority: 16)]
 final readonly class PlatformReachListener

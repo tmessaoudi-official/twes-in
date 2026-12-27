@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideTranslateService } from '@ngx-translate/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDay } from '../i18n/format';
 import { FormatFacade } from '../i18n/format-facade';
 import { DayCalendarButton } from './day-calendar-button';
@@ -85,6 +85,32 @@ describe('DayCalendarButton', () => {
 
     expect(document.body.querySelector('.mat-calendar-body-selected')).toBeNull();
     expect(document.body.querySelector('.mat-calendar-body-today')).not.toBeNull();
+  });
+
+  it('takes the cursor to the day held as it opens, a window named and said open, and gives it back on Escape', async () => {
+    const opener: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="day-calendar-open"]',
+    );
+    expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+    opener.focus();
+    opener.click();
+    await settle();
+
+    expect(calendar()?.getAttribute('role')).toBe('dialog');
+    expect(calendar()?.getAttribute('aria-label')).toBe('form.calendar.calendar');
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+    // Material moves the cursor to the day in a timer of its own.
+    await vi.waitFor(() => expect(calendar()?.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement?.textContent?.trim()).toBe('5');
+
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await settle();
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('closes on Escape without changing the day', async () => {

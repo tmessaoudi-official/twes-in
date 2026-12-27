@@ -81,14 +81,22 @@
             <span>{{ 'invoices.from_delivery_notes' | translate }}</span>
             <span class="twes-dot-list">
               @for (note of invoice.deliveryNotes; track note.deliveryNoteId) {
-                <a
-                  class="underline"
-                  [routerLink]="['/delivery-notes', note.deliveryNoteId]"
-                  [attr.data-testid]="'invoice-delivery-note-' + note.deliveryNoteId"
-                  ><bdi>{{
-                    note.number ?? ('invoices.delivery_note_unnumbered' | translate)
-                  }}</bdi></a
-                >
+                @if (['/delivery-notes', note.deliveryNoteId] | openable; as link) {
+                  <a
+                    class="underline"
+                    [routerLink]="link"
+                    [attr.data-testid]="'invoice-delivery-note-' + note.deliveryNoteId"
+                    ><bdi>{{
+                      note.number ?? ('invoices.delivery_note_unnumbered' | translate)
+                    }}</bdi></a
+                  >
+                } @else {
+                  <span
+                    ><bdi>{{
+                      note.number ?? ('invoices.delivery_note_unnumbered' | translate)
+                    }}</bdi></span
+                  >
+                }
               }
             </span>
           </p>
@@ -329,6 +337,7 @@
                       [labelInside]="false"
                       inputId="invoice-customer-input"
                       [refused]="customerMissing() || customerRefused() !== null"
+                      [attr.data-wrong]="customerMissing() || customerRefused() !== null || null"
                       [search]="searchCustomers"
                       [value]="customerShown()"
                       [disabled]="!editable() || customerLock() !== null"
@@ -471,7 +480,7 @@
                 #documentTaxesField
                 [multiple]="true"
                 [ngModel]="documentTaxes()"
-                (ngModelChange)="documentTaxes.set($event); documentTaxesRefused.set(null)"
+                (ngModelChange)="chooseDocumentTaxes($event)"
                 [ngModelOptions]="{ standalone: true }"
                 [options]="documentTaxSelectOptions()"
                 [label]="'invoices.document_taxes.title' | translate"
@@ -524,9 +533,13 @@
                   class="flex flex-wrap items-center gap-2"
                   [attr.data-testid]="'invoice-delivered-by-' + i"
                 >
-                  <a [routerLink]="['/delivery-notes', note.deliveryNoteId]" class="underline"
-                    ><bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi></a
-                  >
+                  @if (['/delivery-notes', note.deliveryNoteId] | openable; as link) {
+                    <a [routerLink]="link" class="underline"
+                      ><bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi></a
+                    >
+                  } @else {
+                    <bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi>
+                  }
                   <span class="text-sm text-on-surface-variant">{{
                     'delivery_notes.statuses.' + note.status | translate
                   }}</span>

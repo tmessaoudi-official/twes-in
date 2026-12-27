@@ -18,7 +18,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Read across the person's companies, so it names each company itself rather than the one a request acts for: an
- * account belongs to no company, and the question is about all of them.
+ * account belongs to no company, and the question is about all of them. A company the platform never opened, waiting or
+ * refused, holds nobody: it has no work to hand over, and no screen of it opens to hand it over from.
  */
 final readonly class MembershipCompaniesOwnedAlone implements CompaniesOwnedAlone
 {
@@ -45,7 +46,7 @@ final readonly class MembershipCompaniesOwnedAlone implements CompaniesOwnedAlon
             'SELECT c.id, c.name FROM membership m
                 JOIN role r ON r.id = m.role_id
                 JOIN company c ON c.id = m.company_id
-                WHERE m.user_id = :user AND r.name = :owner AND c.status <> :closed
+                WHERE m.user_id = :user AND r.name = :owner AND c.status <> :closed AND c.approved_at IS NOT NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM membership other JOIN role otherRole ON otherRole.id = other.role_id
                       WHERE other.company_id = m.company_id AND other.user_id <> m.user_id AND otherRole.name = :owner

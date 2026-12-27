@@ -92,12 +92,15 @@ final readonly class PriceReviewWatch implements DeclaresWatch
         }, $rows), $total, $request);
     }
 
-    /** A product merged away keeps no review of its own: its stock and its receipts are the product kept's now. */
+    /**
+     * A product merged away keeps no review of its own: its stock and its receipts are the product kept's now. Nor is one
+     * shown while the cost is nothing (`Product::priceReview`).
+     */
     private static function rows(): string
     {
         return 'SELECT p.id, p.name, p.reference, p.price_review_cost, p.cost_price, p.unit_price_net
                   FROM product p
-                 WHERE p.company_id = :company AND p.price_review_cost IS NOT NULL AND NOT ('.KeptRecords::mergedAway('p').')';
+                 WHERE p.company_id = :company AND p.price_review_cost IS NOT NULL AND p.cost_price > 0 AND NOT ('.KeptRecords::mergedAway('p').')';
     }
 
     private static function known(string $kind): void

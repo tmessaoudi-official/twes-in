@@ -135,6 +135,7 @@ export interface QuoteAnswered {
               matInput
               rows="3"
               [appRefused]="(reasonRefused() ?? reasonTooLong()) !== null"
+              [attr.data-wrong]="(reasonRefused() ?? reasonTooLong()) !== null || null"
               [ngModel]="reason()"
               (ngModelChange)="reason.set($event); reasonRefused.set(null)"
               data-testid="quote-refusal-reason"
@@ -211,7 +212,10 @@ export class QuoteAnswerDialog {
     const receiver = this.receiver;
     const fields = receiver === null ? [this.day] : [this.day, receiver];
     if (revealInvalid(fields, this.host) || this.step.busy()) return;
-    if (this.data.kind === 'refuse' && this.reasonTooLong() !== null) return;
+    if (this.data.kind === 'refuse' && this.reasonTooLong() !== null) {
+      revealInvalid([], this.host, '[data-testid="quote-refusal-reason"]');
+      return;
+    }
     const answered: QuoteAnswered = {
       answeredOn: this.day.value,
       refusalReason: this.data.kind === 'refuse' ? typedText(this.reason()) : '',

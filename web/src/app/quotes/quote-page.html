@@ -197,6 +197,7 @@
                       [labelInside]="false"
                       inputId="quote-customer-input"
                       [refused]="customerMissing() || customerRefused() !== null"
+                      [attr.data-wrong]="customerMissing() || customerRefused() !== null || null"
                       [search]="searchCustomers"
                       [value]="customerShown()"
                       [disabled]="!editable()"

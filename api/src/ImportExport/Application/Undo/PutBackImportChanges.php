@@ -45,26 +45,51 @@ final readonly class PutBackImportChanges
     }
 
     /**
-     * @param array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> $changed what the run changed, by table
+     * An undo goes back through the rows from the last to the first: a value two rows passed along (a barcode taken off
+     * one product and given to the next, a record two rows changed one after the other) is free again only that way.
+     * Forward, the file's own order.
      *
-     * @return array{putBack: list<string>, kept: list<array{label: string, column: ?string, reason: string}>, noted: list<array{label: string, column: string, code: string, params: array<string, string|int>}>}
+     * @param array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> $changed what the run changed, by table
      */
-    public function putBack(Company $company, DeclaresImport $import, array $changed, ?Uuid $actorUserId, bool $forward = false): array
+    public function putBack(Company $company, DeclaresImport $import, array $changed, ?Uuid $actorUserId, bool $forward = false): ChangesPutBack
     {
-        $putBack = $kept = $noted = [];
+        $subjects = [] === $changed ? [] : $this->records->subjects();
+        $labelled = [];
+        foreach ($changed as $table => $rows) {
+            $subject = $subjects[$table] ?? throw new \LogicException(\sprintf('An import changed rows of %s, which is no record.', $table));
+            $labels = $this->store->labels($company->getId(), $subject, array_map(static fn (array $row): Uuid => $row['id'], $rows));
+            foreach ($forward ? $rows : array_reverse($rows) as $row) {
+                $label = $labels[$row['id']->toRfc4122()] ?? implode(' ', array_intersect_key($row['identity'], array_flip($import->identityColumns())));
+                $labelled[$table][] = ['id' => $row['id'], 'label' => $label, 'identity' => $row['identity'], 'changes' => $row['changes']];
+            }
+        }
+
+        return $this->pass($company, $import, $labelled, $actorUserId, $forward);
+    }
+
+    /**
+     * What an undo was refused, tried once more now that the records the file created are gone: one of them may have held
+     * the value, a barcode the file moved to a new product.
+     */
+    public function tryAgain(Company $company, DeclaresImport $import, ChangesPutBack $done, ?Uuid $actorUserId): ChangesPutBack
+    {
+        return $done->with($this->pass($company, $import, $done->refused, $actorUserId, false));
+    }
+
+    /** @param array<string, list<array{id: Uuid, label: string, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> $changed in the order to write them */
+    private function pass(Company $company, DeclaresImport $import, array $changed, ?Uuid $actorUserId, bool $forward): ChangesPutBack
+    {
         if ([] === $changed) {
-            return ['putBack' => $putBack, 'kept' => $kept, 'noted' => $noted];
+            return new ChangesPutBack();
         }
         if (!$import instanceof ReadsImportedCells) {
             throw new \LogicException(\sprintf('The import of %s changed records, and reads none of their cells to put them back.', $import->key()));
         }
-        $subjects = $this->records->subjects();
+        $records = $written = $kept = $noted = $again = [];
+        $identity = $import->identityColumns();
         foreach ($changed as $table => $rows) {
-            $subject = $subjects[$table] ?? throw new \LogicException(\sprintf('An import changed rows of %s, which is no record.', $table));
-            $labels = $this->store->labels($company->getId(), $subject, array_map(static fn (array $row): Uuid => $row['id'], $rows));
             foreach ($rows as $row) {
-                $identity = $import->identityColumns();
-                $label = $labels[$row['id']->toRfc4122()] ?? implode(' ', array_intersect_key($row['identity'], array_flip($identity)));
+                ['id' => $id, 'label' => $label] = $row;
                 $changes = array_values(array_filter($row['changes'], static fn (array $change): bool => !\in_array($change['column'], $import->notPutBack(), true)));
                 if ([] === $changes) {
                     continue;
@@ -72,46 +97,60 @@ final readonly class PutBackImportChanges
                 $columns = array_values(array_unique([...$identity, ...array_column($changes, 'column')]));
                 // Read as the file named them: one of several is found by the value the undo expects to find there.
                 $named = [...$row['identity'], ...array_filter(array_column($changes, $forward ? 'before' : 'after', 'column'), static fn (string $was): bool => '' !== $was)];
-                $now = $import->cellsOf($company, $row['id'], $columns, $named);
+                $now = $import->cellsOf($company, $id, $columns, $named);
                 if (null === $now) {
-                    $kept[] = ['label' => $label, 'column' => null, 'reason' => self::GONE];
+                    $kept[self::cell($id, '')] = ['label' => $label, 'column' => null, 'reason' => self::GONE];
                     continue;
                 }
                 /** @var array<string, string> $targets by column */
                 $targets = [];
+                $waiting = [];
                 foreach ($changes as $change) {
+                    $cell = self::cell($id, $change['column']);
                     if (!\array_key_exists($change['column'], $now)) {
-                        $kept[] = ['label' => $label, 'column' => $change['column'], 'reason' => self::NOT_PUT_BACK];
+                        $kept[$cell] = ['label' => $label, 'column' => $change['column'], 'reason' => self::NOT_PUT_BACK];
                         continue;
                     }
                     [$was, $wanted] = $forward ? [$change['before'], $change['after']] : [$change['after'], $change['before']];
                     if ($now[$change['column']] !== $was) {
-                        $kept[] = ['label' => $label, 'column' => $change['column'], 'reason' => self::CHANGED_SINCE];
+                        // Another row's change to the same cell was refused: this one waits for it, and is said with it.
+                        if (self::REFUSED === ($kept[$cell]['reason'] ?? null)) {
+                            $waiting[] = $change['column'];
+                        } else {
+                            $kept[$cell] = ['label' => $label, 'column' => $change['column'], 'reason' => self::CHANGED_SINCE];
+                        }
                         continue;
                     }
                     $targets[$change['column']] = $wanted;
                 }
-                if ([] === $targets) {
-                    continue;
-                }
                 $notes = new RowNotes();
-                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId, $notes, $forward);
+                $refused = [] === $targets ? [] : $this->write($company, $import, $id, $now, $identity, $targets, $named, $actorUserId, $notes, $forward);
                 foreach ($refused as $column) {
-                    $kept[] = ['label' => $label, 'column' => $column, 'reason' => self::REFUSED];
+                    $kept[self::cell($id, $column)] = ['label' => $label, 'column' => $column, 'reason' => self::REFUSED];
                 }
-                if (\count($refused) < \count($targets)) {
-                    $putBack[] = $label;
+                foreach (array_diff(array_keys($targets), $refused) as $column) {
+                    $records[$id->toRfc4122()] = $label;
+                    $written[self::cell($id, $column)] = true;
+                }
+                $left = [...$refused, ...$waiting];
+                if ([] !== $left) {
+                    $again[$table][] = ['id' => $id, 'label' => $label, 'identity' => $row['identity'], 'changes' => array_values(array_filter($changes, static fn (array $change): bool => \in_array($change['column'], $left, true)))];
                 }
                 foreach ($notes->all() as $note) {
                     // Of the values put back alone: what else the row says stood before the undo, and stands after it.
                     if (null !== $note['column'] && isset($targets[$note['column']]) && !\in_array($note['column'], $refused, true)) {
-                        $noted[] = ['label' => $label, 'column' => $note['column'], 'code' => $note['code'], 'params' => $note['params']];
+                        $noted[self::cell($id, $note['column']).' '.$note['code']] = ['label' => $label, 'column' => $note['column'], 'code' => $note['code'], 'params' => $note['params']];
                     }
                 }
             }
         }
 
-        return ['putBack' => $putBack, 'kept' => $kept, 'noted' => $noted];
+        return new ChangesPutBack($records, $written, $kept, $noted, $again);
+    }
+
+    private static function cell(Uuid $id, string $column): string
+    {
+        return $id->toRfc4122().' '.$column;
     }
 
     /**

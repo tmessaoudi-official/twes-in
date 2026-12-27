@@ -83,6 +83,27 @@ final class InvitationRaceTest extends ApiTestCase
         self::assertSame('replace' === $first ? 1 : 0, Rows::int($connection->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ? AND accepted_at IS NULL', [$company])), 'the invitations still open');
     }
 
+    /** A company with no member has no row the two could wait for each other on: the second replaces the first all the same. */
+    public function testAnAddressInvitedTwiceAtOnceIntoACompanyWithNoMemberKeepsOneInvitation(): void
+    {
+        $company = Company::pending('Empty '.bin2hex(random_bytes(6)), 'TN', 'TND', 'fr', 'Africa/Tunis', self::heldNow());
+        $this->em()->persist($company);
+        if (null === $this->em()->getRepository(Role::class)->findOneBy(['name' => Role::OWNER, 'company' => null])) {
+            $this->em()->persist(new Role(Role::OWNER, ['*'], $company, self::heldNow()));
+        }
+        $operator = $this->createUser('op-'.bin2hex(random_bytes(6)).'@twes.local', 'password-1234', operator: true);
+        $this->em()->flush();
+
+        $outcomes = Race::run(AnswerAnInvitation::class, 2, [
+            'company' => $company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'acts' => ['first', 'first'], 'owner' => $operator->getId()->toRfc4122(),
+            'invitation' => '', 'tokens' => ['', ''], 'email' => 'first-'.bin2hex(random_bytes(6)).'@twes.local', 'password' => '',
+        ]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertSame(1, Rows::int($this->em()->getConnection()->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ? AND accepted_at IS NULL', [$company->getId()->toRfc4122()])), 'the invitations still open');
+    }
+
     /** @return iterable<string, array{bool}> whether the two hold the same link */
     public static function ownerLinks(): iterable
     {

@@ -29,10 +29,16 @@ final readonly class CustomFieldCollectionProvider implements ProviderInterface
     /** @return list<CustomFieldResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CustomFieldResource::READ_PERMISSION);
         $filters = $context['filters'] ?? [];
         $named = \is_array($filters) && \is_string($filters['entity'] ?? null) ? $filters['entity'] : CustomFieldEntity::Customer->value;
-        $entity = CustomFieldEntity::tryFrom($named) ?? throw new BadRequestHttpException(\sprintf('entity: no kind of record "%s" takes custom fields.', $named));
+        $entity = CustomFieldEntity::tryFrom($named);
+        // A record's form asks for its fields before it saves one, so whoever may read that kind of record reads them.
+        $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier($uriVariables, 'companyId'), [CustomFieldResource::READ_PERMISSION, ...match ($entity) {
+            CustomFieldEntity::Customer => ['customer.read'],
+            CustomFieldEntity::Product => ['product.read'],
+            null => [],
+        }]);
+        $entity ?? throw new BadRequestHttpException(\sprintf('entity: no kind of record "%s" takes custom fields.', $named));
 
         return array_map(static fn (CustomFieldDefinition $field) => CustomFieldResource::of($field), $this->manage->list($company, $entity));
     }

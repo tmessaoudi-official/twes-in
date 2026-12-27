@@ -332,28 +332,28 @@ const RECORDS = new Map<string, NotificationRecord>([
       days: ['covered_until', 'grace_until'],
     },
   ],
-  // An owner closed the company down or took it back: the closing page says until when it is kept and may reopen.
+  // An owner closed the company down: the notice above every page says until when it is kept and may reopen, and offers it.
   [
     'company.closed_down',
     {
       icon: 'domain_disabled',
-      route: '/company/closing',
-      permission: 'company.settings',
+      route: '/',
+      permission: null,
       moments: ['reopen_until'],
       days: ['retain_until'],
     },
   ],
   [
     'company.reopened',
-    { icon: 'business', route: '/company/closing', permission: 'company.settings' },
+    { icon: 'business', route: '/company/profile', permission: 'company.settings' },
   ],
-  // An owner's: the closed company goes for good soon, and the closing page is where its books are still taken.
+  // An owner's: the closed company goes for good soon, and its accounting files are what is still taken from it.
   [
     'company.removal_near',
     {
       icon: 'domain_disabled',
-      route: '/company/closing',
-      permission: 'company.settings',
+      route: '/accounting-export',
+      permission: 'accounting.export',
       days: ['retain_until'],
     },
   ],

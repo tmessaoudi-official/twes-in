@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -31,8 +32,9 @@ describe('AccountDeletion', () => {
   const api = { delete: vi.fn() };
   const stepUp = { request: vi.fn() };
   const dialog = { open: vi.fn() };
-  const auth = { sessionEnded: vi.fn(), isPlatformOperator: vi.fn() };
-  const companies = { switchTo: vi.fn() };
+  const auth = { sessionEnded: vi.fn(), isPlatformOperator: vi.fn(), me: vi.fn() };
+  const listed = signal<readonly { id: string; status: string; access?: string }[]>([]);
+  const companies = { switchTo: vi.fn(), companies: listed.asReadonly() };
   const router = { navigateByUrl: vi.fn() };
   let answer: boolean;
 
@@ -43,7 +45,9 @@ describe('AccountDeletion', () => {
     dialog.open.mockReset().mockImplementation(() => ({ afterClosed: () => of(answer) }));
     auth.sessionEnded.mockReset();
     auth.isPlatformOperator.mockReset().mockReturnValue(false);
+    auth.me.mockReset().mockReturnValue({ company: null });
     companies.switchTo.mockReset().mockResolvedValue(true);
+    listed.set([]);
     router.navigateByUrl.mockReset().mockResolvedValue(true);
     await TestBed.configureTestingModule({
       imports: [AccountDeletion],
@@ -174,6 +178,91 @@ describe('AccountDeletion', () => {
     await press(fixture, 'account-delete-company-0-close');
     expect(companies.switchTo).toHaveBeenLastCalledWith('c1');
     expect(router.navigateByUrl).toHaveBeenLastCalledWith('/company/profile');
+  });
+
+  // The API takes no change of a suspended company from its members: both buttons would lead to its waiting page.
+  it('offers nothing for a suspended company, and says who to write to', async () => {
+    auth.me.mockReturnValue({ company: null, support: { email: 'aide@plateforme.tn' } });
+    listed.set([
+      { id: 'c1', status: 'suspended' },
+      { id: 'c2', status: 'active' },
+    ]);
+    api.delete.mockRejectedValue(
+      new AccountDeletionRefused('sole_owner', [
+        { id: 'c1', name: 'Atelier' },
+        { id: 'c2', name: 'Boutique' },
+      ]),
+    );
+    const fixture = render();
+    await press(fixture, 'account-delete');
+
+    const q = (testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+    expect(q('account-delete-company-0')?.querySelector('button')).toBeNull();
+    expect(q('account-delete-company-0-held')?.textContent).toContain('account.deletion.suspended');
+    expect(q('account-delete-company-1-hand-over')).not.toBeNull();
+    expect(q('account-delete-company-1-close')).not.toBeNull();
+    expect(q('account-delete-contact-email')?.getAttribute('href')).toBe(
+      'mailto:aide@plateforme.tn',
+    );
+    expect(q('account-delete-sole-owner')?.textContent).toContain('account.deletion.sole_owner');
+  });
+
+  it('follows a company suspended while its buttons are shown', async () => {
+    listed.set([{ id: 'c1', status: 'active' }]);
+    api.delete.mockRejectedValue(
+      new AccountDeletionRefused('sole_owner', [{ id: 'c1', name: 'Atelier' }]),
+    );
+    const fixture = render();
+    await press(fixture, 'account-delete');
+    const row = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="account-delete-company-0"]',
+      );
+    expect(row()?.querySelectorAll('button')).toHaveLength(2);
+
+    // The shell reads the list again as the change is heard.
+    listed.set([{ id: 'c1', status: 'suspended' }]);
+    fixture.detectChanges();
+
+    expect(row()?.querySelector('button')).toBeNull();
+    expect(row()?.textContent).toContain('account.deletion.suspended');
+  });
+
+  it('asks for no hand-over it cannot make when only suspended companies hold the account', async () => {
+    listed.set([{ id: 'c1', status: 'suspended' }]);
+    api.delete.mockRejectedValue(
+      new AccountDeletionRefused('sole_owner', [{ id: 'c1', name: 'Atelier' }]),
+    );
+    const fixture = render();
+    await press(fixture, 'account-delete');
+
+    const said = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(said?.textContent).toContain('account.deletion.held');
+    // No way to reach the operators is written in the settings: said, rather than sending nowhere.
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'auth.awaiting.no_contact',
+    );
+  });
+
+  it('closes a company its subscription locked from its waiting page, and offers no hand-over there', async () => {
+    // Whichever company is worked in: the list says it of each.
+    auth.me.mockReturnValue({ company: { id: 'c2', access: 'full' } });
+    listed.set([{ id: 'c1', status: 'active', access: 'locked' }]);
+    api.delete.mockRejectedValue(
+      new AccountDeletionRefused('sole_owner', [{ id: 'c1', name: 'Atelier' }]),
+    );
+    const fixture = render();
+    await press(fixture, 'account-delete');
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-testid="account-delete-company-0-hand-over"]')).toBeNull();
+    expect(
+      element.querySelector('[data-testid="account-delete-company-0-held"]')?.textContent,
+    ).toContain('account.deletion.locked');
+
+    await press(fixture, 'account-delete-company-0-close');
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/awaiting-approval');
   });
 
   it('stays where it is when switching to the company is given up', async () => {

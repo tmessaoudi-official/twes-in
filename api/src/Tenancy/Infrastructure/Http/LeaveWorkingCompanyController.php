@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tenancy\Infrastructure\Http;
 
 use App\Tenancy\Application\Session\SwitchWorkingCompany;
+use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
@@ -19,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[AsController]
 final readonly class LeaveWorkingCompanyController
 {
-    public function __construct(private SwitchWorkingCompany $switch)
+    public function __construct(private SwitchWorkingCompany $switch, private CompanyGuard $guard)
     {
     }
 
@@ -27,7 +28,7 @@ final readonly class LeaveWorkingCompanyController
     #[IsGranted('ROLE_USER')]
     public function __invoke(): Response
     {
-        $this->switch->leave();
+        $this->switch->leave($this->guard->account()->getId());
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

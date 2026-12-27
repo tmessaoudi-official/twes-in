@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { plainDecimal } from '../shared/i18n/format';
+
 /**
  * A quantity is a decimal string with at most this many decimals, as the API stores it (`NUMERIC(14,3)`), and every sum
  * here is whole thousandths: `0.1 + 0.2` as floats is not `0.3`, and « il reste N à placer » must reach zero.
@@ -18,14 +20,11 @@ export function unitsOf(quantity: string, decimals = SCALE): bigint | null {
   return BigInt(whole + fraction.padEnd(SCALE, '0'));
 }
 
-/** Thousandths back to the shortest decimal string: `1250n` is `1.25`, `12000n` is `12`. */
+/** Thousandths back to the shortest decimal string, as a form holds it: `1250n` is `1.25`, `12000n` is `12`. */
 export function quantityOf(units: bigint): string {
   const sign = units < 0n ? '-' : '';
   const digits = (units < 0n ? -units : units).toString().padStart(SCALE + 1, '0');
-  const whole = digits.slice(0, -SCALE);
-  // figure-kept: a sum put back in the form's own decimal, never shown
-  const fraction = digits.slice(-SCALE).replace(/0+$/, '');
-  return sign + whole + (fraction === '' ? '' : '.' + fraction);
+  return plainDecimal(`${sign}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`);
 }
 
 /** How a delivery stands against the places it is shared over. */

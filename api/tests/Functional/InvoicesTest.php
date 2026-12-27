@@ -3066,6 +3066,52 @@ final class InvoicesTest extends ApiTestCase
     }
 
     /**
+     * A line rounded once and returned a piece at a time: three times 1.757 is a millime less than 5.272, three times
+     * 4.255 one more than 12.764. The note completing the line takes what is left of it, so nothing stays due.
+     */
+    public function testTheCreditNotesOfALinePieceByPieceComeToWhatItCharged(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $stamp = [$this->taxId('TIMBRE')];
+        foreach ([['1.850', '5', '7.274', ['-1.757', '-1.757', '-1.758']], ['4.575', '7', '16.189', ['-4.255', '-4.255', '-4.254']]] as [$price, $rate, $due, $nets]) {
+            $line = ['description' => 'Vis', 'quantity' => '3', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => $price, 'discountRate' => $rate, 'taxComponentIds' => [$this->taxId('TVA19')]];
+            $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => $stamp, 'lines' => [$line]]));
+            $id = $this->stringAt($this->json(), 'id');
+            $credited = array_column($this->arrayAt($this->json(), 'lines'), 'id')[0] ?? null;
+            $this->postJson($this->path($id).'/issue', null);
+            self::assertSame($due, $this->json()['amountDue']);
+
+            foreach ($nets as $at => $net) {
+                $this->postJson($this->path($id).'/credit-notes', ['creditNoteReason' => 'Retour']);
+                $creditId = $this->stringAt($this->json(), 'id');
+                $this->sendJson('PUT', $this->path($creditId), $this->invoice(['version' => $this->storedVersion('invoice', $creditId), 'documentTaxComponentIds' => $stamp, 'lines' => [[...$line, 'quantity' => '1', 'creditedLineId' => $credited]]]));
+                self::assertResponseIsSuccessful();
+                $this->postJson($this->path($creditId).'/issue', null);
+                self::assertResponseStatusCodeSame(Response::HTTP_OK, "$price: the credit note fits what is left");
+                self::assertSame($net, $this->json()['subtotalNet']);
+                self::assertCount(2 === $at ? 1 : 0, $this->arrayAt($this->json(), 'fixedTaxes'), 'the completing note gives the stamp back');
+            }
+            $this->getJson($this->path($id));
+            self::assertSame(['paid', '0.000'], [$this->json()['status'], $this->json()['amountDue']]);
+        }
+
+        // Only rounding is taken up: the last piece credited at another price keeps it.
+        $line = ['description' => 'Vis', 'quantity' => '2', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '10', 'taxComponentIds' => []];
+        $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => [], 'lines' => [$line]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $credited = array_column($this->arrayAt($this->json(), 'lines'), 'id')[0] ?? null;
+        $this->postJson($this->path($id).'/issue', null);
+        foreach (['10' => '-10.000', '9' => '-9.000'] as $price => $net) {
+            $this->postJson($this->path($id).'/credit-notes', ['creditNoteReason' => 'Retour']);
+            $creditId = $this->stringAt($this->json(), 'id');
+            $this->sendJson('PUT', $this->path($creditId), $this->invoice(['version' => $this->storedVersion('invoice', $creditId), 'documentTaxComponentIds' => [], 'lines' => [[...$line, 'quantity' => '1', 'unitPriceNet' => (string) $price, 'creditedLineId' => $credited]]]));
+            $this->postJson($this->path($creditId).'/issue', null);
+            self::assertResponseIsSuccessful();
+            self::assertSame($net, $this->json()['subtotalNet']);
+        }
+    }
+
+    /**
      * The invoice rounds its VAT once per rate and each credit note rounds its own, so the credit notes of its lines one
      * by one can come to a millime more than it charged: the note completing the invoice takes what is left of each tax.
      */

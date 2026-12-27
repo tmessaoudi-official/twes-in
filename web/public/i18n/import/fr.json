@@ -43,7 +43,7 @@
       "notes": "Notes",
       "active": "Actif",
       "to_check": "À vérifier",
-      "to_check_note": "Une note marque le client « À vérifier » avec elle, 500 caractères au plus ; vide, la marque reste comme elle est."
+      "to_check_note": "Une note marque le client « À vérifier » avec elle, 500 caractères au plus ; « oui » marque sans note, « non » ôte la marque ; vide, elle reste comme elle est."
     },
     "products": {
       "reference": "Référence",
@@ -79,7 +79,7 @@
       "default_taxes_note": "Codes de taxes séparés par des virgules (TVA19).",
       "active": "Actif",
       "to_check": "À vérifier",
-      "to_check_note": "Une note marque le produit « À vérifier » avec elle, 500 caractères au plus ; vide, la marque reste comme elle est.",
+      "to_check_note": "Une note marque le produit « À vérifier » avec elle, 500 caractères au plus ; « oui » marque sans note, « non » ôte la marque ; vide, elle reste comme elle est.",
       "home_location": "Emplacement habituel",
       "home_location_note": "Le code d’un emplacement de stock : c’est celui que la réception proposera.",
       "reorder_point": "Seuil de réapprovisionnement",
@@ -129,7 +129,7 @@
       "notes": "Notes",
       "active": "Actif",
       "to_check": "À vérifier",
-      "to_check_note": "Une note marque le fournisseur « À vérifier » avec elle, 500 caractères au plus ; vide, la marque reste comme elle est.",
+      "to_check_note": "Une note marque le fournisseur « À vérifier » avec elle, 500 caractères au plus ; « oui » marque sans note, « non » ôte la marque ; vide, elle reste comme elle est.",
       "name_doubtful": "Nom douteux",
       "name_doubtful_note": "« oui » quand le fichier n’est pas sûr du nom : le fournisseur reste « À vérifier » jusqu’à ce qu’on le renomme ou qu’on dise le nom juste ; « non » ôte le doute ; vide, il reste comme il est."
     },

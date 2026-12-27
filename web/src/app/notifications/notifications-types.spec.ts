@@ -265,6 +265,30 @@ describe('installation notifications', () => {
   });
 });
 
+describe('company closing notifications', () => {
+  it('lead to the page of the company or to its files, never to the one that closes its books for good', () => {
+    expect(notificationRecord('company.closed_down')).toMatchObject({
+      route: '/',
+      permission: null,
+      moments: ['reopen_until'],
+      days: ['retain_until'],
+    });
+    expect(notificationRecord('company.reopened')).toMatchObject({
+      route: '/company/profile',
+      permission: 'company.settings',
+    });
+    // Closed, the company refuses its settings to everyone, and still gives its files.
+    expect(notificationRecord('company.removal_near')).toMatchObject({
+      route: '/accounting-export',
+      permission: 'accounting.export',
+      days: ['retain_until'],
+    });
+    for (const type of KNOWN_NOTIFICATION_TYPES) {
+      expect(notificationRecord(type).route, type).not.toBe('/company/closing');
+    }
+  });
+});
+
 describe('module notifications', () => {
   it('have words and lead to the modules page for whoever may switch one on', () => {
     expect(notificationKey('module.arrived')).toBe('notifications.types.module_arrived');

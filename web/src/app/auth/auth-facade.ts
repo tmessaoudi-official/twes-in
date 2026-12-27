@@ -58,6 +58,12 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   private readonly stateSignal = signal<SignedInState | null>(null);
   private readonly statusSignal = signal<AuthStatus>('unknown');
   private readonly answersSignal = signal(0);
+  /** The session moved to another company outside this tab, waiting for the person to agree to lose what they typed. */
+  private arriving: SignedInState | null = null;
+  /** Whether that question is on screen: it is asked once, for whatever was read last when it is answered. */
+  private askingToLeave = false;
+  /** The company they chose not to follow the session to, so each later read does not ask the same again. */
+  private stayedFrom: string | null = null;
 
   readonly me = this.stateSignal.asReadonly();
   readonly status = this.statusSignal.asReadonly();
@@ -116,7 +122,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
    */
   async refresh(): Promise<void> {
     try {
-      this.signedIn(await this.api.me());
+      this.readAgain(await this.api.me());
     } catch {
       // failure-kept: kept as it was.
     }
@@ -128,7 +134,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
    */
   async checkSession(): Promise<void> {
     try {
-      this.signedIn(await this.api.me());
+      this.readAgain(await this.api.me());
     } catch (error) {
       if (error instanceof AuthRefused && error.code === 'authentication_required')
         this.injector.get(RequestActivity).sessionEnded();
@@ -358,6 +364,8 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   async withPassword(password: string, code: string | null): Promise<StepUpOutcome> {
     try {
       await this.api.stepUpWithPassword(password, code);
+      // A recovery code spent leaves one fewer, which the lock-out warning counts; its change is not said to this tab.
+      if (code !== null) void this.refresh();
       return 'confirmed';
     } catch (error) {
       return this.passwordRefused(error);
@@ -612,6 +620,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
    * refuses — the same rule the API enforces, applied here so screens offer only what would be accepted.
    */
   hasPermission(permission: string): boolean {
+    if (isPlatformRight(permission)) return this.isPlatformOperator();
     return (
       this.grantedByRole(permission) &&
       permittedBy(this.stateSignal()?.company?.access ?? 'full', permission)
@@ -620,9 +629,11 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
 
   /**
    * Whether the person's role grants the permission, whatever the subscription allows: a page refused for the
-   * subscription says so, rather than blaming the role.
+   * subscription says so, rather than blaming the role. A platform right is the operator's own, which the API reads from
+   * the account and gives no company role, an owner's "*" included.
    */
   grantedByRole(permission: string): boolean {
+    if (isPlatformRight(permission)) return this.isPlatformOperator();
     const permissions = this.stateSignal()?.permissions ?? [];
     return permissions.includes('*') || permissions.includes(permission);
   }
@@ -632,7 +643,38 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     return this.stateSignal()?.modules.includes(module) ?? false;
   }
 
+  /**
+   * A session read in the background. One naming another company was switched in another tab, or its company was left:
+   * taking it builds every open screen again, so what is typed here is asked about first, and staying keeps the page.
+   * Whoever stayed is asked nothing more for that company, and follows it once nothing typed is left to lose.
+   */
+  private readAgain(read: SignedInState): void {
+    const held = this.stateSignal();
+    const moved =
+      held !== null &&
+      held.user.id === read.user.id &&
+      (held.company?.id ?? '') !== (read.company?.id ?? '');
+    if (!moved || this.unsaved.count() === 0) {
+      this.signedIn(read);
+      return;
+    }
+    this.arriving = read;
+    if (!this.askingToLeave && this.stayedFrom !== (read.company?.id ?? '')) void this.askToLeave();
+  }
+
+  private async askToLeave(): Promise<void> {
+    this.askingToLeave = true;
+    const leave = await firstValueFrom(this.unsaved.confirmLeave());
+    this.askingToLeave = false;
+    // Gone when the session ended or came back to this company meanwhile: there is nowhere left to go.
+    const { arriving } = this;
+    if (arriving === null) return;
+    if (leave) this.signedIn(arriving);
+    else this.stayedFrom = arriving.company?.id ?? '';
+  }
+
   private signedIn(read: SignedInState): void {
+    this.arriving = this.stayedFrom = null;
     // A re-read bringing back what is held changes no object, so no page reading the session hears a change.
     const held = this.stateSignal();
     const state = held === null ? read : unchangedKept(held, read);
@@ -650,6 +692,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
   }
 
   private signedOut(): void {
+    this.arriving = this.stayedFrom = null;
     this.session.heard(null);
     this.stateSignal.set(null);
     this.statusSignal.set('anonymous');
@@ -711,4 +754,9 @@ function permittedBy(access: CompanyAccess, permission: string): boolean {
   if (ALWAYS_PERMITTED.includes(permission)) return true;
 
   return 'read_only' === access && onlyReads(permission);
+}
+
+/** A right over the whole installation: read from the account itself, outside every company's roles and subscription. */
+function isPlatformRight(permission: string): boolean {
+  return permission.startsWith('platform.');
 }

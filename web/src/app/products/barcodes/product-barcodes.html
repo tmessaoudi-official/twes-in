@@ -124,15 +124,14 @@
                 <mat-label>{{ 'products.barcodes.quantity' | translate }}</mat-label>
                 <input
                   matInput
+                  appCount
                   type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
                   [attr.data-testid]="'product-barcode-quantity-' + index"
                   [appRefused]="problemAt(index) === 'quantity'"
                   [disabled]="row.role === 'unit'"
-                  [value]="row.quantity"
-                  (input)="setQuantity(index, typedCount(quantity.value))"
-                  #quantity
+                  [ngModel]="row.quantity"
+                  (ngModelChange)="setQuantity(index, $event)"
+                  [ngModelOptions]="{ standalone: true }"
                 />
                 @if (problemAt(index) === 'quantity') {
                   <mat-error [attr.data-testid]="'product-barcode-problem-' + index">

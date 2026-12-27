@@ -51,6 +51,21 @@
       @if (descriptor(); as descriptor) {
         <mat-card class="max-w-3xl">
           <mat-card-content>
+            @if (askedUnread(); as failure) {
+              <app-read-failed
+                class="mb-4"
+                testId="stock-asked-unread"
+                [failure]="failure"
+                retryTestId="stock-asked-retry"
+                (retry)="readAsked()"
+              >
+                {{ 'asked_product.unread' | translate }}
+              </app-read-failed>
+            } @else if (askedGone()) {
+              <p role="alert" class="mb-4 text-error" data-testid="stock-asked-gone">
+                {{ 'asked_product.gone' | translate }}
+              </p>
+            }
             <app-descriptor-form
               [descriptor]="descriptor"
               [form]="form"

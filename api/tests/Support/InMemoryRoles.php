@@ -40,6 +40,11 @@ final class InMemoryRoles implements RoleRepository
         return null;
     }
 
+    public function lockedOfIdForCompany(Uuid $roleId, Uuid $companyId): ?Role
+    {
+        return $this->ofIdForCompany($roleId, $companyId);
+    }
+
     public function forCompany(Uuid $companyId): array
     {
         $mine = array_values(array_filter(

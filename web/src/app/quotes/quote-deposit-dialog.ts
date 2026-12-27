@@ -11,6 +11,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DecimalInput } from '../shared/form/decimal-input';
+import { RefusedField } from '../shared/form/refused-field';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { FieldError } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
@@ -50,6 +51,7 @@ export interface QuoteDepositDialogData {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    RefusedField,
     MatRadioModule,
     TranslatePipe,
     SaidOf,
@@ -94,6 +96,8 @@ export interface QuoteDepositDialogData {
             matInput
             appDecimal
             autocomplete="off"
+            [appRefused]="valueRefused() !== null"
+            [attr.data-wrong]="valueRefused() !== null || null"
             [ngModel]="value()"
             (ngModelChange)="onValue($event)"
             data-testid="quote-deposit-value"

@@ -13,6 +13,8 @@ use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
 use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
+use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
+use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Exception\StockMovementCostKnown;
 use App\Module\Inventory\Domain\Model\StockLocation;
@@ -560,7 +562,8 @@ final readonly class KeepStock
     {
         return $this->transactions->run(function () use ($company, $lotId, $actorUserId): StockLot {
             $lot = $this->lots->ofIdInCompany($lotId, $company->getId()) ?? throw new StockLotNotFound();
-            if ($lot->release($actorUserId, $this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone())))) {
+            $now = $this->clock->now();
+            if ($lot->release($actorUserId, $now, $now->setTimezone(new \DateTimeZone($company->getTimezone())))) {
                 $this->lots->save($lot);
                 $this->liveChanges->stage(new LiveChange('stock', $lot->getProduct()->getId(), 'stock.lot_released', $actorUserId, $company->getId()));
             }

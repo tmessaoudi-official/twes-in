@@ -18,6 +18,7 @@ import { Session } from '../shared/session/session';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      delivery_notes: { actions: { deliver_way_back: 'Le bon s’annule encore.' } },
       receivers: {
         dropped: '« Reçu par » est désactivé pour ce document : {{name}} ne sera pas gardé.',
       },
@@ -43,7 +44,11 @@ describe('DeliverDialog', () => {
   const ref = { close: vi.fn() };
   const delivered = vi.fn<DeliverDialogData['deliver']>();
 
-  async function open(receiver?: DeliverDialogData['receiver'], dropped?: string) {
+  async function open(
+    receiver?: DeliverDialogData['receiver'],
+    dropped?: string,
+    cancellable?: boolean,
+  ) {
     ref.close.mockReset();
     delivered.mockReset().mockResolvedValue({ kept: true });
     TestBed.configureTestingModule({
@@ -71,6 +76,7 @@ describe('DeliverDialog', () => {
             deliver: delivered,
             receiver,
             dropped,
+            cancellable,
           },
         },
         { provide: MatDialogRef, useValue: ref },
@@ -100,6 +106,18 @@ describe('DeliverDialog', () => {
     };
     return { q, type, deliver };
   }
+
+  it('says how a delivery recorded by mistake is put right', async () => {
+    const { q } = await open(undefined, undefined, true);
+
+    expect(q('deliver-way-back')?.textContent?.trim()).toBe('Le bon s’annule encore.');
+  });
+
+  it('says no way back by the note where an invoice carries it', async () => {
+    const { q } = await open();
+
+    expect(q('deliver-way-back')).toBeNull();
+  });
 
   it('says a time that is not one under its field, stays open and puts the cursor there', async () => {
     const { q, type, deliver } = await open();
@@ -228,6 +246,18 @@ describe('DeliverDialog', () => {
       'Date refusée : aujourd’hui au plus tard.',
     );
     expect(q('deliver-refused')?.textContent?.trim()).toBe('Ajoutez au moins une ligne.');
+  });
+
+  it.each([
+    ['delivered', 'delivery-note-delivered-on'],
+    ['receivedBy', 'deliver-receiver-name'],
+  ])('puts the cursor on the field the API refused: %s', async (field, testId) => {
+    const { q, deliver } = await open(named);
+    delivered.mockResolvedValue({ refused: [{ field, reason: 'after_today', params: {} }] });
+    q('delivery-note-deliver')!.focus();
+    await deliver();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(q(testId)));
   });
 
   it('closes on a failure no field names, for the page to say', async () => {

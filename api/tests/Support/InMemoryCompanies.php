@@ -53,6 +53,10 @@ final class InMemoryCompanies implements CompanyRepository
         return $this->ofId($id);
     }
 
+    public function holdName(string $name): void
+    {
+    }
+
     public function ofName(string $name): ?Company
     {
         foreach ($this->companies as $company) {

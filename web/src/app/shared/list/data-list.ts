@@ -682,6 +682,11 @@ export class DataList<Row> implements OnInit {
     );
   });
 
+  /** Where the row's record opens, or null: a list that opens none, or a row whose page its reader may not open. */
+  protected rowLink(row: Row): unknown[] | null {
+    return this.descriptor().link?.(row) ?? null;
+  }
+
   /**
    * On a phone the list stops being a table (design review finding 1): the same rows, laid out as cards. The
    * boundary is the shell's own, so a list and the shell cannot disagree about where a phone ends.
@@ -1682,6 +1687,7 @@ export class DataList<Row> implements OnInit {
 
   protected onSort(sort: Sort): void {
     this.addressSort.set(null);
+    this.pageIndex.set(0);
     this.save({
       sort: sort.direction === '' ? null : { column: sort.active, direction: sort.direction },
     });

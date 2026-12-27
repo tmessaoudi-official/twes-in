@@ -1205,6 +1205,14 @@ describe('DataList', () => {
       ).click();
       await settleServer();
       expect(lastQuery()?.pageIndex).toBe(1);
+
+      // Another order makes other pages: what was read on the second one is no longer on it.
+      q('list-header-name')!.click();
+      await settleServer();
+      expect(lastQuery()).toMatchObject({
+        sort: { column: 'name', direction: 'desc' },
+        pageIndex: 0,
+      });
     });
 
     it('shows the counts the page was given for a paged list, and none for an option it was not', async () => {
@@ -1589,6 +1597,17 @@ describe('DataList', () => {
         '/customers?open=1',
       );
       expect(inRow('2', 'a[data-testid="list-link-2"]')?.getAttribute('href')).toBe('/customers/2');
+    });
+
+    it('writes the name of a row that leads nowhere without a link', () => {
+      host.componentInstance.descriptor.set({
+        ...declared,
+        link: (row) => (row.id === '2' ? null : ['/customers', row.id]),
+      });
+      host.detectChanges();
+      expect(inRow('1', 'a[data-testid="list-link-1"]')).not.toBeNull();
+      expect(inRow('2', 'a[data-testid="list-link-2"]')).toBeNull();
+      expect(inRow('2', '[data-column="name"]')?.textContent).toContain('Customer 02');
     });
 
     // docs/SPEC.md § 7, 2026-09-26: the row whose record is open beside the list says so, to the eye and to a reader.

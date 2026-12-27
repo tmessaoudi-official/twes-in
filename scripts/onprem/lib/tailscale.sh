@@ -24,12 +24,13 @@ tailscale_text() { "${ts[@]}" "$@" < /dev/null | tr -d ' \r\n\t'; } # its answer
 
 door_port() { local given; given=$(value TAILNET_DOOR_PORT); echo "${given:-8446}"; }
 
-# What https://<name> goes to now: ours, free, public, or something else. A name this computer had before does not count:
+# What https://<name> goes to now: ours, free, public (ours, open to the internet), public-other, or something else. A name this computer had before does not count:
 # Tailscale answers no request for it any more, and opening the new one replaces it.
 tailnet_holder() { # name, the name before
   local rules mine="{\"Handlers\":{\"/\":{\"Proxy\":\"http://127.0.0.1:$(door_port)\"}}}"
   rules=$(tailscale_text serve status --json) || return 1
-  if [[ "$rules" =~ \"AllowFunnel\":\{[^}]*\"$1:443\":true ]]; then echo public
+  if [[ "$rules" =~ \"AllowFunnel\":\{[^}]*\"$1:443\":true ]]; then
+    [[ "$rules" == *"\"$1:443\":$mine"* ]] && echo public || echo public-other
   elif [[ "$rules" == *"\"$1:443\":$mine"* ]]; then echo ours
   elif [[ "$rules" == *"\"$1:443\":"* ]]; then echo other
   elif [[ -n "${2:-}" && "$2" != "$1" && "$rules" == *"\"$2:443\":$mine"* ]]; then echo free
@@ -104,7 +105,7 @@ tailscale_on() {
   old=$(value TAILNET_HOST)
   held=$(tailnet_holder "$ts_name" "$old") || refuse "tailscale serve status did not answer: open Tailscale on this computer, then twes tailscale on"
   case "$held" in
-    public) refuse "https://$ts_name is open to the whole internet (tailscale funnel): close it with « tailscale funnel --https=443 off », then twes tailscale on" ;;
+    public | public-other) refuse "https://$ts_name is open to the whole internet (tailscale funnel): close it with « tailscale funnel --https=443 off », then twes tailscale on" ;;
     other) refuse "https://$ts_name already goes to another program of this computer (tailscale serve status shows it): nothing of it was touched" ;;
   esac
   if [[ "$old" != "$ts_name" ]]; then
@@ -142,7 +143,7 @@ EOF
     opened=yes
   fi
   # The address itself, as the links open it on this computer: a rule of Tailscale's that reads well may still lead nowhere.
-  say "asking https://$ts_name, up to a minute while Tailscale fetches its certificate"
+  say "asking https://$ts_name, which may take some minutes while Tailscale fetches its certificate"
   if ! in_time tailnet_answers "$ts_name"; then
     on_undone "$ts_name" "$old" "$opened"
     refuse "https://$ts_name does not answer from this computer (is another program using port 443 of its Tailscale address?), $undone"
@@ -196,7 +197,7 @@ tailscale_status() {
   case "$held" in
     ours) if tailnet_answers "$name" 20; then echo "https://$name, which mailed links carry"
       else echo "https://$name does not answer from this computer, though Tailscale sends it to the application: twes tailscale on says why"; fi ;;
-    public) echo "https://$name is OPEN TO THE WHOLE INTERNET: tailscale funnel --https=443 off" ;;
+    public | public-other) echo "https://$name is OPEN TO THE WHOLE INTERNET: tailscale funnel --https=443 off" ;;
     *) echo "https://$name does not open: Tailscale does not send it to the application; twes tailscale on" ;;
   esac
   key_ends_said

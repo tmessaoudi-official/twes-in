@@ -24,7 +24,7 @@ import { DayCalendarButton } from '../../shared/form/day-calendar-button';
 import { DayInput } from '../../shared/form/day-input';
 import { FormStep } from '../../shared/form/form-step';
 import { RefusalFigures } from '../../shared/form/refusal-figures';
-import { revealInvalid } from '../../shared/form/reveal-invalid';
+import { firstWrongShown, revealInvalid } from '../../shared/form/reveal-invalid';
 import { todayIn } from '../../shared/i18n/format';
 import { DayPipe } from '../../shared/i18n/format-pipes';
 import { FormatFacade } from '../../shared/i18n/format-facade';
@@ -66,6 +66,7 @@ export class ClosingPage implements OnInit {
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly showFirstWrong = firstWrongShown();
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
@@ -155,6 +156,7 @@ export class ClosingPage implements OnInit {
         const control = this.form.controls.day;
         control.setErrors({ refused: this.words.wordsOf(refusal) });
         control.markAsTouched();
+        this.showFirstWrong();
       }
     } finally {
       this.busy.set(false);

@@ -163,6 +163,8 @@ final readonly class ManageRoles implements DeclaresAuditActions
     public function delete(Company $company, Uuid $roleId, ?Uuid $actorUserId, int $version): void
     {
         $this->transactions->run(function () use ($company, $roleId, $actorUserId, $version): void {
+            // Held before its holders are read: whoever is being given it, or invited at it, holds the row they name.
+            $this->roles->lockedOfIdForCompany($roleId, $company->getId());
             $role = $this->deletable($company, $roleId, $version);
 
             // Recorded before the row goes: afterwards the name and the permissions exist nowhere else, and they are

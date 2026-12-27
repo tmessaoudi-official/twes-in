@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Customers\Infrastructure\Import;
 
+use App\ImportExport\Application\ImportCells;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Shared\Domain\Model\PostalAddress;
 
@@ -41,8 +42,8 @@ final class CustomerInFile
             'default_discount_rate' === $column => $profile->defaultDiscountRate ?? '',
             'notes' === $column => $profile->notes ?? '',
             'active' === $column => $customer->isActive() ? 'yes' : 'no',
-            'to_check' === $column => $customer->getCheckMark()->note ?? '',
-            str_starts_with($column, CustomerImport::CUSTOM_PREFIX) => self::custom($customer->getCustomFields()[substr($column, \strlen(CustomerImport::CUSTOM_PREFIX))] ?? null),
+            'to_check' === $column => ImportCells::ofCheckMark($customer->getCheckMark()),
+            str_starts_with($column, CustomerImport::CUSTOM_PREFIX) => ImportCells::ofCustomValue($customer->getCustomFields()[substr($column, \strlen(CustomerImport::CUSTOM_PREFIX))] ?? null),
             default => $profile->identifiers[$column] ?? '',
         };
     }
@@ -56,15 +57,6 @@ final class CustomerInFile
             'city' => $address->city ?? '',
             'country_code' => $address->countryCode ?? '',
             default => '',
-        };
-    }
-
-    private static function custom(string|int|float|bool|null $value): string
-    {
-        return match (true) {
-            null === $value => '',
-            \is_bool($value) => $value ? 'yes' : 'no',
-            default => (string) $value,
         };
     }
 }

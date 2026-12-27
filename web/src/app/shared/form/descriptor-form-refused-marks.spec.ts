@@ -138,6 +138,24 @@ describe('the marks of a refused field, whatever draws it', () => {
     expect(KINDS.filter((kind) => kind !== 'checkbox' && !outlined(kind))).toEqual([]);
   });
 
+  // Read by what is drawn: a control of several parts takes the cursor on the part a person writes or ticks in.
+  it.each(KINDS)('puts the cursor in a refused %s', async (kind) => {
+    document.body.append(fixture.nativeElement as HTMLElement);
+    onTestFinished(() => (fixture.nativeElement as HTMLElement).remove());
+    const { form } = fixture.componentInstance;
+    form.patchValue(WRONG);
+    for (const other of KINDS) if (other !== kind) form.get(other)!.clearValidators();
+    for (const other of KINDS) form.get(other)!.updateValueAndValidity();
+    await settle();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="save"]')!
+      .click();
+    await settle();
+
+    const cursor = document.activeElement;
+    expect(field(kind).contains(cursor), `${cursor?.tagName} has the cursor`).toBe(true);
+  });
+
   it('reads each field with its hint, and with the sentence it is refused by', async () => {
     expect(KINDS.filter((kind) => describedBy(kind).join() !== `marks.${kind}_hint`)).toEqual([]);
 

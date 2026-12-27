@@ -1643,6 +1643,43 @@ describe('StockMapPage', () => {
     expect(facade.changePlan).not.toHaveBeenCalled();
   });
 
+  it('holds Enregistrer on a measure left empty or unreadable, the cursor in it, and saves nothing as zero', async () => {
+    q('stock-drawing-R1')!.click();
+    await settle();
+    q('stock-drawing-edit')!.click();
+    await settle();
+    type('field-height', '3');
+    await settle();
+    type('field-height', '');
+    await settle();
+    press('stock-plan-save');
+    await settle();
+
+    expect(facade.changePlan).not.toHaveBeenCalled();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('field-height');
+
+    type('field-height', '2,4');
+    await settle();
+    press('stock-plan-save');
+    await settle();
+    expect((facade.changePlan.mock.calls.at(-1)![2] as PlanStep).moves).toEqual([
+      expect.objectContaining({ height: '2.400' }),
+    ]);
+  });
+
+  it('holds Enregistrer on a wall whose place was emptied, as on a rack', async () => {
+    q('stock-structure-wall')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+    type('field-height', '3.5');
+    type('field-x', '');
+    await settle();
+    press('stock-plan-save');
+    await settle();
+
+    expect(facade.changePlan).not.toHaveBeenCalled();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('field-x');
+  });
+
   it('saves every change of the floor in one step from the board’s Enregistrer', async () => {
     surface();
     await drag(q('stock-structure-wall') as unknown as Element, 60);
@@ -2300,8 +2337,22 @@ describe('StockMapPage', () => {
     await openRepeat();
 
     expect((q('stock-repeat-code') as HTMLInputElement).value).toBe('R2');
-    expect((q('stock-repeat-spacing') as HTMLInputElement).value).toBe('1.2');
+    // As a decimal is read and typed on every other field.
+    expect((q('stock-repeat-spacing') as HTMLInputElement).value).toBe('1,2');
     expect((q('stock-repeat-count') as HTMLInputElement).value).toBe('1');
+  });
+
+  it('leaves in the count exactly what is typed, emptied or no number', async () => {
+    await openRepeat();
+    const shown = (): string => (q('stock-repeat-count') as HTMLInputElement).value;
+
+    type('stock-repeat-count', '');
+    await settle();
+    expect(shown()).toBe('');
+
+    type('stock-repeat-count', '1,');
+    await settle();
+    expect(shown()).toBe('1,');
   });
 
   /** What will be created is said BEFORE it is created, codes and all: these are stock locations, not only shapes. */

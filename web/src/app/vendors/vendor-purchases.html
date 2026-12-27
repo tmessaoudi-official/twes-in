@@ -20,12 +20,18 @@
         class="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-outline-variant p-3"
         [attr.data-testid]="'vendor-purchase-' + row.id"
       >
-        <a
-          class="underline"
-          [routerLink]="['/products', row.productId]"
-          [attr.data-testid]="'vendor-purchase-' + row.id + '-product'"
-          ><bdi>{{ row.productReference }}</bdi> · <bdi>{{ row.productName }}</bdi></a
-        >
+        @if (['/products', row.productId] | openable; as link) {
+          <a
+            class="underline"
+            [routerLink]="link"
+            [attr.data-testid]="'vendor-purchase-' + row.id + '-product'"
+            ><bdi>{{ row.productReference }}</bdi> · <bdi>{{ row.productName }}</bdi></a
+          >
+        } @else {
+          <span
+            ><bdi>{{ row.productReference }}</bdi> · <bdi>{{ row.productName }}</bdi></span
+          >
+        }
         <span class="text-sm">
           <span class="tabular-nums">{{ row.unitCost | amount: 4 }}</span>
           ·

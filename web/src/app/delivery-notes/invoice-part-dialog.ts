@@ -11,6 +11,7 @@ import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialo
 import { quantityRefusals } from '../shared/documents/deliver-part-dialog';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DecimalInput } from '../shared/form/decimal-input';
+import { RefusedField } from '../shared/form/refused-field';
 import type { FieldError } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -53,6 +54,7 @@ export interface InvoicePartData {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    RefusedField,
     TranslatePipe,
     QuantityPipe,
     SaidOf,
@@ -78,6 +80,8 @@ export interface InvoicePartData {
               matInput
               appDecimal
               autocomplete="off"
+              [appRefused]="refused()[line.lineId] !== undefined"
+              [attr.data-wrong]="refused()[line.lineId] ? true : null"
               [ngModel]="quantities()[line.lineId]"
               (ngModelChange)="onQuantity(line.lineId, $event)"
               [attr.data-testid]="'invoice-part-quantity-' + index"

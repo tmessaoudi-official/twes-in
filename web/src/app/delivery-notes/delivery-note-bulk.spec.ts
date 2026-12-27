@@ -128,6 +128,7 @@ describe('DeliveryNoteBulk', () => {
     expect(body('delivery-notes-bulk-skipped')).toBeNull();
     expect(facade.invoiceNotes).toHaveBeenCalledExactlyOnceWith('c1', ['a', 'b'], undefined);
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/invoices', 'i1']);
+    expect(said()).toEqual(['delivery_notes.bulk.invoiced']);
   });
 
   it('drafts an invoice for each customer where the company invoices each, says how many, and opens the drafts', async () => {

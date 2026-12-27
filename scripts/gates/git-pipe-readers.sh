@@ -12,7 +12,7 @@ set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 # Three under the shell scripts read today; losing any folder of them reds.
-FLOOR=${GIT_PIPE_READERS_FLOOR:-277}
+FLOOR=${GIT_PIPE_READERS_FLOOR:-302}
 problems=() scripts_read=0
 # git, then a pipe into head or into a grep carrying -q, -m or -l (or a long form) among its options, before its command ends.
 cut_short='(^|[^[:alnum:]_./-])(git[[:space:]][^|#]*|printf[[:space:]][^|#]*\[@\][^|#]*)\|[[:space:]]*(head|grep([[:space:]]+[^[:space:]|;&)]+)*[[:space:]]+(-[A-Za-z]*[qml][A-Za-z0-9]*|--(quiet|silent|max-count|files-with-matches)[=[:alnum:]]*))([[:space:]]|$)'

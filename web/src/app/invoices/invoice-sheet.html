@@ -22,11 +22,11 @@
         >
           <bdi>{{ invoice.number }}</bdi>
         </h2>
-        @if (customerLinked()) {
+        @if (customerLink(); as link) {
           <a
             class="twes-value text-accent-text underline-offset-2 hover:underline"
             dir="auto"
-            [routerLink]="['/customers', invoice.customerId]"
+            [routerLink]="link"
             data-testid="invoice-sheet-customer"
           >
             {{ invoice.recordedCustomerName ?? invoice.customerName }}

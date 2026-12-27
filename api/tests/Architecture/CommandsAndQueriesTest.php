@@ -83,13 +83,13 @@ final class CommandsAndQueriesTest extends TestCase
         CarryMergedStock::class => 'a part of merging products and of undoing it, inside the merge\'s transaction, which records it',
         SeedPlatform::class => 'the seed and the convergence at start, which no person changes',
         PinCompanyAtSignIn::class => "a person's own choice of the company a sign-in opens",
-        SwitchWorkingCompany::class => "the company a person's own session works in",
         RequestSignup::class => 'an anonymous request held until its link is followed; the account it leads to is audited',
         PhonePhotos::class => 'a photo a paired phone took, waiting a quarter of an hour for its tab, nothing the company keeps',
     ];
 
     /** Commands whose change is on record otherwise than by an audit entry of their own, and how. */
     private const array RECORDED_OTHERWISE = [
+        SwitchWorkingCompany::class => "the company a person's own session works in, said to their other tabs; support coming in is recorded by RecordSupportVisit",
         NotificationCentre::class => 'whether a person has read their own notifications, said to their other tabs',
         NotificationPreferences::class => 'how a person chooses to be told their own notifications, as reading them is',
         BeginTotpEnrolment::class => 'a pending secret that changes nothing about the account; confirming it is audited',

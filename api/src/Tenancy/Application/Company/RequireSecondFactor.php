@@ -37,10 +37,15 @@ final readonly class RequireSecondFactor implements DeclaresAuditActions
     ) {
     }
 
-    public function handle(Company $company, bool $required, ?Uuid $actorUserId): Company
+    /** @param \Closure(): void $prove asks for a recent proof, or throws: called once the row held says the requirement really ends */
+    public function handle(Company $company, bool $required, ?Uuid $actorUserId, \Closure $prove): Company
     {
-        return $this->transactions->run(function () use ($company, $required, $actorUserId): Company {
+        return $this->transactions->run(function () use ($company, $required, $actorUserId, $prove): Company {
             $company = $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
+            // Judged on the row held: one read before another save would say there is nothing to end, and end it unproved.
+            if ($company->isMfaRequired() && !$required) {
+                $prove();
+            }
             if ($company->requireMfa($required, $this->clock->now())) {
                 $this->companies->save($company);
                 $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CHANGED, $actorUserId, ['required' => $required], $company->getId()));

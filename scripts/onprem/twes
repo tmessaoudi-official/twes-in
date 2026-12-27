@@ -170,10 +170,25 @@ detect_address() {
     *) ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' ;;
   esac
 }
+# Whether this computer has that address now; one that cannot be asked (no powershell.exe) is taken to.
+holds_address() {
+  local ps held
+  case "$(platform)" in
+    wsl)
+      ps=$(windows_powershell) || return 0
+      held=$("$ps" -NoProfile -NonInteractive -Command "(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred).IPAddress" | tr '\r\n' '  ') ;;
+    macos) held=$(ifconfig | awk '$1 == "inet" { print $2 }' | tr '\n' ' ') ;;
+    *) held=$(ip -4 -o address show | awk '{ sub("/.*", "", $4); print $4 }' | tr '\n' ' ') ;;
+  esac
+  [[ " $held " == *" $1 "* ]]
+}
 lan_address() {
   local fixed found
   fixed=$(value LAN_HOST)
-  if [[ -n "$fixed" ]]; then echo "$fixed"; return 0; fi
+  # With Tailscale on, 80 and 443 are published on that very address (compose.onprem-tailnet.yaml): one this computer does
+  # not have, its network down or the address another computer's, would keep even https://localhost shut.
+  if [[ -n "$fixed" ]] && { [[ -z "$(value TAILNET_HOST)" ]] || holds_address "$fixed"; }; then echo "$fixed"; return 0; fi
+  [[ -z "$fixed" ]] || say "$fixed (LAN_HOST in $values) is not this computer's now: started at the address found instead" >&2
   # A machine with no route answers with an error, which is that case and no other: the fallback says so. A probe that
   # cannot run at all (3) says nothing of the network: the address last read is kept.
   local code=0
@@ -789,12 +804,20 @@ files_tag() { # label
 # containers would run on, then start with the computer, on the code just left.
 # The release gone back from is written down before the older one starts: its own script may never look, as
 # return_checkout does, and its next window would undo the restore.
+# A release from before « twes tailscale » publishes 443 on every address, refused while Tailscale holds it on its own:
+# Tailscale's rule is closed first, and the shop's address there comes back with the next update.
 restore_commands() { # label, commit, address, the tag of the files copied with that backup, the release gone back from
-  local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values"
+  local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values" shut=''
+  if [[ -n "$(value TAILNET_HOST)" ]] && ! git -C "$root" cat-file -e "$2:compose.onprem-tailnet.yaml" 2>/dev/null; then
+    tailscale_found || ts=(tailscale)
+    shut="
+  $(printf '%q' "${ts[0]}") serve --https=443 off < /dev/null"
+    echo "That release does not open over Tailscale: https://$(value TAILNET_HOST) stays shut until the next update, then twes tailscale on."
+  fi
   cat <<EOF
 Nothing was deleted. To go back to the moment before the update, on the shop's computer, in $root:
   bash scripts/onprem/twes hold on
-  $dc stop
+  $dc stop$shut
   git checkout --detach $2
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
   $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --include /files --target / --no-lock < /dev/null

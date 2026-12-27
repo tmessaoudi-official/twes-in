@@ -23,6 +23,7 @@ import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry } from './notifications-types';
 import { figuresIn } from '../shared/testing/format';
 import type { ReadFailure } from '../shared/errors/unknown-refusal';
+import { RouteGates } from '../shell/permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -32,6 +33,7 @@ class StaticLoader implements TranslateLoader {
         title: 'Notifications',
         empty: 'Aucune notification',
         empty_unread: 'Rien de non lu',
+        unread_older: 'Les non lues sont plus anciennes',
         failed: 'Les notifications ne répondent pas',
         mark_failed: 'Le marquage n’a pas abouti',
         mark_all: 'Tout marquer comme lu',
@@ -162,7 +164,11 @@ describe('NotificationBell', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         {
           provide: AuthFacade,
-          useValue: { me: me.asReadonly(), hasPermission: () => permitted() },
+          useValue: {
+            me: me.asReadonly(),
+            needsEnrolment: () => false,
+            hasPermission: () => permitted(),
+          },
         },
         {
           provide: FormatFacade,
@@ -278,6 +284,22 @@ describe('NotificationBell', () => {
     await open(render());
     expect(texts.open).not.toHaveBeenCalled();
     expect(text(all('notification-item')[0])).toContain('Copie de F-7 pour le 08/10/2026');
+  });
+
+  it('leads nowhere from a notice whose page the reader may not open', async () => {
+    const opens = vi.spyOn(TestBed.inject(RouteGates), 'opens').mockReturnValue(true);
+    items.set([{ ...unreadEntry, type: 'company.removal_near', payload: { company: 'Acme' } }]);
+    const fixture = render();
+    await open(fixture);
+    expect(document.querySelector('a[href="/accounting-export"]')).not.toBeNull();
+    TestBed.inject(MatDialog).closeAll();
+    await settle(fixture);
+
+    // Its module is off: the right alone opens nothing.
+    opens.mockReturnValue(false);
+    await open(fixture);
+    expect(all('notification-item')).toHaveLength(1);
+    expect(document.querySelector('a[href="/accounting-export"]')).toBeNull();
   });
 
   it('connects and loads the centre when it appears', () => {
@@ -707,8 +729,28 @@ describe('NotificationBell', () => {
     expect(all('notification-item')).toHaveLength(1);
 
     items.set([{ ...unreadEntry, readAt: '2026-09-14T08:58:00+00:00' }]);
+    unread.set(0);
     await settle(fixture);
     expect(text(tab('notifications-empty'))).toBe('Rien de non lu');
+  });
+
+  // The API answers the latest entries and counts every unread one: « rien de non lu » stood under a bell saying 1.
+  it('says the unread ones are older than those shown, never that there are none, while some are counted', async () => {
+    items.set([{ ...unreadEntry, readAt: '2026-09-14T08:58:00+00:00' }]);
+    unread.set(1);
+    const fixture = render();
+    await open(fixture);
+    document.querySelector<HTMLElement>('[data-testid="notifications-filter-unread"]')?.click();
+    await settle(fixture);
+    expect(text(document.querySelector('[data-testid="notifications-empty"]'))).toBe(
+      'Les non lues sont plus anciennes',
+    );
+
+    unread.set(0);
+    await settle(fixture);
+    expect(text(document.querySelector('[data-testid="notifications-empty"]'))).toBe(
+      'Rien de non lu',
+    );
   });
 
   // A list that could not be read said « Aucune notification. », and a mark that failed said nothing (U4).

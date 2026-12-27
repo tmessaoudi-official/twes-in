@@ -57,6 +57,13 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
 
     public function lockedPendingFor(Uuid $companyId, string $email): ?Invitation
     {
+        // An address with no open invitation has no row to hold: two people inviting it at once would each find none and
+        // each write one, two links for one address that nothing could read again as the one open invitation.
+        $this->entityManager->getConnection()->executeQuery(
+            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+            ['invitation:'.$companyId->toRfc4122().':'.$email],
+        )->free();
+
         return $this->held($this->entityManager->createQueryBuilder()
             ->select('i')->from(Invitation::class, 'i')
             ->where('i.company = :company')->setParameter('company', $companyId, 'uuid')

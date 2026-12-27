@@ -182,6 +182,40 @@ final class SettingsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    /** A role made for one screen, without `company.read`: it keeps its language, and reads the defaults its own form takes. */
+    public function testARoleMadeForOneScreenKeepsItsOwnChoicesAndReadsItsFormsDefaults(): void
+    {
+        $this->createUser('desk@twes.local', 'password-1234', $this->company, ['customer.read'], 'desk');
+        $this->signedIn(['product.read', 'product.write']);
+
+        $this->sendJson('PUT', $this->path().'/presentation.scheme', ['level' => 'user', 'value' => 'dark']);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path().'?chain=presentation');
+        self::assertResponseIsSuccessful();
+        self::assertSame('dark', $this->row('presentation.scheme')['value']);
+        $versions = $this->row('presentation.scheme')['versions'] ?? null;
+        self::assertIsArray($versions);
+        $this->sendJson('PUT', $this->path(), ['level' => 'user', 'changes' => [['key' => 'presentation.scheme', 'value' => 'light', 'version' => $versions['user'] ?? null]]]);
+        self::assertResponseIsSuccessful();
+        $this->sendJson('DELETE', $this->path().'/presentation.scheme?level=user');
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path().'?chain=articles');
+        self::assertResponseIsSuccessful();
+
+        foreach (['?chain=parties', '?chain=venue', '?chain=robot', ''] as $chain) {
+            $this->getJson($this->path().$chain);
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $chain);
+        }
+        $this->sendJson('PUT', $this->path().'/presentation.scheme', ['level' => 'company', 'value' => 'dark']);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $this->login('desk@twes.local', 'password-1234');
+        $this->getJson($this->path().'?chain=parties');
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path().'?chain=articles');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testARoleDefaultReachesThatRole(): void
     {
         $this->signedIn(['company.read', 'company.settings']);

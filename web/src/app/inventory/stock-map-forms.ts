@@ -289,19 +289,29 @@ export function footprintValues(rect: PlanRectangle): FormValues {
   };
 }
 
+/** The fields of a shape's form that measure it, whatever the shape. */
+export const MEASURES = ['x', 'y', 'width', 'depth', 'rotation', 'height'] as const;
+
 /**
  * A form's rectangle as it enters the plan: a typed place on the grid and a typed turn in fifteens, as a drag would
  * leave them, so the board shows where « Enregistrer » puts it. The size is a measurement and stays as typed.
  *
  * `standing` is where the shape stood, on the board and as saved: a place or a turn the form still shows as one of
  * those was not typed, so it is taken as it is. A copy made down an aisle and a turned group stand off the grid, and
- * correcting their height must not move them.
+ * correcting their height must not move them. A field emptied, or holding no number, leaves its measure as it stood:
+ * the form says it is wrong, and nothing is drawn at zero meanwhile.
  */
 export function typedRect(
   values: FormValues,
   standing: readonly PlanRectangle[] = [],
 ): PlanRectangle {
-  const read = (field: string): number => Number(values[field] ?? 0) || 0;
+  const read = (field: keyof PlanRectangle): number => {
+    const typed = values[field];
+    const number =
+      typed === null || typed === undefined || typed === '' ? Number.NaN : Number(typed);
+
+    return Number.isFinite(number) ? number : (standing[0]?.[field] ?? 0);
+  };
   const placed = (field: 'x' | 'y' | 'rotation', snap: (value: number) => number): number => {
     const value = read(field);
 

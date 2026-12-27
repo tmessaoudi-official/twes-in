@@ -15,6 +15,7 @@ namespace App\Texts\Infrastructure\Security;
  */
 final class TextsPermission
 {
+    /** What the company's state and its subscription are judged by: no role needs it, the words are every member's. */
     public const string READ = 'company.read';
     public const string WRITE = 'company.texts';
     public const string PLATFORM = 'platform.texts.manage';

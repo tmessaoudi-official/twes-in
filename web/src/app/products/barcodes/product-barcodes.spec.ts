@@ -111,7 +111,7 @@ describe('ProductBarcodesSection', () => {
 
     expect(codes()).toEqual(['3017620422003']);
     expect((q('product-barcodes-save') as HTMLButtonElement).disabled).toBe(true);
-    expect(facade.loadSuppliers).toHaveBeenCalledWith('c1');
+    expect(facade.loadSuppliers).toHaveBeenCalledWith('c1', []);
   });
 
   it('reads the suppliers again when a vendor changes elsewhere', async () => {
@@ -120,7 +120,7 @@ describe('ProductBarcodesSection', () => {
 
     await announceSaved('vendor', 'x1');
 
-    expect(facade.loadSuppliers).toHaveBeenCalledWith('c1');
+    expect(facade.loadSuppliers).toHaveBeenCalledWith('c1', []);
   });
 
   it('adds a scanned code, keeps the scan field ready for the next, and saves the list', async () => {
@@ -356,6 +356,29 @@ describe('ProductBarcodesSection', () => {
     );
     expect(quantity.getAttribute('aria-invalid')).toBe('true');
     expect(q('product-barcode-code-0')?.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('leaves in the quantity exactly what is typed, emptied or no number', async () => {
+    await open([]);
+    await scan('X-1');
+    const quantity = q('product-barcode-quantity-0') as HTMLInputElement;
+    for (const typed of ['', '1,5']) {
+      quantity.value = typed;
+      quantity.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(quantity.value).toBe(typed);
+      expect(q('product-barcode-problem-0')?.textContent).toContain(
+        'products.barcodes.problems.quantity_range',
+      );
+    }
+  });
+
+  it('asks for the suppliers its saved codes name, whom a switch off leaves out of the active ones', async () => {
+    await open([{ role: 'supplier', code: 'X-1', quantity: 1, supplierId: 'v9' }]);
+
+    expect(facade.loadSuppliers).toHaveBeenCalledWith('c1', ['v9']);
   });
 
   it('outlines the supplier a supplier’s code still waits for, and no other field of its row', async () => {

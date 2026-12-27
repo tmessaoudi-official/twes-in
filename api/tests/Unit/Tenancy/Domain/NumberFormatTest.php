@@ -46,6 +46,9 @@ final class NumberFormatTest extends TestCase
         yield 'the head office without its code, the branch with it' => ['FAC-{YYYY}-{MM}-{SEQ:5}', '000', 'FAC-{EST}-{YYYY}-{MM}-{SEQ:5}', '001', false];
         yield 'two prefixes' => ['A{SEQ}', '000', 'B{SEQ}', '001', false];
         yield 'a code as literal text where the other prints its own' => ['F001-{SEQ:3}', '000', 'F{EST}-{SEQ:3}', '001', true];
+        // Each digit more doubled the sets of places a walk could be in: these thirty-six never answered.
+        yield 'a long row of digits, one ending in a letter' => ['{SEQ}1'.str_repeat('{YYYY}', 9), '000', '{SEQ}A', '001', false];
+        yield 'a long row of digits the other counts up to' => ['{SEQ}1'.str_repeat('{YYYY}', 9), '000', '{SEQ}', '001', true];
     }
 
     /** Whether two formats could ever print the same number, whatever their sequences, days and codes come to. */

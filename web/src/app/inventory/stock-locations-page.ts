@@ -300,8 +300,13 @@ export class StockLocationsPage implements OnInit {
   protected async remove(row: StockLocationRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
-    await this.deletes.remove(companyId, 'stock_location', [
+    const gone = await this.deletes.remove(companyId, 'stock_location', [
       { id: row.id, label: `${row.code} ${row.name}` },
     ]);
+    // Its editor goes with it: a save from there would be refused, the row being no more.
+    if (gone && editedId(this.editing()) === row.id) {
+      this.editing.set(null);
+      this.facade.clearError();
+    }
   }
 }

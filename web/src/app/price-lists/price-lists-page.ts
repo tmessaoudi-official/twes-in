@@ -40,8 +40,9 @@ import type { FieldValue } from '../shared/form/form-types';
 import type { FieldConflict } from '../shared/form/form-merge';
 import { dirtyCount } from '../shared/form/dirty-count';
 import { editorActions } from '../shared/form/editor-actions';
+import { editedId } from '../shared/form/list-record';
 import { liveRecord } from '../shared/form/live-record';
-import { revealInvalid } from '../shared/form/reveal-invalid';
+import { firstWrongShown, revealInvalid } from '../shared/form/reveal-invalid';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { PRICE_LIST_NAME_MAX } from './price-list-rules';
 import { RecordBar } from '../shared/form/record-bar';
@@ -182,6 +183,7 @@ export class PriceListsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly showFirstWrong = firstWrongShown();
   private readonly injector = inject(Injector);
   private readonly lastPress = inject(LastPress);
 
@@ -757,6 +759,7 @@ export class PriceListsPage implements OnInit {
       placed = true;
     }
     if (!placed) return;
+    this.showFirstWrong();
     this.refusalsCleared?.unsubscribe();
     this.refusalsCleared = merge(this.form.valueChanges, this.prices.valueChanges)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
@@ -799,6 +802,10 @@ export class PriceListsPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
     // The list reads again on the change the delete stages, and on its undo.
-    await this.deletes.remove(companyId, 'price_list', [{ id: row.id, label: row.name }]);
+    const gone = await this.deletes.remove(companyId, 'price_list', [
+      { id: row.id, label: row.name },
+    ]);
+    // Its editor goes with it: a save from there would be refused, the row being no more.
+    if (gone && editedId(this.editing()) === row.id) this.cancel();
   }
 }

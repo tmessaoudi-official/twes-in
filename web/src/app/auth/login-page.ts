@@ -126,11 +126,7 @@ export class LoginPage {
 
   /** « Continuer »: the password, whatever the address; the API is asked nothing until it is sent. */
   protected continue(): void {
-    const email = this.form.controls.email;
-    if (email.invalid) {
-      email.markAsTouched();
-      return;
-    }
+    if (revealInvalid(this.form.controls.email, this.host)) return;
     this.withdrawOffer();
     this.error.set(null);
     this.step.set('password');

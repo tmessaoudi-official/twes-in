@@ -38,7 +38,7 @@ final readonly class ResetSettingProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
     {
         $companyId = CompanyPath::identifier($uriVariables, 'companyId');
-        $this->access->companyToRead($companyId);
+        $this->access->companyOfMember($companyId);
         $request = $context['request'] ?? null;
         $query = $request instanceof Request ? $request->query : null;
         $rawLevel = $query?->getString('level') ?? '';

@@ -38,6 +38,7 @@ describe('CompanySwitcher', () => {
     logoVersion: 'v1',
     supportAccessUntil: null,
     supportAccessReason: null,
+    access: 'full',
   };
   const globex: CompanyOption = { ...acme, id: 'c2', name: 'Globex', logoVersion: null };
   const companies = signal<readonly CompanyOption[]>([acme, globex]);
@@ -185,6 +186,7 @@ describe('CompanySwitcher', () => {
       logoVersion: null,
       supportAccessUntil: '2026-10-27T10:00:00+01:00',
       supportAccessReason: null,
+      access: 'full',
     };
 
     beforeEach(() => {

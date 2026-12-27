@@ -33,7 +33,7 @@ final readonly class ChangeSettingProcessor implements ProcessorInterface
     {
         $companyId = CompanyPath::identifier($uriVariables, 'companyId');
         // Membership first: a stranger learns nothing from a malformed body.
-        $this->access->companyToRead($companyId);
+        $this->access->companyOfMember($companyId);
         $level = SettingAccess::levelOf($data->level);
         $company = $this->access->companyToWrite($companyId, $level);
         $settingContext = $this->access->contextToWrite($company, $level, $data->roleId, $data->customerId, $data->customerGroupId, $data->productId, $data->productCategoryId, $data->establishmentId);

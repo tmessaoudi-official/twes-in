@@ -9,10 +9,10 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import { onlyReads } from '../auth/auth-types';
+import { AuthFacade } from '../../auth/auth-facade';
+import { onlyReads } from '../../auth/auth-types';
 import { NotAllowedPage } from './not-allowed-page';
-import { permissionGuard } from './permission-guard';
+import { permissionGuard } from '../permission-guard';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
