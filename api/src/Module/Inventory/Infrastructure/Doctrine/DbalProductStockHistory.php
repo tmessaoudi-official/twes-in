@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Infrastructure\Doctrine;
 
+use App\Module\Inventory\Infrastructure\Reports\GoodsTakenBack;
 use App\Module\Products\Application\Stock\ProductStockHistory;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
@@ -23,8 +24,8 @@ final readonly class DbalProductStockHistory implements ProductStockHistory
     public function hasMovements(Uuid $productId, Uuid $companyId): bool
     {
         return false !== $this->connection->fetchOne(
-            'SELECT 1 FROM stock_movement m WHERE m.product_id = ? AND m.company_id = ? AND m.reverses_movement_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM stock_movement back WHERE back.reverses_movement_id = m.id) LIMIT 1',
+            'SELECT 1 FROM stock_movement m WHERE m.product_id = ? AND m.company_id = ?
+                AND '.GoodsTakenBack::by('m').' IS NULL AND NOT '.GoodsTakenBack::isTakenBack('m').' LIMIT 1',
             [$productId->toRfc4122(), $companyId->toRfc4122()],
         );
     }

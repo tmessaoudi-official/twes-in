@@ -314,7 +314,7 @@ describe('customer forms', () => {
       identifier__matricule_fiscal: '1234567A/B/M/000',
       customerGroupId: 'g1',
       defaultTaxComponentIds: ['t-vat'],
-      defaultDiscountRate: '5.000',
+      defaultDiscountRate: '5',
       shippingCity: '',
     });
 
@@ -326,6 +326,7 @@ describe('customer forms', () => {
 
     expect(input).toEqual({
       ...carthage,
+      defaultDiscountRate: '5',
       id: undefined,
       version: undefined,
       // A form never writes the merge, which only « Fusionner… » does, nor what the API works out.

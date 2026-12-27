@@ -13,7 +13,7 @@ use App\Shared\Domain\Event\DomainEvent;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * `delivery_note.cancelled`: a validated note was cancelled before its goods were delivered, so what its validation
+ * `delivery_note.cancelled`: a validated or a delivered note was cancelled, so what its validation and its delivery
  * announced no longer holds. A draft cancelled announced nothing and tells nothing.
  */
 final readonly class DeliveryNoteCancelled implements DomainEvent

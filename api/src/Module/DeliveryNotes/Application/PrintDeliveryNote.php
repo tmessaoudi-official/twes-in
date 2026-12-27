@@ -90,7 +90,8 @@ final readonly class PrintDeliveryNote
     public function deliveredCopy(Company $company, Uuid $id): PrintedDeliveryNote
     {
         $note = $this->notes->ofIdInCompany($id, $company->getId()) ?? throw new DeliveryNoteNotFound();
-        if (null === $note->getDeliveredAt()) {
+        // A delivery taken back proves nothing: the note's own PDF, across which « ANNULÉ » stands, is what is left of it.
+        if (null === $note->getDeliveredAt() || DeliveryNoteStatus::Cancelled === $note->getStatus()) {
             throw new NotDeliveredYet();
         }
 

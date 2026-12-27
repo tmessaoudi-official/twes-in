@@ -1105,6 +1105,7 @@ export class InvoicePage {
         },
       },
       { name: product.name, unitPrice: named.unitPriceGross },
+      (quantity) => this.format.quantity(quantity),
     );
   }
 

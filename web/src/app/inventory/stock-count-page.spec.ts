@@ -637,7 +637,7 @@ describe('StockCountPage', () => {
     expect((q('stock-count-1-counted') as HTMLInputElement).value).toBe('1');
     expect(said().at(-1)).toMatchObject({
       key: 'inventory.count.tallied',
-      params: { name: 'Casque', quantity: '2' },
+      params: { name: 'Casque', quantity: '2', written: '2' },
     });
     type('stock-count-0-lot', 'SN-1');
     await settle();

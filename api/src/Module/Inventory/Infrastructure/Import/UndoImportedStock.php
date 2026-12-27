@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
  * The stock an import wrote, taken back by a movement of its own the other way, worth what it came in at, and given
  * again the same way when the bin restores the undo. A count taken there since, or goods gone out so that taking it
  * back would leave less than nothing, stand on it, and a product merged away since holds none of it any more: it stays,
- * and the answer says why. A product's cost the goods moved as they came in stays too, and is said. Runs inside the undo's or the
+ * and the answer says why; nor is it given again to a product counted otherwise since. A product's cost the goods moved as they came in stays too, and is said. Runs inside the undo's or the
  * restore's transaction, holding each product's stock at each place, in one order, as every writer of stock does.
  */
 final readonly class UndoImportedStock implements ImportedStock
@@ -71,7 +71,8 @@ final readonly class UndoImportedStock implements ImportedStock
         }
         $again = [];
         foreach ($this->held($taken) as $reversal) {
-            $reason = $this->standingOn($reversal, $reversal->getAt(), $runId, $reversal->getQuantity());
+            // Nothing of it standing, the product was free to change: its pieces are not put back as metres.
+            $reason = $reversal->stillFitsItsProduct() ? $this->standingOn($reversal, $reversal->getAt(), $runId, $reversal->getQuantity()) : 'product_changed';
             if (null !== $reason) {
                 throw new ImportNotRestored($reason, \sprintf('The stock of %s at %s stands otherwise since the import was undone: it is not put back.', $reversal->getProduct()->getReference(), $reversal->getLocation()->getCode()), ['reference' => $reversal->getProduct()->getReference(), 'location' => $reversal->getLocation()->getCode()]);
             }

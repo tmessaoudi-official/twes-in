@@ -171,6 +171,41 @@ final class PasswordResetTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'a refused password leaves the link usable');
     }
 
+    /** A budget per client beside the one per address: another address each time would otherwise mail each of them. */
+    public function testAClientAskingForManyAddressesIsStoppedAndMailsNoneMore(): void
+    {
+        $this->createUser('someone@twes.local', self::PASSWORD);
+        for ($asked = 0; $asked < 5; ++$asked) {
+            $this->postJson(self::FORGOT, ['email' => "nobody-$asked@twes.local"]);
+            self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        }
+
+        $this->postJson(self::FORGOT, ['email' => 'someone@twes.local']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertTheWaitIsSaid(3600);
+        self::assertSame([], $this->queued(), 'nothing is asked of the worker');
+    }
+
+    public function testAClientTryingManyLinksIsStoppedEvenWithAGoodOne(): void
+    {
+        $this->createUser('someone@twes.local', self::PASSWORD);
+        $this->postJson(self::FORGOT, ['email' => 'someone@twes.local']);
+        $this->deliverQueued();
+        $token = $this->tokenInMail();
+        for ($tried = 0; $tried < 20; ++$tried) {
+            $this->postJson(self::RESET, ['token' => str_repeat('0', 64), 'newPassword' => self::NEXT]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $this->postJson(self::RESET, ['token' => $token, 'newPassword' => self::NEXT]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertTheWaitIsSaid(900);
+        $this->login('someone@twes.local', self::PASSWORD);
+        self::assertResponseIsSuccessful();
+    }
+
     private function localeOf(string $userId): string
     {
         $locale = $this->em()->getConnection()->fetchOne('SELECT locale FROM "user" WHERE id = ?', [$userId]);

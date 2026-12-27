@@ -27,6 +27,7 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\RecordingRealtimePublisher;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -220,6 +221,56 @@ final class ImportUndoJobTest extends ApiTestCase
         self::assertSame(['refused', 'restore_conflict', ['table' => 'stock_movement']], [$ended['status'], $ended['reason'], $ended['report']]);
         self::assertSame(['P-OLD'], $this->productReferences());
         self::assertSame('2.000', $this->onHand('P-OLD'));
+    }
+
+    /**
+     * Stock an import wrote and its undo took back leaves nothing in the old unit, so the product is free of it; the bin
+     * then no longer puts those pieces back on a product now counted otherwise.
+     *
+     * @param array<string, string> $changed
+     */
+    #[DataProvider('whatAnUndoneStockFrees')]
+    public function testAnUndoneImportFreesTheProductAndIsNotPutBackOnOneChangedSince(array $changed): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nVIS-NEW,Vis neuve,H87,1,0.2,5\nP-OLD,Marteau,H87,12,4,3\n", 'upsert');
+        if (isset($changed['unitId'])) {
+            $metre = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany($changed['unitId'], $this->company->getId());
+            self::assertNotNull($metre);
+            $changed['unitId'] = $metre->getId()->toRfc4122();
+        }
+        $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('H87', $this->company->getId());
+        self::assertNotNull($unit);
+        $product = ['reference' => 'P-OLD', 'name' => 'Marteau', 'description' => null, 'kind' => 'goods', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '12', 'costPrice' => '4', 'categoryId' => null, 'defaultTaxComponentIds' => [], 'customFields' => [], 'isActive' => true];
+        $save = function () use ($product, $changed): void {
+            $this->sendJson('PUT', $this->path('products/'.$this->productId), [...$product, ...$changed, 'version' => $this->storedVersion('product', $this->productId)]);
+        };
+        $save();
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'stock that stands holds the product');
+        $undo = $this->undoJob($run);
+        $this->deliverQueued();
+        $report = $this->job($undo)['report'];
+        self::assertIsArray($report);
+        $removal = $report['removal'];
+        self::assertIsString($removal);
+
+        $save();
+        self::assertResponseIsSuccessful();
+        $job = $this->restoreJob($removal);
+        $this->deliverQueued();
+
+        $ended = $this->job($job);
+        self::assertSame(['refused', 'restore_conflict', ['table' => 'stock_movement']], [$ended['status'], $ended['reason'], $ended['report']]);
+        self::assertSame(['P-OLD'], $this->productReferences(), 'nothing of it came back');
+        self::assertSame('0.000', $this->onHand('P-OLD'));
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function whatAnUndoneStockFrees(): iterable
+    {
+        yield 'its unit' => [['unitId' => 'MTR']];
+        yield 'how it is told apart' => [['tracking' => 'lot']];
+        yield 'what it is' => [['kind' => 'service']];
     }
 
     public function testOnlyAnImportsUndoIsPutBackAsAJob(): void

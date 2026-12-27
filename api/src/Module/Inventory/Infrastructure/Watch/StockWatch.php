@@ -138,7 +138,7 @@ final readonly class StockWatch implements DeclaresWatch
               WHERE m.company_id = :company AND '.StockKept::sql('p.kind', 'p.company_id', 'p.category_id', 'p.id', ':company_keeps').'
               GROUP BY p.id, p.name, p.reference, e.name, l.id, l.code, l.name, lt.id, lt.code
              HAVING SUM(m.quantity) < 0',
-            ['company' => $company->getId()->toRfc4122(), 'company_keeps' => StockKept::byCompany($this->settings, $company) ? 'true' : 'false'],
+            ['company' => $company->getId()->toRfc4122(), 'company_keeps' => $this->companyKeeps($company)],
             'on_hand, p.reference, l.code, p.id, l.id, lt.id NULLS FIRST',
             static fn (array $row): WatchItem => new WatchItem(self::BELOW_ZERO, self::text($row['id']), [
                 'product' => self::text($row['name']),
@@ -153,9 +153,9 @@ final readonly class StockWatch implements DeclaresWatch
     }
 
     /**
-     * A product's own point in an establishment, else, where the company gives one, its default point: only for goods
-     * whose stock is kept, and only in an establishment where the product was ever stocked, so the default never lists
-     * every product of the catalogue in every establishment at zero.
+     * A product's own point in an establishment, else, where the company gives one, its default point, for goods whose
+     * stock is kept: the default only in an establishment where the product was ever stocked, so it never lists every
+     * product of the catalogue in every establishment at zero.
      *
      * @return array{string, array<string, mixed>, string, \Closure(array<string, mixed>): WatchItem}
      */
@@ -163,17 +163,15 @@ final readonly class StockWatch implements DeclaresWatch
     {
         $default = StockWatchSettings::defaultReorderPoint($this->settings, $company);
         $points = 'SELECT rp.product_id, rp.establishment_id, rp.quantity FROM product_reorder_point rp WHERE rp.company_id = :company';
-        $params = ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value, 'quarantine_counted' => $this->quarantineCounted($company)];
+        $params = ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value, 'quarantine_counted' => $this->quarantineCounted($company), 'company_keeps' => $this->companyKeeps($company)];
         if (null !== $default) {
             $points .= ' UNION ALL
               SELECT DISTINCT dm.product_id, dl.establishment_id, CAST(:default_point AS numeric(14, 3))
                 FROM stock_movement dm
                 JOIN stock_location dl ON dl.id = dm.location_id
-                JOIN product dp ON dp.id = dm.product_id
                WHERE dm.company_id = :company AND dl.kind <> :quarantine
-                 AND '.StockKept::sql('dp.kind', 'dp.company_id', 'dp.category_id', 'dp.id', ':company_keeps').'
                  AND NOT EXISTS (SELECT 1 FROM product_reorder_point own WHERE own.product_id = dm.product_id AND own.establishment_id = dl.establishment_id)';
-            $params += ['default_point' => $default, 'company_keeps' => StockKept::byCompany($this->settings, $company) ? 'true' : 'false'];
+            $params += ['default_point' => $default];
         }
 
         return [
@@ -183,7 +181,7 @@ final readonly class StockWatch implements DeclaresWatch
                JOIN establishment e ON e.id = rp.establishment_id
                LEFT JOIN stock_location l ON l.establishment_id = rp.establishment_id AND (l.kind <> :quarantine OR CAST(:quarantine_counted AS boolean))
                LEFT JOIN stock_movement m ON m.location_id = l.id AND m.product_id = rp.product_id
-              WHERE p.is_active
+              WHERE p.is_active AND '.StockKept::sql('p.kind', 'p.company_id', 'p.category_id', 'p.id', ':company_keeps').'
               GROUP BY p.id, p.name, p.reference, e.name, rp.quantity, rp.establishment_id
              HAVING COALESCE(SUM(m.quantity), 0) <= rp.quantity',
             $params,
@@ -226,7 +224,7 @@ final readonly class StockWatch implements DeclaresWatch
              )
              SELECT p.id, p.name, p.reference, h.on_hand::numeric(14, 3) AS on_hand, FLOOR(h.on_hand * :window / pace.gone)::int AS days_left, h.on_hand * :window / pace.gone AS ratio, '.self::UNIT.'
                FROM pace JOIN hand h ON h.product_id = pace.product_id JOIN product p ON p.id = pace.product_id
-              WHERE p.is_active AND pace.gone > 0 AND h.on_hand > 0 AND h.on_hand * :window < pace.gone * :lead',
+              WHERE p.is_active AND '.StockKept::sql('p.kind', 'p.company_id', 'p.category_id', 'p.id', ':company_keeps').' AND pace.gone > 0 AND h.on_hand > 0 AND h.on_hand * :window < pace.gone * :lead',
             [
                 'company' => $company->getId()->toRfc4122(),
                 'out' => StockMovementKind::Out->value,
@@ -240,6 +238,7 @@ final readonly class StockWatch implements DeclaresWatch
                 'reversal' => StockMovement::SOURCE_REVERSAL,
                 'since' => $today->modify('-'.$pace.' days')->format('Y-m-d'),
                 'window' => $pace,
+                'company_keeps' => $this->companyKeeps($company),
                 'lead' => $this->days($company, StockWatchSettings::LEAD_DAYS),
             ],
             'ratio, p.reference, p.id',
@@ -254,7 +253,8 @@ final readonly class StockWatch implements DeclaresWatch
     }
 
     /**
-     * A dated lot still on hand, not released: expired when its day has passed, expiring when it falls within the
+     * A dated lot still on hand, not released, of a product whose stock is kept (one that is not refuses the count, the
+     * loss and the move that would clear its row): expired when its day has passed, expiring when it falls within the
      * threshold. They are two subjects because they ask for two things, to throw away and to sell first.
      *
      * @param self::LOT_EXPIRED|self::LOT_EXPIRING $kind
@@ -272,12 +272,14 @@ final readonly class StockWatch implements DeclaresWatch
                JOIN product p ON p.id = lt.product_id
                JOIN stock_movement m ON m.lot_id = lt.id
               WHERE lt.company_id = :company AND lt.expires_on IS NOT NULL AND lt.released_at IS NULL
+                AND '.StockKept::sql('p.kind', 'p.company_id', 'p.category_id', 'p.id', ':company_keeps').'
                 AND '.($expired ? 'lt.expires_on < :today' : 'lt.expires_on >= :today AND lt.expires_on <= :until').'
               GROUP BY p.id, p.name, p.reference, lt.id, lt.code, lt.expires_on
              HAVING SUM(m.quantity) > 0',
             [
                 'company' => $company->getId()->toRfc4122(),
                 'today' => $today->format('Y-m-d'),
+                'company_keeps' => $this->companyKeeps($company),
             ] + ($expired ? [] : ['until' => $today->modify("+$days days")->format('Y-m-d')]),
             'lt.expires_on, p.reference, lt.code, lt.id',
             static function (array $row) use ($today, $kind): WatchItem {
@@ -294,6 +296,12 @@ final readonly class StockWatch implements DeclaresWatch
                 ]);
             },
         ];
+    }
+
+    /** What the company itself says of keeping stock, as `StockKept::sql` reads it. */
+    private function companyKeeps(Company $company): string
+    {
+        return StockKept::byCompany($this->settings, $company) ? 'true' : 'false';
     }
 
     private function days(Company $company, string $key): int

@@ -2163,6 +2163,14 @@ describe('DeliveryNotePage', () => {
     expect(q('document-action-pdf')).not.toBeNull();
   });
 
+  it('offers no proof of delivery on a note cancelled after it was said delivered', async () => {
+    note.set({ ...validated, status: 'cancelled', deliveredAt: '2026-09-20T13:05:00+00:00' });
+    await open('n1');
+
+    expect(q('document-action-pdf')).not.toBeNull();
+    expect(await inMenu('document-menu-')).not.toContain('document-menu-pdf-delivered');
+  });
+
   it('tells whoever cannot validate that their draft waits for someone who can, and where they find it', async () => {
     // A clerk's draft had « Enregistrer » and no « Valider », and nothing said who validates it.
     granted.delete('delivery_note.validate');

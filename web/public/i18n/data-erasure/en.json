@@ -6,7 +6,7 @@
     "confirmed": "Identity confirmed at {{time}}. The page closes after 10 minutes without action; confirming again reopens it.",
     "some": "Erase a part",
     "kept_title": "Always kept",
-    "kept": "Issued invoices, credit notes and delivery notes, their numbers and their PDFs · recorded payments and expenses · closings · the activity journal · members, their roles and the subscription. Keep a copy first: every list has “Export”.",
+    "kept": "Issued invoices, credit notes and delivery notes, their numbers and their PDFs · recorded payments and expenses · closings · the activity journal · members, their roles and the subscription. Keep a copy first: “Export” in the lists of invoices and delivery notes; for a quote, its PDF; the stock plan has no copy.",
     "waiting": "An erasure is still waiting for its end: undo it from the banner, or wait until it is final, before making another.",
     "review": "See what will be erased ({{count}})",
     "erased": "Erased: {{parts}}.",

@@ -12,6 +12,8 @@ namespace App\Tests\Functional;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Model\TaxComponent;
+use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Module\Expenses\Domain\Model\Expense;
 use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
@@ -563,6 +565,36 @@ final class ExpensesTest extends ApiTestCase
         $other = $recorded('1500');
         $pay($other, '1.5');
         self::assertSame(['1.500', '26.775', '1758.225'], $withheld(), 'another rate, said by who pays');
+    }
+
+    /** docs/fiscal/TN.md § 5a: the stamp is in neither the threshold nor the base; and of two rates none is chosen for the payer. */
+    public function testAWithholdingIsProposedOnTheBillWithoutItsStampAndByNoneOfTwoRates(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $recorded = function (string $net, string ...$onDocument): string {
+            $this->postJson($this->path(), $this->expense(['categoryId' => $this->category('Achats '.$net), 'lines' => $this->line($net), 'documentTaxComponentIds' => $onDocument]));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+            $id = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path($id).'/record', null);
+            self::assertResponseIsSuccessful();
+
+            return $id;
+        };
+        $unsaid = function (string $id, string $gross, string $why): void {
+            $this->getJson($this->path($id));
+            self::assertSame([$gross, null], [$this->json()['amountGross'], $this->json()['suggestedWithholdingRate'] ?? null], $why);
+            $this->postJson($this->path($id).'/pay', ['paymentMethod' => 'transfer', 'paidOn' => self::dayOf($this->company)]);
+            self::assertResponseIsSuccessful();
+            self::assertSame([null, null, $gross], [$this->json()['withholdingRate'] ?? null, $this->json()['withholdingAmount'] ?? null, $this->json()['amountPaid'] ?? null], $why);
+        };
+
+        $unsaid($recorded('840', $this->taxId('TIMBRE')), '1000.600', '999.600 without its stamp, under the threshold');
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(TaxComponent::create($company, 'RS15', 'Retenue 1,5 %', TaxFamily::Withholding, '1.5', null, '1000', false, false, null, 9, 3, self::heldNow()));
+        $this->em()->flush();
+        $unsaid($recorded('1000'), '1190.000', 'two rates: which one is the payer\'s to say');
     }
 
     /** The certificate of a withholding names whom it was withheld from: said or suggested, none is made from nobody. */

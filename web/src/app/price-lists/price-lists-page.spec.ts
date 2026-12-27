@@ -165,7 +165,10 @@ describe('PriceListsPage', () => {
         {
           provide: AuthFacade,
           useValue: {
-            me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
+            me: () => ({
+              user: { id: 'u1' },
+              company: { id: 'c1', name: 'Acme', currency: 'TND' },
+            }),
             hasPermission: (permission: string) => held()(permission),
           },
         },
@@ -641,8 +644,8 @@ describe('PriceListsPage', () => {
         items: [
           expect.objectContaining({
             productId: 'p1',
-            minQuantity: '10.000',
-            unitPriceNet: '0.9000',
+            minQuantity: '10',
+            unitPriceNet: '0.900',
           }),
         ],
       }),
@@ -727,6 +730,15 @@ describe('PriceListsPage', () => {
       expect(query('field-conflict-name')?.textContent).toContain('Leur version : import.');
     });
 
+    it('opens the quantity and the price without the zeros the API pads them with, nothing changed', async () => {
+      // « 10,000 » in French reads as ten thousand.
+      const { query } = await openWholesale();
+
+      expect(query<HTMLInputElement>('price-row-0-min')!.value).toBe('10');
+      expect(query<HTMLInputElement>('price-row-0-price')!.value).toBe('0,900');
+      expect(query<HTMLButtonElement>('price-list-save')!.disabled).toBe(true);
+    });
+
     it('takes their prices where none was typed', async () => {
       const { query, settle } = await openWholesale();
 
@@ -735,7 +747,7 @@ describe('PriceListsPage', () => {
         settle,
       );
 
-      expect(query<HTMLInputElement>('price-row-0-price')!.value).toBe('0,8500');
+      expect(query<HTMLInputElement>('price-row-0-price')!.value).toBe('0,850');
       expect(query('field-conflict-items')).toBeNull();
     });
 
@@ -753,7 +765,7 @@ describe('PriceListsPage', () => {
       expect(query('field-conflict-items')).not.toBeNull();
       query<HTMLButtonElement>('field-take-theirs-items')!.click();
       await settle();
-      expect(query<HTMLInputElement>('price-row-0-price')!.value).toBe('0,8500');
+      expect(query<HTMLInputElement>('price-row-0-price')!.value).toBe('0,850');
     });
 
     it('takes their scope whole, so a group never lands unseen behind another scope', async () => {
@@ -1043,7 +1055,7 @@ describe('PriceListsPage', () => {
       page.chooseProduct(row, stylo);
       await settle();
 
-      expect(row.controls.unitPriceNet.value).toBe('890.0000');
+      expect(row.controls.unitPriceNet.value).toBe('890.000');
       expect(query('price-row-0-figures')?.textContent).toContain('coût');
     });
 
@@ -1071,7 +1083,7 @@ describe('PriceListsPage', () => {
       page.chooseProduct(row, stylo);
       page.chooseProduct(row, screw);
       await settle();
-      expect(row.controls.unitPriceNet.value).toBe('0.2500');
+      expect(row.controls.unitPriceNet.value).toBe('0.250');
 
       row.controls.unitPriceNet.setValue('0.3');
       page.chooseProduct(row, stylo);

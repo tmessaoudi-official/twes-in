@@ -86,7 +86,7 @@
       "reorder_point_note": "The quantity at or under which the product is to be reordered, in its home location's establishment (or the only one).",
       "reference_optional_note": "Optional. Left empty, the product is given the next one of the company’s format, and a second import finds it again by its barcode.",
       "location": "Stock location",
-      "location_note": "The code of the location the quantity goes to. Left blank: the row’s or the product’s home location, else the establishment’s default location when there is only one.",
+      "location_note": "The code of the location the quantity goes to. Left blank: the row’s or the product’s home location, else the establishment’s default location, when the company has only one establishment.",
       "cost_price_gross": "Cost price incl. VAT",
       "cost_price_gross_note": "The cost of one unit VAT included, as the vendor invoices it, to at most 4 decimals: it is brought down to the cost before VAT at the product’s rate. A company under the forfaitaire regime, which gets no VAT back, keeps it as it is.",
       "default_taxes_switch": "Give new products naming no tax the default taxes",
@@ -139,9 +139,9 @@
       "reference_or_barcode_note": "The product’s reference, or its unit barcode instead: import the products first.",
       "barcode": "Unit barcode",
       "barcode_note": "The code the scanner reads on the item, for a row without a reference. Given both, they name the same product.",
-      "location_optional_note": "The location’s code, as it appears under Stock. Left blank: the product’s home location, else the establishment’s default location when there is only one.",
+      "location_optional_note": "The location’s code, as it appears under Stock. Left blank: the product’s home location, else the establishment’s default location, when the company has only one establishment.",
       "unit_cost": "Unit cost",
-      "unit_cost_note": "What one unit added cost. Left blank: the product’s cost. Never with a counted quantity."
+      "unit_cost_note": "What one unit added cost. Left blank: the product’s cost, or the stock’s average cost if the company chose it. Never with a counted quantity."
     },
     "product_vendors": {
       "product_reference": "Product reference",
@@ -299,7 +299,7 @@
     },
     "stock": {
       "stock_add": "Quantity to add",
-      "stock_add_note": "What arrives on top of what is there: a receipt, at the product’s cost. With a comma or a point, within the unit’s decimals.",
+      "stock_add_note": "What arrives on top of what is there: a receipt, at the product’s cost, or at the average cost if the company chose it. With a comma or a point, within the unit’s decimals.",
       "stock_count": "Counted quantity",
       "stock_count_note": "What is there, replacing what the stock says: the same file imported twice leaves the same stock. One of the two quantities per row.",
       "recount": "Count again",

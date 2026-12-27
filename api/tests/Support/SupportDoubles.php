@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Identity\Application\CustomerScreen\CustomerScreenLock;
 use App\Identity\Application\Mfa\SecondFactors;
 use App\Identity\Domain\Model\Passkey;
 use App\Identity\Domain\Model\User;
@@ -32,9 +33,9 @@ final class SupportDoubles
     }
 
     /** Whether a sign-in may act in a company yet, with the durations a deployment ships. */
-    public static function entry(MembershipRepository $memberships, CompanyProofs $proofs = new InMemoryCompanyProofs(), ?MockClock $clock = null): CompanyEntry
+    public static function entry(MembershipRepository $memberships, CompanyProofs $proofs = new InMemoryCompanyProofs(), ?MockClock $clock = null, CustomerScreenLock $customerScreen = new InMemoryCustomerScreenLock()): CompanyEntry
     {
-        return new CompanyEntry($memberships, $proofs, $clock ?? new MockClock(), 'PT30M', 'PT12H');
+        return new CompanyEntry($memberships, $proofs, $customerScreen, $clock ?? new MockClock(), 'PT30M', 'PT12H');
     }
 
     public static function visits(): RecordSupportVisit

@@ -28,6 +28,7 @@ import {
   leftBefore,
   namesALot,
   quantityLeaving,
+  takeCustomerDiscount,
 } from './invoice-forms';
 import { overpaymentForm } from './payments/overpayment-form';
 import { FormArray } from '@angular/forms';
@@ -70,7 +71,7 @@ const carthage: CustomerOption = {
   number: 'CLI-1',
   name: 'Carthage',
   excludedFamilies: [],
-  defaultDiscountRate: '5',
+  defaultDiscountRate: '5.000',
   defaultTaxComponentIds: ['w1'],
   asksPurchaseAttestation: false,
 };
@@ -504,6 +505,20 @@ describe('invoice forms', () => {
     it('discounts a new line by the customer’s default rate', () => {
       expect(lineGroup(null, options, carthage).controls.discountRate.value).toBe('5');
       expect(lineGroup(null, options, null).controls.discountRate.value).toBe('');
+    });
+
+    it('takes the rate of the customer now named without its padding zeros, a typed one kept', () => {
+      const lines = new FormArray<LineGroup>([
+        lineGroup(null, options, embassy),
+        lineGroup(null, options, embassy),
+      ]);
+      const typed = lines.controls[1]!.controls.discountRate;
+      typed.setValue('7.5');
+      typed.markAsDirty();
+      takeCustomerDiscount(lines, embassy, carthage);
+      expect(lines.controls.map((line) => line.controls.discountRate.value)).toEqual(['5', '7.5']);
+      takeCustomerDiscount(lines, carthage, embassy);
+      expect(lines.controls.map((line) => line.controls.discountRate.value)).toEqual(['', '7.5']);
     });
 
     it('starts a new line with the company’s default VAT, as the API charges a free line, less what the regime refuses', () => {
