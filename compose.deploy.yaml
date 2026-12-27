@@ -51,11 +51,14 @@ services:
     depends_on:
       web:
         condition: service_started
+    # IPv4 alone, so no AAAA record for the name (docs/START.md § 14): with no address written, a port answers on the
+    # server's IPv6 ones too, and Docker's proxy brings those visitors to this IPv4-only network under one address of its
+    # own, one request ceiling, one count of live connections and one password lock for them all.
     ports:
-      - "80:80"
-      - "443:443"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
       # HTTP/3.
-      - "443:443/udp"
+      - "0.0.0.0:443:443/udp"
 
   api:
     ports: !reset []

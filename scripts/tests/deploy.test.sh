@@ -26,6 +26,10 @@ repo() {
   git -C "$d" tag v2026.10.12.1
   echo "$d"
 }
+# The edge counts, holds back and locks out by the visitor's address. Published with no address, a port answers on the
+# server's IPv6 ones too, and Docker hands an IPv4-only network each of those visitors under one address, its own.
+open_ports=$(sed -n '/^  edge:/,/^  api:/p' "$HERE/../compose.deploy.yaml" | grep -oE '"[^"]*(80:80|443:443)[^"]*"' | tr '\n' ' ')
+check "a deployment's edge is published on IPv4 alone, where it sees who asks" 0 0 "$open_ports" '"0.0.0.0:80:80" "0.0.0.0:443:443" "0.0.0.0:443:443/udp" '
 mkdir -p "$TMPDIR/bin"
 cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash

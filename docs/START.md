@@ -917,9 +917,10 @@ certificate from Let's Encrypt on the first request and renews it alone, and it 
 API, the passkeys, the phone pairing and the realtime server use is derived from one name, `TWES_HOST`. Mailpit does
 not run: mail goes to the relay named in the values.
 
-**The machine.** Any Linux host with Docker and the Compose plugin, `git` and `make`. A DNS
-`A` (and `AAAA`, if the host has IPv6) record for the name points at it before the first start, or the certificate
-cannot be issued. Close every port but 22, 80 and 443 at the provider's own firewall: a port Docker publishes goes
+**The machine.** Any Linux host with Docker and the Compose plugin, `git` and `make`, and an IPv4 address of its own. A
+DNS `A` record for the name points at it before the first start, or the certificate cannot be issued. No `AAAA` record,
+even if the host has IPv6, and an existing one is removed: the edge answers on IPv4 alone, where it sees each visitor's own
+address, which the request ceilings and the lock after wrong passwords count by. Close every port but 22, 80 and 443 at the provider's own firewall: a port Docker publishes goes
 around `ufw` and `firewalld`, so a host firewall alone does not protect it. The deployment publishes none but the
 edge's, which `scripts/gates/deploy-overlay.sh` holds in CI.
 
