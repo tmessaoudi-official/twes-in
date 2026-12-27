@@ -82,8 +82,10 @@ services:
         condition: service_completed_successfully
       gotenberg:
         condition: service_healthy
+    # This machine alone: whoever reaches the API past the web tier may claim any address as its client's
+    # (framework.yaml trusted_proxies), and so spend another's budget or none. A phone goes through the web's door.
     ports:
-      - "${API_PORT:-8091}:80"
+      - "127.0.0.1:${API_PORT:-8091}:80"
 
   # The schema, migrated by its owner (infra/api/migrate.sh), and the application's role given its password and its
   # grants; then it exits. The one service handed the owner's address: the api and the worker connect as the role, so a

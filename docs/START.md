@@ -8,7 +8,7 @@ Every command runs from the repository root unless it says `cd`. For version bum
 | Service      | Address on your machine                     | What it is                                                     |
 |--------------|---------------------------------------------|----------------------------------------------------------------|
 | `web`        | http://localhost:8090                       | the application (nginx serving the Angular build, proxying `/api`) |
-| `api`        | http://localhost:8091/api                   | the Symfony API directly (FrankenPHP)                          |
+| `api`        | http://localhost:8091/api                   | the Symfony API directly (FrankenPHP), from this machine alone |
 | `mailpit`    | http://localhost:8092 (SMTP on 8093)        | **every mail the application sends lands here**, none leaves   |
 | `postgres`   | `localhost:5433`, user `twes`, password `twes`, databases `twes` and `twes_test` | PostgreSQL                        |
 | `gotenberg`  | `localhost:8094`                            | renders PDFs, with no JavaScript and no URL but its own files, on a network only `api` and the workers join (internal, unpublished, in production) |
