@@ -361,6 +361,7 @@ deployed() { [[ -f "$TMPDIR/deploy.calls" ]] && tr '\n' '|' < "$TMPDIR/deploy.ca
 told() { [[ -f "$TMPDIR/told" ]] && tr '\n' '|' < "$TMPDIR/told"; }
 mailed() { [[ -f "$TMPDIR/mail.eml" ]] && cat "$TMPDIR/mail.eml"; } # the last one
 all_mailed() { [[ -f "$TMPDIR/mails" ]] && cat "$TMPDIR/mails"; }
+subjects() { all_mailed | sed -n 's/^Subject: =?UTF-8?B?\(.*\)?=\r$/\1/p' | while read -r one; do base64 -d <<<"$one"; echo; done; }
 subject() { mailed | sed -n 's/^Subject: =?UTF-8?B?\(.*\)?=\r$/\1/p' | base64 -d; }
 installed() { # a shop running the old release
   local d; d=$(shop); git -C "$d/twes-in" checkout -q --detach "$OLD"
@@ -584,7 +585,7 @@ check "  the folder named by an identity, written in it and in the values" 0 0 "
 
 # The drive unplugged at start: the application starts all the same, the developer told, and nothing is backed up
 # into an empty folder made in its place on this computer's own disk.
-echo BACKUP_OFFSITE=on >> "$d/etc/install.env"  # its own mail is the one read here
+echo BACKUP_OFFSITE=on >> "$d/etc/install.env"; echo "$NOON" > "$d/etc/state/escrow-told"  # its own mail is the one read here
 twes "$d" start >/dev/null; [[ -z "$(mailed)" ]]; check "the backups' folder there: started, nothing said" $? 0 "$(mailed)" ""
 mv "$TMPDIR/usb" "$TMPDIR/usb-away"
 out=$(twes "$d" start); check "the folder gone at start: started all the same" $? 0 "$(deployed)" "--again"
@@ -1663,7 +1664,7 @@ d=$(tailnet_on); out=$(TS_ENDS=2026-11-20 twes "$d" tick); quiet "its key ending
 out=$(AT=$((NOON + 900)) TS_ENDS=2026-11-04 twes "$d" tick); check "in fourteen days: told, with the day" $? 0 "$(subject)" "Tailscale déconnecte cet ordinateur le 2026-11-04"
 check "  and where to turn that off" 0 0 "$(mailed)" "Disable key expiry"
 out=$(AT=$((NOON + 1800)) TS_ENDS=2026-11-04 twes "$d" tick); quiet "  once"
-echo $((NOON + 11 * 86400 - 900)) > "$d/etc/state/last-tick"; echo 2026-11-01 > "$d/etc/state/offsite-told"
+echo $((NOON + 11 * 86400 - 900)) > "$d/etc/state/last-tick"; echo 2026-11-01 > "$d/etc/state/offsite-told"; echo $((NOON + 11 * 86400 - 900)) > "$d/etc/state/escrow-told"
 out=$(AT=$((NOON + 11 * 86400)) TS_ENDS=2026-11-04 twes "$d" tick); check "  again in its last three days" $? 0 "$(subject)" "le 2026-11-04"
 out=$(AT=$((NOON + 11 * 86400 + 900)) TS_ENDS=2027-04-20 twes "$d" tick); quiet "  its key made anew: nobody mailed"
 d=$(installed); out=$(TS_STATE=NeedsLogin twes "$d" tick); quiet "a shop with no Tailscale address: nothing asked, nobody mailed"
@@ -1999,7 +2000,7 @@ check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-a
 out=$(AT=$((NOON + 900)) ALL_BAD=1 OUTCOMES="due-age -60 ran\n" LATE="copy 999999999 14400\n" twes "$nn" tick)
 check "  unhealthy at its first tick: told, whatever was open there" $? 0 "$(told)" "installation.unhealthy check=queue"
 [[ "$(told)" != *backup_stopped* ]]; check "  no backup called late, nor the schedule silent, for the time the other computer counted" $? 0 "$(told)" ""
-check "  and says no copy leaves this computer, told on the other that day" 0 0 "$(subject)" "Aucune copie des sauvegardes hors de cet ordinateur"
+check "  and says no copy leaves this computer, told on the other that day" 0 0 "$(subjects)" "Aucune copie des sauvegardes hors de cet ordinateur"
 d=$(installed); echo 'LAN_HOST=192.168.1.99' >> "$d/etc/install.env"; of=$(mktemp -d); exporting "$d" export "$of"
 n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$(archive_in "$of")"); check "  the other computer's fixed address not kept: this one's own" $? 0 "$(cat "$n/etc/state/lan-host")[$(value_of "$n" LAN_HOST)]" "192.168.1.20[]"
@@ -2161,7 +2162,7 @@ sed -i -e 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=on/' -e 's/^\(BACKUP_S3_[A-Z]*\)=
   -e 's/^TAILNET_HOST=.*/TAILNET_HOST=lost.tail0000.ts.net/' -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=shop.example.org/' "$lost/etc/install.env"
 echo 'LAN_HOST=192.168.1.99' >> "$lost/etc/install.env"; echo 'BACKUP_FOLDER_ID=older' >> "$lost/etc/install.env"
 o=$(mktemp -d); printf '%s\n%s\n' "$PASS" "$PASS" | twes "$lost" escrow "$o" > /dev/null; e=$(escrow_in "$o")
-fresh() { n=$(bare "$lost/twes-in"); into=$(mktemp -d); }
+fresh() { n=$(bare "$lost/twes-in"); into=$(mktemp -d); rm -f "$TMPDIR/volumes.removed"; } # a reset's own mark
 opened_at() { compgen -G '/dev/shm/twes-recover.*'; compgen -G "$TMPDIR/twes-recover.*"; } # where the keys are opened
 already=$(opened_at)
 fresh; out=$(typed '' yes | REPLAYS=3 REPLAYED=$((NOON - 3600)) recovering "$n" recover "$e")

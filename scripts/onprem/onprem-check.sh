@@ -148,6 +148,16 @@ fact MAILER_SENDER no-reply@onprem-check.twes.test
 out=$(twes pin-key "$WORK/release-key.asc" 2>&1) || fail "the shop could not pin the release key: $out"
 [[ "$out" == *"$TWES_RELEASE_KEY"* ]] || fail "pinning did not show the key's fingerprint: $out"
 
+# The operator signs in only from a private address (ShopNetwork): a machine whose own is none, as a cloud container's can
+# be, is asked at Docker's bridge instead.
+private() { [[ "$1" =~ ^(10\.|127\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; }
+found=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+if [[ -n "$found" ]] && ! private "$found"; then
+  bridge=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}') || fail "Docker's bridge names no address"
+  private "$bridge" || fail "neither this machine's address ($found) nor Docker's bridge ($bridge) is a private one"
+  echo "LAN_HOST=$bridge" >> "$values"
+  step "NOT CHECKED: how twes finds the shop's address, $found being no private one: asked at $bridge"
+fi
 out=$(twes update 2>&1) || { echo "$out" >&2; edge_ports_held; fail "the first install did not come up"; }
 [[ "$out" == *"updated to $A"* ]] || fail "the first install did not deploy $A: $out"
 step "installed: $A deployed by twes update, healthy through its edge"
@@ -157,6 +167,11 @@ secrets_stay_files "$values"
 step "no container holds a secret in its environment"
 
 lan=$(cat "$state/lan-host")
+site=shop.onprem-check.test  # the public address asked for below
+# Asked directly: an outbound proxy this machine may go through would be asked for its own address, and refuse it, which
+# reads as a door that stays shut. curl looks for the name in the address, whatever --connect-to says.
+direct="localhost,127.0.0.1,$lan,$site,elsewhere.example"
+export NO_PROXY="${NO_PROXY:+$NO_PROXY,}$direct" no_proxy="${no_proxy:+$no_proxy,}$direct"
 curl -fsS --max-time 10 -o "$WORK/root.crt" http://localhost/root.crt || fail "plain HTTP did not serve the root certificate"
 ask() { curl -sS --max-time 15 --cacert "$WORK/root.crt" "$@"; }
 for door in localhost "$lan"; do
@@ -275,7 +290,6 @@ ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://loca
 step "Tailscale (${TWES_CHECK_TAILNET:-a stand-in}): signed in, the device named, the door shut to the shop, then off"
 
 # Public on: what the whole internet reaches, through an edge of its own.
-site=shop.onprem-check.test
 printf 'PUBLIC_CERTIFICATE=internal\n' >> "$values"
 mkdir "$WORK/internet"
 plain_curl=$(command -v curl)
