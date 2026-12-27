@@ -26,7 +26,7 @@ None of this is in the repository, and no backup of the installation holds it.
 | The router's address reservation for the computer | the phones' address staying the same | docs/START.md § 16 |
 | A Tailscale account and its access rules | the shop reached by its own devices from anywhere | docs/START.md § 16 |
 | A name with dynamic DNS and one forwarded port | the shop opened on the internet | docs/START.md § 16 |
-| A bucket and its keys | the off-site copy of the backups | docs/START.md § 13 |
+| A bucket and its keys, or the shop's Google account | the off-site copy of the backups | docs/START.md §§ 13 and 16 |
 | The sealed keys (`twes escrow`) and the yearly archive | recovering a lost computer; the ten years of documents | docs/RUNBOOK.md |
 | A monitor on a machine of its own | being told when the installation stops answering | docs/START.md § 15 |
 
@@ -53,8 +53,9 @@ is wherever it was asked for, handed to `scripts/deploy/deploy.sh`. A value the 
 | `PUBLIC_HOST`, `PUBLIC_HTTPS_PORT`, `PUBLIC_HTTP_PORT`, `PUBLIC_DOOR_PORT` | empty while off | none | the name on the internet (`twes public`), and its ports |
 | `BACKUP_DIRECTORY` | a volume when empty | none | the folder, on another disk, the backups go to |
 | `BACKUP_FOLDER_ID` | written by `twes` | none | the name it gave that folder, so another drive in its place is never taken for it |
-| `BACKUP_OFFSITE` | `off` | none | the off-site copy (`twes offsite`) |
+| `BACKUP_OFFSITE`, `BACKUP_OFFSITE_KIND` | `off`, `s3` | none | the off-site copy (`twes offsite`), and where it goes: `s3`, a bucket, or `drive`, the shop's Google Drive |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_KEY`, `BACKUP_S3_SECRET` | for the off-site copy | needed | the bucket |
+| `BACKUP_DRIVE_CLIENT_ID`, `BACKUP_DRIVE_CLIENT_SECRET`, `BACKUP_DRIVE_TOKEN`, `BACKUP_DRIVE_FOLDER` | written by `twes offsite drive` | none | the shop's Google Drive: the developer's Google client, the access the shop gave it, the folder it writes in |
 | `BACKUP_S3_PORT`, `BACKUP_S3_URI_STYLE`, `BACKUP_S3_PREFIX` | 443, `host`, none | the same | where the bucket's service differs from AWS's; the folder inside it |
 | `BACKUP_OFFSITE_EVERY` | 3000 seconds | none | how often the off-site copy is made |
 | `BACKUP_STEP_LIMIT`, `BACKUP_OFFSITE_LIMIT` | 14400, 43200 seconds | the same | how long a backup step, and the off-site copy, may take before being stopped and told |
@@ -85,6 +86,7 @@ Run on the shop's computer; docs/START.md § 16 describes each.
 | `twes offsite`, `twes yearly`, `twes escrow` | the off-site copy, the year's archive, and the sealed keys |
 | `twes tailscale`, `twes public` | who reaches the shop from outside |
 | `twes status`, `twes doctor`, `twes restore-commands` | says how things stand; none changes anything |
+| `twes rehearse` | tries a release on a copy of the shop's own data, beside the shop, which goes on |
 | `twes export`, `twes verify-export`, `twes import`, `twes recover` | moves the shop to another computer, or brings back a lost one's |
 | `twes reset` | takes the installation back to a new one: everything, or issued documents too with `--with-issued-documents` |
 | `twes tick` | what the schedule runs every quarter hour; nobody types it |

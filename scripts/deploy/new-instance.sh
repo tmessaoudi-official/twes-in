@@ -47,8 +47,14 @@ ALERT_EMAIL=
 # Where the backups go: blank keeps them in a Docker volume on this disk; a folder on a second disk or a USB drive
 # (such as /mnt/d/twes-backups under Windows) survives this disk.
 BACKUP_DIRECTORY=
-# The off-site copy, on once the bucket below is given: twes offsite on.
+# The off-site copy. To the shop's Google Drive: twes offsite drive, which asks for what it needs and writes the
+# BACKUP_DRIVE_* values itself. To a bucket: the values below, then twes offsite on.
 BACKUP_OFFSITE=off
+BACKUP_OFFSITE_KIND=s3
+BACKUP_DRIVE_CLIENT_ID=
+BACKUP_DRIVE_CLIENT_SECRET=
+BACKUP_DRIVE_TOKEN=
+BACKUP_DRIVE_FOLDER=
 BACKUP_S3_ENDPOINT=
 BACKUP_S3_BUCKET=
 BACKUP_S3_REGION=

@@ -38,14 +38,15 @@ declare -A IMAGES=([TWES_API_IMAGE]="ghcr.invalid/twes-in-api@sha256:$(printf '1
 values=(TWES_HOST=$HOST EDGE_TLS=gate@twes.invalid POSTGRES_PASSWORD=gate-postgres POSTGRES_APP_PASSWORD=gate-app
   MAILER_DSN=smtp://relay.invalid:587 MAILER_SENDER=no-reply@$HOST APP_SECRET=s APP_MFA_KEY=k REALTIME_TOKEN_KEY=t
   REALTIME_API_KEY=a BACKUP_S3_ENDPOINT=e BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r BACKUP_S3_KEY=k BACKUP_S3_SECRET=s
+  BACKUP_DRIVE_CLIENT_ID=i BACKUP_DRIVE_CLIENT_SECRET=c BACKUP_DRIVE_TOKEN=t BACKUP_DRIVE_FOLDER=f
   BACKUP_DATABASE_PASSPHRASE=d BACKUP_FILES_PASSPHRASE=f MONITOR_TOKEN=m MONITOR_URL=https://status.$HOST
   MONITOR_HEARTBEAT_TOKEN=h SENTRY_DSN=https://gate@errors.$HOST/1)
 for name in "${!IMAGES[@]}"; do values+=("$name=${IMAGES[$name]}"); done
 deployment=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml)
-# A shop's files, as deploy.sh layers them for TWES_INSTALL=onprem with BACKUP_OFFSITE=on (the larger of its two sets).
-shop=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.backup-offsite.yaml -f compose.onprem.yaml -f compose.onprem-public.yaml)
+# A shop's files, as deploy.sh layers them for TWES_INSTALL=onprem with BACKUP_OFFSITE=on, both places it may copy to at once.
+shop=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.backup-offsite.yaml -f compose.backup-drive.yaml -f compose.onprem.yaml -f compose.onprem-public.yaml)
 for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml \
-  compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml; do
+  compose.backup-local.yaml compose.backup-offsite.yaml compose.backup-drive.yaml compose.onprem.yaml compose.onprem-public.yaml; do
   [[ -f "$root/$f" ]] || problem "found no $f"
 done
 covered=0 pinned=0

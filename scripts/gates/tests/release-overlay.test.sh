@@ -50,6 +50,7 @@ EOF
   printf 'services:\n  edge:\n    image: busybox:PIN\n    environment:\n      HOST: "${TWES_HOST:?set TWES_HOST}"\n' > "$d/compose.deploy.yaml"
   printf 'services:\n  backup:\n    environment:\n      SCHEDULE: due\n' > "$d/compose.backup-local.yaml"
   printf 'services:\n  backup:\n    environment:\n      OFFSITE: "${BACKUP_S3_BUCKET:?set BACKUP_S3_BUCKET}"\n' > "$d/compose.backup-offsite.yaml"
+  printf 'services:\n  backup:\n    environment:\n      DRIVE: "${BACKUP_DRIVE_FOLDER:?set BACKUP_DRIVE_FOLDER}"\n' > "$d/compose.backup-drive.yaml"
   printf 'services:\n  edge:\n    image: busybox:PIN\n    environment:\n      HOST: "${LAN_HOST:?set LAN_HOST}"\n' > "$d/compose.onprem.yaml"
   printf 'services:\n  public-edge:\n    image: busybox:PIN\n    environment:\n      HOST: "${PUBLIC_HOST:?set PUBLIC_HOST}"\n' > "$d/compose.onprem-public.yaml"
   sed -i "s/busybox:PIN/busybox:$PIN/" "$d/compose.yaml" "$d/compose.deploy.yaml" "$d/compose.onprem.yaml" "$d/compose.onprem-public.yaml"

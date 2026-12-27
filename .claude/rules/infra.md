@@ -29,7 +29,7 @@ the end of § Lessons here.
 - Backups (`docs/START.md` § 13): `compose.backup.yaml`, an opt-in layer over the production compose, builds the database
   from `infra/postgres/` (the same PostgreSQL plus pgBackRest, restic, supercronic; `pgbackrest.conf`, `backup/twes-backup`,
   `backup/crontab`) and adds the `backup` service; `make backup-drill` (`scripts/backup/restore-drill.sh`, compose project
-  `twes-drill` only) restores from a stand-in bucket into empty volumes, as CI's `restore-drill` workflow does weekly.
+  `twes-drill` only) restores from a stand-in bucket into empty volumes (`DRILL=local` a shop's folder and its bucket, `DRILL=drive` its copy on a Google Drive a folder plays, `drill-drive.compose.yaml`), as CI's `restore-drill` workflow does weekly.
   `BackupOverlayTest` pins the loss window and the encryption. The weekly `verify` reads the stored data back (a bucket's
   files in four parts), the hourly `archive-check` looks for a hole pgBackRest left without a word, and `offsite-check`
   reads one part in 28 of a shop's off-site copy a day. The files are copied hourly (`files`), the dump goes from `pg_dump` into
@@ -58,7 +58,8 @@ the end of § Lessons here.
   `infra/onprem/tests/shop-network-only.test.sh`: https://localhost
   for passkeys and https://<its network address> through an authority of its own, whose `root.crt` plain HTTP serves),
   `compose.backup-local.yaml` (backups in its own folder, run when due, `BACKUP_SCHEDULE=due`) and
-  `compose.backup-offsite.yaml`; values from `scripts/deploy/new-instance.sh --onprem`, `TWES_INSTALL=onprem`. Everything
+  `compose.backup-offsite.yaml`, or `compose.backup-drive.yaml` for the shop's Google Drive (restic through rclone; `lib/offsite.sh`,
+  whose code a person types on a phone; the developer's nightly pull of it, `scripts/backup/pull-drive-copy.sh`); values from `scripts/deploy/new-instance.sh --onprem`, `TWES_INSTALL=onprem`. Everything
   runs through `scripts/onprem/twes` (install, start, update with its backup and rollback, policy, offsite, tick, status,
   restore-commands, pin-key, tailscale on, off and status (`scripts/onprem/lib/tailscale.sh`: Tailscale on the computer answers its own name
   and passes requests to a loopback door of the edge, `compose.onprem-tailnet.yaml`, added only while `TAILNET_HOST` is given), public on, off and status (`scripts/onprem/lib/public.sh`: an

@@ -25,10 +25,10 @@ sequence and phase-end lenses 20, image pulls or third-party releases 6.
   S8.3, S8.4.
 - Image pulls or a third party's release: S1.8, S1.8k3, S5.57, S5.67, S5.76, S5.80.
 - The shop, a Windows PC, Tailscale or the PC's eight workers: S0.10w, S2.2, S2.2b, S2.4b, S2.6, S2.14, S2.18, S2.21,
-  S2.22, S2.23, S3.9, S5.72i, S5.78, S8.2.
+  S2.22, S2.23, S5.72i, S5.78, S8.2.
 - The accountant or the lawyer: S0.10u-f3, S0.10u-a59b, S0.10v-b16l, S0.10x-c107pw, -c107pv, -c107n, -c107e, S1.9b, S6.12.
 - The developer (a ruling, marks to read back, credentials or the PC): S0.10d, S0.21e, S0.10i, S1.8e2, S1.10, S1.10a,
-  S2.12, S2.20, S2.24, S3.10, S5.5, S5.5c, S5.5d, S5.5e, S5.27, S5.27a, S5.27c, S5.27d, S5.27e, S5.27e-moved, S5.27f-doc,
+  S2.12, S2.20, S2.24, S5.5, S5.5c, S5.5d, S5.5e, S5.27, S5.27a, S5.27c, S5.27d, S5.27e, S5.27e-moved, S5.27f-doc,
   S5.62, S5.64, S5.71, S5.72b, S5.72d, S5.72g, S5.72h, S5.73, S5.74, S5.93, S5.95, S5.97, S5.100, S5.105, S6.7b, S6.7c, S7.4 (its layout part
   buildable), S7.12, S9.0, S9.12.
 - After the others: S0.15, S1.E to S8.E, S9.1 to S9.11.
@@ -759,6 +759,12 @@ sequence and phase-end lenses 20, image pulls or third-party releases 6.
 - [2026-12-26 21:38] ASSUMED (review): S5.119 a receipt's cost is corrected against the one it was shown, which stands for its version; the correction is a movement of the stock's own journal keeping the cost replaced, who had typed it and who replaced it, read back in the dialog - because a stock mistake is corrected by a new record (2026-10-31) and the last writer never wins unseen. Alternatives: an audit entry with the values, refused since the journal holds field names only (2026-09-09)
 - [2026-12-26 21:38] ASSUMED (review): S5.119 refused in a closed period, for a receipt taken back and for a product merged away, each in its own words; the first cost of a receipt still « à compléter » is accepted in a closed period as before - because refusing it would leave the receipt waiting for ever. Alternatives: refusing both, or neither
 - [2026-12-26 21:38] ASSUMED (review): S5.119 the movement written is called « Correction de coût », no longer « du coût des ventes », since one with nothing sold books none; the purchase order's page shows no cost, so nothing there changes - because a label says what happened. Alternatives: two labels for one act
+- [2026-12-26 23:05] ASSUMED (review): S3.9 twes rehearse refuses a commit the pinned release key did not sign, starts neither a worker nor the web tier, closes every network of the copy and sends its mail nowhere - because the copy holds the mails the shop still had to send and unsigned code would run on the shop's data. Alternatives: the whole stack started, its mails held back by a setting
+- [2026-12-26 23:05] ASSUMED (review): S3.9 the proof is a file named by the tree and the three digests, which the tagging script asks for; the stored files are not tried - because a proof of another tree or image says nothing of the one tagged. Alternatives: a line typed in the tag's message
+- [2026-12-26 23:05] ASSUMED (review): S2.11 a shop's checks of its public address: the address is asked at each tick over IPv4 alone, an AAAA record is not published, and the developer is told at the second failed reading - because the edge sees each visitor on IPv4 only and one failed reading is a passing cut. Alternatives: told at the first, which wakes somebody for nothing
+- [2026-12-26 23:05] ASSUMED (review): S3.10 one off-site destination a shop, S3 or its Google Drive, chosen by a value; a Drive is pruned by the developer's own act, as a bucket is, never by the shop's computer - because the ruling asks that a taken computer cannot destroy the backups, and a Drive gives no write-only key. Alternatives: pruned by the shop, refused by the 2026-10-31 ruling
+- [2026-12-26 23:05] ASSUMED (review): S3.10 a synced Drive folder is refused as a new backup folder; one already named goes on being backed up and is shown at risk - because stopping a shop's only backup is worse than an uncertain one. Alternatives: refused at once, leaving the shop with none
+- [2026-12-26 23:05] ASSUMED (review): S3.10 certified on a stand-in, a folder read through rclone; a real Google account's quota, limits, trash and token renewal are not, and wait for the developer's own try (TODO.md) with whose Google project it uses - because no Google account is reachable here. Alternatives: the row left open for what only a person can do
 
 ## Formal Plan
 The full plan is `stable-release.final.md` beside this file (the PC's `var/claude/hardening-map/plan-final.md`, revision 2,
@@ -991,8 +997,8 @@ cell holding a `|` writes it `\|` (GitHub's table syntax).
 | S3.6 | Recovery points, encrypted dump, yearly archive (built 2026-12-26: files copied hourly, the encrypted dump, the yearly archive in its own repository and on a USB drive by `twes yearly`) | M | done | - | infra/postgres/backup/twes-backup, infra/postgres/backup/crontab*, compose.backup*.yaml, scripts/tests/backup-steps.test.sh |
 | S3.7 | Ops leftovers FC#18, 75, 77, 78, 99, 126, 128 (built 2026-12-26: FC#75, FC#77, FC#78, FC#99, FC#126 and the shell half of FC#128. Left: FC#18, the « Installation » card, and FC#128's four points on a screen or in the API) | L | doing | - | scripts/onprem/twes, compose*.yaml, scripts/gates/secrets-overlay.sh, .github/workflows/*, scripts/tests/twes.test.sh |
 | S3.8 | Move docs and re-pointing checklist (built 2026-12-26: docs/RUNBOOK.md « Move a shop to another computer », whose commands move-check reads and runs in their order; times measured in CI) | S | done | - | docs/RUNBOOK.md, docs/START.md |
-| S3.9 | twes rehearse on the shop backup | M | todo | - | scripts/onprem/twes, scripts/onprem/lib/rehearse.sh, scripts/release/tag-release.sh, scripts/onprem/onprem-check.sh |
-| S3.10 | Google Drive off-site via rclone and the developer pull copy | M | todo | - | infra/postgres/Dockerfile, infra/postgres/backup/twes-backup, compose.backup-offsite.yaml, scripts/backup/pull-drive-copy.sh, scripts/tests/backup-steps.test.sh, THIRD-PARTY-NOTICES.md |
+| S3.9 | twes rehearse on the shop backup | M | done | - | scripts/onprem/twes, scripts/onprem/lib/rehearse.sh, scripts/release/tag-release.sh, scripts/onprem/onprem-check.sh |
+| S3.10 | Google Drive off-site via rclone and the developer pull copy | M | done | - | infra/postgres/Dockerfile, infra/postgres/backup/twes-backup, compose.backup-offsite.yaml, scripts/backup/pull-drive-copy.sh, scripts/tests/backup-steps.test.sh, THIRD-PARTY-NOTICES.md |
 | S3.E | P3 phase-end lens and legs | S | todo | - | - |
 | S4.1 | app:fiscal:inventory with coverage test | M | done | 5279463ba | api/src/Fiscal/**, api/tests/Integration/FiscalInventoryCoverageTest.php, api/tests/Functional/FiscalInventoryTest.php |
 | S4.2 | twes reset, installation scope | L | doing | - | scripts/onprem/twes, scripts/deploy/deploy.sh, Makefile, api/src/Tenancy/Infrastructure/Console/PlatformResetCommand.php, scripts/tests/twes.test.sh, scripts/onprem/onprem-check.sh |

@@ -20,6 +20,7 @@ on:
       - compose.backup.yaml
       - compose.backup-local.yaml
       - compose.backup-offsite.yaml
+      - compose.backup-drive.yaml
       - compose.deploy.yaml
       - compose.onprem.yaml
       - compose.onprem-tailnet.yaml

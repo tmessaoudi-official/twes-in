@@ -302,7 +302,9 @@ Every step is on `docs/release-28-update-day.md`, with its exact commands.
   account will do; without one, a stolen or burnt computer loses everything, and `tick` mails you so every day): its
   values `BACKUP_S3_*` in the shop's values, then `twes offsite on` (`docs/START.md` § 16). Two keys: the shop's may
   list, read and write but never delete; the one that may delete stays with you, for « Prune a shop's off-site copy »
-  (`docs/RUNBOOK.md`), and Object Lock for 14 days on the bucket where the provider offers it free.
+  (`docs/RUNBOOK.md`), and Object Lock for 14 days on the bucket where the provider offers it free. Or, without a bucket,
+  the shop's own Google Drive: `twes offsite drive`, once you made the Google client it asks for, and your nightly copy of
+  that Drive (`docs/RUNBOOK.md` « Give a shop's backups its Google Drive »).
 - [ ] Your monitor at home: a VM or device of its own, on a network segment that cannot reach the machine holding your
   release-signing key and GitHub credentials; a DDNS name pointing at it, ports 80 and 443 forwarded to it; then
   `scripts/monitor/new-monitor.sh` and `docs/START.md` § 15. Until it runs, problems reach you only by the shop's mail.

@@ -1,8 +1,8 @@
 # A shop's installation on its own machine (docs/START.md § 16): the production stack, its backups in its own folder
-# (compose.backup-local.yaml, copied off site by compose.backup-offsite.yaml when switched on), behind an edge of its
+# (compose.backup-local.yaml, copied off site by compose.backup-offsite.yaml or compose.backup-drive.yaml when switched on), behind an edge of its
 # own. scripts/onprem/twes starts it, through scripts/deploy/deploy.sh with TWES_INSTALL=onprem in the values:
 #   docker compose --env-file <values> -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml \
-#     -f compose.backup-local.yaml [-f compose.backup-offsite.yaml] -f compose.onprem.yaml -f compose.release.yaml \
+#     -f compose.backup-local.yaml [-f compose.backup-offsite.yaml | -f compose.backup-drive.yaml] -f compose.onprem.yaml -f compose.release.yaml \
 #     up -d --no-build --wait
 # Two addresses, and no name to buy: the shop's computer opens https://localhost, where passkeys work (a browser binds a
 # passkey to a name, never to an address); a phone or another computer on the shop's network opens

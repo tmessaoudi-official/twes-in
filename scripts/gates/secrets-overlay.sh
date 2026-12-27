@@ -31,6 +31,7 @@ problem() { problems+=("$1"); }
 # What a service may never hold in its environment, whichever variable a file gives it.
 SECRET_NAMES=(APP_SECRET APP_MFA_KEY REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRES_PASSWORD POSTGRES_APP_PASSWORD MAILER_DSN
   MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN BACKUP_DATABASE_PASSPHRASE BACKUP_FILES_PASSPHRASE BACKUP_S3_SECRET
+  BACKUP_DRIVE_CLIENT_SECRET BACKUP_DRIVE_TOKEN OFFSITE_DRIVE_TOKEN RCLONE_CONFIG_DRIVE_CLIENT_SECRET RCLONE_CONFIG_DRIVE_TOKEN
   PGBACKREST_REPO1_CIPHER_PASS PGBACKREST_REPO1_S3_KEY_SECRET RESTIC_PASSWORD AWS_SECRET_ACCESS_KEY
   CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY CENTRIFUGO_HTTP_API_KEY FILES_S3_SECRET_KEY)
 # compose.yaml's development values, which a production container must never be handed.
@@ -40,17 +41,20 @@ API_IMAGE=(api worker demo-worker import-worker migrate)
 # Where the other services' readers take a secret from: the variable each tool reads, as a file under /run/secrets.
 READ_TARGETS=(/run/secrets/postgres_password /run/secrets/pgbackrest_repo1_cipher_pass /run/secrets/pgbackrest_repo1_s3_key_secret
   /run/secrets/restic_password /run/secrets/aws_secret_access_key /run/secrets/monitor_heartbeat_token
+  /run/secrets/rclone_config_drive_client_secret /run/secrets/offsite_drive_token
   /run/secrets/centrifugo_client_token_hmac_secret_key /run/secrets/centrifugo_http_api_key)
 # What every api-image service must mount: a missing one falls back to api/.env's development value, or to nothing.
 API_SECRETS=(app_secret app_mfa_key realtime_token_key realtime_api_key postgres_app_password mailer_dsn)
 
 # Each secret's value made up and unlike any other, so finding it anywhere is the finding.
 secrets=(APP_SECRET APP_MFA_KEY REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRES_PASSWORD POSTGRES_APP_PASSWORD MAILER_DSN
-  MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN BACKUP_DATABASE_PASSPHRASE BACKUP_FILES_PASSPHRASE BACKUP_S3_SECRET FILES_S3_SECRET_KEY)
+  MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN BACKUP_DATABASE_PASSPHRASE BACKUP_FILES_PASSPHRASE BACKUP_S3_SECRET FILES_S3_SECRET_KEY
+  BACKUP_DRIVE_CLIENT_SECRET BACKUP_DRIVE_TOKEN)
 values=()
 for name in "${secrets[@]}"; do values+=("$name=GateValue${name//_/}"); done
 facts=(TWES_HOST=gate.invalid EDGE_TLS=gate@gate.invalid MAILER_SENDER=gate@gate.invalid MONITOR_URL=https://monitor.invalid
   SENTRY_DSN=https://key@monitor.invalid/1 BACKUP_S3_ENDPOINT=s3.invalid BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r
+  BACKUP_DRIVE_CLIENT_ID=gate.apps.invalid BACKUP_DRIVE_FOLDER=twes-in-gate
   BACKUP_S3_KEY=GateAccessKeyId FILES_S3_BUCKET=f FILES_S3_REGION=r FILES_S3_ACCESS_KEY=GateFilesKeyId LAN_HOST=192.0.2.10 PUBLIC_HOST=shop.example.org TWES_API_IMAGE=r.invalid/twes-in-api@sha256:0
   TWES_WEB_IMAGE=r.invalid/twes-in-web@sha256:0 TWES_DATABASE_IMAGE=r.invalid/twes-in-database@sha256:0
   TWES_SECRETS_DIGEST=GateSecretsDigest)
@@ -62,11 +66,12 @@ declare -A installations=(
   [server-files-bucket]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.files-bucket.yaml compose.release.yaml"
   [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
   [shop-offsite]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
+  [shop-drive]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-drive.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
 )
 env_file=$(mktemp); trap 'rm -f "$env_file"' EXIT
 printf '%s\n' "${values[@]}" "${facts[@]}" > "$env_file"
 checked=0
-for installation in production drill server server-files-bucket shop shop-offsite; do
+for installation in production drill server server-files-bucket shop shop-offsite shop-drive; do
   args=()
   for layer in ${installations[$installation]}; do
     [[ -f "$root/$layer" ]] || { problem "$installation: found no $layer"; continue 2; }
@@ -160,7 +165,7 @@ done
 MOUNTS_LABEL='${TWES_MOUNTS_DIGEST:-}'
 declare -A mounting=(
   [server]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml"
-  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
+  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.backup-drive.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
   [development]="compose.yaml compose.live.yaml"
   [images]="compose.yaml"
   [monitor]="infra/monitor/compose.yaml"

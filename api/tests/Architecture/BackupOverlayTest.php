@@ -19,7 +19,7 @@ use Symfony\Component\Yaml\Yaml;
  * the database's data and the stored files; and each repository is encrypted under a passphrase of the instance's own.
  *
  * compose.backup.yaml is what archives; where to is a layer of its own: a server's bucket (compose.backup-bucket.yaml)
- * or a shop's folder (compose.backup-local.yaml), which compose.backup-offsite.yaml copies off site. Each destination
+ * or a shop's folder (compose.backup-local.yaml), which compose.backup-offsite.yaml or compose.backup-drive.yaml copies off site. Each destination
  * names the repositories to every service that reaches them, so what the database archives is where the backup service
  * and a restore look.
  */
@@ -45,7 +45,7 @@ final class BackupOverlayTest extends TestCase
 
     public function testTheBackupServiceOnlyReadsTheDatabaseAndTheFiles(): void
     {
-        foreach (['compose.backup.yaml', 'compose.backup-bucket.yaml', 'compose.backup-local.yaml', 'compose.backup-offsite.yaml'] as $file) {
+        foreach (['compose.backup.yaml', 'compose.backup-bucket.yaml', 'compose.backup-local.yaml', 'compose.backup-offsite.yaml', 'compose.backup-drive.yaml'] as $file) {
             $mounts = self::mounts(self::service($file, 'backup'));
 
             self::assertNotSame('rw', $mounts['/var/lib/postgresql'] ?? 'ro', $file.': the database is read, never written, by the backups');
@@ -194,6 +194,32 @@ final class BackupOverlayTest extends TestCase
     }
 
     /**
+     * On the shop's Google Drive: an access reaching only the files it wrote, encrypted before they leave, and both of its
+     * secrets handed as files. rclone's own token variable is never set: twes-backup reads the access and makes it.
+     */
+    public function testTheOffSiteCopyMayGoToTheShopsDriveInstead(): void
+    {
+        foreach (['backup', 'restore'] as $name) {
+            $environment = self::environment('compose.backup-drive.yaml', $name);
+
+            self::assertMatchesRegularExpression('#^rclone:drive:\$\{BACKUP_DRIVE_FOLDER:\?[^}]*\}/offsite$#', self::text($environment, 'OFFSITE_REPOSITORY', $name), $name);
+            self::assertStringEndsWith('/yearly', self::text($environment, 'YEARLY_REPOSITORY', $name), $name);
+            self::assertStringContainsString(':?', self::text($environment, 'RCLONE_CONFIG_DRIVE_CLIENT_ID', $name), $name.' its client is required once the copy is on');
+            self::assertSame('drive.file', self::text($environment, 'RCLONE_CONFIG_DRIVE_SCOPE', $name), $name);
+            foreach (['RCLONE_CONFIG_DRIVE_CLIENT_SECRET', 'RCLONE_CONFIG_DRIVE_TOKEN', 'OFFSITE_DRIVE_TOKEN'] as $secret) {
+                self::assertArrayNotHasKey($secret, $environment, $name);
+            }
+            $mounted = self::secrets('compose.backup-drive.yaml', $name);
+            self::assertSame('backup_drive_client_secret', $mounted['/run/secrets/rclone_config_drive_client_secret'] ?? null, $name);
+            self::assertSame('backup_drive_token', $mounted['/run/secrets/offsite_drive_token'] ?? null, $name);
+        }
+        self::assertSame(
+            ['backup_drive_client_secret' => 'BACKUP_DRIVE_CLIENT_SECRET', 'backup_drive_token' => 'BACKUP_DRIVE_TOKEN'],
+            self::topSecrets('compose.backup-drive.yaml'),
+        );
+    }
+
+    /**
      * compose hands a container only what a file names, so a setting docs/START.md tells an installation to give reaches
      * twes-backup only through a layer: written in the values and named by none, it changes nothing and says nothing.
      */
@@ -205,7 +231,7 @@ final class BackupOverlayTest extends TestCase
         self::assertGreaterThanOrEqual(4, \count($settings), 'the settings are read from the script and the guide');
 
         $handed = [];
-        foreach (['compose.backup.yaml', 'compose.backup-local.yaml', 'compose.backup-offsite.yaml'] as $file) {
+        foreach (['compose.backup.yaml', 'compose.backup-local.yaml', 'compose.backup-offsite.yaml', 'compose.backup-drive.yaml'] as $file) {
             $handed += self::environment($file, 'backup');
         }
         self::assertSame([], array_values(array_diff($settings, array_keys($handed))), 'a layer hands each to the backup service');

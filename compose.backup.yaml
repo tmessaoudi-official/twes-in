@@ -2,7 +2,8 @@
 # layer follows it, always:
 #   compose.backup-bucket.yaml   a server's S3-compatible bucket (a deployment, the drill, the checks)
 #   compose.backup-local.yaml    a shop's own folder (an installation on premises, docs/START.md § 16), which
-#                                compose.backup-offsite.yaml copies to a bucket when it is switched on
+#                                compose.backup-offsite.yaml copies to a bucket, or compose.backup-drive.yaml to the
+#                                shop's Google Drive, when that copy is switched on
 #   docker compose -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml up -d --build --wait
 # The database archives its WAL as it writes, so any moment of the last 14 days can be restored; the backup service
 # takes the base backups it replays from, the nightly pg_dump and a copy of the files volume, each encrypted under a

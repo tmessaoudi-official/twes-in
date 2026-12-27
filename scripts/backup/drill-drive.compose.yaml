@@ -1,0 +1,19 @@
+# What `restore-drill.sh drive` adds over compose.backup-drive.yaml: the shop's Google Drive played by a folder of the
+# run's own, through the same rclone remote, « drive », renamed to it here (an alias), as no drill can hold a Google
+# account. What a real Drive adds to this, its quota, its limits and the renewal of its access, is not tried by it
+# (docs/RUNBOOK.md « Give a shop's backups its Google Drive » says so).
+x-drive-stand-in: &drive-stand-in
+  RCLONE_CONFIG_DRIVE_TYPE: alias
+  RCLONE_CONFIG_DRIVE_REMOTE: /drive
+
+services:
+  backup:
+    environment: *drive-stand-in
+    volumes:
+      - ${DRILL_DIR:?run through scripts/backup/restore-drill.sh}/drive:/drive
+  restore:
+    environment: *drive-stand-in
+    volumes:
+      - ${DRILL_DIR}/drive:/drive
+      # The developer's own copy of that Drive, on their machine.
+      - ${DRILL_DIR}/pulled:/copy

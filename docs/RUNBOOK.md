@@ -352,7 +352,8 @@ stands for `… exec backup flock /tmp/twes-backup.lock twes-secrets`, which wai
    for good, and `R restic repair snapshots --forget` drops that file from it.
 4. « the off-site copy is damaged »: the computer's key cannot mend it. Run « Prune a shop's off-site copy » below, whose
    check says what is missing. If damage stays, give the shop a new prefix (`BACKUP_S3_PREFIX=` in its values, then `twes
-   start`): the next copy sends the whole folder anew, and the old prefix is emptied by hand 14 days later. Untried.
+   start`; on a Drive, a new `BACKUP_DRIVE_FOLDER=`): the next copy sends the whole folder anew, and the old prefix is
+   emptied by hand 14 days later. Untried.
 5. `… exec backup twes-backup verify` (or `offsite-check`) reads the same part again, and must end `read back`.
 
 ## A stored file is lost
@@ -419,7 +420,8 @@ fourteen days' prune were tried on the drill's bucket (`make backup-drill`); a r
   ```
 
   The dump goes into an empty PostgreSQL of that major with `pg_restore`; the release that ran then reads it. For the
-  bucket's, `-r s3:https://<endpoint>:<port>/<bucket>/<BACKUP_S3_PREFIX>yearly` and the bucket's key in `yearly.env`.
+  bucket's, `-r s3:https://<endpoint>:<port>/<bucket>/<BACKUP_S3_PREFIX>yearly` and the bucket's key in `yearly.env`. For a
+  shop's Drive, the `yearly` folder of your own pulled copy (below), in place of `<the folder>/twes-yearly`.
 - What the application erases afterwards (docs/SPEC.md § 7: records tied to issued documents are kept, the others go)
   stays in the years already archived: answer a person who asks that the archive is encrypted, kept for the law's ten years, and never read
   for anything else.
@@ -541,8 +543,9 @@ Do it while the shop is closed: what is written after step 1 stays on the old co
 the backups, on their own drive if it survived or in the off-site copy (`twes offsite on`). With neither the drive nor an
 off-site copy, a lost machine is lost; without the sealed keys, no backup opens.
 
-Tried: the steps on the off-site copy, every week in CI (`make backup-drill DRILL=local`: the folder lost, brought back,
-the database and the files restored, the API healthy, the data check clean). Untried: the command itself on a shop's own
+Tried: the steps on the off-site copy, every week in CI (`make backup-drill DRILL=local`, and `DRILL=drive` with a folder
+standing for the shop's Google Drive: the folder lost, brought back, the database and the files restored, the API healthy,
+the data check clean). Untried: the command itself on a shop's own
 computer. Run it once on a spare one before relying on it.
 
 1. On the new computer, Docker and the checkout as for an install (docs/START.md § 16), but no `twes install`. Bring the
@@ -578,13 +581,67 @@ bash scripts/onprem/twes recover --set <older set> <the twes-escrow file>
 Only when every set holds a damaged page, `twes recover --damaged-pages <the twes-escrow file>` restores each page as it is
 stored: read what pgBackRest lists of them, and what the chains' and the data's checks say, before the shop works.
 
+A shop whose copy is on its Google Drive, when that Drive was emptied too or its access taken back: your own pulled copy
+is the one left (« The developer's copy of a shop's Drive » below). Its `offsite` folder is brought back into an empty
+backups' folder, which `twes recover` is then given as a drive that survived; `folder.env`, mode 600, holds
+`RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>` and `OFFSITE_REPOSITORY=/copy/offsite`:
+
+```bash
+docker run --rm --env-file folder.env -v <your folder>:/copy:ro -v <an empty folder on a drive>:/backup --entrypoint twes-backup <TWES_DATABASE_IMAGE> bring-back < /dev/null
+```
+
+Tried on the drill's folders only (`make backup-drill DRILL=drive`, the Drive and the shop's folder both emptied).
+
+## Give a shop's backups its Google Drive
+
+A shop with no second disk or bucket may keep its off-site copy on a Google Drive of its own, encrypted before it leaves
+the computer (docs/START.md § 16). The Google client is yours, once for every shop; the account is the shop's.
+
+1. Once, at `https://console.cloud.google.com`, under your own account: a project, the Google Drive API switched on, the
+   consent screen (« Google Auth Platform ») for external users, with the application's name, your address and the one
+   scope `https://www.googleapis.com/auth/drive.file`. Then **Publish**: in « Testing », Google ends every access after
+   seven days, and the shop's copy with it. That scope reads nothing but the files the application wrote, and is not one
+   Google asks a review for.
+2. A client of the kind « TVs and Limited Input devices »: its id and its secret are typed at the shop. No other kind
+   works by a code.
+3. At the shop, `twes offsite drive`. It asks the client's id and secret the first time, then prints a web address and a
+   code: on a phone signed in to the shop's own Google account, open the address, type the code, allow it. The copy goes there from
+   then on, into `twes-in-<computer>-<date>`; a bucket it went to before is left as it is.
+4. `twes escrow <folder>` again, then `verify`: the sealed keys now hold the Drive's too, and are what opens it on
+   another computer.
+5. Your own nightly copy of it, below. Without it, whoever takes the shop's computer can erase the copy with it: Google
+   gives no key that only adds.
+
+To know beforehand: a free account holds 15 GB, its mails and photos included, and a full one refuses the copy (« Sauvegarde
+en échec : offsite »); Google ends an access unused for six months, taken back at `https://myaccount.google.com/connections`, or, for some
+accounts, when their password changes: `twes offsite drive` again gives another, on the same folder. A company account's
+administrator may refuse it.
+
+Untried on a real Google account: the drill plays the Drive with a folder, through the same tools. The first shop's says
+whether the code, the speed and Google's limits are as its documents describe them.
+
+## The developer's copy of a shop's Drive
+
+Nightly, from a machine that is not the shop's: what is new on the shop's Drive is added to a folder of your own, and
+nothing is ever taken out of it. A file erased there stays here; one changed there is said and left as it was here.
+
+1. The image as the shop's `~/.twes-in/releases/<commit>.env` names it (`TWES_DATABASE_IMAGE`), and a file of mode 600
+   holding, from its escrowed values, `BACKUP_OFFSITE_KIND`, the four `BACKUP_DRIVE_*` and `BACKUP_FILES_PASSPHRASE`.
+2. The first time, into an empty folder: `bash scripts/backup/pull-drive-copy.sh --first <that file> <folder> <image>`.
+3. Every night after, by cron or a timer of yours, the same without `--first`: a folder with no earlier copy is refused,
+   as its disk is then not mounted. It exits 1, and says why, when the Drive cannot be read, when its newest copy is
+   more than a week old, when a file changed there, or when what it pulled does not read back.
+4. An exit other than 0 is for you to read the same day: a Drive emptied is a shop's computer taken over.
+
+Tried on the drill's folders (`make backup-drill DRILL=drive`); untried on a real Drive.
+
 ## Prune a shop's off-site copy
 
 The shop's computer only adds to its off-site copy: its bucket key cannot delete (docs/START.md § 16), so what is past
 14 days stays there until you prune it with the bucket's prune key, which never goes on the computer. Once a month, or
 when the bucket's size says so, from a machine of your own:
 
-1. A file `prune.env`, mode 600, outside any checkout, from the shop's escrowed values:
+1. A file `prune.env`, mode 600, outside any checkout, from the shop's escrowed values (a bucket's; a Drive's below):
    `OFFSITE_REPOSITORY=s3:https://<BACKUP_S3_ENDPOINT>:<BACKUP_S3_PORT, 443 if blank>/<BACKUP_S3_BUCKET>/<BACKUP_S3_PREFIX>offsite`,
    `BACKUP_S3_URI_STYLE` (host or path, as the values say), `AWS_DEFAULT_REGION=<BACKUP_S3_REGION>`,
    `RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>`, and the prune key as `OFFSITE_PRUNE_KEY` and `OFFSITE_PRUNE_SECRET`.
@@ -598,6 +655,14 @@ when the bucket's size says so, from a machine of your own:
 
 It never touches the yearly archives, and refuses to when handed their address. Those past ten years go by `prune-yearly`,
 with `YEARLY_REPOSITORY=…/<BACKUP_S3_PREFIX>yearly` in the same file: nothing to remove before 2037.
+
+A shop's Drive has no second key: its own access prunes it, so it is pruned only once your own copy of it is of the day
+(« The developer's copy of a shop's Drive »), and you say so. The same command and the same end, with these lines in
+`prune.env`: `OFFSITE_REPOSITORY=rclone:drive:<BACKUP_DRIVE_FOLDER>/offsite`, `OFFSITE_PRUNE_DRIVE=yes`,
+`RCLONE_CONFIG_DRIVE_TYPE=drive`, `RCLONE_CONFIG_DRIVE_SCOPE=drive.file`, `RCLONE_CONFIG_DRIVE_CLIENT_ID=<BACKUP_DRIVE_CLIENT_ID>`,
+`RCLONE_CONFIG_DRIVE_CLIENT_SECRET=<BACKUP_DRIVE_CLIENT_SECRET>`, `OFFSITE_DRIVE_TOKEN=<BACKUP_DRIVE_TOKEN>` and
+`RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>`. What is pruned waits thirty days in the Drive's bin, and counts in its 15 GB
+until then. Untried on a real Drive.
 
 Untried on a real bucket: under Object Lock, a delete only hides an object until its 14 days are over, and a provider
 whose lock refuses deletes outright stops the prune at its first delete; read its output.
@@ -623,6 +688,8 @@ reading the old file.
 | `POSTGRES_APP_PASSWORD` | nothing visible: the migrate service sets the application role's password before api and worker start | new value, redeploy | on the check stack (the old password refused, the deployment healthy) |
 | `BACKUP_FILES_PASSPHRASE` | nothing, done in place: restic keeps its repository and changes the key that opens it | `docker compose … exec backup flock /tmp/twes-backup.lock twes-secrets restic key passwd` (under the steps' lock, so no scheduled step meets it; it asks for the new passphrase); the same with `restic -r "$YEARLY_REPOSITORY" key passwd` inside `sh -c`, where the instance has a yearly archive, and on the shop's off-site copy with `-r "$OFFSITE_REPOSITORY"`; then the values, then redeploy; the escrowed copy is replaced. A yearly drive kept elsewhere still opens with the old passphrase only: keep the old escrow with it, or change its key the same way when it is next plugged in | untried |
 | `BACKUP_DATABASE_PASSPHRASE` | a new one means a new repository: pgBackRest 2.59 has no command that re-encrypts one (`pgbackrest help` lists none) | new passphrase in the values and a new `BACKUP_S3_PREFIX` (such as `2026b/`), redeploy, `docker compose … exec backup twes-backup init` then `twes-backup full`; keep the old prefix and its passphrase in escrow for 14 days, when its last backup expires, then delete it from the bucket | untried |
+| `BACKUP_DRIVE_TOKEN` (a shop's) | the old access keeps working until it is taken back at the shop's Google account | `twes offsite drive`, then the old one removed at `https://myaccount.google.com/connections` and the command run once more, as Google ends every access of the application there; `twes escrow` again, and the values of your nightly copy | untried |
+| `BACKUP_DRIVE_CLIENT_SECRET` (yours, every shop's) | nothing while Google keeps the two | a second secret made in the Google console, given to each shop (`BACKUP_DRIVE_CLIENT_SECRET=` in its values, `twes start`) and to your nightly copies, then the first one removed | untried |
 | `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy the instance and run `scripts/monitor/monitor-up.sh` | untried |
 | `MONITOR_HEARTBEAT_TOKEN` | the backups' heartbeats are refused until both sides agree | as `MONITOR_TOKEN` | untried |
 

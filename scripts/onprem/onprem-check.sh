@@ -17,7 +17,8 @@
 #   public       twes public on opens an edge of its own at a name of its own, whose certificate an authority of its own
 #                signs here, as no public one can reach this machine: the name's address, its resolver and the shop's own
 #                are stand-ins, the door is not. It answers that name alone, with HSTS, cuts a visitor that never ends its
-#                headers and holds back one that asks too much, which the shop's own network never is; off closes it
+#                headers and holds back one that asks too much, which the shop's own network never is, and refuses the
+#                operator, whom only the shop reaches; off closes it
 #   rehearsal    twes rehearse tries a second release (B) on a copy of the shop's latest backup: green, its proof naming
 #                B's three images, then red naming the rule once a row of the shop breaks one B's migration adds for new
 #                rows alone; the shop's containers, releases, database and backups stay as they were, and no copy is left
@@ -34,7 +35,8 @@
 #                passing over the tag nobody signed (C), B taken back by its publisher; it signs in and backs up again
 # What it checks is the working tree as it is, committed or not: a snapshot commit made through a temporary index (the
 # real index is never touched), as make staging-check makes. B is that snapshot with one migration more, and an api
-# handed another MONITOR_TOKEN than the one its health is read with, which reads as unhealthy as a broken release does.
+# whose secret MONITOR_TOKEN is another than the one its health is read with: it starts, on the shop's data as on the
+# rehearsal's copy, and reads as unhealthy as a broken release does.
 # The edge publishes 80 and 443, as a shop's does, so both must be free. Runs under the compose project
 # `twes-onprem-check` only, with a registry of its own on 127.0.0.1, and removes its containers, volumes, images and
 # directories at the end.
@@ -270,7 +272,7 @@ through /api/health | grep -q '"status":"ok"' || fail "https://$tailnet does not
 last_sign_in() { sql "SELECT ip FROM audit_log WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1"; }
 sign_in_through() { # what asks, the origin, then what it adds
   local csrf; csrf=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
-  "$1" "$2/api/auth/login" -o /dev/null -w '%{http_code}' -H "Origin: $3" -H "csrf-token: $csrf" -H 'Content-Type: application/json' \
+  "$1" "$2/api/auth/login" -o "$WORK/signed-in.json" -w '%{http_code}' -H "Origin: $3" -H "csrf-token: $csrf" -H 'Content-Type: application/json' \
     --data "{\"email\":\"$OPERATOR\",\"password\":\"$password\"}" "${@:4}"
 }
 code=$(sign_in_through through '' "https://$tailnet")
@@ -321,7 +323,13 @@ at_door=(--connect-to "$site:443:127.0.0.1:8447")
 outside() { curl -sS --max-time 15 "${at_door[@]}" "https://$site$1" "${@:2}"; }
 out=$(echo "$site" | TWES_PUBLIC_PAUSE=2 twes public on "$site" 2>&1) || fail "twes public on: $out"
 [[ "$(twes public status)" == "https://$site: its edge answers with a certificate, and its name leads to the shop's internet address (203.0.113.9). "* ]] || fail "twes public status says: $(twes public status)"
+# The operator's side of the shop is not reached from the internet, their password right or not (`ShopNetwork`).
+code=$(sign_in_through outside '' "https://$site")
+[[ "$code" == 401 && "$(jq -r .error "$WORK/signed-in.json")" == operator_outside ]] || fail "the operator signing in at https://$site answered $code, $(cat "$WORK/signed-in.json")"
+# The same person as one of the shop's own for that one sign-in: anybody else signs in there.
+sql "UPDATE \"user\" SET is_platform_operator = false WHERE email = '$OPERATOR'" >/dev/null
 code=$(sign_in_through outside '' "https://$site" -H 'X-Forwarded-For: 100.99.99.99')
+sql "UPDATE \"user\" SET is_platform_operator = true WHERE email = '$OPERATOR'" >/dev/null
 [[ "$code" == 200 && "$(last_sign_in)" != 100.99.99.99 ]] || fail "signing in at https://$site answered $code, and the journal names $(last_sign_in)"
 upgrade=$(outside /connection/websocket -o /dev/null -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
   -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" -H "Origin: https://$site" --max-time 3 2>/dev/null || true)
@@ -383,10 +391,10 @@ python3 - "$WORK/publish/compose.onprem.yaml" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path).read()
-old = "  api:\n    ports: !reset []\n    environment: *onprem-environment\n"
-new = "  api:\n    ports: !reset []\n    environment:\n      <<: *onprem-environment\n      MONITOR_TOKEN: not-the-shops\n"
+old = "  monitor_token:\n    environment: MONITOR_TOKEN\n"
+new = "  monitor_token:\n    environment: MONITOR_HEARTBEAT_TOKEN\n"
 if text.count(old) != 1:
-    sys.exit("compose.onprem.yaml no longer declares the api as the check expects")
+    sys.exit("compose.onprem.yaml no longer declares the monitor's token as the check expects")
 open(path, "w").write(text.replace(old, new))
 PY
 git -C "$WORK/publish" add -A

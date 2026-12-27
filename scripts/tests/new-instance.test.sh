@@ -62,9 +62,11 @@ check "  saying it is a shop's, which deploy.sh reads for its layers" 0 0 "$(val
 missing=(); for k in "${SECRETS[@]}"; do [[ -n "$(value "$o" "$k")" ]] || missing+=("$k"); done
 check "  with every secret filled in" "${#missing[@]}" 0 "${missing[*]:-}" ""
 filled=(); for k in MAILER_DSN MAILER_SENDER ALERT_EMAIL BACKUP_DIRECTORY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION \
-  BACKUP_S3_KEY BACKUP_S3_SECRET MONITOR_URL SENTRY_DSN UPDATE_WINDOW; do grep -qE "^$k=$" "$o" || filled+=("$k"); done
+  BACKUP_S3_KEY BACKUP_S3_SECRET BACKUP_DRIVE_CLIENT_ID BACKUP_DRIVE_CLIENT_SECRET BACKUP_DRIVE_TOKEN BACKUP_DRIVE_FOLDER \
+  MONITOR_URL SENTRY_DSN UPDATE_WINDOW; do grep -qE "^$k=$" "$o" || filled+=("$k"); done
 check "  every fact left blank for whoever installs it" "${#filled[@]}" 0 "${filled[*]:-}" ""
-check "  the off-site copy off until a bucket is given" 0 0 "$(value "$o" BACKUP_OFFSITE)" "off"
+check "  the off-site copy off until a bucket or a Drive is given" 0 0 "$(value "$o" BACKUP_OFFSITE)" "off"
+check "  going to a bucket until the shop's Drive is asked for" 0 0 "$(value "$o" BACKUP_OFFSITE_KIND)" "s3"
 check "  updates announced, never applied, until a window is set" 0 0 "$(value "$o" UPDATE_POLICY)" "notify"
 grep -qE '^(TWES_HOST|EDGE_TLS|LAN_HOST|DEPLOY_ENV|BACKUP_S3_PREFIX)=' "$o"; check "  naming no server's host, no fixed address and nothing of staging's" $? 1 "" ""
 check "  the shop's Gmail shown as the relay's shape" 0 0 "$(cat "$o")" "smtp.gmail.com:587"

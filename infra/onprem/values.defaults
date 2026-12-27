@@ -2,3 +2,9 @@
 # or NAME=generate:<length> for a random secret made on the shop's machine. Never a master key (deploy.sh refuses one).
 # A name the shop's file already gives, even empty, is left as it is: only a name it lacks is filled.
 # scripts/gates/onprem-overlay.sh requires here every value the files need that the last release's installer did not write.
+# The off-site copy's place, a bucket as before, and what the shop's Google Drive needs once twes offsite drive gives it.
+BACKUP_OFFSITE_KIND=s3
+BACKUP_DRIVE_CLIENT_ID=
+BACKUP_DRIVE_CLIENT_SECRET=
+BACKUP_DRIVE_TOKEN=
+BACKUP_DRIVE_FOLDER=

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # What a shop's installation promises (docs/START.md § 16), read from its files merged as scripts/deploy/deploy.sh
 # merges them for TWES_INSTALL=onprem: compose.yaml, compose.prod.yaml, compose.backup.yaml, compose.backup-local.yaml
-# and compose.onprem.yaml, and with compose.backup-offsite.yaml once the off-site copy is on.
+# and compose.onprem.yaml, and with compose.backup-offsite.yaml (a bucket) or compose.backup-drive.yaml (the shop's
+# Google Drive) once the off-site copy is on.
 #   ports      only the edge publishes, on 80 and 443: the shop's network reaches nothing else, the database least of all
 #   addresses  passkeys are bound to localhost, the one name the shop's computer has; mailed links, the phone's pairing
 #              and the realtime origins name the network address LAN_HOST, which may change between two starts
@@ -50,6 +51,7 @@ SECRETS=("APP_SECRET:api worker demo-worker import-worker migrate" "APP_MFA_KEY:
   "MAILER_DSN:api worker demo-worker import-worker migrate" "MONITOR_TOKEN:api worker demo-worker import-worker migrate"
   "MONITOR_HEARTBEAT_TOKEN:backup" "BACKUP_DATABASE_PASSPHRASE:postgres backup" "BACKUP_FILES_PASSPHRASE:backup")
 OFFSITE_REQUIRED=(BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY)
+DRIVE_REQUIRED=(BACKUP_DRIVE_FOLDER BACKUP_DRIVE_CLIENT_ID)
 LAN=192.0.2.10
 # Every value the files need, made up, given as deploy.sh gives them: in an --env-file, with nothing of the developer's
 # own environment. The monitor's are left out on purpose: a shop may have none.
@@ -58,12 +60,14 @@ values=(LAN_HOST=$LAN POSTGRES_PASSWORD=gate-postgres POSTGRES_APP_PASSWORD=gate
   REALTIME_TOKEN_KEY=t REALTIME_API_KEY=a BACKUP_DATABASE_PASSPHRASE=d BACKUP_FILES_PASSPHRASE=f MONITOR_TOKEN=gate-monitor
   MONITOR_HEARTBEAT_TOKEN=gate-heartbeat)
 bucket=(BACKUP_S3_ENDPOINT=e BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r BACKUP_S3_KEY=k BACKUP_S3_SECRET=s)
+gdrive=(BACKUP_DRIVE_CLIENT_ID=i BACKUP_DRIVE_CLIENT_SECRET=c BACKUP_DRIVE_TOKEN=t BACKUP_DRIVE_FOLDER=f)
 shop=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml)
 tailnet=("${shop[@]}" compose.onprem-tailnet.yaml)
 public=("${shop[@]}" compose.onprem-public.yaml)
 both=("${tailnet[@]}" compose.onprem-public.yaml)
 offsite=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml)
-for f in "${offsite[@]}" compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+drive=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-drive.yaml compose.onprem.yaml)
+for f in "${offsite[@]}" compose.backup-drive.yaml compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
   [[ -f "$root/$f" ]] || problem "found no $f"
 done
 ((${#problems[@]})) && finish
@@ -124,6 +128,14 @@ for name in "${OFFSITE_REQUIRED[@]}"; do
   if [[ $? -eq 0 || "$out" != *"$name"* ]]; then problem "$name is not required once the off-site copy is on: it would copy nowhere"; fi
 done
 mounted "$offsite_config" "BACKUP_S3_SECRET:backup"
+
+drive_config=$(compose drive "${values[@]}" "${gdrive[@]}") || problem "docker compose config failed with the off-site copy on the shop's Drive: $drive_config"
+for name in "${DRIVE_REQUIRED[@]}"; do
+  mapfile -t rest < <(without "$name" "${values[@]}" "${gdrive[@]}")
+  out=$(compose drive "${rest[@]}")
+  if [[ $? -eq 0 || "$out" != *"$name"* ]]; then problem "$name is not required once the off-site copy goes to the shop's Drive: it would copy nowhere"; fi
+done
+mounted "$drive_config" "BACKUP_DRIVE_CLIENT_SECRET:backup" "BACKUP_DRIVE_TOKEN:backup"
 
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[]
   | select(.key != "edge" and ((.value.ports // []) | length) > 0)

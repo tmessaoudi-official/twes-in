@@ -40,7 +40,7 @@ recover_installation() { # --set and a backup's label, --damaged-pages, or neith
   [[ $# -eq 1 ]] || usage
   sealed=$1
   local passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left lost
-  local bucket=(BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY BACKUP_S3_SECRET) given='' offsite=''
+  local names given='' offsite=''
   [[ -f "$sealed" ]] || refuse "no such file: $sealed; nothing set up"
   recover_sealed=$(realpath "$sealed")
   [[ ! -f "$state/recover-in-progress" ]] || retake=1
@@ -70,14 +70,15 @@ recover_installation() { # --set and a backup's label, --damaged-pages, or neith
   folder=$(ask "The backups' folder: the lost computer's drive if it survived, or an empty folder on a second disk to bring them back into (blank: this computer's own disk):")
   source=$(recover_source "$folder") || exit 1
   if [[ "$source" == bucket ]]; then
-    # The bucket's values decide, never the switch: keys sealed before the copy was switched on say off, and proving
-    # that copy of them (twes escrow verify) compares the values, which are all its bucket opens with.
-    for name in "${bucket[@]}"; do [[ -z "$(recovered "$name")" ]] || given=1; done
-    [[ -n "$given" ]] || refuse "the lost shop kept no off-site copy (the keys' file names no bucket, BACKUP_S3_*): only its backups' drive can bring it back; nothing set up"
-    for name in "${bucket[@]}"; do
+    # Its place's values decide, never the switch: keys sealed before the copy was switched on say off, and proving
+    # that copy of them (twes escrow verify) compares the values, which are all its bucket or its Drive opens with.
+    mapfile -t names <<<"$(offsite_names "$(values=$opened; offsite_kind)")"
+    for name in "${names[@]}"; do [[ -z "$name" || -z "$(recovered "$name")" ]] || given=1; done
+    [[ -n "$given" ]] || refuse "the lost shop kept no off-site copy (the keys' file names no bucket, BACKUP_S3_*, and no Google Drive, BACKUP_DRIVE_*): only its backups' drive can bring it back; nothing set up"
+    for name in "${names[@]}"; do
       [[ -n "$(recovered "$name")" ]] || refuse "$sealed holds no $name, so the off-site copy cannot be reached; nothing set up"
     done
-    [[ "$(recovered BACKUP_OFFSITE)" == on ]] || say "the keys were sealed while the off-site copy was off: switched on here, and what the bucket holds may be old (the last change brought back is said at the end)"
+    [[ "$(recovered BACKUP_OFFSITE)" == on ]] || say "the keys were sealed while the off-site copy was off: switched on here, and what it holds may be old (the last change brought back is said at the end)"
   fi
   # Read without git's optional lock, which a status killed while refreshing the index would leave behind. Not asked of
   # a recovery taken again: what its own cut checkout half wrote reads as local changes.
@@ -165,9 +166,11 @@ recover_place() { if [[ -n "$1" ]]; then echo "$1"; else echo "this computer's o
 # Whether that folder holds the lost shop's backups or awaits them from the off-site copy. One a try before this one was
 # filling holds a part of them, and passes for whole ones by its look: what that try wrote down decides.
 recover_source() { # folder
+  local synced
   if [[ -f "$state/recover-in-progress" && "$(recover_marked 4)" == "$1" ]]; then recover_marked 3; return 0; fi
   [[ -n "$1" ]] || { echo bucket; return 0; }
   [[ "$1" == /* && -d "$1" && -w "$1" ]] || refuse "no folder at $1 that this account may write (its whole path, from /): nothing set up"
+  ! synced=$(synced_folder "$1") || refuse "$(synced_said "$1" "$synced"); a folder that holds the backups is copied out of it first; nothing set up"
   if [[ -d "$1/pgbackrest" && -d "$1/restic" ]]; then echo folder; return 0; fi
   [[ -z "$(ls -A "$1")" ]] || refuse "$1 holds something else than a shop's backups: name the backups' own folder on the drive, or an empty one; nothing set up"
   echo bucket

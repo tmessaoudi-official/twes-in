@@ -11,7 +11,9 @@
 #                                  marks as mending a security defect at the next tick, the owners and the developer mailed
 #   twes policy notify | off       the owners told in the app that a release is out, the developer mailed at once when it
 #                                  mends a security defect; or nothing
-#   twes offsite on | off          the off-site copy of the backups (its bucket's values given first)
+#   twes offsite on | off          the off-site copy of the backups, to its bucket (its values given first) or its Drive
+#   twes offsite drive | bucket    that copy to the shop's Google Drive, which its own person opens with a code, or back to
+#                                  the bucket (scripts/onprem/lib/offsite.sh)
 #   twes tick                      every quarter hour: a new network address, alerts held back, deep health (failing, the
 #                                  installation started again once before anyone is told), the backups' outcomes, their
 #                                  schedule and the steps late past their period, the signs of an attack over the hour before, then the update policy
@@ -69,7 +71,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover [--set <a backup's label>] [--damaged-pages] <sealed keys> | reset [--with-issued-documents] | rehearse <release tag | commit>" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off | drive | bucket) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover [--set <a backup's label>] [--damaged-pages] <sealed keys> | reset [--with-issued-documents] | rehearse <release tag | commit>" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -551,7 +553,7 @@ computer_zone() {
   echo "$named"
 }
 install() {
-  local own sender password alert folder email first second
+  local own sender password alert folder synced email first second
   # Each question is asked while its own answer is missing, and the value that says a group is answered is written last:
   # a refusal, a Ctrl-C or a cut in the middle of one asks it again at the next install.
   if [[ -z "$(value MAILER_DSN)" || -z "$(value MAILER_SENDER)" ]]; then
@@ -572,6 +574,7 @@ install() {
     fi
     if [[ -n "$folder" ]]; then
       [[ -d "$folder" && -w "$folder" ]] || refuse "no folder at $folder that this account may write: make it, then twes install again"
+      ! synced=$(synced_folder "$folder") || refuse "$(synced_said "$folder" "$synced")"
       set_value BACKUP_DIRECTORY "$folder"
       if ! backup_folder_ready >/dev/null; then
         set_value BACKUP_DIRECTORY ''
@@ -610,7 +613,7 @@ install() {
     say "the backups stay on this computer's own disk: a dead disk loses every invoice with its backups; plug in a second disk or a USB drive and set BACKUP_DIRECTORY in $values to a folder on it, then twes start"
   fi
   if [[ "$(value BACKUP_OFFSITE)" != on ]]; then
-    say "no copy leaves this computer: a stolen, burnt or encrypted computer loses every backup with it; give a bucket's values (BACKUP_S3_*) in $values, then twes offsite on: the folder is copied there every hour"
+    say "no copy leaves this computer: a stolen, burnt or encrypted computer loses every backup with it; twes offsite drive copies the folder every hour to the shop's Google Drive, or give a bucket's values (BACKUP_S3_*) in $values, then twes offsite on"
   fi
   # Before the first update, so a refusal's « twes install again » can already be typed as twes.
   shortcut
@@ -761,6 +764,7 @@ start() {
   [[ "$address" != 127.0.0.1 ]] || say "no network address found: only this computer opens https://localhost"
   keep_address_told
   note lan-host "$address"
+  ! why=$(backups_synced) || refuse "$why; then twes start"
   why=$(backup_folder_ready) || backup_folder_missing "$why"
   resume_cut_update
   return_checkout
@@ -1297,21 +1301,6 @@ policy() {
   esac
 }
 
-offsite() {
-  local name
-  case "${1:-}" in
-    on)
-      for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY BACKUP_S3_SECRET; do
-        [[ -n "$(value "$name")" ]] || refuse "$name is empty in $values: the bucket's values come first"
-      done ;;
-    off) ;;
-    *) usage ;;
-  esac
-  set_value BACKUP_OFFSITE "$1"
-  say "off-site copy $1"
-  start
-}
-
 # What the backup service wrote down, as `<step> <line>`, one step a line; fails when the service does not answer. The
 # backups' folder is said as they see it, `folder-id <the identity in it, or none>`, on a folder that has one. The
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
@@ -1411,6 +1400,7 @@ backup_folder_ready() {
   local folder id found=''
   folder=$(value BACKUP_DIRECTORY)
   [[ -n "$folder" ]] || return 0
+  ! backups_synced || return 1
   id=$(value BACKUP_FOLDER_ID)
   [[ -d "$folder" ]] || { echo "the backups' folder $folder is not there"; return 1; }
   [[ -f "$folder/twes-in-backups.id" ]] && read -r found < "$folder/twes-in-backups.id"
@@ -1428,12 +1418,16 @@ backup_folder_ready() {
 # Said at start and by tick, once a shop day: the application runs on, but nothing is backed up.
 backup_folder_missing() { # why
   local day
-  if [[ "$1" == *"cannot be written"* ]]; then say "$1 (is a disk full, or read-only?): make room, then twes start"
+  if [[ "$1" == *"keeps the same as"* ]]; then say "$1"
+  elif [[ "$1" == *"cannot be written"* ]]; then say "$1 (is a disk full, or read-only?): make room, then twes start"
   else say "$1: plug its drive back in, then twes start; nothing is backed up until then"; fi
   day=$(shop_day "$(now)")
   [[ "$(recall folder-told)" != "$day" ]] || return 0
   note folder-told "$day"
-  if [[ "$1" == *"cannot be written"* ]]; then
+  if [[ "$1" == *"keeps the same as"* ]]; then
+    mail_alert "[twes-in $(hostname)] Le dossier des sauvegardes est synchronisé avec internet" \
+      "Le dossier $(value BACKUP_DIRECTORY) est tenu identique à un compte sur internet (Google Drive, OneDrive, Dropbox…) : une sauvegarde effacée ou chiffrée sur cet ordinateur le serait aussi là-bas. Choisissez dans $values (BACKUP_DIRECTORY) un dossier en dehors, puis lancez twes start. Pour une copie sur le Google Drive de la boutique : twes offsite drive."
+  elif [[ "$1" == *"cannot be written"* ]]; then
     mail_alert "[twes-in $(hostname)] Le dossier des sauvegardes n'a pas pu être nommé" \
       "Le dossier $(value BACKUP_DIRECTORY) est là, mais son nom n'a pas pu être écrit : le disque de l'ordinateur ou celui des sauvegardes est sans doute plein, ou protégé en écriture. Tant qu'il n'est pas nommé, un autre disque branché à sa place ne serait pas reconnu, et aucune mise à jour ne se fait. Faites de la place (docs/RUNBOOK.md, « The disk fills »), puis lancez twes start. L'application tourne."
   elif [[ "$1" == *"not the backups' folder"* ]]; then
@@ -1507,7 +1501,7 @@ offsite_untold() {
   elif [[ -n "$folder" ]]; then where="sur $folder, le disque même de cet ordinateur"
   else where="sur le disque de cet ordinateur"; fi
   mail_alert "[twes-in $(hostname)] Aucune copie des sauvegardes hors de cet ordinateur" \
-    "Les sauvegardes sont $where, et aucune copie ne quitte cet ordinateur : un ordinateur volé, brûlé ou chiffré par un rançongiciel les perd toutes avec les factures. Donnez les valeurs d'un bucket (BACKUP_S3_*) dans $values, puis lancez twes offsite on : le dossier y sera copié toutes les heures. Ce courrier revient chaque jour tant qu'aucune copie ne part."
+    "Les sauvegardes sont $where, et aucune copie ne quitte cet ordinateur : un ordinateur volé, brûlé ou chiffré par un rançongiciel les perd toutes avec les factures. Lancez twes offsite drive pour le copier toutes les heures sur le Google Drive de la boutique, ou donnez les valeurs d'un bucket (BACKUP_S3_*) dans $values, puis lancez twes offsite on. Ce courrier revient chaque jour tant qu'aucune copie ne part."
 }
 
 # Under WSL, Linux's clock may lag Windows' after a waking, and the application dates invoices and everything it records
@@ -1969,6 +1963,8 @@ doctor_network() {
 source "$root/scripts/onprem/lib/tailscale.sh"
 # shellcheck source=scripts/onprem/lib/public.sh
 source "$root/scripts/onprem/lib/public.sh"
+# shellcheck source=scripts/onprem/lib/offsite.sh
+source "$root/scripts/onprem/lib/offsite.sh"
 # shellcheck source=scripts/onprem/lib/escrow.sh
 source "$root/scripts/onprem/lib/escrow.sh"
 # shellcheck source=scripts/onprem/lib/yearly.sh
@@ -1986,7 +1982,7 @@ outside_said() {
 }
 
 status() {
-  local failing t outcomes
+  local failing t outcomes synced
   outcomes=$(backup_outcomes) || outcomes='(the backup service does not answer)'
   echo "release:  $(tag_of "$(running)")"
   echo "address:  https://localhost, https://$(recall lan-host '(not started)')"
@@ -1998,9 +1994,12 @@ status() {
   elif [[ -z "$(value BACKUP_DIRECTORY)" ]]; then at_risk "backups to: AT RISK: $(backups_place): a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $values, then twes start"
   else at_risk "backups to: AT RISK: $(backups_place), on this computer's own disk: a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $values, then twes start"; fi
   if [[ "$(value BACKUP_OFFSITE)" == on ]]; then
-    echo "off site: on, copied every hour"
+    echo "off site: on, copied every hour to $(offsite_place)"
   else
-    at_risk "off site: AT RISK: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
+    at_risk "off site: AT RISK: off: a lost computer loses every backup; twes offsite drive, or twes offsite on once a bucket's values are given"
+  fi
+  if [[ -n "$(value BACKUP_DIRECTORY)" ]] && synced=$(synced_folder "$(value BACKUP_DIRECTORY)"); then
+    at_risk "synced:   AT RISK: $(synced_said "the backups' folder $(value BACKUP_DIRECTORY)" "$synced")"
   fi
   echo "yearly:   $(yearly_said "$outcomes")"
   echo "escrow:   $(escrow_said)"

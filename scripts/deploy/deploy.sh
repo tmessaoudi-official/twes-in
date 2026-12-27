@@ -83,7 +83,12 @@ case "$(value TWES_INSTALL)" in
     [[ "$mode" != --staging ]] || refuse "$values say TWES_INSTALL=onprem: a shop's installation is never staging"
     layers=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml)
     case "$(value BACKUP_OFFSITE)" in
-      on) layers+=(compose.backup-offsite.yaml) ;;
+      on)
+        case "$(value BACKUP_OFFSITE_KIND)" in
+          '' | s3) layers+=(compose.backup-offsite.yaml) ;;
+          drive) layers+=(compose.backup-drive.yaml) ;;
+          *) refuse "$values say BACKUP_OFFSITE_KIND=$(value BACKUP_OFFSITE_KIND): s3, a bucket, or drive, the shop's Google Drive" ;;
+        esac ;;
       '' | off) ;;
       *) refuse "$values say BACKUP_OFFSITE=$(value BACKUP_OFFSITE): on or off, nothing else" ;;
     esac

@@ -13,7 +13,7 @@ project() {
   local d f; d=$(mktemp -d)
   mkdir -p "$d/infra/onprem" "$d/infra/lan"
   mkdir -p "$d/scripts/deploy"
-  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.backup-drive.yaml compose.onprem.yaml compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
     cp "$ROOT/$f" "$d/$f"
   done
   echo "$d"
@@ -112,6 +112,10 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "an outside name matched as a prefix
 
 d=$(project); edit "$d/compose.backup-offsite.yaml" 's/\${BACKUP_S3_KEY:?[^}]*}/${BACKUP_S3_KEY:-}/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "the off-site copy switched on without its key is named" $? 1 "$out" "BACKUP_S3_KEY"
+d=$(project); edit "$d/compose.backup-drive.yaml" 's/\${BACKUP_DRIVE_FOLDER:?[^}]*}/${BACKUP_DRIVE_FOLDER:-}/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "one going to the shop's Drive without its folder is named" $? 1 "$out" "BACKUP_DRIVE_FOLDER is not required"
+d=$(project); edit "$d/compose.backup-drive.yaml" '/backup_drive_token$/,+1d'
+out=$(bash "$GATE" --root "$d" 2>&1); check "one that never mounts its access is named" $? 1 "$out" "BACKUP_DRIVE_TOKEN is no compose secret"
 
 d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^https:\/\/localhost, /https:\/\/127.0.0.1, /'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an edge that no longer answers on localhost is named" $? 1 "$out" "localhost"

@@ -229,6 +229,25 @@ case "$url" in
     [[ "$given" != none ]] || { printf '{"Status": 3, "Question":[{"name":"shop.example.org","type":%s}]}\n' "$kind"; exit 0; }
     printf '{"Status": 0, "TC": false, "Question":[{"name":"shop.example.org","type":%s}],"Answer":[{"name":"shop.example.org","type":5,"TTL":300,"data":"box.example.net."}' "$kind"
     for one in $given; do printf ',\r\n {"name":"box.example.net","type":%s,"TTL":60,"data":"%s"}' "$kind" "$one"; done; printf ']}\n' ;;
+  # Google, asked for a shop's Drive (its fields come on the input, kept in drive.asked): a code, DRIVE_CODE's error in its
+  # place, then for each asking what DRIVE_ANSWERS says next, words apart: an error, « lost » for a connection that drops,
+  # « granted » for an access, « other » for one to something else, « brief » for one that does not last.
+  https://oauth2.googleapis.com/device/code) { cat; echo; } >> "$TMPDIR/drive.asked"
+    [[ "${DRIVE_CODE:-}" != silent ]] || exit 6
+    [[ -z "${DRIVE_CODE:-}" ]] || { printf '{\n  "error": "%s"\n}' "$DRIVE_CODE"; exit 0; }
+    printf '{\n  "device_code": "AH-1Ng/3x",\n  "user_code": "GQVQ-JKEC",\n  "expires_in": %s,\n  "interval": %s,\n  "verification_url": "https://www.google.com/device"\n}' "${DRIVE_ENDS:-1800}" "${DRIVE_EVERY:-1}" ;;
+  https://oauth2.googleapis.com/token) { cat; echo; } >> "$TMPDIR/drive.asked"
+    n=$(($(cat "$TMPDIR/drive.tries" 2>/dev/null || echo 0) + 1)); echo "$n" > "$TMPDIR/drive.tries"
+    read -ra said <<<"${DRIVE_ANSWERS:-granted}"; ((n <= ${#said[@]})) || n=${#said[@]}
+    refresh=', "refresh_token": "1//03-aB_c.D~e+f="' scope=https://www.googleapis.com/auth/drive.file
+    case "${said[n - 1]}" in
+      lost) exit 28 ;;
+      granted) ;;
+      other) scope=https://www.googleapis.com/auth/drive.appdata ;;
+      brief) refresh='' ;;
+      *) printf '{\n  "error": "%s",\n  "error_description": "Said"\n}' "${said[n - 1]}"; exit 0 ;;
+    esac
+    printf '{\n  "access_token": "ya29.a0",\n  "expires_in": 3599%s,\n  "scope": "%s",\n  "token_type": "Bearer"\n}' "$refresh" "$scope" ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   # One of the computer's own IPv6 addresses: nothing there, unless ANSWERS6 names the scheme that does.
   http://\[* | https://\[*) [[ "${ANSWERS6:-}" == "${url%%:*}" ]] || exit 7 ;;
@@ -610,8 +629,7 @@ out=$(PLATFORM=wsl twes "$d" install); check "install again under WSL with Docke
 d=$(bare); mkdir -p "$TMPDIR/usb"
 out=$(BACKUPS=$TMPDIR/usb answers | twes "$d" install); check "a backup folder given is the backups' folder" $? 0 "$(value_of "$d" BACKUP_DIRECTORY)" "$TMPDIR/usb"
 [[ "$out" != *"a dead disk"* ]]; check "  no word about this computer's own disk" $? 0 "$out" ""
-check "  but no copy off the computer: what a lost one costs, and how to send one" 0 0 "$out" "no copy leaves this computer: a stolen, burnt or encrypted computer loses every backup with it; give a bucket's values (BACKUP_S3_*) in"
-check "  every hour" 0 0 "$out" "then twes offsite on: the folder is copied there every hour"
+check "  but no copy off the computer: what a lost one costs, and how to send one" 0 0 "$out" "no copy leaves this computer: a stolen, burnt or encrypted computer loses every backup with it; twes offsite drive copies the folder every hour to the shop's Google Drive, or give a bucket's values (BACKUP_S3_*) in"
 check "  the folder named by an identity, written in it and in the values" 0 0 "$(cat "$TMPDIR/usb/twes-in-backups.id")" "$(value_of "$d" BACKUP_FOLDER_ID)"
 [[ "$(value_of "$d" BACKUP_FOLDER_ID)" =~ ^[0-9a-f-]{36}$ ]]; check "  a uuid" $? 0 "$(value_of "$d" BACKUP_FOLDER_ID)" ""
 
@@ -1127,6 +1145,87 @@ sed -i -e 's|^BACKUP_S3_ENDPOINT=.*|BACKUP_S3_ENDPOINT=s3.example|' -e 's|^BACKU
   -e 's|^BACKUP_S3_KEY=.*|BACKUP_S3_KEY=k|' -e 's|^BACKUP_S3_SECRET=.*|BACKUP_S3_SECRET=s|' "$d/etc/install.env"
 out=$(twes "$d" offsite on); check "  given, it is switched on" $? 0 "$(grep '^BACKUP_OFFSITE=' "$d/etc/install.env")" "BACKUP_OFFSITE=on"
 check "  and the installation started again over it" 0 0 "$(deployed)" "--again"
+check "  where it goes, said" 0 0 "$(twes "$d" status)" "off site: on, copied every hour to the bucket b"
+
+# twes offsite drive: the shop's Google Drive, opened by its own person with a code.
+CLIENT=123-abc.apps.googleusercontent.com
+PASS='a long shop passphrase'
+driving() { rm -f "$TMPDIR/drive.asked" "$TMPDIR/drive.tries" "$TMPDIR/curl.calls"; twes "$@"; }
+drive_untouched() { grep -E '^BACKUP_(DRIVE_[A-Z_]+|OFFSITE_KIND|OFFSITE)=' "$1/etc/install.env" | tr '\n' ' '; }
+NO_DRIVE="BACKUP_OFFSITE=off BACKUP_OFFSITE_KIND=s3 BACKUP_DRIVE_CLIENT_ID= BACKUP_DRIVE_CLIENT_SECRET= BACKUP_DRIVE_TOKEN= BACKUP_DRIVE_FOLDER= "
+d=$(installed)
+out=$(printf '%s\nGOCSPX-se_cret\n' "$CLIENT" | DRIVE_ANSWERS="authorization_pending lost granted" driving "$d" offsite drive)
+check "twes offsite drive: on, to the shop's Google Drive" $? 0 "$out" "off-site copy on, to the shop's Google Drive, folder twes-in-"
+check "  the page to open and the code to type, said" 0 0 "$out" "open https://www.google.com/device
+and type GQVQ-JKEC"
+check "  asked for the files it writes there, and nothing else" 0 0 "$(sed -n 1p "$TMPDIR/drive.asked")" "client_id=$CLIENT&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file"
+check "  asked again until it is allowed, a connection lost meanwhile" 0 0 "$(cat "$TMPDIR/drive.tries")" "3"
+check "  with the code Google gave" 0 0 "$(sed -n 2p "$TMPDIR/drive.asked")" "client_id=$CLIENT&client_secret=GOCSPX-se_cret&device_code=AH-1Ng%2F3x&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code"
+[[ "$(cat "$TMPDIR/curl.calls")" != *GOCSPX* && "$(cat "$TMPDIR/curl.calls")" != *AH-1Ng* ]]; check "  neither secret nor code on curl's command line" $? 0 "$(cat "$TMPDIR/curl.calls")" ""
+[[ "$out" != *GOCSPX* && "$out" != *1//03* ]]; check "  nor either secret said" $? 0 "$out" ""
+check "  the access kept as Google gave it, byte for byte" 0 0 "[$(value_of "$d" BACKUP_DRIVE_TOKEN)]" "[1//03-aB_c.D~e+f=]"
+check "  its client" 0 0 "$(value_of "$d" BACKUP_DRIVE_CLIENT_ID) $(value_of "$d" BACKUP_DRIVE_CLIENT_SECRET)" "$CLIENT GOCSPX-se_cret"
+check "  the kind, and the switch" 0 0 "$(value_of "$d" BACKUP_OFFSITE_KIND) $(value_of "$d" BACKUP_OFFSITE)" "drive on"
+check "  the values still their owner's alone" 0 0 "$(stat -c %a "$d/etc/install.env")" "600"
+check "  the installation started again over it" 0 0 "$(deployed)" "--again"
+folder=$(value_of "$d" BACKUP_DRIVE_FOLDER)
+[[ "$folder" =~ ^twes-in-[A-Za-z0-9-]+-20261021$ ]]; check "  a folder of this shop's own" $? 0 "$folder" ""
+check "  status says where" 0 0 "$(twes "$d" status)" "off site: on, copied every hour to the shop's Google Drive, folder $folder"
+printf '%s\n%s\n' "$PASS" "$PASS" | twes "$d" escrow "$(mktemp -d)" > /dev/null
+check "  the sealed keys hold what opens it" 0 0 "$(bash -c '. "$1"; escrow_keys "$2"' _ "$HERE/onprem/lib/escrow.sh" "$d/etc/install.env" | sed 's/=.*//' | grep -E 'DRIVE|KIND' | tr '\n' ' ')" \
+  "BACKUP_DRIVE_CLIENT_ID BACKUP_DRIVE_CLIENT_SECRET BACKUP_DRIVE_FOLDER BACKUP_DRIVE_TOKEN BACKUP_OFFSITE_KIND "
+# The access taken back at Google, or six months unused: asked again, its client known, the same folder gone on with.
+sed -i 's/^BACKUP_DRIVE_TOKEN=.*/BACKUP_DRIVE_TOKEN=old/' "$d/etc/install.env"
+out=$(AT=$((NOON + 40 * 86400)) driving "$d" offsite drive < /dev/null); check "  run again: another access, no question asked" $? 0 "$(value_of "$d" BACKUP_DRIVE_TOKEN)" "1//03"
+check "    in the same folder" 0 0 "$(value_of "$d" BACKUP_DRIVE_FOLDER)" "$folder"
+out=$(driving "$d" offsite off); check "  switched off" $? 0 "$(value_of "$d" BACKUP_OFFSITE) $(value_of "$d" BACKUP_OFFSITE_KIND)" "off drive"
+out=$(driving "$d" offsite on); check "  and on again, still the Drive" $? 0 "$(value_of "$d" BACKUP_OFFSITE) $(value_of "$d" BACKUP_OFFSITE_KIND)" "on drive"
+out=$(driving "$d" offsite bucket); check "  back to a bucket: its values first" $? 1 "$out" "BACKUP_S3_ENDPOINT is empty"
+check "    nothing changed" 0 0 "$(value_of "$d" BACKUP_OFFSITE) $(value_of "$d" BACKUP_OFFSITE_KIND)" "on drive"
+sed -i 's/^\(BACKUP_S3_[A-Z]*\)=$/\1=there/' "$d/etc/install.env"
+out=$(driving "$d" offsite bucket); check "    given, it goes there" $? 0 "$(value_of "$d" BACKUP_OFFSITE) $(value_of "$d" BACKUP_OFFSITE_KIND)" "on s3"
+d=$(installed); sed -i 's/^BACKUP_OFFSITE_KIND=.*/BACKUP_OFFSITE_KIND=drive/' "$d/etc/install.env"
+out=$(driving "$d" offsite on); check "  on, its access never given: said how" $? 1 "$out" "twes offsite drive asks for"
+d=$(installed); sed -i 's/^BACKUP_OFFSITE_KIND=.*/BACKUP_OFFSITE_KIND=ftp/' "$d/etc/install.env"
+out=$(driving "$d" offsite on); check "  a kind nobody knows refused" $? 1 "$out" "BACKUP_OFFSITE_KIND=ftp"
+d=$(installed); sed -i '/^BACKUP_\(OFFSITE_KIND\|DRIVE_[A-Z_]*\)=/d' "$d/etc/install.env"
+out=$(printf '%s\ns\n' "$CLIENT" | driving "$d" offsite drive); check "  a shop installed before Drive: its values added" $? 0 "$(value_of "$d" BACKUP_OFFSITE_KIND) $(value_of "$d" BACKUP_DRIVE_TOKEN)" "drive 1//03"
+d=$(installed)
+drive_refused() { check "  $1" "$code" 1 "$out" "$2"; check "    nothing written" 0 0 "[$(drive_untouched "$d")]" "[$NO_DRIVE]"; }
+out=$(printf 'my client\n' | driving "$d" offsite drive); code=$?; drive_refused "a client's id that is none refused" "ends in .apps.googleusercontent.com"
+out=$(printf '%s\n\n' "$CLIENT" | driving "$d" offsite drive); code=$?; drive_refused "no secret refused" "a Google client's secret"
+[[ ! -e "$TMPDIR/drive.asked" ]]; check "    Google not asked" $? 0 "" ""
+while IFS='|' read -r code_says answers name wanted; do
+  out=$(printf '%s\ns\n' "$CLIENT" | DRIVE_CODE=$code_says DRIVE_ANSWERS=$answers driving "$d" offsite drive); code=$?; drive_refused "$name" "$wanted"
+done <<'CASES'
+silent||no internet|Google does not answer
+invalid_client||a client Google does not know|TVs and Limited Input devices
+|access_denied|the person says no|did not allow it
+|expired_token|the code over|gives another
+|org_internal|an organization that forbids it|its administrator
+|new_error|an error nobody wrote down|Google refused (new_error)
+|brief|an access that does not last|no lasting access
+|other|something else allowed|something else than writing its own files
+CASES
+out=$(printf '%s\ns\n' "$CLIENT" | DRIVE_ENDS=1 DRIVE_ANSWERS=authorization_pending driving "$d" offsite drive); code=$?; drive_refused "nobody comes" "nobody allowed it in time"
+
+# A folder a program keeps the same as an account on the internet is no place for the backups.
+d=$(installed); drives=$(mktemp -d); mkdir -p "$drives/G/My Drive/twes" "$drives/OneDrive - Shop/twes" "$drives/plain/Dropbox-old/twes" "$drives/mirrored/a/twes" "$drives/usb"
+ln -s "$drives/G/My Drive" "$drives/usb/link"; mkdir "$drives/mirrored/.tmp.driveupload"
+for folder in "G/My Drive/twes" "OneDrive - Shop/twes" mirrored/a/twes usb/link/twes; do
+  sed -i -e '/^BACKUP_FOLDER_ID=/d' -e "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$drives/$folder|" "$d/etc/install.env"; : > "$TMPDIR/deploy.calls"
+  out=$(twes "$d" start); check "backups in a synced folder refused: $folder" $? 1 "$out" "keeps the same as an account on the internet"
+  [[ "$(deployed)" != *--again* && ! -e "$drives/$folder/twes-in-backups.id" ]]; check "  nothing started, nothing written there" $? 0 "$(deployed)" ""
+done
+check "  the way to a copy on Drive said" 0 0 "$out" "twes offsite drive"
+out=$(twes "$d" tick); check "  the developer mailed at the tick" $? 0 "$(subject)" "synchronis"
+sed -i "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$drives/plain/Dropbox-old/twes|" "$d/etc/install.env"
+out=$(twes "$d" start); check "  a name that only begins as one of theirs taken" $? 0 "$out" "running:"
+# One named before twes looked: its backups go on, and status says what they are worth.
+d=$(installed); echo older > "$drives/G/My Drive/twes/twes-in-backups.id"
+sed -i "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$drives/G/My Drive/twes|" "$d/etc/install.env"; echo BACKUP_FOLDER_ID=older >> "$d/etc/install.env"
+out=$(twes "$d" start); check "  one a shop has used until now: it still opens" $? 0 "$out" "running:"
+check "    at risk in status" 0 0 "$(twes "$d" status)" "synced:   AT RISK: the backups' folder $drives/G/My Drive/twes is inside $drives/G/My Drive"
 
 # A restore stops every container and runs for longer than a quarter hour: held, nothing scheduled starts them again.
 d=$(installed)
@@ -1437,7 +1536,7 @@ check "twes status names a late step" 0 0 "$(LATE="copy 90000 14400\n" twes "$d"
 d=$(OFFSITE_UNTOLD=1 installed)
 out=$(twes "$d" tick); check "no copy off the computer: the developer mailed" $? 0 "$(subject)" "Aucune copie des sauvegardes hors de cet ordinateur"
 check "  saying the backups sit on this computer's own disk, and what to do" 0 0 "$(mailed)" "sur le disque de cet ordinateur"
-check "  the bucket's values, then twes offsite on" 0 0 "$(mailed)" "twes offsite on"
+check "  the shop's Google Drive, or a bucket's values" 0 0 "$(mailed)" "Lancez twes offsite drive"
 out=$(AT=$((NOON + 900)) twes "$d" tick); [[ -z "$(mailed)" ]]; check "  once a day, not every quarter hour" $? 0 "$(mailed)" ""
 out=$(AT=$((NOON + 86400)) twes "$d" tick); check "  and again the next day while it lasts" $? 0 "$(subject)" "Aucune copie des sauvegardes"
 mkdir -p "$TMPDIR/usb"; echo "BACKUP_DIRECTORY=$TMPDIR/usb" >> "$d/etc/install.env"
@@ -1446,7 +1545,7 @@ echo BACKUP_OFFSITE=on >> "$d/etc/install.env"
 out=$(AT=$((NOON + 3 * 86400)) twes "$d" tick); [[ "$(mailed)" != *"Aucune copie"* ]]; check "  off site on: never" $? 0 "$(mailed)" ""
 d=$(installed)
 check "status says where the backups are and that none leaves the computer" 0 0 "$(twes "$d" status)" "backups to: AT RISK: this computer's own disk (Docker volume backup-local): a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $d/etc/install.env, then twes start
-off site: AT RISK: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
+off site: AT RISK: off: a lost computer loses every backup; twes offsite drive, or twes offsite on once a bucket's values are given"
 check "  in red on a terminal, both" 0 0 "[$(CLICOLOR_FORCE=1 twes "$d" status | grep -cF $'\033[31m')]" "[2]"
 [[ "$(twes "$d" status)" != *$'\033'* ]]; check "  no colour in a file" $? 0 "" ""
 mkdir -p "$TMPDIR/partition" "$TMPDIR/usb"; echo "BACKUP_DIRECTORY=$TMPDIR/partition" >> "$d/etc/install.env"
@@ -1963,7 +2062,6 @@ out=$(at_release "$d"); check "  only a first install that failed: the newest re
 out=$(LC_ALL=C grep -n '[^ -~	]' "$HERE/onprem/install.ps1" 2>&1); check "the Windows installer is plain ASCII" $? 1 "$out" ""
 
 # twes export and twes verify-export: one archive, its MANIFEST sealed with the person's passphrase, read back whole.
-PASS='a long shop passphrase'
 mkdir -p "$TMPDIR/backup-tree/pgbackrest" "$TMPDIR/edge-ca/local"; echo wal > "$TMPDIR/backup-tree/pgbackrest/archive"; echo root > "$TMPDIR/edge-ca/local/root.crt"
 exported() { BACKUP_TREE=$TMPDIR/backup-tree BACKUP_LABEL=$LABEL twes "$@"; } # shop folder, then export's arguments
 archive_in() { compgen -G "$1/twes-export-*.tar" | head -n 1; }
@@ -2460,6 +2558,7 @@ check "  said" 0 0 "$out" "$NEW is not signed by the release key pinned here: pa
 refused_recovering() { # name, wanted answer; the answers and settings before it
   check "  $1" "$code" 1 "$out" "$2"; check "    nothing written" 0 0 "[$(imported_nothing "$n")$(marks "$n")$(deployed)]" "[]"
 }
+fresh; mkdir "$into/OneDrive"; out=$(typed "$into/OneDrive" | recovering "$n" recover "$e"); code=$?; refused_recovering "a folder a program keeps on the internet refused" "keeps the same as an account on the internet"
 fresh; echo x > "$into/photos"; out=$(typed "$into" | recovering "$n" recover "$e"); code=$?; refused_recovering "a folder holding something else refused" "holds something else than a shop's backups"
 fresh; out=$(typed "$into/none" | recovering "$n" recover "$e"); code=$?; refused_recovering "a folder that is not there refused" "no folder at $into/none"
 fresh; out=$(printf 'not it\n' | recovering "$n" recover "$e"); code=$?; refused_recovering "a wrong passphrase refused" "the passphrase does not open"
@@ -2479,6 +2578,12 @@ check "  said, as the bucket may hold an old copy" 0 0 "$out" "the keys were sea
 check "  which goes on from here" 0 0 "$(value_of "$n" BACKUP_OFFSITE)" "on"
 fresh; typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$o/part.gpg" > /dev/null 2>&1; out=$(typed '' | recovering "$n" recover "$o/part.gpg")
 check "  cut once it came, then taken again: still on" $? 0 "$(value_of "$n" BACKUP_OFFSITE) $(road)" "on --prepare --compose stop folder-check pgbackrest"
+# The off-site copy on the shop's Google Drive, by the values its keys hold.
+driven() { without -e 's/^\(BACKUP_S3_[A-Z]*\)=.*/\1=/' -e 's/^BACKUP_OFFSITE_KIND=.*/BACKUP_OFFSITE_KIND=drive/' -e 's/^\(BACKUP_DRIVE_[A-Z_]*\)=.*/\1=there/' "$@"; }
+driven; fresh; out=$(typed '' yes | recovering "$n" recover "$o/part.gpg"); check "recover: from the shop's Google Drive" $? 0 "$out" "brought back: $NEW"
+check "  fetched there" 0 0 "$(road)" "--compose stop bring-back pgbackrest"
+check "  the copy going on to it" 0 0 "$(value_of "$n" BACKUP_OFFSITE) $(value_of "$n" BACKUP_OFFSITE_KIND) $(value_of "$n" BACKUP_DRIVE_TOKEN)" "on drive there"
+driven -e 's/^BACKUP_DRIVE_TOKEN=there$/BACKUP_DRIVE_TOKEN=/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "a Drive whose access is not in the keys refused, named" "holds no BACKUP_DRIVE_TOKEN"
 # Cut short once it began writing: held, every door naming the way on, taken again from the start by the same command.
 fresh; out=$(typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$e"); check "recover: a restore that fails: held, said how to go on" $? 1 "$out" "the installation is held, half set up; twes recover $e again takes it from the start"
 check "  held and marked" 0 0 "[$(marks "$n")]" "[hold recover-in-progress ]"

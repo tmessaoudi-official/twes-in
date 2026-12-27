@@ -12,9 +12,12 @@
 # `local` drills a shop's backups instead (compose.backup-local.yaml, docs/START.md § 16): the repositories in a folder,
 # copied off site to the stand-in bucket (compose.backup-offsite.yaml), the copy an update takes first restored by its
 # label, and the latest restored after the folder itself is lost, from the off-site copy alone.
+# `drive` drills that shop with its off-site copy on its Google Drive (compose.backup-drive.yaml), played by a folder
+# behind the same rclone remote: the folder comes back from the Drive, then again from the copy the developer's machine
+# pulled of it, the Drive emptied as whoever held the shop's computer could.
 # Runs under the compose project `twes-drill` only, with volumes of its own, which it removes at the end: it never
 # reaches a development stack, and refuses to run under any other project name.
-# Usage: scripts/backup/restore-drill.sh [bucket|local]   (make backup-drill [DRILL=local]; CI's restore-drill workflow)
+# Usage: scripts/backup/restore-drill.sh [bucket|local|drive]   (make backup-drill [DRILL=local|drive]; CI's restore-drill workflow)
 set -euo pipefail
 
 PROJECT=twes-drill
@@ -25,9 +28,11 @@ mode=${1:-bucket}
 case "$mode" in
   bucket) destination="$root/compose.backup-bucket.yaml" ;;
   local) destination="$root/compose.backup-local.yaml:$root/compose.backup-offsite.yaml" ;;
-  *) echo "Usage: restore-drill.sh [bucket|local]" >&2; exit 2 ;;
+  drive) destination="$root/compose.backup-local.yaml:$root/compose.backup-drive.yaml" ;;
+  *) echo "Usage: restore-drill.sh [bucket|local|drive]" >&2; exit 2 ;;
 esac
 export COMPOSE_FILE="$root/compose.yaml:$root/compose.prod.yaml:$root/compose.backup.yaml:$destination:$root/scripts/backup/drill.compose.yaml"
+if [[ "$mode" == drive ]]; then COMPOSE_FILE+=":$root/scripts/backup/drill-drive.compose.yaml"; fi
 # The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
 if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then COMPOSE_FILE+=":$root/compose.extra-ca.yaml"; fi
 export COMPOSE_PROFILES=
@@ -36,7 +41,7 @@ VOLUMES=(twes-drill-pg-a twes-drill-pg-t twes-drill-pg-b twes-drill-pg-u)
 # A shop's folder as a host path, as on a second disk: the services write it as their own users, so it is emptied
 # through one of them before the run's directory goes.
 export BACKUP_DIRECTORY=$DRILL_DIR/backup
-mkdir -p "$BACKUP_DIRECTORY"
+mkdir -p "$BACKUP_DIRECTORY" "$DRILL_DIR/drive" "$DRILL_DIR/pulled"
 
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'restore-drill: %-58s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
@@ -70,9 +75,9 @@ settled() {
   [[ "$(sql "SELECT count(*) FROM demo_sandbox WHERE state = 'ready'")" == 2 ]] || fail "the demo pool holds no ready company per country"
 }
 
-# The shop's folder emptied by root in the backup image, which wrote it; the stack's containers are gone by then.
-empty_folder() {
-  docker run --rm -v "$BACKUP_DIRECTORY:/backup" --entrypoint sh twes-in-postgres-backup -c 'rm -rf /backup/* /backup/.[!.]*'
+# A folder of the run's emptied by root in the backup image, which wrote it; the stack's containers are gone by then.
+empty_folder() { # the folder, the shop's own when none is named
+  docker run --rm -v "${1:-$BACKUP_DIRECTORY}:/emptied" --entrypoint sh twes-in-postgres-backup -c 'rm -rf /emptied/* /emptied/.[!.]*'
 }
 
 cleanup() {
@@ -80,7 +85,8 @@ cleanup() {
   if ((status != 0)); then dc logs --no-color --tail 80 s3 postgres backup api migrate 2>/dev/null || true; fi
   dc --profile restore down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume rm "${VOLUMES[@]}" >/dev/null 2>&1 || true
-  if [[ "$mode" == local ]]; then empty_folder >/dev/null 2>&1 || true; fi
+  if [[ "$mode" != bucket ]]; then empty_folder >/dev/null 2>&1 || true; fi
+  if [[ "$mode" == drive ]]; then empty_folder "$DRILL_DIR/drive" >/dev/null 2>&1 || true; empty_folder "$DRILL_DIR/pulled" >/dev/null 2>&1 || true; fi
   rm -rf "$DRILL_DIR"
   exit "$status"
 }
@@ -94,6 +100,8 @@ export APP_MFA_KEY=$(head -c 32 /dev/urandom | base64) POSTGRES_PASSWORD=$(rando
 export MAILER_DSN=smtp://mailpit:1025
 export BACKUP_S3_ENDPOINT=s3 BACKUP_S3_PORT=8333 BACKUP_S3_BUCKET=twes-backups BACKUP_S3_REGION=us-east-1 BACKUP_S3_URI_STYLE=path
 export BACKUP_S3_KEY=drill$(random 24 12) BACKUP_S3_SECRET=$(random 48 32)
+# A Drive's, which its stand-in never reads: the layer requires each.
+export BACKUP_DRIVE_CLIENT_ID=drill.apps.invalid BACKUP_DRIVE_CLIENT_SECRET=drill BACKUP_DRIVE_TOKEN=1//drill BACKUP_DRIVE_FOLDER=twes-in-drill
 export BACKUP_DATABASE_PASSPHRASE=$(random 48 40) BACKUP_FILES_PASSPHRASE=$(random 48 40)
 export DRILL_PG_DATA=twes-drill-pg-a
 
@@ -102,7 +110,7 @@ source "$root/scripts/backup/stand-in-bucket.sh"
 stand_in_bucket_keys
 step "images built, keys and certificate made"
 
-stand_in_bucket_up
+if [[ "$mode" != drive ]]; then stand_in_bucket_up; fi
 dc up -d --build --wait postgres gotenberg api backup worker demo-worker import-worker centrifugo mailpit
 step "stack up: production api and workers, archiving database, backup service ready"
 
@@ -114,7 +122,7 @@ settled
 dc stop worker demo-worker import-worker >/dev/null
 step "two demo companies built: issued invoices, PDFs, stock"
 
-if [[ "$mode" == local ]]; then
+if [[ "$mode" != bucket ]]; then
   # A shop's schedule (twes-backup due) on a new install: nothing done yet, so it takes the full backup, the copy, the
   # read-back and the month's restore check by itself, each under the lock and written down in the outcome volume, and
   # the next run finds nothing due. The check's promoted copy must leave no timeline in the folder: the restores below
@@ -177,7 +185,7 @@ dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes check >/de
 dc exec -T backup twes-backup diff
 step "rows and a demo company written either side of $target, WAL archived"
 
-if [[ "$mode" == local ]]; then
+if [[ "$mode" != bucket ]]; then
   # What an update takes first (scripts/onprem/twes): the label it names is what a restore goes back to.
   label=$(dc exec -T backup twes-backup before-update | sed -n 's/.*before-update: //p')
   [[ "$label" =~ ^[0-9]{8}-[0-9]{6}F(_[0-9]{8}-[0-9]{6}[DI])?$ ]] || fail "the copy before an update named no backup: [$label]"
@@ -191,7 +199,7 @@ dc exec -T api sh -c 'head -c 65536 /dev/urandom > /app/var/files/restore-drill.
 dc exec -T backup twes-backup copy
 # What the weekly check runs: the database's repository read back whole, and the files' (a bucket's, one part in four).
 dc exec -T backup twes-backup verify
-if [[ "$mode" == local ]]; then
+if [[ "$mode" != bucket ]]; then
   sql "SELECT pg_switch_wal()" >/dev/null
   dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes check >/dev/null
   dc exec -T backup twes-backup offsite
@@ -207,7 +215,7 @@ dc exec -T backup pg_restore --list < "$DRILL_DIR/yearly.dump" > "$DRILL_DIR/yea
 # Made at the first run, before the drill's own table: the invoices are what ten years are kept for.
 grep -q "TABLE DATA public invoice_line " "$DRILL_DIR/yearly.list" || fail "the yearly dump does not hold the invoices"
 if said=$(dc exec -T -e OFFSITE_REPOSITORY="$yearly" -e AWS_ACCESS_KEY_ID=the-computers-own -e OFFSITE_PRUNE_KEY="$BACKUP_S3_KEY" \
-  -e OFFSITE_PRUNE_SECRET="$BACKUP_S3_SECRET" backup twes-backup prune-offsite < /dev/null 2>&1); then
+  -e OFFSITE_PRUNE_SECRET="$BACKUP_S3_SECRET" -e OFFSITE_PRUNE_DRIVE=yes backup twes-backup prune-offsite < /dev/null 2>&1); then
   fail "a fourteen days' prune ran on the yearly archives: $said"
 fi
 [[ "$said" == *"holds the yearly archives"* ]] || fail "the fourteen days' prune of the yearly archives failed for another reason: $said"
@@ -216,7 +224,7 @@ step "the year's archive made once, read back, its prune at fourteen days refuse
 dc exec -T api sh -c 'head -c 65536 /dev/urandom > /app/var/files/restore-drill.bin'
 step "nightly dump and files copied, both repositories verified"
 
-if [[ "$mode" == local ]]; then
+if [[ "$mode" != bucket ]]; then
   # The same step on a copy of the folder with four bytes changed in one file, its size kept, as a failing disk does, or
   # one file gone: it must fail each time, or the week's read-back proves nothing. Outcomes of its own, and a lock.
   damaged() { # what is damaged, the step that must find it, the words it must say, the shell line doing the damage
@@ -284,7 +292,7 @@ same_figures "$before" "$got_figures" "to $target"
 step "restored to the moment between the rows: [1], the figures read before it"
 
 latest=1,2
-if [[ "$mode" == local ]]; then
+if [[ "$mode" != bucket ]]; then
   latest=1,2,3
   restore_into twes-drill-pg-u "--set=$label" --type=immediate --target-action=promote
   DRILL_PG_DATA=twes-drill-pg-u dc run -d --no-deps --name twes-drill-update postgres postgres -c archive_mode=off >/dev/null
@@ -308,6 +316,18 @@ if [[ "$mode" == local ]]; then
   said=$(dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none restore twes-backup bring-back < /dev/null 2>&1) \
     || fail "the folder did not come back from the off-site copy: $said"
   step "the lost folder brought back from the off-site copy"
+fi
+if [[ "$mode" == drive ]]; then
+  # Whoever holds the shop's computer can empty its Drive too: what the developer's machine pulled before stays, and
+  # opens the same way.
+  dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none restore twes-backup pull-drive < /dev/null || fail "the Drive was not pulled"
+  empty_folder; empty_folder "$DRILL_DIR/drive"
+  if said=$(dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none restore twes-backup pull-drive < /dev/null 2>&1); then
+    fail "an emptied Drive was pulled as if nothing had happened: $said"
+  fi
+  said=$(dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none -e OFFSITE_REPOSITORY=/copy/offsite restore twes-backup bring-back < /dev/null 2>&1) \
+    || fail "the folder did not come back from the developer's copy of the Drive: $said"
+  step "the Drive pulled, then emptied with the folder: the folder brought back from the pulled copy"
 fi
 restore_into twes-drill-pg-b --type=default
 got=$(rows_in twes-drill-pg-b)
@@ -341,5 +361,6 @@ left=$(dc exec -T backup ls -A /var/lib/twes-backup/dump) || fail "the volume of
 [[ -z "$left" ]] || fail "a plain dump lies on the disk beside the encrypted backups: $left"
 step "files ($(wc -l < "$DRILL_DIR/files.recorded") named) and nightly dump restored from restic, identical"
 
-if [[ "$mode" == local ]]; then whence="the off-site copy alone"; else whence="the bucket alone"; fi
+if [[ "$mode" != bucket ]]; then whence="the off-site copy alone"; else whence="the bucket alone"; fi
+if [[ "$mode" == drive ]]; then whence="the pulled copy of the Drive alone"; fi
 printf 'restore-drill: OK (%s) — restored from %s in %ss in all\n' "$mode" "$whence" "$(($(date +%s) - started))"

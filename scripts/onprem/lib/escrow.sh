@@ -12,8 +12,8 @@
 escrow_part='' escrow_opened=''
 
 # What a lost computer's backups cannot be brought back without: the keys, and where the copies are.
-escrow_keys() { # a values file: its lines naming a key or the bucket, one per name, the last as every reader takes it
-  awk -F= '($1 ~ /^[A-Z0-9_]+(_KEY|_SECRET|_PASSPHRASE|_PASSWORD|_TOKEN)$/ || $1 ~ /^BACKUP_S3_[A-Z_]+$/) && substr($0, length($1) + 2) != "" { line[$1] = $0 }
+escrow_keys() { # a values file: its lines naming a key or where the off-site copy is, one per name, the last as every reader takes it
+  awk -F= '($1 ~ /^[A-Z0-9_]+(_KEY|_SECRET|_PASSPHRASE|_PASSWORD|_TOKEN)$/ || $1 ~ /^BACKUP_(S3|DRIVE)_[A-Z_]+$/ || $0 == "BACKUP_OFFSITE_KIND=drive") && substr($0, length($1) + 2) != "" { line[$1] = $0 }
     END { for (name in line) print line[name] }' "$1" | LC_ALL=C sort
 }
 escrow_digest() { escrow_keys "$values" | sha256sum | cut -d' ' -f1; }

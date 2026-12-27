@@ -20,7 +20,7 @@ edit() { sed -i "$2" "$1"; }
 
 echo "secrets-overlay gate"
 d=$(project)
-out=$(bash "$GATE" --root "$d" 2>&1); check "every installation as shaped passes" $? 0 "$out" "OK — 6 installations"
+out=$(bash "$GATE" --root "$d" 2>&1); check "every installation as shaped passes" $? 0 "$out" "OK — 7 installations"
 
 # Compose 2.38 drops a `!reset` reached through an alias, so the workers kept what the block reset: read from the
 # files, whichever Compose runs the gate.

@@ -19,6 +19,7 @@ on:
       - compose.backup-bucket.yaml
       - compose.backup-local.yaml
       - compose.backup-offsite.yaml
+      - compose.backup-drive.yaml
       - infra/postgres/**
       - scripts/backup/**
       - .github/workflows/restore-drill.yml
@@ -35,11 +36,15 @@ jobs:
   drill:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # Each on a machine of its own, at the same time: a server's bucket, a shop's folder copied to a bucket, and to its Drive.
+    strategy:
+      fail-fast: false
+      matrix:
+        drill: [bucket, local, drive]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # The images are built as the version git says each part is, which counts the day's changes.
         with:
           fetch-depth: 0
       - run: bash scripts/build-version.sh --env >> "$GITHUB_ENV"
-      - run: make backup-drill
-      - run: make backup-drill DRILL=local
+      - run: make backup-drill DRILL=${{ matrix.drill }}

@@ -19,7 +19,7 @@
 #                             (RESTORE_CHECK_SERVES, compose.backup-local.yaml) the copy is first served to its twes tick,
 #                             which runs the application's data check on it and says what it found
 #   twes-backup served WORD   what that data check found, said by twes tick: clean, found <count> or not-run
-#   twes-backup offsite       a shop's whole local folder copied off site, when compose.backup-offsite.yaml is on
+#   twes-backup offsite       a shop's whole local folder copied off site, when that copy is switched on
 #   twes-backup offsite-adopt that this folder is the one the off-site copy continues, said once by a person after a
 #                             lost computer's folder was brought back (docs/RUNBOOK.md)
 #   twes-backup bring-back    a lost computer's folder brought back whole from the off-site copy, which it then continues
@@ -429,7 +429,7 @@ bring_back() {
 }
 offsite() {
   if [[ -z "${OFFSITE_REPOSITORY:-}" ]]; then
-    say "off-site copy off (compose.backup-offsite.yaml is not in this installation)"
+    say "off-site copy off (twes offsite on, or drive)"
     return 0
   fi
   repository "off-site repository" -r "$OFFSITE_REPOSITORY"
@@ -483,11 +483,11 @@ prune_repository() {
   say "off site: kept $2, the rest pruned"
 }
 prune_offsite() {
-  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "OFFSITE_REPOSITORY: the off-site repository to prune, as the shop's compose.backup-offsite.yaml names it"; return 1; }
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "OFFSITE_REPOSITORY: the off-site repository to prune, as docs/RUNBOOK.md « Prune a shop's off-site copy » writes it"; return 1; }
   prune "$OFFSITE_REPOSITORY" "$KEEP"
 }
 prune_yearly() {
-  [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the yearly archives' repository, as the shop's compose.backup-offsite.yaml names it"; return 1; }
+  [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the yearly archives' repository, as docs/RUNBOOK.md « Prune a shop's off-site copy » writes it"; return 1; }
   prune "$YEARLY_REPOSITORY" "$KEEP_YEARLY"
 }
 
@@ -622,7 +622,7 @@ verify() {
 # the steps' lock, which an update's own backup waits for, are held for minutes, and the whole is read in 28 days it runs.
 # Without a lock: the computer's key could never remove the one it would leave, and each copy after it would be refused.
 offsite_check() {
-  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off (compose.backup-offsite.yaml is not in this installation)"; return 0; }
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off (twes offsite on, or drive)"; return 0; }
   local parts=${BACKUP_OFFSITE_READ_PARTS:-28} part=0
   parts_from BACKUP_OFFSITE_READ_PARTS "$parts" || return 1
   put offsite-check-tried.ok "$(date +%s)"

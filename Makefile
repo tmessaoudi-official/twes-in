@@ -205,7 +205,7 @@ reset-empty:   ## DESTRUCTIVE: this installation emptied in place, its schema ke
 	$(MAKE) seed
 	docker compose exec -T api bin/console app:legal:seed-drafts --no-interaction
 
-backup-drill:  ## the restore drill (docs/START.md § 13; DRILL=local for a shop's folder and off-site copy, § 16): the production images with the backup overlay, backed up, restored from the bucket alone into empty volumes to a moment and to the latest, checked; its own compose project (twes-drill), removed at the end
+backup-drill:  ## the restore drill (docs/START.md § 13; DRILL=local for a shop's folder and its copy in a bucket, DRILL=drive for its copy on a Google Drive, § 16): the production images with the backup overlay, backed up, restored from the bucket alone into empty volumes to a moment and to the latest, checked; its own compose project (twes-drill), removed at the end
 	bash scripts/backup/restore-drill.sh $(DRILL)
 
 deploy-check:  ## the deploy check (docs/START.md § 14): a deployment booted from new-instance.sh's values with a server's compose files behind its Caddy edge, then asked through it for HSTS, the HTTPS redirect, health, a sign-in, the realtime socket and the client address; its own compose project (twes-deploy-check), removed at the end

@@ -1,0 +1,35 @@
+# The shop's off-site copy on its own Google Drive, in place of a bucket (compose.backup-offsite.yaml), over
+# compose.backup-local.yaml (docs/START.md § 16): BACKUP_OFFSITE=on with BACKUP_OFFSITE_KIND=drive, which twes offsite
+# drive writes with the values below. restic writes through rclone, whose remote « drive » is these variables and no
+# file: encrypted here, opened with the files' passphrase, in the one folder rclone made there. An access of the kind
+# drive.file reaches the files it wrote and nothing else of the Drive. It can delete them, which a bucket's key cannot, so
+# the developer's machine pulls a copy of its own every night (scripts/backup/pull-drive-copy.sh, docs/RUNBOOK.md).
+x-drive-environment: &drive-environment
+  OFFSITE_REPOSITORY: "rclone:drive:${BACKUP_DRIVE_FOLDER:?set BACKUP_DRIVE_FOLDER, the folder on the shop's Drive}/offsite"
+  # The yearly archives, kept ten years: beside the copy, in a repository of their own its fourteen days never touch.
+  YEARLY_REPOSITORY: "rclone:drive:${BACKUP_DRIVE_FOLDER}/yearly"
+  OFFSITE_EVERY: "${BACKUP_OFFSITE_EVERY:-}"
+  RCLONE_CONFIG_DRIVE_TYPE: drive
+  RCLONE_CONFIG_DRIVE_SCOPE: drive.file
+  RCLONE_CONFIG_DRIVE_CLIENT_ID: "${BACKUP_DRIVE_CLIENT_ID:?set BACKUP_DRIVE_CLIENT_ID}"
+
+# The client's secret and the shop's access, as compose secrets (compose.backup.yaml says how).
+x-drive-keys: &drive-keys
+  - source: backup_drive_client_secret
+    target: /run/secrets/rclone_config_drive_client_secret
+  - source: backup_drive_token
+    target: /run/secrets/offsite_drive_token
+
+services:
+  backup:
+    environment: *drive-environment
+    secrets: *drive-keys
+  restore:
+    environment: *drive-environment
+    secrets: *drive-keys
+
+secrets:
+  backup_drive_client_secret:
+    environment: BACKUP_DRIVE_CLIENT_SECRET
+  backup_drive_token:
+    environment: BACKUP_DRIVE_TOKEN

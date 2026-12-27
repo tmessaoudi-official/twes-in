@@ -13,7 +13,7 @@
 15 * * * * twes-backup files
 # Both repositories read back once a week: the database's whole, a quarter of the files', so the whole in four weeks.
 0 4 * * 0 twes-backup verify
-# A shop's local folder copied off site, once the night's copy is in it (compose.backup-offsite.yaml; off elsewhere).
+# A shop's local folder copied off site, once the night's copy is in it (compose.backup-offsite.yaml or compose.backup-drive.yaml; off elsewhere).
 30 2 * * * twes-backup offsite
 # A share of that copy read back, the whole in 28 days.
 0 3 * * * twes-backup offsite-check
