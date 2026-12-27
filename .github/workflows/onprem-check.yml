@@ -23,6 +23,7 @@ on:
       - compose.deploy.yaml
       - compose.onprem.yaml
       - compose.onprem-tailnet.yaml
+      - compose.onprem-public.yaml
       - compose.release.yaml
       - infra/onprem/**
       - infra/postgres/**

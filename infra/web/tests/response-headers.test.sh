@@ -38,6 +38,8 @@ denied='accelerometer=(), bluetooth=(), browsing-topics=(), display-capture=(), 
 
 for path in / /api/x /not-there.js; do
     check "$path: the server names no version" "$(header "$path" server)" nginx
+    check "$path: another site's page keeps no hold on its window" "$(header "$path" cross-origin-opener-policy)" same-origin
+    check "$path: nor loads it" "$(header "$path" cross-origin-resource-policy)" same-origin
     check "$path: the features never called are denied" "$(header "$path" permissions-policy)" "$denied"
 done
 

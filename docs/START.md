@@ -1123,12 +1123,47 @@ from starting again after a restart. `on` ends by asking `https://<the computer'
 another program uses, and refuses one opened to the internet: never run `tailscale funnel` here. Tried on Linux, with
 `make onprem-check`; on Windows, that Windows' Tailscale reaches the door inside Docker is not tried yet (TODO.md, 6C).
 
+**What answers nobody else.** The shop publishes 80 and 443 on the computer's IPv4 addresses alone: an IPv6 address of the
+computer is on the internet itself, with no router's forward before it. And the edge closes the connection, with no answer, of
+any visitor whose address is neither private nor in the network around the shop's own (its /24), so a router forwarding 443 by mistake, or
+a computer plugged straight into the internet, opens nothing (`infra/onprem/tests/shop-network-only.test.sh`). Docker
+Desktop hides visitors' addresses, the shop then seeing one private address for all of them: this second fence is
+`-Engine Wsl`'s and Linux's, and Windows' own firewall is what stands before Docker Desktop. How Windows passes the addresses
+is untried. `twes doctor --network` says whether the shop answers on an IPv6 address of the computer.
+
+**Opened on the internet, at a name of its own.** `twes public on shop.example.org` opens the shop to whoever knows the
+name, no Tailscale on the device; off until asked for, and Tailscale stays the first choice, as nothing of the shop is then
+on the internet. Before it, by hand:
+
+1. The name: where the domain is managed, an A record to the shop's internet address (`twes doctor --network` reads it,
+   `public:`), or the router's own dynamic DNS when that address changes. No AAAA record: an IPv6 address is not behind the
+   router's forward.
+2. The router: port 443 from the internet, TCP, forwarded to this computer's network address, port 8447, and nothing else.
+   Port 80 stays shut. The computer keeps one network address (a reservation in the router).
+3. Windows: its firewall lets port 8447 in. Untried there.
+
+`twes public on` then refuses, before anything changes, a name that leads elsewhere or has an IPv6 address, an answer it could
+not read, a shop behind its provider's shared address (CGNAT) or a second router, another port than 443; it says what
+changes, asks for the name to be typed, takes a labelled backup, starts the public edge and waits up to three minutes for its
+certificate. The authority (Let's Encrypt) gives one only once it has reached the shop at that name on port 443, so a
+certificate is the proof that the forward works; without one, or if the shop's own addresses stop answering, everything is
+taken back. Run again, it only asks the address. `twes public off` closes it, and the router's forward is then removed by
+hand. `twes public status` and `twes status` say which.
+
+An edge of its own answers the internet (`compose.onprem-public.yaml`, `infra/onprem/public.Caddyfile`), beside the shop's: it
+answers that name and shows no certificate to anyone asking for another, or for none; it sends HSTS for that host alone,
+cuts a visitor that never ends its request, and marks what it passes on, so nginx holds one address back past 30 requests a second
+(a burst of 300) or 50 live connections (`infra/web/nginx.conf`), answered 429 with when to ask again. The shop's own network
+is never counted. Docker Desktop is expected to show every visitor under one address (untried here), so that ceiling and the lock after wrong passwords are
+shared by all of them: on Windows, open the shop to the internet with `-Engine Wsl`. `PUBLIC_DOOR_PORT` moves port 8447,
+`PUBLIC_CERTIFICATE=internal` has the edge sign for itself, for a check only. Tried on Linux with a stand-in for the internet
+(`make onprem-check`); a real router, name and authority are untried (TODO.md, 6D).
+
 **The outside names in the values.** Four, each empty while off, which `twes status` reports (`tailnet:`, `public:`) and
 `deploy.sh` refuses unless each is a bare name in lower case or a port. `TAILNET_HOST`, which `twes tailscale on` writes:
 mailed links then carry it rather than the network address, and the window lending a phone as a scanner offers both ways,
-the shop's Wi-Fi and Tailscale. `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
-when empty) and `PUBLIC_HTTP_PORT` (off when empty), the ports the router forwards: leave it empty, the edge has no site
-for it yet, and `twes status` and each start say so of one given. Both names join the passkey and
+the shop's Wi-Fi and Tailscale. `PUBLIC_HOST`, which `twes public on` writes; `PUBLIC_HTTPS_PORT` and
+`PUBLIC_HTTP_PORT` stay empty: the certificate is asked for on port 443 alone, and plain HTTP is never opened. Both names join the passkey and
 realtime origins and the Host the API answers (`SYMFONY_TRUSTED_HOSTS`: localhost, any IPv4 address, since the network
 address may change while a container still runs on the one before, and those names).
 

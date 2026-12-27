@@ -61,6 +61,9 @@ elif [[ "$edge_caddy" != "$lan_caddy" ]]; then problem "caddy image: compose.dep
 shop_caddy=$(grab compose.onprem.yaml 'image: caddy:[^[:space:]"]+' | sed 's/^image: //' | sort -u)
 if [[ -z "$shop_caddy" ]]; then problem "caddy image: found none in compose.onprem.yaml (a shop's edge)"
 elif [[ -n "$lan_caddy" && "$shop_caddy" != "$lan_caddy" ]]; then problem "caddy image: compose.onprem.yaml's edge runs $(inline "$shop_caddy"), compose.yaml's lan $lan_caddy"; fi
+public_caddy=$(grab compose.onprem-public.yaml 'image: caddy:[^[:space:]"]+' | sed 's/^image: //' | sort -u)
+if [[ -z "$public_caddy" ]]; then problem "caddy image: found none in compose.onprem-public.yaml (a shop's edge on the internet)"
+elif [[ -n "$lan_caddy" && "$public_caddy" != "$lan_caddy" ]]; then problem "caddy image: compose.onprem-public.yaml's edge runs $(inline "$public_caddy"), compose.yaml's lan $lan_caddy"; fi
 monitor_caddy=$(grab infra/monitor/compose.yaml 'image: caddy:[^[:space:]"]+' | sed 's/^image: //' | sort -u)
 monitor_pg=$(grab infra/monitor/compose.yaml 'image: postgres:[^[:space:]"]+' | sed 's/^image: //' | sort -u)
 if [[ -z "$monitor_caddy" ]]; then problem "caddy image: found none in infra/monitor/compose.yaml (the monitor's edge)"

@@ -184,6 +184,20 @@ wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes tailscale status
 - [ ] `https://localhost` and the shop's Wi-Fi address open as before.
 - [ ] Windows restarted and nobody signed in: three minutes later the phone still opens it.
 
+### 6D. The shop on the internet, only if Tailscale is not enough
+
+`docs/START.md` § 16, « Opened on the internet, at a name of its own »: the A record, the router's port 443 to this computer's
+port 8447, the engine (`-Engine Wsl`, not Docker Desktop). Then:
+
+```powershell
+wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes public on shop.example.org
+```
+
+- [ ] « public on: https://… ». If it refuses, send me what it says: a real router, name and certificate authority are what
+      no test here could try, and nothing was changed.
+- [ ] A phone on mobile data (its Wi-Fi off) opens the address, and is asked for a second factor.
+- [ ] `https://localhost` and the shop's Wi-Fi address open as before.
+
 ## 7. Install day — the shop's own data, in this order
 
 Once § 6 is installed and healthy, at the shop, in Edge on `https://localhost`. The five files are this machine's

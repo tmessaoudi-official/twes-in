@@ -36,7 +36,8 @@ x-onprem-environment: &onprem-environment
   PAIRING_ORIGIN: "https://${LAN_HOST:?set LAN_HOST, this machine's address on the shop's network (scripts/onprem/twes reads it)}"
   PAIRING_TAILNET_ORIGIN: "${TAILNET_HOST:+https://${TAILNET_HOST}}"
   # Where the app is reached from outside, both empty while off: the Tailscale name (TAILNET_HOST, such as
-  # shop-pc.tail1234.ts.net) and the public one (PUBLIC_HOST), which the edge does not answer yet (below, its environment).
+  # shop-pc.tail1234.ts.net) and the public one (PUBLIC_HOST), each answered through a layer of its own that deploy.sh
+  # adds with the name (compose.onprem-tailnet.yaml, compose.onprem-public.yaml).
   TAILNET_HOST: "${TAILNET_HOST:-}"
   PUBLIC_HOST: "${PUBLIC_HOST:-}"
   # The Host the API answers (Symfony's own variable): localhost, any IPv4 address, since the network address may change
@@ -67,11 +68,9 @@ services:
         && rm -rf /data/caddy/certificates/local && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     environment:
       LAN_HOST: "${LAN_HOST:?set LAN_HOST, this machine's address on the shop's network (scripts/onprem/twes reads it)}"
-      # The outside names, for the edge's own sites: the Tailscale one is answered through a door of this computer alone
-      # (compose.onprem-tailnet.yaml, `twes tailscale on`); the public one has no site yet, so it stays empty, and `twes
-      # status` and each start say so of one given.
+      # Answered through a door of this computer alone (compose.onprem-tailnet.yaml, `twes tailscale on`). The public name
+      # is not this edge's: it has one of its own (compose.onprem-public.yaml).
       TAILNET_HOST: "${TAILNET_HOST:-}"
-      PUBLIC_HOST: "${PUBLIC_HOST:-}"
     volumes:
       - ./infra/onprem/Caddyfile:/etc/caddy/Caddyfile:ro
       # The authority and its certificates: kept, or every phone would have to trust a new one after a restart.
@@ -80,9 +79,11 @@ services:
     depends_on:
       web:
         condition: service_started
+    # Every IPv4 address, since the network's may change while the edge runs, and no IPv6 one: written without an address,
+    # Docker publishes on those too, and a computer's own IPv6 address is on the internet, no router's forward before it.
     ports:
-      - "80:80"
-      - "443:443"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
 
   api:
     ports: !reset []

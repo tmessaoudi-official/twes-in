@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A shop's edge on the internet (compose.onprem-public.yaml; docs/START.md § 16), there only while « twes public on » has
+# given its name. It answers that name and no other: a visitor asking for another, or none, is shown no certificate at
+# all. Caddy asks a public authority for it and proves the name on port 443 itself (TLS-ALPN), so the router forwards
+# that port and nothing else, and plain HTTP stays shut. Caddy replaces any X-Forwarded-* a visitor sends with what it
+# saw, which nginx and the API then trust as a private address's.
+{
+	admin off
+	# The same block in every Caddy of the tree: a link's token is a password while it lives, and no log line keeps one
+	# (infra/onprem/Caddyfile says how).
+	log {
+		format filter {
+			request>uri regexp [0-9A-Fa-f]{32,} [token]
+			request>headers>Referer regexp [0-9A-Fa-f]{32,} [token]
+			request>headers>X-Sentry-Auth regexp [0-9A-Fa-f]{32,} [token]
+		}
+	}
+	# Port 80 is not published: a redirect there would answer nobody.
+	auto_https disable_redirects
+	servers {
+		# A visitor that sends its request a byte at a time holds a connection for as long as it is let: ten seconds for the
+		# headers, five minutes for a file of 10 MB on a slow line. The realtime socket, once open, is not under these.
+		timeouts {
+			read_header 10s
+			read_body 5m
+			idle 2m
+		}
+		max_header_size 32KB
+	}
+}
+
+(authority) {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+}
+(internal) {
+	tls internal
+}
+
+https://{$PUBLIC_HOST} {
+	import {$PUBLIC_CERTIFICATE:authority}
+	# A year, for this host alone: another name of the domain keeps its own choice, and the domain is not preloaded.
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:80 {
+		# What came from the internet, which the web tier counts and holds back by address (infra/web/nginx.conf); written
+		# over whatever the visitor sent.
+		header_up X-Twes-Outside 1
+	}
+}

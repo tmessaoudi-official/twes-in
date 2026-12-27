@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Every Caddy of the tree (the deployment's edge, a shop's, the phone door, the monitor's, and FrankenPHP's own in the
+# Every Caddy of the tree (the deployment's edge, a shop's two, the phone door, the monitor's, and FrankenPHP's own in the
 # api image), run in the image compose names: a link's token (64 hexadecimal characters in the path, the query, or the
 # Referer a page under such an address sends) is a password while it lives, and Caddy's error line on a failed upstream
 # writes the whole request. Each config filters its logs to [token], the same way, and the edge proves it for real.
@@ -20,23 +20,23 @@ cleanup() { docker rm -f "$id" >/dev/null 2>&1; docker network rm "$id" >/dev/nu
 trap cleanup EXIT
 docker pull -q "$image" >/dev/null
 
-# Every Caddyfile tracked is one of the four below: a fifth would escape this test.
-check "the Caddyfiles of the tree are the four checked here" \
+# Every Caddyfile tracked is one of the five below: a sixth would escape this test.
+check "the Caddyfiles of the tree are the five checked here" \
     "$(git -C "$root" ls-files '*Caddyfile' | sort | tr '\n' ' ')" \
-    "infra/edge/Caddyfile infra/lan/Caddyfile infra/monitor/Caddyfile infra/onprem/Caddyfile "
+    "infra/edge/Caddyfile infra/lan/Caddyfile infra/monitor/Caddyfile infra/onprem/Caddyfile infra/onprem/public.Caddyfile "
 
 # FrankenPHP's own Caddyfile takes its global options from CADDY_GLOBAL_OPTIONS, which the api image sets to import
 # this file (infra/api/Dockerfile; scripts/gates/production-image.php reads it in the built image).
 printf '{\n\timport /etc/caddy/api-log-filter.caddy\n}\n:80 {\n\trespond ok\n}\n' > "$dir/api.Caddyfile"
 adapted() {
-    docker run --rm -e TWES_HOST=x.test -e EDGE_TLS=internal -e LAN_HOST=192.0.2.1 -e STATUS_HOST=s.test \
+    docker run --rm -e TWES_HOST=x.test -e EDGE_TLS=internal -e LAN_HOST=192.0.2.1 -e PUBLIC_HOST=p.test -e PUBLIC_CERTIFICATE=internal -e STATUS_HOST=s.test \
         -e ERRORS_HOST=e.test -v "$1:/etc/caddy/Caddyfile:ro" \
         -v "$root/infra/api/log-filter.caddy:/etc/caddy/api-log-filter.caddy:ro" \
         "$image" caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null \
         | jq -cS '.logging.logs.default.encoder // "none"'
 }
 wanted='{"fields":{"request>headers>Referer":{"filter":"regexp","regexp":"[0-9A-Fa-f]{32,}","value":"[token]"},"request>headers>X-Sentry-Auth":{"filter":"regexp","regexp":"[0-9A-Fa-f]{32,}","value":"[token]"},"request>uri":{"filter":"regexp","regexp":"[0-9A-Fa-f]{32,}","value":"[token]"}},"format":"filter"}'
-for file in infra/edge/Caddyfile infra/onprem/Caddyfile infra/lan/Caddyfile infra/monitor/Caddyfile; do
+for file in infra/edge/Caddyfile infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/lan/Caddyfile infra/monitor/Caddyfile; do
     check "$file filters every token from its logs" "$(adapted "$root/$file")" "$wanted"
 done
 check "the api image's Caddy filters every token from its logs" "$(adapted "$dir/api.Caddyfile")" "$wanted"

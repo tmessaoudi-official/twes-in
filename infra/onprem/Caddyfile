@@ -35,7 +35,17 @@
 	}
 }
 
+# The shop's network and this computer, nobody else: a router forwarding a port too many, or a computer plugged straight
+# into the internet, would otherwise open the shop to everyone. Private addresses, which are never the internet's, and the
+# network around the shop's own address, for one whose addresses are public. The connection is closed with no answer. The
+# internet's door is an edge of its own (public.Caddyfile), opened only by « twes public on ».
+(shop_network_only) {
+	@outside not remote_ip private_ranges {$LAN_HOST}/24
+	abort @outside
+}
+
 https://localhost, https://{$LAN_HOST} {
+	import shop_network_only
 	tls {
 		issuer internal {
 			# Twelve hours by Caddy's default: a computer asleep past a leaf's end woke on a browser's warning until Caddy next
@@ -59,13 +69,17 @@ http://{$TAILNET_HOST}:8446 {
 # Plain HTTP: the authority's root certificate, the one file a phone needs before it trusts the address above, and
 # everything else sent on to HTTPS at the same address.
 http:// {
-	@root path /root.crt
-	handle @root {
-		root * /data/caddy/pki/authorities/local
-		header Content-Type application/x-x509-ca-cert
-		file_server
-	}
-	handle {
-		redir https://{host}{uri} 308
+	# In the order written: Caddy would sort the refusal after the two answers.
+	route {
+		import shop_network_only
+		@root path /root.crt
+		handle @root {
+			root * /data/caddy/pki/authorities/local
+			header Content-Type application/x-x509-ca-cert
+			file_server
+		}
+		handle {
+			redir https://{host}{uri} 308
+		}
 	}
 }

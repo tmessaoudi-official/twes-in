@@ -167,7 +167,7 @@ EOF
 cat > "$TMPDIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$TMPDIR/curl.calls"
-out='' url='' upload='' netrc=''
+out='' url='' upload='' netrc='' all="$*"
 [[ "$*" != *"-H @-"* ]] || cat > "$TMPDIR/curl.header"
 while (($#)); do
   case "$1" in -o) out=$2; shift ;; --url) url=$2; shift ;; --upload-file) upload=$2; shift ;; --netrc-file) netrc=$2; shift ;; http*) url=$1 ;; esac
@@ -189,8 +189,20 @@ case "$url" in
   https://*.ts.net/api/health) host=${url#https://}; [[ -z "${NAME_DEAD:-}" ]] && grep -q "^${host%%/*}|" "$TMPDIR/serve" 2>/dev/null || exit 35; echo '{"status":"ok"}' ;;
   https://localhost/api/health | https://192.168.*/api/health) host=${url#https://}; host=${host%%/*}
     [[ -z "${NETWORK_DEAD:-}" || "$host" == localhost ]] || exit 7
-    [[ "$host" != "${DOORS_LOST:-none}" || -z "$(sed -n 's/^TAILNET_HOST=//p' "$TWES_VALUES")" ]] || exit 7
+    [[ "$host" != "${DOORS_LOST:-none}" || -z "$(sed -n 's/^\(TAILNET\|PUBLIC\)_HOST=//p' "$TWES_VALUES")" ]] || exit 7
     echo '{"status":"ok"}' ;;
+  # The public name, asked at the public edge's port of this computer alone: a certificate once the name is given, unless
+  # NO_CERTIFICATE. Where the internet's name servers say it leads (NAME_A, NAME_AAAA: addresses, or « none »), an alias before
+  # them as a real answer has one; DNS_SAYS is their status when they could not tell, DNS_SILENT their silence.
+  https://shop*.example.org/api/health) host=${url#https://}; host=${host%%/*}
+    [[ -z "${NO_CERTIFICATE:-}" && "$all" == *"--connect-to $host:443:127.0.0.1:${PUBLIC_PORT:-8447} "* && "$(sed -n 's/^PUBLIC_HOST=//p' "$TWES_VALUES")" == *"$host" ]] || exit 60
+    echo '{"status":"ok"}' ;;
+  https://1.1.1.1/dns-query*) [[ -z "${DNS_SILENT:-}" ]] || exit 28
+    [[ "$url" == *type=AAAA ]] && { kind=28 given=${NAME_AAAA:-none}; } || { kind=1 given=${NAME_A:-41.226.10.20}; }
+    [[ -z "${DNS_SAYS:-}" ]] || { printf '{"Status":%s,"TC":false}\n' "$DNS_SAYS"; exit 0; }
+    [[ "$given" != none ]] || { printf '{"Status": 3, "Question":[{"name":"shop.example.org","type":%s}]}\n' "$kind"; exit 0; }
+    printf '{"Status": 0, "TC": false, "Question":[{"name":"shop.example.org","type":%s}],"Answer":[{"name":"shop.example.org","type":5,"TTL":300,"data":"box.example.net."}' "$kind"
+    for one in $given; do printf ',\r\n {"name":"box.example.net","type":%s,"TTL":60,"data":"%s"}' "$kind" "$one"; done; printf ']}\n' ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
   smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
@@ -1446,13 +1458,14 @@ check "  and the public path off" 0 0 "$out" "public:   off"
 printf 'TAILNET_HOST=shop-pc.tail0000.ts.net\nPUBLIC_HOST=shop.example.org\nPUBLIC_HTTPS_PORT=8443\nPUBLIC_HTTP_PORT=\n' >> "$d/etc/install.env"
 out=$(twes "$d" status)
 check "  a tailnet name given while no site of the edge answers it: said, with what to do" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $d/etc/install.env"
-check "  the public name the same" 0 0 "$out" "public:   https://shop.example.org:8443 is given, but this release's edge does not answer it: empty PUBLIC_HOST in $d/etc/install.env"
+check "  the public name the same" 0 0 "$out" "public:   https://shop.example.org:8443 is given, but only port 443 gets a certificate: empty PUBLIC_HTTPS_PORT in $d/etc/install.env"
+sed -i '/^PUBLIC_HTTPS_PORT=/d' "$d/etc/install.env"
+check "    and on port 443 as well" 0 0 "$(twes "$d" status)" "public:   https://shop.example.org is given, but this release's edge does not answer it: empty PUBLIC_HOST in $d/etc/install.env"
 printf 'https://{$TAILNET_HOST}, https://{$PUBLIC_HOST} {\n}\n' > "$d/twes-in/infra/onprem/Caddyfile"
 echo "shop-pc.tail0000.ts.net|http://127.0.0.1:8446" > "$TMPDIR/serve"; out=$(twes "$d" status); rm "$TMPDIR/serve"
 check "  the tailnet name once given and answered, which mailed links carry" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net, which mailed links carry"
-check "  the public name with its ports" 0 0 "$out" "public:   https://shop.example.org:8443 (plain HTTP off)"
-sed -i 's/^PUBLIC_HTTPS_PORT=8443$/PUBLIC_HTTPS_PORT=443/; s/^PUBLIC_HTTP_PORT=$/PUBLIC_HTTP_PORT=80/' "$d/etc/install.env"
-check "  the default port left out, plain HTTP named" 0 0 "$(twes "$d" status)" "public:   https://shop.example.org (plain HTTP on 80)"
+check "  the public name once given and answered" 0 0 "$out" "public:   https://shop.example.org, open to the whole internet"
+check "  without a certificate: said, with what to do" 0 0 "$(NO_CERTIFICATE=1 twes "$d" status)" "public:   https://shop.example.org has no certificate, or its edge does not answer: twes public on shop.example.org says why"
 
 # twes tailscale on, off, status: the shop reached from its own devices anywhere.
 tailnet_shop() { # a shop whose edge answers the Tailscale name, no rule of Tailscale's made yet
@@ -1523,6 +1536,67 @@ out=$(twes "$d" tailscale on); refused "nobody there to answer" $? "$out" "nothi
 echo "$NAME|http://127.0.0.1:3000" > "$TMPDIR/serve"; out=$(said_yes "$d" tailscale on); refused "the name given to another program" $? "$out" "already goes to another program"
 echo "$NAME|http://127.0.0.1:8446" > "$TMPDIR/serve"; out=$(FUNNEL=1 said_yes "$d" tailscale on); refused "the name open to the internet" $? "$out" "open to the whole internet"
 rm -f "$TMPDIR/serve"; rm "$d/twes-in/infra/onprem/Caddyfile"; out=$(said_yes "$d" tailscale on); refused "a release with no site for it" $? "$out" "twes update, then twes tailscale on"
+
+# twes public on, off, status: the shop opened on the internet, never by accident.
+public_shop() { # a shop whose release has an edge for the internet
+  local d; d=$(installed); printf 'https://{$PUBLIC_HOST} {\n}\n' > "$d/twes-in/infra/onprem/public.Caddyfile"; echo "$d"
+}
+SITE=shop.example.org
+opening() { local d=$1; shift; printf '%s\n' "${TYPED-$SITE}" | BACKUP_LABEL=${KEEP-$LABEL} TWES_PUBLIC_PAUSE=0 twes "$d" "$@"; }
+untouched() { check "$1" "$2" 1 "$3" "$4"; [[ -z "$(value_of "$d" PUBLIC_HOST)" && "$(deployed)" != *--again* ]]; check "  nothing changed" $? 0 "$(deployed)" ""; }
+d=$(public_shop); out=$(opening "$d" public on "$SITE"); check "public on: the shop opens at its name" $? 0 "$out" "public on: https://$SITE"
+check "  the name written in the values" 0 0 "[$(value_of "$d" PUBLIC_HOST)]" "[$SITE]"
+check "  backed up, then started with it" 0 0 "$(deployed)" "twes-backup before-update|LAN_HOST=192.168.1.20 --again"
+check "  the backup named" 0 0 "$out" "backed up before opening: $LABEL"
+for word in "from the whole internet" "Everyone must have a second factor" "sign in with an authenticator code or" "Mailed links stay" "becomes public in the registers" \
+  "port 443 from the internet, and no other, must go to 192.168.1.20, port 8447" "its Wi-Fi off"; do check "  said: $word" 0 0 "$out" "$word"; done
+check "  status says it open" 0 0 "$(twes "$d" public status)" "https://$SITE, open to the whole internet"
+out=$(TWES_PUBLIC_PAUSE=0 twes "$d" public on "$SITE" < /dev/null); check "  on again asks nothing, and only asks the address" $? 0 "$out" "public on"
+[[ -z "$(deployed)" ]]; check "    neither backed up nor started again" $? 0 "$(deployed)" ""
+out=$(NO_CERTIFICATE=1 TWES_PUBLIC_PAUSE=0 twes "$d" public on "$SITE" < /dev/null); check "  its certificate gone since: said, and left on" $? 1 "$out" "It was on already, and was left so"
+check "    in the values still" 0 0 "[$(value_of "$d" PUBLIC_HOST)]" "[$SITE]"
+out=$(NO_CERTIFICATE=1 TYPED=shop2.example.org opening "$d" public on shop2.example.org); check "  another name that gets none gives the first one back" $? 1 "$out" "It replaces https://$SITE"
+check "    in the values" 0 0 "[$(value_of "$d" PUBLIC_HOST)]" "[$SITE]"
+out=$(echo no | twes "$d" public off); check "public off asks first" $? 1 "$out" "nothing changed"
+out=$(said_yes "$d" public off); check "public off closes it" $? 0 "$out" "public off: nothing of the shop opens from the internet"
+check "  out of the values, and the router's forward to remove said" 0 0 "[$(value_of "$d" PUBLIC_HOST)] $out" "[] "
+check "    said" 0 0 "$out" "Remove the forward of port 443"
+check "  status says it off" 0 0 "$(twes "$d" public status)" "off"
+out=$(twes "$d" public off < /dev/null); check "  off again asks nothing" $? 0 "$out" "public off"
+
+d=$(public_shop)
+out=$(NAME_A=41.226.99.99 opening "$d" public on "$SITE"); untouched "a name leading elsewhere" $? "$out" "leads to 41.226.99.99 on the internet, and the shop's address is 41.226.10.20"
+out=$(NAME_A='41.226.10.20 41.226.99.99' opening "$d" public on "$SITE"); untouched "a name leading here and elsewhere" $? "$out" "leads to 41.226.99.99"
+out=$(NAME_A=none opening "$d" public on "$SITE"); untouched "a name leading nowhere" $? "$out" "give it an A record to 41.226.10.20"
+out=$(NAME_AAAA=2001:db8::7 opening "$d" public on "$SITE"); untouched "a name with an IPv6 address too" $? "$out" "(2001:db8::7), which the shop does not answer: remove its AAAA record"
+out=$(DNS_SILENT=1 opening "$d" public on "$SITE"); untouched "name servers that do not answer, never taken for a yes" $? "$out" "1.1.1.1 did not answer"
+out=$(DNS_SAYS=2 opening "$d" public on "$SITE"); untouched "name servers that could not tell, never taken for « nowhere »" $? "$out" "1.1.1.1 did not answer"
+out=$(PUBLIC=silent opening "$d" public on "$SITE"); untouched "the shop's own address not read" $? "$out" "api.ipify.org did not answer"
+out=$(PLATFORM=wsl HOPS='192.168.1.1 100.72.0.1 197.0.0.9' opening "$d" public on "$SITE"); untouched "a computer behind the provider's NAT" $? "$out" "behind the provider's NAT"
+out=$(PLATFORM=wsl HOPS='192.168.1.1 192.168.0.1 197.0.0.9' opening "$d" public on "$SITE"); untouched "a computer behind a second router" $? "$out" "behind a second router"
+out=$(TYPED=yes opening "$d" public on "$SITE"); untouched "yes is not the name" $? "$out" "nothing changed"
+out=$(TYPED= opening "$d" public on "$SITE"); untouched "nobody there to type it" $? "$out" "nothing changed"
+out=$(KEEP= opening "$d" public on "$SITE"); untouched "a backup that did not finish" $? "$out" "the backup taken before opening did not finish"
+for bad in "https://$SITE" "$SITE:8443" 203.0.113.7 Shop.example.org shop "$SITE/"; do
+  out=$(opening "$d" public on "$bad"); untouched "« $bad » for a name" $? "$out" "is no public name"
+done
+out=$(opening "$d" public on shop-pc.tail0000.ts.net); untouched "Tailscale's name" $? "$out" "twes tailscale on"
+printf 'PUBLIC_HTTPS_PORT=8443\n' >> "$d/etc/install.env"; out=$(opening "$d" public on "$SITE"); untouched "another port than 443" $? "$out" "on port 443 alone"
+sed -i 's/^PUBLIC_HTTPS_PORT=.*/PUBLIC_HTTP_PORT=80/' "$d/etc/install.env"; out=$(opening "$d" public on "$SITE"); untouched "plain HTTP" $? "$out" "plain HTTP is never opened"
+sed -i '/^PUBLIC_HTTP_PORT=/d' "$d/etc/install.env"; rm "$d/twes-in/infra/onprem/public.Caddyfile"
+out=$(opening "$d" public on "$SITE"); untouched "a release with no edge for it" $? "$out" "twes update, then twes public on $SITE"
+for words in "public" "public on" "public off now" "public open"; do # shellcheck disable=SC2086
+  out=$(twes "$d" $words); check "« twes $words » is no command" $? 2 "$out" "Usage"; done
+closed_again() { check "$1" "$2" 1 "$3" "$4"; [[ -z "$(value_of "$d" PUBLIC_HOST)" ]]; check "  the name out of the values again" $? 0 "$(value_of "$d" PUBLIC_HOST)" ""; }
+d=$(public_shop); out=$(AGAIN_EXIT=1 opening "$d" public on "$SITE"); closed_again "an installation that does not start with it" $? "$out" "did not start with $SITE"
+d=$(public_shop); out=$(DOORS_LOST=localhost opening "$d" public on "$SITE"); closed_again "localhost lost on the way" $? "$out" "no longer answers at https://localhost"
+d=$(public_shop); out=$(DOORS_LOST=192.168.1.20 opening "$d" public on "$SITE"); closed_again "the shop's own network lost on the way" $? "$out" "or on its own network"
+d=$(public_shop); out=$(NETWORK_DEAD=1 opening "$d" public on "$SITE"); check "a computer that never reached itself by its network address is not held to it" $? 0 "$out" "public on"
+d=$(public_shop); out=$(NO_CERTIFICATE=1 opening "$d" public on "$SITE"); closed_again "no certificate coming, the router's forward to look at" $? "$out" "does port 443 go to 192.168.1.20, port 8447 (TCP)"
+check "  the installation started again without it" 0 0 "$(deployed)" "--again |LAN_HOST=192.168.1.20 --again"
+d=$(public_shop); out=$(DOCKER_OS='Docker Desktop' opening "$d" public on "$SITE"); check "Docker Desktop, which hides who asks: said before the name is typed" $? 0 "$out" "one address for every visitor"
+d=$(public_shop); printf 'PUBLIC_DOOR_PORT=9447\n' >> "$d/etc/install.env"
+out=$(PUBLIC_PORT=9447 opening "$d" public on "$SITE"); check "another port given for the internet's door is the one asked and said" $? 0 "$out" "192.168.1.20, port 9447 (TCP)"
 
 # What fails on the way is taken back: no link may carry a name nothing answers.
 back() { check "$1" "$2" 1 "$3" "$4"; [[ -z "$(value_of "$d" TAILNET_HOST)" && ! -s "$TMPDIR/serve" ]]; check "  the values back as they were, nothing opened" $? 0 "$(value_of "$d" TAILNET_HOST)" ""; }

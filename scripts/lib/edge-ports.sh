@@ -3,7 +3,7 @@
 # Sourced by the checks that install a shop for real (scripts/onprem/{onprem-check,move-check,update-rehearsal}.sh): who
 # holds ports 80 and 443 on this machine, and what to do when it is the machine's own.
 #
-# A shop's edge publishes on every address, and Linux refuses that while any program listens on any single one. Some of
+# A shop's edge publishes on every IPv4 address, and Linux refuses that while any program listens on any single one. Some of
 # GitHub's runners start an egress proxy of theirs on 127.0.0.2:443 (actions/runner-images#15496): no fault of the shop's,
 # nothing of ours to stop, and there again on the next run. The check's own copy then publishes on the two addresses the
 # check asks, localhost and the machine's network one, and says so; the shop's file is never touched.
@@ -37,14 +37,14 @@ edge_ports_in_index() {
   [[ -n "$lan" ]] || { echo "edge-ports: $beside is held by this machine, and it has no network address to publish on beside localhost" >&2; return 1; }
   file=$(GIT_INDEX_FILE=$index git -C "$tree" show :compose.onprem.yaml) || return 1
   blob=$(awk -v lan="$lan" '
-      match($0, /^ +- "(80:80|443:443)"$/) {
-        ports = $2; gsub(/"/, "", ports); seen[ports]++; at = index($0, "-")
+      match($0, /^ +- "0\.0\.0\.0:(80:80|443:443)"$/) {
+        ports = $2; gsub(/"/, "", ports); sub(/^0\.0\.0\.0:/, "", ports); seen[ports]++; at = index($0, "-")
         printf "%s- \"127.0.0.1:%s\"\n%s- \"%s:%s\"\n", substr($0, 1, at - 1), ports, substr($0, 1, at - 1), lan, ports
         next
       }
       { print }
       END { exit !(seen["80:80"] == 1 && seen["443:443"] == 1) }' <<< "$file" | git -C "$tree" hash-object -w --stdin) \
-    || { echo "edge-ports: compose.onprem.yaml no longer publishes \"80:80\" and \"443:443\", once each: read it again here" >&2; return 1; }
+    || { echo "edge-ports: compose.onprem.yaml no longer publishes \"0.0.0.0:80:80\" and \"0.0.0.0:443:443\", once each: read it again here" >&2; return 1; }
   GIT_INDEX_FILE=$index git -C "$tree" update-index --cacheinfo "100644,$blob,compose.onprem.yaml" || return 1
   echo "edge-ports: this machine holds $beside, so nothing here can publish on every address: the check's copy of the shop publishes on 127.0.0.1 and $lan" >&2
 }

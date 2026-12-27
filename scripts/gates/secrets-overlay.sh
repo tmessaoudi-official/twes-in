@@ -51,7 +51,7 @@ values=()
 for name in "${secrets[@]}"; do values+=("$name=GateValue${name//_/}"); done
 facts=(TWES_HOST=gate.invalid EDGE_TLS=gate@gate.invalid MAILER_SENDER=gate@gate.invalid MONITOR_URL=https://monitor.invalid
   SENTRY_DSN=https://key@monitor.invalid/1 BACKUP_S3_ENDPOINT=s3.invalid BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r
-  BACKUP_S3_KEY=GateAccessKeyId LAN_HOST=192.0.2.10 TWES_API_IMAGE=r.invalid/twes-in-api@sha256:0
+  BACKUP_S3_KEY=GateAccessKeyId LAN_HOST=192.0.2.10 PUBLIC_HOST=shop.example.org TWES_API_IMAGE=r.invalid/twes-in-api@sha256:0
   TWES_WEB_IMAGE=r.invalid/twes-in-web@sha256:0 TWES_DATABASE_IMAGE=r.invalid/twes-in-database@sha256:0
   TWES_SECRETS_DIGEST=GateSecretsDigest)
 
@@ -59,8 +59,8 @@ declare -A installations=(
   [production]="compose.yaml compose.prod.yaml"
   [drill]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml"
   [server]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml"
-  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml compose.release.yaml"
-  [shop-offsite]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.release.yaml"
+  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
+  [shop-offsite]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
 )
 env_file=$(mktemp); trap 'rm -f "$env_file"' EXIT
 printf '%s\n' "${values[@]}" "${facts[@]}" > "$env_file"
@@ -158,7 +158,7 @@ done
 MOUNTS_LABEL='${TWES_MOUNTS_DIGEST:-}'
 declare -A mounting=(
   [server]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml"
-  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.release.yaml"
+  [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
   [development]="compose.yaml compose.live.yaml"
   [images]="compose.yaml"
   [monitor]="infra/monitor/compose.yaml"

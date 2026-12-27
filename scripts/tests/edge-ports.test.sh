@@ -54,7 +54,7 @@ fresh() { cp "$TMPDIR/tree/.git/index" "$index"; }
 copy() { GIT_INDEX_FILE=$index git -C "$TMPDIR/tree" show :compose.onprem.yaml; }
 fresh; out=$(run '127.0.0.2:443 outbound-proxy' edge_ports_in_index "$TMPDIR/tree" "$index"); code=$?
 check "both ports, on localhost and the machine's network address" "$([[ $code -eq 0 ]] && for p in 80 443; do for a in 127.0.0.1 10.1.0.7; do copy | grep -qxF "      - \"$a:$p:$p\"" || exit 1; done; done; echo $?)" "$out"
-check "never on every address any more" "$(copy | grep -qE '^ +- "(80:80|443:443)"$'; [[ $? -eq 1 ]]; echo $?)" "$(copy | grep -n '":*[0-9]*:')"
+check "never on every address any more" "$(copy | grep -qE '^ +- "(0\.0\.0\.0:)?(80:80|443:443)"$'; [[ $? -eq 1 ]]; echo $?)" "$(copy | grep -n '":*[0-9]*:')"
 check "and nothing else changed" "$([[ "$(diff <(cat "$TMPDIR/tree/compose.onprem.yaml") <(copy) | grep -c '^[<>]')" == 6 ]]; echo $?)" "$(diff "$TMPDIR/tree/compose.onprem.yaml" <(copy))"
 check "it is said, with what holds the port" "$([[ "$out" == *127.0.0.2:443* && "$out" == *10.1.0.7* ]]; echo $?)" "$out"
 check "the shop's own file is left alone" "$(cmp -s "$root/compose.onprem.yaml" "$TMPDIR/tree/compose.onprem.yaml"; echo $?)"
@@ -62,7 +62,7 @@ fresh; out=$(run '0.0.0.0:22 sshd' edge_ports_in_index "$TMPDIR/tree" "$index");
 check "with the ports free, the copy is the shop's file and nothing is said" "$([[ $code -eq 0 && -z "$out" ]] && copy | cmp -s - "$root/compose.onprem.yaml"; echo $?)" "$code $out"
 fresh; out=$(NO_ROUTE=1 run '127.0.0.2:443 x' edge_ports_in_index "$TMPDIR/tree" "$index"); code=$?
 check "with no network address it stops and says so" "$([[ $code -ne 0 && "$out" == *"network address"* ]]; echo $?)" "$code $out"
-sed -i 's/"443:443"/"8443:443"/' "$TMPDIR/tree/compose.onprem.yaml"; git -C "$TMPDIR/tree" add compose.onprem.yaml; fresh
+sed -i 's/"0.0.0.0:443:443"/"0.0.0.0:8443:443"/' "$TMPDIR/tree/compose.onprem.yaml"; git -C "$TMPDIR/tree" add compose.onprem.yaml; fresh
 out=$(run '127.0.0.2:443 x' edge_ports_in_index "$TMPDIR/tree" "$index"); code=$?
 check "a file publishing otherwise stops it rather than leaving it half done" "$([[ $code -ne 0 && "$out" == *compose.onprem.yaml* ]]; echo $?)" "$code $out"
 

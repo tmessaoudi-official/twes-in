@@ -455,7 +455,9 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    the folder brought back carried its mark).
 9. Tell the shop the window: what was written after the last off-site copy (an hour of the computer being on at most)
    is gone, and an invoice issued in it leaves a gap in its series to explain to their accountant.
-10. Tailscale, if the shop had it: in its admin console, « Machines », remove the lost computer, so it reaches nothing any
+10. The internet, if the shop was open to it (`twes public status`): the router's port 443 now goes to this computer, port 8447,
+   and `twes public on <the same name>` asks the address and its certificate again. Until then nothing answers there.
+11. Tailscale, if the shop had it: in its admin console, « Machines », remove the lost computer, so it reaches nothing any
    more, and give its name to this one, or every passkey made at that address stops working; then `twes tailscale on`.
 
 ## Prune a shop's off-site copy

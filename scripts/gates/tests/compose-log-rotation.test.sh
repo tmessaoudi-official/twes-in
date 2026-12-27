@@ -7,7 +7,7 @@ pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 # Every layer an installation is made of is there, naming no service, so each case writes only the one it is about.
 layers=(compose.live.yaml compose.prod.yaml compose.release.yaml compose.backup.yaml compose.backup-bucket.yaml
-  compose.backup-local.yaml compose.backup-offsite.yaml compose.deploy.yaml compose.onprem.yaml infra/monitor/compose.yaml)
+  compose.backup-local.yaml compose.backup-offsite.yaml compose.deploy.yaml compose.onprem.yaml compose.onprem-public.yaml infra/monitor/compose.yaml)
 project() {
   local d layer; d=$(mktemp -d); mkdir -p "$d/infra/monitor"
   for layer in "${layers[@]}"; do printf 'name: t\nservices: {}\n' > "$d/$layer"; done

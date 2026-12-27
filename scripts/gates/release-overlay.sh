@@ -43,9 +43,9 @@ values=(TWES_HOST=$HOST EDGE_TLS=gate@twes.invalid POSTGRES_PASSWORD=gate-postgr
 for name in "${!IMAGES[@]}"; do values+=("$name=${IMAGES[$name]}"); done
 deployment=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml)
 # A shop's files, as deploy.sh layers them for TWES_INSTALL=onprem with BACKUP_OFFSITE=on (the larger of its two sets).
-shop=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.backup-offsite.yaml -f compose.onprem.yaml)
+shop=(-f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-local.yaml -f compose.backup-offsite.yaml -f compose.onprem.yaml -f compose.onprem-public.yaml)
 for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml \
-  compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml; do
+  compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml; do
   [[ -f "$root/$f" ]] || problem "found no $f"
 done
 covered=0 pinned=0
@@ -94,7 +94,7 @@ done
 ours=$(printf '%s\n' "${IMAGES[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
 for installation in server shop; do
   if [[ "$installation" == server ]]; then files=("${deployment[@]}"); else files=("${shop[@]}"); fi
-  printf '%s\n' "${values[@]}" LAN_HOST=192.0.2.10 > "$env_file"
+  printf '%s\n' "${values[@]}" LAN_HOST=192.0.2.10 PUBLIC_HOST=shop.example.org > "$env_file"
   started=$(cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$env_file" "${files[@]}" -f compose.release.yaml config --format json 2>&1) \
     || { problem "docker compose config failed on the $installation's files with compose.release.yaml: $started"; continue; }
   # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.

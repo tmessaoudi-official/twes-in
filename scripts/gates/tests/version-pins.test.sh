@@ -36,6 +36,7 @@ EOF
   printf '[twes]\npg1-path=/var/lib/postgresql/18/docker\n' > "$d/infra/postgres/pgbackrest.conf"
   printf 'services:\n  edge:\n    image: caddy:2.11.6-alpine@sha256:%s\n' "$CADDY_DIGEST" > "$d/compose.deploy.yaml"
   printf 'services:\n  edge:\n    image: caddy:2.11.6-alpine@sha256:%s\n' "$CADDY_DIGEST" > "$d/compose.onprem.yaml"
+  printf 'services:\n  public-edge:\n    image: caddy:2.11.6-alpine@sha256:%s\n' "$CADDY_DIGEST" > "$d/compose.onprem-public.yaml"
   printf 'services:\n  edge:\n    image: caddy:2.11.6-alpine@sha256:%s\n  glitchtip-db:\n    image: postgres:18.6-trixie\n' "$CADDY_DIGEST" > "$d/infra/monitor/compose.yaml"
   printf 'FROM node:26.8.2-alpine AS build\nFROM nginx:1.31.5-alpine-slim\n' > "$d/infra/web/Dockerfile"
   printf 'FROM node:26.8.2-trixie-slim\nARG PLAYWRIGHT_VERSION=1.63.0\n' > "$d/infra/web/tools.Dockerfile"
@@ -147,6 +148,12 @@ out=$(run "$d"); check "a shop's edge on the same tag but another digest is refu
 
 d=$(tree); rm "$d/compose.onprem.yaml"
 out=$(run "$d"); check "a missing shop overlay is refused, not skipped" $? 1 "$out" "compose.onprem.yaml"
+
+d=$(tree); sed -i 's/caddy:2.11.6-alpine/caddy:2.11.5-alpine/' "$d/compose.onprem-public.yaml"
+out=$(run "$d"); check "a shop's edge on the internet on another Caddy is named with its file" $? 1 "$out" "compose.onprem-public.yaml's edge runs"
+
+d=$(tree); rm "$d/compose.onprem-public.yaml"
+out=$(run "$d"); check "that layer missing is refused, not skipped" $? 1 "$out" "found none in compose.onprem-public.yaml"
 
 d=$(tree); sed -i 's/caddy:2.11.6-alpine/caddy:2.11.5-alpine/' "$d/infra/monitor/compose.yaml"
 out=$(run "$d"); check "the monitor's edge on another Caddy than the LAN door is named with its file" $? 1 "$out" "infra/monitor/compose.yaml"

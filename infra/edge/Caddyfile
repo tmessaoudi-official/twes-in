@@ -27,5 +27,9 @@
 	# A year, for this host alone: another name of the domain (mail, a status page) keeps its own choice, and the domain is
 	# not preloaded into browsers.
 	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy web:80
+	reverse_proxy web:80 {
+		# What came from the internet, which the web tier counts and holds back by address (infra/web/nginx.conf); written
+		# over whatever the visitor sent.
+		header_up X-Twes-Outside 1
+	}
 }

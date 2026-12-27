@@ -14,6 +14,10 @@
 #                port 443 of its own address, and off closes it. Tailscale is played by a stand-in,
 #                or, with TWES_CHECK_TAILNET=real, is this machine's own, its name's port 443 free: https://<its name>,
 #                with its real certificate, is then asked from here, and closed at the end
+#   public       twes public on opens an edge of its own at a name of its own, whose certificate an authority of its own
+#                signs here, as no public one can reach this machine: the name's address, its resolver and the shop's own
+#                are stand-ins, the door is not. It answers that name alone, with HSTS, cuts a visitor that never ends its
+#                headers and holds back one that asks too much, which the shop's own network never is; off closes it
 #   rollback     a second release (B), with one migration more and an api that fails its deep health: twes update
 #                backs up first, deploys B, reads it unhealthy and starts A again on B's schema, where A answers; B is
 #                written down as failed here, the operator is told in the application, and still signs in
@@ -159,6 +163,14 @@ for path in /root.key /intermediate.key /ROOT.KEY /root.crt/../root.key /root.cr
   [[ "$answer" == 308 ]] && ! grep -q 'PRIVATE KEY' "$WORK/probe" || fail "plain HTTP answered $path with $answer, wanted the redirect and no key"
 done
 step "both doors answer: https://localhost and https://$lan; no key of the authority on plain HTTP"
+# A computer's own IPv6 address is on the internet, no router's forward before it: nothing of the shop listens on one.
+if [[ -s /proc/net/if_inet6 ]]; then
+  for port in 80 443; do
+    code=0; curl -gksS --noproxy '*' --max-time 5 -o /dev/null "http://[::1]:$port/" 2>/dev/null || code=$?
+    [[ $code -eq 7 ]] || fail "port $port of this computer's IPv6 address was not refused (curl's exit $code): the shop is published there"
+  done
+  step "nothing answers on this computer's IPv6 addresses"
+else step "NOT CHECKED: this computer has no IPv6, so nothing says the shop stays off it"; fi
 
 password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 printf '%s\n' "$password" | dc exec -T api bin/console app:seed --no-interaction --operator-email="$OPERATOR" --operator-password-stdin --without-company >/dev/null \
@@ -252,6 +264,60 @@ tailnet_open=
 ! curl -s -o /dev/null --max-time 5 http://127.0.0.1:8446/ || fail "Tailscale's door is still open once off"
 ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://localhost no longer answers once Tailscale is off"
 step "Tailscale (${TWES_CHECK_TAILNET:-a stand-in}): signed in, the device named, the door shut to the shop, then off"
+
+# Public on: what the whole internet reaches, through an edge of its own.
+site=shop.onprem-check.test
+printf 'PUBLIC_CERTIFICATE=internal\n' >> "$values"
+mkdir "$WORK/internet"
+plain_curl=$(command -v curl)
+# The internet as twes asks it: the shop's address, where its name leads, and its certificate, signed here by the public
+# edge's own authority, whose root is read from it. The name itself is asked for real, at its door.
+cat > "$WORK/internet/curl" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *https://api.ipify.org*) echo 203.0.113.9 ;;
+  *"name=$site&type=AAAA"*) echo '{"Status":0}' ;;
+  *"name=$site&type=A"*) echo '{"Status":0,"Answer":[{"name":"$site.","type":1,"TTL":60,"data":"203.0.113.9"}]}' ;;
+  *"https://$site/"*)
+    edge=\$(docker ps -q --filter label=com.docker.compose.project=$PROJECT --filter label=com.docker.compose.service=public-edge)
+    docker exec "\$edge" cat /data/caddy/pki/authorities/local/root.crt > "$WORK/public.crt" || exit 60
+    exec "$plain_curl" --cacert "$WORK/public.crt" "\$@" ;;
+  *) exec "$plain_curl" "\$@" ;;
+esac
+EOF
+chmod +x "$WORK/internet/curl"; PATH=$WORK/internet:$PATH
+at_door=(--connect-to "$site:443:127.0.0.1:8447")
+outside() { curl -sS --max-time 15 "${at_door[@]}" "https://$site$1" "${@:2}"; }
+out=$(echo "$site" | TWES_PUBLIC_PAUSE=2 twes public on "$site" 2>&1) || fail "twes public on: $out"
+[[ "$(twes public status)" == "https://$site, open to the whole internet" ]] || fail "twes public status says: $(twes public status)"
+code=$(sign_in_through outside '' "https://$site" -H 'X-Forwarded-For: 100.99.99.99')
+[[ "$code" == 200 && "$(last_sign_in)" != 100.99.99.99 ]] || fail "signing in at https://$site answered $code, and the journal names $(last_sign_in)"
+upgrade=$(outside /connection/websocket -o /dev/null -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" -H "Origin: https://$site" --max-time 3 2>/dev/null || true)
+[[ "$upgrade" == 101 ]] || fail "the realtime socket did not upgrade at https://$site: $upgrade"
+[[ "$(outside / -o /dev/null -D -)" == *[Ss]trict-[Tt]ransport-[Ss]ecurity:\ max-age=31536000* ]] || fail "https://$site sends no HSTS"
+[[ "$(ask "https://$lan/" -o /dev/null -D -)" != *[Ss]trict-[Tt]ransport-[Ss]ecurity* ]] || fail "https://$lan sends HSTS: its phones would refuse that address for a year once it changes hands"
+! curl -sk -o /dev/null --max-time 5 --connect-to elsewhere.example:443:127.0.0.1:8447 https://elsewhere.example/ 2>/dev/null || fail "the public door answers another name"
+! curl -sk -o /dev/null --max-time 5 https://127.0.0.1:8447/ 2>/dev/null || fail "the public door shows a certificate to a visitor naming no address"
+python3 - "$site" <<'PY' || fail "a visitor that never ends its headers is not cut within twenty seconds"
+import socket, ssl, sys
+loose = ssl.create_default_context()
+loose.check_hostname, loose.verify_mode = False, ssl.CERT_NONE
+with loose.wrap_socket(socket.create_connection(("127.0.0.1", 8447), 5), server_hostname=sys.argv[1]) as visitor:
+    visitor.sendall(b"GET /api/health HTTP/1.1\r\nHost: " + sys.argv[1].encode() + b"\r\nX-Slow: ")
+    visitor.settimeout(20)
+    while visitor.recv(4096):
+        pass
+PY
+# Asked 600 times at once, past the burst nginx lets one visitor have (infra/web/nginx.conf).
+held() { "$@" -Z --parallel-max 50 -o /dev/null -w '%{http_code}\n' 2>/dev/null | grep -c '^429$' || true; }
+greedy=$(held outside '/api/health?[1-600]') within=$(held ask "https://$lan/api/health?[1-600]")
+((greedy > 0)) || fail "a visitor asking 600 times at once is never held back at https://$site"
+((within == 0)) || fail "the shop's own network is held back as the internet is: $within of 600"
+out=$(echo yes | twes public off 2>&1) || fail "twes public off: $out"
+! curl -sk -o /dev/null --max-time 5 https://127.0.0.1:8447/ 2>/dev/null && ! (exec 3<>/dev/tcp/127.0.0.1/8447) 2>/dev/null || fail "the public door is still open once off"
+ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://localhost no longer answers once the public door is off"
+step "public: one name, HSTS, a slow and a greedy visitor held, the shop's network never, off"
 
 # B: one migration more, and an api that fails its deep health.
 cat > "$WORK/publish/api/migrations/Version20991231000000.php" <<'PHP'

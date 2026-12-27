@@ -159,6 +159,8 @@ test parallel bash scripts/gates/tests/no-leftovers.sh infra/self-hosted/tests/l
 test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/forwarded-proto.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/access-log.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/response-headers.test.sh
+test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/outside-limits.test.sh
+test serial bash scripts/gates/tests/no-leftovers.sh infra/onprem/tests/shop-network-only.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh infra/edge/tests/token-free-logs.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/live-proxy.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh infra/api/tests/migrate.test.sh

@@ -51,7 +51,8 @@ EOF
   printf 'services:\n  backup:\n    environment:\n      SCHEDULE: due\n' > "$d/compose.backup-local.yaml"
   printf 'services:\n  backup:\n    environment:\n      OFFSITE: "${BACKUP_S3_BUCKET:?set BACKUP_S3_BUCKET}"\n' > "$d/compose.backup-offsite.yaml"
   printf 'services:\n  edge:\n    image: busybox:PIN\n    environment:\n      HOST: "${LAN_HOST:?set LAN_HOST}"\n' > "$d/compose.onprem.yaml"
-  sed -i "s/busybox:PIN/busybox:$PIN/" "$d/compose.yaml" "$d/compose.deploy.yaml" "$d/compose.onprem.yaml"
+  printf 'services:\n  public-edge:\n    image: busybox:PIN\n    environment:\n      HOST: "${PUBLIC_HOST:?set PUBLIC_HOST}"\n' > "$d/compose.onprem-public.yaml"
+  sed -i "s/busybox:PIN/busybox:$PIN/" "$d/compose.yaml" "$d/compose.deploy.yaml" "$d/compose.onprem.yaml" "$d/compose.onprem-public.yaml"
   cat > "$d/compose.release.yaml" <<'EOF'
 services:
   api: {image: "${TWES_API_IMAGE:?set TWES_API_IMAGE}", build: !reset null}
@@ -67,7 +68,7 @@ run() { local out; out=$(bash "$GATE" --root "$1" 2>&1); echo "$?"; echo "$out";
 verdict() { local r; r=$(run "$2"); check "$1" "$(head -1 <<<"$r")" "$3" "$(tail -n +2 <<<"$r")" "$4"; }
 
 d=$(project)
-verdict "every built service runs its digest and builds nothing, every third-party one its tag and digest" "$d" 0 "6 services run a published image by its digest, none builds, 3 images required, 4 third-party services started by tag and digest"
+verdict "every built service runs its digest and builds nothing, every third-party one its tag and digest" "$d" 0 "6 services run a published image by its digest, none builds, 3 images required, 5 third-party services started by tag and digest"
 
 d=$(project); sed -i 's/  web: {image: "${TWES_WEB_IMAGE:?set TWES_WEB_IMAGE}", build: !reset null}/  web: {image: "${TWES_WEB_IMAGE:?set TWES_WEB_IMAGE}"}/' "$d/compose.release.yaml"
 verdict "a service that keeps its build is refused" "$d" 1 "web still builds"
@@ -96,6 +97,8 @@ verdict "a digest without its tag, which says no version, is refused" "$d" 1 "th
 d=$(project); sed -i '/profiles: \[mailpit\]/d' "$d/compose.yaml"
 verdict "a development service by tag that loses its profile, and so starts, is refused" "$d" 1 "the shop starts mailpit on busybox"
 
+d=$(project); sed -i "s/busybox:$PIN/busybox:1.37/" "$d/compose.onprem-public.yaml"
+verdict "a shop's edge on the internet with no digest is refused" "$d" 1 "public-edge"
 d=$(project); rm "$d/compose.onprem.yaml"
 verdict "a missing shop overlay is refused" "$d" 1 "found no compose.onprem.yaml"
 

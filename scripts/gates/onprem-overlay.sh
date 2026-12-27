@@ -12,6 +12,8 @@
 #   door       Tailscale's visitors come through one more port of the edge, on 127.0.0.1 alone and only once its name is
 #              given (compose.onprem-tailnet.yaml): the one site that believes the client address it is told
 #   database   api and the workers connect as the application's role; the owner's password reaches postgres and migrate only
+#   public     the internet comes in through an edge of its own (compose.onprem-public.yaml, infra/onprem/public.Caddyfile),
+#              there only once PUBLIC_HOST is given, answering that name alone, marking what it passes on
 #   required   LAN_HOST and MAILER_SENDER have no default; each secret (the two database passwords, the mail account, the
 #              deep health's token, both backup passphrases) is a compose secret every service that needs it mounts,
 #              which compose refuses to start without and scripts/deploy/deploy.sh refuses empty; the off-site copy, once
@@ -36,7 +38,7 @@ finish() {
     printf '  %s\n' "${problems[@]}"
     exit 1
   fi
-  printf 'onprem-overlay: OK — only the edge publishes, passkeys on localhost, links on the network address, %d settings and %d secrets required, the monitor optional\n' "${#REQUIRED[@]}" "${#SECRETS[@]}"
+  printf 'onprem-overlay: OK — only the edge publishes, and the public one once named, passkeys on localhost, links on the network address, %d settings and %d secrets required, the monitor optional\n' "${#REQUIRED[@]}" "${#SECRETS[@]}"
   exit 0
 }
 
@@ -58,8 +60,10 @@ values=(LAN_HOST=$LAN POSTGRES_PASSWORD=gate-postgres POSTGRES_APP_PASSWORD=gate
 bucket=(BACKUP_S3_ENDPOINT=e BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r BACKUP_S3_KEY=k BACKUP_S3_SECRET=s)
 shop=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml)
 tailnet=("${shop[@]}" compose.onprem-tailnet.yaml)
+public=("${shop[@]}" compose.onprem-public.yaml)
+both=("${tailnet[@]}" compose.onprem-public.yaml)
 offsite=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml)
-for f in "${offsite[@]}" compose.onprem-tailnet.yaml infra/onprem/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+for f in "${offsite[@]}" compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
   [[ -f "$root/$f" ]] || problem "found no $f"
 done
 ((${#problems[@]})) && finish
@@ -124,8 +128,18 @@ mounted "$offsite_config" "BACKUP_S3_SECRET:backup"
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[]
   | select(.key != "edge" and ((.value.ports // []) | length) > 0)
   | "\(.key) publishes \([.value.ports[] | "\(.published // "?"):\(.target)"] | join(", ")): only the edge may"' <<<"$config")
+# A port published with no address, or on ::, is on every IPv6 address of the computer too, which is the internet's: no
+# router's forward stands before it.
+on_ipv4_alone() { # merged configuration, label
+  local line
+  while IFS= read -r line; do
+    [[ -n "$line" ]] && problem "with $2 given, $line: on an IPv6 address the internet reaches it, whatever the router forwards (write the IPv4 address before the port)"
+  done < <(jq -r '.services | to_entries[] | .key as $s | .value.ports // [] | .[]
+    | select((.host_ip // "") | test("^([0-9]{1,3}\\.){3}[0-9]{1,3}$") | not) | "\($s) publishes \(.published) on \(.host_ip // "every address")"' <<<"$1")
+}
 edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
 [[ "$edge_ports" == "443:443/tcp 80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80 and 443"
+on_ipv4_alone "$config" "nothing outside"
 
 for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$LAN" "APP_WEBAUTHN_RP_ID=localhost" "APP_WEBAUTHN_ORIGINS=https://localhost" \
@@ -168,6 +182,7 @@ hosts_answered() { # merged configuration, label, then host=yes|no ...
 hosts_answered "$config" "nothing outside" localhost=yes "$LAN=yes" 192.0.2.77=yes shop-pc.tail0000.ts.net=no elsewhere.example=no
 for service in api worker demo-worker import-worker migrate edge; do
   for key in TAILNET_HOST PUBLIC_HOST; do
+    [[ "$service $key" == "edge PUBLIC_HOST" ]] && continue
     got=$(jq -r --arg s "$service" --arg k "$key" '.services[$s].environment[$k] // "(unset)"' <<<"$config")
     [[ "$got" == "" ]] || problem "$service $key is $got with none given, wanted it empty: off"
   done
@@ -177,7 +192,7 @@ done
 # address, the phone's pairing offers both, and passkeys work on each name, localhost first. A browser names the default
 # port in no origin, so the public name is listed with and without the one the router forwards.
 TAILNET=shop-pc.tail0000.ts.net PUBLIC=shop.example.org
-reached=$(compose tailnet "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
+reached=$(compose both "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
   || { problem "docker compose config failed with the Tailscale and public names given: $reached"; reached='{}'; }
 for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$TAILNET" "PAIRING_ORIGIN=https://$LAN" "PAIRING_TAILNET_ORIGIN=https://$TAILNET" "APP_WEBAUTHN_RP_ID=localhost" \
@@ -188,10 +203,11 @@ for service in api worker demo-worker import-worker migrate; do
     [[ "$got" == "$want" ]] || problem "$service $key is $got with the Tailscale and public names given, wanted $want"
   done
 done
-for pair in "TAILNET_HOST=$TAILNET" "PUBLIC_HOST=$PUBLIC"; do
-  got=$(jq -r --arg k "${pair%%=*}" '.services.edge.environment[$k] // "(unset)"' <<<"$reached")
-  [[ "$got" == "${pair#*=}" ]] || problem "the edge's ${pair%%=*} is $got, wanted ${pair#*=}: it cannot answer on that name"
-done
+on_ipv4_alone "$reached" "the Tailscale and public names"
+got=$(jq -r '.services.edge.environment.TAILNET_HOST // "(unset)"' <<<"$reached")
+[[ "$got" == "$TAILNET" ]] || problem "the edge's TAILNET_HOST is $got, wanted $TAILNET: it cannot answer on that name"
+got=$(jq -r '.services["public-edge"].environment.PUBLIC_HOST // "(unset)"' <<<"$reached")
+[[ "$got" == "$PUBLIC" ]] || problem "the public edge's PUBLIC_HOST is $got, wanted $PUBLIC: it cannot answer on that name"
 got=$(jq -r '.services.centrifugo.environment.CENTRIFUGO_CLIENT_ALLOWED_ORIGINS // "(unset)"' <<<"$reached")
 want="https://localhost https://$LAN https://$TAILNET https://$PUBLIC https://$PUBLIC:8443"
 [[ "$got" == "$want" ]] || problem "centrifugo accepts origins [$got] with the Tailscale and public names given, wanted $want"
@@ -210,6 +226,31 @@ elif ! grep -qE '^[[:space:]]*trusted_proxies private_ranges$' <<<"$door"; then
 fi
 [[ "$(grep -cE '^[^#]*trusted_proxies' "$root/infra/onprem/Caddyfile")" -le "$(grep -cE '^[^#]*trusted_proxies' <<<"$door")" ]] \
   || problem "infra/onprem/Caddyfile: a site besides Tailscale's door has trusted_proxies: a phone of the shop's network could claim another's address"
+# public: the internet comes in through an edge of its own, there only while its name is given, on one port of the network's
+# address the router forwards to, and answers that name alone, with a certificate a browser trusts. What it passes on is
+# marked, so nginx holds one visitor back (infra/web/nginx.conf), and the shop's own doors never carry the mark.
+jq -e '.services | has("public-edge") | not' <<<"$config" >/dev/null || problem "the public edge starts in a shop that gave no public name"
+opened=$(compose public "${values[@]}" PUBLIC_HOST=$PUBLIC) || { problem "docker compose config failed with the public name given: $opened"; opened='{}'; }
+for pair in "alone:$opened" "with Tailscale's:$reached"; do
+  got=$(jq -r '[.services["public-edge"].ports // [] | .[] | "\(.host_ip // "")|\(.published):\(.target)"] | sort | join(" ")' <<<"${pair#*:}")
+  [[ "$got" == "127.0.0.1|8447:443 192.0.2.10|8447:443" ]] \
+    || problem "the public edge publishes [$got], its name given ${pair%%:*}: wanted 443 alone, as 8447, on 127.0.0.1 and LAN_HOST, never on every address"
+done
+got=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)"] | sort | join(" ")' <<<"$opened")
+[[ "$got" == "443:443 80:80" ]] || problem "the shop's own edge publishes [$got] once the public name is given, wanted 80 and 443 as before"
+got=$(jq -r '.services["public-edge"].environment.PUBLIC_CERTIFICATE // "(unset)"' <<<"$opened")
+[[ "$got" == authority ]] || problem "the public edge's PUBLIC_CERTIFICATE is $got with none given, wanted authority: a browser trusts no other"
+while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services["public-edge"].volumes // [] | .[]
+  | select(.type == "volume" and (.source | startswith("public-edge-") | not)) | "the public edge mounts the volume \(.source): the shop'"'"'s authority stays out of its reach"' <<<"$opened")
+outside="$root/infra/onprem/public.Caddyfile"
+sites=$(grep -E '^[^[:space:]#({}].*\{$' "$outside")
+[[ "$sites" == 'https://{$PUBLIC_HOST} {' ]] || problem "infra/onprem/public.Caddyfile answers [$sites], wanted https://{\$PUBLIC_HOST} alone"
+grep -qE '^[[:space:]]*default_sni' "$outside" && problem "infra/onprem/public.Caddyfile shows a certificate to a visitor naming no address (default_sni): any scan of addresses then finds the shop"
+grep -qE '^[^#]*trusted_proxies' "$outside" && problem "infra/onprem/public.Caddyfile believes the address a visitor says it has (trusted_proxies)"
+grep -qF 'header Strict-Transport-Security "max-age=31536000"' "$outside" || problem "infra/onprem/public.Caddyfile sends no HSTS for its host alone (header Strict-Transport-Security \"max-age=31536000\")"
+grep -qE '^[[:space:]]*read_header 10s$' "$outside" || problem "infra/onprem/public.Caddyfile gives a visitor all the time it wants to send its headers (servers { timeouts { read_header 10s } })"
+grep -qE '^[[:space:]]*header_up X-Twes-Outside 1$' "$outside" || problem "infra/onprem/public.Caddyfile does not mark what comes from the internet (header_up X-Twes-Outside 1): nothing holds a visitor back"
+grep -qE '^[^#]*X-Twes-Outside' "$root/infra/onprem/Caddyfile" && problem "infra/onprem/Caddyfile marks the shop's own network as the internet (X-Twes-Outside): a busy shop would be held back"
 jq -e '.services | has("mailpit") | not' <<<"$config" >/dev/null || problem "mailpit starts in a shop's installation: put it behind a profile"
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(pdf_renderer_shut_in "$config")
 jq -e '.services | has("lan") | not' <<<"$config" >/dev/null || problem "development's phone door starts in a shop's installation: the edge is the door"
@@ -260,7 +301,7 @@ grep -qE '^[[:space:]]*@root path /root.crt$' "$caddy" || problem "infra/onprem/
 # Every release's installer is read, a patch's off master's history too: a shop keeps the values file the release it
 # was installed at wrote, whatever it updated to since.
 releases=$(git -C "$root" tag --list 'v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*' --sort=v:refname 2>/dev/null)
-needed=$(for f in "${offsite[@]}"; do grep -oE '\$\{[A-Z_][A-Z0-9_]*:\?' "$root/$f"; done | sed 's/^\${//; s/:?$//')
+needed=$(for f in "${offsite[@]}" compose.onprem-public.yaml; do grep -oE '\$\{[A-Z_][A-Z0-9_]*:\?' "$root/$f"; done | sed 's/^\${//; s/:?$//')
 for entry in "${SECRETS[@]}"; do needed+=$'\n'"${entry%%:*}"; done
 carried() { # the installer's label: every value it lacks that no default fills is named
   rm -f "$installer_dir/shop.env"
@@ -270,7 +311,8 @@ carried() { # the installer's label: every value it lacks that no default fills 
   local written name
   written=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$installer_dir/shop.env" | tr -d '=')
   for name in $(sort -u <<<"$needed"); do
-    [[ "$name" == LAN_HOST ]] && continue
+    # The public name is there or its layer is not (scripts/deploy/deploy.sh).
+    [[ "$name" == LAN_HOST || "$name" == PUBLIC_HOST ]] && continue
     grep -qxF -e "$name" <<<"$written" && continue
     grep -qxF -e "$name" < <(printf '%s\n' "${defaulted[@]}") && continue
     problem "$name is required, but $1 never wrote it and infra/onprem/values.defaults does not fill it: a shop updating would stop on it (add NAME=value or NAME=generate:<length> there)"

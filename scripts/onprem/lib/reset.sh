@@ -16,7 +16,8 @@
 
 # The volumes a reset holding issued documents removes: the database, the stored files, what the api shares between
 # its workers, the archive's spool and the nightly dump. The edge's authority (edge-data, edge-config), which the shop's
-# phones trust, the backups' own folder (backup-local) and their outcomes stay.
+# phones trust, the certificate of its public name (public-edge-data, public-edge-config), which its authority gives a
+# few times a week only, the backups' own folder (backup-local) and their outcomes stay.
 reset_volumes=(postgres-data api-files api-share pgbackrest-spool backup-dump)
 reset_record='' reset_held='' reset_began='' reset_archive=''
 

@@ -30,6 +30,9 @@
 #   twes tailscale on | off | status  the shop reached from its own devices anywhere, over its private Tailscale network,
 #                                  never from the internet: on asks first, saying what changes for whom, and takes back
 #                                  what fails on the way (scripts/onprem/lib/tailscale.sh)
+#   twes public on <name> | off | status  the shop opened on the internet at a name of its own, off until then: refused
+#                                  unless that name leads to the shop's address, asked for by typing it, backed up first,
+#                                  and taken back when no certificate comes (scripts/onprem/lib/public.sh)
 #   twes export <folder> [--with-images]  everything moving the installation to another computer needs, in one archive
 #                                  written to that folder: a final backup, the backups, the values sealed with a
 #                                  passphrase asked twice, the release keys, its record and state, the authority, the
@@ -52,7 +55,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -1574,8 +1577,26 @@ windows_probe() { # the PowerShell to run; prints its answer, or fails when ther
 up_adapter='Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq '"'Up'"' } | Select-Object -First 1'
 is_private() { [[ "$1" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]]; }
 is_shared() { [[ "$1" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. ]]; } # 100.64.0.0/10, a provider's NAT
+# The address the internet knows this place by.
+wan_address() {
+  local got
+  got=$(curl -fsS --max-time 10 https://api.ipify.org < /dev/null 2>/dev/null) && [[ "$got" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+  echo "$got"
+}
+# The first steps from this computer to the internet, where Windows can be asked for them; its reason when it cannot.
+route_hops() { windows_probe "(Test-NetConnection 1.1.1.1 -TraceRoute -Hops 4 -WarningAction SilentlyContinue).TraceRoute -join ' '"; }
+# Why a port opened at the first router would not reach this computer, nothing when it would.
+route_blocked() { # the hops
+  local hop h why=''
+  read -ra hop <<< "$1"
+  for h in "${hop[@]:1}"; do
+    if is_shared "$h"; then why="behind the provider's NAT (CGNAT): no port opened at the router reaches this computer from outside"; break; fi
+    if is_private "$h"; then why="behind a second router: a port opened at the first does not reach this computer"; fi
+  done
+  echo "$why"
+}
 doctor_network() {
-  local got h hop hops origin left ts
+  local got hops origin left ts
   echo "platform:  $(platform)"
   if got=$(docker info --format '{{.ServerVersion}} {{.OperatingSystem}}' 2>/dev/null) && [[ -n "$got" ]]; then echo "engine:    $got"
   else echo "engine:    (not read: Docker does not answer)"; fi
@@ -1589,17 +1610,12 @@ doctor_network() {
     elif [[ "$origin" == Manual ]]; then echo "lease:     fixed on this computer"
     else echo "lease:     (not read: Windows said « $got »)"; fi
   else echo "lease:     (not read: $got)"; fi
-  if got=$(curl -fsS --max-time 10 https://api.ipify.org 2>/dev/null) && [[ "$got" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then echo "public:    $got"
+  if got=$(wan_address); then echo "public:    $got"
   else echo "public:    (not read: api.ipify.org did not answer)"; fi
-  if got=$(windows_probe "(Test-NetConnection 1.1.1.1 -TraceRoute -Hops 4 -WarningAction SilentlyContinue).TraceRoute -join ' '"); then
-    hops=$got got="one router between this computer and the internet"
-    read -ra hop <<< "$hops"
-    for h in "${hop[@]:1}"; do
-      if is_shared "$h"; then got="behind the provider's NAT (CGNAT): no port opened at the router reaches this computer from outside"; break; fi
-      if is_private "$h"; then got="behind a second router: a port opened at the first does not reach this computer"; fi
-    done
-    echo "route:     $hops: $got"
-  else echo "route:     (not read: $got)"; fi
+  if hops=$(route_hops); then
+    got=$(route_blocked "$hops")
+    echo "route:     $hops: ${got:-one router between this computer and the internet}"
+  else echo "route:     (not read: $hops)"; fi
   if got=$(windows_probe "\$g = Get-NetIPAddress -AddressFamily IPv6 | Where-Object { \$_.PrefixOrigin -in 'RouterAdvertisement','Dhcp' -and \$_.AddressState -eq 'Preferred' } | Select-Object -ExpandProperty IPAddress; if (\$g) { \$g -join ' ' } else { 'none' }"); then
     if [[ "$got" == none ]]; then echo "ipv6:      no public IPv6 address"; else echo "ipv6:      $got: reachable from outside unless the router filters it"; fi
   else echo "ipv6:      (not read: $got)"; fi
@@ -1623,20 +1639,18 @@ doctor_network() {
 
 # shellcheck source=scripts/onprem/lib/tailscale.sh
 source "$root/scripts/onprem/lib/tailscale.sh"
+# shellcheck source=scripts/onprem/lib/public.sh
+source "$root/scripts/onprem/lib/public.sh"
 # Whether the edge of this release has a site for an outside name, by its variable.
-edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile"; }
+edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile" "$root/infra/onprem/public.Caddyfile"; }
 # Where the shop is reached from outside, each value empty while off (compose.onprem.yaml says what each one reaches).
 outside_said() {
-  local tailnet public port plain
-  tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST) port=$(value PUBLIC_HTTPS_PORT) plain=$(value PUBLIC_HTTP_PORT)
+  local tailnet
+  tailnet=$(value TAILNET_HOST)
   if [[ -n "$tailnet" ]] && edge_answers TAILNET_HOST; then echo "tailnet:  $(tailscale_status)"
   elif [[ -n "$tailnet" ]]; then echo "tailnet:  https://$tailnet is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $values, then twes start"
   else echo "tailnet:  off: reached from the shop's network only"; fi
-  if [[ -z "$public" ]]; then echo "public:   off"; return 0; fi
-  [[ -z "$port" || "$port" == 443 ]] && port='' || port=":$port"
-  edge_answers PUBLIC_HOST \
-    || { echo "public:   https://$public$port is given, but this release's edge does not answer it: empty PUBLIC_HOST in $values, then twes start"; return 0; }
-  echo "public:   https://$public$port (plain HTTP $([[ -n "$plain" ]] && echo "on $plain" || echo off))"
+  echo "public:   $(public_status)"
 }
 
 status() {
@@ -1684,6 +1698,7 @@ case "${1:-}" in
   schedule) [[ $# -eq 1 ]] || usage; schedule ;;
   doctor) [[ $# -eq 2 && "$2" == --network ]] || usage; doctor_network ;;
   tailscale) [[ $# -eq 2 && "$2" =~ ^(on|off|status)$ ]] || usage; "tailscale_$2" ;;
+  public) [[ "$#:${2:-}" =~ ^(3:on|2:off|2:status)$ ]] || usage; "public_$2" "${@:3}" ;;
   export) [[ $# -eq 2 || ($# -eq 3 && "$3" == --with-images) ]] || usage; source "$root/scripts/onprem/lib/export.sh"; export_installation "$2" "${3:-}" ;;
   verify-export) [[ $# -eq 2 ]] || usage; source "$root/scripts/onprem/lib/export.sh"; verify_export "$2" ;;
   import) [[ $# -eq 2 ]] || usage

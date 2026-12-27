@@ -13,7 +13,7 @@ project() {
   local d f; d=$(mktemp -d)
   mkdir -p "$d/infra/onprem" "$d/infra/lan"
   mkdir -p "$d/scripts/deploy"
-  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-tailnet.yaml infra/onprem/Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
+  for f in compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-tailnet.yaml compose.onprem-public.yaml infra/onprem/Caddyfile infra/onprem/public.Caddyfile infra/lan/Caddyfile infra/onprem/values.defaults scripts/deploy/new-instance.sh; do
     cp "$ROOT/$f" "$d/$f"
   done
   echo "$d"
@@ -64,7 +64,7 @@ d=$(project); edit "$d/compose.onprem-tailnet.yaml" 's/ !override$//'
 out=$(bash "$GATE" --root "$d" 2>&1); check "443 still published on every address, where Tailscale holds it, is named" $? 1 "$out" "never on every address"
 d=$(project); edit "$d/compose.onprem-tailnet.yaml" '/LAN_HOST.*:443:443/d'
 out=$(bash "$GATE" --root "$d" 2>&1); check "the shop's own network losing its door with Tailscale is named" $? 1 "$out" "Tailscale's door"
-d=$(project); edit "$d/compose.onprem.yaml" 's/^      - "443:443"$/&\n      - "127.0.0.1:8446:8446"/'
+d=$(project); edit "$d/compose.onprem.yaml" 's/^      - "0.0.0.0:443:443"$/&\n      - "127.0.0.1:8446:8446"/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "the door published with no Tailscale name given is named" $? 1 "$out" "the edge publishes"
 d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^http:\/\/{$TAILNET_HOST}:8446 {$/http:\/\/:8446 {/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a door answering any name is named" $? 1 "$out" "for the Tailscale name alone"
@@ -72,6 +72,34 @@ d=$(project); edit "$d/infra/onprem/Caddyfile" '/^http:\/\/{$TAILNET_HOST}:8446 
 out=$(bash "$GATE" --root "$d" 2>&1); check "a door that loses the device's address is named" $? 1 "$out" "trusted_proxies"
 d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^\treverse_proxy web:80$/\treverse_proxy web:80 {\n\t\ttrusted_proxies private_ranges\n\t}/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "the shop's own doors taking a phone's word for its address are named" $? 1 "$out" "claim another's address"
+# An IPv6 address of the computer is the internet's.
+for port in 443:443 '[::]:443:443'; do
+  d=$(project); edit "$d/compose.onprem.yaml" "s/\"0.0.0.0:443:443\"/\"$port\"/"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "a port published as $port is named, on IPv6 too" $? 1 "$out" "edge publishes 443 on"
+done
+d=$(project); edit "$d/compose.onprem-public.yaml" 's/"127.0.0.1:\(${PUBLIC_DOOR\)/"[::1]:\1/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "the internet's door on an IPv6 address is named too" $? 1 "$out" "public-edge publishes 8447 on ::1"
+# The internet's edge: one port, one name, its own certificates, its visitors marked and never believed.
+public_layer() { d=$(project); edit "$d/compose.onprem-public.yaml" "$1"; out=$(bash "$GATE" --root "$d" 2>&1); check "$2" $? 1 "$out" "$3"; }
+public_site() { d=$(project); edit "$d/infra/onprem/public.Caddyfile" "$1"; out=$(bash "$GATE" --root "$d" 2>&1); check "$2" $? 1 "$out" "$3"; }
+public_layer 's/"127.0.0.1:\(${PUBLIC_DOOR\)/"\1/' "the internet's door on every address is named" "the public edge publishes"
+public_layer 's/:443"/:80"/' "plain HTTP opened to the internet is named" "wanted 443 alone"
+public_layer 's/^  public-edge:$/  edge-public:/' "the edge under another name is named" "the public edge's PUBLIC_HOST is (unset)"
+public_layer 's/public-edge-data:/edge-data:/' "the shop's own authority within its reach is named" "the public edge mounts the volume"
+public_layer 's/${PUBLIC_CERTIFICATE:-authority}/${PUBLIC_CERTIFICATE:-internal}/' "a certificate no browser trusts by default is named" "wanted authority"
+public_site 's/^https:\/\/{$PUBLIC_HOST} {$/https:\/\/ {/' "an edge answering any name is named" "wanted https://{\$PUBLIC_HOST} alone"
+public_site '/Strict-Transport-Security/d' "no HSTS on the internet is named" "sends no HSTS"
+public_site '/^[[:space:]]*read_header /d' "a visitor given all its time is named" "all the time it wants"
+public_site '/header_up X-Twes-Outside/d' "visitors not marked are named" "does not mark what comes from the internet"
+public_site '0,/^{$/s//{\n\tdefault_sni {$PUBLIC_HOST}/' "a certificate shown to a scan is named" "default_sni"
+public_site '0,/^{$/s//{\n\tservers :443 {\n\t\ttrusted_proxies static private_ranges\n\t}/' "a visitor believed about its address is named" "trusted_proxies"
+d=$(project); edit "$d/infra/onprem/Caddyfile" '0,/reverse_proxy web:80$/s//reverse_proxy web:80 {\n\t\theader_up X-Twes-Outside 1\n\t}/'
+grep -q X-Twes-Outside "$d/infra/onprem/Caddyfile"; check "  (the mark landed)" $? 0 "" ""
+out=$(bash "$GATE" --root "$d" 2>&1); check "the shop's own network marked as the internet is named" $? 1 "$out" "a busy shop would be held back"
+for gone in compose.onprem-public.yaml infra/onprem/public.Caddyfile; do
+  d=$(project); rm "$d/$gone"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "$gone missing is named" $? 1 "$out" "found no $gone"
+done
 d=$(project); rm "$d/compose.onprem-tailnet.yaml"
 out=$(bash "$GATE" --root "$d" 2>&1); check "the door's layer missing is named" $? 1 "$out" "found no compose.onprem-tailnet.yaml"
 # The Host the API answers: an address that changed while a container ran on the old one is still answered.
@@ -88,7 +116,7 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "the off-site copy switched on witho
 d=$(project); edit "$d/infra/onprem/Caddyfile" 's/^https:\/\/localhost, /https:\/\/127.0.0.1, /'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an edge that no longer answers on localhost is named" $? 1 "$out" "localhost"
 
-d=$(project); edit "$d/compose.onprem.yaml" 's/"80:80"/"8080:80"/'
+d=$(project); edit "$d/compose.onprem.yaml" 's/"0.0.0.0:80:80"/"0.0.0.0:8080:80"/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "the edge's doors moved are named" $? 1 "$out" "the edge publishes"
 
 d=$(project); edit "$d/compose.prod.yaml" '/^  pdf:$/,/^[a-z]/{/internal: true/d}'

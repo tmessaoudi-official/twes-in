@@ -1,0 +1,40 @@
+# A shop opened on the internet at a name of its own (docs/START.md § 16, « Opened on the internet »), off until « twes
+# public on » writes that name (PUBLIC_HOST): the layer scripts/deploy/deploy.sh adds over compose.onprem.yaml then, and
+# only then. An edge of its own, beside the shop's: that one answers a phone naming no address with the shop's own
+# certificate, which nobody outside should be shown, and nothing asked here reaches its sites or its authority.
+# The router forwards port 443 of the shop's internet address to this port of the computer. Published on the network's
+# address and 127.0.0.1 alone, never on every one, an IPv6 address the router does not filter among them. Another port
+# for a computer where 8447 is taken: PUBLIC_DOOR_PORT.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  public-edge:
+    logging: *logging
+    restart: unless-stopped
+    # The digest of the Caddyfile it mounts, which deploy.sh hands compose: an update changing it recreates the edge.
+    labels:
+      twes.mounts-digest: "${TWES_MOUNTS_DIGEST:-}"
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:?set PUBLIC_HOST, the name the shop is opened at on the internet (twes public on)}"
+      # Who signs its certificate: a public authority, or Caddy's own for a check none can reach (onprem-check.sh).
+      PUBLIC_CERTIFICATE: "${PUBLIC_CERTIFICATE:-authority}"
+    volumes:
+      - ./infra/onprem/public.Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate and the account with the authority: kept, or every restart asks for a new one and meets its limits.
+      - public-edge-data:/data
+      - public-edge-config:/config
+    depends_on:
+      web:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${PUBLIC_DOOR_PORT:-8447}:443"
+      - "${LAN_HOST:?set LAN_HOST}:${PUBLIC_DOOR_PORT:-8447}:443"
+
+volumes:
+  public-edge-data:
+  public-edge-config:
