@@ -216,9 +216,10 @@ holds_address() {
 lan_address() {
   local fixed found
   fixed=$(value LAN_HOST)
-  # With Tailscale on, 80 and 443 are published on that very address (compose.onprem-tailnet.yaml): one this computer does
-  # not have, its network down or the address another computer's, would keep even https://localhost shut.
-  if [[ -n "$fixed" ]] && { [[ -z "$(value TAILNET_HOST)" ]] || holds_address "$fixed"; }; then echo "$fixed"; return 0; fi
+  # With Tailscale or the public address on, ports are published on that very address (compose.onprem-tailnet.yaml,
+  # compose.onprem-public.yaml): one this computer does not have, its network down or the address another computer's,
+  # would keep even https://localhost shut.
+  if [[ -n "$fixed" ]] && { [[ -z "$(value TAILNET_HOST)$(value PUBLIC_HOST)" ]] || holds_address "$fixed"; }; then echo "$fixed"; return 0; fi
   [[ -z "$fixed" ]] || say "$fixed (LAN_HOST in $values) is not this computer's now: started at the address found instead" >&2
   # A machine with no route answers with an error, which is that case and no other: the fallback says so. A probe that
   # cannot run at all (3 on Windows, 4 here) says nothing of the network: the address last read is kept.

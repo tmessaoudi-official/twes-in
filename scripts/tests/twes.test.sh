@@ -440,6 +440,10 @@ check "    said" 0 0 "$out" "192.168.1.99 (LAN_HOST in $d/etc/install.env) is no
 out=$(ADDRESS=192.168.1.99 twes "$d" tick); check "    the network back: at the fixed address again" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
 out=$(PLATFORM=wsl ADDRESS=192.168.1.99 twes "$d" start); check "    Windows' own asked under WSL" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
 out=$(PLATFORM=wsl ADDRESS=192.168.1.42 twes "$d" start); check "      another now: at that one" $? 0 "$(deployed)" "LAN_HOST=192.168.1.42 --again"
+sed -i 's/^TAILNET_HOST=.*/PUBLIC_HOST=shop.example.org/' "$d/etc/install.env"
+out=$(NO_ROUTE=1 twes "$d" start); check "  with the public address on and the network down: the same" $? 0 "$(deployed)" "LAN_HOST=127.0.0.1 --again"
+check "    said" 0 0 "$out" "192.168.1.99 (LAN_HOST in $d/etc/install.env) is not this computer's now"
+out=$(ADDRESS=192.168.1.99 twes "$d" tick); check "    the network back: at the fixed address again" $? 0 "$(deployed)" "LAN_HOST=192.168.1.99 --again"
 d=$(installed)
 out=$(DOCKER_LATE=2 twes "$d" start); check "Docker still starting at logon: waited for, then started" $? 0 "$out" "Docker answered after 2 tries"
 check "  then the release" 0 0 "$(deployed)" "--again"
