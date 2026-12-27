@@ -1439,8 +1439,8 @@ out=$(twes "$d" status); [[ "$out" != *"AT RISK"* ]]; check "  another disk and 
 
 # twes yearly: ten years are kept off site by the backup service itself, and on a drive a person takes away.
 check "yearly: neither made, status says both" 0 0 "$out" "yearly:   off site 2026's not made yet, or not read back (the yearly line below); on a drive, none for 2026: twes yearly <a folder of a USB drive>"
-check "  the off-site one made" 0 0 "$(OUTCOMES="yearly 2026-10-21T03:30:00Z ok part 3 of 84 read back\n" twes "$d" status)" "yearly:   off site 2026's made"
-check "  last year's is not this year's" 0 0 "$(OUTCOMES="yearly 2025-12-31T03:30:00Z ok part 3 of 84 read back\n" twes "$d" status)" "yearly:   off site 2026's not made yet"
+check "  the off-site one made" 0 0 "$(OUTCOMES="yearly 2026-10-21T03:30:00Z ok\n" twes "$d" status)" "yearly:   off site 2026's made"
+check "  last year's is not this year's" 0 0 "$(OUTCOMES="yearly 2025-12-31T03:30:00Z ok\n" twes "$d" status)" "yearly:   off site 2026's not made yet"
 o=$TMPDIR/usb/kept; mkdir -p "$o"
 out=$(YEARLY_EXIT=1 twes "$d" yearly "$o"); check "  a drive it could not be written to or read back from: refused" $? 1 "$out" "do not rely on what is there"
 check "    not written down" 0 0 "$(twes "$d" status)" "on a drive, none for 2026"

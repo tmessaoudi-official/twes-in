@@ -41,7 +41,8 @@ yearly_said() { # what the backup service wrote down
   local year outside day folder
   year=$(shop_day "$(now)") year=${year%%-*}
   if [[ "$(value BACKUP_OFFSITE)" != on ]]; then outside="none, as no copy leaves this computer"
-  elif grep -q "^yearly $year-[^ ]* ok " <<<"$1"; then outside="$year's made, a share of it read back every day"
+  # The service writes the moment and « ok », nothing after it.
+  elif grep -qE "^yearly $year-[^ ]* ok( |$)" <<<"$1"; then outside="$year's made, a share of it read back every day"
   else outside="$year's not made yet, or not read back (the yearly line below)"; fi
   if day=$(yearly_copied); then
     folder=$(recall yearly-copied) folder=${folder#* }
