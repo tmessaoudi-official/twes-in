@@ -3,7 +3,9 @@
 # What a deployment promises (docs/START.md § 14), read from the five files merged as the server runs them:
 # compose.yaml, compose.prod.yaml, compose.backup.yaml, compose.backup-bucket.yaml and compose.deploy.yaml.
 #   ports      only the edge publishes, on 80, 443 and 443/udp; Docker's published ports pass by the host's firewall, so
-#              the database, the api or a mail catcher left published would face the internet
+#              the database, the api or a mail catcher left published would face the internet; each on IPv4 written out
+#              (0.0.0.0), because a port with no address answers on IPv6 too, where Docker brings every visitor to the edge
+#              under one address of its own: one request ceiling and one password lock for them all
 #   addresses  api and the workers take every address from TWES_HOST (the workers send the mails, so their links must be
 #              the api's), and centrifugo accepts that origin alone
 #   database   api and the workers connect as the application's role, its password the secret POSTGRES_APP_PASSWORD; the
@@ -86,8 +88,8 @@ done
 while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[]
   | select(.key != "edge" and ((.value.ports // []) | length) > 0)
   | "\(.key) publishes \([.value.ports[] | "\(.published // "?"):\(.target)"] | join(", ")): only the edge may"' <<<"$config")
-edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
-[[ "$edge_ports" == "443:443/tcp 443:443/udp 80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80, 443 and 443/udp"
+edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.host_ip // "every address"):\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
+[[ "$edge_ports" == "0.0.0.0:443:443/tcp 0.0.0.0:443:443/udp 0.0.0.0:80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80, 443 and 443/udp, each on 0.0.0.0: with no address it answers on IPv6, where every visitor has one address"
 
 for service in api worker demo-worker import-worker; do
   for pair in "DEFAULT_URI=https://$HOST" "APP_WEBAUTHN_RP_ID=$HOST" "APP_WEBAUTHN_ORIGINS=https://$HOST" \

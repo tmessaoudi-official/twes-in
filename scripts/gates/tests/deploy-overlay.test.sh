@@ -26,6 +26,9 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "the deploy overlay as shaped passes
 d=$(project); edit "$d/compose.deploy.yaml" '/^  postgres:/,/^  centrifugo:/{/ports: !reset \[\]/d}'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a published database port is named" $? 1 "$out" "postgres publishes"
 
+d=$(project); edit "$d/compose.deploy.yaml" 's/"0\.0\.0\.0:443:443"/"443:443"/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "an edge answering on IPv6 too, where every visitor has one address, is refused" $? 1 "$out" "every address:443:443/tcp"
+
 d=$(project); edit "$d/compose.deploy.yaml" '/^  worker:$/{n;/environment: \*deploy-environment/d}'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a worker left on the development address is named" $? 1 "$out" "worker DEFAULT_URI"
 check "a worker that reports its errors nowhere is named" 1 1 "$out" "worker SENTRY_DSN"

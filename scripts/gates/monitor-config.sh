@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # What the monitor promises (docs/START.md § 15), read from infra/monitor/:
-#   ports      only the edge publishes, on 80, 443 and 443/udp: Docker's published ports pass by the host's firewall
+#   ports      only the edge publishes, on 80, 443 and 443/udp: Docker's published ports pass by the host's firewall;
+#              each on 0.0.0.0, since a port with no address answers on IPv6, where every visitor has one address
 #   required   every value the compose file reads has no default, so a monitor missing one stops before starting
 #              anything, but the few listed in DEFAULTED with why each may be left out
 #   mounted    the secrets (SECRETS) are compose secrets: no value of one is written in the configuration, where
@@ -110,8 +111,8 @@ while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r 
     (select(.value.logging.driver != "json-file" or .value.logging.options["max-size"] != "10m"
        or .value.logging.options["max-file"] != "5")
      | "\(.key) does not rotate its output at 10m × 5 (logging: *logging)")' <<<"$config")
-edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
-[[ "$edge_ports" == "443:443/tcp 443:443/udp 80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80, 443 and 443/udp"
+edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.host_ip // "every address"):\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
+[[ "$edge_ports" == "0.0.0.0:443:443/tcp 0.0.0.0:443:443/udp 0.0.0.0:80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80, 443 and 443/udp, each on 0.0.0.0"
 for key in ENABLE_USER_REGISTRATION ENABLE_ORGANIZATION_CREATION; do
   got=$(jq -r --arg k "$key" '.services.glitchtip.environment[$k] // "(unset)"' <<<"$config")
   [[ "$got" == false ]] || problem "glitchtip $key is $got: a stranger could make an account on the error tracker"

@@ -47,10 +47,11 @@ services:
         condition: service_started
       glitchtip:
         condition: service_healthy
+    # IPv4 alone, as the application's edge (compose.deploy.yaml): on IPv6 every visitor would have Docker's one address.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp"
 
   # Gatus's image holds no shell and Gatus reads a secret from its environment alone, so its configuration is written
   # for it, the secrets in it, into a volume no other service mounts (infra/monitor/gatus-config.sh says how).

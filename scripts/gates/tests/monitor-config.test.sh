@@ -24,6 +24,8 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "the monitor as shipped passes" $? 0
 d=$(project); edit "$d/infra/monitor/compose.yaml" '0,/^  glitchtip-db:/{/^  glitchtip-db:/a\    ports: ["5432:5432"]
 }'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a published database port is named" $? 1 "$out" "glitchtip-db publishes"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/"0\.0\.0\.0:443:443"/"443:443"/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "an edge answering on IPv6 too is refused" $? 1 "$out" "every address:443:443/tcp"
 
 d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${ALERT_TO:?[^}]*}/${ALERT_TO:-x}/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a required value given a default is named" $? 1 "$out" "ALERT_TO is not required"
