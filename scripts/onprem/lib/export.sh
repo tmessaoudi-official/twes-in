@@ -31,14 +31,16 @@ export_gpg() { # passphrase, then gpg's arguments
 export_seal() { export_gpg "$1" --symmetric --cipher-algo AES256 --output "$3" "$2"; } # passphrase, file, sealed file
 export_open() { export_gpg "$1" --decrypt --output "$3" "$2"; }                         # passphrase, sealed file, file
 
-export_passphrase() {
+# A new passphrase, asked twice; what is asked and what a refusal leaves are the caller's.
+new_passphrase() { # prompt, what was not done
   local first second
-  first=$(ask "A passphrase to seal the values and the authority with (12 characters at least; the new computer asks it):" secret)
-  ((${#first} >= 12)) || refuse "a passphrase of 12 characters at least: nothing exported"
+  first=$(ask "$1" secret)
+  ((${#first} >= 12)) || refuse "a passphrase of 12 characters at least: $2"
   second=$(ask "Again:" secret)
-  [[ "$first" == "$second" ]] || refuse "the two passphrases differ: nothing exported"
+  [[ "$first" == "$second" ]] || refuse "the two passphrases differ: $2"
   printf '%s' "$first"
 }
+export_passphrase() { new_passphrase "A passphrase to seal the values and the authority with (12 characters at least; the new computer asks it):" "nothing exported"; }
 
 # The names of the values that are keys, never their values: what a move must carry or lose every secret sealed under it.
 export_key_slots() {

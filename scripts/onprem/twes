@@ -38,6 +38,9 @@
 #                                  passphrase asked twice, the release keys, its record and state, the authority, the
 #                                  images if asked; held while it reads (scripts/onprem/lib/export.sh)
 #   twes verify-export <archive>   the archive read back with its passphrase: every member as the MANIFEST sealed it
+#   twes escrow <folder> | escrow verify <file>  the shop's keys, without which no backup opens, sealed with a passphrase
+#                                  in one file to keep elsewhere, and that copy opened and compared with them; tick
+#                                  asks for one every week until then (scripts/onprem/lib/escrow.sh)
 #   twes import <archive>         on a computer with no installation, the one an export carries: read back with its
 #                                  passphrase, refused for a release this checkout does not hold or a PostgreSQL major
 #                                  its database image does not run, set up at that release, restored, its chains,
@@ -55,7 +58,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | import <archive> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -574,6 +577,7 @@ install() {
   esac
   step_end
   say "installed: $(tag_of "$(running)"), https://localhost on this computer; the operator is $(cat "$state/operator")"
+  escrow_said > /dev/null || say "the keys of this shop's backups are on this computer alone: seal a copy to keep elsewhere, twes escrow <folder>, before the shop works on it"
   case "$(platform)" in
     wsl) say "from now on type twes status, twes update… in a new Ubuntu window; from PowerShell: wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes status" ;;
     *) say "from now on type twes status, twes update… in a new terminal" ;;
@@ -1432,6 +1436,7 @@ tick() {
 
   why=$(backup_folder_ready) || backup_folder_missing "$why"
   offsite_untold
+  escrow_untold # scripts/onprem/lib/escrow.sh
   watch_signs
 
   policy=$(value UPDATE_POLICY)
@@ -1673,6 +1678,8 @@ doctor_network() {
 source "$root/scripts/onprem/lib/tailscale.sh"
 # shellcheck source=scripts/onprem/lib/public.sh
 source "$root/scripts/onprem/lib/public.sh"
+# shellcheck source=scripts/onprem/lib/escrow.sh
+source "$root/scripts/onprem/lib/escrow.sh"
 # Whether the edge of this release has a site for an outside name, by its variable.
 edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile" "$root/infra/onprem/public.Caddyfile"; }
 # Where the shop is reached from outside, each value empty while off (compose.onprem.yaml says what each one reaches).
@@ -1698,6 +1705,7 @@ status() {
   else
     echo "off site: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
   fi
+  echo "escrow:   $(escrow_said)"
   ! units_outdated || echo "schedule: written by an older release: twes schedule writes it again (sudo), or nothing runs while Docker is down"
   if failing=$(deep_health 1); then echo "health:   ok"; else echo "health:   failing ($failing)"; fi
   echo "demo:     $(demo_said)"
@@ -1733,6 +1741,9 @@ case "${1:-}" in
   public) [[ "$#:${2:-}" =~ ^(3:on|2:off|2:status)$ ]] || usage; "public_$2" "${@:3}" ;;
   export) [[ $# -eq 2 || ($# -eq 3 && "$3" == --with-images) ]] || usage; source "$root/scripts/onprem/lib/export.sh"; export_installation "$2" "${3:-}" ;;
   verify-export) [[ $# -eq 2 ]] || usage; source "$root/scripts/onprem/lib/export.sh"; verify_export "$2" ;;
+  escrow) [[ $# -eq 2 || ($# -eq 3 && "$2" == verify) ]] || usage
+    [[ "$#:$2" != 2:verify ]] || usage
+    source "$root/scripts/onprem/lib/export.sh"; if (($# == 3)); then escrow_verify "$3"; else escrow_write "$2"; fi ;;
   import) [[ $# -eq 2 ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/import.sh"; import_installation "$2" ;;
   reset) [[ $# -eq 1 || ($# -eq 2 && "$2" == --with-issued-documents) ]] || usage

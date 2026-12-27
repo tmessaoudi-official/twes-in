@@ -271,6 +271,9 @@ Every step is on `docs/release-28-update-day.md`, with its exact commands.
   wsl -d Ubuntu --cd ~ -- grep -E '^(APP_MFA_KEY|BACKUP_DATABASE_PASSPHRASE|BACKUP_FILES_PASSPHRASE|APP_SECRET|POSTGRES_PASSWORD)=' .twes-in/install.env
   ```
 
+  From the release that holds `twes escrow`, seal them in one file instead, on a USB stick (`twes escrow /mnt/d`), then
+  prove the copy you kept opens (`twes escrow verify <file>`): `ALERT_EMAIL` is asked for it every week until you have.
+
 - [ ] The restore drill with the person you named to restore the shop if you cannot (their name stays out of this
   repository): give them the sealed copy of the two backup passphrases, then run the drill together on this machine,
   never on the shop's data, `make backup-drill DRILL=local < /dev/null` (a shop's backup folder and off-site copy restored

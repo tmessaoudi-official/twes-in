@@ -429,8 +429,9 @@ check clean). The sequence as a whole is untried on a shop's computer: try it on
 It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it, a lost machine is lost.
 
 1. On the new computer, Docker and the checkout as for an install (docs/START.md § 16), but before `twes install` put
-   the escrowed values back at `~/.twes-in/install.env`, mode 600, from the password manager. Without them install draws
-   new passphrases, and every backup is unreadable.
+   the escrowed values back at `~/.twes-in/install.env`: `(umask 077 && mkdir -p ~/.twes-in && gpg --decrypt --output
+   ~/.twes-in/install.env <the twes-escrow file>)`, with the passphrase they were sealed under (`twes escrow`, docs/START.md
+   § 16). Without them install draws new passphrases, and every backup is unreadable.
 2. In those values, `BACKUP_DIRECTORY` names an empty folder on the new backup drive and `BACKUP_FOLDER_ID=` is blank;
    `LAN_HOST=` and `TAILNET_HOST=` are blank too: they are the lost computer's address and its name in Tailscale.
 3. `bash scripts/onprem/twes install`: it asks only what the values lack (the operator: give any, the restore replaces
@@ -505,7 +506,7 @@ reading the old file.
 | `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy both | untried |
 | `MONITOR_HEARTBEAT_TOKEN` | the backups' heartbeats are refused until both sides agree | as `MONITOR_TOKEN` | untried |
 
-After any rotation, update the escrowed copies (`new-instance.sh` lists which). A suspected leak of one value is a
+After any rotation, update the escrowed copies (`new-instance.sh` lists which; a shop's, `twes escrow <folder>` then `verify`). A suspected leak of one value is a
 rotation now, not later.
 
 ## Replace a lost authenticator

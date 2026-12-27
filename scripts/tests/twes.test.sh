@@ -354,6 +354,8 @@ installed() { # a shop running the old release
   mkdir -p "$d/etc/state"; echo 192.168.1.20 > "$d/etc/state/lan-host"; echo $((NOON - 7200)) > "$d/etc/state/started-at"
   # Already told today that no copy leaves the computer, so each case's own mail is the one read; OFFSITE_UNTOLD forgets it.
   [[ -n "${OFFSITE_UNTOLD:-}" ]] || echo 2026-10-21 > "$d/etc/state/offsite-told"
+  # Nor that the keys were never put in escrow; ESCROW_UNTOLD forgets it.
+  [[ -n "${ESCROW_UNTOLD:-}" ]] || echo "$NOON" > "$d/etc/state/escrow-told"
   echo "$d"
 }
 bare() { local d; d=$(mktemp -d); git clone -q "${1:-$(origin)}" "$d/twes-in"; echo "$d"; } # a clone of the origin named, or of a new one; nothing else yet
@@ -1826,6 +1828,41 @@ out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o"); check "  n
 check "  none of them wrote anything" 0 0 "[$(ls -A "$o")]" "[]"
 out=$(twes "$d" export); check "  no folder named: its usage" $? 2 "$out" "export <folder> [--with-images]"
 out=$(twes "$d" export "$o" --with-everything); check "  an unknown option: its usage" $? 2 "$out" "verify-export <archive>"
+
+# twes escrow: the keys sealed apart from this computer, proved by opening the copy, and asked for until one is.
+escrow_in() { compgen -G "$1/twes-escrow-*.gpg" | head -n 1; }
+d=$(ESCROW_UNTOLD=1 installed); o=$(mktemp -d)
+check "escrow: never made, status says so" 0 0 "$(twes "$d" status)" "escrow:   no copy of the keys proved: without one a lost computer's backups open for nobody (twes escrow <folder>)"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | twes "$d" escrow "$o"); check "escrow: written, and what is left to do said" $? 0 "$out" "twes escrow verify"
+e=$(escrow_in "$o"); f=$(mktemp -d)/v; unsealed "$e" "$f"
+check "  the values as they are, whole" 0 0 "$(cmp "$f" "$d/etc/install.env" 2>&1 && echo same)" same
+check "  readable by its owner alone, and alone in the folder" 0 0 "$(stat -c %a "$e") $(ls -A "$o" | wc -l)" "600 1"
+check "  no key plain in it" 0 0 "[$(grep -acF "$(value_of "$d" BACKUP_DATABASE_PASSPHRASE)" "$e")]" "[0]"
+check "  written is not proved" 0 0 "$(twes "$d" status)" "escrow:   no copy of the keys proved"
+out=$(printf 'not the passphrase\n' | twes "$d" escrow verify "$e"); check "  a wrong passphrase refused" $? 1 "$out" "the passphrase does not open"
+out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$e"); check "escrow verify: opened, every key this shop's" $? 0 "$out" "opens, and holds the"
+check "  and no value printed" 0 0 "[$(grep -cF -e "$(value_of "$d" BACKUP_DATABASE_PASSPHRASE)" -e "$(value_of "$d" APP_MFA_KEY)" <<<"$out")]" "[0]"
+check "  status says since when" 0 0 "$(twes "$d" status)" "escrow:   proved on 2026-10-21"
+out=$(twes "$d" tick); check "  the tick asks nothing more" $? 0 "[$(all_mailed | grep -c 'twes escrow')]" "[0]"
+first=$(value_of "$d" BACKUP_FILES_PASSPHRASE)
+sed -i 's/^BACKUP_FILES_PASSPHRASE=.*/BACKUP_FILES_PASSPHRASE=another/' "$d/etc/install.env"
+check "  a key changed since: status says it no longer counts" 0 0 "$(twes "$d" status)" "escrow:   the keys changed since the copy proved on 2026-10-21"
+out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$e"); check "  that copy refused, the key named and not its value" $? 1 "$out" "does not hold this shop's keys any more: BACKUP_FILES_PASSPHRASE. Make another"
+sed -i "s/^BACKUP_FILES_PASSPHRASE=.*/BACKUP_FILES_PASSPHRASE=$first/; "'s/^BACKUP_S3_BUCKET=.*/BACKUP_S3_BUCKET=elsewhere/' "$d/etc/install.env"
+out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$e"); check "  the bucket the copies are in counts as one" $? 1 "$out" "BACKUP_S3_BUCKET"
+echo "not sealed" > "$o/other.gpg"; out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$o/other.gpg"); check "  another file refused" $? 1 "$out" "does not open"
+out=$(twes "$d" escrow verify "$o/none.gpg" < /dev/null); check "  a file that is not there refused" $? 1 "$out" "no such file"
+out=$(printf 'short\nshort\n' | twes "$d" escrow "$o"); check "escrow: a short passphrase refused" $? 1 "$out" "a passphrase of 12 characters at least"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | twes "$d" escrow "$o/none"); check "  a folder that is not there refused" $? 1 "$out" "is not a folder this account can write"
+f2=$(mktemp -d)
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SEAL_FAILS=twes-escrow twes "$d" escrow "$f2"); check "  gpg failing leaves nothing behind" $? 1 "[$(ls -A "$f2")]" "[]"
+check "    and says so" 0 0 "$out" "gpg could not seal the keys: nothing written"
+# The reminder: at the first tick, then once a week, until a copy is proved.
+d=$(ESCROW_UNTOLD=1 installed); twes "$d" tick > /dev/null
+check "the tick asks for an escrow" 0 0 "$(all_mailed)" "twes escrow"
+twes "$d" tick > /dev/null; check "  once" 0 0 "[$(all_mailed | grep -c 'twes escrow')]" "[0]"
+AT=$((NOON + 6 * 86400)) twes "$d" tick > /dev/null; check "  not again within the week" 0 0 "[$(all_mailed | grep -c 'twes escrow')]" "[0]"
+AT=$((NOON + 7 * 86400)) twes "$d" tick > /dev/null; check "  again a week later" 0 0 "$(all_mailed)" "twes escrow"
 
 # twes reset: counted, held, an export kept aside and read back, then emptied in place (nothing fiscal) or its volumes
 # removed (issued documents, only knowingly), the backups moved aside, a new stanza and a first backup, the operator again.
