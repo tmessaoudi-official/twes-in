@@ -1595,8 +1595,37 @@ route_blocked() { # the hops
   done
   echo "$why"
 }
+# The computer's addresses on the internet's IPv6 (2000::/3), one line; no router's forward stands before one of them.
+public_ipv6() {
+  local got
+  if [[ "$(platform)" == wsl ]]; then
+    got=$(windows_probe "\$g = Get-NetIPAddress -AddressFamily IPv6 | Where-Object { \$_.PrefixOrigin -in 'RouterAdvertisement','Dhcp' -and \$_.AddressState -eq 'Preferred' } | Select-Object -ExpandProperty IPAddress; if (\$g) { \$g -join ' ' } else { 'none' }") || { echo "$got"; return 1; }
+  else
+    got=$(ip -6 -o address show scope global 2>/dev/null) || { echo "ip did not say"; return 1; }
+    got=$(sed -n 's/.* inet6 \([0-9a-fA-F:]*\).*/\1/p' <<< "$got")
+  fi
+  # A computer with none is no failure of the grep's.
+  tr ' ' '\n' <<< "$got" | { grep -E '^[23][0-9a-fA-F]{3}:' || true; } | paste -sd' ' -
+}
+# Whether ports 80 or 443 answer on one of those addresses: asked from here, and on Windows of what listens there too,
+# since Ubuntu may have no way to Windows' own addresses. Prints which port, or, failing, why it could not tell.
+answers_ipv6() { # addresses
+  local a scheme port code got
+  for a in $1; do
+    for scheme in http https; do
+      if [[ $scheme == http ]]; then port=80; else port=443; fi
+      code=0; curl -gksS --noproxy '*' --max-time 5 -o /dev/null "$scheme://[$a]/" 2>/dev/null || code=$?
+      # Refused (7) and unanswered (28) are the two ways of nothing there.
+      [[ $code -eq 7 || $code -eq 28 ]] || { echo "port $port"; return 0; }
+    done
+  done
+  [[ "$(platform)" == wsl ]] || return 1
+  got=$(windows_probe "\$l = Get-NetTCPConnection -State Listen | Where-Object { \$_.LocalPort -in 80,443 -and \$_.LocalAddress -like '*:*' -and \$_.LocalAddress -ne '::1' } | Select-Object -ExpandProperty LocalPort -Unique; if (\$l) { \$l -join ' and ' } else { 'none' }") || { echo "$got"; return 1; }
+  [[ "$got" != none ]] || return 1
+  echo "port $got"
+}
 doctor_network() {
-  local got hops origin left ts
+  local got hops origin left ts open=0
   echo "platform:  $(platform)"
   if got=$(docker info --format '{{.ServerVersion}} {{.OperatingSystem}}' 2>/dev/null) && [[ -n "$got" ]]; then echo "engine:    $got"
   else echo "engine:    (not read: Docker does not answer)"; fi
@@ -1616,9 +1645,11 @@ doctor_network() {
     got=$(route_blocked "$hops")
     echo "route:     $hops: ${got:-one router between this computer and the internet}"
   else echo "route:     (not read: $hops)"; fi
-  if got=$(windows_probe "\$g = Get-NetIPAddress -AddressFamily IPv6 | Where-Object { \$_.PrefixOrigin -in 'RouterAdvertisement','Dhcp' -and \$_.AddressState -eq 'Preferred' } | Select-Object -ExpandProperty IPAddress; if (\$g) { \$g -join ' ' } else { 'none' }"); then
-    if [[ "$got" == none ]]; then echo "ipv6:      no public IPv6 address"; else echo "ipv6:      $got: reachable from outside unless the router filters it"; fi
-  else echo "ipv6:      (not read: $got)"; fi
+  if ! got=$(public_ipv6); then echo "ipv6:      (not read: $got)"
+  elif [[ -z "$got" ]]; then echo "ipv6:      no public IPv6 address"
+  elif left=$(answers_ipv6 "$got"); then echo "ipv6:      $got: $left ANSWERS THERE, on the internet itself, whatever the router forwards: nothing of the shop may"; open=1
+  elif [[ -n "$left" ]]; then echo "ipv6:      $got: reachable from outside unless the router filters it (whether the shop answers there not read: $left)"
+  else echo "ipv6:      $got: reachable from outside unless the router filters it, and the shop does not answer there"; fi
   if got=$(windows_probe "\$m = (New-Object -ComObject HNetCfg.NATUPnP).StaticPortMappingCollection; if (\$m -eq \$null) { 'off' } else { 'on ' + \$m.Count }"); then
     if [[ "$got" == off ]]; then echo "upnp:      off"; else echo "upnp:      on, ${got#on } mapping(s): a program here may open a port by itself"; fi
   else echo "upnp:      (not read: $got)"; fi
@@ -1635,6 +1666,7 @@ doctor_network() {
   if got=$(windows_probe "\$b = Get-CimInstance Win32_Battery | Select-Object -First 1; if (\$b) { 'battery ' + \$b.BatteryStatus } else { 'none' }"); then
     if [[ "$got" == none ]]; then echo "ups:       none: a power cut stops the database mid-write"; else echo "ups:       a ${got% *} (status ${got#* })"; fi
   else echo "ups:       (not read: $got)"; fi
+  return $open
 }
 
 # shellcheck source=scripts/onprem/lib/tailscale.sh

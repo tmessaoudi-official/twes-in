@@ -204,11 +204,13 @@ case "$url" in
     printf '{"Status": 0, "TC": false, "Question":[{"name":"shop.example.org","type":%s}],"Answer":[{"name":"shop.example.org","type":5,"TTL":300,"data":"box.example.net."}' "$kind"
     for one in $given; do printf ',\r\n {"name":"box.example.net","type":%s,"TTL":60,"data":"%s"}' "$kind" "$one"; done; printf ']}\n' ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
+  # One of the computer's own IPv6 addresses: nothing there, unless ANSWERS6 names the scheme that does.
+  http://\[* | https://\[*) [[ "${ANSWERS6:-}" == "${url%%:*}" ]] || exit 7 ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
   smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
 esac
 EOF
-printf '#!/usr/bin/env bash\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
+printf '#!/usr/bin/env bash\nif [[ "$*" == "-6 "* ]]; then [[ "${IPV6:-}" != silent ]] || exit 1; for a in ${IPV6:-}; do echo "2: eth0    inet6 $a/64 scope global dynamic"; done; exit 0; fi\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
 # powershell.exe: Windows' address, or asked its clock, Windows' time in seconds (WINDOWS_NOW, else the case's own); asked
 # one of twes doctor's network probes, what its variable says, and nothing at all when it says « silent ».
 cat > "$TMPDIR/bin/powershell.exe" <<'EOF'
@@ -220,6 +222,7 @@ case "$*" in
   *PrefixOrigin*ValidLifetime*) answer "${LEASE:-Dhcp 86400}" ;;
   *TraceRoute*) answer "${HOPS:-192.168.1.1 197.0.0.1 197.0.0.9}" ;;
   *"AddressFamily IPv6"*) answer "${IPV6:-none}" ;;
+  *NetTCPConnection*) answer "${LISTENS6:-none}" ;;
   *NATUPnP*) answer "${UPNP:-off}" ;;
   *STANDBYIDLE*) answer "${SLEEP:-0}" ;;
   *Win32_Battery*) answer "${UPS:-none}" ;;
@@ -1438,11 +1441,21 @@ check "  a provider's shared address on the way out is CGNAT" 0 0 "$out" "behind
 out=$(HOPS="192.168.1.1 192.168.0.1 41.0.0.1" PLATFORM=wsl twes "$b" doctor --network)
 check "  a second private router on the way out is said" 0 0 "$out" "behind a second router: a port opened at the first does not reach this computer"
 out=$(LEASE="Manual 4294967295" IPV6="2a01:e0a::1" UPNP="on 2" SLEEP=1200 UPS="battery 2" PLATFORM=wsl twes "$b" doctor --network)
-for line in "lease:     fixed on this computer" "ipv6:      2a01:e0a::1: reachable from outside unless the router filters it" \
+for line in "lease:     fixed on this computer" "ipv6:      2a01:e0a::1: reachable from outside unless the router filters it, and the shop does not answer there" \
   "upnp:      on, 2 mapping(s): a program here may open a port by itself" "sleep:     after 20 min on mains: nobody reaches the shop while it sleeps" \
   "ups:       a battery (status 2)"; do
   check "  says $line" 0 0 "$out" "$line"
 done
+# A computer's IPv6 address is on the internet: the shop answering there is what the doctor fails for.
+out=$(IPV6="2a01:e0a::1" ANSWERS6=https PLATFORM=wsl twes "$b" doctor --network); check "  the shop answering on a public IPv6 address fails it" $? 1 "$out" "ipv6:      2a01:e0a::1: port 443 ANSWERS THERE"
+check "    and what follows is still read" 0 0 "$out" "ups:       none"
+out=$(IPV6="2a01:e0a::1" ANSWERS6=http PLATFORM=wsl twes "$b" doctor --network); check "    on plain HTTP too" $? 1 "$out" "port 80 ANSWERS THERE"
+out=$(IPV6="2a01:e0a::1" LISTENS6="80 and 443" PLATFORM=wsl twes "$b" doctor --network); check "    or listening there on Windows' side alone" $? 1 "$out" "port 80 and 443 ANSWERS THERE"
+out=$(IPV6="2a01:e0a::1" LISTENS6=silent PLATFORM=wsl twes "$b" doctor --network); check "    Windows not saying what listens: said" $? 0 "$out" "whether the shop answers there not read: Windows answered nothing"
+out=$(IPV6="fd12:3456::1 fe80::1" ANSWERS6=https PLATFORM=wsl twes "$b" doctor --network); check "    an address of the shop's own network only is not one" $? 0 "$out" "ipv6:      no public IPv6 address"
+out=$(IPV6="2a01:e0a::1" ANSWERS6=https twes "$b" doctor --network); check "    on Linux the same" $? 1 "$out" "ipv6:      2a01:e0a::1: port 443 ANSWERS THERE"
+out=$(twes "$b" doctor --network); check "    and none there says none" $? 0 "$out" "ipv6:      no public IPv6 address"
+out=$(IPV6=silent twes "$b" doctor --network); check "    ip not answering says so" $? 0 "$out" "ipv6:      (not read: ip did not say)"
 out=$(TWES_TAILSCALE=$TMPDIR/nowhere PLATFORM=wsl twes "$b" doctor --network); check "  tailscale absent is said" 0 0 "$out" "tailscale: not installed"
 out=$(twes "$b" doctor --network); check "  off Windows, Windows' probes say why" 0 0 "$out" "sleep:     (not read: not under Windows)"
 check "  and the gateway is read from Linux's route" 0 0 "$out" "gateway:   192.168.1.1"
