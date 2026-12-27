@@ -1094,6 +1094,25 @@ the internet included, reaches the shop. Off until these steps are done:
    opens `https://<the computer's name>`; whatever fails on the way is taken back. `twes tailscale off` undoes it.
 7. On each phone or computer: install Tailscale, sign in to the shop's account, open that address. The first visit takes up
    to a minute, while Tailscale fetches the certificate.
+8. Who reaches what (below), before anyone but the developer is invited to the network.
+
+**Who reaches what in that network.** A new Tailscale network lets every device reach every port of every other: a lost
+phone would ask the shop's computer for its remote desktop and its shared folders. `infra/onprem/tailnet-policy.hujson` is
+the policy that opens two things and shuts the rest: the application, HTTPS on 443, to whoever is signed in, and a shell,
+port 22, to the maintainer alone. At a quiet hour, since nobody opens the shop from outside between the first step and the
+second:
+
+1. In the admin console, « Access controls »: replace everything there by the file, `maintainer@example.com` (twice) by the
+   address the developer signs in with, and `clerk@example.com` by another person's of the shop. « Save » tries the policy's
+   own tests first and refuses one that opens more.
+2. « Machines », the shop's computer's menu, « Edit tags »: `tag:twes-shop`, « Save ». The computer then belongs to the
+   network, not to whoever signed it in. Read « Disable key expiry » once more in the same menu.
+3. `twes tailscale status` answers as before, and a phone with its Wi-Fi off still opens the address.
+
+The maintainer's shell is Tailscale's own on Linux: `sudo tailscale set --ssh` on the shop's computer, then `ssh
+<user>@<the computer's name>` from the developer's; it asks to sign in again (`check`) and never gives root's. Tailscale
+answers no shell on Windows: there, port 22 leads nowhere until an SSH server is installed, which nothing here does.
+Untried on a real network: the policy is read by `scripts/gates/tailnet-policy.sh` alone (TODO.md, 6C).
 
 Tailscale on the computer holds the certificate, renews it, and passes each request to a door of the edge published on
 127.0.0.1 alone (`compose.onprem-tailnet.yaml`, port 8446, or `TAILNET_DOOR_PORT`); the journal and the sign-in's locks

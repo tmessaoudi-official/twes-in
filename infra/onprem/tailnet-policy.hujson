@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Who reaches what in a shop's Tailscale network (docs/START.md § 16, « Who reaches what »). Tailscale's own policy, which
+// it hands every device; a new network's opens every port of every device to every other, so a phone lost by a clerk would
+// ask the shop's computer for its remote desktop and its shared folders. Pasted whole into the admin console, « Access
+// controls », then the shop's computer is given the tag below, which only a policy naming it can offer: between the two,
+// nobody opens the shop from outside. The example.com addresses alone change there: the tree keeps no one's.
+//
+// Read by scripts/gates/tailnet-policy.sh: a comment has a line of its own, and no comma follows the last item of a list.
+{
+  // Whoever maintains the installation, by the address each signs in to Tailscale with.
+  "groups": {
+    "group:twes-maintainer": ["maintainer@example.com"]
+  },
+
+  // The shop's computer, and it alone. A tagged computer belongs to the network and to nobody's account, and its key
+  // does not end.
+  "tagOwners": {
+    "tag:twes-shop": ["autogroup:admin"]
+  },
+
+  // What is written here opens; everything else is shut, between two phones included.
+  "grants": [
+    {
+      // The application, over HTTPS, for everyone signed in to the network.
+      "src": ["autogroup:member"],
+      "dst": ["tag:twes-shop"],
+      "ip": ["tcp:443"]
+    },
+    {
+      // A shell on the computer, for the maintainer alone.
+      "src": ["group:twes-maintainer"],
+      "dst": ["tag:twes-shop"],
+      "ip": ["tcp:22"]
+    }
+  ],
+
+  // On Linux, Tailscale answers that shell itself: it asks the maintainer to sign in again first, and gives no root.
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["group:twes-maintainer"],
+      "dst": ["tag:twes-shop"],
+      "users": ["autogroup:nonroot"]
+    }
+  ],
+
+  // Tailscale refuses to save a policy one of these contradicts: the shell, the shared folders, the remote desktop, and the
+  // door only this computer's own Tailscale asks. The first is anyone of the shop who is not the maintainer.
+  "tests": [
+    {
+      "src": "clerk@example.com",
+      "proto": "tcp",
+      "accept": ["tag:twes-shop:443"],
+      "deny": ["tag:twes-shop:22", "tag:twes-shop:80", "tag:twes-shop:445", "tag:twes-shop:3389", "tag:twes-shop:8446"]
+    },
+    {
+      "src": "maintainer@example.com",
+      "proto": "tcp",
+      "accept": ["tag:twes-shop:443", "tag:twes-shop:22"],
+      "deny": ["tag:twes-shop:445", "tag:twes-shop:3389", "tag:twes-shop:8446"]
+    }
+  ]
+}

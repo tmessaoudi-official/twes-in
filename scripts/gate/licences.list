@@ -26,6 +26,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/compo
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/compose-init.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/deploy-overlay.test.sh
 test long bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/onprem-overlay.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/tailnet-policy.test.sh
 test long bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/secrets-overlay.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/action-pins.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/release-lane.test.sh
@@ -184,6 +185,7 @@ gate parallel bash scripts/gates/compose-restart.sh
 gate parallel bash scripts/gates/compose-init.sh
 gate parallel bash scripts/gates/deploy-overlay.sh
 gate parallel bash scripts/gates/onprem-overlay.sh
+gate parallel bash scripts/gates/tailnet-policy.sh
 gate parallel bash scripts/gates/secrets-overlay.sh
 gate parallel bash scripts/gates/action-pins.sh
 gate parallel bash scripts/gates/release-lane.sh

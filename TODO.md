@@ -179,6 +179,8 @@ wsl -d Ubuntu --cd ~ -- bash twes-in/scripts/onprem/twes tailscale status
 - [ ] A phone on mobile data (its Wi-Fi off), Tailscale open on it, opens that address and signs in: a password, then the
       authenticator's code, since a passkey made at `https://localhost` does not work there. Add one there: « Mon compte ».
 - [ ] The same phone with Tailscale switched off no longer opens it.
+- [ ] The network's policy, before anyone else of the shop is invited to it: `docs/START.md` § 16, « Who reaches what in that
+  network », its three steps at a quiet hour. A phone on mobile data still opens the address.
 - [ ] `https://localhost` and the shop's Wi-Fi address open as before.
 - [ ] Windows restarted and nobody signed in: three minutes later the phone still opens it.
 
