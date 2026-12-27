@@ -1,5 +1,5 @@
 # A server's backups go to an S3-compatible bucket, over compose.backup.yaml (docs/START.md § 13): pgBackRest archives
-# into it as the database writes, restic copies the nightly dump and the files beside it, each under its own path below
+# into it as the database writes, restic takes the nightly dump and the files, the files every hour, each tool under its own path below
 # the instance's prefix. Every value is the instance's own and required: compose stops before starting anything while
 # one is missing. Each service that reaches the repositories is named them, the restore as much as the backup service;
 # the bucket's secret key as a compose secret, under the name each tool reads (compose.backup.yaml says how).
@@ -19,6 +19,8 @@ x-copy-environment: &copy-environment
   <<: *bucket-environment
   BACKUP_S3_URI_STYLE: "${BACKUP_S3_URI_STYLE:-host}"
   RESTIC_REPOSITORY: "s3:https://${BACKUP_S3_ENDPOINT}:${BACKUP_S3_PORT:-443}/${BACKUP_S3_BUCKET}/${BACKUP_S3_PREFIX:-}restic"
+  # The yearly archives, kept ten years: in a repository of their own the copy's fourteen days never touch.
+  YEARLY_REPOSITORY: "s3:https://${BACKUP_S3_ENDPOINT}:${BACKUP_S3_PORT:-443}/${BACKUP_S3_BUCKET}/${BACKUP_S3_PREFIX:-}yearly"
   AWS_ACCESS_KEY_ID: "${BACKUP_S3_KEY}"
   AWS_DEFAULT_REGION: "${BACKUP_S3_REGION}"
 

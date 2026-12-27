@@ -95,11 +95,17 @@ services:
       # repository whole each week in a folder, in 4 weeks in a bucket; the off-site copy in 28, a part a day.
       BACKUP_READ_PARTS: "${BACKUP_READ_PARTS:-}"
       BACKUP_OFFSITE_READ_PARTS: "${BACKUP_OFFSITE_READ_PARTS:-}"
+      # The yearly archives, which nothing here ever prunes, in 84: a part a day, the whole every quarter.
+      BACKUP_YEARLY_READ_PARTS: "${BACKUP_YEARLY_READ_PARTS:-}"
+      # How many MB of changes may wait for the archive before it is told, blank for 1024: past 4096 pgBackRest drops
+      # them (archive-push-queue-max), and a restore can no longer reach the moments they held.
+      ARCHIVE_WAITING_LIMIT: "${BACKUP_ARCHIVE_WAITING_LIMIT:-}"
       TZ: UTC
     volumes:
       - postgres-data:/var/lib/postgresql:ro
       - postgres-socket:/var/run/postgresql
       - api-files:/files:ro
+      # Holds nothing now: mounted so that twes-backup init removes the plain dump an earlier release left in it.
       - backup-dump:/var/lib/twes-backup/dump
       # How each step last ended and when it last worked: what a shop's schedule runs by and its twes tick alerts on.
       - backup-outcome:/var/lib/twes-backup/outcome

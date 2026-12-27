@@ -41,6 +41,9 @@
 #   twes escrow <folder> | escrow verify <file>  the shop's keys, without which no backup opens, sealed with a passphrase
 #                                  in one file to keep elsewhere, and that copy opened and compared with them; tick
 #                                  asks for one every week until then (scripts/onprem/lib/escrow.sh)
+#   twes yearly <folder>           this year's archive, the database and the files, onto a drive to keep ten years away from
+#                                  the shop, read back whole; tick asks for one every month until the year has its own
+#                                  (scripts/onprem/lib/yearly.sh)
 #   twes import <archive>         on a computer with no installation, the one an export carries: read back with its
 #                                  passphrase, refused for a release this checkout does not hold or a PostgreSQL major
 #                                  its database image does not run, set up at that release, restored, its chains,
@@ -62,7 +65,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | import <archive> | recover <sealed keys> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover <sealed keys> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -169,7 +172,7 @@ windows_powershell() {
   [[ -x "$found" ]] && echo "$found"
 }
 detect_address() {
-  local ps
+  local ps route
   case "$(platform)" in
     wsl)
       ps=$(windows_powershell) || return 3
@@ -177,10 +180,13 @@ detect_address() {
         "(Get-NetIPConfiguration | Where-Object { \$_.IPv4DefaultGateway -ne \$null -and \$_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress" \
         | tr -d '\r' ;;
     macos) ipconfig getifaddr "$(route -n get default | awk '/interface:/ { print $2 }')" ;;
-    *) ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' ;;
+    *)
+      # 127: no such program, which says nothing of the network.
+      route=$(ip -4 route get 1.1.1.1) || { (($? != 127)) || return 4; return 1; }
+      sed -n 's/.* src \([0-9.]*\).*/\1/p' <<<"$route" ;;
   esac
 }
-# Whether this computer has that address now; one that cannot be asked (no powershell.exe) is taken to.
+# Whether this computer has that address now; one that cannot be asked (no powershell.exe, no ip) is taken to.
 holds_address() {
   local ps held
   case "$(platform)" in
@@ -188,7 +194,9 @@ holds_address() {
       ps=$(windows_powershell) || return 0
       held=$("$ps" -NoProfile -NonInteractive -Command "(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred).IPAddress" | tr '\r\n' '  ') ;;
     macos) held=$(ifconfig | awk '$1 == "inet" { print $2 }' | tr '\n' ' ') ;;
-    *) held=$(ip -4 -o address show | awk '{ sub("/.*", "", $4); print $4 }' | tr '\n' ' ') ;;
+    *)
+      held=$(ip -4 -o address show) || (($? != 127)) || return 0
+      held=$(awk '{ sub("/.*", "", $4); print $4 }' <<<"$held" | tr '\n' ' ') ;;
   esac
   [[ " $held " == *" $1 "* ]]
 }
@@ -200,14 +208,17 @@ lan_address() {
   if [[ -n "$fixed" ]] && { [[ -z "$(value TAILNET_HOST)" ]] || holds_address "$fixed"; }; then echo "$fixed"; return 0; fi
   [[ -z "$fixed" ]] || say "$fixed (LAN_HOST in $values) is not this computer's now: started at the address found instead" >&2
   # A machine with no route answers with an error, which is that case and no other: the fallback says so. A probe that
-  # cannot run at all (3) says nothing of the network: the address last read is kept.
-  local code=0
+  # cannot run at all (3 on Windows, 4 here) says nothing of the network: the address last read is kept.
+  local code=0 why=''
   found=$(set -o pipefail; detect_address 2>/dev/null | head -n 1) || code=$?
-  if ((code == 3)) && [[ "$(recall lan-host)" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$(recall lan-host)" != 127.* ]]; then
-    say "Windows' address could not be read (no powershell.exe): $(recall lan-host) kept" >&2
+  if ((code == 3)); then why="Windows' address could not be read (no powershell.exe)"; fi
+  if ((code == 4)); then why="this computer's address could not be read (the program ip is missing: sudo apt install iproute2)"; fi
+  if [[ -n "$why" ]] && [[ "$(recall lan-host)" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$(recall lan-host)" != 127.* ]]; then
+    say "$why: $(recall lan-host) kept" >&2
     recall lan-host
     return 0
   fi
+  [[ -z "$why" ]] || say "$why: only this computer opens the shop until it can be, then twes start" >&2
   if [[ "$found" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$found" != 127.* ]]; then echo "$found"; else echo 127.0.0.1; fi
 }
 
@@ -543,7 +554,7 @@ install() {
     policy auto "${window:-$proposed}"
   fi
   # Never a refusal (docs/START.md § 16): what the backups survive is said in words, and tick says it again each day.
-  if [[ -z "$(value BACKUP_DIRECTORY)" ]]; then
+  if backups_beside; then
     say "the backups stay on this computer's own disk: a dead disk loses every invoice with its backups; plug in a second disk or a USB drive and set BACKUP_DIRECTORY in $values to a folder on it, then twes start"
   fi
   if [[ "$(value BACKUP_OFFSITE)" != on ]]; then
@@ -840,7 +851,7 @@ Nothing was deleted. To go back to the moment before the update, on the shop's c
   $dc stop$shut
   git checkout --detach $2
   $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
-  $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --include /files --target / --no-lock < /dev/null
+  $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --path /files --include /files --target / --no-lock < /dev/null
   grep -sqxF -e $5 $state/failed-releases || echo $5 >> $state/failed-releases
   rm -f $state/hold
   bash scripts/onprem/twes start
@@ -1151,7 +1162,7 @@ offsite() {
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
 # where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep.
 backup_outcomes() {
-  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy verify archive-check archive-hole restore-check restore-check-data offsite offsite-check; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy files verify archive-check archive-hole archive-waiting restore-check restore-check-data offsite offsite-check yearly; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
 }
 # The copy the month's restore check serves a while (RESTORE_CHECK_SERVES, compose.backup-local.yaml): the application's
 # data checks that hold on a copy run on it from the api, as the application's own role over the compose network, and
@@ -1279,6 +1290,35 @@ backup_folder_missing() { # why
   fi
 }
 
+# The disks a folder is on, one a line: two partitions of one disk die together, and so read as one. Where the computer
+# cannot name them (macOS, a network share), the filesystem.
+disks_of() {
+  local source disks=''
+  if source=$(findmnt -nvo SOURCE -T "$1" 2>/dev/null) && [[ "$source" == /dev/* ]]; then
+    disks=$(lsblk -nrso NAME,TYPE "$source" 2>/dev/null | awk '$2 == "disk" { print $1 }' | LC_ALL=C sort -u) || disks=''
+  fi
+  if [[ -n "$disks" ]]; then echo "$disks"; else stat -c %d "$1" 2>/dev/null || stat -f %d "$1"; fi
+}
+# Whether a folder is on the disk the shop itself runs from. Under Windows, whose C: is where WSL keeps its own disk
+# unless someone moved it, C: is that disk; another letter is taken for another one, which Linux cannot ask.
+own_disk() {
+  local own
+  if [[ "$(platform)" == wsl && "$1" =~ ^/mnt/c(/|$) ]]; then return 0; fi
+  own=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null) || own=''
+  [[ -d "$own" ]] || own=$(dirname "$values")
+  [[ -n "$(LC_ALL=C comm -12 <(disks_of "$1") <(disks_of "$own"))" ]]
+}
+# The backups beside what they protect: no folder given, or one on that same disk. One that is away has its own mail.
+backups_beside() {
+  local folder; folder=$(value BACKUP_DIRECTORY)
+  [[ -n "$folder" ]] || return 0
+  [[ -d "$folder" ]] && own_disk "$folder"
+}
+# A line of status saying the shop could lose everything: in words, and in red on a terminal.
+at_risk() {
+  if [[ -t 1 || -n "${CLICOLOR_FORCE:-}" ]] && [[ -z "${NO_COLOR:-}" ]]; then printf '\033[31m%s\033[0m\n' "$1"; else echo "$1"; fi
+}
+
 # Where the backups are, as a person reads it.
 backups_place() {
   local folder; folder=$(value BACKUP_DIRECTORY)
@@ -1294,7 +1334,9 @@ offsite_untold() {
   [[ "$(recall offsite-told)" != "$day" ]] || return 0
   note offsite-told "$day"
   folder=$(value BACKUP_DIRECTORY)
-  if [[ -n "$folder" ]]; then where="sur $folder"; else where="sur le disque de cet ordinateur"; fi
+  if [[ -n "$folder" ]] && ! backups_beside; then where="sur $folder"
+  elif [[ -n "$folder" ]]; then where="sur $folder, le disque même de cet ordinateur"
+  else where="sur le disque de cet ordinateur"; fi
   mail_alert "[twes-in $(hostname)] Aucune copie des sauvegardes hors de cet ordinateur" \
     "Les sauvegardes sont $where, et aucune copie ne quitte cet ordinateur : un ordinateur volé, brûlé ou chiffré par un rançongiciel les perd toutes avec les factures. Donnez les valeurs d'un bucket (BACKUP_S3_*) dans $values, puis lancez twes offsite on : le dossier y sera copié toutes les heures. Ce courrier revient chaque jour tant qu'aucune copie ne part."
 }
@@ -1429,6 +1471,8 @@ tick() {
         rm -f "$state/backup-late-$step"
         case "$step" in
           archive-hole) section='A hole in the archive' ;;
+          archive-waiting) section='Changes wait for the archive' ;;
+          yearly) section='The yearly archive' ;;
           verify|offsite-check) section='A read-back found damage' ;;
           *) section="A shop's backups say they stopped" ;;
         esac
@@ -1450,6 +1494,7 @@ tick() {
   why=$(backup_folder_ready) || backup_folder_missing "$why"
   offsite_untold
   escrow_untold # scripts/onprem/lib/escrow.sh
+  yearly_untold # scripts/onprem/lib/yearly.sh
   watch_signs
 
   policy=$(value UPDATE_POLICY)
@@ -1693,6 +1738,8 @@ source "$root/scripts/onprem/lib/tailscale.sh"
 source "$root/scripts/onprem/lib/public.sh"
 # shellcheck source=scripts/onprem/lib/escrow.sh
 source "$root/scripts/onprem/lib/escrow.sh"
+# shellcheck source=scripts/onprem/lib/yearly.sh
+source "$root/scripts/onprem/lib/yearly.sh"
 # Whether the edge of this release has a site for an outside name, by its variable.
 edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile" "$root/infra/onprem/public.Caddyfile"; }
 # Where the shop is reached from outside, each value empty while off (compose.onprem.yaml says what each one reaches).
@@ -1706,18 +1753,22 @@ outside_said() {
 }
 
 status() {
-  local failing t
+  local failing t outcomes
+  outcomes=$(backup_outcomes) || outcomes='(the backup service does not answer)'
   echo "release:  $(tag_of "$(running)")"
   echo "address:  https://localhost, https://$(recall lan-host '(not started)')"
   outside_said
   echo "updates:  $(value UPDATE_POLICY) $(value UPDATE_WINDOW)"
   ! on_hold || echo "held:     $(held_why "twes hold off once it is done" | sed 's/^held //')"
-  echo "backups to: $(backups_place)"
+  if ! backups_beside; then echo "backups to: $(backups_place)"
+  elif [[ -z "$(value BACKUP_DIRECTORY)" ]]; then at_risk "backups to: AT RISK: $(backups_place): a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $values, then twes start"
+  else at_risk "backups to: AT RISK: $(backups_place), on this computer's own disk: a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $values, then twes start"; fi
   if [[ "$(value BACKUP_OFFSITE)" == on ]]; then
     echo "off site: on, copied every hour"
   else
-    echo "off site: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
+    at_risk "off site: AT RISK: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
   fi
+  echo "yearly:   $(yearly_said "$outcomes")"
   echo "escrow:   $(escrow_said)"
   ! units_outdated || echo "schedule: written by an older release: twes schedule writes it again (sudo), or nothing runs while Docker is down"
   if failing=$(deep_health 1); then echo "health:   ok"; else echo "health:   failing ($failing)"; fi
@@ -1727,7 +1778,7 @@ status() {
     echo "          started again by tick: $(wc -l < "$state/self-restarts") time(s), last $(shop_day "$t") $(shop_time "$t")"
   fi
   echo "backups:"
-  backup_outcomes | sed 's/^/  /' || echo "  (the backup service does not answer)"
+  sed 's/^/  /' <<<"$outcomes"
   local step seconds limit
   while read -r step seconds limit; do
     [[ "$step" =~ ^[a-z-]+$ && "$seconds" =~ ^[0-9]+$ ]] || continue
@@ -1757,6 +1808,7 @@ case "${1:-}" in
   escrow) [[ $# -eq 2 || ($# -eq 3 && "$2" == verify) ]] || usage
     [[ "$#:$2" != 2:verify ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; if (($# == 3)); then escrow_verify "$3"; else escrow_write "$2"; fi ;;
+  yearly) [[ $# -eq 2 ]] || usage; yearly_write "$2" ;;
   import) [[ $# -eq 2 ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/import.sh"; import_installation "$2" ;;
   recover) [[ $# -eq 2 ]] || usage

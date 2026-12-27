@@ -148,6 +148,7 @@ case "$mode" in
         [[ "${EMPTY_EXIT:-0}" == 0 ]] || { echo ' [ERROR] Nothing emptied.'; exit "$EMPTY_EXIT"; }; echo '{"scope":"installation","mode":"in-place","tables":40,"files":3}' ;;
       # Docker makes a mounted folder that is not there, on the computer's own disk.
       "run -T --rm --no-deps restore sh -c"*) mkdir -p "$BACKUP_TREE"; script=${*: -1}; sh -c "${script//\/backup/$BACKUP_TREE}" ;;
+      "run --rm --no-deps -T -v "*" backup twes-backup yearly-copy") echo "$*" > "$TMPDIR/yearly.ran"; exit "${YEARLY_EXIT:-0}" ;;
       "exec -T backup twes-backup init") exit "${INIT_EXIT:-0}" ;;
       # The steps past their period (LATE, `<step> <seconds> <limit>` a line); LATE_EXIT, an image that has no late yet.
       "exec -T backup twes-backup late")
@@ -224,7 +225,18 @@ case "$url" in
   smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
 esac
 EOF
-printf '#!/usr/bin/env bash\nif [[ "$*" == "-6 "* ]]; then [[ "${IPV6:-}" != silent ]] || exit 1; for a in ${IPV6:-}; do echo "2: eth0    inet6 $a/64 scope global dynamic"; done; exit 0; fi\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
+printf '#!/usr/bin/env bash\n[[ -z "${NO_IP:-}" ]] || exit 127\nif [[ "$*" == "-6 "* ]]; then [[ "${IPV6:-}" != silent ]] || exit 1; for a in ${IPV6:-}; do echo "2: eth0    inet6 $a/64 scope global dynamic"; done; exit 0; fi\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
+# The computer's disks: its own, and a second one for any folder named second-disk or usb; two partitions of its own
+# (…/partition) are one disk. NO_DISKS: a computer that cannot say, as macOS.
+cat > "$TMPDIR/bin/findmnt" <<'EOF'
+#!/usr/bin/env bash
+[[ -z "${NO_DISKS:-}" ]] || exit 1
+case "${*: -1}" in *second-disk* | *usb*) echo /dev/sdb1 ;; *partition*) echo /dev/sda3 ;; *) echo /dev/sda2 ;; esac
+EOF
+cat > "$TMPDIR/bin/lsblk" <<'EOF'
+#!/usr/bin/env bash
+case "${*: -1}" in /dev/sdb1) printf 'sdb1 part\nsdb disk\n' ;; *) printf '%s part\nsda disk\n' "$(basename "${*: -1}")" ;; esac
+EOF
 # powershell.exe: Windows' address, or asked its clock, Windows' time in seconds (WINDOWS_NOW, else the case's own); asked
 # one of twes doctor's network probes, what its variable says, and nothing at all when it says « silent ».
 cat > "$TMPDIR/bin/powershell.exe" <<'EOF'
@@ -401,6 +413,10 @@ out=$(PLATFORM=wsl TWES_POWERSHELL=$TMPDIR/nowhere.exe twes "$d" start)
 check "  nowhere at all: the address last read is kept" $? 0 "$(deployed)" "LAN_HOST=10.0.0.8 --again"
 check "  said so" 0 0 "$out" "Windows' address could not be read (no powershell.exe): 10.0.0.8 kept"
 mv "$TMPDIR/windows/powershell.exe" "$TMPDIR/bin/powershell.exe"
+out=$(NO_IP=1 twes "$d" start); check "on Linux with no program ip: the address last read is kept" $? 0 "$(deployed)" "LAN_HOST=10.0.0.8 --again"
+check "  said so, with how to have it" 0 0 "$out" "(the program ip is missing: sudo apt install iproute2): 10.0.0.8 kept"
+rm "$d/etc/state/lan-host"; out=$(NO_IP=1 twes "$d" start); check "  none ever read: this computer alone" $? 0 "$(deployed)" "LAN_HOST=127.0.0.1"
+check "    said so" 0 0 "$out" "sudo apt install iproute2): only this computer opens the shop until it can be, then twes start"
 out=$(NO_ROUTE=1 twes "$d" start); check "no network: this computer alone, said so" $? 0 "$out" "only this computer opens https://localhost"
 check "  at 127.0.0.1" 0 0 "$(deployed)" "LAN_HOST=127.0.0.1 --again"
 echo 'LAN_HOST=192.168.1.99' >> "$d/etc/install.env"
@@ -990,7 +1006,7 @@ d=$(installed)
 out=$(HEALTH_OK=1 ALL_BAD=1 BACKUP_LABEL=$LABEL twes "$d" update); check "the way back unhealthy too: an urgent mail" $? 1 "$(subject)" "URGENT"
 check "  naming the restore to the backup before the update" 0 0 "$(mailed)" "--set=$LABEL --type=immediate"
 check "  its files from that backup's copy" 0 0 "$(mailed)" "restic restore latest --tag $LABEL --host twes"
-check "  whatever lock a power cut left on them" 0 0 "$(mailed)" "--include /files --target / --no-lock < /dev/null"
+check "  whatever lock a power cut left on them" 0 0 "$(mailed)" "--path /files --include /files --target / --no-lock < /dev/null"
 check "  the commit to check out first" 0 0 "$(mailed)" "git checkout --detach $(git -C "$d/twes-in" rev-parse "$OLD^{commit}")"
 check "  and the operators told" 0 0 "$(told)" "installation.update_failed version=$NEW"
 
@@ -1327,8 +1343,37 @@ out=$(AT=$((NOON + 2 * 86400)) twes "$d" tick); check "  on a USB drive: named, 
 echo BACKUP_OFFSITE=on >> "$d/etc/install.env"
 out=$(AT=$((NOON + 3 * 86400)) twes "$d" tick); [[ "$(mailed)" != *"Aucune copie"* ]]; check "  off site on: never" $? 0 "$(mailed)" ""
 d=$(installed)
-check "status says where the backups are and that none leaves the computer" 0 0 "$(twes "$d" status)" "backups to: this computer's own disk (Docker volume backup-local)
-off site: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
+check "status says where the backups are and that none leaves the computer" 0 0 "$(twes "$d" status)" "backups to: AT RISK: this computer's own disk (Docker volume backup-local): a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $d/etc/install.env, then twes start
+off site: AT RISK: off: a lost computer loses every backup; twes offsite on once a bucket's values are given"
+check "  in red on a terminal, both" 0 0 "[$(CLICOLOR_FORCE=1 twes "$d" status | grep -cF $'\033[31m')]" "[2]"
+[[ "$(twes "$d" status)" != *$'\033'* ]]; check "  no colour in a file" $? 0 "" ""
+mkdir -p "$TMPDIR/partition" "$TMPDIR/usb"; echo "BACKUP_DIRECTORY=$TMPDIR/partition" >> "$d/etc/install.env"
+check "  a folder on another partition of the same disk: no safer" 0 0 "$(twes "$d" status)" "backups to: AT RISK: $TMPDIR/partition, on this computer's own disk"
+check "  nor on the same filesystem, where the computer cannot name its disks" 0 0 "$(NO_DISKS=1 twes "$d" status)" "backups to: AT RISK: $TMPDIR/partition"
+echo "BACKUP_DIRECTORY=$TMPDIR/usb" >> "$d/etc/install.env"; echo BACKUP_OFFSITE=on >> "$d/etc/install.env"
+out=$(twes "$d" status); [[ "$out" != *"AT RISK"* ]]; check "  another disk and a copy elsewhere: nothing at risk" $? 0 "$out" "backups to: $TMPDIR/usb"
+
+# twes yearly: ten years are kept off site by the backup service itself, and on a drive a person takes away.
+check "yearly: neither made, status says both" 0 0 "$out" "yearly:   off site 2026's not made yet, or not read back (the yearly line below); on a drive, none for 2026: twes yearly <a folder of a USB drive>"
+check "  the off-site one made" 0 0 "$(OUTCOMES="yearly 2026-10-21T03:30:00Z ok part 3 of 84 read back\n" twes "$d" status)" "yearly:   off site 2026's made"
+check "  last year's is not this year's" 0 0 "$(OUTCOMES="yearly 2025-12-31T03:30:00Z ok part 3 of 84 read back\n" twes "$d" status)" "yearly:   off site 2026's not made yet"
+o=$TMPDIR/usb/kept; mkdir -p "$o"
+out=$(YEARLY_EXIT=1 twes "$d" yearly "$o"); check "  a drive it could not be written to or read back from: refused" $? 1 "$out" "do not rely on what is there"
+check "    not written down" 0 0 "$(twes "$d" status)" "on a drive, none for 2026"
+out=$(twes "$d" yearly "$TMPDIR/usb/../usb/kept"); check "  written" $? 0 "$out" "the archive of 2026 is in $o/twes-yearly, read back whole"
+check "    by the backup service, in that folder alone" 0 0 "$(cat "$TMPDIR/yearly.ran")" "run --rm --no-deps -T -v $o:/yearly -e YEARLY_REPOSITORY=/yearly/twes-yearly backup twes-backup yearly-copy"
+[[ "$out" != *"own disk"* ]]; check "    a drive apart: no warning" $? 0 "$out" ""
+check "    status says when and where" 0 0 "$(twes "$d" status)" "on a drive, 2026's written on 2026-10-21, in $o"
+check "    no longer once the year is over" 0 0 "$(AT=$((NOON + 90 * 86400)) twes "$d" status)" "on a drive, none for 2027"
+mkdir -p "$TMPDIR/partition/kept"; out=$(twes "$d" yearly "$TMPDIR/partition/kept"); check "  on this computer's own disk: written, saying it does not count" $? 0 "$out" "that copy is on this computer's own disk"
+out=$(twes "$d" yearly "$TMPDIR/usb/none"); check "  a folder that is not there refused" $? 1 "$out" "is not a folder this account can write"
+touch "$d/etc/state/hold"; out=$(twes "$d" yearly "$o"); check "  held: refused" $? 1 "$out" "nothing written until twes hold off"
+d=$(installed); twes "$d" tick > /dev/null; [[ "$(all_mailed)" != *"twes yearly"* ]]; check "a new shop is not asked for its year at once" $? 0 "$(all_mailed)" ""
+AT=$((NOON + 29 * 86400)) twes "$d" tick > /dev/null; [[ "$(all_mailed)" != *"twes yearly"* ]]; check "  nor within the month" $? 0 "$(all_mailed)" ""
+AT=$((NOON + 30 * 86400)) twes "$d" tick > /dev/null; check "  a month later it is" 0 0 "$(all_mailed)" "twes yearly"
+AT=$((NOON + 31 * 86400)) twes "$d" tick > /dev/null; [[ "$(all_mailed)" != *"twes yearly"* ]]; check "  once a month" $? 0 "$(all_mailed)" ""
+echo "$((NOON + 31 * 86400)) $o" > "$d/etc/state/yearly-copied"
+AT=$((NOON + 61 * 86400)) twes "$d" tick > /dev/null; [[ "$(all_mailed)" != *"twes yearly"* ]]; check "  never while the year has its own" $? 0 "$(all_mailed)" ""
 
 d=$(installed)
 out=$(twes "$d" tick); check "notify: the owners told a release is out" $? 0 "$(told)" "installation.update_available version=$NEW previous=$OLD"
@@ -1976,7 +2021,7 @@ out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "import: the in
 check "  its values, those of the computer it left" 0 0 "$(cmp "$src/etc/install.env" "$n/etc/install.env" && stat -c %a "$n/etc/install.env")" "600"
 check "  at that release, its keys pinned as the other computer pinned them" 0 0 "$(at_tag "$n")[$(diff -r --exclude='S.*' "$src/etc/release-keys" "$n/etc/release-keys" > /dev/null && echo same)]" "$OLD[same]"
 check "  the backups in their folder, the authority in the edge's" 0 0 "$(cat "$into/pgbackrest/archive")$(cat "$edge/pki/authorities/local/root.crt")" "walroot"
-check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock"
+check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update --host twes --path /files --include /files --target / --no-lock"
 check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|entrypoint sh edge\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
   "restore sh entrypoint sh edge pgbackrest restic restore --again verify-chain app:data:check --summary "
 check "  the release's three images from the registry, the archive holding none" 0 0 "$(wc -l < "$TMPDIR/docker.pulled")" "3"
@@ -1988,12 +2033,12 @@ check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
 echo 20000 > "$src_noted/etc/state/backup-late-copy"; echo $((NOON - 30 * 86400)) > "$src_noted/etc/state/due-ahead"
 for mark in backup-stopped folder-told offsite-told; do echo 2026-10-21 > "$src_noted/etc/state/$mark"; done
-for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
+for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told yearly-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
 echo v2026.10.01.0 > "$src_noted/etc/state/refused-releases"
 exporting "$src_noted" export "$on"; an=$(archive_in "$on")
 nn=$(bare "$src_noted/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$nn" import "$an"); check "import: a computer whose ticks had noted much" $? 0 "$out" "imported: $OLD"
-left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
+left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow|yearly)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
 check "  nothing it had noted of itself comes along" 0 0 "[$left]" "[]"
 check "  what it knew of the releases does" 0 0 "$(cat "$nn/etc/state/refused-releases")" "v2026.10.01.0"
 check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-at")" "$NOON"
@@ -2170,7 +2215,7 @@ check "recover: a lost shop back from its off-site copy" $? 0 "$out" "brought ba
 check "  every step in its order, nothing started before the restores" 0 0 "$(road)" \
   "--prepare --compose stop bring-back pgbackrest restic restore up -d --no-deps postgres pg_is_in_recovery check-mfa --release verify-chain app:data:check "
 check "  at the newest release" 0 0 "$(at_tag "$n")" "$NEW"
-check "  the database to its last archived change, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--stanza=twes --spool-path=/tmp --type=default --delta restore|run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock|"
+check "  the database to its last archived change, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--stanza=twes --spool-path=/tmp --type=default --delta restore|run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock|"
 check "  the lost shop's keys" 0 0 "$(value_of "$n" APP_MFA_KEY)$(value_of "$n" BACKUP_DATABASE_PASSPHRASE)$(stat -c %a "$n/etc/install.env")" "$(value_of "$lost" APP_MFA_KEY)$(value_of "$lost" BACKUP_DATABASE_PASSPHRASE)600"
 check "  its folder and addresses not kept, this computer's own read" 0 0 "[$(for v in BACKUP_DIRECTORY BACKUP_FOLDER_ID LAN_HOST TAILNET_HOST PUBLIC_HOST; do value_of "$n" "$v"; done | tr -d '\n')]$(cat "$n/etc/state/lan-host")" "[]192.168.1.20"
 check "  neither held nor marked" 0 0 "[$(marks "$n")]" "[]"

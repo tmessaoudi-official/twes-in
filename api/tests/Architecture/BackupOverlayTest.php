@@ -158,9 +158,11 @@ final class BackupOverlayTest extends TestCase
             '0 1 * * 1-6 twes-backup diff',
             '45 * * * * twes-backup archive-check',
             '30 1 * * * twes-backup copy',
+            '15 * * * * twes-backup files',
             '0 4 * * 0 twes-backup verify',
             '30 2 * * * twes-backup offsite',
             '0 3 * * * twes-backup offsite-check',
+            '30 3 * * * twes-backup yearly',
         ], $lines);
         self::assertStringContainsString("COPY backup/crontab /etc/twes-backup/crontab\n", self::read('infra/postgres/Dockerfile'));
     }

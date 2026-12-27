@@ -32,7 +32,9 @@ the end of § Lessons here.
   `twes-drill` only) restores from a stand-in bucket into empty volumes, as CI's `restore-drill` workflow does weekly.
   `BackupOverlayTest` pins the loss window and the encryption. The weekly `verify` reads the stored data back (a bucket's
   files in four parts), the hourly `archive-check` looks for a hole pgBackRest left without a word, and `offsite-check`
-  reads one part in 28 of a shop's off-site copy a day.
+  reads one part in 28 of a shop's off-site copy a day. The files are copied hourly (`files`), the dump goes from `pg_dump` into
+  restic without ever lying on a disk (two snapshots, `/twes.dump` then `/files`, so a reader names its `--path`), and `yearly`
+  makes one archive a calendar year in a repository of its own, kept ten years, which `prune-offsite` refuses.
 - Deploying (`docs/START.md` § 14): `compose.deploy.yaml` over compose.yaml + `compose.prod.yaml` + `compose.backup.yaml`
   adds the Caddy edge (`infra/edge/Caddyfile`: automatic certificates, HSTS for the host alone; every Caddy of the tree, the api's
   FrankenPHP included through `infra/api/log-filter.caddy`, writes a link's token [token] in its logs, `infra/edge/tests/token-free-logs.test.sh`), the only service that
@@ -59,7 +61,7 @@ the end of § Lessons here.
   runs through `scripts/onprem/twes` (install, start, update with its backup and rollback, policy, offsite, tick, status,
   restore-commands, pin-key, tailscale on, off and status (`scripts/onprem/lib/tailscale.sh`: Tailscale on the computer answers its own name
   and passes requests to a loopback door of the edge, `compose.onprem-tailnet.yaml`, added only while `TAILNET_HOST` is given), public on, off and status (`scripts/onprem/lib/public.sh`: an
-  edge of its own for the internet, `compose.onprem-public.yaml` and `infra/onprem/public.Caddyfile`, added only while `PUBLIC_HOST` is given), export and verify-export (`scripts/onprem/lib/export.sh`), escrow and escrow verify (`lib/escrow.sh`: the keys sealed apart, the tick asking weekly until a copy is proved), import (`lib/import.sh`), recover (`lib/recover.sh`: a lost computer's shop from its escrow and its backups, made ready by `deploy.sh --prepare`, the folder by `twes-backup bring-back` or `folder-check`, everything restored before anything starts), reset (`lib/reset.sh`), schedule: Linux's systemd units; test `scripts/tests/twes.test.sh`), which reaches the stack
+  edge of its own for the internet, `compose.onprem-public.yaml` and `infra/onprem/public.Caddyfile`, added only while `PUBLIC_HOST` is given), export and verify-export (`scripts/onprem/lib/export.sh`), escrow and escrow verify (`lib/escrow.sh`: the keys sealed apart, the tick asking weekly until a copy is proved), yearly (`lib/yearly.sh`: the year's archive on a drive, the tick asking monthly until it is made), import (`lib/import.sh`), recover (`lib/recover.sh`: a lost computer's shop from its escrow and its backups, made ready by `deploy.sh --prepare`, the folder by `twes-backup bring-back` or `folder-check`, everything restored before anything starts), reset (`lib/reset.sh`), schedule: Linux's systemd units; test `scripts/tests/twes.test.sh`), which reaches the stack
   through `deploy.sh --compose`. A rollback to a release older than a support grant's named operator ends those grants first
   (`lib/end-named-grants.sql`, docs/RUNBOOK.md « Release to the shops »); their owners are told at the next start of a release
   with the words (`app:support-access:tell-ended`). A release is taken only from a tag `scripts/release/tag-release.sh` signed, verified

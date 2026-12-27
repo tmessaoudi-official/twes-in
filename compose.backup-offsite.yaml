@@ -6,6 +6,8 @@
 # given here may write but never delete; the developer prunes with another (twes-backup prune-offsite, docs/RUNBOOK.md).
 x-offsite-environment: &offsite-environment
   OFFSITE_REPOSITORY: "s3:https://${BACKUP_S3_ENDPOINT:?set BACKUP_S3_ENDPOINT, the bucket service's host name}:${BACKUP_S3_PORT:-443}/${BACKUP_S3_BUCKET:?set BACKUP_S3_BUCKET}/${BACKUP_S3_PREFIX:-}offsite"
+  # The yearly archives, kept ten years: beside the copy, in a repository of their own its fourteen days never touch.
+  YEARLY_REPOSITORY: "s3:https://${BACKUP_S3_ENDPOINT}:${BACKUP_S3_PORT:-443}/${BACKUP_S3_BUCKET}/${BACKUP_S3_PREFIX:-}yearly"
   BACKUP_S3_URI_STYLE: "${BACKUP_S3_URI_STYLE:-host}"
   OFFSITE_EVERY: "${BACKUP_OFFSITE_EVERY:-}"
   AWS_ACCESS_KEY_ID: "${BACKUP_S3_KEY:?set BACKUP_S3_KEY}"

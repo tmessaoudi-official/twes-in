@@ -149,7 +149,7 @@ import_installation() { # archive
   fi
   compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp "--set=$label" --type=immediate \
     --target-action=promote --delta restore < /dev/null || import_cut "the database could not be restored from the backup $label"
-  compose run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / --no-lock < /dev/null \
+  compose run --rm --no-deps restore restic restore latest --tag before-update --host twes --path /files --include /files --target / --no-lock < /dev/null \
     || import_cut "the files could not be restored"
   start
 
@@ -211,7 +211,7 @@ import_backups() { # archive, the folder a cut reset moved the backups to or not
 # other's hours). Left out here rather than at the export, so an archive written by an earlier release is read the same.
 # What the shop knows stays: the releases refused, failed or told, the address its phones saved, the alerts waiting.
 ticks_own=(started-at woke-at last-tick due-ahead clock-off clock-unread unhealthy health.json health.header self-restarts
-  backup-stopped 'backup-late-*' 'sign-*' units-told checkout-told folder-told offsite-told escrow-told)
+  backup-stopped 'backup-late-*' 'sign-*' units-told checkout-told folder-told offsite-told escrow-told yearly-told)
 import_work='' import_archive='' import_told=''
 import_cut() { import_told=1; refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }
 # Any other step failing once it wrote (set -e, or a refusal inside start) says the same, from the EXIT trap.

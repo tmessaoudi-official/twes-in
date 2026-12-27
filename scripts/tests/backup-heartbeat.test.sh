@@ -11,14 +11,14 @@ mkdir -p "$TMPDIR/bin"
 # STEP_SLEEP makes each call hang that long first, as a network gone mid-upload does; with STEP_MARK, only the first
 # call hangs, and says it started by making that file.
 # The wait for a server that takes writes is answered first, as a running primary: what these cases fail is the step.
-for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n[[ -z "${STEP_KILLED:-}" ]] || kill -9 $$\n%s\nexit "${STEP_STATUS:-0}"\n' \
+for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; *pg_ls_archive_statusdir*) echo "${WAITING:-0}"; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n[[ -z "${STEP_KILLED:-}" ]] || kill -9 $$\n%s\nexit "${STEP_STATUS:-0}"\n' \
   "[[ \" \$* \" != *' verify '* ]] || echo \"status: \${VERIFY_SAYS:-ok}\"
 [[ \" \$* \" != *' cat config '* ]] || echo '{\"id\": \"0ff5e7\"}'
-[[ \" \$* \" != *' backup --json '* ]] || echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'" > "$TMPDIR/bin/$tool"; done
+[[ \" \$* \" != *' backup --json '* ]] || { : > \"\$DUMP_NAMES\"; echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'; }" > "$TMPDIR/bin/$tool"; done
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\nexit "${CURL_STATUS:-0}"\n' "$TMPDIR" > "$TMPDIR/bin/curl"
 chmod +x "$TMPDIR/bin/"*
 # Bounded itself: a step that is not bounded must read red here, never hang the suite.
-run() { rm -f "$TMPDIR/curl.args"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL="${URL-https://monitor.test}" MONITOR_HEARTBEAT_TOKEN="${TOKEN-beat}" OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_FOLDER="$TMPDIR" BACKUP_LOCK="$TMPDIR/backup.lock" "$@" timeout 60 bash "$SCRIPT" "${STEP:-full}" 2>&1; }
+run() { rm -f "$TMPDIR/curl.args"; env PATH="$TMPDIR/bin:$PATH" MONITOR_URL="${URL-https://monitor.test}" MONITOR_HEARTBEAT_TOKEN="${TOKEN-beat}" OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_FOLDER="$TMPDIR" BACKUP_LOCK="$TMPDIR/backup.lock" DUMP_DIR="$TMPDIR/dump" DUMP_NAMES="$TMPDIR/dump.names" "$@" timeout 60 bash "$SCRIPT" "${STEP:-full}" 2>&1; }
 called() { [[ -f "$TMPDIR/curl.args" ]] && tr '\n' ' ' < "$TMPDIR/curl.args"; }
 echo "backup heartbeat"
 
@@ -33,6 +33,11 @@ out=$(STEP=full run STEP_STATUS=3); check "a backup that failed exits with its o
 check "and tells the monitor it failed, and why" 0 0 "$(called)" "success=false --data-urlencode error=full exited 3"
 
 out=$(STEP=copy run); check "the nightly copy has its own heartbeat" $? 0 "$(called)" "Sauvegardes_Copie/external"
+out=$(STEP=files run); check "and the files' hourly one" $? 0 "$(called)" "Sauvegardes_Fichiers/external"
+out=$(STEP=files run STEP_STATUS=1); check "  failed: told" $? 1 "$(called)" "success=false --data-urlencode error=files exited 1"
+out=$(STEP=yearly run YEARLY_REPOSITORY=/yearly); check "and the yearly archive" $? 0 "$(called)" "Sauvegardes_Annuelle/external"
+out=$(STEP=yearly run); [[ -z "$(called)" ]]; check "  none where no copy leaves: no heartbeat to raise an alert" $? 0 "$(called)" ""
+out=$(STEP=archive-check run WAITING=100); check "too many changes waiting for the archive: told on the base's line" 0 0 "$(called)" "success=false --data-urlencode error=1600 MB of changes wait for the archive"
 out=$(STEP=verify run); check "so does the weekly verify" $? 0 "$(called)" "Sauvegardes_Relecture/external"
 # pgBackRest's verify exits 0 on a damaged repository: its verdict is in what it prints.
 out=$(STEP=verify run VERIFY_SAYS=error); check "a damaged repository found by a verify exiting 0: the monitor told it failed, and why" $? 1 "$(called)" "success=false --data-urlencode error=the database's repository is damaged"
@@ -92,6 +97,7 @@ writes=$(grep -nE '>>? *"?\$OUTCOME_DIRECTORY' "$SCRIPT")
 
 # The service's start-up prepares both repositories while a step may already be running (a drill's, an update's): it
 # takes the steps' lock, so restic never finds its repository locked by the other, and lets it go before the schedule.
+mv "$TMPDIR/bin/restic" "$TMPDIR/restic.steps"
 printf '#!/usr/bin/env bash\nflock -n "$BACKUP_LOCK" true && echo restic-unlocked >> "%s/lock.seen" || echo restic-locked >> "%s/lock.seen"\n' "$TMPDIR" "$TMPDIR" > "$TMPDIR/bin/restic"
 printf '#!/usr/bin/env bash\nflock -n "$BACKUP_LOCK" true && echo schedule-unlocked >> "%s/lock.seen" || echo schedule-locked >> "%s/lock.seen"\n' "$TMPDIR" "$TMPDIR" > "$TMPDIR/bin/supercronic"
 chmod +x "$TMPDIR/bin/restic" "$TMPDIR/bin/supercronic"
@@ -100,6 +106,7 @@ out=$(URL='' STEP=run run BACKUP_LOCK="$TMPDIR/backup.lock"); seen=$(tr '\n' ' '
 check "the start-up prepares the repositories under the steps' lock" $? 0 "$seen" "restic-locked restic-locked"
 [[ "$seen" != *restic-unlocked* ]]; check "and never outside it" $? 0 "$seen" ""
 check "and the schedule starts with the lock let go" 0 0 "$seen" "schedule-unlocked"
+mv "$TMPDIR/restic.steps" "$TMPDIR/bin/restic"
 
 # A stop while a step runs: Docker sends the service SIGINT (the postgres image's STOPSIGNAL; TERM by hand), then kills it
 # after its grace. supercronic waits for
@@ -119,7 +126,7 @@ chmod +x "$TMPDIR/bin/supercronic"
 stopped() { # job signal
   rm -rf "$TMPDIR/outcome" "$TMPDIR/step.started" "$TMPDIR/curl.args"
   env PATH="$TMPDIR/bin:$PATH" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat OUTCOME_DIRECTORY="$TMPDIR/outcome" \
-    BACKUP_LOCK="$TMPDIR/backup.lock" SCRIPT="$SCRIPT" JOB="$1" env --default-signal=INT bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
+    BACKUP_LOCK="$TMPDIR/backup.lock" DUMP_DIR="$TMPDIR/dump" DUMP_NAMES="$TMPDIR/dump.names" SCRIPT="$SCRIPT" JOB="$1" env --default-signal=INT bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
   local service=$! _
   for _ in {1..300}; do [[ -e "$TMPDIR/step.started" ]] && break; sleep 0.05; done
   started=$SECONDS

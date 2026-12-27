@@ -855,15 +855,25 @@ B="docker compose -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f
 $B run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp \
   --type=time "--target=2026-10-12 08:25:00+00" --target-action=promote restore < /dev/null
   # without --type, --target and --target-action: the latest that reached the bucket
-$B run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null
+$B run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock < /dev/null
   # --no-lock: a power cut in the middle of a copy leaves a lock, which would refuse the restore; nothing else runs here
   # each run reads no input: pasted as one block, it would take the lines after it as its own
 $B up -d --build --wait
 ```
 
 On the machine that lost its database, the volume still holds what is left of it, and pgBackRest refuses it: emptying or
-replacing it is the runbook's step, not this page's. The nightly dump comes back with `--include
-/var/lib/twes-backup/dump`, for `pg_restore`.
+replacing it is the runbook's step, not this page's. The nightly dump, for `pg_restore`, goes from
+the database straight into restic and never lies in plain on a disk; it comes back the same way: `$B run --rm --no-deps -T
+restore restic dump --host twes --path /twes.dump --no-lock latest /twes.dump < /dev/null > twes.dump`, a file that then
+holds everything in plain, removed once it has served.
+
+**The files every hour, the year for ten years.** The files are copied every hour (`twes-backup files`), the dump with
+them each night. Once a calendar year, the first night there is none yet, a dump and the files also go into a repository
+of their own beside the others (`yearly/` in the bucket, under the files' passphrase): the law asks for ten years where
+everything else here keeps fourteen days. Nothing on the machine prunes it, no fourteen days' prune accepts it, and one
+part in 84 of it is read back a day (`BACKUP_YEARLY_READ_PARTS`). A rule of the bucket that removes old objects must
+leave `yearly/` alone. Changes waiting for an archive out of reach are told past 1,024 MB (`BACKUP_ARCHIVE_WAITING_LIMIT`),
+well before the 4 GiB at which pgBackRest drops them.
 
 **The drill.** `make backup-drill` does all of it on its own: the production images with this layer, a stand-in bucket
 (SeaweedFS, behind a certificate authority made for the run), two demo companies built as a visitor's « Essayer » builds
@@ -988,9 +998,11 @@ if possible: `infra/monitor/compose.yaml`, three services behind a Caddy edge of
   over a certificate with two weeks left at least; `/api/health/deep` read with `MONITOR_TOKEN` (the queue, the files
   volume's free space, the database's archiving and the start steps the api could not run, 503 when one fails, a start step that failed alone answered 200 with `"status":"warning"`, which is told too but takes no update back, whichever release's `twes` runs it); the error tracker itself; and the backups'
   heartbeats, which each step of `twes-backup` posts when it ends: `Base` (nightly, 26 hours), `Copie` (nightly, 26
-  hours) and `Relecture` (weekly, 8 days). A heartbeat that says its step failed, or that has not come within its interval,
+  hours), `Fichiers` (hourly, 3 hours, as the night's steps go one after the other), `Annuelle` (the ten years' archive,
+  daily, 26 hours) and `Relecture` (weekly, 8 days). A heartbeat that says its step failed, or that has not come within its interval,
   alerts at once, and the next good one says it is over: three in a row would be three nights, or three weeks. `Base` also
-  goes red when `archive-check` finds a hole in the archive (§ 13), until the next good base backup. The page is public, so
+  goes red when `archive-check` finds a hole in the archive (§ 13), until the next good base backup, or too many changes
+  waiting for it. The page is public, so
   every line hides its address, host, port, conditions and errors, and no alert names a customer.
 - **GlitchTip** receives the errors. The API reports through Sentry's SDK, and the web posts its own errors to the
   API (`POST /api/client-errors`), which reports them the same way: no script from another site runs in the browser.
@@ -1288,7 +1300,7 @@ warning until Caddy next checked them.
 | `twes policy notify` / `off` | a release out is told to each company's owners in the application, and `ALERT_EMAIL` is mailed at once when it mends a security defect, itself or by a release it holds that was never taken here, for `twes update` by hand; or nothing |
 | `twes offsite on` / `off` | the hourly off-site copy of the backups, once the bucket's values are given |
 | `twes tick` | a new address (told, too, when the start that found it had failed), alerts held back, the deep health (failing, the installation started again once, the developer told only if that did not mend it, never within ten minutes of a start), the backups' outcomes and schedule, the signs of an attack over the hour before (sign-ins refused and accounts locked, from the application's journal; 429s and 5xx at the web tier), each mailed to `ALERT_EMAIL` past its threshold at most once an hour (`ALERT_SIGN_IN_FAILURES` 20, `ALERT_LOCKOUTS` 2, `ALERT_REFUSED` 100, `ALERT_SERVER_ERRORS` 10 an hour by default, each a value the shop's file may set), then the Tailscale address when it is on (shut, whatever shut it, or open to the internet: mailed to `ALERT_EMAIL` once for each reason; its key ending: fourteen days before, then three), then the policy |
-| `twes status` | the release, the address, the policy, where the backups are and whether a copy leaves the computer, the health, how often `tick` started it again, and the backups, a step late past its period included |
+| `twes status` | the release, the address, the policy, where the backups are and whether a copy leaves the computer (« AT RISK », in red on a terminal, while they are on this computer's own disk or none leaves it), the year's archive, the health, how often `tick` started it again, and the backups, a step late past its period included |
 | `twes restore-commands` | what takes the installation back to the backup made before the last update (docs/RUNBOOK.md, « Restore a shop ») |
 | `twes hold on` / `off` | a restore under way: `tick` and `update` act on nothing and `twes start` refuses, the start at boot included, until `twes hold off`; `twes status` shows the hold; the restore commands hold and end it themselves |
 | `twes install` | asks for the shop's facts, and whether the computer stays on at night, and proposes the daily update window from that (02:00-05:00, otherwise the hour after closing, never across midnight) for `twes policy auto`; pins the release key once its fingerprint is confirmed, installs the newest release and makes the operator; on Linux and under `-Engine Wsl`, schedules as well |
@@ -1298,6 +1310,7 @@ warning until Caddy next checked them.
 | `twes export <folder>` [`--with-images`] | refused while an update cut short waits (`twes start` takes it back first). What moving the installation to another computer needs, in one archive in that folder (`twes-export-<computer>-<UTC moment>.tar`, its sha256 in a file beside it): held while it reads (`twes hold`, given back however it ends), a final backup first (as `update` takes it), the backups' folder, the values sealed with a passphrase asked twice (12 characters at least; `gpg --symmetric`, never on the command line), the release keys, `releases/`, `state/`, the edge's local authority sealed the same way, and the images with `--with-images`; what it carries unsealed holds none of the installation's secrets; its MANIFEST names the release, PostgreSQL's major, the last migration, the backup's label, the key slots' names (`APP_MFA_KEY` required), the counts (`app:fiscal:inventory --summary`, which `twes import` compares) and every member's sha256, beside `counts.json` (`app:fiscal:inventory --json`), and `MANIFEST.gpg` is the MANIFEST sealed with the same passphrase. Keep the passphrase apart from the archive |
 | `twes verify-export <archive>` | the archive read back with its passphrase: the MANIFEST as sealed, every member it names present with its sha256, every required member named, nothing it does not name; prints the MANIFEST's facts |
 | `twes escrow <folder>`, `twes escrow verify <file>` | the shop's keys, without which no backup opens on another computer, sealed under a passphrase asked twice in one file (`twes-escrow-<computer>-<UTC moment>.gpg`; `gpg --decrypt` opens it anywhere) to keep away from the shop and from its backups, the passphrase apart from both. A copy written proves nothing: `verify` opens the one you keep and compares every key, and the bucket's address, with the shop's. Until one is verified, and again when a key changes, `ALERT_EMAIL` is asked for it every week and `twes status` says so |
+| `twes yearly <folder>` | the year's archive, the database and the files, written into that folder of a USB drive (`twes-yearly/`, encrypted under the files' passphrase), read back whole, to keep ten years away from the shop. Off site, the same is made by itself each year (§ 13); this is the second place, and the only one while `twes offsite` is off. Each year's joins the ones before it on the same drive. `twes status` says when and where, warns when the folder is on this computer's own disk, and `ALERT_EMAIL` is asked for it every month until the calendar year has its own |
 | `twes import <archive>` | on a computer with no installation running, the one an archive of `twes export` carries, at its release and no other: read back first as `verify-export` does (the sealed MANIFEST is its MAC), then refused before anything is written when the release is not in this checkout or is newer than it (`git pull` first), when its PostgreSQL major is not that release's database image's, when the release keys it carries do not verify the tag, when the archive holds no images (`--with-images`) and the registry does not give them, or when the checkout has local changes. Then the values (`TWES_INSTALL=onprem`; a backups' folder named there is dropped, the backups going to this computer's Docker volume), the keys, `releases/` and `state/` put back, the checkout moved to the release, every container stopped (taken again after a cut inside its start, the stack is up), the backups' folder and the edge's authority put back, the database restored to the archive's backup label (pgBackRest) and the files (restic), started, and then its issued documents' chains verified, its data checked and its counts compared with the MANIFEST's `counts` line; a check that fails holds the installation. From its first write it holds the installation, so no tick, update or start acts on half of one: cut short at any step, it says so and stays held, `twes start` and `twes hold off` refuse naming the archive (tick, update, export and status name it too), and `twes import` with the same archive takes it again from the start. It ends with what is left by hand: switch the other computer off for good, the phones, `twes schedule`, a backups' folder, Tailscale or the public name. Written down in `state/imports`. After a `twes reset` cut short, given the export that reset kept aside and no other, it takes the same computer's installation back as it was, its backups' folder where the values name it now, refused while that folder's drive is away (docs/RUNBOOK.md « A reset cut short ») |
 | `twes recover <the twes-escrow file>` | on a computer with no installation, a lost one's shop: its keys from the file `twes escrow` sealed, its backups from their own drive if it survived, or from the off-site copy into an empty folder or this computer's disk. The newest release the pinned key signed is made ready and nothing started (`deploy.sh --prepare`, § 14), the backups' folder is checked to keep the owners and the writes their tools need, the database is restored to its last archived change and the files beside it, the database takes the keys' own `POSTGRES_PASSWORD` when it was backed up under another, and the stored authenticators are tried against the sealed `APP_MFA_KEY` (`app:keys:check-mfa`) before anything starts. Then the chains are verified, the data checked, the schedule written, and what only a person can do listed. The lost computer's addresses (`LAN_HOST`, `TAILNET_HOST`, `PUBLIC_HOST`) are not kept. Refused, nothing written, on a wrong passphrase, a missing key, a folder holding something else, or a computer already holding a twes-in database. Held from its first write: cut short, `twes start`, `twes hold off`, tick, update and status name the same command, which takes it again from the start (docs/RUNBOOK.md « Restore a lost shop machine ») |
 | `twes reset` [`--with-issued-documents`] | the installation taken back to a new one, its operator made again (the address `state/operator` keeps, the password asked twice). What it holds is counted first (`app:fiscal:inventory --summary`) and the installation's name, its compose project (`twes-in`), typed back. Held throughout; an export as `twes export` writes it is kept aside in `kept-aside/` beside the values, carrying the reset's record (`reset-record.json`: who, when, scope, counts, the volumes removed), and read back with its passphrase before anything goes; the record is also written to `resets.log` beside the values, when it begins and when it is done. Holding nothing fiscal, the installation is emptied in place (`app:platform:reset`, its schema kept). Holding issued documents or their ledger, it is refused unless `--with-issued-documents` and the sentence « erase N fiscal records in M of K companies of twes-in » is typed, and then its database, files, share, spool and dump volumes are removed whole, the edge's authority and the backups' folder kept. Either way the backups are moved aside in their folder (`before-reset-<UTC moment>/`), never deleted (refused while its drive is away), a new stanza is made and a first backup taken. Cut short before anything went, the next `start` or `tick` gives its hold back; after (`state/reset-in-progress`), the installation stays held, `twes start`, `twes hold off` and `twes status` naming what takes it back: `twes import` with its kept-aside export (docs/RUNBOOK.md « A reset cut short ») |
@@ -1309,7 +1322,7 @@ v… (usually 5-10 min, by the link) — next: reading its health through the ed
 progress (`deploy.sh --release` pulls without `-q`, on stderr).
 
 **Backups.** The computer is off at night, so its backups run when due: every half hour the schedule runs each step whose
-last success is older than its period (a full backup weekly, a differential daily, the dump and the files daily, a
+last success is older than its period (a full backup weekly, a differential daily, the dump daily, the files hourly, a
 read-back of both repositories whole weekly, a look for a hole in the archive hourly (§ 13), the off-site copy hourly and
 one part in 28 of it read back daily, and monthly a restore check: the latest backup restored into a folder of
 its own beside the server, never over it, started with archiving off, every table and index checked by `pg_amcheck`
@@ -1327,15 +1340,18 @@ which no failure tells (`twes status`, `late:`). Both
 repositories are encrypted under the values' passphrases. An update always backs up first, locally, and keeps that backup's label.
 
 **What a shop can lose.** The database archives its changes into the backups' folder within five minutes
-(`archive_timeout=300`); the files (logos, issued PDFs, attachments) reach it with the day's copy. What a loss costs
+(`archive_timeout=300`); the files (logos, issued PDFs, attachments) reach it within the hour, as the schedule runs every
+half hour. What a loss costs
 depends on where that folder and its copy are; `twes install` never refuses, says which case the shop is in, and
-`twes status` says it again:
+`twes status` says it again, « AT RISK » for a folder on this computer's own disk, another partition of it included, and
+for a copy that never leaves it (under Windows, C: is taken for that disk and any other letter for another one, which
+Ubuntu cannot ask):
 
 | Where the backups are | A dead system disk loses | A stolen, burnt or encrypted computer loses |
 |---|---|---|
 | blank folder, off site off: a Docker volume on this disk | everything, the backups with it | everything |
-| a second disk or a USB drive (`BACKUP_DIRECTORY`), off site off | up to five minutes of the database, the files since the day's copy | everything, unless the drive is kept elsewhere |
-| with `twes offsite on` (an S3-compatible bucket: a free Backblaze B2 or Cloudflare R2 account will do) | as above with a second disk; without one, up to an hour | up to an hour of the database, the files since the day's copy: the folder is copied there every hour the computer is on (`BACKUP_OFFSITE_EVERY`, 3,000 s by default, as the schedule runs every half hour) |
+| a second disk or a USB drive (`BACKUP_DIRECTORY`), off site off | up to five minutes of the database, up to an hour and a half of the files | everything, unless the drive is kept elsewhere |
+| with `twes offsite on` (an S3-compatible bucket: a free Backblaze B2 or Cloudflare R2 account will do) | as above with a second disk; without one, up to an hour | up to an hour of the database, up to two and a half of the files: the folder is copied there every hour the computer is on (`BACKUP_OFFSITE_EVERY`, 3,000 s by default, as the schedule runs every half hour) |
 
 The folder on a second disk is named by `twes-in-backups.id`, written in it and as `BACKUP_FOLDER_ID` in the values the
 first time it is there: a drive unplugged at start leaves an empty folder in its place, which the backup service

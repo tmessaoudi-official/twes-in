@@ -354,6 +354,41 @@ dropped them so that the disk does not fill (`archive-push-queue-max`). Tried in
 - It is told once; a server's monitor that was out of reach is told again each hour until it takes it. The hole leaves by
   itself with the 14 days, which `archive-hole` then says in `twes status`.
 
+## Changes wait for the archive
+
+« Sauvegarde en échec : archive-waiting » on a shop, `Base` red on a server with « wait for the archive »: the archive, a
+bucket or the shop's backups' drive, has been out of reach while the shop worked, and the changes pile up on the
+database's disk. Nothing is lost yet; past 4 GiB pgBackRest drops them (« A hole in the archive » above). It is told past
+1,024 MB, or `BACKUP_ARCHIVE_WAITING_LIMIT` in the values. The threshold was tried in the step's own test, not on a shop.
+
+1. Find why: `… logs postgres`, the lines naming `archive-push`; the drive unplugged (`twes status` says it), the bucket's
+   key or its line.
+2. Once it answers, the changes leave by themselves. `… exec backup twes-backup archive-check` must then say nothing waits.
+
+## The yearly archive
+
+One dump and one copy of the files a calendar year, kept ten years in a repository of its own: `<BACKUP_S3_PREFIX>yearly`
+in the bucket, made by the backup service, and `twes-yearly/` on the drive `twes yearly <folder>` wrote. Both open with
+`BACKUP_FILES_PASSPHRASE`, which `twes escrow` seals: without it neither opens. Making, reading back and refusing the
+fourteen days' prune were tried on the drill's bucket (`make backup-drill`); a real drive and a real bucket were not.
+
+- « Sauvegarde en échec : yearly »: read `… logs backup`. A bucket out of reach is tried again the next day; « damaged » is
+  « A read-back found damage » above, with `restic -r <the yearly repository>` in place of the files' own.
+- To read a year again, on any machine with Docker, the image as `~/.twes-in/releases/<commit>.env` names it
+  (`TWES_DATABASE_IMAGE`), a file `yearly.env` of mode 600 holding `RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>`, and the drive's folder:
+
+  ```bash
+  docker run --rm --env-file yearly.env -v <the folder>/twes-yearly:/yearly --entrypoint restic <TWES_DATABASE_IMAGE> -r /yearly --no-lock snapshots < /dev/null
+  docker run --rm --env-file yearly.env -v <the folder>/twes-yearly:/yearly --entrypoint restic <TWES_DATABASE_IMAGE> -r /yearly --no-lock dump --tag <year> --path /twes.dump latest /twes.dump < /dev/null > twes-<year>.dump
+  docker run --rm --env-file yearly.env -v <the folder>/twes-yearly:/yearly -v <an empty folder>:/out --entrypoint restic <TWES_DATABASE_IMAGE> -r /yearly --no-lock restore latest --tag <year> --path /files --target /out < /dev/null
+  ```
+
+  The dump goes into an empty PostgreSQL of that major with `pg_restore`; the release that ran then reads it. For the
+  bucket's, `-r s3:https://<endpoint>:<port>/<bucket>/<BACKUP_S3_PREFIX>yearly` and the bucket's key in `yearly.env`.
+- What the application erases afterwards (docs/SPEC.md § 7: records tied to issued documents are kept, the others go)
+  stays in the years already archived: answer a person who asks that the archive is encrypted, kept for the law's ten years, and never read
+  for anything else.
+
 ## Restore a shop
 
 Tried on the check stack (`make onprem-check`: a release with one migration more rolled back, then these commands run as
@@ -387,7 +422,7 @@ checkout:
    If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:
    run the line again on an older `--set` first; only when every set holds one, add `--checksum-page-error=n`, which
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
-5. `… run --rm --no-deps restore restic restore latest --tag <label> --host twes --include /files --target / --no-lock < /dev/null`: the
+5. `… run --rm --no-deps restore restic restore latest --tag <label> --host twes --path /files --include /files --target / --no-lock < /dev/null`: the
    stored files as they were then, whatever lock a power cut left on them. A backup made before the copies carried its label
    is under `--tag before-update`, whose latest an export replaces; `twes restore-commands` prints the one to use.
 6. `grep … state/failed-releases || echo <the release gone back from> >> <the values' folder>/state/failed-releases`: that
@@ -453,7 +488,7 @@ postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null` lists the 
 
 ```bash
 $C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --set=<older set> --delta restore < /dev/null
-$C run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null
+$C run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock < /dev/null
 rm ~/.twes-in/state/recover-in-progress && bash scripts/onprem/twes hold off
 bash scripts/deploy/deploy.sh --release ~/.twes-in/install.env
 $C exec -T api bin/console app:invoices:verify-chain
@@ -481,6 +516,9 @@ when the bucket's size says so, from a machine of your own:
    without the prune key, or with the computer's own.
 3. Delete `prune.env`.
 
+It never touches the yearly archives, and refuses to when handed their address. Those past ten years go by `prune-yearly`,
+with `YEARLY_REPOSITORY=…/<BACKUP_S3_PREFIX>yearly` in the same file: nothing to remove before 2037.
+
 Untried on a real bucket: under Object Lock, a delete only hides an object until its 14 days are over, and a provider
 whose lock refuses deletes outright stops the prune at its first delete; read its output.
 
@@ -503,7 +541,7 @@ reading the old file.
 | `REALTIME_API_KEY` | nothing visible | new value, redeploy | on the check stack (the old key refused by Centrifugo's API, the new one taken) |
 | `POSTGRES_PASSWORD` | nothing visible if done in this order | `docker compose … exec postgres psql -U twes -d twes -c "ALTER ROLE twes PASSWORD '<new>'"`, then the values, then redeploy | on the check stack (the old password refused, the deployment healthy) |
 | `POSTGRES_APP_PASSWORD` | nothing visible: the migrate service sets the application role's password before api and worker start | new value, redeploy | on the check stack (the old password refused, the deployment healthy) |
-| `BACKUP_FILES_PASSPHRASE` | nothing, done in place: restic keeps its repository and changes the key that opens it | `docker compose … exec backup flock /tmp/twes-backup.lock twes-secrets restic key passwd` (under the steps' lock, so no scheduled step meets it; it asks for the new passphrase), then the values, then redeploy; the escrowed copy is replaced | untried |
+| `BACKUP_FILES_PASSPHRASE` | nothing, done in place: restic keeps its repository and changes the key that opens it | `docker compose … exec backup flock /tmp/twes-backup.lock twes-secrets restic key passwd` (under the steps' lock, so no scheduled step meets it; it asks for the new passphrase); the same with `restic -r "$YEARLY_REPOSITORY" key passwd` inside `sh -c`, where the instance has a yearly archive, and on the shop's off-site copy with `-r "$OFFSITE_REPOSITORY"`; then the values, then redeploy; the escrowed copy is replaced. A yearly drive kept elsewhere still opens with the old passphrase only: keep the old escrow with it, or change its key the same way when it is next plugged in | untried |
 | `BACKUP_DATABASE_PASSPHRASE` | a new one means a new repository: pgBackRest 2.59 has no command that re-encrypts one (`pgbackrest help` lists none) | new passphrase in the values and a new `BACKUP_S3_PREFIX` (such as `2026b/`), redeploy, `docker compose … exec backup twes-backup init` then `twes-backup full`; keep the old prefix and its passphrase in escrow for 14 days, when its last backup expires, then delete it from the bucket | untried |
 | `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy both | untried |
 | `MONITOR_HEARTBEAT_TOKEN` | the backups' heartbeats are refused until both sides agree | as `MONITOR_TOKEN` | untried |
@@ -721,7 +759,7 @@ mail or a Telegram message arrives (`make monitor-check`).
 | Site | the edge does not answer, or its certificate has under two weeks left | the machine, then `docker compose … logs edge` (Let's Encrypt renewals) |
 | Site, 502 or 504 | the edge answers but the api does not | `docker compose … logs web`: a request's line ends `upstream="<address>" <status> <connect time>`, « - » for no connection (nginx writes no error line about a request: it would carry a link's token), then `logs api` |
 | Traitements | `/api/health/deep` answered 503, or 200 with `"status":"warning"` where a start step failed alone | its body names the failing part: the queue (above), the disk (above), the archive (the bucket), or `startSteps`: a start step that failed (`readings.failedStartSteps` names it; `docker compose exec api cat var/start-steps/<step>.failed` shows what it said; the server started without it, and the next start runs it again) |
-| Base / Copie / Relecture | a backup step failed, or did not report within its interval: told at the first, red until its next success. Base also: a hole in the archive | `docker compose … logs backup`, then « A hole in the archive » or « A read-back found damage » when the log says so; otherwise run the step by hand, `… exec backup twes-backup diff` (or `copy`, `verify`) |
+| Base / Copie / Fichiers / Annuelle / Relecture | a backup step failed, or did not report within its interval: told at the first, red until its next success. Base also: a hole in the archive, or changes waiting for it | `docker compose … logs backup`, then « A hole in the archive », « Changes wait for the archive », « The yearly archive » or « A read-back found damage » when the log says so; otherwise run the step by hand, `… exec backup twes-backup diff` (or `copy`, `files`, `yearly`, `verify`) |
 | Suivi des erreurs | GlitchTip itself is down | the monitor's machine |
 
 A new error in GlitchTip that repeats is a bug for master; one that comes with a red line is an incident here.

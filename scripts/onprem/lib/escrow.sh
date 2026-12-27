@@ -49,7 +49,7 @@ escrow_verify() { # sealed file
   put escrow-verified "$(now) $(escrow_digest)" || refuse "$file is good, but it could not be written down (is the disk full?): verify it again"
   rm -f "$state/escrow-told"
   say "$file opens, and holds the $(escrow_keys "$values" | wc -l) keys and addresses this shop's backups need"
-  [[ "$(stat -c %d "$file")" != "$(stat -c %d "$values")" ]] || say "that copy is on this computer's own disk: the one that counts is kept elsewhere"
+  ! own_disk "$(dirname "$file")" || say "that copy is on this computer's own disk: the one that counts is kept elsewhere"
 }
 
 # What the escrow is worth now: never proved, proved on a day, or proved for keys changed since. Its status is 0 only

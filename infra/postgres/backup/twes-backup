@@ -6,6 +6,10 @@
 #   twes-backup init          the pgBackRest stanza and the restic repository, each made once and checked after
 #   twes-backup full|diff     a base backup of the database (pgBackRest expires what is past retention after it)
 #   twes-backup copy          the nightly pg_dump and the files volume into restic, then what is past 14 days pruned
+#   twes-backup files         the files volume alone, every hour: a lost computer loses an hour of them, not a day
+#   twes-backup yearly        once a calendar year, the dump and the files into a repository of their own beside the
+#                             off-site copy (YEARLY_REPOSITORY), kept ten years; every day, a share of it read back
+#   twes-backup yearly-copy   the same onto a drive kept elsewhere, read back whole, when a person asks (twes yearly)
 #   twes-backup verify        both repositories read back: the database's whole; the files' whole too in a shop's folder,
 #                             and a quarter a week in a bucket, so the whole in four weeks (BACKUP_READ_PARTS)
 #   twes-backup archive-check that the archive holds every change PostgreSQL was told it does: a hole is told, and a base
@@ -25,6 +29,8 @@
 #                             restored from (twes recover)
 #   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
+#   twes-backup prune-yearly  the yearly archives past ten years, by the developer too
+#   twes-backup dump-stream   the dump on standard output, as restic runs it for a copy, never by hand
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
 #                             a restore to the moment before an update names (scripts/onprem/twes update)
 #   twes-backup kept LABEL    whether that backup is still there (3 when not), and the tag its files were copied under
@@ -36,7 +42,7 @@
 # its own user. Output goes to the container's log; a failure exits non-zero, which supercronic logs as such.
 #
 # Where MONITOR_URL is set (a deployment, docs/START.md § 15), each scheduled step tells the monitor how it ended, a
-# heartbeat Gatus expects at its interval: base (full and diff), copy and verify. A shop's own steps (restore-check,
+# heartbeat Gatus expects at its interval: base (full and diff), copy, files, verify and yearly. A shop's own steps (restore-check,
 # the off-site copy and its read-back) have no line there: its twes tick tells them. Without it (development, the drill)
 # no heartbeat is sent; that is the setting, not a failure. A heartbeat the monitor does not take never fails the
 # step: a monitor that hears nothing raises the alert for a missing heartbeat itself. A hole in the archive has no
@@ -47,9 +53,11 @@
 set -euo pipefail
 
 STANZA=twes
-DUMP_DIR=/var/lib/twes-backup/dump
+DUMP_DIR=${DUMP_DIR:-/var/lib/twes-backup/dump}
+DUMP_NAMES=${DUMP_NAMES:-/tmp/twes-dump-names}
 FILES_DIR=/files
 KEEP=14d
+KEEP_YEARLY=10y
 OUTCOME_DIRECTORY=${OUTCOME_DIRECTORY:-/var/lib/twes-backup/outcome}
 CHECK_DIR=${CHECK_DIR:-/var/lib/twes-backup/restore-check}
 CHECK_PORT=5499
@@ -113,6 +121,9 @@ wait_for_database() {
 }
 
 init() {
+  # Where a release before this one left each night's dump in plain. The volume stays mounted for that alone: taken out of
+  # the compose file, it would keep the last one for good.
+  rm -f "$DUMP_DIR/twes.dump" "$DUMP_DIR/twes.dump.part"
   wait_for_database
   # A shop's folder is named by an identity its values carry (scripts/onprem/twes): a drive unplugged leaves an empty
   # folder in its place, and a stanza made there would take the archive onto the computer's own disk. Refused, the
@@ -140,11 +151,12 @@ base_backup() {
   say "$1 backup done"
 }
 
-# The storage keys of the files the dump names, read from the dump itself: its `file` table's rows, by the column named
-# storage_key in the COPY line, wherever later migrations put it. Read to the end: an awk leaving at the block's end
-# closed the pipe while pg_restore still wrote, and under pipefail its SIGPIPE failed the copy (exit 141).
+# The storage keys of the files the dump names, read from the dump as it goes by: its `file` table's rows, by the column
+# named storage_key in the COPY line, wherever later migrations put it. Read to the end by both readers: pg_restore leaves
+# its input once past the table, and an awk leaving at the block's end left pg_restore writing; under pipefail the SIGPIPE
+# of whoever still wrote failed the copy (exit 141).
 dump_keys() {
-  gosu postgres pg_restore --data-only --table=file --file=- "$DUMP_DIR/twes.dump" | awk -F '\t' '
+  { gosu postgres pg_restore --data-only --table=file --file=- && cat > /dev/null; } | awk -F '\t' '
     !copying && /^COPY public\.file \(/ {
       columns = $0; sub(/^COPY public\.file \(/, "", columns); sub(/\) FROM stdin;$/, "", columns)
       n = split(columns, names, ", "); for (i = 1; i <= n; i++) if (names[i] == "storage_key") key = i
@@ -154,30 +166,104 @@ dump_keys() {
     copying && key { print $key }'
 }
 
-# The dump and the files in one restic snapshot, from one point: a removal ends a file's row, then deletes its bytes, so
-# a file the dump names may be gone by the time restic reads the files, and would come back named and missing. Every
-# file the dump names is looked for in the snapshot; one missing was removed in between, and a dump taken again no
-# longer names it. Removals are rare and quick, so three tries settle it; a fourth would mean files vanishing that no
-# removal explains, which is said rather than copied over.
-copy() { # its tag, one more
-  local tag=${1:-nightly} attempt snapshot named held missing=0
-  wait_for_database
-  stale_locks
+# The dump on its way into restic, which runs this and keeps no copy when it fails: written to the disk first, every
+# invoice and customer lay there in plain, beside backups encrypted for that very reason. Not compressed: restic does
+# that, and then finds in tonight's what it holds of last night's, which a compressed dump hides from it. The names go to
+# a file as the dump passes, so nothing is downloaded from a bucket to read them.
+dump_stream() { # where the names go
+  local names=${1:?where the names go} reader
+  rm -f "$names" "$names.pipe"
+  mkfifo "$names.pipe"
+  dump_keys < "$names.pipe" > "$names" &
+  reader=$!
+  gosu postgres pg_dump -h /var/run/postgresql -U twes -d twes --format=custom --compress=none | tee "$names.pipe"
+  wait "$reader"
+  rm -f "$names.pipe"
+}
+
+# One backup, and the snapshot restic says it made.
+snapshot_of() { # restic's arguments
+  local said id
+  said=$(rst "$@") || return
+  id=$(sed -n 's/^{"message_type":"summary".*"snapshot_id":"\([0-9a-f]*\)".*/\1/p' <<<"$said")
+  [[ -n "$id" ]] || { say "restic named no snapshot for the copy" >&2; return 1; }
+  echo "$id"
+}
+
+# The dump, then the files, from one point: a removal ends a file's row, then deletes its bytes, so a file the dump names
+# may be gone by the time restic reads the files, and would come back named and missing. Every file the dump names is
+# looked for in the files' snapshot; one missing was removed in between, and a dump taken again no longer names it.
+# Removals are rare and quick, so three tries settle it; a fourth would mean files vanishing that no removal explains,
+# which is said rather than copied over.
+# The files' snapshot is the last one, always: a restore line an earlier release printed, or a person kept, takes the
+# latest whatever it holds, and from the dump's restic restores no file at all and says it succeeded.
+copy_into() { # a repository, or nothing for the service's own; then the tags
+  local attempt files held missing=0 tag
+  local -a to=() tags=()
+  [[ -z "$1" ]] || to=(-r "$1")
+  shift
+  for tag; do tags+=(--tag "$tag"); done
   for attempt in 1 2 3; do
-    # Written beside, then moved: a dump cut short by a crash never replaces last night's whole one.
-    gosu postgres pg_dump -h /var/run/postgresql -U twes -d twes --format=custom --file="$DUMP_DIR/twes.dump.part"
-    gosu postgres mv "$DUMP_DIR/twes.dump.part" "$DUMP_DIR/twes.dump"
-    snapshot=$(rst backup --json --tag "$tag" ${2:+--tag "$2"} --host twes "$DUMP_DIR" "$FILES_DIR" | sed -n 's/^{"message_type":"summary".*"snapshot_id":"\([0-9a-f]*\)".*/\1/p')
-    [[ -n "$snapshot" ]] || { say "restic named no snapshot for the copy"; return 1; }
-    named=$(dump_keys | sort -u)
-    held=$(rst ls --recursive "$snapshot" "$FILES_DIR" | sed -n "s#^$FILES_DIR/##p" | sort -u)
-    missing=$(comm -23 <(printf '%s\n' "$named") <(printf '%s\n' "$held") | awk 'NF' | wc -l)
+    snapshot_of "${to[@]}" backup --json "${tags[@]}" --host twes --stdin-filename /twes.dump \
+      --stdin-from-command -- bash "${BASH_SOURCE[0]}" dump-stream "$DUMP_NAMES" > /dev/null
+    [[ -f "$DUMP_NAMES" ]] || { say "the files the dump names were not read from it"; return 1; }
+    files=$(snapshot_of "${to[@]}" backup --json "${tags[@]}" --host twes "$FILES_DIR")
+    held=$(rst "${to[@]}" --no-lock ls --recursive "$files" "$FILES_DIR" | sed -n "s#^$FILES_DIR/##p" | sort -u)
+    missing=$(comm -23 <(sort -u "$DUMP_NAMES") <(printf '%s\n' "$held") | awk 'NF' | wc -l)
     ((missing > 0)) || break
     ((attempt == 3)) || say "$missing file the dump names was removed before the files were read: copied again"
   done
+  rm -f "$DUMP_NAMES"
   ((missing == 0)) || { say "$missing file the dump names is still missing from the files after 3 copies"; return 1; }
-  rst forget --host twes --keep-within "$KEEP" --prune
+}
+copy() { # its tag, one more
+  local tag=${1:-nightly}
+  wait_for_database
+  stale_locks
+  copy_into '' "$tag" ${2:+"$2"}
+  # The shop's copies as one series: restic's own way is one a path, each keeping its last fourteen days, so the path of an
+  # earlier release's dump, copied no more, would keep its last ones for good.
+  rst forget --host twes --group-by host --keep-within "$KEEP" --prune
   say "dump and files copied ($tag), kept $KEEP"
+}
+# The files alone: the database's changes leave every five minutes, and an invoice's PDF or a receipt photographed since
+# the night was up to a day from any copy.
+files() {
+  stale_locks
+  rst backup --tag files --host twes "$FILES_DIR"
+  say "files copied"
+}
+
+# The law asks for ten years where everything above keeps fourteen days: once a calendar year the dump and the files go
+# into a repository of their own beside the off-site copy, which nothing here prunes. Asked of the repository itself, not
+# of this computer, as the one that replaces it must not make the year's again. A share of it is read back a day, as of the
+# off-site copy and for the same reason: the ten years are of no use if nobody looks before the day they are needed.
+yearly() {
+  [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "no off-site copy, so no yearly archive there"; return 0; }
+  local year held parts=${BACKUP_YEARLY_READ_PARTS:-84} part=0
+  parts_from BACKUP_YEARLY_READ_PARTS "$parts" || return 1
+  year=$(date +%Y)
+  put yearly-tried.ok "$(date +%s)"
+  repository "yearly repository" -r "$YEARLY_REPOSITORY"
+  held=$(rst -r "$YEARLY_REPOSITORY" --no-lock snapshots --json --host twes --tag "yearly,$year" --path "$FILES_DIR")
+  if [[ "$held" != *'"short_id"'* ]]; then
+    wait_for_database
+    copy_into "$YEARLY_REPOSITORY" yearly "$year"
+    say "the archive of $year is made, kept $KEEP_YEARLY"
+  fi
+  read_share yearly-part "$parts" -r "$YEARLY_REPOSITORY" --no-lock \
+    || { because="the yearly archives are damaged or could not be read (restic, in the log, says which)"; say "$because"; return 1; }
+  say "part $part of $parts of the yearly archives read back: the whole every $parts read-backs"
+}
+# On a drive a person takes away: it is there now and may not be again for a year, so it is read back whole at once.
+yearly_copy() {
+  [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the folder the yearly archive goes to, as twes yearly gives it"; return 1; }
+  repository "yearly archive on this drive" -r "$YEARLY_REPOSITORY"
+  wait_for_database
+  copy_into "$YEARLY_REPOSITORY" yearly "$(date +%Y)"
+  rst -r "$YEARLY_REPOSITORY" --no-lock check --read-data \
+    || { say "the yearly archive on this drive is damaged or could not be read back: do not rely on it"; return 1; }
+  say "the archive of $(date +%Y) is written and read back whole"
 }
 
 # The local folder holds both repositories already encrypted; the off-site copy is one more restic repository, in the
@@ -249,22 +335,34 @@ offsite() {
   say "local folder copied off site"
 }
 
-# What is past fourteen days pruned off site, under the prune key, which the developer gives for this one run from a
-# machine of their own (docs/RUNBOOK.md, « Prune a shop's off-site copy »), never the computer's.
-prune_offsite() {
-  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "OFFSITE_REPOSITORY: the off-site repository to prune, as the shop's compose.backup-offsite.yaml names it"; return 1; }
+# What is past its time pruned off site, under the prune key, which the developer gives for this one run from a machine of
+# their own (docs/RUNBOOK.md, « Prune a shop's off-site copy »), never the computer's.
+prune() { # the repository, how long it keeps
   [[ -n "${OFFSITE_PRUNE_KEY:-}" && -n "${OFFSITE_PRUNE_SECRET:-}" ]] || { say "OFFSITE_PRUNE_KEY and OFFSITE_PRUNE_SECRET: the bucket's prune key, which the shop never holds"; return 1; }
   [[ "$OFFSITE_PRUNE_KEY" != "${AWS_ACCESS_KEY_ID:-}" ]] || { say "OFFSITE_PRUNE_KEY is the computer's own key, which may only add: give the developer's prune key"; return 1; }
+  local -x AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET
+  local archives
+  # The two repositories are one word apart in a line typed by hand, and fourteen days run on the yearly one end its ten years.
+  if [[ "$2" != "$KEEP_YEARLY" ]]; then
+    archives=$(rst -r "$1" --no-lock snapshots --json --tag yearly)
+    [[ "$archives" != *'"short_id"'* ]] || { say "$1 holds the yearly archives, kept $KEEP_YEARLY: nothing pruned (twes-backup prune-yearly removes what is past them)"; return 1; }
+  fi
   # The computer's key cannot remove the lock each copy takes, which restic only warns of: those are stale once their
   # copy ended, and go first.
-  AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET rst -r "$OFFSITE_REPOSITORY" unlock
-  AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET \
-    rst -r "$OFFSITE_REPOSITORY" forget --host twes --keep-within "$KEEP" --prune
-  # What a prune cut short or a pack the bucket lost leaves missing; what the packs hold is the shop's offsite-check to read.
-  AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET \
-    rst -r "$OFFSITE_REPOSITORY" --no-lock check \
+  rst -r "$1" unlock
+  rst -r "$1" forget --host twes --group-by host --keep-within "$2" --prune
+  # What a prune cut short or a pack the bucket lost leaves missing; what the packs hold is the shop's own read-back to read.
+  rst -r "$1" --no-lock check \
     || { say "pruned, but the off-site copy is damaged or could not be read (docs/RUNBOOK.md « A read-back found damage »)"; return 1; }
-  say "off site: kept $KEEP, the rest pruned"
+  say "off site: kept $2, the rest pruned"
+}
+prune_offsite() {
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "OFFSITE_REPOSITORY: the off-site repository to prune, as the shop's compose.backup-offsite.yaml names it"; return 1; }
+  prune "$OFFSITE_REPOSITORY" "$KEEP"
+}
+prune_yearly() {
+  [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the yearly archives' repository, as the shop's compose.backup-offsite.yaml names it"; return 1; }
+  prune "$YEARLY_REPOSITORY" "$KEEP_YEARLY"
 }
 
 # What an update is rolled back to when its own rollback is not enough. pgBackRest makes an incremental backup a full
@@ -290,7 +388,7 @@ kept() { # label
   info=$(pgbr --log-level-console=warn --output=json info)
   [[ "$info" == *"\"label\":\"$1\""* ]] || { say "the backup $1 is no longer kept"; return 3; }
   for tag in "$1" before-update; do
-    copies=$(rst --no-lock snapshots --json --host twes --tag "$tag")
+    copies=$(rst --no-lock snapshots --json --host twes --tag "$tag" --path "$FILES_DIR")
     [[ "$copies" != *'"short_id"'* ]] || { say "kept: $tag"; return 0; }
   done
   say "the files copied with the backup $1 are no longer kept"
@@ -351,6 +449,26 @@ offsite_check() {
   say "part $part of $parts of the off-site copy read back: the whole every $parts read-backs"
 }
 
+# What waits for the archive, before pgBackRest drops it: a bucket out of reach or a disk full shows for days in nothing
+# but this pile. Told once while it lasts, as an outcome of its own (archive-waiting), and each hour on the base backups'
+# line of a server's monitor, where the night's good backup would otherwise turn it green.
+archive_waiting() {
+  local limit=${ARCHIVE_WAITING_LIMIT:-1024} waiting reason state=''
+  [[ "$limit" =~ ^[0-9]+$ ]] || { say "ARCHIVE_WAITING_LIMIT=$limit: a number of MB"; return 1; }
+  waiting=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -tAc "SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'")
+  [[ "$waiting" =~ ^[0-9]+$ ]] || { say "PostgreSQL does not say how many changes wait for the archive ($waiting)"; return 1; }
+  waiting=$((waiting * 16))
+  [[ ! -f "$OUTCOME_DIRECTORY/archive-waiting" ]] || read -r _ state _ < "$OUTCOME_DIRECTORY/archive-waiting"
+  if ((waiting < limit)); then
+    [[ "$state" != failed ]] || put archive-waiting "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok $waiting MB wait for the archive"
+    return 0
+  fi
+  reason="$waiting MB of changes wait for the archive: past 4096 MB pgBackRest drops them, and no restore reaches the moments they held"
+  say "$reason"
+  [[ "$state" == failed ]] || put archive-waiting "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
+  beat Base false "$reason" || true # a monitor out of reach is told again at the next hour's run
+}
+
 # Past archive-push-queue-max pgBackRest drops every change waiting and answers PostgreSQL that each is archived, so the
 # deep health turns green over a hole that no restore to the latest crosses. Neither tool tells it, so the archive's own
 # list is read: within a timeline each segment follows the one before, and the last PostgreSQL was told is archived is
@@ -360,6 +478,7 @@ offsite_check() {
 # no base backup is past the last hole one is taken, so that every moment after it restores.
 archive_check() {
   wait_for_database
+  archive_waiting
   local last listing segments writing id segment at before='' before_id='' before_at=0
   local -a holes=()
   last=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -tAc 'SELECT last_archived_wal FROM pg_stat_archiver')
@@ -567,7 +686,7 @@ since() {
 lateness() {
   # The off-site copy's period: what a lost computer loses (docs/START.md § 16). Fifty minutes, since the schedule runs
   # every half hour and an hour's period read a second early would wait the next half hour.
-  local day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} full diff archive offsite
+  local day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} full diff archive files offsite
   [[ "$every" =~ ^[0-9]+$ ]] || { say "OFFSITE_EVERY=$every: a number of seconds" >&2; return 1; }
   full=$(since full) diff=$(since diff)
   if ((full >= week)); then
@@ -579,11 +698,17 @@ lateness() {
   archive=$(since archive-check)
   ((archive < 3000)) || echo "archive-check $((archive - 3000))"
   (($(since copy) < day)) || echo "copy $(($(since copy) - day))"
+  # Before the off-site copy, so what the folder gains leaves the computer in the same run, and on its own margin.
+  files=$(since files)
+  ((files < 3000)) || echo "files $((files - 3000))"
   if [[ -n "${OFFSITE_REPOSITORY:-}" ]]; then
     offsite=$(since offsite)
     ((offsite < every)) || echo "offsite $((offsite - every))"
     # Nothing to read back before a first copy.
     ((offsite == NEVER)) || once_a_day offsite-check "$day" "$day"
+    # Nor a year's archive: a computer replacing a lost one starts empty, with the lost shop's bucket among its values, and
+    # its off-site copy is refused until it is said to be that shop's; its empty year must wait for the same word.
+    [[ -z "${YEARLY_REPOSITORY:-}" ]] || ((offsite == NEVER)) || once_a_day yearly "$day" "$day"
   fi
   once_a_day verify "$week" "$day"
   once_a_day restore-check "$month" "$day"
@@ -647,7 +772,7 @@ due_step() {
 # interrupted one sent.
 limit_of() {
   case "$1" in
-    offsite|offsite-check) echo "BACKUP_OFFSITE_LIMIT ${BACKUP_OFFSITE_LIMIT:-43200}" ;;
+    offsite|offsite-check|yearly) echo "BACKUP_OFFSITE_LIMIT ${BACKUP_OFFSITE_LIMIT:-43200}" ;;
     *) echo "BACKUP_STEP_LIMIT ${BACKUP_STEP_LIMIT:-14400}" ;;
   esac
 }
@@ -733,7 +858,7 @@ main() {
     # Every step bounded, the lock's wait included; once bounded, the step itself, which a stop sent at its limit ends as
     # a failure: left to bash, the exit trap would read the status 0 and write the step down, and tell the monitor, as
     # done, and the schedule would not run it again for a day.
-    full|diff|copy|verify|archive-check|restore-check|offsite|offsite-check|before-update)
+    full|diff|copy|files|verify|archive-check|restore-check|offsite|offsite-check|yearly|before-update)
       # The service's stop (SIGINT, stop_steps) ends it as stopped, not failed. Once ending, a second signal is ignored:
       # it would cut the exit trap short, its outcome half written.
       if [[ -n "${TWES_BACKUP_BOUNDED:-}" ]]; then
@@ -744,6 +869,7 @@ main() {
     # heartbeat for a name with an accent.
     full|diff) hold; trap "heartbeat Base $1" EXIT; base_backup "$1" ;;
     copy) hold; trap 'heartbeat Copie copy' EXIT; copy ;;
+    files) hold; trap 'heartbeat Fichiers files' EXIT; files ;;
     verify) hold; trap 'heartbeat Relecture verify' EXIT; verify ;;
     # Its server stopped first, whichever way it ended; the heartbeat then reads the check's own status.
     restore-check) hold; trap 'ended=$?; check_down; heartbeat - restore-check "$ended"' EXIT; restore_check ;;
@@ -753,8 +879,13 @@ main() {
     # Off, neither ever ran: nothing is written down of it.
     offsite) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat - offsite' EXIT; offsite ;;
     offsite-check) hold; [[ -z "${OFFSITE_REPOSITORY:-}" ]] || trap 'heartbeat - offsite-check' EXIT; offsite_check ;;
+    yearly) hold; [[ -z "${YEARLY_REPOSITORY:-}" ]] || trap 'heartbeat Annuelle yearly' EXIT; yearly ;;
+    yearly-copy) hold; yearly_copy ;;
+    # Run by restic below a step that holds the lock.
+    dump-stream) dump_stream "${2:-}" ;;
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
+    prune-yearly) hold; prune_yearly ;;
     offsite-adopt) hold; offsite_adopt ;;
     bring-back) hold; bring_back ;;
     folder-check) folder_keeps "${BACKUP_FOLDER:-/backup}" ;;
@@ -779,7 +910,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|bring-back|folder-check|prune-offsite|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

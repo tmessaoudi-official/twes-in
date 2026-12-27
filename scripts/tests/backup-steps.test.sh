@@ -11,8 +11,9 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 
 # Each tool appends its own line to calls; pgbackrest answers `info` with INFO_JSON, restic fails when told to and,
 # with RESTIC_SHOW_KEY, writes down the bucket key it ran under. A backup asked for JSON names its snapshot (5a1, 5a2…
-# by the backups made so far); `ls` lists what SNAP_HOLDS_<n> says the n-th listing holds, else SNAP_HOLDS; pg_restore
-# reads the dump's file table as holding DUMP_KEYS.
+# by the backups made so far), one of a command's output runs it and keeps nothing when it fails, as 0.18.0 does; `ls`
+# lists what SNAP_HOLDS_<n> says the n-th listing holds, else SNAP_HOLDS; pg_restore reads the dump's file table as
+# holding DUMP_KEYS.
 mkdir -p "$TMPDIR/bin"
 cat > "$TMPDIR/bin/gosu" <<'EOF'
 #!/usr/bin/env bash
@@ -52,6 +53,10 @@ echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_AC
 if [[ " $* " == *" snapshots "* ]]; then
   if [[ -n "${TAGGED:-}" ]]; then [[ " $* " == *" --tag $TAGGED "* || "$*" == *" --tag $TAGGED" ]] && echo '[{"short_id":"5a1"}]' || echo '[]'; else echo "${SNAPSHOTS:-null}"; fi
 fi
+if [[ " $* " == *" --stdin-from-command -- "* ]]; then
+  command=(); for word; do [[ ${#command[@]} -eq 0 && "$word" != -- ]] || command+=("$word"); done
+  "${command[@]:1}" > "$TMPDIR/dumped" || { echo "Fatal: command failed" >&2; exit 1; }
+fi
 if [[ " $* " == *" backup "* && " $* " == *" --json "* ]]; then
   echo '{"message_type":"status","percent_done":1}'
   echo "{\"message_type\":\"summary\",\"files_new\":2,\"snapshot_id\":\"5a$(grep -c ' backup ' "$TMPDIR/calls")\"}"
@@ -67,13 +72,21 @@ EOF
 cat > "$TMPDIR/bin/pg_restore" <<'EOF'
 #!/usr/bin/env bash
 echo "pg_restore $*" >> "$TMPDIR/calls"
+# It leaves its input early, as the real one does past the last table asked for: whoever writes it must not die of that.
+IFS= read -r -N 5 head; [[ "$head" == PGDMP ]] || { echo "pg_restore: input file does not appear to be a valid archive" >&2; exit 1; }
 printf 'SET statement_timeout = 0;\n\nCOPY public.file (id, company_id, storage_key, original_name, mime) FROM stdin;\n'
 for key in ${DUMP_KEYS:-}; do printf '01a1\t01b2\t%s\tfacture 1.pdf\tapplication/pdf\n' "$key"; done
 printf '\\.\n\n'
 # What a real dump writes after the table's rows, DUMP_TAIL lines of it: more than a pipe holds.
 for ((line = 0; line < ${DUMP_TAIL:-0}; line++)); do printf 'SELECT pg_catalog.setval(%s, 1, true);\n' "$line"; done
 EOF
-for tool in pg_isready pg_dump supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
+cat > "$TMPDIR/bin/pg_dump" <<'EOF'
+#!/usr/bin/env bash
+echo "pg_dump $*" >> "$TMPDIR/calls"
+printf PGDMP; for ((line = 0; line < ${DUMP_TAIL:-1}; line++)); do printf 'a row of the dump, %s\n' "$line"; done
+exit "${DUMP_STATUS:-0}"
+EOF
+for tool in pg_isready supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
 printf '#!/usr/bin/env bash\necho "curl $*" >> "$TMPDIR/calls"\nexit "${CURL_STATUS:-0}"\n' > "$TMPDIR/bin/curl"
 # mv stands in for the dump's move, whose file the stand-in pg_dump never wrote; an outcome, written beside its file and
 # renamed over it, is moved for real.
@@ -118,6 +131,7 @@ if [[ "$*" == *pg_is_in_recovery* ]]; then
   (($(grep -c pg_is_in_recovery "$TMPDIR/calls") <= ${RECOVERING_FOR:-0})) && echo t || echo f
 fi
 [[ "$*" == *pg_stat_archiver* ]] && echo "${LAST_WAL:-}"
+[[ "$*" == *pg_ls_archive_statusdir* ]] && echo "${WAITING:-0}"
 exit 0
 EOF
 cat > "$TMPDIR/bin/pg_amcheck" <<'EOF'
@@ -134,7 +148,7 @@ chmod +x "$TMPDIR/bin/"*
 O=$TMPDIR/outcome
 C=$TMPDIR/check
 S=$TMPDIR/shop-folder; mkdir -p "$S"
-run() { rm -f "$TMPDIR/calls"; env PATH="$TMPDIR/bin:$PATH" BACKUP_FOLDER="$S" MONITOR_URL= OUTCOME_DIRECTORY="$O" BACKUP_LOCK="$TMPDIR/lock" CHECK_DIR="$C" "$@" bash "$SCRIPT" $STEP 2>&1; }
+run() { rm -f "$TMPDIR/calls"; env PATH="$TMPDIR/bin:$PATH" BACKUP_FOLDER="$S" MONITOR_URL= OUTCOME_DIRECTORY="$O" BACKUP_LOCK="$TMPDIR/lock" CHECK_DIR="$C" DUMP_DIR="$TMPDIR/dump" DUMP_NAMES="$TMPDIR/names" "$@" bash "$SCRIPT" $STEP 2>&1; }
 # A step's last success, so many hours ago.
 done_ago() { mkdir -p "$O"; echo "$(( $(date +%s) - $2 * 3600 ))" > "$O/$1.ok"; }
 calls() { [[ -f "$TMPDIR/calls" ]] && tr '\n' '|' < "$TMPDIR/calls"; }
@@ -247,7 +261,7 @@ check "  the computer's own key given as the prune key: refused" $? 1 "$out" "th
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=)
 check "  no off-site repository named: refused" $? 1 "$out" "OFFSITE_REPOSITORY"
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite AWS_ACCESS_KEY_ID=pc OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s RESTIC_SHOW_KEY=1)
-check "with its key: fourteen days kept, the rest pruned" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite forget --host twes --keep-within 14d --prune"
+check "with its key: fourteen days kept, the rest pruned" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite forget --host twes --group-by host --keep-within 14d --prune"
 check "  under the prune key, never the computer's" 0 0 "$(calls)" "--prune key=dev secret=s"
 check "  the stale locks the computer's copies could not remove gone first" 0 0 "$(calls)" "-r s3:https://bucket.test:443/b/offsite unlock key=dev secret=s|restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite forget"
 check "  what is left checked after it, under the same key" 0 0 "$(calls)" "--prune key=dev secret=s|restic -o s3.bucket-lookup=dns -r s3:https://bucket.test:443/b/offsite --no-lock check key=dev secret=s|"
@@ -262,13 +276,58 @@ check "addressed by path when the bucket is" $? 0 "$(calls)" "restic -o s3.bucke
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite RESTIC_STATUS=1)
 check "a night without the internet fails that night's copy, loudly" $? 1 "$out" ""
 
+# The law asks for ten years where every other copy keeps fourteen days: an archive a year, in a repository of its own that
+# no prune of fourteen days may touch, though one letter apart in a line typed by hand.
+Y=s3:https://bucket.test:443/b/yearly; YEAR=$(date +%Y)
+out=$(STEP=yearly run); check "no off-site copy, no yearly archive" $? 0 "$out" "no yearly archive"
+[[ -z "$(calls)" ]]; check "  and touches nothing" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y RESTIC_MISSING=10 SNAPSHOTS='[]' DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=companies/c1/f1)
+check "the first yearly archive: its repository made" $? 0 "$(calls)" "-r $Y init"
+check "  the dump in it, under its year" 0 0 "$(calls)" "-r $Y backup --json --tag yearly --tag $YEAR --host twes --stdin-filename /twes.dump"
+check "  the files after it" 0 0 "$(calls)" "-r $Y backup --json --tag yearly --tag $YEAR --host twes /files|"
+check "  a part of it read back" 0 0 "$(calls)" "-r $Y --no-lock check --read-data-subset=1/84|"
+[[ "$(calls)" != *forget* && "$(calls)" != *prune* ]]; check "  nothing of it ever pruned here" $? 0 "$(calls)" ""
+check "  said" 0 0 "$out" "the archive of $YEAR is made"
+out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR"); check "  the next day: read back, the next part" $? 0 "$(calls)" "check --read-data-subset=2/84|"
+[[ "$(calls)" != *" backup "* ]]; check "  never made twice in a year" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$((YEAR - 1))" DUMP_KEYS= SNAP_HOLDS=); check "last year's alone: this year's made" $? 0 "$(calls)" " backup --json --tag yearly --tag $YEAR"
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR" CHECK_STATUS=1)
+check "a yearly archive found damaged: failed, saying which" $? 1 "$(cat "$O/yearly" 2>&1)" "failed the yearly archives are damaged"
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y RESTIC_MISSING=1); check "a bucket that cannot be read: nothing made there" $? 1 "$out" "nothing made"
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+check "a server's monitor told" $? 0 "$(calls)" "Sauvegardes_Annuelle/external"
+P="AWS_ACCESS_KEY_ID=pc OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s RESTIC_SHOW_KEY=1"
+out=$(STEP=prune-offsite run $P OFFSITE_REPOSITORY=$Y TAGGED=yearly); check "a fourteen days' prune run on the yearly archives: refused" $? 1 "$out" "holds the yearly archives"
+[[ "$(calls)" != *forget* && "$(calls)" != *unlock* ]]; check "  nothing removed" $? 0 "$(calls)" ""
+out=$(STEP=prune-offsite run $P OFFSITE_REPOSITORY=$Y RESTIC_STATUS=1); check "  one it cannot read is not taken for an empty one" $? 1 "$(calls)" "snapshots"
+[[ "$(calls)" != *forget* ]]; check "    nothing removed" $? 0 "$(calls)" ""
+out=$(STEP=prune-yearly run $P YEARLY_REPOSITORY=$Y TAGGED=yearly); check "their own prune, under the developer's key: ten years kept" $? 0 "$(calls)" "-r $Y forget --host twes --group-by host --keep-within 10y --prune key=dev secret=s"
+out=$(STEP=prune-yearly run YEARLY_REPOSITORY=$Y); check "  refused without that key" $? 1 "$out" "the bucket's prune key"
+out=$(STEP=prune-yearly run $P); check "  and with no repository named" $? 1 "$out" "YEARLY_REPOSITORY"
+# The copy a person keeps elsewhere, on a drive: written and read back whole while the drive is there.
+rm -rf "$O"; out=$(STEP=yearly-copy run YEARLY_REPOSITORY=/yearly/twes-yearly RESTIC_MISSING=10 DUMP_KEYS= SNAP_HOLDS=)
+check "a yearly archive on a drive: written there" $? 0 "$(calls)" "-r /yearly/twes-yearly backup --json --tag yearly --tag $YEAR --host twes /files|"
+check "  and read back whole" 0 0 "$(calls)" "-r /yearly/twes-yearly --no-lock check --read-data|"
+[[ ! -e "$O/yearly.ok" ]]; check "  never taken for the off-site one" $? 0 "$(ls "$O" 2>&1)" ""
+out=$(STEP=yearly-copy run YEARLY_REPOSITORY=/yearly/twes-yearly DUMP_KEYS= SNAP_HOLDS= CHECK_STATUS=1); check "  a drive that gives back other bytes: failed" $? 1 "$out" "damaged"
+out=$(STEP=yearly-copy run); check "  nowhere named: refused" $? 1 "$out" "YEARLY_REPOSITORY"
+done_all() { rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago files 0; done_ago archive-check 0; done_ago verify 30; done_ago restore-check 240; }
+done_all; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); [[ "$out" != *yearly* ]]
+check "before the first off-site copy no yearly one: a new computer may hold a lost shop's bucket" $? 0 "$out" ""
+done_ago offsite 0; done_ago offsite-check 2; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); check "  then once a day" $? 0 "$out" "yearly 999"
+check "    with the off-site copy's own time" 0 0 "$(grep '^yearly' <<<"$out")" " 43200"
+done_ago yearly 2; done_ago yearly-tried 2; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); check "    and not again that day" $? 0 "[$out]" "[]"
+done_ago files 2; out=$(STEP=late run); check "the files are late an hour after their last copy" $? 0 "$out" "files 4200 14400"
+
 label='20261020-130501F_20261020-130512I'
 info='[{"backup":[{"label":"20261019-010001F","type":"full"},{"label":"'$label'","type":"incr"}],"name":"twes"}]'
 out=$(STEP=before-update run INFO_JSON="$info")
 check "before an update, an incremental base backup marked as such" $? 0 "$(calls)" "pgbackrest --stanza=twes --type=incr --annotation=reason=before-update backup"
-check "then the dump and the files, tagged, the backup's own label among the tags" 0 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag before-update --tag $label --host twes"
+check "then the dump and the files, tagged, the backup's own label among the tags" 0 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag before-update --tag $label --host twes --stdin-filename /twes.dump"
+check "  the files too, last, under both" 0 0 "$(calls)" "backup --json --tag before-update --tag $label --host twes /files|"
 check "and it names the backup a restore goes back to" 0 0 "$out" "before-update: $label"
 out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED="$label"); check "asked for later: kept, its files under its label" $? 0 "$out" "kept: $label"
+check "  the files' own copy asked for, never the dump's beside it" 0 0 "$(calls)" "--tag $label --path /files"
 out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED=before-update); check "  copied before copies carried it: under before-update" $? 0 "$out" "kept: before-update"
 out=$(STEP="kept $label" run INFO_JSON="$info" TAGGED=nightly); check "  its files gone: no longer kept" $? 3 "$out" "are no longer kept"
 out=$(STEP="kept $label" run INFO_JSON='[]' TAGGED="$label"); check "  the backup expired: no longer kept" $? 3 "$out" "is no longer kept"
@@ -284,19 +343,35 @@ check "a backup it cannot name is a failure, never an update without a way back"
 # its row, then its bytes), would come back named and missing. Every file the dump names is looked for in the snapshot.
 count() { calls | grep -o -- "$1" | wc -l; }
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2" SNAP_HOLDS="companies/c1/f1 companies/c1/f2 companies/c2/f9")
-check "the copy: the dump and the files in one snapshot" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag nightly --host twes /var/lib/twes-backup/dump /files|"
-check "  every file the dump names looked for in that snapshot" 0 0 "$(calls)" "pg_restore --data-only --table=file --file=- /var/lib/twes-backup/dump/twes.dump|restic -o s3.bucket-lookup=dns ls --recursive 5a1 /files|"
-[[ "$(count ' backup --json')" == 1 ]]; check "  found, taken once" $? 0 "$(calls)" ""
-check "  then what is past 14 days pruned" 0 0 "$(calls)" "forget --host twes --keep-within 14d --prune"
+check "the copy: the dump straight into restic, never on the disk" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --json --tag nightly --host twes --stdin-filename /twes.dump --stdin-from-command -- "
+check "  what it takes in is the dump itself" 0 0 "$(head -c 5 "$TMPDIR/dumped")" "PGDMP"
+[[ "$(calls | tr '|' '\n' | grep '^pg_dump')" != *--file* && "$(calls)" != *"$TMPDIR/dump"* ]]; check "  no file of it written anywhere" $? 0 "$(calls)" ""
+[[ -z "$(find "$TMPDIR" -maxdepth 1 -name 'names*')" ]]; check "  nor the names it holds left behind" $? 0 "$(ls "$TMPDIR")" ""
+# A restore typed or printed by an earlier release takes the latest copy, whatever is in it, and restic restores nothing
+# from the dump's with an exit of 0 (observed on 0.18.0): the files' is the last one made, always.
+check "  the files after it, as a copy of their own" 0 0 "$(calls | tr '|' '\n' | grep ' backup ' | sed -n '$p')" "restic -o s3.bucket-lookup=dns backup --json --tag nightly --host twes /files"
+check "  every file the dump names looked for in the files' copy" 0 0 "$(calls)" "restic -o s3.bucket-lookup=dns --no-lock ls --recursive 5a2 /files|"
+[[ "$(count ' backup --json')" == 2 ]]; check "  found, taken once" $? 0 "$(calls)" ""
+check "  then what is past 14 days pruned, all the shop's copies as one series" 0 0 "$(calls)" "forget --host twes --group-by host --keep-within 14d --prune"
+rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1" SNAP_HOLDS="companies/c1/f1" DUMP_STATUS=1)
+check "a dump that fails: nothing copied, the step failed" $? 1 "$(cat "$O/copy" 2>&1)" "failed copy exited 1"
+[[ "$(calls)" != *"/files|"* && "$(calls)" != *forget* ]]; check "  and nothing pruned after it" $? 0 "$(calls)" ""
+mkdir -p "$TMPDIR/dump"; touch "$TMPDIR/dump/twes.dump" "$TMPDIR/dump/twes.dump.part"
+out=$(STEP=init run); check "the plain dump an earlier release left on the disk" $? 0 "$(ls -A "$TMPDIR/dump")" ""
+[[ -z "$(ls -A "$TMPDIR/dump")" ]]; check "  removed as the service starts" $? 0 "$(ls -A "$TMPDIR/dump")" ""
+
+# The files alone every hour: the database's changes leave every five minutes, the PDFs and photos beside it did once a day.
+rm -rf "$O"; out=$(STEP=files run); check "the files copied by themselves" $? 0 "$(calls)" "restic -o s3.bucket-lookup=dns backup --tag files --host twes /files|"
+[[ "$(calls)" != *pg_* && "$(calls)" != *forget* && -f "$O/files.ok" ]]; check "  the database not asked, nothing pruned, written down" $? 0 "$(calls)" ""
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1" SNAP_HOLDS="companies/c1/f1" DUMP_TAIL=20000)
 check "a dump with more after the files' rows than a pipe holds: read to its end, the copy done" $? 0 "$out" "dump and files copied"
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2" SNAP_HOLDS_1="companies/c1/f1" SNAP_HOLDS="companies/c1/f1 companies/c1/f2")
 check "a file the dump names gone from the snapshot: the dump and the files taken again" $? 0 "$out" "1 file the dump names was removed before the files were read: copied again"
-[[ "$(count ' backup --json')" == 2 && "$(count 'pg_dump ')" == 2 ]]; check "  the dump with them" $? 0 "$(calls)" ""
+[[ "$(count ' backup --json')" == 4 && "$(count 'pg_dump ')" == 2 ]]; check "  the dump with them" $? 0 "$(calls)" ""
 check "  and the second found whole" 0 0 "$out" "dump and files copied (nightly)"
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2" SNAP_HOLDS="companies/c1/f1")
 check "never found whole: the copy fails, saying why" $? 1 "$out" "1 file the dump names is still missing from the files after 3 copies"
-[[ "$(count ' backup --json')" == 3 ]]; check "  after three tries" $? 0 "$(calls)" ""
+[[ "$(count ' backup --json')" == 6 ]]; check "  after three tries" $? 0 "$(calls)" ""
 [[ "$out" != *"dump and files copied"* ]]; check "  and claims nothing" $? 0 "$out" ""
 rm -rf "$O"; out=$(STEP=copy run RESTIC_STATUS=1)
 check "a backup that fails fails the copy" $? 1 "$out" ""
@@ -379,6 +454,19 @@ out=$(STEP=due run OFFSITE_REPOSITORY=$OFF); [[ "$(calls)" != *"--read-data-subs
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240
 out=$(STEP=due run OFFSITE_REPOSITORY=$OFF RESTIC_STATUS=1); [[ "$(calls)" != *"--read-data-subset"* ]]
 check "an off-site copy never made is not read back" $? 0 "$(calls)" ""
+
+# What waits for the archive is told while pgBackRest still holds it: past 4 GB it drops the pile, which only the hole says.
+rm -rf "$O"; out=$(STEP=archive-check run WAITING=70 MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+check "a gigabyte of changes waiting for the archive: told as an outcome of its own" $? 0 "$(cat "$O/archive-waiting" 2>&1)" " failed 1120 MB of changes wait for the archive"
+check "  and on the base backups' line of a server's monitor" 0 0 "$(calls)" "success=false --data-urlencode error=1120 MB of changes wait"
+told=$(cat "$O/archive-waiting"); sleep 1.1
+out=$(STEP=archive-check run WAITING=90); [[ "$(cat "$O/archive-waiting")" == "$told" ]]; check "  told once while it lasts" $? 0 "$(cat "$O/archive-waiting")" ""
+rm -rf "$O.held"; cp -r "$O" "$O.held"
+out=$(STEP=archive-check run WAITING=90 PGBR_STATUS=5); check "  told though the archive itself does not answer" $? 5 "$out" "1440 MB"
+out=$(STEP=archive-check run WAITING=3); check "  over: its line says so" $? 0 "$(cat "$O/archive-waiting")" " ok 48 MB wait"
+rm -rf "$O" "$O.held"; out=$(STEP=archive-check run WAITING=3); [[ ! -e "$O/archive-waiting" ]]; check "a few waiting: nothing told" $? 0 "$out" ""
+rm -rf "$O"; out=$(STEP=archive-check run WAITING=70 ARCHIVE_WAITING_LIMIT=2048); [[ ! -e "$O/archive-waiting" ]]; check "  how many is the values' to say" $? 0 "$out" ""
+rm -rf "$O"; out=$(STEP=archive-check run WAITING=many); check "  a database that does not say how many: failed, never none" $? 1 "$out" "does not say how many"
 
 # Past archive-push-queue-max pgBackRest drops the changes waiting and answers PostgreSQL that they are archived
 # (observed on 2.60.1), so the deep health turns green over a hole no restore crosses. Only the archive shows it.
@@ -586,7 +674,7 @@ out=$(STEP=late run); [[ "$out" =~ (^|$'\n')copy\ 3600[0-2]\ 14400($'\n'|$) ]]
 check "late names a step past its period, the seconds since it fell due and its time limit" $? 0 "$out" ""
 [[ "$out" =~ (^|$'\n')verify\ 11520[0-2]\ 14400($'\n'|$) ]]; check "  the week's read-back too" $? 0 "$out" ""
 [[ "$out" != *full* && "$out" != *diff* && "$out" != *restore-check* ]]; check "  and no step within its period" $? 0 "$out" ""
-rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2; done_ago offsite-check 1; done_ago archive-check 0
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago files 0; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2; done_ago offsite-check 1; done_ago archive-check 0
 out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); [[ "$out" =~ (^|$'\n')offsite\ 420[0-2]\ 43200($'\n'|$) ]]
 check "  the off-site copy switched on, under its own limit" $? 0 "$out" ""
 out=$(STEP=late run); [[ -z "$out" ]]; check "  nothing while it is off and every other step is within its period" $? 0 "$out" ""

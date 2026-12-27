@@ -196,6 +196,21 @@ if [[ "$mode" == local ]]; then
   dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes check >/dev/null
   dc exec -T backup twes-backup offsite
 fi
+# The year's archive, in a repository of its own: made once, both halves under the year, and never pruned as the copy is.
+dc exec -T backup twes-backup yearly
+dc exec -T backup twes-backup yearly
+yearly=$(dc exec -T backup printenv YEARLY_REPOSITORY)
+dc exec -T backup twes-secrets restic -r "$yearly" --no-lock snapshots --json --tag "yearly,$(date -u +%Y)" > "$DRILL_DIR/yearly.json" || fail "the yearly archive could not be listed"
+[[ "$(grep -o '"short_id"' "$DRILL_DIR/yearly.json" | wc -l)" == 2 ]] || fail "the year's archive is not one dump and one copy of the files: $(cat "$DRILL_DIR/yearly.json")"
+dc exec -T backup twes-secrets restic -r "$yearly" --no-lock dump --path /twes.dump latest /twes.dump > "$DRILL_DIR/yearly.dump" || fail "restic gave back no yearly dump"
+dc exec -T backup pg_restore --list < "$DRILL_DIR/yearly.dump" > "$DRILL_DIR/yearly.list" || fail "the yearly dump cannot be read back"
+grep -q "TABLE DATA public restore_drill" "$DRILL_DIR/yearly.list" || fail "the yearly dump does not hold the database"
+if said=$(dc exec -T -e OFFSITE_REPOSITORY="$yearly" -e AWS_ACCESS_KEY_ID=the-computers-own -e OFFSITE_PRUNE_KEY="$BACKUP_S3_KEY" \
+  -e OFFSITE_PRUNE_SECRET="$BACKUP_S3_SECRET" backup twes-backup prune-offsite < /dev/null 2>&1); then
+  fail "a fourteen days' prune ran on the yearly archives: $said"
+fi
+[[ "$said" == *"holds the yearly archives"* ]] || fail "the fourteen days' prune of the yearly archives failed for another reason: $said"
+step "the year's archive made once, read back, its prune at fourteen days refused"
 # The file changes after the copy, so only a restore can bring the written bytes back.
 dc exec -T api sh -c 'head -c 65536 /dev/urandom > /app/var/files/restore-drill.bin'
 step "nightly dump and files copied, both repositories verified"
@@ -300,7 +315,7 @@ same_figures "$after" "$(figures)" "to the latest"
 step "restored to the latest: [$latest], the figures read last"
 
 # The files as docs/START.md § 13 brings them back, over the volume the api reads, before the api starts on it.
-DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore restic restore latest --host twes --include /files --target / --no-lock >/dev/null
+DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore restic restore latest --host twes --path /files --include /files --target / --no-lock >/dev/null
 DRILL_PG_DATA=twes-drill-pg-b dc up -d --wait api >/dev/null
 dc exec -T api php -r 'exit(str_contains((string) file_get_contents("http://localhost/api/health"), "\"status\":\"ok\"") ? 0 : 1);' \
   || fail "the API on the restored database is not healthy"
@@ -316,9 +331,13 @@ dc exec -T api sh -c 'cd /app/var/files && sha256sum --check --quiet' < "$DRILL_
 DRILL_PG_DATA=twes-drill-pg-b dc up -d --wait backup >/dev/null
 # Under the steps' lock (twes-backup's BACKUP_LOCK): the service just started prepares its repositories, and its half-hourly
 # schedule may start a step whose prune takes restic's repository for itself.
-dc exec -T backup flock /tmp/twes-backup.lock twes-secrets restic restore latest --host twes --include /var/lib/twes-backup/dump --target /tmp/back >/dev/null
-dc exec -T backup sh -c 'pg_restore --list /tmp/back/var/lib/twes-backup/dump/twes.dump | grep -q "TABLE DATA public restore_drill"' \
-  || fail "the nightly dump does not hold the database"
+dc exec -T backup flock /tmp/twes-backup.lock twes-secrets restic dump --host twes --path /twes.dump --no-lock latest /twes.dump > "$DRILL_DIR/back.dump" \
+  || fail "restic gave back no nightly dump"
+dc exec -T backup pg_restore --list < "$DRILL_DIR/back.dump" > "$DRILL_DIR/back.list" || fail "the nightly dump cannot be read back"
+grep -q "TABLE DATA public restore_drill" "$DRILL_DIR/back.list" || fail "the nightly dump does not hold the database"
+# In plain it holds every invoice: it goes from the database straight into restic, and no file of it stays beside the backups.
+left=$(dc exec -T backup ls -A /var/lib/twes-backup/dump) || fail "the volume of the plain dumps could not be read"
+[[ -z "$left" ]] || fail "a plain dump lies on the disk beside the encrypted backups: $left"
 step "files ($(wc -l < "$DRILL_DIR/files.recorded") named) and nightly dump restored from restic, identical"
 
 if [[ "$mode" == local ]]; then whence="the off-site copy alone"; else whence="the bucket alone"; fi

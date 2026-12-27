@@ -76,7 +76,8 @@ endpoints:
     ui: *hidden
 
 # Each backup step says how it ended (infra/postgres/backup/twes-backup). Base is the nightly full or differential
-# backup, and a hole found in the archive it replays; Copie the files' nightly copy; Relecture the weekly read-back of both.
+# backup, and a hole found in the archive it replays; Copie the nightly copy of the dump and the files; Fichiers the files' hourly one; Annuelle
+# the archive kept ten years, made once a year and read back a share a day; Relecture the weekly read-back of both.
 # A heartbeat comes once a day or once a week, so the first one that says it failed, or that never comes, is told: the
 # endpoints' three in a row are minutes there, and three nights or three weeks here. The first good one says it is over.
 external-endpoints:
@@ -93,6 +94,19 @@ external-endpoints:
         failure-threshold: 1
         success-threshold: 1
   - name: Copie
+    group: Sauvegardes
+    token: "${MONITOR_HEARTBEAT_TOKEN}"
+    heartbeat:
+      interval: 26h
+    alerts: *heartbeats
+  # Three hours: the hourly copy waits for the night's steps, which hold the line one after the other.
+  - name: Fichiers
+    group: Sauvegardes
+    token: "${MONITOR_HEARTBEAT_TOKEN}"
+    heartbeat:
+      interval: 3h
+    alerts: *heartbeats
+  - name: Annuelle
     group: Sauvegardes
     token: "${MONITOR_HEARTBEAT_TOKEN}"
     heartbeat:
