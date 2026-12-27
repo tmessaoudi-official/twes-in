@@ -184,21 +184,83 @@ tailscale_off() {
   say "Tailscale off: the shop opens at https://localhost and from its own network"
 }
 
+# What stands between the shop and its Tailscale address now, in one word: off, open, absent, silent, signed-out, renamed,
+# unread (its rules), public, unruled, or dead (its rule there, no answer). Read by status, a person's, and by tick.
+tailnet_read() { # seconds the address itself is given to answer, none when it is not asked
+  local name held
+  name=$(value TAILNET_HOST) ts_state='' ts_name='' ts_ends=''
+  if [[ -z "$name" ]]; then tailnet_is=off
+  elif ! tailscale_found; then tailnet_is=absent
+  elif ! tailscale_read; then tailnet_is=silent
+  elif [[ "$ts_state" != Running ]]; then tailnet_is=signed-out
+  elif [[ "$ts_name" != "$name" ]]; then tailnet_is=renamed
+  elif ! held=$(tailnet_holder "$name"); then tailnet_is=unread
+  elif [[ "$held" == public* ]]; then tailnet_is=public
+  elif [[ "$held" != ours ]]; then tailnet_is=unruled
+  elif [[ -n "${1:-}" ]] && ! tailnet_answers "$name" "$1"; then tailnet_is=dead
+  else tailnet_is=open; fi
+}
+
 # On, off, or what stands between the two: the name given here against what Tailscale does with it.
 tailscale_status() {
-  local name held
-  name=$(value TAILNET_HOST)
-  [[ -n "$name" ]] || { echo "off: the shop opens from its own network only; twes tailscale on"; return 0; }
-  tailscale_found || { echo "https://$name does not open: Tailscale is not on this computer any more"; return 0; }
-  tailscale_read || { echo "https://$name: not read, Tailscale does not answer; open it on this computer"; return 0; }
-  [[ "$ts_state" == Running ]] || { echo "https://$name does not open: Tailscale is not connected on this computer (« ${ts_state:-nothing} »)"; return 0; }
-  [[ "$ts_name" == "$name" ]] || { echo "https://$name does not open: this computer is now called $ts_name in Tailscale; give it its name back there, or twes tailscale on"; return 0; }
-  held=$(tailnet_holder "$name") || { echo "https://$name: not read, tailscale serve status does not answer"; return 0; }
-  case "$held" in
-    ours) if tailnet_answers "$name" 20; then echo "https://$name, which mailed links carry"
-      else echo "https://$name does not answer from this computer, though Tailscale sends it to the application: twes tailscale on says why"; fi ;;
-    public | public-other) echo "https://$name is OPEN TO THE WHOLE INTERNET: tailscale funnel --https=443 off" ;;
-    *) echo "https://$name does not open: Tailscale does not send it to the application; twes tailscale on" ;;
+  local name; name=$(value TAILNET_HOST)
+  tailnet_read 20
+  case "$tailnet_is" in
+    off) echo "off: the shop opens from its own network only; twes tailscale on" ;;
+    absent) echo "https://$name does not open: Tailscale is not on this computer any more" ;;
+    silent) echo "https://$name: not read, Tailscale does not answer; open it on this computer" ;;
+    signed-out) echo "https://$name does not open: Tailscale is not connected on this computer (« ${ts_state:-nothing} »)" ;;
+    renamed) echo "https://$name does not open: this computer is now called $ts_name in Tailscale; give it its name back there, or twes tailscale on" ;;
+    unread) echo "https://$name: not read, tailscale serve status does not answer" ;;
+    public) echo "https://$name is OPEN TO THE WHOLE INTERNET: tailscale funnel --https=443 off" ;;
+    unruled) echo "https://$name does not open: Tailscale does not send it to the application; twes tailscale on" ;;
+    dead) echo "https://$name does not answer from this computer, though Tailscale sends it to the application: twes tailscale on says why" ;;
+    open) echo "https://$name, which mailed links carry" ;;
   esac
-  key_ends_said
+  case "$tailnet_is" in open | dead | public | unruled) key_ends_said ;; esac
+}
+
+# The days left before Tailscale signs this computer out, nothing when its key does not end or its day cannot be read.
+key_days_left() {
+  local ends
+  [[ -n "$ts_ends" ]] || return 0
+  if date -d @0 +%s >/dev/null 2>&1; then ends=$(date -u -d "$ts_ends" +%s); else ends=$(date -u -j -f '%F %T' "$ts_ends 00:00:00" +%s); fi || return 0
+  echo $(((ends - $(now) + 86399) / 86400))
+}
+# Tick's: an address that stops opening behind the shop's back, seen today only by whoever asks twes status, is mailed to
+# the developer, once for each reason (state/tailnet-told), and its key's end days before. Nobody is told while Tailscale
+# still connects after a start or a waking, nor that the address does not answer while the application itself does not.
+tailnet_told() { # when the computer has been awake since, what fails in the application
+  local name why='' left reason first stays
+  name=$(value TAILNET_HOST)
+  [[ -n "$name" ]] || { rm -f "$state/tailnet-told"; return 0; }
+  (($(now) - $1 >= 600)) || return 0
+  if [[ -z "$2" ]]; then tailnet_read 20; else tailnet_read; fi
+  reason=$tailnet_is
+  first="https://$name ne s'ouvre plus par Tailscale"
+  stays="Les appareils du magasin ne l'ouvrent plus hors de son réseau, et les liens envoyés par courrier ne mènent nulle part ; https://localhost et le réseau du magasin ne changent pas."
+  case "$tailnet_is" in
+    absent) why="Tailscale n'est plus installé sur cet ordinateur. $stays Installez-le (https://tailscale.com/download), connectez-le au compte du magasin, puis lancez twes tailscale on." ;;
+    silent) why="Tailscale ne répond pas sur cet ordinateur. $stays Ouvrez Tailscale sur cet ordinateur, puis lancez twes tailscale status." ;;
+    signed-out) why="Tailscale est déconnecté de cet ordinateur (il répond « ${ts_state:-rien} »). $stays Ouvrez Tailscale sur cet ordinateur et connectez-le au compte du magasin, puis dans sa console d'administration, « Machines », menu de cet ordinateur, choisissez « Disable key expiry »." ;;
+    renamed) why="Cet ordinateur s'appelle maintenant $ts_name dans Tailscale. $stays Rendez-lui son nom dans la console d'administration de Tailscale, ou lancez twes tailscale on, qui prend le nouveau : les clés d'accès (passkeys) créées à l'ancienne adresse ne servent plus à la nouvelle." ;;
+    unread) why="Tailscale ne dit plus où il envoie cette adresse (tailscale serve status ne répond pas). Ouvrez Tailscale sur cet ordinateur, puis lancez twes tailscale status." ;;
+    unruled) why="Tailscale n'envoie plus cette adresse à l'application. $stays Lancez twes tailscale on, qui la rouvre." ;;
+    dead) why="Tailscale envoie cette adresse à l'application, mais elle ne répond pas depuis cet ordinateur. $stays Lancez twes tailscale on, qui dit pourquoi." ;;
+    public)
+      first="https://$name est ouverte à tout Internet"
+      why="Tailscale ouvre cette adresse à tout Internet (« funnel »), et non aux seuls appareils du magasin. Fermez-la sur cet ordinateur : tailscale funnel --https=443 off." ;;
+    open)
+      left=$(key_days_left)
+      if [[ -n "$left" ]] && ((left <= 14)); then
+        reason="key-$ts_ends"; ((left > 3)) || reason+=-soon
+        first="Tailscale déconnecte cet ordinateur le $ts_ends"
+        why="La clé Tailscale de cet ordinateur finit le $ts_ends : après ce jour, personne n'ouvre https://$name. Dans la console d'administration de Tailscale, « Machines », menu de cet ordinateur, choisissez « Disable key expiry » : elle ne finit plus."
+      fi ;;
+  esac
+  [[ -n "$why" ]] || { rm -f "$state/tailnet-told"; return 0; }
+  [[ "$(recall tailnet-told)" != "$reason" ]] || return 0
+  note tailnet-told "$reason"
+  say "https://$name over Tailscale: $reason, the developer is mailed"
+  mail_alert "[twes-in $(hostname)] $first" "$why"
 }

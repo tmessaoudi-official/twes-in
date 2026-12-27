@@ -1539,6 +1539,33 @@ check "  the installation started again without it" 0 0 "$(deployed)" "--again |
 d=$(tailnet_shop); printf 'TAILNET_DOOR_PORT=9446\n' >> "$d/etc/install.env"
 said_yes "$d" tailscale on >/dev/null; check "another port given for the door is the one opened" $? 0 "$(asked_tailscale)" "http://127.0.0.1:9446|"
 
+# The address shut again behind the shop's back: tick tells the developer, once for each reason, and days before for the key.
+tailnet_on() { local d; d=$(tailnet_shop); said_yes "$d" tailscale on >/dev/null; echo $((NOON - 7200)) > "$d/etc/state/started-at"; echo "$d"; }
+quiet() { [[ "$(all_mailed)" != *Tailscale* && "$(subject)" != *Tailscale* ]]; check "$1" $? 0 "$(subject)" ""; }
+d=$(tailnet_on); out=$(twes "$d" tick); quiet "tick on an address that opens: nobody mailed"
+out=$(TS_STATE=NeedsLogin twes "$d" tick); check "Tailscale signed out: tick mails the developer" $? 0 "$(subject)" "https://$NAME ne s'ouvre plus par Tailscale"
+check "  with what it is and what to do" 0 0 "$(mailed)" "Tailscale est déconnecté de cet ordinateur"
+out=$(AT=$((NOON + 900)) TS_STATE=NeedsLogin twes "$d" tick); quiet "  once, not every quarter hour"
+out=$(AT=$((NOON + 1800)) TS_NAME=till.tail0000.ts.net twes "$d" tick); check "  another reason is told in its turn" $? 0 "$(mailed)" "s'appelle maintenant till.tail0000.ts.net"
+out=$(AT=$((NOON + 2700)) twes "$d" tick); quiet "  open again: nobody mailed"
+out=$(AT=$((NOON + 3600)) TS_NAME=till.tail0000.ts.net twes "$d" tick); check "  then shut anew for the same reason: told again" $? 0 "$(subject)" "ne s'ouvre plus par Tailscale"
+d=$(tailnet_on); out=$(TWES_TAILSCALE=$TMPDIR/nowhere twes "$d" tick); check "Tailscale gone from the computer: told" $? 0 "$(mailed)" "n'est plus installé"
+d=$(tailnet_on); out=$(TS_SILENT=1 twes "$d" tick); check "Tailscale not answering: told" $? 0 "$(mailed)" "ne répond pas"
+d=$(tailnet_on); rm "$TMPDIR/serve"; out=$(twes "$d" tick); check "its rule gone: told" $? 0 "$(mailed)" "n'envoie plus cette adresse à l'application"
+d=$(tailnet_on); out=$(FUNNEL=1 twes "$d" tick); check "opened to the internet: told as such" $? 0 "$(subject)" "https://$NAME est ouverte à tout Internet"
+d=$(tailnet_on); out=$(NAME_DEAD=1 twes "$d" tick); check "the address dead though its rule is there: told" $? 0 "$(mailed)" "ne répond pas depuis cet ordinateur"
+d=$(tailnet_on); echo $((NOON - 60)) > "$d/etc/state/started-at"; out=$(TS_STATE=Starting twes "$d" tick); quiet "within ten minutes of a start or a waking: left to connect"
+[[ ! -e "$d/etc/state/tailnet-told" ]]; check "  and not taken as told" $? 0 "$(ls "$d/etc/state")" ""
+d=$(tailnet_on); out=$(TS_ENDS=2026-11-20 twes "$d" tick); quiet "its key ending in a month: nobody mailed"
+out=$(AT=$((NOON + 900)) TS_ENDS=2026-11-04 twes "$d" tick); check "in fourteen days: told, with the day" $? 0 "$(subject)" "Tailscale déconnecte cet ordinateur le 2026-11-04"
+check "  and where to turn that off" 0 0 "$(mailed)" "Disable key expiry"
+out=$(AT=$((NOON + 1800)) TS_ENDS=2026-11-04 twes "$d" tick); quiet "  once"
+echo $((NOON + 11 * 86400 - 900)) > "$d/etc/state/last-tick"; echo 2026-11-01 > "$d/etc/state/offsite-told"
+out=$(AT=$((NOON + 11 * 86400)) TS_ENDS=2026-11-04 twes "$d" tick); check "  again in its last three days" $? 0 "$(subject)" "le 2026-11-04"
+out=$(AT=$((NOON + 11 * 86400 + 900)) TS_ENDS=2027-04-20 twes "$d" tick); quiet "  its key made anew: nobody mailed"
+d=$(installed); out=$(TS_STATE=NeedsLogin twes "$d" tick); quiet "a shop with no Tailscale address: nothing asked, nobody mailed"
+d=$(tailnet_on); twes "$d" hold on >/dev/null; out=$(TS_STATE=NeedsLogin twes "$d" tick); quiet "a shop on hold: nothing said"
+
 # Under WSL it is Windows' own Tailscale, never one inside Ubuntu, and it is told to stay when nobody is signed in.
 d=$(tailnet_shop); out=$(PLATFORM=wsl said_yes "$d" tailscale on); refused "under WSL, a Tailscale inside Ubuntu alone is not taken" $? "$out" "Windows' own is looked for"
 cp "$TMPDIR/bin/tailscale" "$TMPDIR/bin/tailscale.exe"
