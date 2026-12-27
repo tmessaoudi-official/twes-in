@@ -209,7 +209,10 @@ the end of § Lessons here.
 - A release out is copied, never built again: v2026.10.30.1's Dockerfile pins a pgBackRest package PGDG has since dropped,
   so `make update-rehearsal` could not build it seven weeks on; it takes the images the tag names (`buildx imagetools
   create`, the same digests). In a cloud session the deep health's 20 % of disk free is out of reach (0.14 read), and the
-  install is refused for it: give the check's `api-files` volume a small tmpfs, held mounted by another container.
+  install is refused for it: `scripts/lib/files-volume.sh` keeps a check's `api-files` volume in memory there.
+- curl reads `NO_PROXY` by the URL's name, not by the address `--resolve` or `--connect-to` sends it to: a check calling
+  the shop by name behind a proxy names it there, or it asks the proxy. The shop's edge refuses whoever comes from an
+  address that is not a private one, so a check calling from outside asks at Docker's bridge.
 - A port published on every address is refused while any program listens on any single one: some of GitHub's runners keep an
   egress proxy of their own on 127.0.0.2:443 (actions/runner-images#15496), and `onprem-check` went red there on « address
   already in use » with nothing of ours at fault, while asking 127.0.0.1 alone found the port free. `scripts/lib/edge-ports.sh`

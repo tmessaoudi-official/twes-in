@@ -243,6 +243,12 @@ compose_fed() { LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --compose "$val
 
 # What runs now: the last release deploy.sh started here, whichever way.
 running() { if [[ -f "$records/history" ]]; then awk '$2 == "deployed" || $2 == "started" { r = $3 } END { print r }' "$records/history"; fi; }
+# A database left here without its values, the volume's name: whatever is restored would go over data newer than it.
+# Empty when there is none, or when the values are here, which say whose it is.
+left_database() {
+  local volume=${COMPOSE_PROJECT_NAME:-twes-in}_postgres-data
+  [[ -f "$values" ]] || ! docker volume inspect "$volume" > /dev/null 2>&1 || echo "$volume"
+}
 # A commit's release tag; a commit at none (a checkout made by hand) is named by itself.
 tag_of() { git -C "$root" describe --exact-match --tags --match "$release_tags" "$1" 2>/dev/null || echo "$1"; }
 

@@ -88,8 +88,8 @@ CVE-2026-78661 exp:2027-01-22
 #   HIGH caddy: golang.org/x/net/html v0.60.0 — NOT REACHABLE: a denial of service in the HTML parser; Caddy parses HTML only in its templates module, and no Caddyfile (infra/edge, infra/lan, infra/onprem, infra/monitor, the api's log-filter.caddy) uses templates; no Caddy release carries x/net 0.62.0 yet (2.11.9-alpine, re-read 2026-12-22)
 #   HIGH gatus (the monitor): golang.org/x/net/html v0.58.0 — NOT REACHABLE: Gatus parses no HTML but with a [BODY] pat condition, which reads text
 
-# The monitor machine (infra/monitor/compose.yaml), scanned since 2026-11-20: Gatus v5.38.0 and GlitchTip 7.0.2, neither with a
-# newer release on 2026-12-22. Each verdict was read in the image itself (who imports the package, what serves HTTP, which
+# The monitor machine (infra/monitor/compose.yaml), scanned since 2026-11-20: Gatus v5.38.0 and GlitchTip 7.0.3, neither with a
+# newer release on 2026-12-26. Each verdict was read in the image itself (who imports the package, what serves HTTP, which
 # binaries call the flawed path) against the monitor's configuration.
 
 CVE-2026-116587 exp:2027-01-22
@@ -148,7 +148,6 @@ CVE-2026-97044 exp:2027-01-22
 #   HIGH caddy: golang.org/x/net v0.60.0 and Go 1.27.3 — NOT REACHABLE: a very long Unicode host name turned to ASCII; the edges pass on only requests for the hosts their Caddyfile names, any other being answered before a proxy, and those names are the installation's own
 #   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection
 #   HIGH gatus (the monitor): golang.org/x/net v0.58.0 and Go 1.27.3 — NOT REACHABLE: it converts only the hosts infra/monitor/gatus.yaml names
-#   HIGH gotenberg: golang.org/x/net v0.63.0 — NOT REACHABLE: it calls no address, downloads and webhooks being off
 
 CVE-2026-97048 exp:2027-01-22
 #   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a crafted Content-Type or Content-Disposition; no Caddyfile of ours reads a form, its proxy is not net/http/httputil's and reads the media type of our own nginx's answers alone
@@ -168,63 +167,3 @@ CVE-2026-97053 exp:2027-01-22
 CVE-2026-97050 exp:2027-01-22
 #   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a crafted JSON decoded; the admin API, the only JSON Caddy reads from outside, is off
 #   HIGH gatus (the monitor): Go 1.27.3 — NOT REACHABLE: the only JSON it decodes is its probes' answers, our own endpoints'
-
-CVE-2026-150246 exp:2027-01-22
-#   HIGH gotenberg: shadow 4.17.4 — NOT REACHABLE: a local account editing accounts through useradd or usermod; the container runs one process as its own account and creates none
-
-CVE-2026-121035 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-121052 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-121083 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-121118 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-121185 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-130982 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-147884 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-147895 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-148009 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-148081 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-153128 exp:2027-01-22
-#   CRITICAL gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155242 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155244 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155247 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155248 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155250 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155251 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155252 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
-
-CVE-2026-155255 exp:2027-01-22
-#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)

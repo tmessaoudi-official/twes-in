@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Application\SecretCipher;
+use App\Identity\Infrastructure\Console\CheckMfaKeyCommand;
 use App\Identity\Infrastructure\Mfa\SodiumSecretCipher;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -49,10 +51,17 @@ final class CheckMfaKeyCommandTest extends ApiTestCase
         self::assertStringNotContainsString($sealed, $tester->getDisplay());
     }
 
-    private function check(): CommandTester
+    public function testTheConsoleKnowsIt(): void
     {
         $application = new Application(static::$kernel ?? throw new \LogicException('kernel not booted'));
-        $tester = new CommandTester($application->find('app:keys:check-mfa'));
+
+        self::assertSame('app:keys:check-mfa', $application->find('app:keys:check-mfa')->getName());
+    }
+
+    /** Over the suite's own connection: the owner's is another one, which sees nothing of a transaction never committed. */
+    private function check(): CommandTester
+    {
+        $tester = new CommandTester(new CheckMfaKeyCommand($this->em()->getConnection(), static::getContainer()->get(SecretCipher::class)));
         $tester->execute([], ['interactive' => false]);
 
         return $tester;

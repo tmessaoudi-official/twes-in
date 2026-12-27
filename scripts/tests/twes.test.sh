@@ -2184,6 +2184,8 @@ n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$unnamed"); check "    with the registry: fetched, and imported" $? 0 "$out" "imported: $OLD"
 rm -rf "$u"
 out=$(printf '%s\n' "$PASS" | importing "$src" import "$a"); check "  a computer already running an installation refused" $? 1 "$out" "an installation runs here"
+n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | VOLUMES=twes-in_postgres-data importing "$n" import "$a"); check "  a computer holding a database without its values refused" $? 1 "$out" "this computer holds a twes-in database already"
+[[ ! -e "$n/etc/install.env" ]]; check "    nothing written" $? 0 "" ""
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | SUMMARY='fiscal-records=0 fiscal-companies=0 companies=2' importing "$n" import "$a"); check "  counts other than the archive's: held, said" $? 1 "$out" "imported, but the database holds fiscal-records=0 fiscal-companies=0 companies=2, the archive fiscal-records=0 fiscal-companies=0 companies=1"
 check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"

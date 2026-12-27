@@ -25,7 +25,7 @@ recover_mark() { put recover-in-progress "$1"$'\n'"$recover_sealed"$'\n'"$2"$'\n
 recover_marked() { [[ ! -f "$state/recover-in-progress" ]] || sed -n "$1p" "$state/recover-in-progress"; }
 
 recover_installation() { # the sealed keys
-  local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0
+  local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left
   [[ -f "$sealed" ]] || refuse "no such file: $sealed; nothing set up"
   recover_sealed=$(realpath "$sealed")
   [[ ! -f "$state/recover-in-progress" ]] || retake=1
@@ -35,8 +35,9 @@ recover_installation() { # the sealed keys
   mkdir -p "$state"; chmod 700 "$(dirname "$values")"
   docker_ready
   # Its values gone but its database here, this is no lost computer: the backups would go over data newer than them.
-  [[ -n "$retake" || -f "$values" ]] || ! docker volume inspect "${project}_postgres-data" > /dev/null 2>&1 \
-    || refuse "this computer holds a twes-in database already (the Docker volume ${project}_postgres-data), newer than any backup if the shop ran here: when only its values are lost, open the sealed keys to $values (gpg --decrypt), then twes install; when it is of no use, remove that volume, then twes recover again; nothing set up"
+  left=$([[ -n "$retake" ]] || left_database)
+  [[ -z "$left" ]] \
+    || refuse "this computer holds a twes-in database already (the Docker volume $left), newer than any backup if the shop ran here: when only its values are lost, open the sealed keys to $values (gpg --decrypt), then twes install; when it is of no use, remove that volume, then twes recover again; nothing set up"
 
   trap 'recover_ended $?' EXIT
   passphrase=$(ask "The passphrase the keys were sealed with:" secret)

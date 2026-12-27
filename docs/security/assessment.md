@@ -16,7 +16,8 @@ runs against the public CVE databases. The four lens reports (file:line evidence
   digest with Trivy 0.76.2: no CRITICAL or HIGH with a fix, 497 without one (173 Chromium advisories among them). Every
   image was scanned again on 2026-12-22, the bases of our three and the five others at the versions the tree then took
   (PHP 8.6.1, `gotenberg:9.16.0`, `centrifugo:v6.10.6`, `glitchtip:7.0.2`): each fixable CRITICAL or HIGH left is in
-  `.trivyignore` with its verdict.
+  `.trivyignore` with its verdict. `gotenberg:9.17.0` and `glitchtip:7.0.3` were scanned alone on 2026-12-26, before they
+  were taken: nothing for the first, for the second what `.trivyignore` already holds.
 - **Code**: four read-only reviews against OWASP Top 10:2025 and API Security Top 10:2023: access control; authentication,
   sessions and cryptography; injection, SSRF and errors; supply chain, configuration, integrity and logging.
 - **Named recent vulnerabilities**: PHP2Shell (CVE-2026-109618, CVE-2026-109619, 2026-10-21): the release's api runs

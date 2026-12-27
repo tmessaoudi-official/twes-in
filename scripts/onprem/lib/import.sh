@@ -16,7 +16,7 @@
 # what the reset had begun beside them moved aside, never deleted.
 
 import_installation() { # archive
-  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake='' undone=''
+  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake='' undone='' left
   local folder folder_id fixed='' images_from='twes export --with-images on the other computer, or the network here' kept='the other computer still has it all'
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
   [[ ! -f "$state/import-in-progress" ]] || retake=1
@@ -24,6 +24,10 @@ import_installation() { # archive
   [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" || -n "$undone" ]] \
     || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
   [[ ! -f "$state/recover-in-progress" ]] || refuse "$(recover_cut_said)"
+  # Its values gone but its database here, this is no blank computer: the archive would go over data newer than it.
+  left=$([[ -n "$retake$undone" ]] || left_database)
+  [[ -z "$left" ]] \
+    || refuse "this computer holds a twes-in database already (the Docker volume $left), newer than the archive if the shop ran here: when only its values are lost, open the keys twes escrow sealed to $values (gpg --decrypt), then twes install; when it is of no use, remove that volume, then twes import again; nothing imported"
   export_readable "$archive"
   # Any other archive would be set over what the reset left of this installation, and its own way back lost with it.
   [[ -z "$undone" || "$(tar -xOf "$archive" reset-record.json 2>/dev/null)" == *"\"backupsAside\":\"$undone\""* ]] \

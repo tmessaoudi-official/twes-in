@@ -27,7 +27,7 @@ PROJECT=twes-staging-check
 REGISTRY_PORT=5099
 PREFIX=localhost:$REGISTRY_PORT/twes-check
 REGISTRY_NAME=$PROJECT-registry
-REGISTRY_IMAGE=registry:3.1.4
+REGISTRY_IMAGE=registry:3.1.5
 HOST=staging-check.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 bash "$root/scripts/lib/host-needs.sh" staging-check jq

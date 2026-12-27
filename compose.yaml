@@ -238,7 +238,7 @@ services:
   gotenberg:
     logging: *logging
     restart: unless-stopped
-    image: gotenberg/gotenberg:9.16.0@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d
+    image: gotenberg/gotenberg:9.17.0@sha256:eac714ad0bcbf9d89bc714ad25798ee2518eea819f2774034d2ac9531bad64f3
     # Its Chromium renders HTML written from what people typed, so one escaping mistake would hand it markup: shut in,
     # that markup can do nothing. No JavaScript; no URL but its own working files (the logo is a data URI, which is no
     # request); no download or webhook of its own; LibreOffice, which nothing here uses, closed; the conversion route

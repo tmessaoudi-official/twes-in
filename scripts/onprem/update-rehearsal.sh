@@ -22,7 +22,7 @@ PROJECT=twes-update-rehearsal
 REGISTRY_PORT=5098
 PREFIX=localhost:$REGISTRY_PORT/$PROJECT
 REGISTRY_NAME=$PROJECT-registry
-REGISTRY_IMAGE=registry:3.1.4
+REGISTRY_IMAGE=registry:3.1.5
 OPERATOR=operator@update-rehearsal.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 bash "$root/scripts/lib/host-needs.sh" update-rehearsal curl flock gpg ip jq python3
