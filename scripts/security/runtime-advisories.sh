@@ -12,7 +12,7 @@
 #   nginx       nginx.org's advisories: a vulnerable range holding ours that its « Not vulnerable » releases do not cover
 #   caddy, frankenphp  their published GitHub advisories, by range (gh, as advisory-feeds.sh), for every Caddy we run:
 #               the proxy image's and the one FrankenPHP carries
-#   centrifugo, gotenberg, mailpit, gatus, supercronic  the binaries shipped beside them: their own GitHub advisories,
+#   centrifugo, gotenberg, mailpit, gatus, supercronic, rclone  the binaries shipped beside them: their own GitHub advisories,
 #               by range, against the version their compose file or Dockerfile pins (Trivy reads only their Go
 #               dependencies). GlitchTip, on the monitor machine, publishes on GitLab and is not read here: Trivy reads
 #               its packages (docs/UPDATE.md)
@@ -36,7 +36,7 @@ bash "$root/scripts/lib/host-needs.sh" runtime-advisories curl gh jq || exit 2
 # shellcheck source=lib/versions.sh
 source "$root/scripts/security/lib/versions.sh"
 usage() { echo "Usage: runtime-advisories.sh (--images <registry prefix> | --tree | <versions file>) [.advisoryignore]" >&2; exit 2; }
-required=(php frankenphp caddy nginx postgresql node centrifugo gotenberg mailpit gatus supercronic)
+required=(php frankenphp caddy nginx postgresql node centrifugo gotenberg mailpit gatus supercronic rclone)
 # Advisories each scraped page held on 2026-12-10 (postgresql.org 118, nginx.org 85), less a margin for the oldest
 # falling off: fewer means the page is no longer read as it was laid out.
 PG_FLOOR=60 NGINX_FLOOR=50
@@ -108,6 +108,7 @@ if [[ "${1:-}" == --images || "${1:-}" == --tree ]]; then
   pinned mailpit "^[[:space:]]*image: axllent/mailpit:v$three([@[:space:]].*)?\$" compose.yaml
   pinned gatus "^[[:space:]]*image: twinproduction/gatus:v$three@.*\$" infra/monitor/compose.yaml
   pinned supercronic "^.*/aptible/supercronic/releases/download/v$three/.*\$" infra/postgres/Dockerfile
+  pinned rclone "^.*/rclone/rclone/releases/download/v$three/.*\$" infra/postgres/Dockerfile
   if ((${#unread[@]})); then
     echo "runtime-advisories: FAIL — a version that cannot be read cannot be checked:"
     printf '  %s\n' "${unread[@]}"
@@ -289,6 +290,7 @@ for i in "${!names[@]}"; do
     mailpit) github mailpit "$i" axllent/mailpit ;;
     gatus) github gatus "$i" TwiN/gatus ;;
     supercronic) github supercronic "$i" aptible/supercronic ;;
+    rclone) github rclone "$i" rclone/rclone ;;
     *) echo "runtime-advisories: « $name » is not a runtime this reads (${required[*]})" >&2; exit 2 ;;
   esac
 done

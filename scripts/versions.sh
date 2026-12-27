@@ -33,7 +33,9 @@ while IFS=: read -r file version; do row "PostgreSQL serverVersion" "$file" "${v
 # added later); an empty default, such as the build's own number, is filled at build and is no pin.
 while IFS=: read -r file _ arg; do row "${arg%%=*}" "$file" "${arg#*=}"; done < <(
   git ls-files -z -- '*Dockerfile' '*.Dockerfile' | xargs -0 grep -HnoE '^ARG [A-Z_]+_VERSION=[^"[:space:]]+' | sed 's/:ARG /:/')
-row "supercronic (backup image)" "infra/postgres/Dockerfile" "$(grep -oE 'supercronic/releases/download/v[0-9.]+' infra/postgres/Dockerfile | sort -u | sed 's|.*/||')"
+for tool in supercronic rclone; do
+  row "$tool (backup image)" "infra/postgres/Dockerfile" "$(grep -oE "/$tool/releases/download/v[0-9.]+" infra/postgres/Dockerfile | sort -u | sed 's|.*/||')"
+done
 
 echo
 echo "API frameworks (wanted in api/composer.json → locked in api/composer.lock)"

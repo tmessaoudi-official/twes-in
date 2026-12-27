@@ -30,7 +30,7 @@
 #     above (a server's own build, a sourced file using its caller's compose); a floor of 7 such scripts.
 # A script's own `docker run` is not read here: most reach nothing; scripts/security/image-scan.sh's trivy, which does,
 # mounts the file itself (its test holds it).
-# Not seen, by design: an `ADD <url>` (infra/postgres's supercronic), which BuildKit fetches itself, outside any RUN, so
+# Not seen, by design: an `ADD <url>` (infra/postgres's supercronic and rclone), which BuildKit fetches itself, outside any RUN, so
 # no secret mount reaches it; that image is built only by the backup overlays, never by make check or make gate.
 # Usage: build-extra-ca.sh [--root DIR]
 set -uo pipefail

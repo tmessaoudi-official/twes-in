@@ -63,6 +63,7 @@ while read -r kind name version file; do pins+=("$kind $name $version $file"); d
   part ~ /^Images/ && NF >= 2 { ref = $1; sub(/@sha256:.*/, "", ref); at = match(ref, /:[^:\/]*$/); print "image", substr(ref, 1, at - 1), substr(ref, at + 1), $2 }
   part ~ /^CI/ && NF >= 3 { split($1, p, "/"); print "repository", p[1] "/" p[2], $2, ".github/workflows" }
   $1 == "supercronic" { print "repository", "aptible/supercronic", $NF, $(NF - 1) }
+  $1 == "rclone" { print "repository", "rclone/rclone", $NF, $(NF - 1) }
   $1 == "PSSCRIPTANALYZER_VERSION" { print "repository", "PowerShell/PSScriptAnalyzer", $3, $2 }' <<<"$versions" | sort -u)
 listed=$(printf '\n%s' "${pins[@]}")
 for kind in packagist npm image repository; do

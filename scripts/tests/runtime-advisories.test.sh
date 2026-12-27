@@ -112,7 +112,7 @@ gh_feed() {  # repository, then ghsa|range[|package name, github.com/<repository
   done
   local joined; joined=$(IFS=,; echo "${items[*]}"); printf '[%s]\n' "$joined" > "$TMPDIR/feeds/${repo/\//__}.json"
 }
-PINNED=("centrifugo 6.10.3 compose.yaml" "gotenberg 9.9.3 compose.yaml" "mailpit 1.33.1 compose.yaml" "gatus 5.38.0 infra/monitor/compose.yaml" "supercronic 0.2.51 infra/postgres/Dockerfile")
+PINNED=("centrifugo 6.10.3 compose.yaml" "gotenberg 9.9.3 compose.yaml" "mailpit 1.33.1 compose.yaml" "gatus 5.38.0 infra/monitor/compose.yaml" "supercronic 0.2.51 infra/postgres/Dockerfile" "rclone 1.76.1 infra/postgres/Dockerfile")
 versions() { printf '%s\n' "$@" "${PINNED[@]}" > "$TMPDIR/versions"; }
 quiet() {  # every feed in its shape, nothing reaching the versions below
   versions "php 8.6.0 api" "frankenphp 1.14.0 api" "caddy 2.11.9 api" "caddy 2.11.9 proxy" "nginx 1.31.9 web" "postgresql 18.7 database" "node 26.13.1 web build"
@@ -124,7 +124,7 @@ quiet() {  # every feed in its shape, nothing reaching the versions below
   gh_feed php/frankenphp "GHSA-bbbb-bbbb-bbbb|>= 1.0.0, < 1.13.6"
   gh_feed php/php-src "GHSA-ffff-ffff-ffff|>= 8.5.0, < 8.5.13"
   gh_feed centrifugal/centrifugo "GHSA-iiii-iiii-iiii|< 6.10.3"
-  gh_feed gotenberg/gotenberg; gh_feed axllent/mailpit; gh_feed TwiN/gatus; gh_feed aptible/supercronic
+  gh_feed gotenberg/gotenberg; gh_feed axllent/mailpit; gh_feed TwiN/gatus; gh_feed aptible/supercronic; gh_feed rclone/rclone
   : > "$TMPDIR/ignore"
 }
 run() { env PATH="$TMPDIR/bin:$PATH" bash "$SCRIPT" "${@:-$TMPDIR/versions}" "$TMPDIR/ignore" 2>&1; }
@@ -214,7 +214,7 @@ quiet
 # each is read by range against the version its compose file or Dockerfile pins.
 for item in "centrifugo 6.10.3 centrifugal/centrifugo compose.yaml" "gotenberg 9.9.3 gotenberg/gotenberg compose.yaml" \
     "mailpit 1.33.1 axllent/mailpit compose.yaml" "gatus 5.38.0 TwiN/gatus infra/monitor/compose.yaml" \
-    "supercronic 0.2.51 aptible/supercronic infra/postgres/Dockerfile"; do
+    "supercronic 0.2.51 aptible/supercronic infra/postgres/Dockerfile" "rclone 1.76.1 rclone/rclone infra/postgres/Dockerfile"; do
   read -r name v repo where <<<"$item"
   quiet; gh_feed "$repo" "GHSA-jjjj-jjjj-jjjj|<= $v"
   out=$(run); check "a $name advisory reaching the version pinned fails" $? 3 "$out" "$name $v ($where): GHSA-jjjj-jjjj-jjjj"
@@ -290,6 +290,7 @@ pins+=", gotenberg $(pin_of '^[[:space:]]*image: gotenberg/gotenberg:([0-9.]+)@.
 pins+=", mailpit $(pin_of '^[[:space:]]*image: axllent/mailpit:v([0-9.]+).*$' compose.yaml)"
 pins+=", gatus $(pin_of '^[[:space:]]*image: twinproduction/gatus:v([0-9.]+)@.*$' infra/monitor/compose.yaml)"
 pins+=", supercronic $(pin_of '^.*/aptible/supercronic/releases/download/v([0-9.]+)/.*$' infra/postgres/Dockerfile)"
+pins+=", rclone $(pin_of '^.*/rclone/rclone/releases/download/v([0-9.]+)/.*$' infra/postgres/Dockerfile)"
 out=$(run --images ghcr.io/o); check "--images reads every runtime from the images" $? 0 "$out" "php 8.6.0, frankenphp 1.14.0, caddy 2.11.9, caddy 2.11.9, nginx 1.31.9, postgresql 18.7, node $pin, $pins"
 check "  and the binaries beside them from their pins" 0 0 "$out" "${pins##*, } (infra/postgres/Dockerfile)"
 check "  naming where each was read" 0 0 "$out" "caddy 2.11.9 ($proxy)"

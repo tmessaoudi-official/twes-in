@@ -63,6 +63,7 @@ Images (docker)
 Runtimes
   PSSCRIPTANALYZER_VERSION                 infra/powershell/Dockerfile      1.25.0
   supercronic (backup image)               infra/postgres/Dockerfile        v0.2.52
+  rclone (backup image)                    infra/postgres/Dockerfile        v1.76.1
 
 CI actions (every workflow, pinned by commit; the release tag beside it)
   actions/cache/restore                    v6.1.0                           55cc
@@ -73,13 +74,13 @@ PINS
   npm @ng/core 22.3.4 22.3.3 22.3.4; npm typescript 6.0.3 6.0.3; npm js-yaml 4.3.3 4.3.3; npm semver 7.8.6 7.8.6
   hub library/caddy 2.11.9-alpine latest; hub library/postgres 18.7-trixie 18.7-alpine
   jq -n '{tags: ["11.0-resolute"]}' | answer "https://mcr.microsoft.com/v2/dotnet/sdk/tags/list"
-  tags PowerShell/PSScriptAnalyzer 1.25.0; tags aptible/supercronic v0.2.52; tags actions/cache v6 v6.1.0
+  tags PowerShell/PSScriptAnalyzer 1.25.0; tags aptible/supercronic v0.2.52; tags rclone/rclone v1.76.1; tags actions/cache v6 v6.1.0
 }
 run() { : > "$TMPDIR/asked"; PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/outdated.sh" "$TMPDIR/hold" 2>&1; }
 
 echo "outdated"
 fresh; out=$(run); check "every pin at its newest: nothing to take" $? 0 "$out" "Nothing newer to take."
-check "  every kind read, PHP and its extensions aside" 0 0 "$out" "outdated: 12 packages, images, actions and tools read"
+check "  every kind read, PHP and its extensions aside" 0 0 "$out" "outdated: 13 packages, images, actions and tools read"
 lacks "  and no plan row" "$out" "The plan row"
 check "  a pin held in two files asked once" "$(grep -c 'library/caddy/tags' "$TMPDIR/asked")" 1 "" ""
 check "what is not read is said" 0 0 "$out" "Not read here: the Debian packages"
@@ -101,6 +102,7 @@ fresh; jq -n '{tags: ["11.0-resolute", "11.1-resolute"]}' | answer "https://mcr.
 out=$(run); check "an image of Microsoft's registry" $? 0 "$out" "| mcr.microsoft.com/dotnet/sdk | 11.0-resolute | 11.1-resolute |"
 fresh; tags actions/cache v6 v6.1.0 v7 v7.0.0; out=$(run); check "an action's newer release, never its moving tag" $? 0 "$out" "| actions/cache | v6.1.0 | v7.0.0 | .github/workflows |"
 fresh; tags aptible/supercronic v0.2.52 v0.2.53; out=$(run); check "a tool a Dockerfile fetches" $? 0 "$out" "| aptible/supercronic | v0.2.52 | v0.2.53 | infra/postgres/Dockerfile |"
+fresh; tags rclone/rclone v1.76.1 v1.77.0; out=$(run); check "  the other one" $? 0 "$out" "| rclone/rclone | v1.76.1 | v1.77.0 | infra/postgres/Dockerfile |"
 
 fresh; npm typescript 7.1.2 6.0.3 7.0.1 7.1.2; echo 'typescript@7 exp:2099-01-01' > "$TMPDIR/hold"
 out=$(run); check "a held version is set apart" $? 0 "$out" "Newer, held by .outdatedhold:"
@@ -125,7 +127,7 @@ fresh; silent "https://github.com/actions/cache"; out=$(run); check "  a reposit
 fresh; echo '<html>' | answer "https://registry-1.docker.io/v2/library/caddy/tags/list"; out=$(run); check "  a page in the list's place too" $? 1 "$out" "- caddy (compose"
 fresh; hub library/postgres 19-alpine; out=$(run); check "a pin like no tag listed fails" $? 1 "$out" "its pin « 18.7-trixie » is like no version its registry lists"
 fresh; echo '{"packages":[],"packages-dev":[]}' > "$tree/api/composer.lock"; out=$(run); check "a package the lock does not hold fails" $? 1 "$out" "- acme/lib (api/composer.json): its pin « - »"
-fresh; sed -i '/actions\/cache/d; /PSSCRIPT\|supercronic/d' "$tree/scripts/versions.sh"
+fresh; sed -i '/actions\/cache/d; /PSSCRIPT\|supercronic\|rclone/d' "$tree/scripts/versions.sh"
 out=$(run); check "a kind with no pin left fails" $? 1 "$out" "no pin of the kind « repository » was found"
 fresh; echo 'exit 1' > "$tree/scripts/versions.sh"; out=$(run); check "pins that cannot be read fail" $? 1 "$out" "could not read the pins"
 fresh; out=$(PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/outdated.sh" a b 2>&1); check "one argument at most" $? 2 "$out" "Usage: outdated.sh"

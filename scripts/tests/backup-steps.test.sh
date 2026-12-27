@@ -48,6 +48,7 @@ cat > "$TMPDIR/bin/restic" <<'EOF'
 echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_ACCESS_KEY:-}}" >> "$TMPDIR/calls"
 # The exclusive lock a power cut left behind (restic.lock): whatever asks for a lock is refused with 11, as 0.18.0 does
 # for one of any age, until unlock removes it.
+[[ -z "${RESTIC_SHOW_DRIVE:-}" ]] || echo "token=${RCLONE_CONFIG_DRIVE_TOKEN:-}" >> "$TMPDIR/calls"
 [[ " $* " != *" unlock "* ]] || { rm -f "$TMPDIR/restic.lock"; exit 0; }
 [[ ! -e "$TMPDIR/restic.lock" || " $* " == *" --no-lock "* ]] || { echo "repository is already locked exclusively" >&2; exit 11; }
 # check answers CHECK_STATUS alone when it is given.
@@ -92,6 +93,37 @@ printf PGDMP; for ((line = 0; line < ${DUMP_TAIL:-1}; line++)); do printf 'a row
 exit "${DUMP_STATUS:-0}"
 EOF
 for tool in pg_isready supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
+# rclone over a folder standing in for the Drive ($TMPDIR/drive), as 1.76.1 answered: 3 for a folder that is not there,
+# and, under --immutable, a file that differs left as it is, the others copied, and 6. Nothing is ever deleted by a copy.
+cat > "$TMPDIR/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+echo "rclone $*" >> "$TMPDIR/calls"
+[[ -z "${RCLONE_STATUS:-}" ]] || exit "$RCLONE_STATUS"
+verb=$1 names='' status=0 immutable='' kept=() places=(); shift
+while (($#)); do
+  case "$1" in
+    --files-from-raw) names=$(cat "$2") || exit 1; shift ;;
+    --exclude) kept+=("$2"); shift ;;
+    --immutable) immutable=yes ;;
+    --*) ;;
+    *) places+=("${1/#drive:/$TMPDIR/drive/}") ;;
+  esac
+  shift
+done
+[[ "$verb" != cat ]] || { cat "${places[0]}"; exit; }
+[[ -d "${places[0]}" ]] || { echo "directory not found" >&2; exit 3; }
+cd "${places[0]}" || exit 1
+[[ "$verb" != lsf ]] || [[ -z "${RCLONE_LISTS_NOT:-}" || "$PWD" != *"$RCLONE_LISTS_NOT" ]] || exit 1
+[[ "$verb" != lsf ]] || { find . -maxdepth 1 -type f -printf '%f\n'; exit 0; }
+[[ "$verb" == copy && -n "$immutable" ]] || { echo "the stand-in knows no rclone $verb without --immutable" >&2; exit 9; }
+[[ -n "$names" ]] || names=$(find . -type f -printf '%P\n')
+while read -r name; do
+  for skip in "${kept[@]}"; do [[ "/$name" != ${skip/\*\*/*} ]] || continue 2; done
+  if [[ ! -e "${places[1]}/$name" ]]; then mkdir -p "$(dirname "${places[1]}/$name")" && cat "$name" > "${places[1]}/$name"
+  elif ! cmp -s "$name" "${places[1]}/$name"; then echo "ERROR : $name: immutable file modified" >&2; status=6; fi
+done <<<"$names"
+exit "$status"
+EOF
 printf '#!/usr/bin/env bash\necho "curl $*" >> "$TMPDIR/calls"\nexit "${CURL_STATUS:-0}"\n' > "$TMPDIR/bin/curl"
 # mv stands in for the dump's move, whose file the stand-in pg_dump never wrote; an outcome, written beside its file and
 # renamed over it, is moved for real.
@@ -287,6 +319,57 @@ out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite RESTIC_STATUS=1); chec
 out=$(STEP=bring-back run OFFSITE_REPOSITORY=); check "nothing to bring back while the off-site copy is off" $? 1 "$out" "off-site copy off"
 
 # A backups' folder that survived the computer is asked the same before a shop is restored from it; it needs no off-site copy.
+# A shop's own Google Drive (compose.backup-drive.yaml), reached by restic through rclone, which is told of it by its
+# environment alone: the one part of its access that lasts is kept, and handed over as the token rclone reads.
+D=rclone:drive:twes-in/offsite
+rm -rf "$O" "$S"; mkdir -p "$S"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=$D OFFSITE_DRIVE_TOKEN='1//0a-B_c' RESTIC_SHOW_DRIVE=1)
+check "a Drive takes the folder's copy" $? 0 "$(calls)" "-r $D backup --tag offsite --host twes /backup|"
+check "  opened with the shop's own access" 0 0 "$(calls)" 'token={"access_token":"","token_type":"Bearer","refresh_token":"1//0a-B_c","expiry":"2000-01-01T00:00:00Z"}'
+[[ "$(calls)" != *" forget "* && "$(calls)" != *prune* ]]; check "  never pruned from the shop" $? 0 "$(calls)" ""
+out=$(STEP=offsite run OFFSITE_REPOSITORY=$D OFFSITE_DRIVE_TOKEN='a"b'); check "  an access no Drive gives: refused" $? 1 "$out" "OFFSITE_DRIVE_TOKEN"
+[[ "$out" != *'a"b'* ]]; check "  never said" $? 0 "$out" ""; [[ -z "$(calls)" ]]; check "  nothing run with it" $? 0 "$(calls)" ""
+done_ago offsite 3; printf '#!/usr/bin/env bash\n[[ "$*" == *googleapis.com* ]] || exec /usr/bin/timeout "$@"\nexit 1\n' > "$TMPDIR/bin/timeout"; chmod +x "$TMPDIR/bin/timeout"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=$D RCLONE_CONFIG_DRIVE_TYPE=drive RESTIC_MISSING=1); check "  an evening without internet: said as that" $? 1 "$(cat "$O/offsite")" "failed the off-site storage could not be reached"
+rm "$TMPDIR/bin/timeout"
+# A Drive has no key that only adds: what may write there may empty it, and the developer's prune says it knows.
+out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=$D OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s); check "a Drive's prune asked as a bucket's: refused" $? 1 "$out" "OFFSITE_PRUNE_DRIVE=yes"
+[[ -z "$(calls)" ]]; check "  touching nothing" $? 0 "$(calls)" ""
+out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=$D OFFSITE_PRUNE_DRIVE=yes); check "  said: fourteen days kept" $? 0 "$(calls)" "-r $D forget --host twes --group-by host --keep-within 14d --prune"
+out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite OFFSITE_PRUNE_DRIVE=yes); check "  no word for a bucket" $? 1 "$out" "the bucket's prune key"
+
+# The developer's own copy of that Drive, which adds and never takes away: whoever holds the shop's computer holds what
+# opens its Drive, so this is the copy they cannot empty (scripts/backup/pull-drive-copy.sh runs it).
+G=$TMPDIR/drive/twes-in; K=$TMPDIR/pulled
+drive() { rm -rf "$TMPDIR/drive" "$K"; mkdir -p "$G"/{offsite,yearly}/{data/0a,index,keys,snapshots,locks} "$K"
+  for r in offsite yearly; do for f in config data/0a/0a1 index/i1 keys/k1 snapshots/s1 locks/l1; do echo "$r $f" > "$G/$r/$f"; done; done; }
+fresh="[{\"time\":\"$(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%SZ)\",\"id\":\"5a1\"}]"
+pull() { STEP=pull-drive run OFFSITE_REPOSITORY=$D YEARLY_REPOSITORY=rclone:drive:twes-in/yearly PULL_FOLDER="$K" SNAPSHOTS="$fresh" "$@"; }
+held() { (cd "$K" && find . -type f -printf '%P ' | tr ' ' '\n' | sort | tr '\n' ' '); }
+drive; out=$(pull); check "the Drive's copy pulled" $? 0 "$out" "nothing taken away"
+check "  the copy and the yearly archives, no lock" 0 0 "$(held)" "offsite/config offsite/data/0a/0a1 offsite/index/i1 offsite/keys/k1 offsite/snapshots/s1 yearly/config yearly/data/0a/0a1 yearly/index/i1 yearly/keys/k1 yearly/snapshots/s1"
+[[ "$(held)" != *lock* ]]; check "  none of its locks" $? 0 "$(held)" ""
+check "  each read back" 0 0 "$(calls)" "-r $K/offsite --no-lock check --read-data-subset="; check "  the archives too" 0 0 "$(calls)" "-r $K/yearly --no-lock check --read-data-subset="
+[[ "$(calls)" != *"rclone sync"* && "$(calls)" != *delete* && "$(calls)" != *purge* ]]; check "  nothing that deletes ever run" $? 0 "$(calls)" ""
+rm "$G/offsite/data/0a/0a1" "$G/offsite/snapshots/s1"; echo new > "$G/offsite/snapshots/s2"; out=$(pull)
+check "a Drive pruned: the new pulled" $? 0 "$(held)" "offsite/snapshots/s2"; check "  what it lost still here" 0 0 "$(held)" "offsite/data/0a/0a1 offsite/index/i1 offsite/keys/k1 offsite/snapshots/s1"
+echo garbage > "$G/offsite/data/0a/0a1"; out=$(pull); check "a file altered there: told" $? 1 "$out" "differs from the one pulled"
+check "  the pulled one kept" 0 0 "$(cat "$K/offsite/data/0a/0a1")" "offsite data/0a/0a1"
+rm -r "$G/offsite"; out=$(pull); check "a Drive emptied: told" $? 1 "$out" "holds no copy any more"; check "  the pulled one kept" 0 0 "$(held)" "offsite/snapshots/s1"
+check "  the archives pulled all the same" 0 0 "$(calls)" "$K/yearly"
+drive; pull > /dev/null; echo other > "$G/offsite/config"; echo other > "$G/offsite/snapshots/s9"; out=$(pull)
+check "a Drive filled anew by another repository: told" $? 1 "$out" "is another repository than the one pulled before"
+[[ "$(held)" != *s9* ]]; check "  none of it mixed into the copy" $? 0 "$(held)" ""
+drive; out=$(pull RCLONE_LISTS_NOT=/index); check "a list of it that cannot be read: nothing pulled" $? 1 "$out" "could not be listed: nothing pulled"
+[[ "$(held)" != *offsite* ]]; check "  not a file" $? 0 "$(held)" ""
+drive; rm -r "$G/yearly"; out=$(pull); check "no yearly archive there yet: said" $? 0 "$out" "none on the Drive yet"
+drive; pull > /dev/null; rm -r "$G/yearly"; out=$(pull); check "  one gone since: told" $? 1 "$out" "holds no yearly archives any more"
+drive; out=$(pull RCLONE_STATUS=1); check "a Drive that cannot be read is not taken for an empty one" $? 1 "$out" "could not be read"
+drive; out=$(pull CHECK_STATUS=1); check "a pulled copy found damaged: told" $? 1 "$out" "is damaged"
+drive; out=$(pull SNAPSHOTS='[{"time":"2026-01-02T03:04:05Z","id":"5a1"}]'); check "a shop that copies nothing any more: told" $? 1 "$out" "newest copy is of 2026-01-02 03:04"
+out=$(STEP=pull-drive run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite YEARLY_REPOSITORY=$D PULL_FOLDER="$K"); check "a bucket has its own guard: refused" $? 1 "$out" "a shop's Drive"
+out=$(STEP=pull-drive run OFFSITE_REPOSITORY=$D YEARLY_REPOSITORY=rclone:drive:twes-in/yearly PULL_FOLDER="$TMPDIR/nowhere"); check "no folder to pull into: refused" $? 1 "$out" "is not a folder"
+
 rm -rf "$S"; mkdir -p "$S"
 out=$(STEP=folder-check run OFFSITE_REPOSITORY=); check "a surviving folder that keeps owners and writes: taken" $? 0 "$out" ""
 out=$(STEP=folder-check run OFFSITE_REPOSITORY= KEEPS_NO_OWNER=1); check "  one that keeps no owner: refused, saying what to change" $? 1 "$out" "/etc/wsl.conf"

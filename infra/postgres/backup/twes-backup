@@ -35,6 +35,8 @@
 #   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup prune-yearly  the yearly archives past ten years, by the developer too
+#   twes-backup pull-drive    a shop's Google Drive copied into the developer's own folder (PULL_FOLDER), which adds and
+#                             never takes away, then read back (scripts/backup/pull-drive-copy.sh runs it)
 #   twes-backup dump-stream   the dump on standard output, as restic runs it for a copy, never by hand
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
 #                             a restore to the moment before an update names (scripts/onprem/twes update)
@@ -85,6 +87,15 @@ rst() {
   [[ "${BACKUP_S3_URI_STYLE:-host}" == path ]] && lookup=path
   restic -o "s3.bucket-lookup=$lookup" "$@"
 }
+# A shop's Google Drive (compose.backup-drive.yaml), which restic reaches through rclone: rclone is told of it by its
+# environment alone, and reads its access as the JSON it would keep itself. The shop keeps the one part of it that lasts,
+# from which rclone asks Google for the hour's own, so nothing of it has to be written back anywhere.
+drive_access() {
+  [[ "${OFFSITE_REPOSITORY:-}${YEARLY_REPOSITORY:-}" != *rclone:* ]] || export RCLONE_CONFIG=/notfound # rclone's word for: no file, keep nothing
+  [[ -n "${OFFSITE_DRIVE_TOKEN:-}" ]] || return 0
+  [[ "$OFFSITE_DRIVE_TOKEN" =~ ^[[:alnum:]/_.~+=-]+$ ]] || { say "OFFSITE_DRIVE_TOKEN is no access a Drive gives: twes offsite drive asks for another"; return 1; }
+  export RCLONE_CONFIG_DRIVE_TOKEN="{\"access_token\":\"\",\"token_type\":\"Bearer\",\"refresh_token\":\"$OFFSITE_DRIVE_TOKEN\",\"expiry\":\"2000-01-01T00:00:00Z\"}"
+}
 
 # A repository made where none is found. restic says 10 for a repository that does not exist; any other failure (a
 # bucket out of reach, a key refused, a wrong passphrase) is no missing repository, and one made then would start a
@@ -97,7 +108,7 @@ repository() {
   case "$status" in
     0) ;;
     10) say "$what not found, making it"; rst "$@" init ;;
-    *) say "$what could not be read (restic exited $status): nothing made, as a bucket out of reach, a key refused or a wrong passphrase is no missing repository"; return "$status" ;;
+    *) say "$what could not be read (restic exited $status): nothing made, as a bucket or a Drive out of reach, a key refused or a wrong passphrase is no missing repository"; return "$status" ;;
   esac
 }
 
@@ -444,9 +455,18 @@ offsite() {
 # What is past its time pruned off site, under the prune key, which the developer gives for this one run from a machine of
 # their own (docs/RUNBOOK.md, « Prune a shop's off-site copy »), never the computer's.
 prune() { # the repository, how long it keeps
+  if [[ "$1" == rclone:* ]]; then
+    # A Drive has no key that only adds: the shop's own access prunes it, so the developer says it is meant.
+    [[ "${OFFSITE_PRUNE_DRIVE:-}" == yes ]] || { say "$1 is a shop's Drive: OFFSITE_PRUNE_DRIVE=yes once your own pulled copy of it is read back (scripts/backup/pull-drive-copy.sh): nothing pruned"; return 1; }
+    prune_repository "$@"
+    return
+  fi
   [[ -n "${OFFSITE_PRUNE_KEY:-}" && -n "${OFFSITE_PRUNE_SECRET:-}" ]] || { say "OFFSITE_PRUNE_KEY and OFFSITE_PRUNE_SECRET: the bucket's prune key, which the shop never holds"; return 1; }
   [[ "$OFFSITE_PRUNE_KEY" != "${AWS_ACCESS_KEY_ID:-}" ]] || { say "OFFSITE_PRUNE_KEY is the computer's own key, which may only add: give the developer's prune key"; return 1; }
   local -x AWS_ACCESS_KEY_ID=$OFFSITE_PRUNE_KEY AWS_SECRET_ACCESS_KEY=$OFFSITE_PRUNE_SECRET
+  prune_repository "$@"
+}
+prune_repository() {
   local archives
   # The two repositories are one word apart in a line typed by hand, and fourteen days run on the yearly one end its ten years.
   if [[ "$2" != "$KEEP_YEARLY" ]]; then
@@ -469,6 +489,62 @@ prune_offsite() {
 prune_yearly() {
   [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the yearly archives' repository, as the shop's compose.backup-offsite.yaml names it"; return 1; }
   prune "$YEARLY_REPOSITORY" "$KEEP_YEARLY"
+}
+
+# The developer's own copy of a shop's Drive. Whoever holds the shop's computer holds what opens its Drive, and may empty
+# it: this copy, on another machine, only ever takes what is new. A file the Drive lost stays, one altered there is told
+# and the copy's own kept (rclone's --immutable). restic's files never change once written, so what is new is all there is.
+PULL_PARTS=28
+PULL_STALE_DAYS=7
+pull_repository() { # the Drive's repository, the folder's, what it is called
+  local from=${1#rclone:} to=$2 what=$3 status=0 names listed part
+  listed=$(mktemp)
+  # shellcheck disable=SC2064
+  trap "rm -f '$listed'; trap - RETURN" RETURN
+  # A folder that is not there is rclone's 3, which it also calls an error: said below, in words of ours.
+  names=$(rclone lsf --files-only "$from" 2> "$listed") || status=$?
+  ((status == 0 || status == 3)) || { cat "$listed" >&2; say "the Drive's $what could not be read (rclone exited $status: no internet, or its access withdrawn): nothing pulled"; return 1; }
+  if ! grep -qx config <<<"$names"; then
+    [[ ! -e "$to/config" ]] || { say "the Drive holds no $what any more: emptied, or moved. What was pulled before is in $to, and stays"; return 1; }
+    say "$what: none on the Drive yet"
+    [[ "$what" != copy ]]
+    return
+  fi
+  # Emptied, then filled again by the shop's next copy: another repository, whose files among the first's would leave
+  # neither readable whole.
+  if [[ -e "$to/config" ]]; then
+    rclone cat "$from/config" > "$listed" || { say "the Drive's $what could not be read: nothing pulled"; return 1; }
+    cmp -s "$listed" "$to/config" || { say "the Drive's $what is another repository than the one pulled before, made since: move $to aside and keep it, and the next run pulls this one anew"; return 1; }
+  fi
+  # What the Drive names now, read before the data: a copy the shop makes meanwhile is left whole for the next night,
+  # rather than named here without its data.
+  : > "$listed"
+  for part in index snapshots; do
+    names=$(rclone lsf --files-only "$from/$part") || { say "the Drive's $what could not be listed: nothing pulled"; return 1; }
+    [[ -z "$names" ]] || sed "s|^|$part/|" <<<"$names" >> "$listed"
+  done
+  mkdir -p "$to"
+  rclone copy --immutable "$from" "$to" --exclude '/locks/**' --exclude '/index/**' --exclude '/snapshots/**' || status=$?
+  [[ ! -s "$listed" ]] || rclone copy --immutable --files-from-raw "$listed" "$from" "$to" || status=$?
+  if ((status == 6)); then say "a file of the Drive's $what differs from the one pulled before, which is kept: nothing the shop does changes one (docs/RUNBOOK.md « The developer's copy of a shop's Drive »)"
+  elif ((status != 0)); then say "the Drive's $what was not pulled whole (rclone exited $status): the next run goes on"; fi
+  ((status == 0)) || return 1
+  part=$(($(date +%s) / 86400 % PULL_PARTS + 1))
+  rst -r "$to" --no-lock check --read-data-subset="$part/$PULL_PARTS" || { say "the pulled $what is damaged, or could not be read, in $to"; return 1; }
+}
+pull_drive() {
+  local folder=${PULL_FOLDER:-/copy} failed=0 times newest now
+  [[ "${OFFSITE_REPOSITORY:-}" == rclone:* && "${YEARLY_REPOSITORY:-}" == rclone:* ]] || { say "this copies a shop's Drive: a bucket keeps its own from the shop's key"; return 1; }
+  [[ -d "$folder" ]] || { say "$folder is not a folder: nothing pulled"; return 1; }
+  if pull_repository "$OFFSITE_REPOSITORY" "$folder/offsite" copy; then
+    times=$(rst -r "$folder/offsite" --no-lock snapshots --json --host twes | grep -o '"time":"[^"]*"' | cut -d'"' -f4 | date -u -f - +%s | sort -n)
+    now=$(date +%s) newest=$(awk -v now="$now" '$1 <= now + 60 { at = $1 } END { print at + 0 }' <<<"$times")
+    say "the shop's newest copy is of $(date -u -d "@$newest" '+%Y-%m-%d %H:%M') UTC"
+    ((now - newest <= PULL_STALE_DAYS * 86400)) || { say "it copied nothing for more than $PULL_STALE_DAYS days: closed, its computer off, or its backups stopped"; failed=1; }
+  else failed=1; fi
+  pull_repository "$YEARLY_REPOSITORY" "$folder/yearly" "yearly archives" || failed=1
+  ((failed == 0)) || return 1
+  say "the Drive's copy pulled into $folder: what is new added, nothing taken away"
 }
 
 # What an update is rolled back to when its own rollback is not enough. pgBackRest makes an incremental backup a full
@@ -742,6 +818,7 @@ check_down() {
 # Whether the bucket's address takes a connection at all; one whose address cannot be read here is taken to.
 bucket_answers() {
   local host=${OFFSITE_REPOSITORY#s3:} port=443
+  [[ "$host" != rclone:* || "${RCLONE_CONFIG_DRIVE_TYPE:-}" != drive ]] || host=https://www.googleapis.com/
   [[ "$host" =~ ^(https?)://([^/:]+)(:([0-9]+))?(/|$) ]] || return 0
   host=${BASH_REMATCH[2]}
   [[ "${BASH_REMATCH[1]}" == https ]] || port=80
@@ -1009,6 +1086,7 @@ main() {
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
     prune-yearly) hold; prune_yearly ;;
+    pull-drive) pull_drive ;;
     offsite-adopt) hold; offsite_adopt ;;
     bring-back) hold; bring_back ;;
     # Run in the restore service, beside no step.
@@ -1037,7 +1115,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|lost-files|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|lost-files|folder-check|prune-offsite|prune-yearly|pull-drive|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 
@@ -1045,5 +1123,6 @@ main() {
 # `docker compose exec`, which skips the entrypoint, it first reads the compose secrets (infra/postgres/twes-secrets).
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   [[ -n "${TWES_SECRETS_READ:-}" || ! -d "${TWES_SECRETS_DIRECTORY:-/run/secrets}" ]] || exec twes-secrets "$0" "$@"
+  drive_access || exit 1
   main "$@"
 fi

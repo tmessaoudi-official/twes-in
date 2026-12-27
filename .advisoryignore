@@ -2,7 +2,7 @@
 # (scripts/security/runtime-advisories.sh), both run by .github/workflows/advisory-feeds.yml.
 # An advisory published on a package's repository reaches GitHub's reviewed database, which composer audit reads, only
 # once GitHub reviews it, and a runtime built from its own sources (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) or a
-# binary shipped beside them (Centrifugo, Gotenberg, mailpit, Gatus, supercronic) is read by no package audit; this file triages those that reach a locked package or a runtime the images carry, as
+# binary shipped beside them (Centrifugo, Gotenberg, mailpit, Gatus, supercronic, rclone) is read by no package audit; this file triages those that reach a locked package or a runtime the images carry, as
 # .trivyignore does for the images: the id (a GHSA, a CVE, or php-<release> and node-<release> for a security release)
 # with the date it is read again (exp:), then one comment line per package or runtime holding the verdict and the reason.
 # Review every entry by its date: the run fails again on it once the date has passed. A REACHABLE entry, or one whose
