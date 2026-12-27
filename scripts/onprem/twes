@@ -987,6 +987,38 @@ fetch_releases() {
     [[ -f "$records/$commit.env" ]] || grep -sqF -e "$commit" "$records/history" || git -C "$root" tag -d "$tag" > /dev/null
   done < <(git -C "$root" tag --list 'v*')
 }
+# The same on an installation, which writes down when it read them, and what git answered when it could not.
+releases_answer=''
+releases_here() {
+  if releases_answer=$(fetch_releases 2>&1); then
+    note releases-read "$(now)"
+    rm -f "$state/releases-unread"
+    return 0
+  fi
+  [[ -z "$releases_answer" ]] || printf '%s\n' "$releases_answer" >&2
+  return 1
+}
+# A fetch that fails reads as no network, and one that fails for good (a lock git left at a power cut, the repository
+# moved) keeps the shop on its release, a security one missed, in silence: the developer is mailed once a week of it.
+# Never in the first half hour after a waking, whose line may not be back.
+releases_unread() { # when the computer has been awake since
+  local since read
+  since=$(recall releases-unread)
+  if [[ ! "$since" =~ ^[0-9]+$ ]]; then note releases-unread "$(now)"; return 0; fi
+  (($(now) - since >= 7 * 86400 && $(now) - $1 >= 1800)) || return 0
+  note releases-unread "$(now)"
+  read=$(recall releases-read)
+  if [[ "$read" =~ ^[0-9]+$ ]]; then read="Elles ont été lues pour la dernière fois le $(shop_day "$read") à $(shop_time "$read")"; else read="Elles n'ont jamais été lues ici"; fi
+  mail_alert "[twes-in $(hostname)] Les versions publiées ne peuvent plus être lues" \
+    "$read. Tant que cela dure, cet ordinateur ne reçoit aucune mise à jour, même de sécurité. Git répond : $(awk 'NF && ++n <= 4' <<<"$releases_answer" | tr '\n' ' '). Que faire : docs/RUNBOOK.md, « A shop cannot read its releases ». Ce courrier revient une fois par semaine tant que cela dure."
+}
+releases_said() {
+  local read
+  read=$(recall releases-read)
+  if [[ "$read" =~ ^[0-9]+$ ]]; then read="last read $(shop_day "$read") $(shop_time "$read")"; else read='never read here'; fi
+  if [[ -f "$state/releases-unread" ]]; then at_risk "releases: AT RISK: $read, and not since: no update reaches this computer until they are (docs/RUNBOOK.md, « A shop cannot read its releases »)"
+  else echo "releases: $read"; fi
+}
 
 update() {
   local auto=${1:-} newest current previous='' label='' failure address why code=0 kept start_steps
@@ -996,7 +1028,7 @@ update() {
   ! on_hold || refuse "$(held_why "no update until twes hold off")"
   resume_cut_update held
   return_checkout
-  fetch_releases || { say "the releases could not be read (no network?): nothing changed"; return 1; }
+  releases_here || { say "the releases could not be read (no network?): nothing changed"; return 1; }
   # The whole list read, its first line kept: head leaving at the first line cut git off mid-write once the list passed
   # one write (about 300 tags), and pipefail with set -e stopped the update on its SIGPIPE.
   newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
@@ -1309,7 +1341,7 @@ check_served_copy() {
 # repair, alert and update silent until that day came. It is taken as now.
 clock_set_back() {
   local name at
-  for name in started-at woke-at due-ahead; do
+  for name in started-at woke-at due-ahead releases-unread; do
     at=$(recall "$name" 0)
     [[ "$at" =~ ^[0-9]+$ ]] && ((at > $(now))) || continue
     say "$name was written on a clock since set back ($(shop_day "$at") $(shop_time "$at")): counted from now"
@@ -1655,9 +1687,10 @@ tick() {
 
   policy=$(value UPDATE_POLICY)
   case "$policy" in
-    off) return 0 ;;
+    # Not read by a choice: a week counted before it would be mailed at the first look after it.
+    off) rm -f "$state/releases-unread" ;;
     notify)
-      fetch_releases || return 0
+      releases_here || { releases_unread "$awake"; return 0; }
       newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
       current=$(tag_of "$(running)")
       if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once && ! listed "$newest" notified; then
@@ -1671,7 +1704,9 @@ tick() {
     auto)
       # A release bringing the mend of a security defect does not wait for the window: its own, or one it left behind
       # before this computer took it. A mark is read only once its tag verifies.
-      if fetch_releases; then
+      if ! releases_here; then
+        releases_unread "$awake"
+      else
         read_releases=yes
         newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
         current=$(tag_of "$(running)")
@@ -1952,6 +1987,7 @@ status() {
   echo "address:  https://localhost, https://$(recall lan-host '(not started)')"
   outside_said
   echo "updates:  $(value UPDATE_POLICY) $(value UPDATE_WINDOW)"
+  releases_said
   ! on_hold || echo "held:     $(held_why "twes hold off once it is done" | sed 's/^held //')"
   if ! backups_beside; then echo "backups to: $(backups_place)"
   elif [[ -z "$(value BACKUP_DIRECTORY)" ]]; then at_risk "backups to: AT RISK: $(backups_place): a dead disk loses every invoice with its backups; name a folder of a second disk or a USB drive as BACKUP_DIRECTORY in $values, then twes start"

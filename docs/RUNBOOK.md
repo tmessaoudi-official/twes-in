@@ -738,6 +738,22 @@ nothing new is numbered until this is done.
    clock put back leaves and is started again, and a schedule whose last run is dated ahead is counted from now, both
    said in the worker's log (« the clock was put back »).
 
+## A shop cannot read its releases
+
+`twes status` says « releases: AT RISK », and the developer is mailed once a week of it: every quarter hour the shop asks
+where the application is published, and cannot. No update reaches it, a security one included. In its checkout (the folder
+`install.ps1` or `git clone` made, `~/twes-in` as START § 16 writes it):
+
+1. `git -C ~/twes-in fetch --force --tags origin` says why. No network, a name that does not resolve: the shop's line, and
+   the next `twes tick` reads them again by itself.
+2. « cannot lock ref », « File exists »: git was cut by a power loss and left its lock. « bad object refs/tags/… »: it left
+   a tag's file empty. With no git running (`pgrep -a git` prints nothing), this names those files, and nothing else:
+   `find ~/twes-in/.git \( -name '*.lock' -o -path '*/refs/*' -type f -size 0 \) -print`. Remove each file it names, then
+   run the first line again.
+3. « not found », « Authentication failed », « could not read Username »: the repository moved or is no longer public.
+   `git -C ~/twes-in remote set-url origin <its new address>`; a release still counts only when the key pinned here signed it.
+4. `twes tick`, then `twes status`: « releases: last read » says now.
+
 ## The database does not answer
 
 Untried. While PostgreSQL is stopped, restarting or out of reach, a request needing it answers 503

@@ -1494,6 +1494,30 @@ from=$(git -C "$d/twes-in" remote get-url origin); git -C "$d/twes-in" remote se
 out=$(BACKUP_LABEL=$LABEL twes "$d" tick); check "auto with the line down as the window opens: tried again at its next tick" $? 0 "$out" "tried again at the next tick of the window"
 git -C "$d/twes-in" remote set-url origin "$from"
 out=$(AT=$((NOON + 900)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  applied then" $? 0 "$out" "updated to $NEW"
+# Releases that can no longer be read while the internet works (a lock git left at a power cut, a repository moved) leave
+# the shop on its release for good, a security one included: mailed after a week of it, with git's own answer.
+for policy in notify "auto 03:00-04:00"; do
+  # shellcheck disable=SC2086 # two words: the policy and its window
+  d=$(installed); twes "$d" policy $policy >/dev/null
+  out=$(AT=$((NOON - 86400)) twes "$d" tick); check "$policy: status says when the releases were last read" 0 0 "$(twes "$d" status)" "releases: last read 2026-10-20 "
+  git -C "$d/twes-in" tag -d "$NEW" > /dev/null; : > "$d/twes-in/.git/refs/tags/$NEW.lock"; seen=''
+  for k in 0 1 6; do out=$(AT=$((NOON + 86400 * k)) twes "$d" tick); out=$(AT=$((NOON + 86400 * k + 1800)) twes "$d" tick); seen+=$(all_mailed); done
+  [[ "$seen" != *"versions publiées"* ]]; check "  unread for six days: not mailed yet" $? 0 "$seen" ""
+  echo $((NOON + 8 * 86400 - 900)) > "$d/etc/state/last-tick"
+  out=$(AT=$((NOON + 8 * 86400)) twes "$d" tick); check "  eight days: mailed, with git's own answer" $? 0 "$(all_mailed)" "refs/tags/$NEW.lock"
+  check "    and since when" 0 0 "$(all_mailed)" "lues pour la dernière fois le 2026-10-20 à"
+  check "    status says so too" 0 0 "$(AT=$((NOON + 8 * 86400)) twes "$d" status)" "releases: AT RISK: last read 2026-10-20 "
+  out=$(AT=$((NOON + 8 * 86400 + 900)) twes "$d" tick); [[ "$(all_mailed)" != *"versions publiées"* ]]; check "  once a week" $? 0 "$(all_mailed)" ""
+  rm "$d/twes-in/.git/refs/tags/$NEW.lock"
+  out=$(AT=$((NOON + 8 * 86400 + 1800)) twes "$d" tick); [[ ! -e "$d/etc/state/releases-unread" ]]; check "  read again: counted afresh" $? 0 "$(ls "$d/etc/state")" ""
+done
+d=$(installed); from=$(git -C "$d/twes-in" remote get-url origin); git -C "$d/twes-in" remote set-url origin "$TMPDIR/no-such-origin"
+echo $((NOON + 30 * 86400)) > "$d/etc/state/releases-unread"
+for k in 0 8; do out=$(AT=$((NOON + 86400 * k)) twes "$d" tick); [[ "$(all_mailed)" != *"versions publiées"* ]]; check "a computer waking after $k days, its line not back yet: not mailed" $? 0 "$(all_mailed)" ""; done
+for k in 1 2; do out=$(AT=$((NOON + 86400 * 8 + 900 * k)) twes "$d" tick); done
+check "  awake a half hour, still unread: mailed, a mark dated ahead counted from the tick that read it" 0 0 "$(cat "$d/etc/state/twes.log")" "mailed to dev@example.test: [twes-in $(hostname)] Les versions publiées ne peuvent plus être lues"
+check "  never read here: said" 0 0 "$(AT=$((NOON + 86400 * 8)) twes "$d" status)" "releases: AT RISK: never read here"
+
 # A computer switched off before each window never takes a release, and nothing said so: after three windows missed the
 # owners are told in the application and the developer mailed, once for that release.
 missing() { AT=$((NOON + 86400 * $2 - 14400)) twes "$1" tick; } # the shop $1 read at nine, on day $2, outside its window

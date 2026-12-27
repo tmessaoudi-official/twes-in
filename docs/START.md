@@ -1403,7 +1403,9 @@ many parts instead. A damaged part is mailed (« Sauvegarde en échec : offsite-
 are mailed through the shop's own account to `ALERT_EMAIL`, so a mail leaves while the application is down, and told
 to the platform's operators in the application (`app:installation:tell`), held under `~/.twes-in/state/` until it
 answers. A mail that does not leave (no internet that minute, a password revoked) is kept under `state/pending-mails`
-and sent by the next `tick`; `twes status` counts what waits. A release out is told to the owners only.
+and sent by the next `tick`, which tries no other once one did not leave; `twes status` counts what waits. A release out is
+told to the owners only. Releases that cannot be read for a week are mailed, once a week (`docs/RUNBOOK.md`, « A shop
+cannot read its releases »), and `twes status` says when they last were.
 
 **The schema only grows.** Since an unhealthy update starts the release before it on the new schema, a migration added
 after a release tag never drops, renames or narrows what that release reads (`scripts/gates/additive-migrations.sh`);
