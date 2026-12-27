@@ -2552,7 +2552,7 @@ fresh; out=$(typed '' yes | LOST=$TWO DATA_EXIT=1 DATA_SAYS="${GONE/Found: 1/Fou
 fresh; out=$(typed '' yes | DATA_EXIT=1 DATA_SAYS='files.stored  company 01a1-02  4 stored files no row names\n\n [ERROR] Found: 1.\n' recovering "$n" recover "$e"); check "  files no row names: held" $? 1 "$out" "brought back, but the data check found something"
 fresh; out=$(typed '' yes | SYSTEMCTL_EXIT=1 recovering "$n" recover "$e"); check "  systemd refusing its units: brought back, said" $? 0 "$out" "twes start and twes tick are not scheduled"
 fresh; out=$(typed '' yes | ALL_BAD=1 recovering "$n" recover "$e"); check "  its health failing: brought back, said" $? 0 "$out" "its health still fails"
-out=$(twes "$n" recover); check "  no file named: its usage" $? 2 "$out" "recover <sealed keys>"
+out=$(twes "$n" recover); check "  no file named: its usage" $? 2 "$out" "[--damaged-pages] <sealed keys>"
 
 # The import cases run after the release keys' own check: a link left by any case is seen here.
 leftover=$(compgen -G '/tmp/twes-gpg.*'); check "no link to the keys left behind by any case" $? 1 "$leftover" ""
