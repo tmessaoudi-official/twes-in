@@ -1130,7 +1130,8 @@ release_not_started() { # the release, the commit running or nothing, deploy.sh'
   mail_alert "[twes-in $(hostname)] $what n'a pas commencé" "$what n'a pas commencé : $why. $stays"
 }
 
-# The checkout put back on the release an update left. Run under the update lock, so no other checkout of ours is writing: a
+# The checkout put back on the release an update left, or on the one an import or a recovery taken again was moving to. Run
+# under the update lock, or while held for that command alone, so no other checkout of ours is writing: a
 # lock git left is a cut checkout's, and kept it would refuse this one and every later start, before anyone is told.
 # Forced, over what that checkout half wrote.
 checkout_back() { # commit

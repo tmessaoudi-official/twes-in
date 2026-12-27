@@ -61,8 +61,9 @@ recover_installation() { # the sealed keys
       [[ -n "$(recovered "$name")" ]] || refuse "$sealed holds no $name, so the off-site copy cannot be reached; nothing set up"
     done
   fi
-  # Read without git's optional lock, which a status killed while refreshing the index would leave behind.
-  [[ -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
+  # Read without git's optional lock, which a status killed while refreshing the index would leave behind. Not asked of
+  # a recovery taken again: what its own cut checkout half wrote reads as local changes.
+  [[ -n "$retake" || -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
     || refuse "this checkout has local changes (git -C $root status): the move to a release would stop on them; nothing set up"
   release_key_confirmed
 
@@ -92,13 +93,9 @@ recover_installation() { # the sealed keys
   tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST)
   set_value BACKUP_DIRECTORY "$folder" && set_value BACKUP_FOLDER_ID '' && set_value LAN_HOST '' && set_value TAILNET_HOST '' && set_value PUBLIC_HOST '' \
     || recover_cut "the values could not be written"
-  # Taken again after a cut, the installation held since: this command is the checkout's only writer, so a lock git left is
-  # the cut's own.
-  if [[ -n "$retake" && -e "$root/.git/index.lock" ]]; then
-    say "a checkout cut short left git's lock: removed"
-    rm -f "$root/.git/index.lock"
-  fi
-  git -C "$root" checkout --quiet --detach "$commit"
+  # Taken again after a cut, the installation held since: this command is the checkout's only writer, so what
+  # stands in its way is the cut's own.
+  if [[ -n "$retake" ]]; then checkout_back "$commit"; else git -C "$root" checkout --quiet --detach "$commit"; fi
   put lan-host "$(lan_address)" || recover_cut "$state/lan-host could not be written"
   LAN_HOST=$(recall lan-host) bash "$deploy" --prepare "$values" || recover_cut "$tag could not be made ready"
   compose stop < /dev/null || recover_cut "the containers could not be stopped for the restore"

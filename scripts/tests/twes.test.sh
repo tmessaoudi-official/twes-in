@@ -2117,6 +2117,7 @@ exporting() { # shop folder, then export's arguments: over a backups' folder of 
   local t; t=$(mktemp -d); mkdir -p "$t/pgbackrest"; echo wal > "$t/pgbackrest/archive"
   printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TREE=$t BACKUP_LABEL=$LABEL EDGE_CA=$TMPDIR/edge-ca twes "$@" > /dev/null
 }
+half_written() { : > "$1/infra/postgres/Dockerfile"; touch "$1/.git/index.lock"; } # a checkout cut as git wrote a file: the file empty, git's lock kept
 importing() { # a clone, then import's arguments: into the backups' folder $into and the edge's data $edge
   rm -f "$TMPDIR/restored" "$TMPDIR/docker.loaded" "$TMPDIR/docker.pulled" "$TMPDIR/lost.recorded"
   BACKUP_TREE=$into EDGE_DIR=$edge twes "$@"
@@ -2220,9 +2221,12 @@ check "  no longer held" 0 0 "[$( [[ -f "$n/etc/state/hold" || -f "$n/etc/state/
 # and the same import, the only writer of a held checkout, takes it again over it.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a"); check "  cut once more" $? 1 "$out" "twes import $a again takes it from the start"
-touch "$n/twes-in/.git/index.lock"
-out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  git's lock left by the cut: the same import again: done" $? 0 "$out" "imported: $OLD"
+half_written "$n/twes-in"; rm "$n/twes-in/two" # which the older release does not have
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  a checkout half written by the cut: the same import again: done" $? 0 "$out" "imported: $OLD"
 check "  saying the lock was removed" 0 0 "$out" "a checkout cut short left git's lock: removed"
+check "  its files whole, the archive's release's" 0 0 "$(at_tag "$n")[$(git -C "$n/twes-in" status --porcelain)]" "$OLD[]"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); echo changed >> "$n/twes-in/infra/postgres/Dockerfile"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  a change made by hand before the first try: refused, kept" $? 1 "$out$(tail -n 1 "$n/twes-in/infra/postgres/Dockerfile")" "nothing importedchanged"
 # Cut short, its start and hold off point back at the import: started half set up, the next import would restore over
 # what it issued meanwhile.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
@@ -2387,10 +2391,11 @@ out=$(twes "$n" tick); check "  its tick says it" $? 0 "$out" "$cut"
 out=$(twes "$n" update); check "  its update refused" $? 1 "$out" "$cut"
 out=$(twes "$n" status); check "  its status" $? 0 "$out" "$cut"
 out=$(twes "$n" import "$a" < /dev/null); check "  an import refused" $? 1 "$out" "$cut"
-touch "$n/twes-in/.git/index.lock"
-out=$(typed '' | recovering "$n" recover "$e"); check "  taken again: done" $? 0 "$out" "brought back: $NEW"
+git -C "$n/twes-in" checkout -q --detach "$OLD"; echo two > "$n/twes-in/two"; half_written "$n/twes-in" # on its way from an older one
+out=$(typed '' | recovering "$n" recover "$e"); check "  taken again over a checkout half written: done" $? 0 "$out" "brought back: $NEW"
 check "    the off-site copy, come whole, not fetched twice" 0 0 "$(road)" "--compose stop folder-check pgbackrest"
 check "    git's lock left by the cut removed" 0 0 "$out" "a checkout cut short left git's lock: removed"
+check "    its files whole, the release's" 0 0 "$(at_tag "$n")[$(git -C "$n/twes-in" status --porcelain)]" "$NEW[]"
 check "    neither held nor marked" 0 0 "[$(marks "$n")]" "[]"
 fresh; out=$(typed "$into" yes | BRING_EXIT=1 recovering "$n" recover "$e"); check "recover: the off-site copy cut as it comes" $? 1 "$out" "could not be brought back from the off-site copy"
 out=$(typed "$into" | recovering "$n" recover "$e"); check "  taken again: the half that came is no drive, fetched again" $? 0 "$(road)" "--compose stop bring-back pgbackrest"

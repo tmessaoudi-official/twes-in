@@ -91,8 +91,9 @@ import_installation() { # archive
   [[ "$(awk 'index($0, "TWES_INSTALL=") == 1 { v = substr($0, 14) } END { print v }' "$opened")" == onprem ]] \
     || refuse "the archive's values are not a shop's (TWES_INSTALL=onprem); nothing imported"
   # The move to the archive's release would carry local changes along or stop half way; deploy.sh refuses them anyway.
-  # Read without git's optional lock, which a status killed while refreshing the index would leave behind.
-  [[ -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
+  # Read without git's optional lock, which a status killed while refreshing the index would leave behind. Not asked of
+  # an import taken again: what its own cut checkout half wrote reads as local changes.
+  [[ -n "$retake" || -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
     || refuse "this checkout has local changes (git -C $root status): the move to $tag would stop on them; nothing imported"
   # Its backups' folder is where it is now, which a drive back under another name moved since the export.
   if [[ -n "$undone" ]]; then
@@ -127,13 +128,9 @@ import_installation() { # archive
   cp -a "$import_work/keys/." "$keys/"
   tar -xOf "$archive" releases.tar | tar -C "$records" -xf -
   tar -xOf "$archive" state.tar | tar -C "$state" "${ticks_own[@]/#/--exclude=./}" -xf -
-  # Taken again after a cut, the installation held since: this import is the checkout's only writer, so a lock git left
-  # is the cut's own (its checkout killed), and kept it would refuse this checkout and every later try.
-  if [[ -n "$retake" && -e "$root/.git/index.lock" ]]; then
-    say "a checkout cut short left git's lock: removed"
-    rm -f "$root/.git/index.lock"
-  fi
-  git -C "$root" checkout --quiet --detach "$commit"
+  # Taken again after a cut, the installation held since: this import is the checkout's only writer, so what stands in
+  # its way is the cut's own.
+  if [[ -n "$retake" ]]; then checkout_back "$commit"; else git -C "$root" checkout --quiet --detach "$commit"; fi
   # The phones knew the other computer's address, which its state brought: its start tells them this one's.
   keep_address_told
   put lan-host "$(lan_address)" || import_cut "$state/lan-host could not be written"
