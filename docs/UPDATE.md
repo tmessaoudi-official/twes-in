@@ -33,6 +33,13 @@ make versions
 
 ## Find what is out of date
 
+`make outdated` (`scripts/outdated.sh`; every Monday in CI, `.github/workflows/outdated.yml`) reads every direct package,
+npm override, image, action and fetched tool against its own registry, and prints what is newer with the plan row naming
+the bumps. It never bumps. What rule 5 leaves behind is in `.outdatedhold`, each with its reason and a date on which the
+reason is read again. It sees an image's newer tag of the same shape only (`18.7-trixie` against `19.0-trixie`): the next
+Debian or Alpine under an image, and the Debian packages `infra/postgres/Dockerfile` pins, are looked at by hand. The
+places below are where each comes from:
+
 | What                        | Command or place                                                                             |
 |-----------------------------|----------------------------------------------------------------------------------------------|
 | PHP packages                | `make tools CMD='cd api && composer outdated --direct'`                                      |

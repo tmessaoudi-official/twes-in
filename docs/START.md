@@ -109,6 +109,7 @@ GitHub as you. Each says what is missing before it starts anything (`scripts/lib
 | `make tailnet`, `make tailnet-off` (§ 0) | `jq`, `tailscale` (connected, and its operator: `sudo tailscale set --operator=$USER`) |
 | `make advisories` | `gh` (signed in), `jq` |
 | `make runtime-advisories` | `curl`, `gh` (signed in), `jq` |
+| `make outdated` | `curl`, `jq` |
 | `make release-tag` | `gpg` (holding the release key), `jq` |
 
 `make deploy-check` and `make backup-drill` need Docker alone.
@@ -827,9 +828,11 @@ on (§ 16). Without a destination the layer archives nowhere, so every command b
   until it takes it), and a base backup is taken at once, so only the moments inside it are lost to a restore. A segment
   PostgreSQL still holds and pushes again is no hole, though later ones arrived before it.
 - A deployment storing files in a bucket (`FILES_STORAGE=s3`) has an empty files volume: its files rest on that
-  bucket's own versioning and replication, which its provider configures. `deploy.sh` refuses `FILES_STORAGE=s3` until
-  the bucket's key, `FILES_S3_SECRET_KEY`, is mounted as a compose secret like every other secret; today files stay on
-  the local volume.
+  bucket's own versioning and replication, which its provider configures. Its values give `FILES_S3_BUCKET`,
+  `FILES_S3_REGION`, `FILES_S3_ACCESS_KEY` and `FILES_S3_SECRET_KEY` (`FILES_S3_ENDPOINT` too, outside AWS), and
+  `deploy.sh` adds `compose.files-bucket.yaml`, which mounts the secret key as a compose secret. Choose it before the
+  first document is stored: nothing moves what the volume holds to the bucket, so an installation switched later would no
+  longer find its issued PDFs. A shop's files stay on its own computer. Untried with a real bucket.
 
 It refuses to start without the bucket and two passphrases. Keep the passphrases somewhere other than the server: a
 backup is unreadable without its passphrase. The passphrases and the bucket's secret key reach pgBackRest and restic as
@@ -1033,13 +1036,18 @@ bot (`TELEGRAM_TOKEN` from @BotFather, `TELEGRAM_CHAT_ID`). Every one is require
 **Starting it**, from a checkout on the monitor's machine, and again after each `git pull`:
 
 ```sh
-M="docker compose --env-file /etc/twes-monitor/monitor.env -f infra/monitor/compose.yaml"
-TWES_MOUNTS_DIGEST=$($M config | bash scripts/deploy/mounts-digest.sh) $M up -d --wait
+bash scripts/monitor/monitor-up.sh /etc/twes-monitor/monitor.env
 ```
 
-The digest is of the files the edge and Gatus mount from the checkout (the Caddyfile, `gatus.yaml`): a pull writes them
-anew, which a running container's mount never sees, and Compose recreates a service only when its configuration
-changed, so the digest, a label of each, is what makes a new one read.
+It hands Compose two digests, labels of the services they concern: the files mounted from the checkout (the Caddyfile,
+`gatus.yaml`) and the secrets. A pull writes a file anew and a new token is a new secret, neither of which a running
+container sees, and Compose recreates a service only when its configuration changed. An empty secret is refused by its name.
+
+The monitor's tokens, passwords and keys are compose secrets, files under `/run/secrets`, so neither `docker inspect` nor
+`docker compose config` shows them. GlitchTip reads them through `twes-secrets`, so a command run in its container goes
+the same way, as below. Gatus reads a secret from nothing but its environment, so the service `gatus-config` writes its
+configuration with the secrets in it, into a volume (`gatus-config`) only Gatus mounts, on the monitor's own disk like the
+values file.
 
 **The operator's account and the instance's DSN**, once. The password is read from standard input and handed to the
 container through the environment (`-e` with a name and no value), so it stays out of the shell's history and the
@@ -1048,8 +1056,8 @@ process list:
 ```sh
 M="docker compose --env-file /etc/twes-monitor/monitor.env -f infra/monitor/compose.yaml"
 read -rs PW && DJANGO_SUPERUSER_PASSWORD="$PW" $M exec -T -e DJANGO_SUPERUSER_EMAIL=<address> \
-  -e DJANGO_SUPERUSER_PASSWORD glitchtip python manage.py createsuperuser --noinput; unset PW
-$M exec -T -e OPERATOR_EMAIL=<address> glitchtip python manage.py shell < infra/monitor/bootstrap.py
+  -e DJANGO_SUPERUSER_PASSWORD glitchtip sh /twes-secrets python manage.py createsuperuser --noinput; unset PW
+$M exec -T -e OPERATOR_EMAIL=<address> glitchtip sh /twes-secrets python manage.py shell < infra/monitor/bootstrap.py
 ```
 
 The second line prints `SENTRY_DSN=…`: put it in the instance's values with `MONITOR_URL=https://<status name>`, deploy
@@ -1295,14 +1303,14 @@ warning until Caddy next checked them.
 | Command | What it does |
 |---|---|
 | `twes start` | waits for Docker (five minutes), reads this computer's address, starts the release deployed here again; nothing is fetched, so a morning without the internet still opens; the owners and the operators are told the address the phones now open when it is another than the one last told (`state/address-told`), and a checkout moved to a release never deployed here goes back to the one that runs |
-| `twes update` | the newest release tag, once its signature verifies: the database and the files backed up first, the release deployed by digest (a value the release needs that the shop's values file lacks filled in first from `infra/onprem/values.defaults`, a secret marked `generate:` made there, the file copied aside as `<file>.before-<moment>`; a master key is never made, the update refused until it is set), its deep health read through the edge; unhealthy, the release before it is started again on the new schema and the developer told, but where only a start step failed (`startSteps`), the update is kept and the developer and the operators told which step, since it runs again at the next start (docs/SPEC.md § 7, F13); cut short (the computer switched off, a task's time limit), what it was doing is written down first (`state/update-in-progress`), and the next `start` or `tick` takes the shop back the same way; its images not downloaded, refused (a disk too full to write `releases/starting` included), or cut short before any container was touched (`releases/starting` was never written), nothing is taken back and the release is not counted as failed: the checkout goes back to the release that runs, the developer is mailed and the next try takes it again |
-| `twes policy auto 13:00-14:00` | updates applied by `tick` inside that daily window, in the shop's time, tried once a day (a tick that could not read the releases, the line down, leaves the try to the next one), never just after a start, a release that failed here never retried by itself; a release whose tag marks it as mending a security defect (`make release-tag … SECURITY=<why>`), or that holds one so marked which this computer never took, is applied at the next tick instead, outside the window, and the owners (by the application) and `ALERT_EMAIL` are mailed |
+| `twes update` | the newest release tag, once its signature verifies: the database and the files backed up first, the release deployed by digest (a value the release needs that the shop's values file lacks filled in first from `infra/onprem/values.defaults`, a secret marked `generate:` made there, the file copied aside as `<file>.before-<moment>`; a master key is never made, the update refused until it is set), its deep health read through the edge; unhealthy, the release before it is started again on the new schema and the developer told, but where only a start step failed (`startSteps`), the update is kept and the developer and the operators told which step, since it runs again at the next start (docs/SPEC.md § 7, F13); cut short (the computer switched off, a task's time limit), what it was doing is written down first (`state/update-in-progress`), and the next `start` or `tick` takes the shop back the same way; a release withdrawn upstream (its tag deleted) is no longer taken, and one whose tag was made again is read anew, its signature with it; its images not downloaded, refused (a disk too full to write `releases/starting` included), or cut short before any container was touched (`releases/starting` was never written), nothing is taken back and the release is not counted as failed: the checkout goes back to the release that runs, the developer is mailed and the next try takes it again |
+| `twes policy auto 13:00-14:00` | updates applied by `tick` inside that daily window, in the shop's time (`SHOP_TIME_ZONE` in its values, taken from the computer by `twes install`; blank is Africa/Tunis), tried once a day (a tick that could not read the releases, the line down, leaves the try to the next one), never just after a start, a release that failed here never retried by itself; a release whose tag marks it as mending a security defect (`make release-tag … SECURITY=<why>`), or that holds one so marked which this computer never took, is applied at the next tick instead, outside the window, and the owners (by the application) and `ALERT_EMAIL` are mailed. A release that three windows passed without (the computer off or asleep at that hour) is told once to the owners and to `ALERT_EMAIL` |
 | `twes policy notify` / `off` | a release out is told to each company's owners in the application, and `ALERT_EMAIL` is mailed at once when it mends a security defect, itself or by a release it holds that was never taken here, for `twes update` by hand; or nothing |
 | `twes offsite on` / `off` | the hourly off-site copy of the backups, once the bucket's values are given |
-| `twes tick` | a new address (told, too, when the start that found it had failed), alerts held back, the deep health (failing, the installation started again once, the developer told only if that did not mend it, never within ten minutes of a start), the backups' outcomes and schedule, the signs of an attack over the hour before (sign-ins refused and accounts locked, from the application's journal; 429s and 5xx at the web tier), each mailed to `ALERT_EMAIL` past its threshold at most once an hour (`ALERT_SIGN_IN_FAILURES` 20, `ALERT_LOCKOUTS` 2, `ALERT_REFUSED` 100, `ALERT_SERVER_ERRORS` 10 an hour by default, each a value the shop's file may set), then the Tailscale address when it is on (shut, whatever shut it, or open to the internet: mailed to `ALERT_EMAIL` once for each reason; its key ending: fourteen days before, then three), then the policy |
+| `twes tick` | a new address (told, too, when the start that found it had failed), alerts held back, the deep health (failing, the installation started again once, the developer told only if that did not mend it, never within ten minutes of a start), the backups' outcomes and schedule (a step that keeps failing told once a day, an off-site copy without internet only once it is late), the backups' drive plugged back in (the database and the backup service started again on it), the signs of an attack over the hour before (sign-ins refused and accounts locked, from the application's journal; 429s and 5xx at the web tier), each mailed to `ALERT_EMAIL` past its threshold at most once an hour (`ALERT_SIGN_IN_FAILURES` 20, `ALERT_LOCKOUTS` 2, `ALERT_REFUSED` 100, `ALERT_SERVER_ERRORS` 10 an hour by default, each a value the shop's file may set), then the Tailscale address when it is on (shut, whatever shut it, or open to the internet: mailed to `ALERT_EMAIL` once for each reason; its key ending: fourteen days before, then three), then the policy |
 | `twes status` | the release, the address, the policy, where the backups are and whether a copy leaves the computer (« AT RISK », in red on a terminal, while they are on this computer's own disk or none leaves it), the year's archive, the health, how often `tick` started it again, and the backups, a step late past its period included |
 | `twes restore-commands` | what takes the installation back to the backup made before the last update (docs/RUNBOOK.md, « Restore a shop ») |
-| `twes hold on` / `off` | a restore under way: `tick` and `update` act on nothing and `twes start` refuses, the start at boot included, until `twes hold off`; `twes status` shows the hold; the restore commands hold and end it themselves |
+| `twes hold on` / `off` | a restore under way: `tick` and `update` act on nothing and `twes start` refuses, the start at boot included, until `twes hold off`; `twes status` shows the hold, and past three hours `ALERT_EMAIL` is mailed once a day while it lasts; the restore commands hold and end it themselves |
 | `twes install` | asks for the shop's facts, and whether the computer stays on at night, and proposes the daily update window from that (02:00-05:00, otherwise the hour after closing, never across midnight) for `twes policy auto`; pins the release key once its fingerprint is confirmed, installs the newest release and makes the operator; on Linux and under `-Engine Wsl`, schedules as well |
 | `twes pin-key <file>` | pins a public release key: every release tag must verify against it |
 | `twes doctor --network` | what the shop's network looks like from this computer, read only and before anything is installed: the engine, the gateway, whether the address is a DHCP lease or fixed, the public address, the route out (a provider's NAT, CGNAT, or a second router, either of which no port opened at the router gets through), a public IPv6 address, UPnP, `tailscale netcheck`, Windows' sleep on mains and a battery; a probe that answers nothing says so on its own line |
@@ -1356,7 +1364,10 @@ Ubuntu cannot ask):
 The folder on a second disk is named by `twes-in-backups.id`, written in it and as `BACKUP_FOLDER_ID` in the values the
 first time it is there: a drive unplugged at start leaves an empty folder in its place, which the backup service
 refuses rather than backing up onto this computer's own disk (the database keeps its changes until the drive is back);
-`twes start` and `tick` mail the developer once a day, and `twes update` refuses, until it is plugged back in. A USB
+`twes start` and `tick` mail the developer once a day, and `twes update` refuses, until it is plugged back in; the next
+`tick` then starts the database and the backup service again, as a container keeps the folder it was started on (untried
+with a real drive). Under Windows the folder is typed as Explorer shows it (`D:\twes`) or as its Linux has it
+(`/mnt/d/twes`). A USB
 stick left plugged into the shop's computer is a second disk, not an off-site copy. While no copy leaves the
 computer, `tick` mails the developer once a day saying so and naming what to do.
 

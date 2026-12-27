@@ -140,6 +140,8 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/refactor/tests/mo
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/refactor/tests/layout-order.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/new-instance.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/new-monitor.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/monitor-up.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/gatus-config.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/deploy.test.sh
 test long bash scripts/gates/tests/no-leftovers.sh scripts/tests/twes.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/reset-guard.test.sh
@@ -154,6 +156,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/cloud-setup
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/cloud-doctor.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/advisory-feeds.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/runtime-advisories.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/outdated.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/twes-secrets.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/secrets-stay-files.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh infra/self-hosted/tests/logrotate.test.sh

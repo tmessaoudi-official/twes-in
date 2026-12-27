@@ -11,6 +11,10 @@ where it was tried:
 Nothing here has been tried on a real staging machine yet: there is none. Until there is, « tried on the check stack »
 is the strongest claim this page makes.
 
+In a command below, `docker compose …` stands for the installation's own files and values. On a shop's computer, in its
+checkout, write `LAN_HOST=$(cat ~/.twes-in/state/lan-host) bash scripts/deploy/deploy.sh --compose ~/.twes-in/install.env`
+in its place: a bare `docker compose` there reads development's files, not the shop's.
+
 Bring-up, the values and the first deployment are in `docs/START.md` § 13–15; this page assumes them.
 
 ## The shape
@@ -19,7 +23,7 @@ Bring-up, the values and the first deployment are in `docs/START.md` § 13–15;
 |---|---|---|
 | Production | a server's compose files with `compose.release.yaml` (`deploy.sh` holds the list): the images CI published, by digest | `deploy.sh --release`, by hand, on a release tag |
 | Staging | the same files, with its own values (`DEPLOY_ENV=staging`), its own bucket and keys | `staging-follow.sh`, every five minutes (`STAGING_FOLLOW_INTERVAL`), from the registry |
-| Monitor | `infra/monitor/compose.yaml`, on a machine of its own | by hand, `git pull` then START § 15's start, which hands the mounted files' digest |
+| Monitor | `infra/monitor/compose.yaml`, on a machine of its own | by hand, `git pull` then `scripts/monitor/monitor-up.sh` (START § 15) |
 
 CI builds the three images (api, web, database) once per green master commit and pushes them to GHCR as
 `twes-in-<part>:sha-<commit>`, then moves `:master` forward (`scripts/release/publish.sh`, the `publish` job, on while the
@@ -295,7 +299,9 @@ Then read which it was:
   virtual machine after a sleep): the age is read on the service's own clock, so the alert stays right; restart Docker
   Desktop to put its clock back.
 
-Whichever it was, a step that failed is mailed on its own (« Sauvegarde en échec : <step> »); `… exec backup twes-backup
+Whichever it was, a step that failed is mailed on its own (« Sauvegarde en échec : <step> »), once a day while it keeps
+failing. An off-site copy that could not reach its bucket is no failure: it leaves once the internet is back, and is
+mailed as late if it does not. `… exec backup twes-backup
 due` runs what is due at once.
 
 **« Sauvegarde en échec : restore-check ».** The month's restore check could not give the latest backup back, or found
@@ -401,7 +407,9 @@ compose project is `twes-in` like development's. A shop goes back to a backup, t
 
 A shop's update backs up first and keeps that backup's label; when the update and its own rollback both fail, the mail
 to `ALERT_EMAIL` carries the commands below, filled in. `twes restore-commands` prints them again, for the last update made
-there, as long as that backup is kept (14 days): past it, or once `twes reset` moved the backups aside, it says so. They may be pasted as one block: each restore reads no input (`< /dev/null`), since `docker <!-- run-input: the command named in prose, as the reason; nobody pastes it -->
+there, as long as that backup is kept (14 days): past it, or once `twes reset` moved the backups aside, it says so. They
+are one block to paste: each line ends in `&&`, so one that fails stops the rest, the installation held; read its answer,
+then paste what is left from that line on. Each restore reads no input (`< /dev/null`), since `docker <!-- run-input: the command named in prose, as the reason; nobody pastes it -->
 compose run` would otherwise take the lines after it as its own and they would never run. On the shop's computer, in the
 checkout:
 
@@ -414,6 +422,8 @@ checkout:
    The three images of the release gone back to must be on the computer, as step 7 fetches none: before stopping
    anything, `docker image inspect <image>` for each one `~/.twes-in/releases/<commit>.env` names, and
    `docker pull <image>` for one that was removed.
+   Going back to a release from before the hold (v2026.10.22.1), the commands take the update's lock here and let it go
+   before the start, in that same terminal, since that release's tick would otherwise start the shop in the middle.
 3. `git checkout --detach <the release before the update>`: the code that ran on that backup. Where the checkout had gone
    back already, a container of the release left may still run: « A shop taken back to v2026.10.30.1 keeps a container of
    the release it left », above, removes it.
@@ -543,7 +553,7 @@ reading the old file.
 | `POSTGRES_APP_PASSWORD` | nothing visible: the migrate service sets the application role's password before api and worker start | new value, redeploy | on the check stack (the old password refused, the deployment healthy) |
 | `BACKUP_FILES_PASSPHRASE` | nothing, done in place: restic keeps its repository and changes the key that opens it | `docker compose … exec backup flock /tmp/twes-backup.lock twes-secrets restic key passwd` (under the steps' lock, so no scheduled step meets it; it asks for the new passphrase); the same with `restic -r "$YEARLY_REPOSITORY" key passwd` inside `sh -c`, where the instance has a yearly archive, and on the shop's off-site copy with `-r "$OFFSITE_REPOSITORY"`; then the values, then redeploy; the escrowed copy is replaced. A yearly drive kept elsewhere still opens with the old passphrase only: keep the old escrow with it, or change its key the same way when it is next plugged in | untried |
 | `BACKUP_DATABASE_PASSPHRASE` | a new one means a new repository: pgBackRest 2.59 has no command that re-encrypts one (`pgbackrest help` lists none) | new passphrase in the values and a new `BACKUP_S3_PREFIX` (such as `2026b/`), redeploy, `docker compose … exec backup twes-backup init` then `twes-backup full`; keep the old prefix and its passphrase in escrow for 14 days, when its last backup expires, then delete it from the bucket | untried |
-| `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy both | untried |
+| `MONITOR_TOKEN` | the monitor's deep-health line goes red until both sides agree | new value in the instance's values and in the monitor's (`/etc/twes-monitor/monitor.env`), redeploy the instance and run `scripts/monitor/monitor-up.sh` | untried |
 | `MONITOR_HEARTBEAT_TOKEN` | the backups' heartbeats are refused until both sides agree | as `MONITOR_TOKEN` | untried |
 
 After any rotation, update the escrowed copies (`new-instance.sh` lists which; a shop's, `twes escrow <folder>` then `verify`). A suspected leak of one value is a

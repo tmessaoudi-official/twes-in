@@ -40,7 +40,8 @@ the end of § Lessons here.
   FrankenPHP included through `infra/api/log-filter.caddy`, writes a link's token [token] in its logs, `infra/edge/tests/token-free-logs.test.sh`), the only service that
   publishes a port, and derives every address from `TWES_HOST`; every value is required and comes from one file outside
   the checkout, written once by `scripts/deploy/new-instance.sh` (`--staging` for staging's) and handed to compose by
-  `scripts/deploy/deploy.sh`, which refuses anything but a clean checkout and takes a mode: `--release` (production: an
+  `scripts/deploy/deploy.sh`, which refuses anything but a clean checkout, adds `compose.files-bucket.yaml` to a server whose values say
+  `FILES_STORAGE=s3` (its key a compose secret; a shop is refused it) and takes a mode: `--release` (production: an
   annotated `vYYYY.MM.DD.N` tag naming the three images by digest, written by `scripts/release/tag-release.sh`
   (`make release-tag TAG=… COMMIT=…`, any commit master published; `make point-master COMMIT=…` moves staging's `:master`
   by hand, `scripts/release/point-master.sh`), started
@@ -87,7 +88,9 @@ the end of § Lessons here.
 - The monitor (`docs/START.md` § 15), on a machine of its own: `infra/monitor/compose.yaml` (Gatus reading `/api/health/deep`
   with `MONITOR_TOKEN` and taking the backups' heartbeats, alerting by mail and Telegram on a public page whose lines hide
   their details, `gatus.yaml`; GlitchTip all-in-one with no Valkey and its PostgreSQL; a Caddy edge), values from
-  `scripts/monitor/new-monitor.sh`, the instance's project and DSN from `infra/monitor/bootstrap.py`. The API reports
+  `scripts/monitor/new-monitor.sh`, started by `scripts/monitor/monitor-up.sh` (its digests of files and secrets), the secrets as
+  compose secrets (GlitchTip through `sh /twes-secrets`, any `exec` there too; Gatus, which has no shell, through the one-shot
+  `gatus-config`), the instance's project and DSN from `infra/monitor/bootstrap.py`. The API reports
   errors through `sentry/sentry-symfony` in prod only, through Monolog, scrubbed by `Shared/Infrastructure/ErrorReporting/
   ScrubPersonalData`; the web posts its own to `POST /api/client-errors` (`shared/errors/`). A heartbeat name carries no
   accent (Gatus takes none for one). `scripts/gates/monitor-config.sh` holds the monitor's shape; `make monitor-check`
@@ -100,6 +103,7 @@ the end of § Lessons here.
   - `compose-restart.sh` (every service of a server, a shop, development live and from the images, and the monitor says `restart: unless-stopped` if it runs or `"no"` if it does a job and exits: development's api once died of a PHP fault and stayed down while its workers came back)
   - `compose-init.sh` (every service of a server and a shop that archives its WAL runs under an init, `init: true`: as PID 1 postgres took the failed exit of pgBackRest's asynchronous archive-push child for a crash and cut every connection, every 12 seconds while the bucket was unreachable; the restore drill also fails on any such reset)
   - `version-pins.sh` (every copy of a version pin agrees, `docs/UPDATE.md`)
+  - no gate, a weekly list: `scripts/outdated.sh` (`make outdated`, the `outdated` workflow) reads what is newer than each pin from its registry; `.outdatedhold` holds what cannot be taken yet, dated
   - `host-tools.sh` (CI names no `setup-php` or `setup-node`, and no step of it, one line or a block, runs `php`, `composer`, `npm`, `npx`, `node`, `bin/console` or anything under `vendor/bin` as a command of its own; the Makefile does only inside an `in-*` target. A command is read where the shell starts one, past make's `@`, `-`, `+` and the variables set for it, past what only starts another (`sudo`, `timeout`, `nice`, `env`, `xargs`, with their options) and in the script a host shell is handed (`bash -c`); what docker, make or a wrapper macro is handed runs in the container)
   - `action-pins.sh` (every action a workflow uses is pinned by its release's full commit SHA, the tag as a comment, and every use of an action by the same one, `docs/UPDATE.md`)
   - `release-lane.sh` (every workflow a push to master runs also runs on a release's branch, `release/**`, where a patch for the shops is built)

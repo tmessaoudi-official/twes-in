@@ -46,12 +46,12 @@ API_SECRETS=(app_secret app_mfa_key realtime_token_key realtime_api_key postgres
 
 # Each secret's value made up and unlike any other, so finding it anywhere is the finding.
 secrets=(APP_SECRET APP_MFA_KEY REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRES_PASSWORD POSTGRES_APP_PASSWORD MAILER_DSN
-  MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN BACKUP_DATABASE_PASSPHRASE BACKUP_FILES_PASSPHRASE BACKUP_S3_SECRET)
+  MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN BACKUP_DATABASE_PASSPHRASE BACKUP_FILES_PASSPHRASE BACKUP_S3_SECRET FILES_S3_SECRET_KEY)
 values=()
 for name in "${secrets[@]}"; do values+=("$name=GateValue${name//_/}"); done
 facts=(TWES_HOST=gate.invalid EDGE_TLS=gate@gate.invalid MAILER_SENDER=gate@gate.invalid MONITOR_URL=https://monitor.invalid
   SENTRY_DSN=https://key@monitor.invalid/1 BACKUP_S3_ENDPOINT=s3.invalid BACKUP_S3_BUCKET=b BACKUP_S3_REGION=r
-  BACKUP_S3_KEY=GateAccessKeyId LAN_HOST=192.0.2.10 PUBLIC_HOST=shop.example.org TWES_API_IMAGE=r.invalid/twes-in-api@sha256:0
+  BACKUP_S3_KEY=GateAccessKeyId FILES_S3_BUCKET=f FILES_S3_REGION=r FILES_S3_ACCESS_KEY=GateFilesKeyId LAN_HOST=192.0.2.10 PUBLIC_HOST=shop.example.org TWES_API_IMAGE=r.invalid/twes-in-api@sha256:0
   TWES_WEB_IMAGE=r.invalid/twes-in-web@sha256:0 TWES_DATABASE_IMAGE=r.invalid/twes-in-database@sha256:0
   TWES_SECRETS_DIGEST=GateSecretsDigest)
 
@@ -59,13 +59,14 @@ declare -A installations=(
   [production]="compose.yaml compose.prod.yaml"
   [drill]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml"
   [server]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.release.yaml"
+  [server-files-bucket]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml compose.files-bucket.yaml compose.release.yaml"
   [shop]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
   [shop-offsite]="compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml compose.backup-offsite.yaml compose.onprem.yaml compose.onprem-public.yaml compose.release.yaml"
 )
 env_file=$(mktemp); trap 'rm -f "$env_file"' EXIT
 printf '%s\n' "${values[@]}" "${facts[@]}" > "$env_file"
 checked=0
-for installation in production drill server shop shop-offsite; do
+for installation in production drill server server-files-bucket shop shop-offsite; do
   args=()
   for layer in ${installations[$installation]}; do
     [[ -f "$root/$layer" ]] || { problem "$installation: found no $layer"; continue 2; }
@@ -132,6 +133,7 @@ for installation in production drill server shop shop-offsite; do
     mounted=$(jq -r --arg s "$service" '[(.services[$s].secrets // [])[] | .source] | join(" ")' <<<"$config")
     wanted=("${API_SECRETS[@]}")
     [[ "$service" == migrate ]] && wanted+=(postgres_password)
+    [[ "$installation" == server-files-bucket ]] && wanted+=(files_s3_secret_key)
     for secret in "${wanted[@]}"; do
       [[ " $mounted " == *" $secret "* ]] || problem "$installation: $service does not mount the secret $secret"
     done

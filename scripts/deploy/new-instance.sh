@@ -61,6 +61,9 @@ BACKUP_S3_SECRET=
 # time, such as 13:00-14:00) or off. Changed with: twes policy auto 13:00-14:00 | notify | off
 UPDATE_POLICY=notify
 UPDATE_WINDOW=
+# The shop's time zone, which the window and the hours told are read in, such as Europe/Paris: twes install takes the
+# computer's own; blank is Africa/Tunis.
+SHOP_TIME_ZONE=
 # The monitor, optional here (docs/START.md § 15): its status page and the DSN its error tracker gave this shop.
 MONITOR_URL=
 SENTRY_DSN=

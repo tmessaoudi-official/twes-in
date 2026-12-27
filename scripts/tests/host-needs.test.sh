@@ -19,6 +19,7 @@ printf '#!%s\necho "$*" >> "%s/docker-calls"; exit 1\n' "$(type -P bash)" "$TMPD
 echo "host-needs: a check says the tools it needs and the machine lacks before it starts anything"
 # Each check with the arguments it would be given; deploy-check and the restore drill need Docker alone. A line running
 # in a container (exec -T) calls that container's own tools.
+guide=$(sed -n '/^## 1\. /,/^## 2\. /p' "$root/docs/START.md")
 while read -r script args; do
   used=$(grep -v '^[[:space:]]*#' "$root/$script" | grep -v 'exec -T' | grep -oE "(^|[|;&(!{]|\\\$\(|<\(|\bif|\bthen|\bdo) *($TOOLS) " | grep -oE "$TOOLS" | sort -u | tr '\n' ' ')
   declared=$(sed -nE 's#^bash "\$root/scripts/lib/host-needs\.sh" [a-z-]+ ([a-z0-9 ]+)( \|\| exit 2)?$#\1#p' "$root/$script" | tr ' ' '\n' | sort -u | tr '\n' ' ')
@@ -32,7 +33,7 @@ while read -r script args; do
   check "  without them it stops, exit 2, naming each" "$([[ $code -eq 2 && -n "$declared" && -z "$unnamed" && "$out" == *"needs"* ]]; echo $?)" "exit $code, not named: $unnamed$out"
   check "  with nothing started" "$([[ ! -e "$TMPDIR/docker-calls" && "$(ls "$root/var/stress" 2>/dev/null)" == "$before" ]]; echo $?)" "$(cat "$TMPDIR/docker-calls" 2>/dev/null)"
   for tool in $declared; do
-    sed -n '/^## 1\. /,/^## 2\. /p' "$root/docs/START.md" | grep -qF "\`$tool\`"; check "  docs/START.md § 1 names $tool" $?
+    [[ "$guide" == *"\`$tool\`"* ]]; check "  docs/START.md § 1 names $tool" $?
   done
 done <<LIST
 scripts/onprem/onprem-check.sh none-given
@@ -43,6 +44,7 @@ scripts/staging/staging-check.sh none-given
 scripts/stress/chaos.sh none-given
 scripts/security/advisory-feeds.sh none-given
 scripts/security/runtime-advisories.sh --images localhost/x
+scripts/outdated.sh none-given
 scripts/release/tag-release.sh localhost/x v2026.01.01.1
 scripts/deploy/deploy-check.sh none
 scripts/backup/restore-drill.sh none

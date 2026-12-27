@@ -26,14 +26,8 @@ x-deploy-environment: &deploy-environment
   PAIRING_ORIGIN: "https://${TWES_HOST:?set TWES_HOST, the name this instance answers on}"
   # The relay itself, such as smtp://user:pass@relay.example:587, is the secret mailer_dsn.
   MAILER_SENDER: "${MAILER_SENDER:?set MAILER_SENDER, the address mails come from}"
-  # Files on the api-files volume, which the backups copy; or in a bucket (api/.env says what each value means).
-  FILES_STORAGE: "${FILES_STORAGE:-local}"
-  FILES_S3_BUCKET: "${FILES_S3_BUCKET:-}"
-  FILES_S3_ENDPOINT: "${FILES_S3_ENDPOINT:-}"
-  FILES_S3_REGION: "${FILES_S3_REGION:-}"
-  FILES_S3_ACCESS_KEY: "${FILES_S3_ACCESS_KEY:-}"
-  FILES_S3_SECRET_KEY: "${FILES_S3_SECRET_KEY:-}"
-  FILES_S3_PATH_STYLE: "${FILES_S3_PATH_STYLE:-false}"
+  # Files on the api-files volume, which the backups copy; in a bucket through compose.files-bucket.yaml over this one.
+  FILES_STORAGE: local
   # The monitor (docs/START.md § 15): where errors are reported, scrubbed; the token its health reads carry is the
   # secret monitor_token.
   SENTRY_DSN: "${SENTRY_DSN:?set SENTRY_DSN, the DSN the monitor's error tracker gave this instance}"

@@ -117,9 +117,15 @@ out=$(run "$d" --build "$TMPDIR/none.env"); check "a missing file is refused" $?
 d=$(repo); e=$(staging_values)
 out=$(run "$d" --build "$e"); check "staging's values never deploy a production instance" $? 1 "$out" "staging"
 
-# A bucket's secret key would reach the api as a plain environment value: files stay local until it is a compose secret.
+# Files in a bucket have a layer of their own, which mounts the bucket's secret key; a shop's stay on its computer.
 d=$(repo); e=$(envfile $'FILES_STORAGE=s3\n')
-out=$(run "$d" --build "$e"); check "files in a bucket are refused while its key is no compose secret" $? 1 "$out" "FILES_STORAGE=s3"
+out=$(run "$d" --build "$e"); check "files in a bucket deploy" $? 0 "$out" "v2026.10.12.1"
+check "  through the layer that mounts the bucket's key" 0 0 "$(called)" "-f compose.deploy.yaml -f compose.files-bucket.yaml up -d"
+d=$(repo); e=$(envfile $'FILES_STORAGE=S3\n')
+out=$(run "$d" --build "$e"); check "files kept nowhere known are refused" $? 1 "$out" "FILES_STORAGE=S3: local, the volume the backups copy, or s3, a bucket"
+[[ -z "$(called)" ]]; check "  and nothing is built" $? 0 "" ""
+d=$(repo); e=$(envfile $'TWES_INSTALL=onprem\nFILES_STORAGE=s3\n')
+out=$(run "$d" --release "$e"); check "a shop's files in a bucket are refused" $? 1 "$out" "a shop's files stay on its own computer"
 [[ -z "$(called)" ]]; check "and nothing is built" $? 0 "" ""
 d=$(repo); e=$(envfile $'FILES_STORAGE=local\n')
 out=$(run "$d" --build "$e"); check "files on the local volume deploy" $? 0 "$out" "v2026.10.12.1"

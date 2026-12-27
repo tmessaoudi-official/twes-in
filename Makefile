@@ -71,7 +71,7 @@ WITH_FISCAL_XSD := bash scripts/fiscal/fetch-xsd.sh $(TOOLS_TMP)/fiscal-xsd --
 # `npm ci` only when package-lock.json is newer than the last one that finished here; an install script that
 # package.json's allowScripts does not name stops it (docs/SPEC.md § 7, scripts/gates/npm-install-scripts.sh).
 NPM_INSTALL := [ node_modules/.twes-installed -nt package-lock.json ] || { npm ci --strict-allow-scripts --no-audit --no-fund && touch node_modules/.twes-installed; }
-.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images tailnet tailnet-off live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
+.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images tailnet tailnet-off live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions outdated count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
 
 php-lint:      ## php -l FILE=<path> in the tools container: what .claude/hooks/lint-on-write.sh runs after every edit
 	@$(TOOLS) php -l $(FILE)
@@ -233,6 +233,9 @@ versions: tools-image
 	$(TOOLS) make --no-print-directory in-versions
 in-versions:
 	bash scripts/versions.sh
+
+outdated:      ## what is newer than those pins, read from each registry: packages, images, actions and tools, with the plan row naming the bumps; .outdatedhold holds what cannot be taken yet; it never bumps (scripts/outdated.sh, CI's outdated workflow, weekly); runs on the host's curl and jq
+	bash scripts/outdated.sh
 
 count-lines:   ## the lines we wrote at a revision (REV=…, HEAD by default), read from git, by area, kind, app and test, and the history's added and removed, and its tests: files, tests and assertions as written; writes var/claude/lines_of_code.txt, and tests_by_file.txt beside it, and exits 1 when what stands is not the history's net
 count-lines: tools-image

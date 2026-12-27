@@ -51,7 +51,7 @@ import_installation() { # archive
   [[ "$tag" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]] \
     || refuse "the archive's installation ran no release ($release): only a release is set up again; nothing imported"
   if [[ "$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}")" != "$commit" ]]; then
-    git -C "$root" fetch --quiet --tags origin || say "the releases could not be read (no network?): the tags already here decide"
+    fetch_releases || say "the releases could not be read (no network?): the tags already here decide"
   fi
   [[ "$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}")" == "$commit" ]] \
     || refuse "the archive comes from $tag, which this checkout does not hold: git fetch --tags with the network, then twes import again; nothing imported"

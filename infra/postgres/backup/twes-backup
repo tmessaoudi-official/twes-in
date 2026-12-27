@@ -633,6 +633,15 @@ check_down() {
 
 # One heartbeat to the monitor, when there is one: a line of the public status page, whether it went well, and why not.
 # It fails when the monitor did not take it, for the caller to say what that means to it.
+# Whether the bucket's address takes a connection at all; one whose address cannot be read here is taken to.
+bucket_answers() {
+  local host=${OFFSITE_REPOSITORY#s3:} port=443
+  [[ "$host" =~ ^(https?)://([^/:]+)(:([0-9]+))?(/|$) ]] || return 0
+  host=${BASH_REMATCH[2]}
+  [[ "${BASH_REMATCH[1]}" == https ]] || port=80
+  port=${BASH_REMATCH[4]:-$port}
+  timeout "${BUCKET_WAIT:-10}" bash -c ': < "/dev/tcp/$0/$1"' "$host" "$port" 2> /dev/null
+}
 beat() { # endpoint success reason
   [[ -n "${MONITOR_URL:-}" ]] || return 0
   curl -fsS --max-time 15 -o /dev/null -X POST -H "Authorization: Bearer ${MONITOR_HEARTBEAT_TOKEN:?set MONITOR_HEARTBEAT_TOKEN with MONITOR_URL}" \
@@ -656,7 +665,15 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
     say "$2 stopped with the service: the schedule runs it again"
     exit "$status"
   fi
-  ((status == 0)) || { success=false; reason="${because:-$2 exited $status}"; }
+  if ((status != 0)); then
+    # What a step on the bucket could not do for want of the internet is said as that, once a first copy was made there:
+    # before it, an address mistyped reads the same and must be told as a failure.
+    case "$2" in
+      offsite|offsite-check|yearly)
+        [[ ! -f "$OUTCOME_DIRECTORY/offsite.ok" ]] || bucket_answers || because="the off-site storage could not be reached (no internet?)" ;;
+    esac
+    success=false reason="${because:-$2 exited $status}"
+  fi
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok" && put "$2.ok" "$(date +%s)"

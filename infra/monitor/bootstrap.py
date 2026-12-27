@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # GlitchTip's side of a new monitor (docs/START.md § 15), run once the operator's account exists:
-#   docker compose … exec -T glitchtip python manage.py shell < infra/monitor/bootstrap.py
+#   docker compose … exec -T glitchtip sh /twes-secrets python manage.py shell < infra/monitor/bootstrap.py
 # with OPERATOR_EMAIL set in the container's environment (exec -e). It makes the one organisation and team, and the project
 # the instance reports to, makes the operator their owner, and prints the project's DSN, the instance's SENTRY_DSN. Run
 # again, it changes nothing and prints the same DSN. PROJECT names another instance's project (staging's,

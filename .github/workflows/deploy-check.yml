@@ -19,6 +19,7 @@ on:
       - compose.backup.yaml
       - compose.backup-bucket.yaml
       - compose.deploy.yaml
+      - compose.files-bucket.yaml
       - infra/edge/**
       - infra/web/**
       - scripts/deploy/**

@@ -399,17 +399,13 @@ step "$B unhealthy: $A again on $B's schema, told, nothing lost"
 
 twes restore-commands > "$WORK/restore.txt" || fail "twes restore-commands printed nothing to run"
 grep -q -- "--set=$label " "$WORK/restore.txt" || fail "the restore commands do not name the backup made before $B: $(cat "$WORK/restore.txt")"
-ran=0
-while IFS= read -r line; do
-  [[ "$line" == "  "* ]] || continue
-  ran=$((ran + 1))
-  echo "\$ ${line#  }" >> "$WORK/restore.log"
-  # Run with this loop's input, as a block pasted into a terminal shares it: a command reading it cuts the list short.
-  (cd "$shop" && bash -euo pipefail -c "${line#  }") >> "$WORK/restore.log" 2>&1 || { cat "$WORK/restore.log" >&2; fail "a restore command failed: ${line#  }"; }
-done < "$WORK/restore.txt"
-# The hold, the stop, the checkout, the two restores, the release gone back from written down, the hold ended and the
-# start: fewer ran means the list was cut.
-((ran == 8)) || { cat "$WORK/restore.log" >&2; fail "$ran restore commands ran, not the 8 twes restore-commands prints"; }
+# Read by the shell as a block pasted into a terminal is, from its input: a command reading that input would take the
+# lines after it, and the line put after the block would never be said.
+{ sed -n 's/^  //p' "$WORK/restore.txt"; echo '[[ $? == 0 ]] && echo "the block ran whole"'; } > "$WORK/restore.sh"
+# The hold, the stop, the checkout, the two restores, the release gone back from written down, the hold ended, the start.
+[[ "$(wc -l < "$WORK/restore.sh")" == 9 ]] || { cat "$WORK/restore.txt" >&2; fail "twes restore-commands does not print its 8 commands"; }
+(cd "$shop" && bash -s < "$WORK/restore.sh") > "$WORK/restore.log" 2>&1 || true
+grep -qx "the block ran whole" "$WORK/restore.log" || { cat "$WORK/restore.txt" "$WORK/restore.log" >&2; fail "the restore commands, pasted as one block, did not all run"; }
 gone=$(sql "SELECT to_regclass('onprem_check_b') IS NULL" 2>&1) || true
 if [[ "$gone" != t ]]; then
   cat "$WORK/restore.log" >&2

@@ -75,7 +75,7 @@ state=$(dirname "$values")/state
 records=$(dirname "$values")/releases
 keys=$(dirname "$values")/release-keys
 # The shop's time, which its window is read in; the backups keep UTC.
-zone=${TWES_ZONE:-Africa/Tunis}
+zone=${TWES_ZONE:-}
 release_tags='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'
 
 # A log no line can be added to (a full disk) stops nothing: what was said is still on the terminal, and a start or a
@@ -108,6 +108,18 @@ step_end() { # [how it ended: done in, by default, or failed after]
 refuse() { echo "twes: refused — $*" >&2; exit 1; }
 value() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$values"; }
 now() { echo "${TWES_NOW:-$(date +%s)}"; }
+# The shop's own time zone, SHOP_TIME_ZONE in the values. A name no clock knows is read as UTC by date without a word, and
+# every window, day and hour told would be off: Tunis's is taken, and tick and policy say so.
+zone_known() { [[ "$1" =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ && -f "/usr/share/zoneinfo/$1" ]]; }
+if [[ -z "$zone" ]]; then
+  [[ ! -f "$values" ]] || zone=$(value SHOP_TIME_ZONE)
+  zone_known "$zone" || zone=Africa/Tunis
+fi
+zone_said() {
+  local asked
+  asked=$(value SHOP_TIME_ZONE)
+  [[ -z "$asked" ]] || zone_known "$asked" || { echo "SHOP_TIME_ZONE=$asked is no time zone this computer knows (one such as Europe/Paris): $zone is used"; return 1; }
+}
 # A state file's first line, or the default when it was never written.
 recall() { if [[ -f "$state/$1" ]]; then head -n 1 "$state/$1"; else echo "${2:-}"; fi; }
 # A state file read back later, written whole: beside itself, then moved over it, so a full disk or a power cut leaves the
@@ -509,8 +521,18 @@ release_key_confirmed() {
   pin_key "$root/infra/onprem/release-key.asc"
 }
 
+# The zone this computer's clock is set to, by its name; nothing when it keeps UTC or names none.
+computer_zone() {
+  local named=${TWES_LOCALTIME:-/etc/localtime}
+  [[ -L "$named" ]] || return 0
+  named=$(readlink "$named")
+  [[ "$named" == */zoneinfo/* ]] || return 0
+  named=${named##*/zoneinfo/}
+  [[ "$named" != Etc/* && "$named" != UTC && "$named" != Universal && "$named" != Zulu && "$named" != GMT ]] && zone_known "$named" || return 0
+  echo "$named"
+}
 install() {
-  local sender password alert folder email first second
+  local own sender password alert folder email first second
   # Each question is asked while its own answer is missing, and the value that says a group is answered is written last:
   # a refusal, a Ctrl-C or a cut in the middle of one asks it again at the next install.
   if [[ -z "$(value MAILER_DSN)" || -z "$(value MAILER_SENDER)" ]]; then
@@ -523,7 +545,12 @@ install() {
   fi
   if [[ -z "$(value ALERT_EMAIL)" ]]; then
     alert=$(address_asked "Who is mailed when something goes wrong (the developer):")
-    folder=$(ask "The backups' folder, on a second disk or a USB drive (blank: this disk):")
+    folder=$(ask "The backups' folder, on a second disk or a USB drive, such as /mnt/usb/twes, or D:\\twes under Windows (blank: this disk):")
+    # Windows' own way of writing it, which is what its Explorer shows: WSL has the drive at /mnt/<its letter>.
+    if [[ "$folder" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then
+      folder=/mnt/${BASH_REMATCH[1],,}/${BASH_REMATCH[2]//\\//}
+      say "under Windows' Linux that folder is $folder"
+    fi
     if [[ -n "$folder" ]]; then
       [[ -d "$folder" && -w "$folder" ]] || refuse "no folder at $folder that this account may write: make it, then twes install again"
       set_value BACKUP_DIRECTORY "$folder"
@@ -537,6 +564,12 @@ install() {
   # Updates come by themselves inside a daily window (docs/SPEC.md § 7, 2026-10-20 01:43): proposed from the shop's
   # hours, the night when the computer stays on, else an hour after closing, and never across midnight. Asked by a
   # first install only: a policy set afterwards (twes policy notify) is the shop's, and an install run again keeps it.
+  if [[ ! -s "$state/operator" && -z "$(value SHOP_TIME_ZONE)" ]]; then
+    # The computer's own, unless it keeps UTC, which is a server's habit and no shop's hour.
+    own=$(computer_zone)
+    [[ -z "${TWES_ZONE:-}" && -n "$own" ]] && { set_value SHOP_TIME_ZONE "$own"; zone=$own; }
+    say "the shop's time zone: $zone (SHOP_TIME_ZONE in $values)"
+  fi
   if [[ ! -s "$state/operator" && -z "$(value UPDATE_WINDOW)" ]]; then
     local night closing minutes proposed window
     night=$(ask "Does this computer stay on at night? (yes or no):")
@@ -799,6 +832,19 @@ held_why() {
   elif [[ -f "$state/reset-in-progress" ]]; then reset_cut_said
   else echo "$(hold_said): $1"; fi
 }
+# Held, nothing here says that anything is wrong: a hold forgotten once the restore is done leaves the shop with no
+# check, no update and no start at boot, in silence. Past three hours, which a restore or an export stays under, it is
+# mailed once a shop day.
+hold_left_on() {
+  local since day
+  since=$(recall hold)
+  [[ "$since" =~ ^[0-9]+$ ]] && (($(now) - since > 10800)) || return 0
+  day=$(shop_day "$(now)")
+  [[ "$(recall hold-told)" != "$day" ]] || return 0
+  note hold-told "$day"
+  mail_alert "[twes-in $(hostname)] L'installation est tenue à l'arrêt depuis le $(shop_day "$since") à $(shop_time "$since")" \
+    "Tant qu'elle l'est, plus rien n'est surveillé, aucune mise à jour ne se fait et elle ne redémarre pas avec l'ordinateur. twes status dit pourquoi. Si la restauration est terminée : twes hold off, puis twes start. Si une opération a été interrompue, twes hold off dit laquelle reprendre."
+}
 hold() {
   case "$1" in
     on)
@@ -838,23 +884,37 @@ files_tag() { # label
 # A release from before « twes tailscale » publishes 443 on every address, refused while Tailscale holds it on its own:
 # Tailscale's rule is closed first, and the shop's address there comes back with the next update.
 restore_commands() { # label, commit, address, the tag of the files copied with that backup, the release gone back from
-  local dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $values" shut=''
+  local dc held failed shut='' kept_out='' let_in=''
+  # Pasted into a shell: the values' folder may hold a space or an apostrophe, as an account's name does.
+  dc="LAN_HOST=$3 bash scripts/deploy/deploy.sh --compose $(printf '%q' "$values")"
+  held=$(printf '%q' "$state/hold") failed=$(printf '%q' "$state/failed-releases")
   if [[ -n "$(value TAILNET_HOST)" ]] && ! git -C "$root" cat-file -e "$2:compose.onprem-tailnet.yaml" 2>/dev/null; then
     tailscale_found || ts=(tailscale)
     shut="
-  $(printf '%q' "${ts[0]}") serve --https=443 off < /dev/null"
+  $(printf '%q' "${ts[0]}") serve --https=443 off < /dev/null &&"
     echo "That release does not open over Tailscale: https://$(value TAILNET_HOST) stays shut until the next update, then twes tailscale on."
   fi
+  # A release from before the hold ticks through it, and would start the shop in the middle of the restore: its tick
+  # leaves while an update holds its lock, so the terminal these run in holds it.
+  if ! git -C "$root" show "$2:scripts/onprem/twes" 2>/dev/null | grep -F 'hold (on | off)' > /dev/null; then
+    kept_out="
+  exec 8> $(printf '%q' "$state/update.lock") && flock 8 &&"
+    let_in="
+  exec 8>&- &&"
+  fi
+  # One command, each line waiting for the one before: a line that failed used to leave the next ones to run, a restore
+  # into a database never stopped among them. What fails leaves the hold on, so nothing starts by itself meanwhile.
   cat <<EOF
 Nothing was deleted. To go back to the moment before the update, on the shop's computer, in $root:
-  bash scripts/onprem/twes hold on
-  $dc stop$shut
-  git checkout --detach $2
-  $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null
-  $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --path /files --include /files --target / --no-lock < /dev/null
-  grep -sqxF -e $5 $state/failed-releases || echo $5 >> $state/failed-releases
-  rm -f $state/hold
+  bash scripts/onprem/twes hold on &&
+  $dc stop &&$shut$kept_out
+  git checkout --detach $2 &&
+  $dc run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --set=$1 --type=immediate --target-action=promote --delta restore < /dev/null &&
+  $dc run --rm --no-deps restore restic restore latest --tag $4 --host twes --path /files --include /files --target / --no-lock < /dev/null &&
+  { grep -sqxF -e $5 $failed || echo $5 >> $failed; } &&
+  rm -f $held &&$let_in
   bash scripts/onprem/twes start
+A line that fails stops the rest, the installation held: read its answer, then run what is left from that line on.
 docs/RUNBOOK.md, « Restore a shop », gives each step and what to check after it.
 EOF
 }
@@ -875,6 +935,22 @@ restore_last() {
   restore_commands "$label" "$previous" "$(recall lan-host 127.0.0.1)" "$files" "$newest"
 }
 
+# The releases as they are upstream now. A tag made again there is taken again (its signature is read each time): git
+# refuses to move one it holds, so a tag moved upstream failed every later fetch, which read as no network and left the
+# shop on its release for good. One deleted there goes here too, or the shop would still take a release withdrawn; the
+# ones this computer ran stay, as going back to one names it by its tag.
+fetch_releases() {
+  local there tag commit
+  git -C "$root" fetch --quiet --force --tags origin || return 1
+  there=$(git -C "$root" ls-remote --tags --refs origin 'v*') || return 1
+  [[ -n "$there" ]] || return 0
+  while read -r tag; do
+    ! grep -q "refs/tags/$tag\$" <<<"$there" || continue
+    commit=$(git -C "$root" rev-parse "refs/tags/$tag^{commit}") || return 1
+    [[ -f "$records/$commit.env" ]] || grep -sqF -e "$commit" "$records/history" || git -C "$root" tag -d "$tag" > /dev/null
+  done < <(git -C "$root" tag --list 'v*')
+}
+
 update() {
   local auto=${1:-} newest current previous='' label='' failure address why code=0 kept start_steps
   exec 8> "$state/update.lock"
@@ -883,7 +959,7 @@ update() {
   ! on_hold || refuse "$(held_why "no update until twes hold off")"
   resume_cut_update held
   return_checkout
-  git -C "$root" fetch --quiet --tags origin || { say "the releases could not be read (no network?): nothing changed"; return 1; }
+  fetch_releases || { say "the releases could not be read (no network?): nothing changed"; return 1; }
   # The whole list read, its first line kept: head leaving at the first line cut git off mid-write once the list passed
   # one write (about 300 tags), and pipefail with set -e stopped the update on its SIGPIPE.
   newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
@@ -1120,6 +1196,8 @@ set_value() { # name value
   # The pair reaches awk through its environment: -v would turn a backslash in the value (a folder's name) into an
   # escape, and a \n into a second line of the file.
   local tmp=$values.new.$$
+  # One line is one value: a second line in it would be read as another value, whoever gave it.
+  [[ "$2" != *$'\n'* && "$2" != *$'\r'* ]] || { echo "twes: refused — $1 holds a line end: the file stays as it was" >&2; return 1; }
   if TWES_K=$1 TWES_V=$2 awk 'BEGIN { k = ENVIRON["TWES_K"]; v = ENVIRON["TWES_V"] }
     index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next } { print } END { if (!done) print k "=" v }' \
     "$values" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$values"; then return 0; fi
@@ -1129,6 +1207,8 @@ set_value() { # name value
 }
 
 policy() {
+  local why
+  why=$(zone_said) || refuse "$why"
   case "${1:-}" in
     auto)
       [[ "${2:-}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || refuse "a window is HH:MM-HH:MM in the shop's time, such as 13:00-14:00"
@@ -1159,10 +1239,11 @@ offsite() {
 }
 
 # What the backup service wrote down, as `<step> <line>`, one step a line; fails when the service does not answer. The
+# backups' folder is said as they see it, `folder-id <the identity in it, or none>`, on a folder that has one. The
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
 # where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep.
 backup_outcomes() {
-  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy files verify archive-check archive-hole archive-waiting restore-check restore-check-data offsite offsite-check yearly; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy files verify archive-check archive-hole archive-waiting restore-check restore-check-data offsite offsite-check yearly; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; [ -z "$BACKUP_FOLDER_ID" ] || echo "folder-id $(head -n 1 /backup/twes-in-backups.id 2>/dev/null || echo none)"; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
 }
 # The copy the month's restore check serves a while (RESTORE_CHECK_SERVES, compose.backup-local.yaml): the application's
 # data checks that hold on a copy run on it from the api, as the application's own role over the compose network, and
@@ -1244,7 +1325,7 @@ backup_late() { # the step the schedule runs, empty when none; the seconds awake
     note "backup-late-$step-told" "$day"
     if ((seconds > 31536000)); then since="n'a jamais abouti"; else since="est en retard depuis $((seconds / 3600)) h"; fi
     alert installation.backup_stopped "Sauvegarde en retard : $step" \
-      "La sauvegarde « $step » $since, dont plus de $((counted / 3600)) h ordinateur allumé : elle est arrêtée à chaque extinction avant sa fin, ou ne démarre pas. Laisser l'ordinateur allumé jusqu'à ce qu'elle aboutisse, ou suivre docs/RUNBOOK.md « A shop's backups say they stopped »." \
+      "La sauvegarde « $step » $since, dont plus de $((counted / 3600)) h ordinateur allumé : elle est arrêtée à chaque extinction avant sa fin, ne démarre pas, ou n'atteint pas le stockage distant faute d'internet. Laisser l'ordinateur allumé jusqu'à ce qu'elle aboutisse, ou suivre docs/RUNBOOK.md « A shop's backups say they stopped »." \
       "step=$step"
   done <<<"$lines"
 }
@@ -1288,6 +1369,20 @@ backup_folder_missing() { # why
     mail_alert "[twes-in $(hostname)] Le dossier des sauvegardes n'est pas là" \
       "Le dossier $(value BACKUP_DIRECTORY) est absent : rien n'est sauvegardé. Rebranchez le disque des sauvegardes, puis lancez twes start. L'application tourne ; la base garde ses changements jusqu'au retour du disque."
   fi
+}
+
+# A container keeps the folder it was started on: a drive unplugged then plugged back in is another mount, which the
+# database and the backup service see only once started again, and compose leaves alone a container whose configuration
+# did not change, so twes start mends nothing. Once a shop day at most: the shop waits a few seconds, and a restart that
+# did not mend it would come back every quarter hour.
+reopen_backup_folder() { # the identity they see in it, or none
+  local day
+  [[ -n "$1" && "$1" != "$(value BACKUP_FOLDER_ID)" ]] || return 0
+  day=$(shop_day "$(now)")
+  [[ "$(recall folder-reopened)" != "$day" ]] || return 0
+  note folder-reopened "$day"
+  say "the backups' folder is back, and the database and the backup service still hold the one from before: both started again on it"
+  compose restart postgres backup || say "they could not be started again: twes start, or restart the computer"
 }
 
 # The disks a folder is on, one a line: two partitions of one disk die together, and so read as one. Where the computer
@@ -1375,7 +1470,7 @@ clock_off() { # when the computer has been awake since
 }
 
 tick() {
-  local address failing line step t policy window newest current day outcomes why last awake running awake_for section read_releases=''
+  local address failing line step t policy window newest='' current='' day outcomes why last awake running awake_for section read_releases=''
   exec 8> "$state/update.lock"
   flock -n 8 || return 0
   [[ -f "$state/lan-host" ]] || { say "not started yet: twes start"; return 0; }
@@ -1389,7 +1484,13 @@ tick() {
   note last-tick "$(now)"
   clock_set_back
   awake=$(awake_since)
-  if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
+  if on_hold; then
+    say "$(held_why "nothing done until twes hold off")"
+    send_held_mails
+    hold_left_on
+    return 0
+  fi
+  why=$(zone_said) || say "$why"
   resume_cut_update held
   (return_checkout) || say "tried again at the next tick"
   address=$(lan_address)
@@ -1463,12 +1564,25 @@ tick() {
         if [[ "$t" =~ ^[0-9]+$ ]] && (((t < $(now) - awake ? t : $(now) - awake) > 5400)); then
           backup_stopped "Le calendrier des sauvegardes n'a pas tourné depuis plus d'une heure et demie alors que l'ordinateur et l'application tournent."
         fi
+      elif [[ "$step" == folder-id ]]; then
+        : # read below, once the folder itself is known to be there
+      # The bucket out of reach is the internet's evening, not a backup that failed: the copy leaves once it is back, and
+      # what stays late is told by backup_late, whose count these leave alone.
+      elif [[ "$line" == *" failed the off-site storage could not be reached"* ]]; then
+        :
       # The hourly look at the archive that could not look (its drive away) fails every hour: the folder's own mail and
       # « Sauvegarde en retard » tell it once a day. What it finds is archive-hole's.
       elif [[ "$line" == *" failed "* && "$step" != archive-check ]] && ! listed "$line" backup-alerted; then
         append backup-alerted "$line"
         # A whole try, told: its lateness is counted afresh from here.
         rm -f "$state/backup-late-$step"
+        # The schedule runs these again every half hour, and each failure is a new one: told once a shop day.
+        case "$step" in
+          full|diff|copy|files|offsite)
+            day=$(shop_day "$(now)")
+            [[ "$(recall "backup-failed-$step")" != "$day" ]] || continue
+            note "backup-failed-$step" "$day" ;;
+        esac
         case "$step" in
           archive-hole) section='A hole in the archive' ;;
           archive-waiting) section='Changes wait for the archive' ;;
@@ -1491,7 +1605,11 @@ tick() {
     backup_stopped "Le service des sauvegardes ne répond pas alors que l'ordinateur et l'application tournent depuis plus d'une heure."
   fi
 
-  why=$(backup_folder_ready) || backup_folder_missing "$why"
+  if why=$(backup_folder_ready); then
+    reopen_backup_folder "$(sed -n 's/^folder-id //p' <<<"$outcomes")"
+  else
+    backup_folder_missing "$why"
+  fi
   offsite_untold
   escrow_untold # scripts/onprem/lib/escrow.sh
   yearly_untold # scripts/onprem/lib/yearly.sh
@@ -1501,7 +1619,7 @@ tick() {
   case "$policy" in
     off) return 0 ;;
     notify)
-      git -C "$root" fetch --quiet --tags origin || return 0
+      fetch_releases || return 0
       newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
       current=$(tag_of "$(running)")
       if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once && ! listed "$newest" notified; then
@@ -1515,7 +1633,7 @@ tick() {
     auto)
       # A release bringing the mend of a security defect does not wait for the window: its own, or one it left behind
       # before this computer took it. A mark is read only once its tag verifies.
-      if git -C "$root" fetch --quiet --tags origin; then
+      if fetch_releases; then
         read_releases=yes
         newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
         current=$(tag_of "$(running)")
@@ -1526,6 +1644,7 @@ tick() {
         fi
       fi
       window=$(value UPDATE_WINDOW)
+      windows_missed "$read_releases" "$newest" "$current" "$window"
       [[ "$window" =~ ^[0-9]{2}:[0-9]{2}-[0-9]{2}:[0-9]{2}$ ]] || { say "UPDATE_POLICY=auto without a window: nothing applied (twes policy auto HH:MM-HH:MM)"; return 0; }
       t=$(shop_time "$(now)")
       [[ ! "$t" < "${window%-*}" && "$t" < "${window#*-}" ]] || return 0
@@ -1536,10 +1655,46 @@ tick() {
       # The day's try is one that could be made: a line down as the window opens leaves it to the window's next tick.
       [[ -n "$read_releases" ]] || { say "the releases could not be read (no network?): tried again at the next tick of the window"; return 0; }
       note update-tried "$day"
+      rm -f "$state/release-waiting"
       flock -u 8
       update --auto ;;
     *) say "UPDATE_POLICY=$policy: auto, notify or off" ;;
   esac
+}
+
+# The days of a date (YYYY-MM-DD) since a fixed one, as GNU date and BSD date read a date each their own way.
+day_number() {
+  local y m d a
+  IFS=- read -r y m d <<<"$1"
+  y=$((10#$y)) m=$((10#$m)) d=$((10#$d))
+  a=$(((14 - m) / 12)) y=$((y + 4800 - a)) m=$((m + 12 * a - 3))
+  echo $((d + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400))
+}
+# How many windows ended by then, from the same fixed day.
+windows_ended() { # moment, the window's end
+  local ended
+  ended=$(day_number "$(shop_day "$1")")
+  [[ "$(shop_time "$1")" < "$2" ]] || ended=$((ended + 1))
+  echo "$ended"
+}
+# A release out that no window applied: the computer is off or asleep in each, or started within the half hour before,
+# and « updates by themselves » is then a promise nobody keeps. After three windows missed since it was first seen here,
+# the owners are told in the application and the developer is mailed, once for that release. One tried says so itself, and
+# starts the count again; one that failed or was refused here was told then.
+windows_missed() { # whether the releases were read, the newest, the one running, the window
+  local tag since
+  [[ -n "$1" && -n "$2" && "$4" =~ ^[0-9]{2}:[0-9]{2}-[0-9]{2}:[0-9]{2}$ ]] || return 0
+  ! listed "$2" failed-releases && ! listed "$2" refused-releases || return 0
+  ! git -C "$root" merge-base --is-ancestor "refs/tags/$2" "$(running)" || return 0
+  read -r tag since <<<"$(recall release-waiting)"
+  if [[ "$tag" != "$2" || ! "$since" =~ ^[0-9]+$ ]] || ((since > $(now))); then note release-waiting "$2 $(now)"; return 0; fi
+  (($(windows_ended "$(now)" "${4#*-}") - $(windows_ended "$since" "${4#*-}") >= 3)) || return 0
+  ! listed "$2" windows-missed-told || return 0
+  append windows-missed-told "$2"
+  say "$2 is out and three update windows ($4) passed without it: the owners and the developer are told"
+  tell installation.update_available "version=$2" "previous=${3:--}"
+  mail_alert "[twes-in $(hostname)] $2 attend : trois fenêtres de mise à jour manquées" \
+    "La fenêtre de mise à jour ($4, heure de $zone) est passée trois fois sans que $2 soit appliquée : l'ordinateur est sans doute éteint ou en veille à cette heure-là, ou allumé depuis moins d'une demi-heure. Il tourne sur ${3:-une version sans étiquette}. Choisissez une heure où il est allumé (twes policy auto HH:MM-HH:MM), ou appliquez-la maintenant (twes update)."
 }
 
 # --- Signs of an attack ------------------------------------------------------------------------------------------------

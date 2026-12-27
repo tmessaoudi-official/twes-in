@@ -25,8 +25,24 @@ d=$(project); edit "$d/infra/monitor/compose.yaml" '0,/^  glitchtip-db:/{/^  gli
 }'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a published database port is named" $? 1 "$out" "glitchtip-db publishes"
 
-d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${MONITOR_TOKEN:?[^}]*}/${MONITOR_TOKEN:-x}/'
-out=$(bash "$GATE" --root "$d" 2>&1); check "a required value given a default is named" $? 1 "$out" "MONITOR_TOKEN is not required"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/\${ALERT_TO:?[^}]*}/${ALERT_TO:-x}/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a required value given a default is named" $? 1 "$out" "ALERT_TO is not required"
+
+# A secret in an environment is shown by docker inspect; one mounted and read by nothing, or left out of the digest, never arrives.
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/^      VALKEY_URL: ""/&\n      EMAIL_HOST_PASSWORD: "${ALERT_SMTP_PASSWORD:?set it}"/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a secret written in an environment is named" $? 1 "$out" "the value of ALERT_SMTP_PASSWORD is written"
+d=$(project); edit "$d/infra/monitor/compose.yaml" '/^  telegram_token:$/,/TELEGRAM_TOKEN$/d; s/, telegram_token\]/]/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a secret that is no compose secret is named" $? 1 "$out" "TELEGRAM_TOKEN is no compose secret"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/, telegram_token\]/]/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a secret no service mounts is named" $? 1 "$out" "no service mounts TELEGRAM_TOKEN"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/^secrets:$/&\n  spare:\n    environment: SPARE/; s/, telegram_token\]/, telegram_token, spare]/'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a secret the gate does not know is named" $? 1 "$out" "the compose secret SPARE is not in SECRETS"
+d=$(project); edit "$d/infra/monitor/compose.yaml" 's/^    entrypoint: \[sh, \/twes-secrets\]$//'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a secret mounted that nothing reads is named" $? 1 "$out" "glitchtip mounts"
+d=$(project); edit "$d/infra/monitor/compose.yaml" '/POSTGRES_PASSWORD_FILE/d'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a database password no file points at is named" $? 1 "$out" "glitchtip-db mounts"
+d=$(project); edit "$d/infra/monitor/compose.yaml" '/^  twes.secrets-digest:/d'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a changed secret that would never arrive is named" $? 1 "$out" "without the label twes.secrets-digest"
 
 for written in '${NEW_TOKEN:-}' '${NEW_TOKEN}' '$NEW_TOKEN'; do
   d=$(project); edit "$d/infra/monitor/compose.yaml" "s/^      VALKEY_URL: \"\"/&\n      NEW_TOKEN: \"$written\"/"

@@ -1,0 +1,23 @@
+# Newer versions that cannot be taken yet (scripts/outdated.sh, « make outdated », weekly by .github/workflows/outdated.yml):
+# « <name>@<version> exp:YYYY-MM-DD », which holds that version and everything beneath it (typescript@7 holds 7.1.2), then
+# the reason on the comment lines below. Only what refuses the version belongs here (docs/UPDATE.md, rule 5), never a wish
+# to wait: from its date on the version is listed again, and the reason is read again before the date is moved.
+
+typescript@7 exp:2027-02-28
+#   Angular's compiler and typescript-eslint ask for less than 6.1
+
+doctrine/orm@3.8 exp:2027-02-28
+#   no longer counts two saves of one second as a change: a document whose lines alone moved kept its version, and a stale
+#   editor was not refused
+
+doctrine/dbal@4.6 exp:2027-02-28
+#   deprecates what ORM 3.7 calls: taken with ORM 3.8
+
+postgres@19 exp:2027-06-30
+#   a major rewrites a shop's stored data: it needs its own upgrade path first
+
+js-yaml@5 exp:2027-06-30
+#   an override mending what @hey-api/json-schema-ref-parser pins (4.2.0): it stays on that package's major
+
+cross-spawn@8 exp:2027-06-30
+#   an override mending what @hey-api/shared pins (7.0.6), and eslint asks for ^7.0.6: it stays on their major

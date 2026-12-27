@@ -4,6 +4,9 @@
 #   ports      only the edge publishes, on 80, 443 and 443/udp: Docker's published ports pass by the host's firewall
 #   required   every value the compose file reads has no default, so a monitor missing one stops before starting
 #              anything, but the few listed in DEFAULTED with why each may be left out
+#   mounted    the secrets (SECRETS) are compose secrets: no value of one is written in the configuration, where
+#              `docker inspect` and `docker compose config` show it, each is mounted by a service that reads it, and that
+#              service carries the label twes.secrets-digest, without which a changed one never reaches it
 #   sign-up    GlitchTip lets nobody sign up or open an organisation
 #   logs       every service rotates its output, 10 MB × 5
 #   public     the status page is public, so every line of gatus.yaml hides its address, host, port, conditions and
@@ -36,10 +39,14 @@ finish() {
 REQUIRED=(TWES_HOST STATUS_HOST ERRORS_HOST EDGE_TLS MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN ALERT_SMTP_HOST ALERT_SMTP_PORT
   ALERT_SMTP_USERNAME ALERT_SMTP_PASSWORD ALERT_FROM ALERT_TO TELEGRAM_TOKEN TELEGRAM_CHAT_ID GLITCHTIP_SECRET_KEY
   GLITCHTIP_DB_PASSWORD)
+# Those of them that are secrets: monitor-up.sh refuses an empty one, since compose mounts an empty file for it.
+SECRETS=(MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN ALERT_SMTP_PASSWORD TELEGRAM_TOKEN GLITCHTIP_SECRET_KEY GLITCHTIP_DB_PASSWORD)
+is_secret() { [[ " ${SECRETS[*]} " == *" $1 "* ]]; }
 # The values a monitor may start without, each with why.
 declare -A DEFAULTED=(
   [ALERT_SMTP_STARTTLS]="the relay is spoken to over TLS unless the values file says false: left out, it is the safe answer"
-  [TWES_MOUNTS_DIGEST]="worked out by the start command, never typed: docker compose reads the file once before it exists"
+  [TWES_MOUNTS_DIGEST]="worked out by monitor-up.sh, never typed: docker compose reads the file once before it exists"
+  [TWES_SECRETS_DIGEST]="worked out by monitor-up.sh, as TWES_MOUNTS_DIGEST"
 )
 lines=0
 monitor=$root/infra/monitor
@@ -50,16 +57,41 @@ done
 
 env_file=$(mktemp); trap 'rm -f "$env_file"' EXIT
 compose() {
-  printf '%s=gate\n' "$@" > "$env_file"
+  # A secret's value is unlike any other, so finding it anywhere is the finding.
+  local name; for name in "$@"; do if is_secret "$name"; then printf '%s=GateValue%s\n' "$name" "${name//_/}"; else printf '%s=gate\n' "$name"; fi; done > "$env_file"
   (cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$env_file" -f infra/monitor/compose.yaml config --format json 2>&1)
 }
 config=$(compose "${REQUIRED[@]}") || { problem "docker compose config failed: $config"; finish; }
 for name in "${REQUIRED[@]}"; do
+  is_secret "$name" && continue
   without=()
   for other in "${REQUIRED[@]}"; do [[ "$other" == "$name" ]] || without+=("$other"); done
   out=$(compose "${without[@]}")
   if [[ $? -eq 0 || "$out" != *"$name"* ]]; then problem "$name is not required: a monitor without it would start on a default"; fi
 done
+
+for name in "${SECRETS[@]}"; do
+  [[ "$config" != *"GateValue${name//_/}"* ]] || problem "the value of $name is written in the configuration: hand it as a compose secret"
+  [[ "$(jq -r --arg n "$name" '[(.secrets // {})[] | select(.environment == $n)] | length' <<<"$config")" == 1 ]] \
+    || problem "$name is no compose secret (secrets: … environment: $name)"
+  [[ "$(jq -r --arg n "$name" '[(.secrets // {}) | to_entries[] | select(.value.environment == $n) | .key] as $keys
+    | [.services[] | (.secrets // [])[] | .source | select(. as $s | $keys | index($s))] | length' <<<"$config")" != 0 ]] \
+    || problem "no service mounts $name"
+done
+while IFS= read -r name; do
+  is_secret "$name" || problem "the compose secret $name is not in SECRETS: monitor-config.sh would not hold it"
+done < <(jq -r '(.secrets // {})[] | .environment // "(none)"' <<<"$config")
+# Who reads a mounted secret: twes-secrets as the entrypoint, gatus-config.sh, or a <NAME>_FILE pointing at it.
+while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[] | .key as $s | .value as $v
+  | select(($v.secrets // []) | length > 0)
+  | (select(($v.labels // {}) | has("twes.secrets-digest") | not)
+     | "\($s) mounts a secret without the label twes.secrets-digest: a changed one would never reach it"),
+    (($v.entrypoint // []) | join(" ") | test("^sh /(twes-secrets|gatus-config\\.sh)")) as $reads
+    | select($reads | not)
+    | ([($v.environment // {}) | to_entries[] | select(.key | endswith("_FILE")) | .value]) as $files
+    | $v.secrets[] | .target as $t | select($files | map(split("/") | last) | index($t | split("/") | last) | not)
+    | "\($s) mounts \($t) and nothing reads it"' <<<"$config")
+wait "$!" || problem "the secrets of the services could not be read: jq stopped before its end (exit $?)"
 
 # Read from the file itself: a value given a default is one compose never asks for, so no list of names would show it.
 declare -A read_from=()

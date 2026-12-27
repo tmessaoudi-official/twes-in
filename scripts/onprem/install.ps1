@@ -238,7 +238,7 @@ if ((Invoke-Ubuntu "test -d ~/twes-in/.git || git clone --quiet '$Repository' ~/
 # checkout stays on it, or goes back to it: moved without an update, every start and backup after it is refused. An update
 # cut short or a hold (a restore, an import) has the checkout where it needs it. A checkout with changes of its own is
 # left as it is, and the check below refuses it.
-$atRelease = 'cd ~/twes-in || exit 1; git diff --quiet HEAD || exit 0; h=~/.twes-in; r=; test ! -f $h/releases/history || r=$(awk ''$2 ~ /^(deployed|started)$/ { r = $3 } END { print r }'' $h/releases/history); case $r in ?*) test -s $h/state/update-in-progress || test -f $h/state/hold || git checkout --quiet --detach $r || exit 6; exit 0 ;; esac; git fetch --quiet --tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | sed -n 1p) && case $t in v*) ;; *) exit 1 ;; esac && git checkout --quiet --detach $t'
+$atRelease = 'cd ~/twes-in || exit 1; git diff --quiet HEAD || exit 0; h=~/.twes-in; r=; test ! -f $h/releases/history || r=$(awk ''$2 ~ /^(deployed|started)$/ { r = $3 } END { print r }'' $h/releases/history); case $r in ?*) test -s $h/state/update-in-progress || test -f $h/state/hold || git checkout --quiet --detach $r || exit 6; exit 0 ;; esac; git fetch --quiet --force --tags --prune --prune-tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | sed -n 1p) && case $t in v*) ;; *) exit 1 ;; esac && git checkout --quiet --detach $t'
 switch (Invoke-Ubuntu $atRelease) {
     0 { }
     6 { Stop-Install "the checkout ~/twes-in in $Distribution could not go back to the release that runs here: read git's answer above." }

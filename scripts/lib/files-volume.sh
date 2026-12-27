@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Sourced by the checks that install a shop for real: where the application's files go when this machine's disk is fuller
+# Sourced by the checks that install the application for real: where the application's files go when this machine's disk is fuller
 # than a shop's may be.
 #
 # The deep health is unhealthy under 20 % of the disk free (app.health.disk_free_minimum), and an update that ends unhealthy

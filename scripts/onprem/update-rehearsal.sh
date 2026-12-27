@@ -49,6 +49,8 @@ fail() { echo "update-rehearsal: FAIL — $*" >&2; exit 1; }
 # Who holds the edge's ports, said when a start fails rather than « address already in use » left to be guessed at.
 # shellcheck source=scripts/lib/edge-ports.sh
 source "$root/scripts/lib/edge-ports.sh"
+# shellcheck source=scripts/lib/files-volume.sh
+source "$root/scripts/lib/files-volume.sh"
 twes() { bash "$shop/scripts/onprem/twes" "$@"; }
 dc() { (cd "$shop" && LAN_HOST=$(cat "$state/lan-host") bash scripts/deploy/deploy.sh --compose "$values" "$@"); }
 sql() { dc exec -T postgres psql -U twes -d twes -tAc "$1"; }
@@ -57,6 +59,7 @@ value() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) }
 cleanup() {
   local status=$? revision part
   if ((status != 0)) && [[ -f "$state/lan-host" ]]; then dc logs --no-color --tail 60 edge web api migrate 2>/dev/null || true; fi
+  files_volume_gone "$PROJECT"
   docker compose -p "$PROJECT" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
   docker rm -f "$REGISTRY_NAME" >/dev/null 2>&1 || true
@@ -98,6 +101,7 @@ step "$A ($from_commit) and $to ($to_commit) taken, the rehearsal's key made"
 
 docker run -d --name "$REGISTRY_NAME" --log-opt max-size=10m --log-opt max-file=5 -p "127.0.0.1:$REGISTRY_PORT:5000" "$REGISTRY_IMAGE" >/dev/null
 for _ in $(seq 1 30); do (exec 3<>"/dev/tcp/127.0.0.1/$REGISTRY_PORT") 2>/dev/null && break; sleep 1; done
+files_volume "$PROJECT" "$REGISTRY_IMAGE" || fail "the files' volume could not be made"
 # A release out is copied, never built again: a Dockerfile of that day pins Debian packages the distribution has since
 # replaced and dropped, and the images a rebuild makes are not those a shop runs. The digest is the same in both registries.
 copy_released() { # tag: its three images, from where the release published them to the rehearsal's registry

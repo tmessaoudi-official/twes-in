@@ -35,9 +35,12 @@ for lost in NO_DOCKER NO_DF NO_VOLUME; do
 done
 FREE=0 run files_volume_gone twes-x > /dev/null; check "let go before the project's volumes are removed" "$(grep -qx 'rm -f twes-x-files' "$TMPDIR/calls"; echo $?)" "$(cat "$TMPDIR/calls")"
 
-# Every check that installs a shop and reads its deep health: held while it runs, let go wherever it removes the volumes.
-for check in onprem-check; do
-  file=$root/scripts/onprem/$check.sh
-  check "$check takes its files' volume from here and lets it go" "$(grep -q '^files_volume ' "$file" && grep -q 'files_volume_gone ' "$file"; echo $?)"
+# Every check that installs the application and reads its deep health: held while it runs, let go wherever it removes the
+# volumes. move-check alone cannot: twes reset, which it tries, removes every volume itself, and one held would refuse it;
+# it runs where the disk has room, as CI's does.
+mapfile -t checks < <(grep -rl 'health/deep' "$root"/scripts/*/*-check.sh "$root"/scripts/*/*-rehearsal.sh | grep -v '/move-check.sh$')
+check "every check reading the deep health is found" "$((${#checks[@]} >= 3 ? 0 : 1))" "${checks[*]}"
+for file in "${checks[@]}"; do
+  check "$(basename "$file" .sh) takes its files' volume from here and lets it go" "$(grep -q '^files_volume ' "$file" && grep -q 'files_volume_gone ' "$file"; echo $?)"
 done
 echo; echo "files volume: $pass passed, $fail failed"; exit $((fail > 0))

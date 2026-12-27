@@ -616,6 +616,15 @@ check "  told as such" 0 0 "$(mailed)" "n'est pas celui des sauvegardes"
 [[ ! -e "$TMPDIR/usb/twes-in-backups.id" ]]; check "  and never named the backups' folder in its place" $? 0 "$(ls -A "$TMPDIR/usb")" ""
 rmdir "$TMPDIR/usb"; mv "$TMPDIR/usb-away" "$TMPDIR/usb"
 out=$(twes "$d" start); [[ "$out" != *"backups' folder"* ]]; check "the drive back: nothing said" $? 0 "$out" ""
+# A container keeps the folder it was started on: the drive plugged back in is another mount, which it does not see until
+# it is started again, and compose leaves a container alone whose configuration did not change.
+id=$(value_of "$d" BACKUP_FOLDER_ID); rm -f "$d/etc/state/folder-reopened"
+out=$(OUTCOMES="folder-id none\ndue-age 60 ran\n" twes "$d" tick); check "the drive plugged back under running containers: both started again on it" $? 0 "$(deployed)" "restart postgres backup"
+check "  said" 0 0 "$out" "is back"
+out=$(AT=$((NOON + 900)) OUTCOMES="folder-id none\ndue-age 60 ran\n" twes "$d" tick); [[ "$(deployed)" != *"restart postgres"* ]]; check "  once a day at most: a restart that did not mend it is not repeated" $? 0 "$(deployed)" ""
+rm -f "$d/etc/state/folder-reopened"; out=$(OUTCOMES="folder-id $id\ndue-age 60 ran\n" twes "$d" tick); [[ "$(deployed)" != *"restart postgres"* ]]; check "  seen by them: nothing started again" $? 0 "$(deployed)" ""
+mv "$TMPDIR/usb" "$TMPDIR/usb-away"; out=$(OUTCOMES="folder-id none\ndue-age 60 ran\n" twes "$d" tick); [[ "$(deployed)" != *"restart postgres"* ]]; check "  still away: nothing started again" $? 0 "$(deployed)" ""
+mv "$TMPDIR/usb-away" "$TMPDIR/usb"
 d=$(installed); mkdir -p "$TMPDIR/old-usb"; echo "BACKUP_DIRECTORY=$TMPDIR/old-usb" >> "$d/etc/install.env"
 out=$(twes "$d" start); check "an install from before the identity: its folder named at start" $? 0 "$(cat "$TMPDIR/old-usb/twes-in-backups.id")" "$(value_of "$d" BACKUP_FOLDER_ID)"
 [[ -n "$(value_of "$d" BACKUP_FOLDER_ID)" ]]; check "  in the values too" $? 0 "$(cat "$d/etc/install.env")" ""
@@ -632,6 +641,16 @@ d=$(bare)
 out=$(NIGHT=no CLOSING=22:00 answers | twes "$d" install); check "  closing at 22:00: the window that would end at 24:00 starts at midnight" $? 0 "$(value_of "$d" UPDATE_WINDOW)" "00:00-01:00"
 d=$(bare)
 out=$(WINDOW=13:00-14:00 answers | twes "$d" install); check "another window typed: taken" $? 0 "$(value_of "$d" UPDATE_POLICY) $(value_of "$d" UPDATE_WINDOW)" "auto 13:00-14:00"
+d=$(bare); out=$(BACKUPS='D:\no such\drive' answers | twes "$d" install); check "a folder written as Windows writes it: read where its Linux has the drive" $? 1 "$out" "no folder at /mnt/d/no such/drive"
+# The window, the days and the hours told are the shop's: its computer's own zone, not another country's.
+ln -sfn /usr/share/zoneinfo/Europe/Paris "$TMPDIR/localtime"; d=$(bare); out=$(answers | TWES_LOCALTIME="$TMPDIR/localtime" twes "$d" install)
+check "the computer's own time zone taken at install" $? 0 "$(value_of "$d" SHOP_TIME_ZONE)" "Europe/Paris"
+check "  and said" 0 0 "$out" "the shop's time zone: Europe/Paris"
+ln -sfn /usr/share/zoneinfo/Etc/UTC "$TMPDIR/localtime"; d=$(bare); out=$(answers | TWES_LOCALTIME="$TMPDIR/localtime" twes "$d" install)
+check "  one that keeps UTC names no shop's: Tunis's, and none written" $? 0 "[$(value_of "$d" SHOP_TIME_ZONE)] $out" "the shop's time zone: Africa/Tunis"
+[[ -z "$(value_of "$d" SHOP_TIME_ZONE)" ]]; check "  the values left without one" $? 0 "$(value_of "$d" SHOP_TIME_ZONE)" ""
+ln -sfn /usr/share/zoneinfo/UTC "$TMPDIR/localtime"; d=$(bare); out=$(answers | TWES_LOCALTIME="$TMPDIR/localtime" twes "$d" install)
+[[ -z "$(value_of "$d" SHOP_TIME_ZONE)" ]]; check "  whichever way its link names it" $? 0 "$(value_of "$d" SHOP_TIME_ZONE)" ""
 d=$(bare)
 out=$(WINDOW=soon answers | twes "$d" install); check "a window that is none: refused, saying how one is written" $? 1 "$out" "a window is HH:MM-HH:MM"
 d=$(bare)
@@ -785,7 +804,7 @@ check "  everything stopped before the checkout, while its services are known" 0
 # The steps after the checkout run the release gone back to, which may predate the hold: its file is removed by name.
 check "  the hold ended just before the start" 0 0 "$(grep -B 1 '^  bash scripts/onprem/twes start$' <<<"$out" | head -n 1)" "  rm -f $d/etc/state/hold"
 # Pasted as one block, a command reading its input would take the lines after it as that input, and they never run.
-runs=$(grep -c ' run --rm ' <<<"$out"); safe=$(grep -c ' run --rm .* < /dev/null$' <<<"$out")
+runs=$(grep -c ' run --rm ' <<<"$out"); safe=$(grep -c ' run --rm .* < /dev/null &&$' <<<"$out")
 check "  safe to paste as one block: both restores read no input" 0 0 "$runs $safe" "2 2"
 # A release refused or not downloaded after it changed nothing here: what goes back is still the update before it.
 echo "v2026.10.20.0 $(git -C "$d/twes-in" rev-parse "$OLD^{commit}") 20261001-101500F" > "$d/etc/state/last-update"
@@ -801,7 +820,7 @@ out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d"
 # A release from before « twes tailscale » publishes 443 on every address, which Tailscale's rule would keep it from.
 d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); echo 'TAILNET_HOST=shop-pc.tail0000.ts.net' >> "$d/etc/install.env"
 out=$(twes "$d" restore-commands); check "restore-commands to a release without Tailscale, the shop on it: its rule closed after the stop, before the checkout" $? 0 \
-  "$(sed -n 's/^  //p' <<<"$out" | grep -A 1 ' stop$' | tail -n 1)" "tailscale serve --https=443 off < /dev/null"
+  "$(sed -n 's/^  //p' <<<"$out" | grep -A 1 ' stop &&$' | tail -n 1)" "tailscale serve --https=443 off < /dev/null"
 check "  said" 0 0 "$out" "https://shop-pc.tail0000.ts.net stays shut until the next update, then twes tailscale on"
 git -C "$d/twes-in" checkout -q --detach "$OLD"; : > "$d/twes-in/compose.onprem-tailnet.yaml"; git -C "$d/twes-in" add compose.onprem-tailnet.yaml
 git -C "$d/twes-in" -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false commit -qm layer
@@ -810,11 +829,13 @@ out=$(twes "$d" restore-commands); [[ "$out" == *"git checkout --detach"* && "$o
 # The release gone back to runs its own script, which may never write that down: the commands printed do, before it runs.
 d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); twes "$d" policy auto 13:00-15:00 >/dev/null
 sed -n 's/^  //p' <<<"$(twes "$d" restore-commands)" > "$d/block"
-[[ "$(tail -n 1 "$d/block")" == "bash scripts/onprem/twes start" ]] && sed -i '$d' "$d/block"
+bash -n "$d/block"; check "the restore commands, pasted as one block, read as one command" $? 0 "$(cat "$d/block")" ""
+[[ "$(grep -c ' &&$' "$d/block")" == "$(($(wc -l < "$d/block") - 1))" ]]; check "  each waiting for the one before: nothing goes on past a failed line" $? 0 "$(cat "$d/block")" ""
+[[ "$(tail -n 1 "$d/block")" == "bash scripts/onprem/twes start" ]] && sed -i -e '$d' "$d/block" && sed -i -e '$ s/ &&$//' "$d/block"
 out=$(cd "$d/twes-in" && TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_NOW=$NOON bash -euo pipefail "$d/block" 2>&1)
 check "the restore commands run as printed, up to the start" $? 0 "$out" "held: tick and update act on nothing"
 check "  the release gone back from written down before the older one starts" 0 0 "[$(cat "$d/etc/state/failed-releases" 2>&1)]" "[$NEW]"
-bash -euo pipefail -c "$(grep -F failed-releases "$d/block")"; check "  once, however often they run" $? 0 "[$(cat "$d/etc/state/failed-releases" 2>&1)]" "[$NEW]"
+bash -euo pipefail -c "$(grep -F failed-releases "$d/block" | sed 's/ &&$//')"; check "  once, however often they run" $? 0 "[$(cat "$d/etc/state/failed-releases" 2>&1)]" "[$NEW]"
 sed -i -E 's/^( *)\(?return_checkout\)?( .*)?$/\1:/' "$d/twes-in/scripts/onprem/twes"
 ! git -C "$d/twes-in" diff --quiet && ! grep -qE '^ *\(?return_checkout\)?( |$)' "$d/twes-in/scripts/onprem/twes"
 check "  (that release's script made one that never looks)" $? 0 "$(grep -n return_checkout "$d/twes-in/scripts/onprem/twes")" ""
@@ -822,6 +843,22 @@ out=$(twes "$d" start); echo $((NOON + 900)) > "$d/etc/state/last-tick"
 out=$(AT=$((NOON + 1800)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$OLD" ]]; check "  the night's window leaves the restore in place" $? 0 "$(at_tag "$d") $out" "applied only by hand"
 d=$(installed)
 out=$(twes "$d" restore-commands); check "restore-commands with no update made here: refused" $? 1 "$out" "no update"
+# Run by whoever pastes them, on a shop whose account has a space or an apostrophe in its name.
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); odd="$TMPDIR/l'atelier du coin"; mkdir -p "$odd"; cp -a "$d/etc" "$odd/etc"
+out=$(PATH="$TMPDIR/bin:$PATH" TWES_VALUES="$odd/etc/install.env" bash "$d/twes-in/scripts/onprem/twes" restore-commands); sed -n 's/^  //p' <<<"$out" > "$d/block"
+bash -n "$d/block"; check "values in a folder with a space and an apostrophe: the commands still read as one" $? 0 "$(cat "$d/block")" ""
+bash -c "$(grep '^rm -f ' "$d/block" | sed 's/ &&$//')"; [[ -f "$odd/etc/install.env" ]] && : > "$odd/etc/state/hold" && bash -c "$(grep '^rm -f ' "$d/block" | sed 's/ &&$//')" && [[ ! -e "$odd/etc/state/hold" ]]
+check "  the hold there ended by them" $? 0 "$(grep '^rm -f ' "$d/block")" ""
+rm -rf "$odd"
+# The tick of a release from before the hold knows nothing of it: it is kept out by the lock an update takes, held by the
+# terminal the commands run in, or it would start the shop on a database being written back.
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(twes "$d" restore-commands); [[ "$out" != *"exec 8>"* ]]; check "restore-commands to a release that knows the hold: no lock taken" $? 0 "$out" ""
+git -C "$d/twes-in" checkout -q --detach "$OLD"; printf '#!/usr/bin/env bash\n' > "$d/twes-in/scripts/onprem/twes"; git -C "$d/twes-in" add scripts/onprem/twes
+git -C "$d/twes-in" -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false commit -qm older; older=$(git -C "$d/twes-in" rev-parse HEAD)
+git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "$NEW $older $LABEL" > "$d/etc/state/last-update"
+out=$(twes "$d" restore-commands); check "  to one from before it: the update's lock held from before the checkout" 0 0 "$(sed -n 's/^  //p' <<<"$out" | grep -B 1 '^git checkout' | sed -n 1p)" "exec 8> $d/etc/state/update.lock && flock 8 &&"
+check "    and let go just before the start" 0 0 "$(sed -n 's/^  //p' <<<"$out" | tail -n 2 | head -n 1)" "exec 8>&- &&"
 
 d=$(installed)
 out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update); [[ "$(at_tag "$d")" == "$NEW" ]]
@@ -1048,10 +1085,22 @@ out=$(BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "without ALERT_EMAIL
 # policy
 d=$(installed)
 out=$(twes "$d" policy auto 13:00-14:00); check "updates inside a window" $? 0 "$out" "between 13:00 and 14:00"
+d2=$(installed); echo 'SHOP_TIME_ZONE=Europe/Paris' >> "$d2/etc/install.env"
+out=$(twes "$d2" policy auto 13:00-14:00); check "  in the shop's own time zone" $? 0 "$out" "Europe/Paris time"
+sed -i 's|^SHOP_TIME_ZONE=.*|SHOP_TIME_ZONE=Paris|' "$d2/etc/install.env"
+out=$(twes "$d2" policy auto 13:00-14:00); check "  one no clock knows: refused rather than read as UTC" $? 1 "$out" "SHOP_TIME_ZONE=Paris"
+sed -i 's|^UPDATE_POLICY=.*|UPDATE_POLICY=notify|' "$d2/etc/install.env"; out=$(twes "$d2" tick); check "    the tick goes on, in Tunis's" $? 0 "$out" "(one such as Europe/Paris): Africa/Tunis is used"
 check "  written in the values" 0 0 "$(grep -E '^UPDATE_(POLICY|WINDOW)=' "$d/etc/install.env" | tr '\n' ' ')" "UPDATE_POLICY=auto UPDATE_WINDOW=13:00-14:00"
 check "  which stay readable by their owner alone" 0 0 "$(stat -c %a "$d/etc/install.env")" "600"
 out=$(twes "$d" policy auto 1pm); check "a window not written HH:MM-HH:MM is refused" $? 1 "$out" "HH:MM-HH:MM"
 out=$(twes "$d" policy auto 14:00-13:00); check "a window that ends before it starts is refused" $? 1 "$out" "ends before"
+before=$(cat "$d/etc/install.env"); out=$(twes "$d" policy auto $'13:00-14:00\nUPDATE_POLICY=off'); check "a value holding a new line: refused" $? 1 "$out" "refused"
+[[ "$(cat "$d/etc/install.env")" == "$before" ]]; check "  and nothing written" $? 0 "$(cat "$d/etc/install.env")" ""
+# The window's own reading refuses that one first; what writes the values refuses it for every other value too.
+sed -n '/^set_value()/,/^}/p' "$HERE/onprem/twes" > "$d/set-value.sh"
+out=$(values="$d/etc/install.env" bash -c '. "$1"; set_value MAILER_SENDER "$2"' _ "$d/set-value.sh" $'a@b.test\nUPDATE_POLICY=off' 2>&1); check "  whichever value it is" $? 1 "$out" "MAILER_SENDER holds a line end"
+out=$(values="$d/etc/install.env" bash -c '. "$1"; set_value MAILER_SENDER "$2"' _ "$d/set-value.sh" $'a@b.test\r' 2>&1); check "  and a carriage return, a Windows paste's" $? 1 "$out" "MAILER_SENDER holds a line end"
+[[ "$(cat "$d/etc/install.env")" == "$before" ]]; check "    nothing written by either" $? 0 "$(cat "$d/etc/install.env")" ""
 out=$(twes "$d" policy notify); check "back to notify, the window cleared" $? 0 "$(grep -E '^UPDATE_(POLICY|WINDOW)=' "$d/etc/install.env" | tr '\n' ' ')" "UPDATE_POLICY=notify UPDATE_WINDOW= "
 out=$(twes "$d" policy sometimes); check "any other policy is refused" $? 2 "$out" "Usage"
 
@@ -1077,6 +1126,14 @@ check "  twes status says so" 0 0 "$(twes "$d" status)" "held:     for a restore
 out=$(twes "$d" hold off); check "hold off: what is scheduled acts again" $? 0 "$out" "hold ended"
 out=$(HEALTH_FAILS=1 twes "$d" tick); check "  an unhealthy tick starts it again" $? 0 "$(deployed)" "--again"
 out=$(twes "$d" hold); check "hold takes on or off" $? 2 "$out" "Usage"
+# Left on once the restore is done, it silences everything that would say something is wrong: said once a shop day.
+d=$(installed); twes "$d" hold on >/dev/null; out=$(AT=$((NOON + 7200)) twes "$d" tick); [[ -z "$(mailed)" ]]; check "held for two hours, a restore's time: nothing mailed" $? 0 "$(mailed)" ""
+out=$(AT=$((NOON + 14400)) twes "$d" tick); check "held for four hours: the developer mailed" $? 0 "$(subject)" "tenue à l'arrêt depuis"
+check "  how to end it" 0 0 "$(mailed)" "twes hold off"
+out=$(AT=$((NOON + 15300)) twes "$d" tick); [[ -z "$(mailed)" ]]; check "  not again that day" $? 0 "$(mailed)" ""
+out=$(AT=$((NOON + 86400)) twes "$d" tick); check "  again the next, while it lasts" $? 0 "$(subject)" "tenue à l'arrêt depuis"
+[[ "$(deployed)" != *--again* ]]; check "  and still nothing started" $? 0 "$(deployed)" ""
+out=$(MAIL_EXIT=1 AT=$((NOON + 172800)) twes "$d" tick); out=$(AT=$((NOON + 173700)) twes "$d" tick); check "  one that did not leave: sent by the next tick, held or not" $? 0 "$(subject)" "tenue à l'arrêt depuis"
 # A start, tick or update already running when the hold is asked for is waited for: begun before it, it would start
 # the installation in the middle of the restore.
 d=$(installed)
@@ -1171,6 +1228,22 @@ out=$(OUTCOMES="copy 2026-10-21T01:00:00Z failed copy exited 1\ndue $NOON ran\n"
 d=$(installed)
 out=$(OUTCOMES="offsite 2026-10-21T19:00:00Z stopped with the service\ndue $NOON ran\n" twes "$d" tick); [[ "$(told)" != *backup_failed* && "$(mailed)" != *Sauvegarde* ]]
 check "a backup step stopped with the service: no alert" $? 0 "$(told) $(mailed)" ""
+# A step the schedule runs again every half hour fails anew each time: told at the first, then once a shop day.
+d=$(installed); seen=''
+for k in 0 1 2 3; do out=$(AT=$((NOON + 1800 * k)) OUTCOMES="files 2026-10-21T1$k:00:00Z failed files exited 1\ndue $NOON ran\n" twes "$d" tick); seen+=$(told); done
+check "a step failing every half hour: told once that day" 0 0 "$(grep -o 'step=files' <<<"$seen" | wc -l)" "1"
+out=$(AT=$((NOON + 5400)) OUTCOMES="copy 2026-10-21T14:00:00Z failed copy exited 1\ndue $NOON ran\n" twes "$d" tick); check "  another step beside it: told too" $? 0 "$(told)" "installation.backup_failed step=copy"
+out=$(AT=$((NOON + 86400)) OUTCOMES="files 2026-10-22T12:00:00Z failed files exited 1\ndue $NOON ran\n" twes "$d" tick); check "  and again the next day while it lasts" $? 0 "$(told)" "installation.backup_failed step=files"
+# What is found, not tried again, has no second telling to wait for: two findings of one day are two mails.
+out=$(OUTCOMES="archive-hole 2026-10-21T10:00:00Z failed from A to B\ndue $NOON ran\n" twes "$d" tick)
+out=$(OUTCOMES="archive-hole 2026-10-21T11:00:00Z failed from C to D\ndue $NOON ran\n" twes "$d" tick); check "  a second hole found the same day: told" $? 0 "$(told)" "installation.backup_failed step=archive-hole"
+# An evening without internet is not a backup that failed: the copy leaves once it is back, and is told late if it is not.
+d=$(installed); seen=''; line="the off-site storage could not be reached (no internet?)"
+for ((k = 0; k <= 24; k++)); do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age 60 ran\noffsite try-$((k / 2)) failed $line\nyearly try-1 failed $line\n" LATE="offsite 9000 43200\n" twes "$d" tick); seen+=$(told)$(mailed); done
+[[ "$seen" != *step=* && "$seen" != *Sauvegarde* ]]; check "the off-site storage out of reach for six hours: no failed backup told" $? 0 "$seen" ""
+for ((k = 25; k <= 56; k++)); do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age 60 ran\noffsite try-$((k / 2)) failed $line\n" LATE="offsite 50000 43200\n" twes "$d" tick); seen+=$(told)$(mailed); done
+check "  past thirteen hours of the computer awake: told late" 0 0 "$seen" "installation.backup_stopped step=offsite"
+check "  naming the internet among what keeps it" 0 0 "$seen" "internet"
 
 # A mail that does not leave (no internet that minute, a password revoked) is kept and sent by the next tick.
 d=$(installed)
@@ -1399,6 +1472,35 @@ from=$(git -C "$d/twes-in" remote get-url origin); git -C "$d/twes-in" remote se
 out=$(BACKUP_LABEL=$LABEL twes "$d" tick); check "auto with the line down as the window opens: tried again at its next tick" $? 0 "$out" "tried again at the next tick of the window"
 git -C "$d/twes-in" remote set-url origin "$from"
 out=$(AT=$((NOON + 900)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  applied then" $? 0 "$out" "updated to $NEW"
+# A computer switched off before each window never takes a release, and nothing said so: after three windows missed the
+# owners are told in the application and the developer mailed, once for that release.
+missing() { AT=$((NOON + 86400 * $2 - 14400)) twes "$1" tick; } # the shop $1 read at nine, on day $2, outside its window
+d=$(installed); twes "$d" policy auto 21:00-22:00 >/dev/null; seen=''
+for k in 1 2 3; do echo $((NOON + 86400 * k - 14400 - 900)) > "$d/etc/state/last-tick"; out=$(missing "$d" "$k"); seen+=$(told)$(mailed); done
+[[ "$seen" != *update_available* && "$seen" != *fenêtre* ]]; check "auto, two windows passed with the computer off: nothing said yet" $? 0 "$seen" ""
+echo $((NOON + 86400 * 4 - 14400 - 900)) > "$d/etc/state/last-tick"; out=$(missing "$d" 4)
+check "  the third: the owners told" $? 0 "$(told)" "installation.update_available version=$NEW previous=$OLD"
+check "  the developer mailed" 0 0 "$(subject)" "$NEW attend"
+check "  which window it is, and how to choose another" 0 0 "$(mailed)" "twes policy auto"
+echo $((NOON + 86400 * 5 - 14400 - 900)) > "$d/etc/state/last-tick"; out=$(missing "$d" 5); [[ "$(told)$(mailed)" != *update_available* && "$(mailed)" != *attend* ]]; check "  once for that release" $? 0 "$(told) $(mailed)" ""
+d=$(installed); twes "$d" policy auto 21:00-22:00 >/dev/null; git -C "$d/twes-in" checkout -q --detach "$NEW"
+echo "t deployed $(git -C "$d/twes-in" rev-parse HEAD) release" > "$d/etc/releases/history"; seen=''
+for k in 1 2 3 4 5; do echo $((NOON + 86400 * k - 14400 - 900)) > "$d/etc/state/last-tick"; out=$(missing "$d" "$k"); seen+=$(told)$(mailed); done
+[[ "$seen" != *update_available* && "$seen" != *attend* ]]; check "  the newest already running: no window missed" $? 0 "$seen" ""
+d=$(installed); twes "$d" policy auto 21:00-22:00 >/dev/null; echo "$NEW" > "$d/etc/state/failed-releases"; seen=''
+for k in 1 2 3 4 5; do echo $((NOON + 86400 * k - 14400 - 900)) > "$d/etc/state/last-tick"; out=$(missing "$d" "$k"); seen+=$(told)$(mailed); done
+[[ "$seen" != *update_available* && "$seen" != *attend* ]]; check "  one that failed here, already told: nor then" $? 0 "$seen" ""
+# A release taken back upstream, its tag deleted or made again on another commit: git refuses to move a tag it holds, and
+# every later fetch failed with it, read as « no network ».
+d=$(installed); git -C "$d/twes-in" -c user.name=t -c user.email=t@example.test tag -f "$NEW" "$OLD" >/dev/null 2>&1
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "a tag made again upstream since it was fetched: taken as it is there now" $? 0 "$out" "updated to $NEW"
+d=$(installed); git -C "$d/twes-in" -c tag.gpgsign=false tag v2099.01.01.1 "$NEW^{commit}"
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "a tag no longer upstream: gone here too" $? 0 "$out" "updated to $NEW"
+d=$(installed); out=$(BACKUP_LABEL=$LABEL twes "$d" update); from=$(git -C "$d/twes-in" remote get-url origin); git clone -q --bare "$from" "$d/withdrawn"
+git -C "$d/withdrawn" tag -d "$NEW" >/dev/null; git -C "$d/twes-in" remote set-url origin "$d/withdrawn"
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "the release running withdrawn upstream: nothing newer, nothing refused" $? 0 "$out" "up to date: $NEW"
+git -C "$d/twes-in" rev-parse -q --verify "refs/tags/$NEW" >/dev/null; check "  its tag kept, as going back to it names it" $? 0 "" ""
+[[ -z "$(told)$(mailed)" ]]; check "  and nobody told" $? 0 "$(told) $(mailed)" ""
 
 # A release its tag marks as mending a security defect (tag-release.sh --security) does not wait for the window: under
 # auto it is applied at the next tick, the developer mailed and the owners told, whom the application mails.

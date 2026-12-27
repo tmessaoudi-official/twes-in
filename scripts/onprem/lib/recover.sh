@@ -65,7 +65,7 @@ recover_installation() { # the sealed keys
     || refuse "this checkout has local changes (git -C $root status): the move to a release would stop on them; nothing set up"
   release_key_confirmed
 
-  git -C "$root" fetch --quiet --tags origin || say "the releases could not be read (no network?): the tags already here decide"
+  fetch_releases || say "the releases could not be read (no network?): the tags already here decide"
   # The newest the pinned key signed: a tag anyone could push must not keep a shop from coming back.
   tags=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname)
   [[ -n "$tags" ]] || refuse "no release published yet; nothing set up"

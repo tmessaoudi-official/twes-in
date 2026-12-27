@@ -1,0 +1,44 @@
+# The weekly list of what is newer than the tree's pins (scripts/outdated.sh, `make outdated`, docs/UPDATE.md): packages,
+# images, actions and tools, on the run's page with the plan row that names the bumps. It never bumps: each one is a
+# change made by hand, with its notices, its copies and the gate. Something newer is a warning, not a failure; a registry
+# or a pin that cannot be read fails the run, whose list would leave it out unsaid. Weekly, by hand, and on a push that
+# changes the reading itself or a pin it reads. Not one of ci.yml's required checks.
+name: outdated
+
+on:
+  schedule:
+    - cron: "11 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
+    paths:
+      - .outdatedhold
+      - api/composer.json
+      - api/composer.lock
+      - infra/postgres/Dockerfile
+      - scripts/lib/host-needs.sh
+      - scripts/outdated.sh
+      - scripts/versions.sh
+      - web/package-lock.json
+      - web/package.json
+      - .github/workflows/outdated.yml
+
+# Every job reads the checkout and nothing more (security map F9: the default token's rights depend on a repository setting).
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: status=0; bash scripts/outdated.sh > outdated.md || status=$?; echo "status=$status" >> "$GITHUB_ENV"
+      - run: |
+          tee -a "$GITHUB_STEP_SUMMARY" < outdated.md
+          if grep -q '^The plan row:$' outdated.md; then echo '::warning title=Newer versions are out::the run'"'"'s summary lists them, with the plan row that names the bumps'; fi
+          exit "$status"

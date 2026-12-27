@@ -1,0 +1,34 @@
+# A server whose stored files (issued PDFs, uploads) live in a bucket of any S3-compatible service instead of its volume,
+# over compose.deploy.yaml: scripts/deploy/deploy.sh adds it when the values say FILES_STORAGE=s3, for a new installation
+# (docs/START.md § 13 says why not for one already holding files). The bucket's secret key is a compose secret, a file
+# under /run/secrets, like every other secret: never a container's environment, where `docker inspect` shows it.
+# scripts/gates/secrets-overlay.sh holds it to that. api/.env says what each value means.
+x-files-bucket: &files-bucket
+  FILES_STORAGE: s3
+  FILES_S3_BUCKET: "${FILES_S3_BUCKET:?set FILES_S3_BUCKET, the bucket the files are kept in}"
+  FILES_S3_REGION: "${FILES_S3_REGION:?set FILES_S3_REGION, the region the bucket is in}"
+  FILES_S3_ACCESS_KEY: "${FILES_S3_ACCESS_KEY:?set FILES_S3_ACCESS_KEY, the name of the bucket's key}"
+  # Empty for AWS itself.
+  FILES_S3_ENDPOINT: "${FILES_S3_ENDPOINT:-}"
+  FILES_S3_PATH_STYLE: "${FILES_S3_PATH_STYLE:-false}"
+
+services:
+  api:
+    environment: *files-bucket
+    secrets: &files-secrets [files_s3_secret_key]
+  worker:
+    environment: *files-bucket
+    secrets: *files-secrets
+  demo-worker:
+    environment: *files-bucket
+    secrets: *files-secrets
+  import-worker:
+    environment: *files-bucket
+    secrets: *files-secrets
+  migrate:
+    environment: *files-bucket
+    secrets: *files-secrets
+
+secrets:
+  files_s3_secret_key:
+    environment: FILES_S3_SECRET_KEY

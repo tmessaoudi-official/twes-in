@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\Console;
 
 use App\Identity\Application\SecretCipher;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -37,11 +38,11 @@ final class CheckMfaKeyCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $sealed = $this->owner->fetchFirstColumn('SELECT totp_secret FROM "user" WHERE totp_secret IS NOT NULL UNION ALL SELECT totp_replacement_secret FROM "user" WHERE totp_replacement_secret IS NOT NULL');
+        $sealed = Rows::texts($this->owner->fetchFirstColumn('SELECT totp_secret FROM "user" WHERE totp_secret IS NOT NULL UNION ALL SELECT totp_replacement_secret FROM "user" WHERE totp_replacement_secret IS NOT NULL'));
         $closed = 0;
         foreach ($sealed as $secret) {
             try {
-                $this->cipher->decrypt(\is_string($secret) ? $secret : '');
+                $this->cipher->decrypt($secret);
             } catch (\RuntimeException) {
                 ++$closed;
             }

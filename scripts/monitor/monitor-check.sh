@@ -31,6 +31,8 @@ app_values=$CHECK_DIR/deploy.env mon_values=$CHECK_DIR/monitor.env
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'monitor-check: %-62s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
 fail() { echo "monitor-check: FAIL — $*" >&2; exit 1; }
+# shellcheck source=scripts/lib/files-volume.sh
+source "$root/scripts/lib/files-volume.sh"
 # The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
 extra_ca=(); if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then extra_ca=(-f compose.extra-ca.yaml); fi
 dc() {
@@ -43,9 +45,10 @@ mon() { (cd "$root" && docker compose -p "$MON" --env-file "$mon_values" -f infr
 cleanup() {
   local status=$?
   if ((status != 0)); then
-    mon logs --no-color --tail 40 edge gatus glitchtip 2>/dev/null || true
+    mon logs --no-color --tail 40 edge gatus-config gatus glitchtip 2>/dev/null || true
     dc logs --no-color --tail 40 postgres api migrate backup 2>/dev/null || true
   fi
+  files_volume_gone "$APP"
   dc --profile restore down --volumes --remove-orphans >/dev/null 2>&1 || true
   mon down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume rm "$DRILL_PG_DATA" >/dev/null 2>&1 || true
@@ -91,7 +94,7 @@ fact "$mon_values" ALERT_SMTP_USERNAME check
 fact "$mon_values" ALERT_SMTP_PASSWORD "$(random 12)"
 fact "$mon_values" ALERT_FROM "monitor@$STATUS"
 fact "$mon_values" ALERT_TO "$OPERATOR"
-fact "$mon_values" TELEGRAM_TOKEN "0:check"
+fact "$mon_values" TELEGRAM_TOKEN "0:check$(random 12)"
 fact "$mon_values" TELEGRAM_CHAT_ID 0
 
 docker network rm "$NETWORK" >/dev/null 2>&1 || true
@@ -101,13 +104,20 @@ source "$root/scripts/backup/stand-in-bucket.sh"
 stand_in_bucket_keys
 step "values written by new-instance.sh and new-monitor.sh, network made"
 
-mon up -d --wait
+# As the operator starts it, with the check's own network over it.
+bash "$root/scripts/monitor/monitor-up.sh" "$mon_values" -p "$MON" -f "$root/scripts/monitor/monitor.compose.yaml"
+shown=$(docker inspect $(mon ps -aq); mon config)
+for name in MONITOR_TOKEN MONITOR_HEARTBEAT_TOKEN ALERT_SMTP_PASSWORD TELEGRAM_TOKEN GLITCHTIP_DB_PASSWORD GLITCHTIP_SECRET_KEY; do
+  [[ "$shown" != *"$(value "$mon_values" "$name")"* ]] || fail "docker inspect or docker compose config shows $name"
+done
 for _ in $(seq 1 30); do mon exec -T edge cat /data/caddy/pki/authorities/local/root.crt > "$CHECK_DIR/monitor-root.crt" 2>/dev/null && break; sleep 1; done
 [[ -s "$CHECK_DIR/monitor-root.crt" ]] || fail "the monitor's edge made no authority"
 mkdir -p "$CHECK_DIR/php"
 printf 'curl.cainfo=/check/monitor-root.crt\nopenssl.cafile=/check/monitor-root.crt\n' > "$CHECK_DIR/php/zz-monitor-check.ini"
 chmod -R a+rX "$CHECK_DIR"
 step "monitor up behind its edge"
+# The image the disk's holder runs is on this machine since the monitor's edge started.
+files_volume "$APP" "$(mon config --images | grep -m 1 '^caddy')" || fail "the files' volume could not be made"
 
 # What GlitchTip applies, read back against what the compose file gives it: a name it no longer reads is ignored with a
 # warning at its start, never refused, and its default applies (the retention falls to 90 days).
@@ -115,7 +125,7 @@ ignored=$(mon logs --no-color glitchtip | awk '/no longer has any effect/')
 [[ -z "$ignored" ]] || fail "GlitchTip ignores a setting the compose file gives it: $ignored"
 given=$(mon config --format json | jq -r '.services.glitchtip.environment | [.GLITCHTIP_RETENTION_DAYS // "(unset)",
   .ENABLE_USER_REGISTRATION, .ENABLE_ORGANIZATION_CREATION, .GLITCHTIP_ENABLE_UPTIME] | join(" ")')
-applied=$(mon exec -T glitchtip python manage.py shell -c '
+applied=$(mon exec -T glitchtip sh /twes-secrets python manage.py shell -c '
 from django.conf import settings as s
 print(s.GLITCHTIP_EVENT_RETENTION_DAYS, *[str(v).lower() for v in (s.ENABLE_USER_REGISTRATION,
   s.ENABLE_ORGANIZATION_CREATION, s.GLITCHTIP_ENABLE_UPTIME)])' | tail -n 1)
@@ -127,11 +137,11 @@ step "GlitchTip applies what the compose file gives it"
 password=$(random 24)
 # As docs/START.md § 15 writes it: the password through the environment, never on the command line.
 DJANGO_SUPERUSER_PASSWORD="$password" mon exec -T -e DJANGO_SUPERUSER_EMAIL="$OPERATOR" -e DJANGO_SUPERUSER_PASSWORD glitchtip \
-  python manage.py createsuperuser --noinput >/dev/null || fail "createsuperuser could not make the operator's account"
-dsn=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
+  sh /twes-secrets python manage.py createsuperuser --noinput >/dev/null || fail "createsuperuser could not make the operator's account"
+dsn=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip sh /twes-secrets python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
 [[ "$dsn" == "https://"*"@$ERRORS/"* ]] || fail "bootstrap.py printed no DSN on $ERRORS: [$dsn]"
 fact "$app_values" SENTRY_DSN "$dsn"
-tracker=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip python manage.py shell -c '
+tracker=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip sh /twes-secrets python manage.py shell -c '
 import os
 from apps.api_tokens.models import APIToken
 from apps.users.models import User
@@ -139,9 +149,9 @@ t = APIToken.objects.create(user=User.objects.get(email=os.environ["OPERATOR_EMA
 t.add_permissions(["org:read", "project:read", "event:read"])
 print(t.token)' | tail -1)
 [[ "$tracker" =~ ^[0-9a-f]{64}$ ]] || fail "no API token for reading the tracker: [$tracker]"
-again=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
+again=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" glitchtip sh /twes-secrets python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
 [[ "$again" == "$dsn" ]] || fail "bootstrap.py run again printed another DSN"
-staging=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" -e PROJECT=twes-in-staging glitchtip python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
+staging=$(mon exec -T -e OPERATOR_EMAIL="$OPERATOR" -e PROJECT=twes-in-staging glitchtip sh /twes-secrets python manage.py shell < "$root/infra/monitor/bootstrap.py" | sed -n 's/^SENTRY_DSN=//p')
 [[ "$staging" == "https://"*"@$ERRORS/"* && "$staging" != "$dsn" ]] || fail "bootstrap.py gave staging no project of its own: [$staging]"
 step "operator's account, project and DSN made (bootstrap.py), staging's project its own"
 

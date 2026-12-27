@@ -213,6 +213,20 @@ out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite R
 check "an off-site bucket that cannot be read: the copy fails, saying why" $? 1 "$out" "could not be read (restic exited 1)"
 [[ "$(calls)" != *" init"* && "$(calls)" != *" backup "* ]]; check "  and nothing is made or copied there" $? 0 "$(calls)" ""
 
+# An evening without internet fails every step on the bucket: said as that once a copy was made there, so twes tick does
+# not tell a failed backup each half hour; before a first copy it is told, as an address mistyped looks the same.
+AWAY=s3:http://127.0.0.1:9/b/offsite # nothing listens there
+rm -rf "$O"; out=$(STEP=offsite run OFFSITE_REPOSITORY=$AWAY RESTIC_MISSING=1); [[ "$(cat "$O/offsite")" != *"could not be reached"* ]]
+check "a bucket out of reach before any copy: a failure like another" $? 0 "$(cat "$O/offsite")" "failed"
+done_ago offsite 3; out=$(STEP=offsite run OFFSITE_REPOSITORY=$AWAY RESTIC_MISSING=1); check "  once a copy was made there: said as out of reach" $? 1 "$(cat "$O/offsite")" "failed the off-site storage could not be reached"
+out=$(STEP=offsite-check run OFFSITE_REPOSITORY=$AWAY CHECK_STATUS=1); check "  so is the reading back of a share of it" $? 1 "$(cat "$O/offsite-check")" "failed the off-site storage could not be reached"
+python3 -I -c 'import socket, sys, time
+s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8); print(s.getsockname()[1], flush=True); time.sleep(60)' > "$TMPDIR/port" & listener=$!
+for ((k = 0; k < 100; k++)); do [[ -s "$TMPDIR/port" ]] && break; sleep 0.1; done
+out=$(STEP=offsite run OFFSITE_REPOSITORY="s3:http://127.0.0.1:$(cat "$TMPDIR/port")/b/offsite" RESTIC_MISSING=1); [[ "$(cat "$O/offsite")" != *"could not be reached"* ]]
+check "  one that answers and refuses: its own failure told" $? 0 "$(cat "$O/offsite")" "failed"
+kill "$listener"; wait "$listener" 2>/dev/null
+
 # A computer replacing a lost one starts on an empty database with the lost shop's bucket among its values: its own first
 # copy would be the latest there, and the restore under way would bring the empty shop back.
 rm -rf "$O" "$S"; mkdir -p "$S"

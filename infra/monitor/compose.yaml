@@ -2,9 +2,10 @@
 # The monitor (docs/START.md § 15), on a small machine of its own: what watches an instance must not fall with it. Gatus
 # reads the instance every minute, takes the backups' heartbeats, alerts by mail and Telegram and shows the public status
 # page; GlitchTip receives the instance's errors. Run with the values file scripts/monitor/new-monitor.sh starts:
-#   m='docker compose --env-file /etc/twes-monitor/monitor.env -f infra/monitor/compose.yaml'
-#   TWES_MOUNTS_DIGEST=$($m config | bash scripts/deploy/mounts-digest.sh) $m up -d --wait
-# Every value is required but two: ALERT_SMTP_STARTTLS, which left out means yes, and TWES_MOUNTS_DIGEST, worked out above.
+#   bash scripts/monitor/monitor-up.sh /etc/twes-monitor/monitor.env
+# Every value is required but ALERT_SMTP_STARTTLS, which left out means yes, and the two digests, which that script works
+# out. The secrets are compose secrets, files under /run/secrets, never a container's environment, where `docker inspect`
+# and `docker compose config` show it: that script refuses an empty one.
 # Only the edge publishes a port: Docker's published ports pass by the host's firewall.
 # scripts/gates/monitor-config.sh holds each of those promises.
 name: twes-monitor
@@ -20,6 +21,11 @@ x-logging: &logging
 # never be read (scripts/gates/secrets-overlay.sh holds every such service to it).
 x-mounts-digest: &mounts-digest
   twes.mounts-digest: "${TWES_MOUNTS_DIGEST:-}"
+
+# The same for the secrets a service reads: a changed one alone would never reach a running container.
+x-digests: &digests
+  twes.mounts-digest: "${TWES_MOUNTS_DIGEST:-}"
+  twes.secrets-digest: "${TWES_SECRETS_DIGEST:-}"
 
 services:
   edge:
@@ -46,43 +52,75 @@ services:
       - "443:443"
       - "443:443/udp"
 
+  # Gatus's image holds no shell and Gatus reads a secret from its environment alone, so its configuration is written
+  # for it, the secrets in it, into a volume no other service mounts (infra/monitor/gatus-config.sh says how).
+  gatus-config:
+    logging: *logging
+    restart: "no"
+    labels: *digests
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    entrypoint: [sh, /gatus-config.sh, /gatus.yaml, /config/config.yaml]
+    command: []
+    network_mode: none
+    environment:
+      # What Gatus fills in itself, from its own environment below.
+      GATUS_FILLS: TWES_HOST ERRORS_HOST ALERT_SMTP_HOST ALERT_SMTP_PORT ALERT_SMTP_USERNAME ALERT_FROM ALERT_TO TELEGRAM_CHAT_ID
+    secrets: [monitor_token, monitor_heartbeat_token, alert_smtp_password, telegram_token]
+    volumes:
+      - ./gatus-config.sh:/gatus-config.sh:ro
+      - ./gatus.yaml:/gatus.yaml:ro
+      - gatus-config:/config
+
   gatus:
     logging: *logging
     restart: unless-stopped
-    labels: *mounts-digest
+    labels: *digests
     image: twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
-    # gatus.yaml names these as ${…}; Gatus fills them in when it reads the file.
+    # gatus.yaml names these as ${…}; Gatus fills them in when it reads the file. Its secrets are in the file already.
     environment:
       TWES_HOST: "${TWES_HOST:?set TWES_HOST, the name the instance watched answers on}"
       ERRORS_HOST: "${ERRORS_HOST:?set ERRORS_HOST, the name the error tracker answers on}"
-      MONITOR_TOKEN: "${MONITOR_TOKEN:?set MONITOR_TOKEN, the instance's own, from its values file}"
-      MONITOR_HEARTBEAT_TOKEN: "${MONITOR_HEARTBEAT_TOKEN:?set MONITOR_HEARTBEAT_TOKEN, the instance's own, from its values file}"
       ALERT_SMTP_HOST: "${ALERT_SMTP_HOST:?set ALERT_SMTP_HOST, the alerts' mail relay}"
       ALERT_SMTP_PORT: "${ALERT_SMTP_PORT:?set ALERT_SMTP_PORT, such as 587}"
       ALERT_SMTP_USERNAME: "${ALERT_SMTP_USERNAME:?set ALERT_SMTP_USERNAME}"
-      ALERT_SMTP_PASSWORD: "${ALERT_SMTP_PASSWORD:?set ALERT_SMTP_PASSWORD}"
       ALERT_FROM: "${ALERT_FROM:?set ALERT_FROM, the address alerts come from}"
       ALERT_TO: "${ALERT_TO:?set ALERT_TO, who is told}"
-      TELEGRAM_TOKEN: "${TELEGRAM_TOKEN:?set TELEGRAM_TOKEN, the alert bot's}"
       TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:?set TELEGRAM_CHAT_ID, the chat the bot writes to}"
     volumes:
-      - ./gatus.yaml:/config/config.yaml:ro
+      - gatus-config:/config:ro
       # Each check's history, so the status page keeps its days across a restart.
       - gatus-data:/data
+    depends_on:
+      gatus-config:
+        condition: service_completed_successfully
 
   glitchtip:
     logging: *logging
     restart: unless-stopped
+    labels: *digests
     image: glitchtip/glitchtip:7.0.2@sha256:274526c96b3d22b15f3895dd23072617a3b78ba10cd56b2bc0b9aacfd4ddef5c
     # The web server and the worker in one process, with no Valkey: the database is the cache and the queue, which is
     # enough for one instance's errors.
     command: ./bin/start.sh
+    # Its secrets become its environment as it starts, inside the container only; a command run in it goes the same way,
+    # `sh /twes-secrets python manage.py …`.
+    entrypoint: [sh, /twes-secrets]
+    secrets:
+      - source: glitchtip_db_password
+        target: database_password
+      - source: glitchtip_secret_key
+        target: secret_key
+      - source: alert_smtp_password
+        target: email_host_password
+    volumes:
+      - ../postgres/twes-secrets:/twes-secrets:ro
     # Its start script, as PID 1, hears no stop while it migrates: killed after ten seconds. Under an init it stops at
     # once, and the next start takes the migrations up again.
     init: true
     environment:
-      DATABASE_URL: "postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?set GLITCHTIP_DB_PASSWORD}@glitchtip-db:5432/glitchtip"
-      SECRET_KEY: "${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY}"
+      DATABASE_HOST: glitchtip-db
+      DATABASE_NAME: glitchtip
+      DATABASE_USER: glitchtip
       GLITCHTIP_DOMAIN: "https://${ERRORS_HOST:?set ERRORS_HOST, the name the error tracker answers on}"
       ALLOWED_HOSTS: "${ERRORS_HOST:?set ERRORS_HOST, the name the error tracker answers on}"
       CSRF_TRUSTED_ORIGINS: "https://${ERRORS_HOST:?set ERRORS_HOST, the name the error tracker answers on}"
@@ -97,7 +135,6 @@ services:
       EMAIL_HOST: "${ALERT_SMTP_HOST:?set ALERT_SMTP_HOST, the alerts' mail relay}"
       EMAIL_PORT: "${ALERT_SMTP_PORT:?set ALERT_SMTP_PORT, such as 587}"
       EMAIL_HOST_USER: "${ALERT_SMTP_USERNAME:?set ALERT_SMTP_USERNAME}"
-      EMAIL_HOST_PASSWORD: "${ALERT_SMTP_PASSWORD:?set ALERT_SMTP_PASSWORD}"
       EMAIL_USE_TLS: "${ALERT_SMTP_STARTTLS:-true}"
       DEFAULT_FROM_EMAIL: "${ALERT_FROM:?set ALERT_FROM, the address alerts come from}"
     # Asked under its own name: Django answers any host outside ALLOWED_HOSTS 400, 127.0.0.1 included.
@@ -114,13 +151,15 @@ services:
   glitchtip-db:
     logging: *logging
     restart: unless-stopped
+    labels: *digests
     image: postgres:18.7-trixie
     # As the application's database (compose.yaml): its shutdown checkpoint may outlast Docker's ten seconds.
     stop_grace_period: 1m
     environment:
       POSTGRES_USER: glitchtip
       POSTGRES_DB: glitchtip
-      POSTGRES_PASSWORD: "${GLITCHTIP_DB_PASSWORD:?set GLITCHTIP_DB_PASSWORD}"
+      POSTGRES_PASSWORD_FILE: /run/secrets/glitchtip_db_password
+    secrets: [glitchtip_db_password]
     volumes:
       - glitchtip-db:/var/lib/postgresql
     healthcheck:
@@ -129,8 +168,23 @@ services:
       timeout: 5s
       retries: 20
 
+secrets:
+  monitor_token:
+    environment: MONITOR_TOKEN
+  monitor_heartbeat_token:
+    environment: MONITOR_HEARTBEAT_TOKEN
+  alert_smtp_password:
+    environment: ALERT_SMTP_PASSWORD
+  telegram_token:
+    environment: TELEGRAM_TOKEN
+  glitchtip_db_password:
+    environment: GLITCHTIP_DB_PASSWORD
+  glitchtip_secret_key:
+    environment: GLITCHTIP_SECRET_KEY
+
 volumes:
   edge-data:
   edge-config:
+  gatus-config:
   gatus-data:
   glitchtip-db:

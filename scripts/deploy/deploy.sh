@@ -70,8 +70,16 @@ $changed"
 
 # The compose files of this installation, in order, before the release overlay.
 case "$(value TWES_INSTALL)" in
-  '' | server) layers=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml) ;;
+  '' | server)
+    layers=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-bucket.yaml compose.deploy.yaml)
+    case "$(value FILES_STORAGE)" in
+      '' | local) ;;
+      s3) layers+=(compose.files-bucket.yaml) ;;
+      *) refuse "$values say FILES_STORAGE=$(value FILES_STORAGE): local, the volume the backups copy, or s3, a bucket" ;;
+    esac ;;
   onprem)
+    [[ "$(value FILES_STORAGE)" == '' || "$(value FILES_STORAGE)" == local ]] \
+      || refuse "$values say FILES_STORAGE=$(value FILES_STORAGE): a shop's files stay on its own computer (local), where its backups copy them"
     [[ "$mode" != --staging ]] || refuse "$values say TWES_INSTALL=onprem: a shop's installation is never staging"
     layers=(compose.yaml compose.prod.yaml compose.backup.yaml compose.backup-local.yaml)
     case "$(value BACKUP_OFFSITE)" in
@@ -88,14 +96,6 @@ case "$(value TWES_INSTALL)" in
 esac
 files=()
 for layer in "${layers[@]}"; do files+=(-f "$layer"); done
-
-# Files in a bucket would hand the api the bucket's secret key as a plain environment value, which every installation's
-# other secrets never are (scripts/gates/secrets-overlay.sh): files stay on the local volume until that key is a compose
-# secret.
-case "$(value FILES_STORAGE)" in
-  '' | local) ;;
-  *) refuse "$values say FILES_STORAGE=$(value FILES_STORAGE): files stay on the local volume (local) until the bucket's key, FILES_S3_SECRET_KEY, is mounted as a compose secret" ;;
-esac
 
 # Where a shop is reached from outside, each empty while off (docs/START.md § 16): compose writes the names into every
 # origin and Host the app answers as they are given, so a scheme, a port or a path in a name would start the shop on

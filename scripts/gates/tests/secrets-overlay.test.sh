@@ -20,7 +20,7 @@ edit() { sed -i "$2" "$1"; }
 
 echo "secrets-overlay gate"
 d=$(project)
-out=$(bash "$GATE" --root "$d" 2>&1); check "every installation as shaped passes" $? 0 "$out" "OK — 5 installations"
+out=$(bash "$GATE" --root "$d" 2>&1); check "every installation as shaped passes" $? 0 "$out" "OK — 6 installations"
 
 # Compose 2.38 drops a `!reset` reached through an alias, so the workers kept what the block reset: read from the
 # files, whichever Compose runs the gate.
@@ -43,8 +43,12 @@ d=$(project); edit "$d/compose.onprem.yaml" 's|^  SENTRY_DSN: "${SENTRY_DSN:-}"$
 out=$(bash "$GATE" --root "$d" 2>&1); check "a secret handed in an environment is named" $? 1 "$out" "api holds APP_SECRET in its environment"
 check "the value written into the configuration is named" 1 1 "$out" "the value of APP_SECRET is written"
 
-d=$(project); edit "$d/compose.deploy.yaml" 's|^  FILES_S3_SECRET_KEY: "${FILES_S3_SECRET_KEY:-}"$|  FILES_S3_SECRET_KEY: a-bucket-key|'
+d=$(project); edit "$d/compose.deploy.yaml" 's|^  FILES_STORAGE: local$|&\n  FILES_S3_SECRET_KEY: a-bucket-key|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a bucket's key filled in an environment is named" $? 1 "$out" "api holds FILES_S3_SECRET_KEY in its environment"
+d=$(project); edit "$d/compose.files-bucket.yaml" 's|^  FILES_STORAGE: s3$|&\n  FILES_S3_SECRET_KEY: "${FILES_S3_SECRET_KEY:-}"|'
+out=$(bash "$GATE" --root "$d" 2>&1); check "  the bucket's own layer included" $? 1 "$out" "server-files-bucket: api holds FILES_S3_SECRET_KEY in its environment"
+d=$(project); edit "$d/compose.files-bucket.yaml" '/^  import-worker:$/,/^  migrate:$/{/secrets:/d}'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a worker left without the bucket's key is named" $? 1 "$out" "server-files-bucket: import-worker does not mount the secret files_s3_secret_key"
 
 d=$(project); edit "$d/compose.onprem.yaml" 's|^  FILES_STORAGE: local$|  MAILER_DSN: smtp://mailpit:1025\n&|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a shop sending to development's catcher is named" $? 1 "$out" "shop: api holds MAILER_DSN in its environment"
@@ -53,7 +57,7 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "a shop sending to development's cat
 # console reads right, leaves every request without it.
 d=$(project); edit "$d/compose.onprem.yaml" 's|^  FILES_STORAGE: local$|  MAILER_DSN: ""\n&|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an api-image variable emptied beside its secret is named" $? 1 "$out" "shop: api holds MAILER_DSN in its environment beside the secret or template"
-d=$(project); edit "$d/compose.deploy.yaml" 's|^  FILES_STORAGE: "${FILES_STORAGE:-local}"$|  DATABASE_URL: "postgresql://twes_app:x@postgres/twes"\n&|'
+d=$(project); edit "$d/compose.deploy.yaml" 's|^  FILES_STORAGE: local$|  DATABASE_URL: "postgresql://twes_app:x@postgres/twes"\n&|'
 out=$(bash "$GATE" --root "$d" 2>&1); check "an address beside its template is named" $? 1 "$out" "server: worker holds DATABASE_URL in its environment beside the secret or template"
 
 d=$(project); edit "$d/compose.prod.yaml" 's|twes_app:{postgres_app_password}@|twes_app:${POSTGRES_APP_PASSWORD:?x}@|'
@@ -88,8 +92,8 @@ d=$(project); edit "$d/compose.prod.yaml" 's|^      twes.mounts-digest: "${TWES_
 out=$(bash "$GATE" --root "$d" 2>&1); check "a label that is not the digest handed is named" $? 1 "$out" "server: centrifugo mounts infra/postgres/twes-secrets without the label"
 d=$(project); edit "$d/compose.live.yaml" '0,/^    labels: \*mounts-digest$/{/^    labels: \*mounts-digest$/d}'
 out=$(bash "$GATE" --root "$d" 2>&1); check "development's live api mounting its entrypoint without the digest is named" $? 1 "$out" "development: api mounts infra/api/live-entrypoint.sh without the label"
-d=$(project); edit "$d/infra/monitor/compose.yaml" 's|^    labels: \*mounts-digest$||'
-out=$(bash "$GATE" --root "$d" 2>&1); check "the monitor's gatus mounting its configuration without the digest is named" $? 1 "$out" "monitor: gatus mounts infra/monitor/gatus.yaml without the label"
+d=$(project); edit "$d/infra/monitor/compose.yaml" '/^  gatus-config:$/,/^  gatus:$/{/labels: \*digests/d}'
+out=$(bash "$GATE" --root "$d" 2>&1); check "the monitor's gatus-config mounting Gatus's configuration without the digest is named" $? 1 "$out" "monitor: gatus-config mounts infra/monitor/gatus.yaml without the label"
 d=$(project); rm -r "$d/infra"
 out=$(bash "$GATE" --root "$d" 2>&1); check "a tree whose mounted files are all missing reads as nothing checked" $? 1 "$out" "found no file mounted from the checkout"
 
