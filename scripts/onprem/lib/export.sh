@@ -188,9 +188,11 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   archive=$folder/twes-export-$(uname -n)-$stamp.tar
   present=()
   for member in "${export_members[@]}" "${export_optional[@]}"; do [[ ! -f "$work/$member" ]] || present+=("$member"); done
-  tar -C "$work" -cf "$archive.part" MANIFEST MANIFEST.gpg "${present[@]}"
-  mv -f "$archive.part" "$archive"
-  (cd "$folder" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+  # Its last gigabytes may still wait in this computer's memory, and what comes next is to unplug that drive, or to remove
+  # what the archive keeps: on the drive before it takes its name, and its name before it is said.
+  tar -C "$work" -cf "$archive.part" MANIFEST MANIFEST.gpg "${present[@]}" && sync "$archive.part" && mv -f "$archive.part" "$archive" \
+    && (cd "$folder" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256") && sync "$archive.sha256" "$folder" \
+    || { rm -f "$archive.part" "$archive" "$archive.sha256"; refuse "the archive could not be written whole to $folder (the drive full, failing or unplugged?): nothing exported"; }
   rm -rf "$work"
   export_work='' export_archive=$archive
   say "exported to $archive (sha256 in $(basename "$archive").sha256): the backup $label, release ${tag:-$commit}, PostgreSQL $major; keep the passphrase apart from the archive, the new computer asks it"

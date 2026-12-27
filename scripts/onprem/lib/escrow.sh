@@ -30,7 +30,7 @@ escrow_write() { # folder
   escrow_part=$file.part
   export_seal "$passphrase" "$values" "$escrow_part" || refuse "gpg could not seal the keys: nothing written"
   sync "$escrow_part" || refuse "the sealed keys could not be written whole (is the disk full?): nothing written"
-  mv "$escrow_part" "$file"
+  mv "$escrow_part" "$file" && sync "$folder" || refuse "the sealed keys could not be written whole to $folder: do not rely on what is there"
   say "the keys are sealed in $file"
   say "keep it away from this computer and from its backups, the passphrase apart from both; then, from that copy: twes escrow verify <file>"
 }

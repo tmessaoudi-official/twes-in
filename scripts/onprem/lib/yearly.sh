@@ -17,7 +17,8 @@ yearly_write() { # folder
   compose run --rm --no-deps -T -v "$folder:/yearly" -e YEARLY_REPOSITORY=/yearly/twes-yearly backup twes-backup yearly-copy \
     || refuse "the archive of $year was not written and read back whole in $folder (why is above): do not rely on what is there"
   # Its own bytes may still wait in this computer's memory, and the next thing done to that drive is to unplug it.
-  sync "$folder" || refuse "the archive of $year could not be written whole to $folder: do not rely on what is there"
+  # The whole drive: asked of the folder alone, sync answers for its list of names, not for the files under it.
+  sync -f "$folder" || refuse "the archive of $year could not be written whole to $folder: do not rely on what is there"
   note yearly-copied "$(now) $folder"
   rm -f "$state/yearly-told"
   say "the archive of $year is in $folder/twes-yearly, read back whole"

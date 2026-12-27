@@ -184,6 +184,12 @@ EOF
 # for the first HEALTH_FAILS reads, as a container stopped and started again; never for the first HEALTH_OK; on the checks
 # FAILING, or FAILING_NEW for the new release, with FAILED or FAILED_NEW failed messages; the header read on its input kept), and the
 # relay, whose message and netrc it keeps. EDGE_FAILS: the first asks for the root certificate the edge, starting, refuses.
+cat > "$TMPDIR/bin/sync" <<'EOF'
+#!/usr/bin/env bash
+# SYNC_FAILS: a drive that does not take what waits for a path holding these words.
+echo "$*" >> "$TMPDIR/sync.calls"
+[[ -z "${SYNC_FAILS:-}" || "$*" != *"$SYNC_FAILS"* ]] || { echo "sync: error syncing: Input/output error" >&2; exit 1; }
+EOF
 cat > "$TMPDIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$TMPDIR/curl.calls"
@@ -1444,6 +1450,7 @@ check "    by the backup service, in that folder alone" 0 0 "$(cat "$TMPDIR/year
 check "    status says when and where" 0 0 "$(twes "$d" status)" "on a drive, 2026's written on 2026-10-21, in $o"
 check "    no longer once the year is over" 0 0 "$(AT=$((NOON + 90 * 86400)) twes "$d" status)" "on a drive, none for 2027"
 mkdir -p "$TMPDIR/partition/kept"; out=$(twes "$d" yearly "$TMPDIR/partition/kept"); check "  on this computer's own disk: written, saying it does not count" $? 0 "$out" "that copy is on this computer's own disk"
+out=$(SYNC_FAILS="-f $o" twes "$d" yearly "$o" 2>&1); check "  the files of that drive waited for, not its folder's list alone: refused when they do not reach it" $? 1 "$out" "could not be written whole to $o"
 out=$(twes "$d" yearly "$TMPDIR/usb/none"); check "  a folder that is not there refused" $? 1 "$out" "is not a folder this account can write"
 touch "$d/etc/state/hold"; out=$(twes "$d" yearly "$o"); check "  held: refused" $? 1 "$out" "nothing written until twes hold off"
 d=$(installed); twes "$d" tick > /dev/null; [[ "$(all_mailed)" != *"twes yearly"* ]]; check "a new shop is not asked for its year at once" $? 0 "$(all_mailed)" ""
@@ -1983,6 +1990,13 @@ check "  and leaves no part behind" 0 0 "[$( [[ -f "$d/etc/state/hold" ]] && ech
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | INVENTORY_EXIT=1 exported "$d" export "$o"); check "  a database that cannot be counted refused" $? 1 "$out" "could not be counted (app:fiscal:inventory exited 1)"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SEAL_FAILS=ca.tar.gpg EDGE_CA=$TMPDIR/edge-ca exported "$d" export "$o"); check "  an authority gpg could not seal refused" $? 1 "$out" "gpg could not seal the authority: nothing exported"
 check "  its plain copy gone from TMPDIR, nothing left in the folder" 0 0 "[$(compgen -G "$TMPDIR/twes-export-ca.*")$(ls -A "$o")]" "[]"
+for late in .tar.part .sha256; do # the drive refusing the archive, or its last bytes
+  o3=$(mktemp -d); out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SYNC_FAILS=$late exported "$d" export "$o3" 2>&1)
+  check "  a drive that does not take the archive's bytes ($late): refused" $? 1 "$out" "the archive could not be written whole to $o3"
+  check "    nothing there that looks like one, never said exported" 0 0 "[$(ls -A "$o3")$(grep -c 'exported to' <<<"$out")]" "[0]"
+done
+: > "$TMPDIR/sync.calls"; o3=$(mktemp -d); printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o3" > /dev/null 2>&1
+check "  on the drive before it is named, then its name" 0 0 "$(sed "s|$o3|O|g; s|twes-export-[^ ]*\.tar|A|g" "$TMPDIR/sync.calls" | tr '\n' '|')" "O/A.part|O/A.sha256 O|"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o/none"); check "  a folder that is not there refused" $? 1 "$out" "is not a folder this account can write"
 twes "$d" hold on >/dev/null; out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o"); check "  on hold refused" $? 1 "$out" "no export until twes hold off"
 twes "$d" hold off >/dev/null
@@ -2017,6 +2031,7 @@ check "  a key changed since: status says it no longer counts" 0 0 "$(twes "$d" 
 out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$e"); check "  that copy refused, the key named and not its value" $? 1 "$out" "does not hold this shop's keys any more: BACKUP_FILES_PASSPHRASE. Make another"
 sed -i "s/^BACKUP_FILES_PASSPHRASE=.*/BACKUP_FILES_PASSPHRASE=$first/; "'s/^BACKUP_S3_BUCKET=.*/BACKUP_S3_BUCKET=elsewhere/' "$d/etc/install.env"
 out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$e"); check "  the bucket the copies are in counts as one" $? 1 "$out" "BACKUP_S3_BUCKET"
+f3=$(mktemp -d); out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SYNC_FAILS=$f3 twes "$d" escrow "$f3" 2>&1); check "  a drive that does not take it: refused" $? 1 "$out" "the sealed keys could not be written whole"
 echo "not sealed" > "$o/other.gpg"; out=$(printf '%s\n' "$PASS" | twes "$d" escrow verify "$o/other.gpg"); check "  another file refused" $? 1 "$out" "does not open"
 out=$(twes "$d" escrow verify "$o/none.gpg" < /dev/null); check "  a file that is not there refused" $? 1 "$out" "no such file"
 out=$(printf 'short\nshort\n' | twes "$d" escrow "$o"); check "escrow: a short passphrase refused" $? 1 "$out" "a passphrase of 12 characters at least"
@@ -2058,6 +2073,9 @@ a=$(compgen -G "$d/etc/kept-aside/twes-export-*.tar" | head -n 1)
 check "  the record inside the export" 0 0 "$(tar -xOf "$a" reset-record.json)" "{\"scope\":\"installation\",\"mode\":\"in-place\",\"installation\":\"twes-in\",\"by\":\"$(id -un)\",\"at\":\"2026-10-21T12:30:00Z\",\"companies\":1,\"fiscalCompanies\":0,\"fiscalRecords\":0,\"backupsAside\":\"before-reset-20261021-123000\",\"volumesRemoved\":[]}"
 check "  and as two lines outside the volumes, begun and done" 0 0 "$(cut -d' ' -f2 "$d/etc/resets.log" | tr '\n' ' ')$(grep -c '"mode":"in-place"' "$d/etc/resets.log")" "began done 2"
 out=$(printf '%s\n' "$PASS" | twes "$d" verify-export "$a"); check "  the export verifies, its record a member the MANIFEST names" $? 0 "$out" "7 members as sealed"
+d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
+out=$(printf 'twes-in\nnew password\nnew password\n%s\n%s\n' "$PASS" "$PASS" | SYNC_FAILS=.tar.part resetting "$d" reset 2>&1); check "reset: an export the disk did not take: refused" $? 1 "$out" "nothing exported"
+check "  nothing emptied nor moved, the hold given back" 0 0 "[$(steps)$(ls "$tree" | tr '\n' ' ')$(held "$d")]" "[before-update pgbackrest restic twes-in-backups.id ]"
 d=$(installed); tree=$(mktemp -d)
 out=$(SUMMARY=$FISCAL resetting "$d" reset < /dev/null); check "reset: issued documents refused without --with-issued-documents" $? 1 "$out" "the installation holds 12 fiscal records in 1 of 2 companies"
 check "  nothing done, no export, no hold" 0 0 "[$(steps)$(ls -A "$d/etc/kept-aside")$(held "$d")]" "[]"
