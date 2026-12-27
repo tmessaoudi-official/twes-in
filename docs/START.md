@@ -1181,7 +1181,10 @@ changes, asks for the name to be typed, takes a labelled backup, starts the publ
 certificate. The authority (Let's Encrypt) gives one only once it has reached the shop at that name on port 443, so a
 certificate is the proof that the forward works; without one, or if the shop's own addresses stop answering, everything is
 taken back. Run again, it only asks the address. `twes public off` closes it, and the router's forward is then removed by
-hand. `twes public status` and `twes status` say which.
+hand. `twes public status` and `twes status` say what this computer sees: its edge's certificate, whether the name still
+leads to the shop's internet address, and whether this computer still has the network address the router was given. Each
+`tick` reads the same, and one that stays wrong is mailed to `ALERT_EMAIL`, once for each reason. That the router still
+forwards the port is seen from outside alone: open the address from a phone, its Wi-Fi off.
 
 An edge of its own answers the internet (`compose.onprem-public.yaml`, `infra/onprem/public.Caddyfile`), beside the shop's: it
 answers that name and shows no certificate to anyone asking for another, or for none; it sends HSTS for that host alone,

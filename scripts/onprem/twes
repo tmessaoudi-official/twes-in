@@ -1609,6 +1609,7 @@ tick() {
 
   tell_units_outdated
   tailnet_told "$awake" "$failing" # scripts/onprem/lib/tailscale.sh
+  public_told "$awake" "$failing" # scripts/onprem/lib/public.sh
 
   # Before the backups' outcomes are read, and before any update, whose own backup waits for the steps' lock a served
   # copy has let go.

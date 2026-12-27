@@ -1695,7 +1695,7 @@ check "    and on port 443 as well" 0 0 "$(twes "$d" status)" "public:   https:/
 printf 'https://{$TAILNET_HOST}, https://{$PUBLIC_HOST} {\n}\n' > "$d/twes-in/infra/onprem/Caddyfile"
 echo "shop-pc.tail0000.ts.net|http://127.0.0.1:8446" > "$TMPDIR/serve"; out=$(twes "$d" status); rm "$TMPDIR/serve"
 check "  the tailnet name once given and answered, which mailed links carry" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net, which mailed links carry"
-check "  the public name once given and answered" 0 0 "$out" "public:   https://shop.example.org, open to the whole internet"
+check "  the public name once given and answered" 0 0 "$out" "public:   https://shop.example.org: its edge answers with a certificate, and its name leads to the shop"
 check "  without a certificate: said, with what to do" 0 0 "$(NO_CERTIFICATE=1 twes "$d" status)" "public:   https://shop.example.org has no certificate, or its edge does not answer: twes public on shop.example.org says why"
 
 # twes tailscale on, off, status: the shop reached from its own devices anywhere.
@@ -1781,7 +1781,39 @@ check "  backed up, then started with it" 0 0 "$(deployed)" "twes-backup before-
 check "  the backup named" 0 0 "$out" "backed up before opening: $LABEL"
 for word in "from the whole internet" "Everyone must have a second factor" "sign in with an authenticator code or" "Mailed links stay" "becomes public in the registers" \
   "port 443 from the internet, and no other, must go to 192.168.1.20, port 8447" "its Wi-Fi off"; do check "  said: $word" 0 0 "$out" "$word"; done
-check "  status says it open" 0 0 "$(twes "$d" public status)" "https://$SITE, open to the whole internet"
+out=$(twes "$d" public status); check "  status says what was seen from here, and no more" 0 0 "$out" "https://$SITE: its edge answers with a certificate, and its name leads to the shop's internet address (41.226.10.20). Only a phone, its Wi-Fi off, shows that it opens from outside"
+[[ "$out" != *"open to the whole internet"* ]]; check "    never that it is open" $? 0 "$out" ""
+out=$(NAME_A=41.226.99.99 twes "$d" public status); check "  its name leading elsewhere since: both addresses said" 0 0 "$out" "its name leads to 41.226.99.99, and the shop's internet address is 41.226.10.20: correct its A record"
+check "  its name leading nowhere" 0 0 "$(NAME_A=none twes "$d" public status)" "its name leads nowhere on the internet: give it an A record to 41.226.10.20"
+check "  its name given an IPv6 address" 0 0 "$(NAME_AAAA=2001:db8::7 twes "$d" public status)" "(2001:db8::7), which the shop does not answer: remove its AAAA record"
+for silent in PUBLIC=silent DNS_SILENT=1; do
+  out=$(export "${silent?}"; twes "$d" public status); check "  where its name leads not read ($silent): the edge alone said" 0 0 "$out" "https://$SITE: its edge answers with a certificate. Where its name leads could not be read"
+done
+echo 192.168.1.42 > "$d/etc/state/lan-host"; out=$(twes "$d" public status); echo 192.168.1.20 > "$d/etc/state/lan-host"
+check "  the computer's own address moved since: the router's forward to change" 0 0 "$out" "this computer was at 192.168.1.20 when it was opened, and is at 192.168.1.42 now: in the router, port 443 must go to 192.168.1.42, port 8447 (TCP), then twes public on $SITE"
+echo 127.0.0.1 > "$d/etc/state/lan-host"; out=$(PUBLIC=silent twes "$d" public status); echo 192.168.1.20 > "$d/etc/state/lan-host"
+[[ "$out" != *"must go to"* ]]; check "    not while its network is down, when it has none" $? 0 "$out" "could not be read"
+# Told by the tick as Tailscale's is, once for each reason, and read twice: a name follows a new address a few minutes late.
+told_public() { # the case, what it sets, what the mail says
+  local k seen=''
+  for k in 1 2 3 4; do out=$(export "${2?}"; AT=$((NOON + 900 * k)) twes "$d" tick); [[ "$(all_mailed)" != *"$SITE"* ]] || seen+=$k; done
+  check "$1: mailed at the second tick that finds it, once" 0 0 "[$seen]" "[2]"
+}
+told_public "  a name that leads elsewhere" NAME_A=41.226.99.99
+out=$(AT=$((NOON + 900 * 4)) NAME_A=41.226.99.98 twes "$d" tick); check "    nor again for another wrong address" 0 0 "[$(all_mailed)]" "[]"
+out=$(AT=$((NOON + 900 * 5)) NAME_A=41.226.99.98 twes "$d" tick); out=$(AT=$((NOON + 900 * 6)) twes "$d" tick)
+[[ ! -e "$d/etc/state/public-told" ]]; check "    mended: forgotten" $? 0 "$(ls "$d/etc/state")" ""
+told_public "  an edge that answers no more" NO_CERTIFICATE=1
+out=$(AT=$((NOON + 900 * 5)) twes "$d" tick); echo 192.168.1.9 > "$d/etc/state/public-door"
+told_public "  a computer that moved from the address the router was given" A=
+check "    with where the router must send the port" 0 0 "$(AT=$((NOON + 900 * 4)) twes "$d" public status)" "port 443 must go to 192.168.1.20, port 8447 (TCP)"
+echo 192.168.1.20 > "$d/etc/state/public-door"
+out=$(AT=$((NOON + 900 * 6)) twes "$d" tick)
+out=$(AT=$((NOON + 900 * 7)) NAME_A=41.226.99.99 twes "$d" tick); out=$(AT=$((NOON + 900 * 8)) NAME_A=41.226.99.99 twes "$d" tick)
+check "    in French, with both addresses and what to do" 0 0 "$(all_mailed)" "Le nom $SITE mène à 41.226.99.99, alors que l'adresse Internet du magasin est 41.226.10.20"
+out=$(AT=$((NOON + 900 * 9)) DNS_SILENT=1 twes "$d" tick); [[ -z "$(mailed)" && -e "$d/etc/state/public-told" ]]; check "    not read once: neither told nor forgotten" $? 0 "$(mailed)" ""
+out=$(AT=$((NOON + 900 * 10)) twes "$d" tick)
+for k in 11 12; do out=$(AT=$((NOON + 900 * k)) ALL_BAD=1 NO_CERTIFICATE=1 twes "$d" tick); [[ "$(all_mailed)" != *"$SITE"* ]]; check "  the application itself down: its public address not told beside it" $? 0 "$(all_mailed)" ""; done
 out=$(TWES_PUBLIC_PAUSE=0 twes "$d" public on "$SITE" < /dev/null); check "  on again asks nothing, and only asks the address" $? 0 "$out" "public on"
 [[ -z "$(deployed)" ]]; check "    neither backed up nor started again" $? 0 "$(deployed)" ""
 out=$(NO_CERTIFICATE=1 TWES_PUBLIC_PAUSE=0 twes "$d" public on "$SITE" < /dev/null); check "  its certificate gone since: said, and left on" $? 1 "$out" "It was on already, and was left so"
@@ -2204,12 +2236,12 @@ out=$(printf '%s\n' "$PASS" | NO_RESTORE_FILES=1 importing "$n" import "$a"); ch
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
 echo 20000 > "$src_noted/etc/state/backup-late-copy"; echo $((NOON - 30 * 86400)) > "$src_noted/etc/state/due-ahead"
 for mark in backup-stopped folder-told offsite-told; do echo 2026-10-21 > "$src_noted/etc/state/$mark"; done
-for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told yearly-told sign-in-failures releases-read releases-unread; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
+for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told yearly-told sign-in-failures releases-read releases-unread public-told public-wrong; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
 echo v2026.10.01.0 > "$src_noted/etc/state/refused-releases"
 exporting "$src_noted" export "$on"; an=$(archive_in "$on")
 nn=$(bare "$src_noted/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$nn" import "$an"); check "import: a computer whose ticks had noted much" $? 0 "$out" "imported: $OLD"
-left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow|yearly)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures|releases-(read|unread)' | tr '\n' ' ')
+left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow|yearly)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures|releases-(read|unread)|public-(told|wrong)' | tr '\n' ' ')
 check "  nothing it had noted of itself comes along" 0 0 "[$left]" "[]"
 check "  what it knew of the releases does" 0 0 "$(cat "$nn/etc/state/refused-releases")" "v2026.10.01.0"
 check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-at")" "$NOON"

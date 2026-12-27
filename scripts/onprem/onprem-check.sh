@@ -312,7 +312,7 @@ chmod +x "$WORK/internet/curl"; PATH=$WORK/internet:$PATH
 at_door=(--connect-to "$site:443:127.0.0.1:8447")
 outside() { curl -sS --max-time 15 "${at_door[@]}" "https://$site$1" "${@:2}"; }
 out=$(echo "$site" | TWES_PUBLIC_PAUSE=2 twes public on "$site" 2>&1) || fail "twes public on: $out"
-[[ "$(twes public status)" == "https://$site, open to the whole internet" ]] || fail "twes public status says: $(twes public status)"
+[[ "$(twes public status)" == "https://$site: its edge answers with a certificate, and its name leads to the shop's internet address (203.0.113.9). "* ]] || fail "twes public status says: $(twes public status)"
 code=$(sign_in_through outside '' "https://$site" -H 'X-Forwarded-For: 100.99.99.99')
 [[ "$code" == 200 && "$(last_sign_in)" != 100.99.99.99 ]] || fail "signing in at https://$site answered $code, and the journal names $(last_sign_in)"
 upgrade=$(outside /connection/websocket -o /dev/null -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \

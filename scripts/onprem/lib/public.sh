@@ -97,6 +97,8 @@ EOF_SAID
     if [[ "$old" == "$name" ]]; then why="It was on already, and was left so"; else public_name_back "$old"; why="What was changed is taken back"; fi
     refuse "https://$name got no certificate, which is asked for from the internet, on port 443: in the shop's router, does port 443 go to $(recall lan-host), port $(public_door_port) (TCP), and does this computer's firewall let it in? $why"
   fi
+  # Where the router's forward goes, as far as is known here: a computer that moves away from it is told.
+  note public-door "$(recall lan-host)"
   say "public on: https://$name, from the whole internet"
   echo "Open it once from a phone, its Wi-Fi off: only that shows the road from outside. twes public off closes it." >&2
 }
@@ -109,9 +111,33 @@ public_off() {
     echo "https://$old will no longer open. Passkeys made there wait for the address to come back; every other address stays." >&2
     [[ "$(ask "Go on? (yes to accept)")" == yes ]] || refuse "nothing changed"
     public_restarted_as '' "$old" || refuse "the installation did not start without $old, and it is still on"
+    rm -f "$state/public-door"
     echo "Remove the forward of port 443 from the shop's router as well: it leads nowhere now." >&2
   fi
   say "public off: nothing of the shop opens from the internet"
+}
+
+# What this computer sees of the road from the internet to that name: the public edge asked here, then where the name leads
+# against the shop's own internet address, then its address against the one the router sent port 443 to. Whether the router
+# still sends it is seen from outside alone, so « seen » is all that is ever claimed.
+public_is='' public_wan='' public_leads=''
+public_read() { # name
+  local address addresses door here
+  public_wan='' public_leads=''
+  public_answers "$1" || { public_is=silent; return 0; }
+  door=$(recall public-door) here=$(recall lan-host)
+  # Its network down for now, it has no address to send the router to.
+  if [[ -n "$door" && "$door" != "$here" && "$here" != 127.* ]]; then public_is=moved public_leads=$door; return 0; fi
+  public_is=unread
+  public_wan=$(wan_address) || return 0
+  addresses=$(public_addresses "$1" A) || return 0
+  [[ -n "$addresses" ]] || { public_is=nowhere; return 0; }
+  while IFS= read -r address; do
+    [[ "$address" == "$public_wan" ]] || { public_is=elsewhere public_leads=$address; return 0; }
+  done <<< "$addresses"
+  addresses=$(public_addresses "$1" AAAA) || return 0
+  [[ -z "$addresses" ]] || { public_is=ipv6 public_leads=${addresses%%$'\n'*}; return 0; }
+  public_is=seen
 }
 
 public_status() {
@@ -119,6 +145,47 @@ public_status() {
   if [[ -z "$name" ]]; then echo "off"
   elif [[ "${port:-443}" != 443 ]]; then echo "https://$name:$port is given, but only port 443 gets a certificate: empty PUBLIC_HTTPS_PORT in $values, then twes public on $name"
   elif ! edge_answers PUBLIC_HOST; then echo "https://$name is given, but this release's edge does not answer it: empty PUBLIC_HOST in $values, then twes start"
-  elif public_answers "$name"; then echo "https://$name, open to the whole internet"
-  else echo "https://$name has no certificate, or its edge does not answer: twes public on $name says why"; fi
+  else
+    public_read "$name"
+    case "$public_is" in
+      silent) echo "https://$name has no certificate, or its edge does not answer: twes public on $name says why" ;;
+      moved) echo "https://$name: this computer was at $public_leads when it was opened, and is at $(recall lan-host) now: in the router, port 443 must go to $(recall lan-host), port $(public_door_port) (TCP), then twes public on $name" ;;
+      nowhere) echo "https://$name does not open from outside: its name leads nowhere on the internet: give it an A record to $public_wan, the shop's address" ;;
+      elsewhere) echo "https://$name does not open from outside: its name leads to $public_leads, and the shop's internet address is $public_wan: correct its A record where that name is managed" ;;
+      ipv6) echo "https://$name does not open for everyone: its name also has an IPv6 address ($public_leads), which the shop does not answer: remove its AAAA record where that name is managed" ;;
+      unread) echo "https://$name: its edge answers with a certificate. Where its name leads could not be read (api.ipify.org or 1.1.1.1 did not answer), and only a phone, its Wi-Fi off, shows that it opens from outside" ;;
+      seen) echo "https://$name: its edge answers with a certificate, and its name leads to the shop's internet address ($public_wan). Only a phone, its Wi-Fi off, shows that it opens from outside" ;;
+    esac
+  fi
+}
+
+# Tick's, as tailnet_told is Tailscale's: once for each reason (state/public-told), and only one the tick before read too
+# (state/public-wrong), as a name follows a new address some minutes late. What could not be read tells nothing new.
+public_told() { # when the computer has been awake since, what fails in the application
+  local name port why='' first reason stays="https://localhost et le réseau du magasin ne changent pas."
+  name=$(value PUBLIC_HOST) port=$(value PUBLIC_HTTPS_PORT)
+  [[ -n "$name" && "${port:-443}" == 443 ]] && edge_answers PUBLIC_HOST || { rm -f "$state/public-told" "$state/public-wrong"; return 0; }
+  # Its edge answers nothing while the application is down, which is told already.
+  [[ -z "$2" ]] && (($(now) - $1 >= 600)) || return 0
+  public_read "$name"
+  first="https://$name ne s'ouvre plus depuis Internet"
+  case "$public_is" in
+    unread) return 0 ;;
+    silent) why="L'adresse publique du magasin, https://$name, ne répond pas sur cet ordinateur, ou son certificat n'est plus valable. $stays Lancez twes public on $name, qui dit pourquoi." ;;
+    moved)
+      first="https://$name : la box doit être réglée"
+      why="Cet ordinateur était à l'adresse $public_leads du réseau du magasin quand https://$name a été ouverte ; il est maintenant à $(recall lan-host). $stays Dans la box, envoyez le port 443 vers $(recall lan-host), port $(public_door_port) (TCP), et réservez-lui cette adresse, puis lancez twes public on $name." ;;
+    nowhere) why="Le nom $name ne mène nulle part sur Internet. $stays Là où ce nom est géré, donnez-lui un enregistrement A vers $public_wan, l'adresse Internet du magasin." ;;
+    elsewhere) why="Le nom $name mène à $public_leads, alors que l'adresse Internet du magasin est $public_wan. $stays Là où ce nom est géré, corrigez son enregistrement A. Si l'adresse du magasin change souvent, demandez une adresse fixe au fournisseur, ou laissez la box tenir le nom à jour (DNS dynamique)." ;;
+    ipv6)
+      first="https://$name ne s'ouvre pas pour tout le monde"
+      why="Le nom $name a aussi une adresse IPv6 ($public_leads), à laquelle le magasin ne répond pas. $stays Là où ce nom est géré, retirez son enregistrement AAAA." ;;
+  esac
+  [[ -n "$why" ]] || { rm -f "$state/public-told" "$state/public-wrong"; return 0; }
+  reason=$public_is
+  [[ "$(recall public-told)" != "$reason" ]] || return 0
+  [[ "$(recall public-wrong)" == "$reason" ]] || { note public-wrong "$reason"; return 0; }
+  note public-told "$reason"
+  say "https://$name from the internet: $reason, the developer is mailed"
+  mail_alert "[twes-in $(hostname)] $first" "$why"
 }
