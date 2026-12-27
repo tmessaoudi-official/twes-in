@@ -146,6 +146,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/monitor-up.
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/gatus-config.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/deploy.test.sh
 test long bash scripts/gates/tests/no-leftovers.sh scripts/tests/twes.test.sh
+test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/rehearse.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/reset-guard.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/fiscal/tests/fetch-xsd.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/wsl-engine.test.sh

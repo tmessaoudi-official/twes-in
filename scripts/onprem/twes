@@ -58,6 +58,9 @@
 #                                  export kept aside and read back first, the backups moved aside and never deleted;
 #                                  issued documents only with the flag, the name and their counts typed, its volumes
 #                                  removed then (scripts/onprem/lib/reset.sh)
+#   twes rehearse <release tag | commit>  a release tried on a copy of the latest backup, beside the installation, which goes on
+#                                  meanwhile: its migrations, the rules they left unchecked, its start, the data check, the
+#                                  chains and a sign-in; proven, it writes the developer's proof (scripts/onprem/lib/rehearse.sh)
 # The values are the file scripts/deploy/new-instance.sh --onprem wrote, TWES_VALUES, by default ~/.twes-in/install.env;
 # beside it, releases/ (deploy.sh's record) and state/ (this script's). Alerts are mailed through the shop's own account
 # to ALERT_EMAIL, so a mail leaves while the application is down, and recorded in the application, held under state/
@@ -66,7 +69,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover [--set <a backup's label>] [--damaged-pages] <sealed keys> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover [--set <a backup's label>] [--damaged-pages] <sealed keys> | reset [--with-issued-documents] | rehearse <release tag | commit>" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -2046,5 +2049,6 @@ case "${1:-}" in
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/recover.sh"; recover_installation "${@:2}" ;;
   reset) [[ $# -eq 1 || ($# -eq 2 && "$2" == --with-issued-documents) ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/reset.sh"; reset_installation "${2:-}" ;;
+  rehearse) [[ $# -eq 2 ]] || usage; source "$root/scripts/onprem/lib/rehearse.sh"; rehearse "$2" ;;
   *) usage ;;
 esac

@@ -22,11 +22,13 @@ REHEARSAL=$(gpg --batch --with-colons --list-secret-keys rehearsal@twes.test | a
 
 # A commit signed by the release key, as every commit on master is.
 signed_commit() { git -C "$1/repo" -c user.signingkey="$KEY" -c commit.gpgsign=true commit -qm "$2"; }
-# The rehearsal's and onprem-check's markers for a commit's tree, as update-rehearsal.sh and onprem-check.sh write them.
+# The markers for a commit's tree, as update-rehearsal.sh, onprem-check.sh and, on the shop's computer, twes rehearse write them.
 proven() {
   local tree; tree=$(git -C "$1/repo" rev-parse "$2^{tree}")
   mkdir -p "$1/repo/var/claude/gates/proofs"
   for kind in rehearsal onprem; do echo "$kind OK" > "$1/repo/var/claude/gates/proofs/$kind-$tree.ok"; done
+  { echo "twes rehearse OK"; for part in api web database; do echo "TWES_${part^^}_IMAGE=ghcr.io/shop/twes-in-$part@sha256:$(printf 'registry.invalid/o/twes-in-%s' "$part" | sha256sum | cut -c1-64)"; done; } \
+    > "$1/repo/var/claude/gates/proofs/shop-$tree.ok"
 }
 # A checkout whose origin/master holds its HEAD, and a docker that answers from the environment: LABEL_REV the commit
 # every image says it was built from (HEAD when unset), MISSING a part the registry has no image of, NO_BUILDX a docker
@@ -137,6 +139,12 @@ out=$(tag_release "$d" v2026.10.13.1); check "no proof of the rehearsal or onpre
 git -C "$d/repo" rev-parse -q --verify refs/tags/v2026.10.13.1 >/dev/null; check "  and no tag is left" $? 1 "" ""
 d=$(fixture); rm -f "$d/repo/var/claude/gates/proofs/onprem-"*
 out=$(tag_release "$d" v2026.10.13.1); check "the rehearsal proved but not onprem-check: refused" $? 1 "$out" "onprem-check"
+d=$(fixture); rm -f "$d/repo/var/claude/gates/proofs/shop-"*
+out=$(tag_release "$d" v2026.10.13.1); check "a tree never tried on the shop's own data is refused" $? 1 "$out" "twes rehearse"
+d=$(fixture); sed -i 's/^\(TWES_DATABASE_IMAGE=.*\)[0-9a-f]$/\1x/' "$d/repo/var/claude/gates/proofs/shop-"*
+out=$(tag_release "$d" v2026.10.13.1); check "a shop's rehearsal of another image than the one tagged is refused" $? 1 "$out" "tried another database image"
+check "  and nothing is tagged" 0 0 "[$(git -C "$d/repo" tag --list)]" "[]"
+FLAGS=(--unrehearsed "tried by hand on the shop's computer"); out=$(tag_release "$d" v2026.10.13.1); FLAGS=(); check "  said why, it is tagged" $? 0 "$out" "made and verified"
 d=$(fixture); tree=$(git -C "$d/repo" rev-parse 'HEAD^{tree}'); rm -rf "$d/repo/var/claude/gates/proofs"
 mkdir -p "$d/repo/var/claude/gates/proofs"; for k in rehearsal onprem; do echo ok > "$d/repo/var/claude/gates/proofs/$k-$(printf 'a%.0s' {1..40}).ok"; done
 out=$(tag_release "$d" v2026.10.13.1); check "proofs of another tree prove nothing for this one: refused" $? 1 "$out" "${tree:0:12}"

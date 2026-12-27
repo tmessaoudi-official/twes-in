@@ -1,0 +1,38 @@
+# twes rehearse (scripts/onprem/lib/rehearse.sh): what turns a release's own compose files into a trial of it on a copy
+# of the shop's latest backup, on the shop's computer, beside the installation. Put last over them, under the project
+# twes-rehearsal, whose volumes are its own and go with it. Nothing gets out of it: every network is closed, no port is
+# published, the backups are read and never written, nothing is archived from the copy, and nothing comes back by itself
+# after a power cut. rehearse.sh reads the merged files back before it starts anything (rehearse.php, guard), so a layer a
+# later release adds cannot open one of these again; only the services below are ever started, never a worker, since the
+# copy holds the mails the shop still had to send.
+services:
+  postgres:
+    restart: "no"
+    # Said whole: compose.backup.yaml turns archiving on in the server's command line, over anything its files say.
+    command: !override [postgres, -c, archive_mode=off]
+    ports: !override []
+    volumes: !override
+      - postgres-data:/var/lib/postgresql
+      - ${BACKUP_DIRECTORY:-backup-local}:/backup:ro
+  restore:
+    restart: "no"
+    volumes: !override
+      - postgres-data:/var/lib/postgresql
+      - ${BACKUP_DIRECTORY:-backup-local}:/backup:ro
+  migrate:
+    restart: "no"
+  api:
+    restart: "no"
+    ports: !override []
+
+networks:
+  default:
+    internal: true
+  pdf:
+    internal: true
+
+volumes:
+  # The installation's own folder of backups where no other was named, mounted here to be read.
+  backup-local:
+    external: true
+    name: "${TWES_REHEARSAL_BACKUPS:?set by scripts/onprem/lib/rehearse.sh, the volume the shop's backups are in}"

@@ -18,7 +18,10 @@
 #                signs here, as no public one can reach this machine: the name's address, its resolver and the shop's own
 #                are stand-ins, the door is not. It answers that name alone, with HSTS, cuts a visitor that never ends its
 #                headers and holds back one that asks too much, which the shop's own network never is; off closes it
-#   rollback     a second release (B), with one migration more and an api that fails its deep health: twes update
+#   rehearsal    twes rehearse tries a second release (B) on a copy of the shop's latest backup: green, its proof naming
+#                B's three images, then red naming the rule once a row of the shop breaks one B's migration adds for new
+#                rows alone; the shop's containers, releases, database and backups stay as they were, and no copy is left
+#   rollback     B, with one migration more and an api that fails its deep health: twes update
 #                backs up first, deploys B, reads it unhealthy and starts A again on B's schema, where A answers; B is
 #                written down as failed here, the operator is told in the application, and still signs in
 #   restore      the commands twes restore-commands prints, the same a failed rollback's alert mails, run as written,
@@ -85,6 +88,11 @@ cleanup() {
   # By the project's name alone: whichever release's checkout is current, its containers and volumes go.
   docker compose -p "$PROJECT" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
+  # A rehearsal removes its own copy; one this check was cut in, or one that failed to, goes here.
+  if [[ -d "$WORK/shop/etc/rehearsal" ]]; then
+    docker compose -p twes-rehearsal down --volumes --remove-orphans >/dev/null 2>&1 || true
+    docker volume ls -q --filter label=com.docker.compose.project=twes-rehearsal | xargs -r docker volume rm -f >/dev/null 2>&1 || true
+  fi
   docker rm -f "$REGISTRY_NAME" "$PROJECT-tailscale" >/dev/null 2>&1 || true
   # Only what this check built and pulled: its two revisions' images, and whatever sits under its own prefix.
   for revision in "${revisions[@]}"; do
@@ -344,7 +352,8 @@ out=$(echo yes | twes public off 2>&1) || fail "twes public off: $out"
 ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://localhost no longer answers once the public door is off"
 step "public: one name, HSTS, a slow and a greedy visitor held, the shop's network never, off"
 
-# B: one migration more, and an api that fails its deep health.
+# B: one migration more, a table and a rule held of new rows alone, and an api that fails its deep health.
+sql "CREATE TABLE onprem_check_rows (quantity INT NOT NULL)" > /dev/null
 cat > "$WORK/publish/api/migrations/Version20991231000000.php" <<'PHP'
 <?php
 
@@ -360,10 +369,12 @@ final class Version20991231000000 extends AbstractMigration
     public function up(Schema $schema): void
     {
         $this->addSql('CREATE TABLE onprem_check_b (id INT NOT NULL, PRIMARY KEY (id))');
+        $this->addSql('ALTER TABLE onprem_check_rows ADD CONSTRAINT onprem_check_positive CHECK (quantity > 0) NOT VALID');
     }
 
     public function down(Schema $schema): void
     {
+        $this->addSql('ALTER TABLE onprem_check_rows DROP CONSTRAINT onprem_check_positive');
         $this->addSql('DROP TABLE onprem_check_b');
     }
 }
@@ -379,10 +390,39 @@ if text.count(old) != 1:
 open(path, "w").write(text.replace(old, new))
 PY
 git -C "$WORK/publish" add -A
-git -C "$WORK/publish" commit -qm "onprem-check: a release with one migration more and an unhealthy api"
+git -C "$WORK/publish" commit -qm "onprem-check: a release with a migration more and an unhealthy api"
 git -C "$WORK/publish" push -q origin HEAD:master
 release "$B"
 step "$B built: one migration more, its api unhealthy"
+
+# B tried on a copy of the shop's latest backup: on rows its rule holds of, then on one that breaks it. The shop goes on.
+backed_up() { dc exec -T backup twes-backup before-update < /dev/null > "$WORK/rehearsed-backup.log" 2>&1 || { cat "$WORK/rehearsed-backup.log" >&2; fail "a backup to rehearse on was not made"; }; }
+repository() { dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes info --output=json < /dev/null | jq -c '[.[].backup[].label]'; }
+as_it_was() { # when
+  [[ "$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT" | sort)" == "$running_before" ]] || fail "$1: the shop's containers are not those it ran"
+  [[ "$(tail -n 1 "$WORK/shop/etc/releases/history")" == "$release_before" ]] || fail "$1: the history of its releases moved"
+  [[ "$(sql "SELECT to_regclass('onprem_check_b') IS NULL")" == t ]] || fail "$1: $B's migration reached the shop's own database"
+  [[ "$(repository)" == "$backups_before" ]] || fail "$1: the shop's backups changed: $(repository), they were $backups_before"
+  [[ -z "$(docker ps -aq --filter label=com.docker.compose.project=twes-rehearsal; docker volume ls -q --filter label=com.docker.compose.project=twes-rehearsal; docker network ls -q --filter label=com.docker.compose.project=twes-rehearsal)" ]] \
+    || fail "$1: something of the copy is still here"
+  [[ ! -e "$WORK/shop/etc/rehearsal" ]] || fail "$1: the copy's values are still here"
+}
+sql "INSERT INTO onprem_check_rows VALUES (1)" > /dev/null
+backed_up
+running_before=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$PROJECT" | sort) release_before=$(tail -n 1 "$WORK/shop/etc/releases/history") backups_before=$(repository)
+twes rehearse "$B" > "$WORK/rehearse.log" 2>&1 || { cat "$WORK/rehearse.log" >&2; fail "$B does not rehearse on the shop's data"; }
+proof=$WORK/shop/etc/rehearsals/$(git -C "$shop" rev-parse "$B^{tree}").ok
+for part in API WEB DATABASE; do
+  grep -qxF -e "$(git -C "$shop" for-each-ref --format='%(contents)' "refs/tags/$B" | grep "^TWES_${part}_IMAGE=")" "$proof" || { cat "$proof" >&2; fail "the rehearsal's proof does not name the $part image $B names"; }
+done
+as_it_was "$B rehearsed"
+sql "INSERT INTO onprem_check_rows VALUES (0)" > /dev/null
+backed_up; backups_before=$(repository)
+! twes rehearse "$B" > "$WORK/rehearse.log" 2>&1 || { cat "$WORK/rehearse.log" >&2; fail "$B rehearses green on a row its rule refuses"; }
+grep "rows of the shop break a rule" "$WORK/rehearse.log" | grep -qF -e onprem_check_positive || { cat "$WORK/rehearse.log" >&2; fail "the rehearsal does not name the rule the shop's row breaks"; }
+[[ ! -e "$proof" ]] || fail "the proof of an earlier rehearsal still stands once $B went red"
+as_it_was "$B refused by its rehearsal"
+step "$B rehearsed beside the shop: green, then red on a row its rule refuses, nothing of the shop moved"
 
 out=$(twes update 2>&1) && fail "an unhealthy $B was kept: $out"
 [[ "$out" == *"$B is unhealthy"*"starting $A again"* ]] || fail "twes update did not start $A again: $out"

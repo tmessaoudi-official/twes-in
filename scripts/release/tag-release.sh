@@ -8,9 +8,9 @@
 # developer's word, with the command it prints. The tag is signed: a shop updates only to a tag its pinned key verifies
 # (scripts/onprem/twes), so a forged tag on a stolen account names images no shop runs. The key is TWES_RELEASE_KEY,
 # else git's user.signingkey. The tag is verified once made, so what it prints is what a shop will check.
-# What a release rests on is checked before anything is read or signed: the update rehearsal and onprem-check proved
-# this very tree (their markers under var/claude/gates/proofs, keyed on the tree, so a commit re-signed keeps them and
-# any change loses them), every commit since the last release tag carries a good signature, and no tag is made in the
+# What a release rests on is checked before anything is read or signed: the update rehearsal, onprem-check and a shop's
+# own twes rehearse proved this very tree (their markers under var/claude/gates/proofs, keyed on the tree, so a commit
+# re-signed keeps them and any change loses them; the shop's names the images it tried, which must be those tagged), every commit since the last release tag carries a good signature, and no tag is made in the
 # year-end freeze (TWES_RELEASE_FREEZE, YYYY.MM.DD-YYYY.MM.DD) unless it is a hotfix. Each exception says why, in the
 # tag's own message: --unrehearsed <why>, --hotfix <why>. A release that mends a security defect says so, --security <why>:
 # a shop applies a release carrying that mark at its next tick, outside its update window (scripts/onprem/twes).
@@ -119,11 +119,14 @@ unsigned=$(git -C "$root" log --format='%h %G? %GF' "${last:+$last..}$revision" 
 done)
 [[ -z "$unsigned" ]] || refuse "commits since ${last:-the first commit} not signed by the pinned release key: $unsigned(git log --format='%h %G? %GF %s' to read them)"
 
-# Proved: the rehearsal on the shop's own files and onprem-check, each on this very tree.
+# Proved: the rehearsal on the shop's own files, onprem-check and the shop's own rehearsal on its latest backup, each on
+# this very tree.
 tree=$(git -C "$root" rev-parse "$revision^{tree}")
 missing=()
 [[ -f "$root/var/claude/gates/proofs/rehearsal-$tree.ok" ]] || missing+=("the update rehearsal (make update-rehearsal FILES=… TO=$revision)")
 [[ -f "$root/var/claude/gates/proofs/onprem-$tree.ok" ]] || missing+=("onprem-check (make onprem-check on a clean checkout of $revision)")
+shop_proof=$root/var/claude/gates/proofs/shop-$tree.ok
+[[ -f "$shop_proof" ]] || missing+=("a rehearsal on the shop's own data (twes rehearse $revision on the shop's computer, its rehearsals/$tree.ok copied to ${shop_proof#"$root/"})")
 if ((${#missing[@]})) && [[ -z "$unrehearsed" ]]; then
   refuse "tree ${tree:0:12} of $revision was not proved by $(IFS=';'; echo "${missing[*]}" | sed 's/;/ nor by /'): run them, or say why with --unrehearsed <why>"
 fi
@@ -150,6 +153,10 @@ for i in "${!parts[@]}"; do
   read -r digest built <<<"$(tail -n 1 <<<"$read_out")"
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || refuse "the registry gave no digest for $ref"
   [[ "${built:-}" == "$revision" ]] || refuse "$ref was built from ${built:-a commit it does not name}, not $revision"
+  # The shop tried these very images, not only their tree: a commit re-signed has images of its own.
+  if [[ "$is_release" == yes && -z "$unrehearsed" ]] && ! grep -q "^TWES_${part^^}_IMAGE=.*@$digest\$" "$shop_proof"; then
+    refuse "twes rehearse tried another $part image than $prefix/twes-in-$part@$digest (${shop_proof#"$root/"}): twes rehearse $revision there again, or say why with --unrehearsed <why>"
+  fi
   lines+=("TWES_${part^^}_IMAGE=$prefix/twes-in-$part@$digest")
 done
 

@@ -91,9 +91,11 @@ Untried end to end; `tag-release.sh`, `point-master.sh` and `deploy.sh --release
 2. On your machine, in the main checkout: `git fetch origin`, then
    `make release-tag TAG=v<YYYY.MM.DD.N> COMMIT=<commit>` (`scripts/release/tag-release.sh`; without `COMMIT`, HEAD).
    It refuses a commit master does not hold, a commit whose three images were never published, images that say they
-   were built from another commit, and a tag that exists. It also refuses a commit whose tree the update rehearsal and
-   `make onprem-check` have not proved (each writes `var/claude/gates/proofs/<rehearsal|onprem>-<tree>.ok` when it
-   passes, so the same tree re-signed keeps its proofs), any commit since the last release tag without a good
+   were built from another commit, and a tag that exists. It also refuses a commit whose tree the update rehearsal,
+   `make onprem-check` and the shop's own rehearsal have not proved (the first two write
+   `var/claude/gates/proofs/<rehearsal|onprem>-<tree>.ok` when they pass, so the same tree re-signed keeps them; the third
+   is copied there from the shop as `shop-<tree>.ok`, « Release to the shops », and must name the three images the tag
+   will, which a re-signed commit does not have), any commit since the last release tag without a good
    signature, and a tag dated in, or made during, the year-end freeze (`TWES_RELEASE_FREEZE`, 2026.12.20-2027.01.10 by
    default). `UNREHEARSED=<why>` and `HOTFIX=<why>` let one through, and the tag's message says why. Nothing lets
    through a commit whose `api/composer.json` allows pre-releases (`minimum-stability` other than `stable`) or whose
@@ -146,6 +148,13 @@ imports the files as the import screen sends them, publishes the commit and take
 table, the products list and the migrations back (about twenty minutes, on 80 and 443: never beside `make onprem-check`).
 Tried on this machine: v2026.10.27.1 to c162caa3 on the hardware shop's files, nothing lost (2026-10-28).
 
+Then the same release on that shop's own data, on the shop's computer, the shop open: `twes rehearse <the commit to tag>`,
+once CI has published its images (docs/START.md § 16 says what it tries and what it does not). It ends OK, and names the file to copy to
+`var/claude/gates/proofs/` of the checkout that tags, or RED with what the shop would have met. While the release running
+there has no such command, it runs from a clone at that commit, the clone's `origin` this repository:
+`TWES_VALUES="$HOME/.twes-in/install.env" bash <the clone>/scripts/onprem/twes rehearse <the commit>`. Tried by
+`make onprem-check`; untried on a shop's computer.
+
 Each release: on the commit to tag, the lines of `docs/release-notes/next.md` « Defaults changed » move into that
 release's notes and `api/tests/Architecture/setting-defaults.json` is written again from what ships (the message of
 `SettingDefaultsChangedTest` prints it), so the next release's notes start empty; a default changed under the shops
@@ -197,7 +206,8 @@ For a fix the shops need while master carries work not ready to ship (a hotfix, 
    fix goes on it as signed commits (cherry-picked from master where it landed there first), then `git push origin
    release/2026.10.30`. CI runs on it as on master, and its `publish` job pushes the images by commit only
    (`publish.sh --no-master`): `:master`, which staging follows, stays on master's newest.
-2. The proofs, on the branch's commit: `make update-rehearsal FILES=… FROM=v2026.10.30.1 TO=<the patch commit>` and
+2. The proofs, on the branch's commit: `twes rehearse <the patch commit>` on the shop's computer (« Release to the
+   shops »), `make update-rehearsal FILES=… FROM=v2026.10.30.1 TO=<the patch commit>` and
    `make onprem-check` from a clean checkout of it, as for any release.
 3. The tag, dated after the release it patches: `make release-tag TAG=v2026.12.15.1 COMMIT=<the patch commit>`.
    `tag-release.sh` takes a commit `origin/master` does not hold only when an `origin/release/<YYYY.MM.DD>` branch holds
