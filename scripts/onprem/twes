@@ -883,6 +883,15 @@ files_tag() { # label
   kept=$(compose exec -T backup twes-backup kept "$1" 2>/dev/null) || code=$?
   case "$code" in 0) echo "${kept##* }" ;; 3) return 3 ;; *) echo before-update; return 1 ;; esac
 }
+# The stored files from the backups, the newest copy or the first of these tags that has one, never one a clock that ran
+# ahead dated after now (twes-backup restore-files). An archive's release may be older than that command, and answers its
+# usage (64): restic's own latest then, under the last tag.
+restored_files() { # tags
+  local code=0
+  compose run --rm --no-deps restore twes-backup restore-files "$@" < /dev/null || code=$?
+  ((code == 64)) || return "$code"
+  compose run --rm --no-deps restore restic restore latest ${1:+--tag "${*: -1}"} --host twes --path /files --include /files --target / --no-lock < /dev/null
+}
 # Stopped before the checkout moves: the release gone back to names none of the services it does not define, and their
 # containers would run on, then start with the computer, on the code just left.
 # The release gone back from is written down before the older one starts: its own script may never look, as

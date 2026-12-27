@@ -106,8 +106,7 @@ recover_installation() { # the sealed keys
   recover_backups "$tag" "$source" "$folder"
   compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --delta restore < /dev/null \
     || recover_cut "the database could not be restored (docs/RUNBOOK.md « Restore a lost shop machine » says what each answer above means)"
-  compose run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock < /dev/null \
-    || recover_cut "the files could not be restored"
+  restored_files || recover_cut "the files could not be restored"
   compose up -d --no-deps postgres || recover_cut "the database did not start"
   until=$(recover_replayed) || recover_cut "the database is not ready for writes: its own log says why (docker logs $project-postgres-1)"
   recover_password

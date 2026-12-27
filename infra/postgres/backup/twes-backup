@@ -27,6 +27,8 @@
 #                             cannot keep who owns a file, as a Windows drive mounted without its metadata does not
 #   twes-backup folder-check  whether the backups' folder keeps what their tools ask of it, before a surviving drive is
 #                             restored from (twes recover)
+#   twes-backup restore-files [TAG…] the files volume from its newest copy, or from the first of those tags that has one,
+#                             in the restore service (twes recover, twes import, docs/RUNBOOK.md)
 #   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup prune-yearly  the yearly archives past ten years, by the developer too
@@ -299,14 +301,54 @@ folder_keeps() { # folder
   rm -rf "$probe"
   [[ -z "$why" ]] || { say "the backups' folder $why: nothing restored from it"; return 1; }
 }
+# The copy a restore takes. restic's own « latest » is the one dated furthest, now or not: a clock that ran ahead one
+# afternoon dates that afternoon's copies months from now, and they stay the latest over everything copied since. One
+# dated more than a minute after now is passed over, unless every one is, as where this computer's own clock is late.
+# Prints its id; 3 when there is none.
+newest_copy() { # the repository when it is not the service's own, and which copies
+  local listed now ids times id at newest='' newest_at=0 ahead='' ahead_at=0 passed=0
+  listed=$(rst --no-lock snapshots --json --host twes "$@") || return 1
+  # Each copy names its time first and its id near its end; the times inside its summary go by other names.
+  ids=$(grep -o '"id":"[0-9a-f]*"' <<<"$listed" | cut -d'"' -f4) || return 3
+  times=$(grep -o '"time":"[^"]*"' <<<"$listed" | cut -d'"' -f4 | date -u -f - +%s) || return 1
+  now=$(date +%s)
+  while read -r id at; do
+    if ((at > now + 60)); then
+      passed=$((passed + 1))
+      ((at < ahead_at)) || { ahead=$id ahead_at=$at; }
+    elif ((at >= newest_at)); then newest=$id newest_at=$at; fi
+  done < <(paste -d' ' <(printf '%s\n' "$ids") <(printf '%s\n' "$times"))
+  if [[ -n "$newest" ]]; then
+    say "the copy of $(date -u -d "@$newest_at" '+%Y-%m-%d %H:%M') UTC taken$( ((passed == 0)) || echo ", $passed dated after now passed over (made while a clock ran ahead)")" >&2
+  else
+    newest=$ahead
+    say "the copy of $(date -u -d "@$ahead_at" '+%Y-%m-%d %H:%M') UTC taken: every one is dated after now, so made while a clock ran ahead, or this one is late: read this computer's clock" >&2
+  fi
+  echo "$newest"
+}
+restore_files() { # the tags to look under, in turn; none for any copy
+  local tag id status
+  (($#)) || set -- ''
+  for tag; do
+    status=0
+    id=$(newest_copy --path "$FILES_DIR" ${tag:+--tag "$tag"}) || status=$?
+    ((status != 3)) || continue
+    ((status == 0)) || { say "the files' copies could not be read (their folder, their passphrase, or the bucket): nothing restored"; return 1; }
+    rst --no-lock restore "$id" --include "$FILES_DIR" --target / || return 1
+    say "the files are back"
+    return 0
+  done
+  say "no copy of the files${1:+ under $*}: nothing restored"
+  return 1
+}
 bring_back() {
   [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off: nothing to bring back"; return 1; }
-  local copies
+  local id status=0
   folder_keeps "${BACKUP_FOLDER:-/backup}" || return 1
-  copies=$(rst -r "$OFFSITE_REPOSITORY" --no-lock snapshots --json --host twes --latest 1) \
-    || { say "the off-site copy could not be read (its address, its key or its passphrase, or no network): nothing brought back"; return 1; }
-  [[ "$copies" == *'"short_id"'* ]] || { say "the off-site repository holds no copy of a shop: nothing brought back"; return 1; }
-  rst -r "$OFFSITE_REPOSITORY" --no-lock restore latest --host twes --include /backup --target /
+  id=$(newest_copy -r "$OFFSITE_REPOSITORY") || status=$?
+  ((status != 3)) || { say "the off-site repository holds no copy of a shop: nothing brought back"; return 1; }
+  ((status == 0)) || { say "the off-site copy could not be read (its address, its key or its passphrase, or no network): nothing brought back"; return 1; }
+  rst --no-lock restore "$id" --include /backup --target / -r "$OFFSITE_REPOSITORY"
   offsite_adopt
   say "the folder is back from the off-site copy"
 }
@@ -905,6 +947,8 @@ main() {
     prune-yearly) hold; prune_yearly ;;
     offsite-adopt) hold; offsite_adopt ;;
     bring-back) hold; bring_back ;;
+    # Run in the restore service, beside no step.
+    restore-files) shift; restore_files "$@" ;;
     folder-check) folder_keeps "${BACKUP_FOLDER:-/backup}" ;;
     kept) shift; kept "$@" ;;
     due) due ;;
@@ -927,7 +971,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

@@ -51,7 +51,7 @@ echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_AC
 [[ " $* " == *" cat config "* ]] && { if grep -qE ' init( |$)' "$TMPDIR/calls" || [[ "${RESTIC_MISSING:-0}" == 0 ]]; then printf '{\n  "version": 2,\n  "id": "0ff5e7"\n}\n'; exit 0; fi; exit "$RESTIC_MISSING"; }
 # The snapshots kept: SNAPSHOTS, or those of the tag asked when it is the one TAGGED names.
 if [[ " $* " == *" snapshots "* ]]; then
-  if [[ -n "${TAGGED:-}" ]]; then [[ " $* " == *" --tag $TAGGED "* || "$*" == *" --tag $TAGGED" ]] && echo '[{"short_id":"5a1"}]' || echo '[]'; else echo "${SNAPSHOTS:-null}"; fi
+  if [[ -n "${TAGGED:-}" ]]; then [[ " $* " == *" --tag $TAGGED "* || "$*" == *" --tag $TAGGED" ]] && echo "${SNAPSHOTS:-[{\"short_id\":\"5a1\"}]}" || echo '[]'; else echo "${SNAPSHOTS:-null}"; fi
 fi
 if [[ " $* " == *" --stdin-from-command -- "* ]]; then
   command=(); for word; do [[ ${#command[@]} -eq 0 && "$word" != -- ]] || command+=("$word"); done
@@ -246,12 +246,34 @@ out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=); check "nothing to continue wh
 # A lost computer's folder brought back (twes recover): the folder it goes to is tried first, as the restore and the
 # backups will use it, since a Windows drive mounted without its metadata keeps no owner.
 rm -rf "$O" "$S"; mkdir -p "$S"
-out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "a lost folder brought back from the off-site copy" $? 0 "$(calls)" "-r s3:b/offsite --no-lock restore latest --host twes --include /backup --target /|"
+# Copies as restic 0.18.0 lists them, each `<id>@<hours from now>`.
+copies() {
+  local copy list=''
+  for copy; do
+    list+="${list:+,}{\"time\":\"$(date -u -d "@$(($(date +%s) + ${copy##*@} * 3600))" +%Y-%m-%dT%H:%M:%S.123456789Z)\",\"tree\":\"bf\",\"paths\":[\"/files\"],\"tags\":[\"files\"],\"summary\":{\"backup_start\":\"2026-01-01T00:00:00Z\"},\"id\":\"${copy%%@*}\",\"short_id\":\"${copy%%@*}\"}"
+  done
+  printf '[%s]' "$list"
+}
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS="$(copies 5a1@-9 5a2@-1)"); check "a lost folder brought back from the off-site copy" $? 0 "$(calls)" "--no-lock restore 5a2 --include /backup --target / -r s3:b/offsite|"
 check "  which it continues from then on" 0 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
 check "  nothing of the try left in it" 0 0 "[$(ls -A "$S")]" "[twes-offsite.id]"
 rm -rf "$S"; mkdir -p "$S"; out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]' KEEPS_NO_OWNER=1); check "a folder that keeps no owner: refused, saying what to change" $? 1 "$out" "/etc/wsl.conf"
 [[ "$(calls)" != *" restore "* && -z "$(ls -A "$S")" ]]; check "  nothing brought back, nothing left there" $? 0 "$(calls)$(ls -A "$S")" ""
 out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]' NO_FSYNC=1); check "a folder that refuses fsync: refused" $? 1 "$out" "fsync refused"
+# A clock that ran ahead an afternoon dated that afternoon's copies months from now: restic's own latest is still them
+# when the computer is lost, weeks of newer ones beside them.
+rm -rf "$S"; mkdir -p "$S"; out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS="$(copies 5a1@-3 5a2@-1 5a3@2160)"); check "a copy dated after now: passed over for the newest before it" $? 0 "$(calls)" "restore 5a2 "
+check "  said, with the day taken" 0 0 "$out" "the copy of $(date -u -d '1 hour ago' '+%Y-%m-%d %H'):"
+check "  and how many were passed over" 0 0 "$out" "1 dated after now passed over"
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS="$(copies 5a1@30 5a2@50)"); check "  every copy dated after now (this computer's clock is late): the newest all the same" $? 0 "$(calls)" "restore 5a2 "
+check "    said to be checked" 0 0 "$out" "read this computer's clock"
+# The files, as twes recover, twes import and the runbook bring them back.
+out=$(STEP=restore-files run SNAPSHOTS="$(copies 5a1@-3 5a2@-1 5a3@2160)"); check "the files restored: the newest copy not dated after now" $? 0 "$(calls)" "--no-lock restore 5a2 --include /files --target /|"
+check "  read among the files' own copies" 0 0 "$(calls)" "snapshots --json --host twes --path /files|"
+out=$(STEP="restore-files 20261019-010001F before-update" run TAGGED=before-update SNAPSHOTS="$(copies 5a1@-3)"); check "  of a backup's own copy, or of the next tag named when it has none" $? 0 "$(calls)" "--path /files --tag before-update|restic -o s3.bucket-lookup=dns --no-lock restore 5a1 "
+out=$(STEP="restore-files none" run TAGGED=before-update); check "  none under that tag: refused" $? 1 "$out" "no copy of the files"
+out=$(STEP=restore-files run RESTIC_STATUS=1); check "  copies that cannot be read: refused" $? 1 "$out" "could not be read"
+[[ "$(calls)" != *" restore "* ]]; check "    nothing restored" $? 0 "$(calls)" ""
 out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "an off-site repository holding no copy: said" $? 1 "$out" "holds no copy of a shop"
 out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite RESTIC_STATUS=1); check "one that cannot be read: said apart" $? 1 "$out" "could not be read"
 [[ "$(calls)" != *" restore "* ]]; check "  nothing brought back" $? 0 "$(calls)" ""

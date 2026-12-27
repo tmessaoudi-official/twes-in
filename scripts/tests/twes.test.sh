@@ -160,6 +160,8 @@ case "$mode" in
       # A shop's edge has `sh -c` for its entrypoint, so a command given after its name is that shell's command string:
       # `edge sh -c '…'` runs a bare `sh`, which read the authority's tar as its script (move-check, 2026-12-10).
       "run -T --rm --no-deps edge"*) echo "sh: local/0000700: not found" >&2; exit 127 ;;
+      # An image from before restore-files (NO_RESTORE_FILES) answers its usage.
+      "run --rm --no-deps restore twes-backup restore-files"*) [[ -z "${NO_RESTORE_FILES:-}" ]] || exit 64; echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "run --rm --no-deps restore gosu postgres pgbackrest"* | "run --rm --no-deps restore restic restore"*) echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "exec -T api bin/console app:invoices:verify-chain"*) exit "${CHAIN_EXIT:-0}" ;;
       "exec -T api bin/console app:data:check"*) exit "${DATA_EXIT:-0}" ;;
@@ -2123,13 +2125,16 @@ out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "import: the in
 check "  its values, those of the computer it left" 0 0 "$(cmp "$src/etc/install.env" "$n/etc/install.env" && stat -c %a "$n/etc/install.env")" "600"
 check "  at that release, its keys pinned as the other computer pinned them" 0 0 "$(at_tag "$n")[$(diff -r --exclude='S.*' "$src/etc/release-keys" "$n/etc/release-keys" > /dev/null && echo same)]" "$OLD[same]"
 check "  the backups in their folder, the authority in the edge's" 0 0 "$(cat "$into/pgbackrest/archive")$(cat "$edge/pki/authorities/local/root.crt")" "walroot"
-check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update --host twes --path /files --include /files --target / --no-lock"
-check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|entrypoint sh edge\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
-  "restore sh entrypoint sh edge pgbackrest restic restore --again verify-chain app:data:check --summary "
+check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore twes-backup restore-files $LABEL before-update"
+check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|entrypoint sh edge\|pgbackrest\|restore-files\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
+  "restore sh entrypoint sh edge pgbackrest restore-files --again verify-chain app:data:check --summary "
 check "  the release's three images from the registry, the archive holding none" 0 0 "$(wc -l < "$TMPDIR/docker.pulled")" "3"
 check "  what is left by hand listed, the other computer first" 0 0 "$out" "1. Switch the other computer's installation off for good"
 check "  written down" 0 0 "$(cat "$n/etc/state/imports")" "imported $OLD from $(uname -n) $(basename "$a")"
 check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
+# An archive an earlier release made is restored by that release's own image, which knows no restore-files.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | NO_RESTORE_FILES=1 importing "$n" import "$a"); check "  a release from before restore-files: its files by restic's own latest" $? 0 "$(cat "$TMPDIR/restored")" "restore restic restore latest --tag before-update --host twes"
 # What the other computer's ticks had noted of itself (an unhealthy episode open, steps late since a time, what it told
 # that day) is its own: read here, it would keep this computer's first alerts silent or raise one it did not earn.
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
@@ -2246,7 +2251,7 @@ check "  nothing touched" 0 0 "$(cat "$tree/pgbackrest/archive")[$(held "$d")]" 
 out=$(IMAGES_HERE=1 PULL_EXIT=1 undo "$d" import "$a"); check "  its own takes it back, its images here and no network" $? 0 "$out" "the installation is back as it was before the reset"
 check "  the backups back in place" 0 0 "$(cat "$tree/pgbackrest/archive")" "wal"
 check "  what the reset had begun kept apart" 0 0 "$(cat "$tree/after-before-reset-20261021-123000/pgbackrest/archive")" "new"
-check "  the database and the files restored from them" 0 0 "$(grep -c "set=$LABEL\|restic restore" "$TMPDIR/restored")" "2"
+check "  the database and the files restored from them" 0 0 "$(grep -c "set=$LABEL\|restore-files" "$TMPDIR/restored")" "2"
 check "  its backups' folder still its own" 0 0 "$(value_of "$d" BACKUP_DIRECTORY)" "$tree"
 check "  neither held nor marked" 0 0 "[$(held "$d")$(ls "$d/etc/state" | grep progress)]" "[]"
 check "  written down beside the reset" 0 0 "$(cut -d' ' -f2 "$d/etc/resets.log" | tr '\n' ' ')" "began undone "
@@ -2304,7 +2309,7 @@ recovering() { # a clone, then recover's arguments: into the backups' folder $in
   BACKUP_TREE=$into TWES_REPLAY_BEAT=0 twes "$@"
 }
 typed() { printf '%s\n' "$PASS" "$@"; } # the passphrase, then the other answers
-road() { deployed | tr '|' '\n' | sed -n 's/.*\(--prepare\|--compose stop\|bring-back\|folder-check\|pgbackrest\|restic restore\|up -d --no-deps postgres\|pg_is_in_recovery\|check-mfa\|--release\|verify-chain\|app:data:check\).*/\1/p' | uniq | tr '\n' ' '; }
+road() { deployed | tr '|' '\n' | sed -n 's/.*\(--prepare\|--compose stop\|bring-back\|folder-check\|pgbackrest\|restore-files\|up -d --no-deps postgres\|pg_is_in_recovery\|check-mfa\|--release\|verify-chain\|app:data:check\).*/\1/p' | uniq | tr '\n' ' '; }
 marks() { compgen -G "$1/etc/state/*" | sed 's|.*/||' | grep -xE 'hold|recover-in-progress' | LC_ALL=C sort | tr '\n' ' '; }
 lost=$(installed)
 sed -i -e 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=on/' -e 's/^\(BACKUP_S3_[A-Z]*\)=$/\1=there/' -e 's|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=/mnt/lost|' \
@@ -2317,9 +2322,9 @@ already=$(opened_at)
 fresh; out=$(typed '' yes | REPLAYS=3 REPLAYED=$((NOON - 3600)) recovering "$n" recover "$e")
 check "recover: a lost shop back from its off-site copy" $? 0 "$out" "brought back: $NEW, healthy, the chains verified and the data checked"
 check "  every step in its order, nothing started before the restores" 0 0 "$(road)" \
-  "--prepare --compose stop bring-back pgbackrest restic restore up -d --no-deps postgres pg_is_in_recovery check-mfa --release verify-chain app:data:check "
+  "--prepare --compose stop bring-back pgbackrest restore-files up -d --no-deps postgres pg_is_in_recovery check-mfa --release verify-chain app:data:check "
 check "  at the newest release" 0 0 "$(at_tag "$n")" "$NEW"
-check "  the database to its last archived change, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--stanza=twes --spool-path=/tmp --type=default --delta restore|run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock|"
+check "  the database to its last archived change, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--stanza=twes --spool-path=/tmp --type=default --delta restore|run --rm --no-deps restore twes-backup restore-files|"
 check "  the lost shop's keys" 0 0 "$(value_of "$n" APP_MFA_KEY)$(value_of "$n" BACKUP_DATABASE_PASSPHRASE)$(stat -c %a "$n/etc/install.env")" "$(value_of "$lost" APP_MFA_KEY)$(value_of "$lost" BACKUP_DATABASE_PASSPHRASE)600"
 check "  its folder and addresses not kept, this computer's own read" 0 0 "[$(for v in BACKUP_DIRECTORY BACKUP_FOLDER_ID LAN_HOST TAILNET_HOST PUBLIC_HOST; do value_of "$n" "$v"; done | tr -d '\n')]$(cat "$n/etc/state/lan-host")" "[]192.168.1.20"
 check "  neither held nor marked" 0 0 "[$(marks "$n")]" "[]"

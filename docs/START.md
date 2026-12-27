@@ -867,8 +867,8 @@ B="docker compose -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f
 $B run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp \
   --type=time "--target=2026-10-12 08:25:00+00" --target-action=promote restore < /dev/null
   # without --type, --target and --target-action: the latest that reached the bucket
-$B run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock < /dev/null
-  # --no-lock: a power cut in the middle of a copy leaves a lock, which would refuse the restore; nothing else runs here
+$B run --rm --no-deps restore twes-backup restore-files < /dev/null
+  # the newest copy, whatever lock a power cut left; one a clock that ran ahead dated after now is passed over, and said
   # each run reads no input: pasted as one block, it would take the lines after it as its own
 $B up -d --build --wait
 ```
@@ -876,7 +876,7 @@ $B up -d --build --wait
 On the machine that lost its database, the volume still holds what is left of it, and pgBackRest refuses it: emptying or
 replacing it is the runbook's step, not this page's. The nightly dump, for `pg_restore`, goes from
 the database straight into restic and never lies in plain on a disk; it comes back the same way: `$B run --rm --no-deps -T
-restore restic dump --host twes --path /twes.dump --no-lock latest /twes.dump < /dev/null > twes.dump`, a file that then
+restore restic dump --host twes --path /twes.dump --no-lock latest /twes.dump < /dev/null > twes.dump` (where the clock ran ahead since, the id `restic snapshots --path /twes.dump` gives instead of `latest`), a file that then
 holds everything in plain, removed once it has served.
 
 **The files every hour, the year for ten years.** The files are copied every hour (`twes-backup files`), the dump with

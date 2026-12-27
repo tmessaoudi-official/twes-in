@@ -316,7 +316,7 @@ same_figures "$after" "$(figures)" "to the latest"
 step "restored to the latest: [$latest], the figures read last"
 
 # The files as docs/START.md § 13 brings them back, over the volume the api reads, before the api starts on it.
-DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore restic restore latest --host twes --path /files --include /files --target / --no-lock >/dev/null
+DRILL_PG_DATA=twes-drill-pg-b dc run --rm --no-deps -T restore twes-backup restore-files >/dev/null || fail "the files did not come back"
 DRILL_PG_DATA=twes-drill-pg-b dc up -d --wait api >/dev/null
 dc exec -T api php -r 'exit(str_contains((string) file_get_contents("http://localhost/api/health"), "\"status\":\"ok\"") ? 0 : 1);' \
   || fail "the API on the restored database is not healthy"

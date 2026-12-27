@@ -434,7 +434,9 @@ checkout:
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
 5. `… run --rm --no-deps restore restic restore latest --tag <label> --host twes --path /files --include /files --target / --no-lock < /dev/null`: the
    stored files as they were then, whatever lock a power cut left on them. A backup made before the copies carried its label
-   is under `--tag before-update`, whose latest an export replaces; `twes restore-commands` prints the one to use.
+   is under `--tag before-update`, whose latest an export replaces; `twes restore-commands` prints the one to use. Under that tag
+   alone, on a computer whose clock ran ahead since, name the copy instead of `latest`: `… restic snapshots --tag before-update --no-lock
+   < /dev/null` lists each with its day.
 6. `grep … state/failed-releases || echo <the release gone back from> >> <the values' folder>/state/failed-releases`: that
    release written down as failed, so the update window never takes the shop to it again by itself, whichever release's
    script runs next: `twes update`, by hand, once it is understood. No such line when the release stays the same. Then
@@ -536,7 +538,7 @@ postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null` lists the 
 
 ```bash
 $C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --set=<older set> --delta restore < /dev/null
-$C run --rm --no-deps restore restic restore latest --host twes --path /files --include /files --target / --no-lock < /dev/null
+$C run --rm --no-deps restore twes-backup restore-files < /dev/null
 rm ~/.twes-in/state/recover-in-progress && bash scripts/onprem/twes hold off
 bash scripts/deploy/deploy.sh --release ~/.twes-in/install.env
 $C exec -T api bin/console app:invoices:verify-chain
@@ -690,7 +692,10 @@ nothing new is numbered until this is done.
    there: those numbers were given, and giving them again would number two documents alike. Such a series stays
    refused until the clock reaches its last number's period. Do not edit the series: call the developer, who asks the
    company's accountant what the law there wants (an open question, stable-release plan row S1.9b).
-6. Backups need nothing: a step whose last success is dated after now is read as never done, so the next half-hourly
+6. The copies made meanwhile are dated on days still to come. Nothing removes them, and a restore passes them over
+   (`twes recover`, `twes import`, `twes-backup restore-files`): it takes the newest copy dated before now and says which
+   day's, and how many it left. `latest`, asked of restic by hand, is still one of them.
+   The rest needs nothing: a step whose last success is dated after now is read as never done, so the next half-hourly
    run takes a full backup, the copy and the read-back again; `twes tick` counts the schedule's silence from the tick
    that first read its last word dated ahead, and alerts after an hour and a half of it as usual. What `twes` itself
    wrote on the wrong clock (its last start, its last wake) is counted from now at the next tick, said in
