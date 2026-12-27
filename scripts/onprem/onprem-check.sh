@@ -501,7 +501,11 @@ app_opens() { dc exec -T -e PGPASSWORD="$1" backup psql -h postgres -U twes_app 
 [[ "$(app_opens "${before_renewal[POSTGRES_APP_PASSWORD]}")" != 1 ]] || fail "the database still takes the application's old password"
 [[ "$(app_opens "$(value POSTGRES_APP_PASSWORD)")" == 1 ]] || fail "the database refuses the application's new password"
 [[ "$(dc exec -T api cat /run/secrets/app_secret < /dev/null)" == "$(value APP_SECRET)" ]] || fail "the api still holds the old APP_SECRET"
-code=$(deep); [[ "$code" == 200 ]] || fail "$A after its values were renewed answers its deep health $code"
+# The api came back at another address, which the web tier asks for every five seconds (infra/web/nginx.conf): a shop is
+# not left on a 502 beyond that.
+back=$SECONDS; code=$(deep)
+while [[ "$code" != 200 ]] && ((SECONDS - back < 15)); do sleep 1; code=$(deep); done
+[[ "$code" == 200 ]] || fail "$A after its values were renewed still answers its deep health $code, $((SECONDS - back)) s after its start"
 signs_in "after the breach"
 step "a suspected breach: the runbook's blocks ended every session and renewed four values"
 

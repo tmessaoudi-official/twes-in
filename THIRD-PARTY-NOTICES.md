@@ -295,7 +295,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @inquirer/search | 4.4.0 | MIT | dev |
 | @inquirer/select | 5.3.0 | MIT | dev |
 | @inquirer/type | 4.3.0 | MIT | dev |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | dev |
+| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | dev |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | dev |
 | @jridgewell/gen-mapping | 0.4.0-beta.0 | MIT | dev |
 | @jridgewell/remapping | 2.3.5 | MIT | dev |
@@ -499,7 +499,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | bcp-47-match | 3.0.0 | MIT | dev |
 | beasties | 0.5.5 | Apache-2.0 | dev |
 | boolbase | 2.0.0 | ISC | dev |
-| brace-expansion | 5.0.13 | MIT | dev |
+| brace-expansion | 5.1.6 | MIT | dev |
 | browserslist | 4.29.5 | MIT | dev |
 | buffer-from | 1.1.2 | MIT | dev |
 | bundle-name | 4.1.1 | MIT | dev |
@@ -582,7 +582,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | file-entry-cache | 11.1.5 | MIT | dev |
 | find-up | 5.0.0 | MIT | dev |
 | flat-cache | 6.1.23 | MIT | dev |
-| flatted | 3.4.4 | ISC | dev |
+| flatted | 3.6.1 | ISC | dev |
 | flru | 1.0.2 | MIT | dev |
 | fsevents | 2.3.3 | MIT | dev |
 | gensync | 1.0.0-beta.2 | MIT | dev |
@@ -660,7 +660,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | material-symbols | 0.51.0 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
-| minimatch | 11.0.10 | BlueOak-1.0.0 | dev |
+| minimatch | 11.0.28 | BlueOak-1.0.0 | dev |
 | mrmime | 2.0.1 | MIT | dev |
 | ms | 2.1.3 | MIT | dev |
 | msgpackr | 1.12.1 | MIT | dev |

@@ -24,37 +24,79 @@ compare() {
   else echo 1; fi
 }
 
-# Whether version $1 lies in GitHub's range $2: alternatives joined by ||, each of clauses joined by commas that must all
-# hold (">= 4.1.0, <= 5.0.7"). A wildcard ("2.16.*") is read as an alternative of its own, wherever it is written: Twig
-# writes "2.16.*,>=3.9.0,<3.26.0" for either, which read as one conjunction would match nothing and hide the advisory.
-# 1 when it does not; 2 when a clause cannot be read.
+# Whether version $1 lies in the range $2, as a maintainer types one: GitHub's own (">= 4.1.0, <= 5.0.7"), npm's
+# (">=5.0.0 <5.0.5", "7.0.0 - 7.29.14", "5.x", "*"), or neither ("7.0.0 < 7.29.1", "=<2.1.0"). Ranges parted by ||, by a
+# semicolon, or by nothing more than the comma that also parts two bounds: a bound that cannot belong with those before it
+# (a second lower one, a lower one above the upper) starts a range of its own, for read as one they would hold no version
+# and hide the advisory. So is a version or a wildcard on its own: Twig writes "2.16.*,>=3.9.0,<3.26.0" for either.
+# 1 when it does not; 2 when any of it is words, or could be read two ways.
 within() {
-  local alternative clause op bound c holds plain v=${1#v}
-  local -a alternatives clauses
-  mapfile -t alternatives < <(sed 's/||/\n/g' <<<"$2")
-  for alternative in "${alternatives[@]}"; do
-    IFS=',' read -ra clauses <<<"$alternative"
-    plain=()
-    for clause in "${clauses[@]}"; do
-      if [[ "$clause" =~ ^[[:space:]]*v?([0-9]+(\.[0-9]+)*)\.\*[[:space:]]*$ ]]; then
-        [[ "$v" == "${BASH_REMATCH[1]}" || "$v" == "${BASH_REMATCH[1]}".* ]] && return 0
-      else
-        plain+=("$clause")
+  local v=${1#v} range=$2 part comma op bound end low high hit=1 read=''
+  local number='[0-9][0-9A-Za-z.+*-]*'
+  local span="^[[:space:]]*,?[[:space:]]*v?($number)[[:space:]]+-[[:space:]]+v?($number)(.*)\$"
+  local clause="^[[:space:]]*(,?)[[:space:]]*(>=|=>|<=|=<|==|>|<|=)?[[:space:]]*v?($number)(.*)\$"
+  range=${range//||/;} range=${range//≤/<=} range=${range//≥/>=}
+  while IFS= read -r part; do
+    low='' high=''
+    [[ "$part" =~ ^[[:space:]]*\*[[:space:]]*$ ]] && { read=yes hit=0; continue; }
+    while [[ "$part" =~ [^[:space:]] ]]; do
+      if [[ "$part" =~ $span ]]; then
+        bound=${BASH_REMATCH[1]} end=${BASH_REMATCH[2]} part=${BASH_REMATCH[3]}
+        plain_version "$bound" && plain_version "$end" || return 2
+        [[ "$(compare "$v" "$bound")" != -1 && "$(compare "$v" "$end")" != 1 ]] && hit=0
+        read=yes; continue
       fi
-    done
-    ((${#plain[@]})) || continue
-    holds=yes
-    for clause in "${plain[@]}"; do
-      [[ "$clause" =~ ^[[:space:]]*(>=|<=|>|<|=)?[[:space:]]*v?([0-9][0-9A-Za-z.+-]*)[[:space:]]*$ ]] || return 2
-      op=${BASH_REMATCH[1]:-=} bound=${BASH_REMATCH[2]}
-      c=$(compare "$v" "$bound")
+      [[ "$part" =~ $clause ]] || return 2
+      comma=${BASH_REMATCH[1]} op=${BASH_REMATCH[2]} bound=${BASH_REMATCH[3]} part=${BASH_REMATCH[4]}
+      # A version with no sign opens a range when an upper bound follows it; after another bound, a sign was left out.
+      if [[ -z "$op" ]]; then
+        [[ -n "$comma" || -z "$low$high" ]] || return 2
+        [[ "$part" =~ ^[[:space:]]*(<|=<) ]] && op='>='
+      fi
+      if [[ "$op" == '' || "$op" == = || "$op" == == ]]; then
+        if [[ "$bound" =~ ^([0-9]+(\.[0-9]+)*)(\.[*xX])+$ ]]; then
+          [[ "$v" == "${BASH_REMATCH[1]}" || "$v" == "${BASH_REMATCH[1]}".* ]] && hit=0
+        else
+          plain_version "$bound" || return 2
+          [[ "$(compare "$v" "$bound")" == 0 ]] && hit=0
+        fi
+        read=yes; continue
+      fi
+      plain_version "$bound" || return 2
       case "$op" in
-        '>=') ((c >= 0)) ;; '<=') ((c <= 0)) ;; '>') ((c > 0)) ;; '<') ((c < 0)) ;; '=') ((c == 0)) ;;
-      esac || { holds=no; break; }
+        '>' | '>=' | '=>')
+          if [[ -n "$low" ]] || { [[ -n "$high" ]] && [[ "$(compare "$bound" "${high#* }")" != -1 ]]; }; then
+            holds "$v" "$low" "$high" && hit=0
+            low='' high=''
+          fi
+          low="${op/=>/>=} $bound" ;;
+        *)
+          if [[ -n "$high" ]]; then holds "$v" "$low" "$high" && hit=0; low=''; fi
+          high="${op/=</<=} $bound" ;;
+      esac
     done
-    [[ "$holds" == yes ]] && return 0
-  done
-  return 1
+    [[ -n "$low$high" ]] || continue
+    read=yes
+    holds "$v" "$low" "$high" && hit=0
+  done < <(tr ';' '\n' <<<"$range")
+  [[ -n "$read" ]] || return 2
+  return "$hit"
+}
+
+# A version a bound can be: no wildcard under a sign, and no two versions joined by a dash, which may be a range.
+plain_version() { [[ ! "$1" =~ (^|\.)[*xX](\.|$) && ! "$1" =~ ^[0-9.]+-v?[0-9]+\.[0-9.]+$ ]]; }
+
+# Whether version $1 is above the lower bound $2 and below the upper $3, each its sign and its version, or empty.
+holds() {
+  local c
+  if [[ -n "$2" ]]; then
+    c=$(compare "$1" "${2#* }")
+    ((c > 0)) || { ((c == 0)) && [[ "$2" == '>='* ]]; } || return 1
+  fi
+  if [[ -n "$3" ]]; then
+    c=$(compare "$1" "${3#* }")
+    ((c < 0)) || { ((c == 0)) && [[ "$3" == '<='* ]]; } || return 1
+  fi
 }
 
 # Fills the associative array `triaged` (declared by the caller) with every id the triage file $1 holds whose exp: date

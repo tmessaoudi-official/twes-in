@@ -55,3 +55,42 @@ GHSA-38xv-hf3p-h7mq exp:2027-03-26
 
 GHSA-hrxh-9w67-g4cv exp:2027-03-26
 #   rclone (« From 1.59.0 to 1.68.1 », a range in words): --links --metadata changes the owner of a symlink's target — NOT AFFECTED, read by hand: fixed in 1.68.2 (osv.dev), ours is 1.76.1
+
+GHSA-2pmx-fqfh-7m9p exp:2027-01-27
+#   HIGH flatted (« >= 2.0.2 », left open-ended): parse() throws on a null index reference, stopping the process — NOT REACHABLE: flatted comes with eslint alone (file-entry-cache, flat-cache), which parses with it the cache eslint wrote itself under --cache, an option nothing here gives; never in what is shipped. Ours is 3.6.1, the newest; read again by its date for a release that fixes it
+
+GHSA-543v-p5mr-fvjx exp:2027-01-27
+#   flatted, an advisory naming no package or range, not yet in osv.dev on 2026-12-27 and not opened from the cloud session that triaged it — NOT REACHABLE whatever it holds: as above, nothing here has flatted parse anything; read it by its date
+
+GHSA-x2gq-3jjh-794h exp:2027-03-27
+#   HIGH powershell-utils (>= 0.1.0, <= 0.2.0; fixed after 0.2.0): a smart quote escapes the quoting of a PowerShell command — NOT REACHABLE: @hey-api/openapi-ts pins open 11.0.0, which takes 0.1.x alone and calls PowerShell only to open a browser on Windows or WSL; ours writes the API's types in a Linux container and opens none. Never in what is shipped
+
+GHSA-82fw-gwwq-j7x9 exp:2027-03-27
+#   MEDIUM vitest, @vitest/mocker (« >=5.0.0-beta.1 », left open-ended): a redirect mock reads a file outside the project through the dev server's WebSocket — NOT AFFECTED: fixed in 5.0.0-rc.2 (osv.dev, CVE-2026-84373), ours is 5.1.2
+
+GHSA-7q7g-4xm8-89cq exp:2027-03-27
+#   @eslint/plugin-kit (« * », left open-ended): a crafted string slows ConfigCommentParser — NOT AFFECTED: fixed in 0.2.3 (osv.dev, CVE-2024-21539), ours is 0.7.3
+
+GHSA-hhx9-57xq-r5rw exp:2027-03-27
+#   @hey-api/openapi-ts (« all versions », a range in words): the generated client's params.gen.ts takes a prototype from an unknown $<slot>___proto__ key — NOT AFFECTED, read by hand: fixed in 0.97.3 (osv.dev, CVE-2026-48819), ours is 0.99.0
+
+GHSA-wf6x-7x77-mvgw exp:2027-03-27
+#   immutable (« <=5 1.4 », a sign or a dot left out): prototype pollution through merge and toJS — NOT AFFECTED, read by hand: fixed in 5.1.5 (osv.dev, CVE-2026-29063), ours is 5.1.10
+
+GHSA-67c8-pqhq-4rmx exp:2027-03-27
+#   piscina (« 5.x (confirmed on 5.3.1) », a range in words): a polluted prototype sets a worker pool's options — NOT AFFECTED, read by hand: fixed in 5.3.2 (osv.dev, CVE-2026-102992), ours is 5.3.2
+
+GHSA-x9g3-xrwr-cwfg exp:2027-03-27
+#   piscina (« <= piscina@6.0.0-rc.1 », a range naming the package): a polluted prototype sets a worker's file — NOT AFFECTED, read by hand: fixed in 5.2.0 (osv.dev, CVE-2026-55388), ours is 5.3.2
+
+GHSA-4cm8-f57v-mqm6 exp:2027-01-27
+#   prettier (« >=3.9.0, <=3.9.9; 3.9.9 tested », a range in words), not yet in osv.dev on 2026-12-27 and not opened from the cloud session that triaged it — NOT AFFECTED by its own range: ours is 3.10.3, and formats this repository's files alone; read it by its date
+
+GHSA-r653-wxfp-pp9c exp:2027-03-27
+#   Angular DevTools, the browser extension (1.20.0 up to 1.21.1), an advisory naming no npm package: any page has it pause another tab — NOT AFFECTED, read by hand (osv.dev, CVE-2026-101897): no package of ours holds the extension
+
+GHSA-rfh7-fxqc-q52v exp:2027-03-27
+#   @angular/platform-server, an advisory naming no npm package: a request's absolute URL has the server's rendering fetch from another host — NOT AFFECTED, read by hand (osv.dev, CVE-2026-46417): web/package-lock.json holds no platform-server, the web tier serves built files
+
+GHSA-g3hv-75wg-m249 exp:2027-03-27
+#   minimatch, an advisory naming no npm package: a pattern full of **/../ grows without end — NOT AFFECTED, read by hand: fixed in 11.0.1 (osv.dev, CVE-2026-118764), ours is 11.0.28

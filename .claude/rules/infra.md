@@ -232,3 +232,7 @@ the end of § Lessons here.
   the VAT rewrite of a list spent 337 ms of it on a request of 400 (`EXPLAIN (ANALYZE)` ends on a JIT line). `jit=off` is
   set in `compose.yaml` and `compose.backup.yaml`, held by `PostgresSettingsTest`; `make load` is what shows such a cost,
   on 100,000 invoices, and `var/stress/load-<time>/report.md` what to read after a change to a list (2026-12-26).
+- nginx asks again for an upstream's address every `valid=5s`, but a lookup Docker's resolver answers « server failure »
+  (no outside DNS, as in CI and a shop offline) only once `resolver_timeout` has passed, 30 s by default: a recreated api
+  stayed a 502 for up to 28 s after `twes start` ended. A name simply not found hides it (`infra/web/tests/api-back.test.sh`
+  starts its web tier with `--dns 127.0.0.1` to show it) (2026-12-27).
