@@ -49,10 +49,11 @@
 #                                  its database image does not run, set up at that release, restored, its chains,
 #                                  data and counts checked, then what is left by hand listed; given the export a reset cut
 #                                  short kept aside, it takes that installation back (scripts/onprem/lib/import.sh)
-#   twes recover <sealed keys>     on a computer with no installation, a lost one's shop: its keys from the file twes escrow
+#   twes recover [--set <a backup's label>] [--damaged-pages] <sealed keys>  on a computer with no installation, a lost one's shop: its keys from the file twes escrow
 #                                  sealed, its backups from their drive if it survived or from the off-site copy, the
 #                                  newest release, everything restored before anything starts, then what is left by hand
-#                                  listed (scripts/onprem/lib/recover.sh)
+#                                  listed (scripts/onprem/lib/recover.sh); --set and --damaged-pages, for a backup whose
+#                                  page is damaged (docs/RUNBOOK.md)
 #   twes reset [--with-issued-documents]  the installation taken back to a new one, its operator made again: held, an
 #                                  export kept aside and read back first, the backups moved aside and never deleted;
 #                                  issued documents only with the flag, the name and their counts typed, its volumes
@@ -65,7 +66,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover <sealed keys> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | yearly <folder> | import <archive> | recover [--set <a backup's label>] [--damaged-pages] <sealed keys> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -830,7 +831,7 @@ import_cut_said() { echo "an import was cut short here: twes import $(sed -n 2p 
 # The same while a reset that began to change things has not ended (scripts/onprem/lib/reset.sh): what it left is neither
 # the old installation nor a new one.
 reset_cut_said() { echo "a reset began here and has not ended: if it was cut short, twes import $(sed -n 2p "$state/reset-in-progress") takes the installation back as it was"; }
-recover_cut_said() { echo "a recovery was cut short here: twes recover $(sed -n 2p "$state/recover-in-progress") again takes it from the start"; }
+recover_cut_said() { echo "a recovery was cut short here: twes recover $(sed -n 5p "$state/recover-in-progress")$(sed -n 2p "$state/recover-in-progress") again takes it from the start"; }
 # Why it is held, then what waits (its argument): a cut import, recovery or reset names its own way on, as twes hold off refuses then.
 held_why() {
   if [[ -f "$state/import-in-progress" ]]; then import_cut_said
@@ -1995,8 +1996,8 @@ case "${1:-}" in
   yearly) [[ $# -eq 2 ]] || usage; yearly_write "$2" ;;
   import) [[ $# -eq 2 ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/import.sh"; import_installation "$2" ;;
-  recover) [[ $# -eq 2 ]] || usage
-    source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/recover.sh"; recover_installation "$2" ;;
+  recover) [[ $# -ge 2 ]] || usage
+    source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/recover.sh"; recover_installation "${@:2}" ;;
   reset) [[ $# -eq 1 || ($# -eq 2 && "$2" == --with-issued-documents) ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/reset.sh"; reset_installation "${2:-}" ;;
   *) usage ;;

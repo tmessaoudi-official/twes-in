@@ -2422,6 +2422,26 @@ check "    the off-site copy, come whole, not fetched twice" 0 0 "$(road)" "--co
 check "    git's lock left by the cut removed" 0 0 "$out" "a checkout cut short left git's lock: removed"
 check "    its files whole, the release's" 0 0 "$(at_tag "$n")[$(git -C "$n/twes-in" status --porcelain)]" "$NEW[]"
 check "    neither held nor marked" 0 0 "[$(marks "$n")]" "[]"
+# A damaged page in the newest backup: the same command from an older set, its own ending run all the same.
+OLDER=20261013-101500F
+fresh; typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$e" > /dev/null 2>&1
+out=$(typed '' | RESTORE_EXIT=1 recovering "$n" recover --set "$OLDER" "$e" 2>&1); check "recover --set: cut short too, the way on names the set" $? 1 "$out" "twes recover --set $OLDER $e again takes it from the start"
+out=$(twes "$n" start); check "  its start as well" $? 1 "$out" "a recovery was cut short here: twes recover --set $OLDER $e again takes it from the start"
+out=$(typed '' | recovering "$n" recover --set "$OLDER" "$e"); check "  taken again: done" $? 0 "$out" "brought back: $NEW, healthy"
+check "    that set restored, every change after it replayed" 0 0 "$(head -n 1 "$TMPDIR/restored")" "--type=default --set=$OLDER --delta restore"
+check "    ended as any other, scheduled and the list said" 0 0 "$(cat "$TMPDIR/systemd.calls")$out" "enable --now twes-in-tick.timer"
+check "    what is left listed" 0 0 "$out" "1. Never start the lost computer's installation again"
+fresh; out=$(typed '' yes | recovering "$n" recover --damaged-pages "$e"); check "recover --damaged-pages: every page restored as it is stored" $? 0 "$(head -n 1 "$TMPDIR/restored")" "--type=default --checksum-page-error=n --delta restore"
+for wrong in "--set" "--set latest $e" "--set $OLDER" "--sets $OLDER $e"; do
+  # shellcheck disable=SC2086 # the words of the command
+  fresh; out=$(recovering "$n" recover $wrong 2>&1 < /dev/null); [[ $? -ne 0 && -z "$(marks "$n")" ]]; check "  recover ${wrong%% /*}: refused, nothing written" $? 0 "$out" ""
+done
+# Held on what its checks found, it is set up whole: the next steps are the same, and nobody would read them later.
+fresh; out=$(typed '' yes | DATA_EXIT=1 recovering "$n" recover "$e" 2>&1); check "recover: a data check that finds something: held" $? 1 "$out" "brought back, but the data check found something: the installation is held until it is understood (twes hold off then)"
+check "  held, no recovery to take again" 0 0 "[$(marks "$n")]" "[hold ]"
+check "  scheduled all the same" 0 0 "$(cat "$TMPDIR/systemd.calls")" "enable --now twes-in-tick.timer"
+check "  what is left listed" 0 0 "$out" "1. Never start the lost computer's installation again"
+check "  the refusal the last thing read" 0 0 "$(tail -n 1 <<<"$out")" "twes: refused — brought back, but"
 fresh; out=$(typed "$into" yes | BRING_EXIT=1 recovering "$n" recover "$e"); check "recover: the off-site copy cut as it comes" $? 1 "$out" "could not be brought back from the off-site copy"
 out=$(typed "$into" | recovering "$n" recover "$e"); check "  taken again: the half that came is no drive, fetched again" $? 0 "$(road)" "--compose stop bring-back pgbackrest"
 fresh; typed '' yes | KILL_AT='--release' recovering "$n" recover "$e" > /dev/null 2>&1

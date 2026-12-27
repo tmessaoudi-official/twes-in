@@ -552,22 +552,21 @@ computer. Run it once on a spare one before relying on it.
    authority trusted on its phones and tills, the router and the public name, Tailscale's, the sealed file put away.
 
 Cut short, whatever the reason, the installation is held and the same command takes it again from the start; an off-site
-copy that came whole is not fetched twice. If the database's restore stops on an invalid page checksum, that backup holds a
-damaged page: with `export LAN_HOST=$(cat ~/.twes-in/state/lan-host) C="bash scripts/deploy/deploy.sh --compose ~/.twes-in/install.env"`, `$C run --rm --no-deps restore gosu
-postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null` lists the sets, and the older one is restored by hand:
+copy that came whole is not fetched twice. Held on what its own checks found, it is set up whole, scheduled and its list
+said: understand the finding, then `twes hold off`.
+
+If the database's restore stops on an invalid page checksum, that backup holds a damaged page. List the sets, the newest
+last, and take the command again from the one before (its full one, `…F`, when the damaged one is a `…D` or a `…I`): the
+changes archived since are replayed over it, so nothing more is lost.
 
 ```bash
-$C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --set=<older set> --delta restore < /dev/null
-$C run --rm --no-deps restore twes-backup restore-files < /dev/null
-rm ~/.twes-in/state/recover-in-progress && bash scripts/onprem/twes hold off
-bash scripts/deploy/deploy.sh --release ~/.twes-in/install.env
-$C exec -T backup twes-backup lost-files --record
-$C exec -T api bin/console app:invoices:verify-chain
-$C exec -T api bin/console app:data:check
+export LAN_HOST=$(cat ~/.twes-in/state/lan-host)
+bash scripts/deploy/deploy.sh --compose ~/.twes-in/install.env run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null
+bash scripts/onprem/twes recover --set <older set> <the twes-escrow file>
 ```
 
-Only when every set holds a damaged page, add `--checksum-page-error=n` to the first line, which restores the page as stored
-and lists it, and read the last two lines' answers before the shop works.
+Only when every set holds a damaged page, `twes recover --damaged-pages <the twes-escrow file>` restores each page as it is
+stored: read what pgBackRest lists of them, and what the chains' and the data's checks say, before the shop works.
 
 ## Prune a shop's off-site copy
 

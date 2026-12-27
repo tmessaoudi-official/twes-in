@@ -13,19 +13,33 @@
 # off-site copy fetched a second time only if it had not come whole.
 
 # Read by the EXIT trap, after the function's own variables are gone.
-recover_work='' recover_sealed='' recover_told=''
-recover_cut() { recover_told=1; refuse "$1: the installation is held, half set up; twes recover $recover_sealed again takes it from the start"; }
+recover_work='' recover_sealed='' recover_how='' recover_told=''
+recover_cut() { recover_told=1; refuse "$1: the installation is held, half set up; twes recover $recover_how$recover_sealed again takes it from the start"; }
 recover_ended() { # exit status
   [[ -z "$recover_work" ]] || rm -rf "$recover_work"
   (($1 == 0)) || [[ -n "$recover_told" || ! -f "$state/recover-in-progress" ]] \
-    || echo "twes: refused — the recovery stopped half way: the installation is held, half set up; twes recover $recover_sealed again takes it from the start" >&2
+    || echo "twes: refused — the recovery stopped half way: the installation is held, half set up; twes recover $recover_how$recover_sealed again takes it from the start" >&2
 }
-# The release, the sealed file, where the backups come from and their folder here, a line each.
-recover_mark() { put recover-in-progress "$1"$'\n'"$recover_sealed"$'\n'"$2"$'\n'"$3"; }
+# The release, the sealed file, where the backups come from, their folder here and the options given, a line each.
+recover_mark() { put recover-in-progress "$1"$'\n'"$recover_sealed"$'\n'"$2"$'\n'"$3"$'\n'"$recover_how"; }
 recover_marked() { [[ ! -f "$state/recover-in-progress" ]] || sed -n "$1p" "$state/recover-in-progress"; }
 
-recover_installation() { # the sealed keys
-  local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left lost
+# A damaged page stops a restore: --set takes the backup before it, the changes archived since replayed over it as over the
+# newest, and --damaged-pages, once every set holds one, restores each page as it is stored.
+recover_installation() { # --set and a backup's label, --damaged-pages, or neither, then the sealed keys
+  local from=() sealed
+  while [[ "${1:-}" == --* ]]; do
+    case "$1" in
+      --set)
+        [[ "${2:-}" =~ ^[0-9]{8}-[0-9]{6}F(_[0-9]{8}-[0-9]{6}[DI])?$ ]] || refuse "--set takes a backup's label, as docs/RUNBOOK.md « Restore a lost shop machine » lists them (20261013-101500F), not « ${2:-} »; nothing set up"
+        from+=("--set=$2") recover_how+="--set $2 "; shift 2 ;;
+      --damaged-pages) from+=(--checksum-page-error=n) recover_how+="--damaged-pages "; shift ;;
+      *) usage ;;
+    esac
+  done
+  [[ $# -eq 1 ]] || usage
+  sealed=$1
+  local passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left lost
   local bucket=(BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY BACKUP_S3_SECRET) given='' offsite=''
   [[ -f "$sealed" ]] || refuse "no such file: $sealed; nothing set up"
   recover_sealed=$(realpath "$sealed")
@@ -108,7 +122,7 @@ recover_installation() { # the sealed keys
   compose stop < /dev/null || recover_cut "the containers could not be stopped for the restore"
 
   recover_backups "$tag" "$source" "$folder"
-  compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --delta restore < /dev/null \
+  compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default ${from[@]+"${from[@]}"} --delta restore < /dev/null \
     || recover_cut "the database could not be restored (docs/RUNBOOK.md « Restore a lost shop machine » says what each answer above means)"
   restored_files || recover_cut "the files could not be restored"
   compose up -d --no-deps postgres || recover_cut "the database did not start"
@@ -126,19 +140,20 @@ recover_installation() { # the sealed keys
   lost=$(compose exec -T backup twes-backup lost-files --record) || say "the files lost since their last copy could not be written down: ${lost##*$'\n'}"
   lost=$(sed -n 's/^.* twes-backup lost: //p' <<<"$lost")
   [[ -n "$why" ]] || why=$(data_held)
-  if [[ -n "$why" ]]; then
-    # Set up whole, so no longer a recovery to take again; still held, as it has been since it began writing.
-    rm -f "$state/recover-in-progress"
-    refuse "brought back, but $why: the installation is held until it is understood (twes hold off then)"
-  fi
+  # Set up whole, so no longer a recovery to take again, and what is left to do is the same; still held, as it has been
+  # since it began writing, for what the checks found.
+  if [[ -n "$why" ]]; then rm -f "$state/recover-in-progress"; else rm -f "$state/recover-in-progress" "$state/hold"; fi
   # The sealed file has just opened, and what it holds runs this shop: that is what a verified escrow is.
   note escrow-verified "$(now) $(escrow_digest)"
   # The operator is the lost shop's own, so an install run again does not make another.
   [[ -s "$state/operator" ]] || note operator "the one the backups brought back"
-  rm -f "$state/recover-in-progress" "$state/hold"
   shortcut
   if scheduled_by_systemd; then
     (schedule) || say "twes start and twes tick are not scheduled: twes schedule tries again"
+  fi
+  if [[ -n "$why" ]]; then
+    recover_left "$until" "$tailnet" "$public" "$keyless" "$lost" >&2
+    refuse "brought back, but $why: the installation is held until it is understood (twes hold off then)"
   fi
   failing=$(deep_health 18) || code=$?
   if ((code == 0)); then say "brought back: $tag, healthy, the chains verified and the data checked"
