@@ -1341,7 +1341,7 @@ check_served_copy() {
 # repair, alert and update silent until that day came. It is taken as now.
 clock_set_back() {
   local name at
-  for name in started-at woke-at due-ahead releases-unread; do
+  for name in started-at woke-at due-ahead hold releases-unread; do
     at=$(recall "$name" 0)
     [[ "$at" =~ ^[0-9]+$ ]] && ((at > $(now))) || continue
     say "$name was written on a clock since set back ($(shop_day "$at") $(shop_time "$at")): counted from now"

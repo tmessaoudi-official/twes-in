@@ -1216,6 +1216,10 @@ d=$(installed)
 out=$(AGAIN_EXIT=1 ALL_BAD=1 twes "$d" tick); [[ "$out" != *"running: https://localhost"* ]]; check "a repair whose start fails is not said to run" $? 0 "$out" "starting the installation again"
 check "  nor written down as a start" 0 0 "$(cat "$d/etc/state/started-at")" "$((NOON - 7200))"
 check "  and told" 0 0 "$(told)" "installation.unhealthy check=queue"
+# A hold taken on a clock that ran ahead: forgotten, it is said all the same.
+d=$(installed); echo $((NOON + 30 * 86400)) > "$d/etc/state/hold"
+out=$(twes "$d" tick); out=$(AT=$((NOON + 14400)) twes "$d" tick); check "held on a clock since set back, then left on: the developer mailed" 0 0 "$(subject)" "tenue à l'arrêt depuis"
+
 # A clock that ran ahead and was set back leaves moments still to come: counted from, every repair, alert and update
 # would stay silent until that day.
 for name in woke-at started-at; do
@@ -2196,12 +2200,12 @@ out=$(printf '%s\n' "$PASS" | NO_RESTORE_FILES=1 importing "$n" import "$a"); ch
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
 echo 20000 > "$src_noted/etc/state/backup-late-copy"; echo $((NOON - 30 * 86400)) > "$src_noted/etc/state/due-ahead"
 for mark in backup-stopped folder-told offsite-told; do echo 2026-10-21 > "$src_noted/etc/state/$mark"; done
-for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told yearly-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
+for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told yearly-told sign-in-failures releases-read releases-unread; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
 echo v2026.10.01.0 > "$src_noted/etc/state/refused-releases"
 exporting "$src_noted" export "$on"; an=$(archive_in "$on")
 nn=$(bare "$src_noted/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$nn" import "$an"); check "import: a computer whose ticks had noted much" $? 0 "$out" "imported: $OLD"
-left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow|yearly)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
+left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow|yearly)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures|releases-(read|unread)' | tr '\n' ' ')
 check "  nothing it had noted of itself comes along" 0 0 "[$left]" "[]"
 check "  what it knew of the releases does" 0 0 "$(cat "$nn/etc/state/refused-releases")" "v2026.10.01.0"
 check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-at")" "$NOON"
