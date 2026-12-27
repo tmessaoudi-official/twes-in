@@ -20,6 +20,14 @@ echo 'Waiting for the database...'
 attempts=60
 position=''
 until [ "$attempts" -eq 0 ] || error="$(php bin/console dbal:run-sql --connection=owner -q 'SELECT pg_current_xact_id()' 2>&1)"; do
+	# A password refused is refused on every try: the volume keeps the one it was made with, whatever the values say since.
+	case "$error" in
+	*'password authentication failed'*)
+		echo "The database answers and refuses the owner's password: POSTGRES_PASSWORD in the values is not the one it was made or restored with. Put that one back, or give it this one, as docs/RUNBOOK.md « Rotate a secret » does."
+		echo "$error"
+		exit 1
+		;;
+	esac
 	sleep 1
 	reached="$(replayed)"
 	if [ -n "$reached" ] && [ "$reached" != "$position" ]; then

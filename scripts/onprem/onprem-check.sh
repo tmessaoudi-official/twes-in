@@ -26,6 +26,9 @@
 #   signatures   A and B are tagged by tag-release.sh with a key made for the check, which the shop pins as it would the
 #                developer's; a newer tag nobody signed (C) is refused before anything moves, written down, and the
 #                operator told in the application
+#   lost         the computer gone, its containers and volumes with it: on another clone, twes recover brings the shop back
+#                from the keys twes escrow sealed and the backups' folder that survived, to its last archived change,
+#                passing over the tag nobody signed (C), B taken back by its publisher; it signs in and backs up again
 # What it checks is the working tree as it is, committed or not: a snapshot commit made through a temporary index (the
 # real index is never touched), as make staging-check makes. B is that snapshot with one migration more, and an api
 # handed another MONITOR_TOKEN than the one its health is read with, which reads as unhealthy as a broken release does.
@@ -43,7 +46,7 @@ REGISTRY_IMAGE=registry:3.1.4
 A=v2026.10.20.1 B=v2026.10.21.1
 OPERATOR=operator@onprem-check.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-bash "$root/scripts/lib/host-needs.sh" onprem-check curl flock gpg jq python3
+bash "$root/scripts/lib/host-needs.sh" onprem-check curl flock gpg ip jq python3
 [[ "${COMPOSE_PROJECT_NAME:-$PROJECT}" == "$PROJECT" ]] || { echo "onprem-check: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $PROJECT only" >&2; exit 2; }
 # The project's name overrides the one compose.yaml gives, which is the development stack's; no profile of the
 # Makefile's (its LAN door) reaches the shop's compose.
@@ -66,6 +69,8 @@ fail() { echo "onprem-check: FAIL — $*" >&2; exit 1; }
 # Who holds the edge's ports, said when a start fails rather than « address already in use » left to be guessed at.
 # shellcheck source=scripts/lib/edge-ports.sh
 source "$root/scripts/lib/edge-ports.sh"
+# shellcheck source=scripts/lib/files-volume.sh
+source "$root/scripts/lib/files-volume.sh"
 twes() { bash "$shop/scripts/onprem/twes" "$@"; }
 dc() { (cd "$shop" && LAN_HOST=$(cat "$state/lan-host") bash scripts/deploy/deploy.sh --compose "$values" "$@"); }
 sql() { dc exec -T postgres psql -U twes -d twes -tAc "$1"; }
@@ -76,6 +81,7 @@ cleanup() {
   # Before the installation goes: left open, this machine's Tailscale name would lead to nothing.
   [[ -z "${tailnet_open:-}" ]] || tailscale serve --https=443 off >/dev/null || echo "onprem-check: tailscale still serves port 443: tailscale serve --https=443 off" >&2
   if ((status != 0)) && [[ -f "$state/lan-host" ]]; then dc logs --no-color --tail 60 edge web api migrate backup 2>/dev/null || true; fi
+  files_volume_gone "$PROJECT"
   # By the project's name alone: whichever release's checkout is current, its containers and volumes go.
   docker compose -p "$PROJECT" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
@@ -86,7 +92,9 @@ cleanup() {
   done
   docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^$PREFIX/" | xargs -r docker image rm -f >/dev/null 2>&1 || true
   docker image ls --format '{{.Repository}}@{{.Digest}}' | grep "^$PREFIX/" | xargs -r docker image rm -f >/dev/null 2>&1 || true
-  for part in "$GNUPGHOME" "$WORK/shop/etc/release-keys"; do [[ -d "$part" ]] && GNUPGHOME=$part gpgconf --kill all; done
+  # The surviving folder's files belong to the database's own account, which only a container's root may remove.
+  [[ ! -d "$WORK/drive" ]] || docker run --rm --network none -v "$WORK/drive:/drive" --entrypoint sh "$REGISTRY_IMAGE" -c 'rm -rf /drive/*' || true
+  for part in "$GNUPGHOME" "$WORK/shop/etc/release-keys" "$WORK/new/etc/release-keys"; do [[ -d "$part" ]] && GNUPGHOME=$part gpgconf --kill all; done
   rm -rf "$WORK"
   exit "$status"
 }
@@ -117,6 +125,7 @@ step "snapshot $snapshot cloned to an origin and a publisher, its release key ma
 
 docker run -d --name "$REGISTRY_NAME" --log-opt max-size=10m --log-opt max-file=5 -p "127.0.0.1:$REGISTRY_PORT:5000" "$REGISTRY_IMAGE" >/dev/null
 for _ in $(seq 1 30); do (exec 3<>"/dev/tcp/127.0.0.1/$REGISTRY_PORT") 2>/dev/null && break; sleep 1; done
+files_volume "$PROJECT" "$REGISTRY_IMAGE" || fail "the files' volume could not be made"
 release() { # tag: the publisher's HEAD built, pushed, tagged by digest, and the tag pushed to the origin
   revisions+=("$(git -C "$WORK/publish" rev-parse HEAD)")
   bash "$WORK/publish/scripts/release/publish.sh" "$PREFIX" "$WORK/$1.env" > "$WORK/publish-$1.log" 2>&1 \
@@ -407,8 +416,57 @@ code=$(deep); [[ "$code" == 200 ]] || fail "$A after refusing $C answers its dee
 [[ "$(sql "SELECT count(*) FROM inbox_item WHERE type = 'installation.update_refused'")" == 1 ]] || fail "the operator was not told of the refused $C in the application"
 step "$C unsigned: refused before anything moved, told"
 
+# The computer lost: its backups' folder is all that is left of it, and the keys sealed on a stick. A change made after the
+# last backup, archived, comes back too.
+passphrase='a passphrase for the check'
+mkdir "$WORK/stick" "$WORK/drive" "$WORK/away"
+printf '%s\n%s\n' "$passphrase" "$passphrase" | twes escrow "$WORK/stick" > "$WORK/escrow.log" 2>&1 || { cat "$WORK/escrow.log" >&2; fail "twes escrow did not seal the keys"; }
+sealed=$(compgen -G "$WORK/stick/twes-escrow-*.gpg") || fail "twes escrow left no file on the stick"
+dc exec -T api sh -c 'echo kept > /app/var/files/onprem-check-kept' < /dev/null || fail "a file could not be written beside the shop's own"
+dc exec -T backup twes-backup before-update < /dev/null > "$WORK/last-backup.log" 2>&1 || { cat "$WORK/last-backup.log" >&2; fail "the last backup before the loss was not made"; }
+sql "CREATE TABLE onprem_check_after AS SELECT 1 AS id" > /dev/null
+written=$(sql "SELECT pg_walfile_name(pg_switch_wal())")
+for _ in $(seq 1 60); do
+  archived=$(sql "SELECT coalesce(last_archived_wal, '') >= '$written' FROM pg_stat_archiver")
+  [[ "$archived" != t ]] || break
+  sleep 1
+done
+[[ "$archived" == t ]] || fail "the last change before the loss was never archived ($written)"
+dc stop < /dev/null > /dev/null 2>&1 || fail "the shop could not be stopped"
+docker run --rm --network none -v "${PROJECT}_backup-local:/backup:ro" -v "$WORK/drive:/drive" --entrypoint sh "$REGISTRY_IMAGE" -c 'cp -a /backup/. /drive/' \
+  || fail "the backups' folder could not be copied to the drive that survives"
+files_volume_gone "$PROJECT"
+docker compose -p "$PROJECT" down --volumes --remove-orphans > /dev/null 2>&1
+docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm -f > /dev/null
+files_volume "$PROJECT" "$REGISTRY_IMAGE" || fail "the new computer's files' volume could not be made"
+git -C "$WORK/publish" push -q origin ":refs/tags/$B"
+
+# Another computer: systemd is not this machine's to change, so the units are written aside and what is asked of it kept.
+shop=$WORK/new/twes-in values=$WORK/new/etc/install.env state=$WORK/new/etc/state
+export TWES_VALUES=$values
+git clone -q "$WORK/origin.git" "$shop"
+mkdir -p "$WORK/new/etc" "$WORK/units"
+# An install begun here pinned the check's key, the checkout naming the developer's.
+bash "$shop/scripts/deploy/new-instance.sh" --onprem "$values" > /dev/null
+twes pin-key "$WORK/release-key.asc" > /dev/null 2>&1 || fail "the new computer could not pin the release key"
+printf '#!/usr/bin/env bash\necho "$*" >> %q\n' "$WORK/systemctl.calls" > "$WORK/away/systemctl"
+printf '#!/usr/bin/env bash\nexec "$@"\n' > "$WORK/away/sudo"
+chmod +x "$WORK/away/systemctl" "$WORK/away/sudo"
+printf '%s\n%s\n' "$passphrase" "$WORK/drive" \
+  | PATH="$WORK/away:$PATH" TWES_SYSTEMD_DIR=$WORK/units TWES_BIN_DIR=$WORK/shortcut twes recover "$sealed" > "$WORK/recover.log" 2>&1 \
+  || { cat "$WORK/recover.log" >&2; fail "twes recover did not bring the shop back"; }
+grep -q "brought back: $A, healthy, the chains verified and the data checked" "$WORK/recover.log" || { cat "$WORK/recover.log" >&2; fail "twes recover did not end on $A healthy"; }
+grep -q "$C is not signed by the release key pinned here: passed over" "$WORK/recover.log" || { cat "$WORK/recover.log" >&2; fail "twes recover did not pass over $C"; }
+[[ "$(sql "SELECT count(*) FROM onprem_check_after")" == 1 ]] || fail "the change made after the last backup did not come back"
+[[ "$(dc exec -T api cat /app/var/files/onprem-check-kept < /dev/null)" == kept ]] || fail "the shop's files did not come back beside its database"
+curl -fsS --max-time 10 -o "$WORK/root.crt" http://localhost/root.crt || fail "the new computer's plain HTTP did not serve its root certificate"
+code=$(deep); [[ "$code" == 200 ]] || fail "$A on the new computer answers its deep health $code"
+signs_in "recovered"
+dc exec -T backup twes-backup before-update < /dev/null > "$WORK/next-backup.log" 2>&1 || { cat "$WORK/next-backup.log" >&2; fail "the recovered shop's backups do not go on in the folder that survived"; }
+step "the computer lost: the shop back on another from its sealed keys and its backups' drive"
+
 # The proof tag-release.sh asks for, keyed on the tree checked: the same tree committed and signed later keeps it.
 mkdir -p "$root/var/claude/gates/proofs"
 printf 'onprem-check OK %s snapshot %s\n' "$(date -Iseconds)" "$snapshot" > "$root/var/claude/gates/proofs/onprem-$tree.ok"
-printf 'onprem-check: OK — installed, rolled back, restored and an unsigned release refused in %ss in all\n' "$(($(date +%s) - started))"
+printf 'onprem-check: OK — installed, rolled back, restored, an unsigned release refused and a lost shop recovered in %ss in all\n' "$(($(date +%s) - started))"
 echo "onprem-check: proof written for tree ${tree:0:12}: var/claude/gates/proofs/onprem-$tree.ok"

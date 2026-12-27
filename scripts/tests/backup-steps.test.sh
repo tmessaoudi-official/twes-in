@@ -86,6 +86,15 @@ cat > "$TMPDIR/bin/install" <<'EOF'
 #!/usr/bin/env bash
 echo "install $*" >> "$TMPDIR/calls"
 EOF
+# A folder keeping no owner (KEEPS_NO_OWNER) lets chown pass and names another one afterwards; one refusing fsync
+# (NO_FSYNC) fails sync. The test runs where no user is named postgres.
+printf '#!/usr/bin/env bash\necho "chown $*" >> "$TMPDIR/calls"\n' > "$TMPDIR/bin/chown"
+cat > "$TMPDIR/bin/stat" <<'EOF'
+#!/usr/bin/env bash
+[[ "$*" == "-c %U %a "* ]] || exec /usr/bin/stat "$@"
+if [[ -n "${KEEPS_NO_OWNER:-}" ]]; then echo "root 777"; else echo "postgres 750"; fi
+EOF
+printf '#!/usr/bin/env bash\n[[ -z "${NO_FSYNC:-}" ]] || exit 1\n' > "$TMPDIR/bin/sync"
 chmod +x "$TMPDIR/bin/"*
 # The month's restore check: pg_ctl starts a server that leaves its pid file behind, as a real one does; psql says the
 # live cluster's size (DB_SIZE) and that the restored server has left recovery; df says the room left (AVAIL bytes);
@@ -205,6 +214,27 @@ rm -rf "$O" "$S"; mkdir -p "$S"; done_ago offsite 1
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "a folder copied there before the mark existed: goes on" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
 rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "an empty bucket: the first copy made, the mark in it" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
 out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=); check "nothing to continue while the off-site copy is off" $? 1 "$out" "off-site copy off"
+
+# A lost computer's folder brought back (twes recover): the folder it goes to is tried first, as the restore and the
+# backups will use it, since a Windows drive mounted without its metadata keeps no owner.
+rm -rf "$O" "$S"; mkdir -p "$S"
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "a lost folder brought back from the off-site copy" $? 0 "$(calls)" "-r s3:b/offsite --no-lock restore latest --host twes --include /backup --target /|"
+check "  which it continues from then on" 0 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
+check "  nothing of the try left in it" 0 0 "[$(ls -A "$S")]" "[twes-offsite.id]"
+rm -rf "$S"; mkdir -p "$S"; out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]' KEEPS_NO_OWNER=1); check "a folder that keeps no owner: refused, saying what to change" $? 1 "$out" "/etc/wsl.conf"
+[[ "$(calls)" != *" restore "* && -z "$(ls -A "$S")" ]]; check "  nothing brought back, nothing left there" $? 0 "$(calls)$(ls -A "$S")" ""
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]' NO_FSYNC=1); check "a folder that refuses fsync: refused" $? 1 "$out" "fsync refused"
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "an off-site repository holding no copy: said" $? 1 "$out" "holds no copy of a shop"
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=s3:b/offsite RESTIC_STATUS=1); check "one that cannot be read: said apart" $? 1 "$out" "could not be read"
+[[ "$(calls)" != *" restore "* ]]; check "  nothing brought back" $? 0 "$(calls)" ""
+out=$(STEP=bring-back run OFFSITE_REPOSITORY=); check "nothing to bring back while the off-site copy is off" $? 1 "$out" "off-site copy off"
+
+# A backups' folder that survived the computer is asked the same before a shop is restored from it; it needs no off-site copy.
+rm -rf "$S"; mkdir -p "$S"
+out=$(STEP=folder-check run OFFSITE_REPOSITORY=); check "a surviving folder that keeps owners and writes: taken" $? 0 "$out" ""
+out=$(STEP=folder-check run OFFSITE_REPOSITORY= KEEPS_NO_OWNER=1); check "  one that keeps no owner: refused, saying what to change" $? 1 "$out" "/etc/wsl.conf"
+out=$(STEP=folder-check run OFFSITE_REPOSITORY= NO_FSYNC=1); check "  one that refuses fsync: refused" $? 1 "$out" "fsync refused"
+check "  nothing of the try left in it" 0 0 "[$(ls -A "$S")]" "[]"
 
 # The prune the developer runs from a machine of their own (docs/RUNBOOK.md), with the prune key given for that run.
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=s3:https://bucket.test:443/b/offsite)
@@ -599,6 +629,21 @@ out=$(STEP=run run)
 check "a server keeps the nightly schedule" $? 0 "$(calls)" "supercronic -passthrough-logs /etc/twes-backup/crontab|"
 out=$(STEP=run run BACKUP_SCHEDULE=weekly)
 check "a schedule of another name is refused" $? 1 "$out" "BACKUP_SCHEDULE"
+
+# A run with little to do stops the schedule's keeper as it starts: a sleep it left behind held the run's output open for
+# five minutes, and supercronic waits on that output. The keeper's own lines, stopped at a moment that moves: one time in
+# fourteen left one before, so any of 300 holds this output for its whole minute.
+keeper=$(awk '/^  \($/ { f = 1 } f { print } f && /^  \) &$/ { exit }' "$SCRIPT")
+[[ "$keeper" == *DUE_BEAT* ]]; check "the schedule's keeper is found in the script" $? 0 "$keeper" ""
+started=$SECONDS
+out=$(put() { :; }; export DUE_BEAT=60.$$ OUTCOME_DIRECTORY=$TMPDIR
+  for i in {1..300}; do
+    eval "$keeper"
+    for ((j = 0; j < i % 60 * 25; j++)); do :; done
+    kill "$!"; wait "$!"
+  done 2>&1)
+pkill -x -f "sleep 60.$$"
+((SECONDS - started < 55)); check "  stopped as it starts, 300 times: its output is let go each time" $? 0 "$((SECONDS - started)) s" ""
 
 echo "backup steps: $pass passed, $fail failed"
 ((fail == 0))

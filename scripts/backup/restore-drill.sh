@@ -289,7 +289,8 @@ if [[ "$mode" == local ]]; then
     fail "an empty folder was copied over the off-site copy: $said"
   fi
   [[ "$said" == *"nothing copied"* ]] || fail "the off-site copy of an empty folder failed for another reason: $said"
-  dc run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=path -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' >/dev/null
+  said=$(dc run --rm --no-deps -T -e OUTCOME_DIRECTORY=/tmp/none restore twes-backup bring-back < /dev/null 2>&1) \
+    || fail "the folder did not come back from the off-site copy: $said"
   step "the lost folder brought back from the off-site copy"
 fi
 restore_into twes-drill-pg-b --type=default

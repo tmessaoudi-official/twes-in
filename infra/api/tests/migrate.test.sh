@@ -23,6 +23,8 @@ promoted() { [[ "$PROMOTED_AFTER" != never ]] && ((tries >= PROMOTED_AFTER)); }
 case "$*" in
   dbal:run-sql*)
     statement=${*: -1}
+    [[ -z "${REFUSED:-}" || "$statement" == *pg_last_wal_replay_lsn* ]] || { echo "$statement" >> "$TMPDIR/probes"
+      echo 'SQLSTATE[08006] [7] connection to server at "postgres" failed: FATAL:  password authentication failed for user "twes"' >&2; exit 1; }
     if [[ "$statement" == *pg_last_wal_replay_lsn* ]]; then
       case "${REPLAYS:-moves}" in
         moves) printf ' ----------------------- \n  position \n ----------------------- \n  replayed to 0/%X000148 \n' "$tries" ;;
@@ -61,6 +63,12 @@ out=$(REPLAYS=absent migrate never); check "a server that does not answer: refus
 check "  in its own words" 0 0 "$out" "cannot assign TransactionIds during recovery"
 check "  sixty of them" 0 0 "$(wc -l < "$TMPDIR/probes" | tr -d ' ')" "60"
 [[ ! -e "$TMPDIR/ran" ]]; check "  and nothing run" $? 0 "" ""
+# A database restored from a backup keeps its owner's password: other values are refused on every try, and a minute of
+# them ended on « not reachable ».
+out=$(REFUSED=1 migrate never); check "a server refusing the owner's password: said as that" $? 1 "$out" "POSTGRES_PASSWORD in the values is not the one it was made or restored with"
+check "  in its own words" 0 0 "$out" 'password authentication failed for user "twes"'
+check "  at the first try" 0 0 "$(wc -l < "$TMPDIR/probes" | tr -d ' ')" "1"
+[[ "$out" != *"not reachable"* && ! -e "$TMPDIR/ran" ]]; check "  never as one out of reach, and nothing run" $? 0 "$out" ""
 
 echo "migrate: $pass passed, $fail failed"
 ((fail == 0))

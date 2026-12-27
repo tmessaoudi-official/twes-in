@@ -135,6 +135,7 @@ test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/tools-cmd.tes
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/keep-images.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/tailnet.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/edge-ports.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/files-volume.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/refactor/tests/move-classes.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/refactor/tests/layout-order.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/new-instance.test.sh

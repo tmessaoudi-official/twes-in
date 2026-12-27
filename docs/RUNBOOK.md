@@ -423,43 +423,45 @@ stand-ins (`scripts/tests/twes.test.sh`); the whole is untried on a shop's compu
 
 ## Restore a lost shop machine
 
-Steps 5 to 8 are the ones `make backup-drill DRILL=local` runs every week in CI (scripts/backup/restore-drill.sh: the
-folder lost, brought back from the off-site copy, the database to the latest, the files, the API healthy and the data
-check clean). The sequence as a whole is untried on a shop's computer: try it once on a spare one before relying on it.
-It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it, a lost machine is lost.
+`twes recover` does it from two things: the sealed keys (`twes escrow`, docs/START.md § 16) with their passphrase, and
+the backups, on their own drive if it survived or in the off-site copy (`twes offsite on`). With neither the drive nor an
+off-site copy, a lost machine is lost; without the sealed keys, no backup opens.
 
-1. On the new computer, Docker and the checkout as for an install (docs/START.md § 16), but before `twes install` put
-   the escrowed values back at `~/.twes-in/install.env`: `(umask 077 && mkdir -p ~/.twes-in && gpg --decrypt --output
-   ~/.twes-in/install.env <the twes-escrow file>)`, with the passphrase they were sealed under (`twes escrow`, docs/START.md
-   § 16). Without them install draws new passphrases, and every backup is unreadable.
-2. In those values, `BACKUP_DIRECTORY` names an empty folder on the new backup drive and `BACKUP_FOLDER_ID=` is blank;
-   `LAN_HOST=` and `TAILNET_HOST=` are blank too: they are the lost computer's address and its name in Tailscale.
-3. `bash scripts/onprem/twes install`: it asks only what the values lack (the operator: give any, the restore replaces
-   them), pins the release key and starts the newest release on an empty database.
-4. `bash scripts/onprem/twes hold on` (install scheduled the quarter-hour tick, which would otherwise start the stack again
-   in the middle of steps 5 to 7 and write a new folder id), `… deploy.sh --compose ~/.twes-in/install.env stop`, then empty the backups' folder (it holds the empty database's
-   first backup), and leave `BACKUP_FOLDER_ID=` blank again in the values. Nothing of that empty database went to the
-   bucket: the off-site copy refuses a folder that never continued it (`twes status` and the mail say so meanwhile).
-5. The folder from the bucket: `… run --rm --no-deps -T restore sh -c 'restic -o s3.bucket-lookup=<host|path, as
-   BACKUP_S3_URI_STYLE> -r "$OFFSITE_REPOSITORY" restore latest --host twes --include /backup --target / --no-lock' < /dev/null`.
-6. The database to the latest the folder holds: `… run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes
-   --spool-path=/tmp --type=default --delta restore < /dev/null`.
-   If it stops on an invalid page checksum, that backup holds a damaged page and the database is left unable to start:
-   run the line again on an older `--set` first; only when every set holds one, add `--checksum-page-error=n`, which
-   restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
-7. The files: `… run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null`.
-8. `bash scripts/onprem/twes hold off`, then `bash scripts/onprem/twes start`: the folder is named again from its own
-   `twes-in-backups.id`, the release started once the day's changes are replayed, which the migrate service waits for
-   and says (`… logs -f migrate`).
-   `twes status` must read health ok, then `… exec -T api bin/console app:invoices:verify-chain` and `app:data:check`.
-   Then `… exec -T backup twes-backup offsite-adopt`: this folder continues the off-site copy from here on (already so when
-   the folder brought back carried its mark).
-9. Tell the shop the window: what was written after the last off-site copy (an hour of the computer being on at most)
-   is gone, and an invoice issued in it leaves a gap in its series to explain to their accountant.
-10. The internet, if the shop was open to it (`twes public status`): the router's port 443 now goes to this computer, port 8447,
-   and `twes public on <the same name>` asks the address and its certificate again. Until then nothing answers there.
-11. Tailscale, if the shop had it: in its admin console, « Machines », remove the lost computer, so it reaches nothing any
-   more, and give its name to this one, or every passkey made at that address stops working; then `twes tailscale on`.
+Tried: the steps on the off-site copy, every week in CI (`make backup-drill DRILL=local`: the folder lost, brought back,
+the database and the files restored, the API healthy, the data check clean). Untried: the command itself on a shop's own
+computer. Run it once on a spare one before relying on it.
+
+1. On the new computer, Docker and the checkout as for an install (docs/START.md § 16), but no `twes install`. Bring the
+   sealed file, and the backups' drive if it survived, or an empty folder on a second disk to fill.
+2. `bash scripts/onprem/twes recover <the twes-escrow file>`. It asks the passphrase, then the backups' folder: the
+   surviving drive's (the one holding `pgbackrest` and `restic`), an empty one, which it fills from the off-site copy, or
+   nothing for this computer's own disk; then to confirm the release key, as an install does. It refuses, nothing
+   written, whatever would fail later: a wrong passphrase, a missing key, a folder holding something else, a computer
+   already holding a shop.
+3. It takes the newest release and fetches its images, restores the database to its last archived change and the files,
+   and only then starts anything. On the way it says, when it is so, that the database was backed up under another owner's
+   password (given the sealed keys' own) or that the authenticators do not open with the sealed `APP_MFA_KEY`: those keys
+   are older than the last change of it, so look for a later copy, or type `yes` and let each person enrol again.
+4. It ends with the chains verified, the data checked, the start and the quarter-hour tick scheduled on Linux, and the
+   list of what only a person can do, in order: the lost computer never started again, the window lost told to the shop, the
+   authority trusted on its phones and tills, the router and the public name, Tailscale's, the sealed file put away.
+
+Cut short, whatever the reason, the installation is held and the same command takes it again from the start; an off-site
+copy that came whole is not fetched twice. If the database's restore stops on an invalid page checksum, that backup holds a
+damaged page: with `export LAN_HOST=$(cat ~/.twes-in/state/lan-host) C="bash scripts/deploy/deploy.sh --compose ~/.twes-in/install.env"`, `$C run --rm --no-deps restore gosu
+postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null` lists the sets, and the older one is restored by hand:
+
+```bash
+$C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp --type=default --set=<older set> --delta restore < /dev/null
+$C run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock < /dev/null
+rm ~/.twes-in/state/recover-in-progress && bash scripts/onprem/twes hold off
+bash scripts/deploy/deploy.sh --release ~/.twes-in/install.env
+$C exec -T api bin/console app:invoices:verify-chain
+$C exec -T api bin/console app:data:check
+```
+
+Only when every set holds a damaged page, add `--checksum-page-error=n` to the first line, which restores the page as stored
+and lists it, and read the last two lines' answers before the shop works.
 
 ## Prune a shop's off-site copy
 

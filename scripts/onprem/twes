@@ -46,6 +46,10 @@
 #                                  its database image does not run, set up at that release, restored, its chains,
 #                                  data and counts checked, then what is left by hand listed; given the export a reset cut
 #                                  short kept aside, it takes that installation back (scripts/onprem/lib/import.sh)
+#   twes recover <sealed keys>     on a computer with no installation, a lost one's shop: its keys from the file twes escrow
+#                                  sealed, its backups from their drive if it survived or from the off-site copy, the
+#                                  newest release, everything restored before anything starts, then what is left by hand
+#                                  listed (scripts/onprem/lib/recover.sh)
 #   twes reset [--with-issued-documents]  the installation taken back to a new one, its operator made again: held, an
 #                                  export kept aside and read back first, the backups moved aside and never deleted;
 #                                  issued documents only with the flag, the name and their counts typed, its volumes
@@ -58,7 +62,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | import <archive> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | tailscale (on | off | status) | public (on <name> | off | status) | export <folder> [--with-images] | verify-export <archive> | escrow (<folder> | verify <file>) | import <archive> | recover <sealed keys> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -140,8 +144,8 @@ if [[ "${1:-}" == install && ! -f "$values" ]]; then
   bash "$root/scripts/deploy/new-instance.sh" --onprem "$values" >&2
 fi
 # twes doctor reads the network before anything is installed, and writes nothing.
-# twes import on a computer with none brings its own, from the archive.
-if [[ "${1:-}" != doctor && ! ( "${1:-}" == import && ! -f "$values" ) ]]; then
+# twes import and twes recover on a computer with none bring their own, from the archive or the sealed keys.
+if [[ "${1:-}" != doctor && ! ( "${1:-}" =~ ^(import|recover)$ && ! -f "$values" ) ]]; then
   [[ -f "$values" ]] || refuse "no values at $values (twes install writes them; TWES_VALUES names another)"
   [[ "$(value TWES_INSTALL)" == onprem ]] || refuse "$values are not a shop's (TWES_INSTALL=onprem)"
   mkdir -p "$state"
@@ -476,8 +480,26 @@ address_asked() { # prompt
 }
 urlencode() { local LC_ALL=C s=$1 out='' c i; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case "$c" in [A-Za-z0-9._~-]) out+=$c ;; *) printf -v c '%%%02X' "'$c"; out+=$c ;; esac; done; printf '%s' "$out"; }
 
+# The developer's key this checkout names, pinned once a person has said it is the fingerprint they were given.
+release_key_confirmed() {
+  local listing fingerprint confirmed typed
+  ! keyring gpg --batch --with-colons --list-keys 2>/dev/null | grep -q '^pub:' || return 0
+  listing=$(gpg --batch --with-colons --show-keys "$root/infra/onprem/release-key.asc" 2>/dev/null) || listing=''
+  fingerprint=$(awk -F: '$1 == "pub" { want = 1; next } want && $1 == "fpr" { print $10; exit }' <<<"$listing")
+  [[ -n "$fingerprint" ]] || refuse "the checkout holds no release key at infra/onprem/release-key.asc"
+  echo "The release key this checkout names: $(sed -E 's/(.{4})/\1 /g' <<<"$fingerprint")" >&2
+  # Typing the fingerprint back is a confirmation too, its spaces and letter case left aside.
+  confirmed=$(ask "Type yes if it is the fingerprint the developer gave you (or type that fingerprint):")
+  typed=$(tr -d '[:space:]' <<<"$confirmed" | tr '[:lower:]' '[:upper:]')
+  if [[ "$confirmed" != yes && "$typed" != "$fingerprint" ]]; then
+    [[ "$typed" =~ ^[0-9A-F]{40}$ ]] && refuse "the fingerprint typed is not the fingerprint shown: nothing is pinned, ask the developer"
+    refuse "the release key was not pinned: nothing is installed from a key no one confirmed"
+  fi
+  pin_key "$root/infra/onprem/release-key.asc"
+}
+
 install() {
-  local sender password alert folder listing fingerprint confirmed typed email first second
+  local sender password alert folder email first second
   # Each question is asked while its own answer is missing, and the value that says a group is answered is written last:
   # a refusal, a Ctrl-C or a cut in the middle of one asks it again at the next install.
   if [[ -z "$(value MAILER_DSN)" || -z "$(value MAILER_SENDER)" ]]; then
@@ -529,26 +551,10 @@ install() {
   fi
   # Before the first update, so a refusal's « twes install again » can already be typed as twes.
   shortcut
-  if ! keyring gpg --batch --with-colons --list-keys 2>/dev/null | grep -q '^pub:'; then
-    listing=$(gpg --batch --with-colons --show-keys "$root/infra/onprem/release-key.asc" 2>/dev/null) || listing=''
-    fingerprint=$(awk -F: '$1 == "pub" { want = 1; next } want && $1 == "fpr" { print $10; exit }' <<<"$listing")
-    [[ -n "$fingerprint" ]] || refuse "the checkout holds no release key at infra/onprem/release-key.asc"
-    echo "The release key this checkout names: $(sed -E 's/(.{4})/\1 /g' <<<"$fingerprint")" >&2
-    # Typing the fingerprint back is a confirmation too, its spaces and letter case left aside.
-    confirmed=$(ask "Type yes if it is the fingerprint the developer gave you (or type that fingerprint):")
-    typed=$(tr -d '[:space:]' <<<"$confirmed" | tr '[:lower:]' '[:upper:]')
-    if [[ "$confirmed" != yes && "$typed" != "$fingerprint" ]]; then
-      [[ "$typed" =~ ^[0-9A-F]{40}$ ]] && refuse "the fingerprint typed is not the fingerprint shown: nothing is pinned, ask the developer"
-      refuse "the release key was not pinned: nothing is installed from a key no one confirmed"
-    fi
-    pin_key "$root/infra/onprem/release-key.asc"
-  fi
+  release_key_confirmed
   # What is left after the release, counted with update's own steps when there is one to install.
   local scheduling=no
-  case "$(platform)" in
-    linux) scheduling=yes ;;
-    wsl) docker_desktop || scheduling=yes ;;
-  esac
+  ! scheduled_by_systemd || scheduling=yes
   then_steps=()
   [[ -s "$state/operator" ]] || then_steps+=("making the platform operator|")
   [[ "$scheduling" == no ]] || then_steps+=("giving twes start and twes tick to systemd (sudo may ask this account's password)|")
@@ -592,6 +598,9 @@ shortcut() {
   printf '#!/usr/bin/env bash\nexec bash %s "$@"\n' "'$root/scripts/onprem/twes'" > "$dir/twes"
   chmod 755 "$dir/twes"
 }
+
+# Whether twes start and twes tick are systemd's to run here (twes schedule), rather than Windows' or a person's.
+scheduled_by_systemd() { case "$(platform)" in linux) ;; wsl) ! docker_desktop ;; *) return 1 ;; esac; }
 
 # A path as a systemd unit reads it: quoted, a percent sign doubled, as systemd takes % for its specifiers. A double
 # quote, a backslash or a line break would end or bend the quoting, so a path holding one is refused, never escaped.
@@ -669,6 +678,7 @@ as_root() { if [[ "$(id -u)" == 0 ]]; then command "$@"; else sudo "$@"; fi; }
 # What keeps the installation from starting. twes import holds it while it sets it up, and starts it itself (`importing`,
 # its local).
 start_allowed() {
+  [[ ! -f "$state/recover-in-progress" ]] || refuse "$(recover_cut_said)"
   [[ -n "$(running)" ]] || refuse "nothing is deployed here yet: twes update installs the newest release"
   [[ -z "${importing:-}" ]] || return 0
   [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
@@ -770,9 +780,11 @@ import_cut_said() { echo "an import was cut short here: twes import $(sed -n 2p 
 # The same while a reset that began to change things has not ended (scripts/onprem/lib/reset.sh): what it left is neither
 # the old installation nor a new one.
 reset_cut_said() { echo "a reset began here and has not ended: if it was cut short, twes import $(sed -n 2p "$state/reset-in-progress") takes the installation back as it was"; }
-# Why it is held, then what waits (its argument): a cut import or reset names its own way on, as twes hold off refuses then.
+recover_cut_said() { echo "a recovery was cut short here: twes recover $(sed -n 2p "$state/recover-in-progress") again takes it from the start"; }
+# Why it is held, then what waits (its argument): a cut import, recovery or reset names its own way on, as twes hold off refuses then.
 held_why() {
   if [[ -f "$state/import-in-progress" ]]; then import_cut_said
+  elif [[ -f "$state/recover-in-progress" ]]; then recover_cut_said
   elif [[ -f "$state/reset-in-progress" ]]; then reset_cut_said
   else echo "$(hold_said): $1"; fi
 }
@@ -791,6 +803,7 @@ hold() {
       say "held: tick and update act on nothing and twes start refuses until twes hold off" ;;
     off)
       [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
+      [[ ! -f "$state/recover-in-progress" ]] || refuse "$(recover_cut_said)"
       [[ ! -f "$state/reset-in-progress" ]] || refuse "$(reset_cut_said)"
       rm -f "$state/hold" "$state/export-hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
     *) usage ;;
@@ -1746,6 +1759,8 @@ case "${1:-}" in
     source "$root/scripts/onprem/lib/export.sh"; if (($# == 3)); then escrow_verify "$3"; else escrow_write "$2"; fi ;;
   import) [[ $# -eq 2 ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/import.sh"; import_installation "$2" ;;
+  recover) [[ $# -eq 2 ]] || usage
+    source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/recover.sh"; recover_installation "$2" ;;
   reset) [[ $# -eq 1 || ($# -eq 2 && "$2" == --with-issued-documents) ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/reset.sh"; reset_installation "${2:-}" ;;
   *) usage ;;

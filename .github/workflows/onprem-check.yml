@@ -28,6 +28,7 @@ on:
       - infra/onprem/**
       - infra/postgres/**
       - scripts/lib/edge-ports.sh
+      - scripts/lib/files-volume.sh
       - scripts/lib/host-needs.sh
       - scripts/onprem/**
       - scripts/release/**

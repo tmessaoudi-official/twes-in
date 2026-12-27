@@ -18,6 +18,11 @@
 #   twes-backup offsite       a shop's whole local folder copied off site, when compose.backup-offsite.yaml is on
 #   twes-backup offsite-adopt that this folder is the one the off-site copy continues, said once by a person after a
 #                             lost computer's folder was brought back (docs/RUNBOOK.md)
+#   twes-backup bring-back    a lost computer's folder brought back whole from the off-site copy, which it then continues
+#                             (twes recover, the restore drill): refused where there is no copy, or where the folder
+#                             cannot keep who owns a file, as a Windows drive mounted without its metadata does not
+#   twes-backup folder-check  whether the backups' folder keeps what their tools ask of it, before a surviving drive is
+#                             restored from (twes recover)
 #   twes-backup offsite-check a share of the off-site copy read back, the whole in 28 days it runs (BACKUP_OFFSITE_READ_PARTS)
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
@@ -195,6 +200,29 @@ offsite_adopt() {
   printf '%s\n' "$id" > "$mark.new"
   mv -f "$mark.new" "$mark"
   say "this folder continues the off-site copy $id"
+}
+# The folder the bucket's copy goes back to must keep who owns a file and who may read it, and put on the disk what is
+# written: a Windows drive as WSL mounts it by default keeps neither, and pgBackRest's own user would then find a
+# repository it cannot write, days later. Tried on a file of its own, as the restore and the backups make theirs.
+folder_keeps() { # folder
+  local probe=$1/.twes-check.$$ why=''
+  if ! mkdir "$probe" || ! touch "$probe/file"; then why="cannot be written"
+  elif ! chown -R postgres:postgres "$probe" || ! chmod 0750 "$probe" || [[ "$(stat -c '%U %a' "$probe")" != "postgres 750" ]]; then
+    why="does not keep who owns a file (a Windows drive mounted in Ubuntu: options = \"metadata\" under [automount] in /etc/wsl.conf, then wsl --shutdown)"
+  elif ! gosu postgres sync "$probe/file"; then why="does not put on the disk what is written (fsync refused)"; fi
+  rm -rf "$probe"
+  [[ -z "$why" ]] || { say "the backups' folder $why: nothing restored from it"; return 1; }
+}
+bring_back() {
+  [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off: nothing to bring back"; return 1; }
+  local copies
+  folder_keeps "${BACKUP_FOLDER:-/backup}" || return 1
+  copies=$(rst -r "$OFFSITE_REPOSITORY" --no-lock snapshots --json --host twes --latest 1) \
+    || { say "the off-site copy could not be read (its address, its key or its passphrase, or no network): nothing brought back"; return 1; }
+  [[ "$copies" == *'"short_id"'* ]] || { say "the off-site repository holds no copy of a shop: nothing brought back"; return 1; }
+  rst -r "$OFFSITE_REPOSITORY" --no-lock restore latest --host twes --include /backup --target /
+  offsite_adopt
+  say "the folder is back from the off-site copy"
 }
 offsite() {
   if [[ -z "${OFFSITE_REPOSITORY:-}" ]]; then
@@ -579,15 +607,15 @@ due() {
   # ends within its time, so a step that hangs is a failed step, never a schedule gone quiet.
   put due "$(date +%s) ran"
   put due.step ''
-  # The keeper's sleep goes with it: a sleep left behind would hold the schedule's output open, and supercronic would
-  # wait on it.
+  # The keeper's sleep goes with it, and holds none of the schedule's output, which supercronic waits on: stopped between
+  # its fork and its exec, it misses the signal and outlives the keeper.
   (
-    nap=''
-    trap '[[ -z "$nap" ]] || kill "$nap"; exit 0' TERM
+    # Asked of the shell, not kept in a variable: a run with little to do stops the keeper between the sleep's start and
+    # the line that would have written its number down.
+    trap 'nap=$(jobs -p); [[ -z "$nap" ]] || kill "$nap"; exit 0' TERM
     while :; do
-      sleep "${DUE_BEAT:-300}" &
-      nap=$!
-      wait "$nap"
+      sleep "${DUE_BEAT:-300}" > /dev/null 2>&1 &
+      wait "$!"
       put due "$(date +%s) running $(cat "$OUTCOME_DIRECTORY/due.step")"
     done
   ) &
@@ -728,6 +756,8 @@ main() {
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
     offsite-adopt) hold; offsite_adopt ;;
+    bring-back) hold; bring_back ;;
+    folder-check) folder_keeps "${BACKUP_FOLDER:-/backup}" ;;
     kept) shift; kept "$@" ;;
     due) due ;;
     served) shift; served "$@" ;;
@@ -749,7 +779,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|prune-offsite|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|bring-back|folder-check|prune-offsite|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

@@ -241,7 +241,7 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 Still on the host, by design: `make`, `bash`, `git`, `docker`, and what the Makefile and the hook call on their own
 (`id`, `stat`, `mkdir`, `rm`, `ip`, `sed`, `jq`, and `curl` for `make cloud-doctor`'s pulls left at Docker Hub), and the checks that drive
 the host's Docker, sign or read GitHub (`onprem-check`, `move-check`, `update-rehearsal`, `monitor-check`, `staging-check`, `chaos`, `advisories`, `runtime-advisories`,
-`release-tag`, and `tailnet`, `tailnet-off`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `jq`, `python3`, `tailscale`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
+`release-tag`, and `tailnet`, `tailnet-off`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `ip`, `jq`, `python3`, `tailscale`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
 
 ## Lessons
 

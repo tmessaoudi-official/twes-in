@@ -278,7 +278,9 @@ Every step is on `docs/release-28-update-day.md`, with its exact commands.
   repository): give them the sealed copy of the two backup passphrases, then run the drill together on this machine,
   never on the shop's data, `make backup-drill DRILL=local < /dev/null` (a shop's backup folder and off-site copy restored
   into empty volumes, its own compose project, removed at the end), reading `docs/RUNBOOK.md` « Restore a shop » and
-  « Restore a lost shop machine » aloud as it goes, so they know each step before they ever need it.
+  « Restore a lost shop machine » aloud as it goes, so they know each step before they ever need it. From the release that
+  holds `twes recover`, end with it on a spare computer: the sealed file, its passphrase and an empty folder bring the shop
+  back from the off-site copy. Then `twes hold on` there and wipe it, so it never numbers an invoice beside the shop.
 - [ ] The client's Excel file, under `var/claude/client-excel/`, to map its columns into the importer (plan step 4).
 - [ ] Read `var/claude/client-excel/out/report.md` (on this machine only, never committed): how each sheet of the
   workbook was read and every doubt left, then answer the questions Claude asks about it. The five files beside it are

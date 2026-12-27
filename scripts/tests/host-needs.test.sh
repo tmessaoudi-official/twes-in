@@ -7,7 +7,7 @@ TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # ev
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 pass=0; fail=0
 check() { if [[ "$2" == 0 ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1"; echo "${3:-}" | sed -n '1,6s/^/       /p'; fi; }
-TOOLS='curl|flock|gh|gpg|jq|python3'
+TOOLS='curl|flock|gh|gpg|ip|jq|python3'
 
 # A machine holding what every Linux host does and none of the tools above; its docker writes down that it was called.
 bin=$TMPDIR/bin; mkdir "$bin"

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Deploys this checkout (docs/START.md § 14) with the instance's values, in one of three ways:
+# Deploys this checkout (docs/START.md § 14) with the instance's values, in the way it is asked:
 #   --release <values>             production: HEAD at a release tag vYYYY.MM.DD.N, whose annotated message names the
 #                                  three images by their digests (scripts/release/tag-release.sh writes it); nothing is
 #                                  built, so what runs is byte for byte what staging ran.
+#   --prepare <values>             a release fetched and written down as --release does, and nothing started: --compose then
+#                                  reaches its images, so a lost shop's volumes are filled before anything runs on an empty
+#                                  database (scripts/onprem/twes recover).
 #   --staging <values> <release>   staging: HEAD at the commit the release file names (scripts/deploy/staging-follow.sh
 #                                  writes it from the registry); nothing is built. Its values say DEPLOY_ENV=staging and
 #                                  keep its backups under their own prefix, so staging never writes where production does.
@@ -32,13 +35,13 @@
 # every other failure with 1.
 set -euo pipefail
 usage() {
-  echo "Usage: deploy.sh --release <values file> | --staging <values file> <release file> | --build <values file> | --again <values file>" >&2
+  echo "Usage: deploy.sh --release <values file> | --prepare <values file> | --staging <values file> <release file> | --build <values file> | --again <values file>" >&2
   echo "       deploy.sh --compose <values file> <compose arguments> | --reset <values file>" >&2
   exit 2
 }
 mode=${1:-}
 case "$mode" in
-  --release | --build | --again | --reset) [[ $# -eq 2 ]] || usage; values=$2 ;;
+  --release | --prepare | --build | --again | --reset) [[ $# -eq 2 ]] || usage; values=$2 ;;
   --staging) [[ $# -eq 3 ]] || usage; values=$2 release=$3 ;;
   --compose) [[ $# -ge 3 ]] || usage; values=$2; shift 2 ;;
   *) usage ;;
@@ -238,7 +241,7 @@ if [[ "$mode" == --again || "$mode" == --compose || "$mode" == --reset ]]; then
   [[ -f "$records/$commit.env" ]] || refuse "$commit was never deployed here (no $records/$commit.env): deploy its release with --release"
   read_release < "$records/$commit.env"
   source_name="$records/$commit.env"
-elif [[ "$mode" == --release ]]; then
+elif [[ "$mode" == --release || "$mode" == --prepare ]]; then
   [[ "$(git -C "$root" cat-file -t "refs/tags/$tag")" == tag ]] \
     || refuse "$tag is not annotated, so it names no image: scripts/release/tag-release.sh writes the release tag"
   read_release < <(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$tag")
@@ -367,6 +370,18 @@ if [[ "$mode" != --again ]]; then
     [[ -z "$image" ]] || docker image inspect --format '{{.Id}}' "$image" > /dev/null 2>&1 || fetch "$image"
   done < <(sort -u <<<"$named")
 fi
+# What it ran, or will run: read by every later command.
+write_record() {
+  whole "$records/$revision.env" "TWES_REVISION=$revision
+TWES_API_IMAGE=$TWES_API_IMAGE
+TWES_WEB_IMAGE=$TWES_WEB_IMAGE
+TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE"
+}
+if [[ "$mode" == --prepare ]]; then
+  write_record || refuse "$records/$revision.env could not be written (is the disk full?): nothing prepared"
+  echo "deploy: $revision ready here, nothing started"
+  exit 0
+fi
 [[ "$mode" == --again ]] || whole "$records/starting" "$revision" \
   || refuse "$records/starting could not be written (is the disk full?): nothing was started"
 if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait --remove-orphans; then
@@ -377,10 +392,7 @@ fi
 # Started again, the record is what was just read: written again at every start, a full disk or a cut would empty it one
 # morning and every later start would refuse.
 if [[ "$mode" != --again ]]; then
-  whole "$records/$revision.env" "TWES_REVISION=$revision
-TWES_API_IMAGE=$TWES_API_IMAGE
-TWES_WEB_IMAGE=$TWES_WEB_IMAGE
-TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE" \
+  write_record \
     || refuse "$revision runs, but $records/$revision.env could not be written (is the disk full?): it counts as not deployed"
 fi
 if ! log_line "$done_word"; then

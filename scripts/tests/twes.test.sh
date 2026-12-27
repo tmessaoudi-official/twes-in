@@ -69,6 +69,7 @@ case "$mode" in
     [[ -z "${REFUSES:-}" ]] || { echo "deploy: refused" >&2; exit 1; }
     echo "$rev" > "$records/starting"
     if [[ "${RELEASE_EXIT:-0}" == 0 ]]; then rm -f "$records/starting"; echo "t deployed $rev release" >> "$records/history"; else echo "t failed $rev release" >> "$records/history"; exit 1; fi ;;
+  --prepare) [[ "${PREPARE_EXIT:-0}" == 0 ]] || exit "$PREPARE_EXIT"; echo "TWES_REVISION=$rev" > "$records/$rev.env" ;;
   --again)
     grep -q " $rev " "$records/history" 2>/dev/null || { echo "never deployed here" >&2; exit 1; }
     # Without the Tailscale name the shop publishes 443 on every address, refused while Tailscale holds it on its own.
@@ -76,8 +77,8 @@ case "$mode" in
     # AGAIN_UNLOGGED: started, its line of history lost to a full disk, which stops nothing.
     if [[ -n "${AGAIN_UNLOGGED:-}" ]]; then exit 0; elif [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
   --compose)
-    # As the real one refuses a commit it holds no record of: only a release deployed here is reached.
-    grep -qE " (deployed|started) $rev " "$records/history" 2>/dev/null || { echo "deploy: refused — $rev was never deployed here" >&2; exit 1; }
+    # As the real one refuses a commit it holds no record of: only a release deployed or made ready here is reached.
+    grep -qE " (deployed|started) $rev " "$records/history" 2>/dev/null || [[ -f "$records/$rev.env" ]] || { echo "deploy: refused — $rev was never deployed here" >&2; exit 1; }
     # Compose hands a container its caller's input on exec and run, and reads it whole: a call twes did not mean to feed
     # takes the answers typed or pasted after it (move-check, 2026-12-10). Each such call here eats its input as compose
     # does; a case that reads what it was fed finds it on its own input.
@@ -103,6 +104,19 @@ case "$mode" in
       # PostgreSQL's major, the last migration, the counts, the edge's authority (EDGE_CA) and the release's images.
       "exec -T backup flock /tmp/twes-backup.lock tar -C /backup -cf - .") [[ -z "${BACKUP_TAR_FAILS:-}" ]] || exit 1
         [[ ! -f "$(dirname "$values")/state/hold" ]] || echo held > "$TMPDIR/held-while-read"; tar -C "$BACKUP_TREE" -cf - .; [[ -z "${BACKUP_TAR_CHANGES:-}" ]] || { echo "tar: ./pgbackrest: file changed as we read it" >&2; exit 1; } ;;
+      # twes recover: the backups brought back into BACKUP_TREE (BRING_EXIT) or their folder looked at (FOLDER_EXIT); the
+      # database replaying for as many readings as REPLAYS says, for ever at the same place when it is « stuck », then
+      # ready, its last change at REPLAYED; whether it takes the values' password (OTHER_PASSWORD: not until it is given,
+      # what psql read kept); whether the stored authenticators open (MFA_EXIT, MFA_SAYS).
+      "run --rm --no-deps -T restore twes-backup bring-back")
+        [[ "${BRING_EXIT:-0}" == 0 ]] || { mkdir -p "$BACKUP_TREE/pgbackrest" "$BACKUP_TREE/restic"; exit "$BRING_EXIT"; }
+        mkdir -p "$BACKUP_TREE/pgbackrest" "$BACKUP_TREE/restic"; echo "${BRINGS_ID:-id}" > "$BACKUP_TREE/twes-in-backups.id" ;;
+      "run --rm --no-deps -T restore twes-backup folder-check") exit "${FOLDER_EXIT:-0}" ;;
+      *pg_is_in_recovery*) n=$(($(cat "$TMPDIR/replays" 2>/dev/null || echo 0) + 1)); echo "$n" > "$TMPDIR/replays"
+        if [[ "${REPLAYS:-0}" == stuck ]]; then echo '1|0/3000|-'; elif ((n <= ${REPLAYS:-0})); then echo "1|0/300$n|-"; else echo "0|-|${REPLAYED--}"; fi ;;
+      "exec -T postgres sh -c PGPASSWORD="*) [[ -z "${OTHER_PASSWORD:-}" || -f "$TMPDIR/password.sql" ]] ;;
+      "exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qX") cat > "$TMPDIR/password.sql" ;;
+      "run -T --rm --no-deps migrate bin/console app:keys:check-mfa"*) echo "${MFA_SAYS:-Every authenticator secret opens with this APP_MFA_KEY (2 stored).}"; exit "${MFA_EXIT:-0}" ;;
       "exec -T postgres sh -c"*) echo "${PG_MAJOR:-18}" ;;
       # The support grants naming an operator, ended before an older release runs again: the column asked (GRANT_COLUMN,
       # 1 by default), then the statement read and kept, each answering its count of GRANTS_ENDED in turn (0 by
@@ -1973,12 +1987,12 @@ check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
 echo 20000 > "$src_noted/etc/state/backup-late-copy"; echo $((NOON - 30 * 86400)) > "$src_noted/etc/state/due-ahead"
 for mark in backup-stopped folder-told offsite-told; do echo 2026-10-21 > "$src_noted/etc/state/$mark"; done
-for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
+for mark in last-tick woke-at clock-off clock-unread health.json self-restarts units-told checkout-told escrow-told sign-in-failures; do echo "$NOON" > "$src_noted/etc/state/$mark"; done
 echo v2026.10.01.0 > "$src_noted/etc/state/refused-releases"
 exporting "$src_noted" export "$on"; an=$(archive_in "$on")
 nn=$(bare "$src_noted/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | importing "$nn" import "$an"); check "import: a computer whose ticks had noted much" $? 0 "$out" "imported: $OLD"
-left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
+left=$(cd "$nn/etc/state" && compgen -G '*' | grep -xE 'unhealthy|backup-(late-.*|stopped)|due-ahead|(folder|offsite|units|checkout|escrow)-told|last-tick|woke-at|clock-(off|unread)|self-restarts|sign-in-failures' | tr '\n' ' ')
 check "  nothing it had noted of itself comes along" 0 0 "[$left]" "[]"
 check "  what it knew of the releases does" 0 0 "$(cat "$nn/etc/state/refused-releases")" "v2026.10.01.0"
 check "  nor its start, this computer's own" 0 0 "$(cat "$nn/etc/state/started-at")" "$NOON"
@@ -2132,6 +2146,116 @@ out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a checkout w
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 check "  its index not written either: reading the checkout takes no lock a kill would leave" 0 0 "[$(stat -c %i "$n/twes-in/.git/index")]" "[$index]"
 out=$(twes "$n" import); check "  no archive named: its usage" $? 2 "$out" "import <archive>"
+
+# twes recover: a lost computer's shop on one with none, from its sealed keys and its backups, everything restored before
+# anything starts.
+recovering() { # a clone, then recover's arguments: into the backups' folder $into
+  rm -f "$TMPDIR/restored" "$TMPDIR/replays" "$TMPDIR/password.sql"
+  BACKUP_TREE=$into TWES_REPLAY_BEAT=0 twes "$@"
+}
+typed() { printf '%s\n' "$PASS" "$@"; } # the passphrase, then the other answers
+road() { deployed | tr '|' '\n' | sed -n 's/.*\(--prepare\|--compose stop\|bring-back\|folder-check\|pgbackrest\|restic restore\|up -d --no-deps postgres\|pg_is_in_recovery\|check-mfa\|--release\|verify-chain\|app:data:check\).*/\1/p' | uniq | tr '\n' ' '; }
+marks() { compgen -G "$1/etc/state/*" | sed 's|.*/||' | grep -xE 'hold|recover-in-progress' | LC_ALL=C sort | tr '\n' ' '; }
+lost=$(installed)
+sed -i -e 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=on/' -e 's/^\(BACKUP_S3_[A-Z]*\)=$/\1=there/' -e 's|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=/mnt/lost|' \
+  -e 's/^TAILNET_HOST=.*/TAILNET_HOST=lost.tail0000.ts.net/' -e 's/^PUBLIC_HOST=.*/PUBLIC_HOST=shop.example.org/' "$lost/etc/install.env"
+echo 'LAN_HOST=192.168.1.99' >> "$lost/etc/install.env"; echo 'BACKUP_FOLDER_ID=older' >> "$lost/etc/install.env"
+o=$(mktemp -d); printf '%s\n%s\n' "$PASS" "$PASS" | twes "$lost" escrow "$o" > /dev/null; e=$(escrow_in "$o")
+fresh() { n=$(bare "$lost/twes-in"); into=$(mktemp -d); }
+opened_at() { compgen -G '/dev/shm/twes-recover.*'; compgen -G "$TMPDIR/twes-recover.*"; } # where the keys are opened
+already=$(opened_at)
+fresh; out=$(typed '' yes | REPLAYS=3 REPLAYED=$((NOON - 3600)) recovering "$n" recover "$e")
+check "recover: a lost shop back from its off-site copy" $? 0 "$out" "brought back: $NEW, healthy, the chains verified and the data checked"
+check "  every step in its order, nothing started before the restores" 0 0 "$(road)" \
+  "--prepare --compose stop bring-back pgbackrest restic restore up -d --no-deps postgres pg_is_in_recovery check-mfa --release verify-chain app:data:check "
+check "  at the newest release" 0 0 "$(at_tag "$n")" "$NEW"
+check "  the database to its last archived change, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--stanza=twes --spool-path=/tmp --type=default --delta restore|run --rm --no-deps restore restic restore latest --host twes --include /files --target / --no-lock|"
+check "  the lost shop's keys" 0 0 "$(value_of "$n" APP_MFA_KEY)$(value_of "$n" BACKUP_DATABASE_PASSPHRASE)$(stat -c %a "$n/etc/install.env")" "$(value_of "$lost" APP_MFA_KEY)$(value_of "$lost" BACKUP_DATABASE_PASSPHRASE)600"
+check "  its folder and addresses not kept, this computer's own read" 0 0 "[$(for v in BACKUP_DIRECTORY BACKUP_FOLDER_ID LAN_HOST TAILNET_HOST PUBLIC_HOST; do value_of "$n" "$v"; done | tr -d '\n')]$(cat "$n/etc/state/lan-host")" "[]192.168.1.20"
+check "  neither held nor marked" 0 0 "[$(marks "$n")]" "[]"
+check "  the moment it is back to said" 0 0 "$out" "what was written after 2026-10-21 12:30 is not here"
+check "  what is left listed, the lost computer first" 0 0 "$out" "1. Never start the lost computer's installation again"
+check "    the router and the public name" 0 0 "$out" "twes public on shop.example.org"
+check "    Tailscale's name taken over" 0 0 "$out" "(lost.tail0000.ts.net)"
+check "    the backups on one disk" 0 0 "$out" "The backups are on this computer's own disk"
+check "    no word of authenticators, their key being right" 0 0 "[$(grep -c authenticator <<<"$out")]" "[0]"
+check "  no key printed" 0 0 "[$(grep -cF -e "$(value_of "$lost" BACKUP_DATABASE_PASSPHRASE)" -e "$(value_of "$lost" POSTGRES_PASSWORD)" -e "$(value_of "$lost" APP_MFA_KEY)" <<<"$out")]" "[0]"
+check "  nothing of the keys left where they were opened" 0 0 "[$(opened_at)]" "[$already]"
+check "  scheduled here" 0 0 "$(cat "$TMPDIR/systemd.calls")" "enable --now twes-in-tick.timer"
+check "  the copy of its keys counts as proved" 0 0 "$(twes "$n" status)" "escrow:   proved on 2026-10-21"
+out=$(twes "$n" start); check "  it starts again as any other" $? 0 "$out" "running:"
+[[ -s "$n/etc/state/operator" ]]; check "  an install run again would make no second operator" $? 0 "$out" ""
+out=$(typed '' | recovering "$n" recover "$e"); check "  a computer already running an installation refused" $? 1 "$out" "an installation runs here"
+# The lost computer's backup drive survived: its folder is the source, whatever its keys' copy last knew it by.
+fresh; mkdir "$into/pgbackrest" "$into/restic"; echo drive > "$into/twes-in-backups.id"
+out=$(typed "$into" yes | recovering "$n" recover "$e"); check "recover: from the lost computer's own backup drive" $? 0 "$out" "brought back: $NEW"
+check "  looked at, never fetched" 0 0 "$(road)" "--compose stop folder-check pgbackrest"
+check "  the folder named in the values as it names itself" 0 0 "$(value_of "$n" BACKUP_DIRECTORY) $(value_of "$n" BACKUP_FOLDER_ID)" "$into drive"
+check "  the last change unknown: said without a moment" 0 0 "$out" "what was written after the last copy of the backups is not here"
+fresh; out=$(typed "$into" yes | recovering "$n" recover "$e"); check "recover: an empty folder on a second disk, filled from the off-site copy" $? 0 "$(road)" "--compose stop bring-back pgbackrest"
+check "  its name the one the copy brought" 0 0 "$(value_of "$n" BACKUP_FOLDER_ID)" "id"
+forged=$(SIGN_NEW=other installed); n=$(bare "$forged/twes-in"); into=$(mktemp -d)
+out=$(typed '' yes | recovering "$n" recover "$e"); check "recover: a newer release the pinned key never signed passed over" $? 0 "$(at_tag "$n")" "$OLD"
+check "  said" 0 0 "$out" "$NEW is not signed by the release key pinned here: passed over, tell the developer"
+# Refused before anything is written.
+refused_recovering() { # name, wanted answer; the answers and settings before it
+  check "  $1" "$code" 1 "$out" "$2"; check "    nothing written" 0 0 "[$(imported_nothing "$n")$(marks "$n")$(deployed)]" "[]"
+}
+fresh; echo x > "$into/photos"; out=$(typed "$into" | recovering "$n" recover "$e"); code=$?; refused_recovering "a folder holding something else refused" "holds something else than a shop's backups"
+fresh; out=$(typed "$into/none" | recovering "$n" recover "$e"); code=$?; refused_recovering "a folder that is not there refused" "no folder at $into/none"
+fresh; out=$(printf 'not it\n' | recovering "$n" recover "$e"); code=$?; refused_recovering "a wrong passphrase refused" "the passphrase does not open"
+fresh; out=$(recovering "$n" recover "$o/none" < /dev/null); code=$?; refused_recovering "a file that is not there refused" "no such file"
+fresh; out=$(typed '' no | recovering "$n" recover "$e"); code=$?; refused_recovering "a release key no one confirmed refused" "the release key was not pinned"
+fresh; echo changed >> "$n/twes-in/infra/postgres/Dockerfile"; out=$(typed '' yes | recovering "$n" recover "$e"); code=$?; refused_recovering "a checkout with local changes refused" "local changes"
+fresh; out=$(VOLUMES=twes-in_postgres-data recovering "$n" recover "$e" < /dev/null); code=$?; refused_recovering "a computer holding a database without its values refused" "this computer holds a twes-in database already"
+plain=$(mktemp -d)/v; without() { sed "$1" "$lost/etc/install.env" > "$plain"; rm -f "$o/part.gpg"; sealed "$plain" "$o/part.gpg"; } # sed's edit: keys sealed without something
+without 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=off/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "no off-site copy and no drive refused" "only its backups' drive can bring it back"
+without 's/^BACKUP_S3_KEY=.*/BACKUP_S3_KEY=/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "a bucket with no key refused, the key named" "holds no BACKUP_S3_KEY"
+without 's/^APP_MFA_KEY=.*/APP_MFA_KEY=/'; fresh; out=$(typed | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "keys that lack one refused, the key named" "holds no APP_MFA_KEY"
+without 's/^TWES_INSTALL=.*/TWES_INSTALL=server/'; fresh; out=$(typed | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "a server's values refused" "does not hold a shop's values"
+# Cut short once it began writing: held, every door naming the way on, taken again from the start by the same command.
+fresh; out=$(typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$e"); check "recover: a restore that fails: held, said how to go on" $? 1 "$out" "the installation is held, half set up; twes recover $e again takes it from the start"
+check "  held and marked" 0 0 "[$(marks "$n")]" "[hold recover-in-progress ]"
+check "  said once" 0 0 "[$(grep -c 'takes it from the start' <<<"$out")]" "[1]"
+cut="a recovery was cut short here: twes recover $e again takes it from the start"
+out=$(twes "$n" start); check "  its start refused, naming it" $? 1 "$out" "$cut"
+out=$(twes "$n" hold off); check "  hold off refused the same" $? 1 "$out" "$cut"
+out=$(twes "$n" tick); check "  its tick says it" $? 0 "$out" "$cut"
+out=$(twes "$n" update); check "  its update refused" $? 1 "$out" "$cut"
+out=$(twes "$n" status); check "  its status" $? 0 "$out" "$cut"
+out=$(twes "$n" import "$a" < /dev/null); check "  an import refused" $? 1 "$out" "$cut"
+touch "$n/twes-in/.git/index.lock"
+out=$(typed '' | recovering "$n" recover "$e"); check "  taken again: done" $? 0 "$out" "brought back: $NEW"
+check "    the off-site copy, come whole, not fetched twice" 0 0 "$(road)" "--compose stop folder-check pgbackrest"
+check "    git's lock left by the cut removed" 0 0 "$out" "a checkout cut short left git's lock: removed"
+check "    neither held nor marked" 0 0 "[$(marks "$n")]" "[]"
+fresh; out=$(typed "$into" yes | BRING_EXIT=1 recovering "$n" recover "$e"); check "recover: the off-site copy cut as it comes" $? 1 "$out" "could not be brought back from the off-site copy"
+out=$(typed "$into" | recovering "$n" recover "$e"); check "  taken again: the half that came is no drive, fetched again" $? 0 "$(road)" "--compose stop bring-back pgbackrest"
+fresh; typed '' yes | KILL_AT='--release' recovering "$n" recover "$e" > /dev/null 2>&1
+out=$(twes "$n" start); check "recover: killed as it starts: held, named" $? 1 "$out" "$cut"
+out=$(typed '' | recovering "$n" recover "$e"); check "  taken again: done, its containers stopped first" $? 0 "$(road)" "--prepare --compose stop folder-check pgbackrest"
+fresh; mkdir -p "$n/etc"; touch "$n/etc/releases"; out=$(typed '' yes | recovering "$n" recover "$e" 2>&1); check "recover: any step failing once it writes says how to go on" $? 1 "$out" "takes it from the start"
+fresh; out=$(typed '' yes | FOLDER_EXIT=1 BRING_EXIT=1 PREPARE_EXIT=75 recovering "$n" recover "$e"); check "recover: images that do not come" $? 1 "$out" "$NEW could not be made ready"
+check "  nothing restored" 0 0 "[$(cat "$TMPDIR/restored" 2>/dev/null)]" "[]"
+# The database: waited for while its replay moves, never for ever; its password; the authenticators' key.
+fresh; out=$(typed '' yes | REPLAYS=8 TWES_REPLAY_TRIES=3 recovering "$n" recover "$e"); check "recover: a long replay waited for as it moves" $? 0 "$out" "replaying the changes written after its backup, at 0/3008"
+fresh; out=$(typed '' yes | REPLAYS=stuck TWES_REPLAY_TRIES=3 recovering "$n" recover "$e"); check "  one that stopped moving refused, held" $? 1 "$out" "the database is not ready for writes"
+fresh; out=$(typed '' yes | OTHER_PASSWORD=1 recovering "$n" recover "$e"); check "recover: a database under another password given the keys' own" $? 0 "$out" "under another POSTGRES_PASSWORD than the sealed keys hold"
+check "  read from the container's file, never written in the command" 0 0 "$(tr '\n' '|' < "$TMPDIR/password.sql")" "\\set given \`cat /run/secrets/postgres_password\`|ALTER ROLE twes PASSWORD :'given';|"
+fresh; out=$(typed '' yes | recovering "$n" recover "$e"); [[ ! -f "$TMPDIR/password.sql" ]]; check "  the right one left as it is" $? 0 "$out" ""
+WRONG='2 of 2 authenticator secrets do not open with this APP_MFA_KEY: it is not the key they were sealed under.'
+fresh; out=$(typed '' yes no | MFA_EXIT=1 MFA_SAYS=$WRONG recovering "$n" recover "$e"); check "recover: keys sealed before the authenticators' was changed: said, stopped unless told to go on" $? 1 "$out" "is not the one the shop's authenticators were stored under"
+check "  held, nothing started" 0 0 "[$(marks "$n")]$(road)" "[hold recover-in-progress ]"
+[[ "$(road)" != *--release* ]]; check "    (nothing)" $? 0 "$out" ""
+out=$(typed '' yes | MFA_EXIT=1 MFA_SAYS=$WRONG recovering "$n" recover "$e"); check "  told to go on: done, and who enrols again listed" $? 0 "$out" "Replace a lost authenticator"
+fresh; out=$(typed '' yes | MFA_EXIT=1 MFA_SAYS='could not connect' recovering "$n" recover "$e"); check "  a question the image cannot answer: said, gone on" $? 0 "$out" "could not be asked: could not connect"
+# Its checks: a finding holds it, set up whole all the same.
+fresh; out=$(typed '' yes | CHAIN_EXIT=1 recovering "$n" recover "$e"); check "recover: chains that do not verify: held until understood" $? 1 "$out" "brought back, but the issued documents' chains do not verify"
+check "  held, no longer a recovery to take again" 0 0 "[$(marks "$n")]" "[hold ]"
+fresh; out=$(typed '' yes | DATA_EXIT=1 recovering "$n" recover "$e"); check "  a data check that finds something: the same" $? 1 "$out" "brought back, but the data check found something"
+fresh; out=$(typed '' yes | SYSTEMCTL_EXIT=1 recovering "$n" recover "$e"); check "  systemd refusing its units: brought back, said" $? 0 "$out" "twes start and twes tick are not scheduled"
+fresh; out=$(typed '' yes | ALL_BAD=1 recovering "$n" recover "$e"); check "  its health failing: brought back, said" $? 0 "$out" "its health still fails"
+out=$(twes "$n" recover); check "  no file named: its usage" $? 2 "$out" "recover <sealed keys>"
 
 # The import cases run after the release keys' own check: a link left by any case is seen here.
 leftover=$(compgen -G '/tmp/twes-gpg.*'); check "no link to the keys left behind by any case" $? 1 "$leftover" ""

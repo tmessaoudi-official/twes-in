@@ -23,6 +23,7 @@ import_installation() { # archive
   [[ ! -f "$state/reset-in-progress" ]] || undone=$(sed -n 1p "$state/reset-in-progress")
   [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" || -n "$undone" ]] \
     || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
+  [[ ! -f "$state/recover-in-progress" ]] || refuse "$(recover_cut_said)"
   export_readable "$archive"
   # Any other archive would be set over what the reset left of this installation, and its own way back lost with it.
   [[ -z "$undone" || "$(tar -xOf "$archive" reset-record.json 2>/dev/null)" == *"\"backupsAside\":\"$undone\""* ]] \
@@ -210,7 +211,7 @@ import_backups() { # archive, the folder a cut reset moved the backups to or not
 # other's hours). Left out here rather than at the export, so an archive written by an earlier release is read the same.
 # What the shop knows stays: the releases refused, failed or told, the address its phones saved, the alerts waiting.
 ticks_own=(started-at woke-at last-tick due-ahead clock-off clock-unread unhealthy health.json health.header self-restarts
-  backup-stopped 'backup-late-*' 'sign-*' units-told checkout-told folder-told offsite-told)
+  backup-stopped 'backup-late-*' 'sign-*' units-told checkout-told folder-told offsite-told escrow-told)
 import_work='' import_archive='' import_told=''
 import_cut() { import_told=1; refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }
 # Any other step failing once it wrote (set -e, or a refusal inside start) says the same, from the EXIT trap.

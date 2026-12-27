@@ -331,6 +331,18 @@ check "  over the installation's layers" 0 0 "$(called)" "-f compose.onprem.yaml
 [[ ! -f "$TMPDIR/docker.pulled" ]]; check "  and pulls nothing" $? 0 "" ""
 check "  and is written down" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "started $head again"
 
+# --prepare: the release here and written down, nothing started, so a lost shop's volumes are filled before anything runs on
+# an empty database (twes recover).
+d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"; r=$(dirname "$e")/releases
+out=$(IMAGES="$pdf" ABSENT="$pdf" run "$d" --prepare "$e"); check "a release prepared here, nothing started" $? 0 "$out" "$head ready here, nothing started"
+[[ -z "$(called)" && ! -e "$r/history" && ! -e "$r/starting" ]]; check "  no container touched, no line of history, no release said to be starting" $? 0 "$(called)$(ls "$r")" ""
+check "  every image fetched, the ones the release does not build as well" 0 0 "$(tr '\n' ' ' < "$TMPDIR/docker.pulled")" "twes-in-database@sha256:$DIGEST $pdf"
+out=$(run "$d" --compose "$e" run --rm restore); check "  compose reaches it from then on" $? 0 "$(called)" "-f compose.release.yaml run --rm restore"
+out=$(run "$d" --release "$e"); check "  and it starts as any release does" $? 0 "$(tail -1 "$r/history")" "deployed $head release"
+d=$(repo); e=$(onprem_values); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
+out=$(PULL_CUT=1 run "$d" --prepare "$e"); check "  one whose image cannot be fetched: 75, nothing written down" $? 75 "$out$(ls "$(dirname "$e")/releases" 2>/dev/null)" "nothing was started"
+git -C "$d" tag -d v2026.10.12.1 >/dev/null; out=$(run "$d" --prepare "$e"); check "  only ever a release tag" $? 1 "$out" "release tag"
+
 # The record is what a start reads: written again at each one, a full disk or a cut would empty it, and every later start
 # would refuse. One an earlier version emptied so says what writes it again.
 d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"; run "$d" --release "$e" >/dev/null
