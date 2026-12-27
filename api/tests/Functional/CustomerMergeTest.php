@@ -1498,7 +1498,7 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertNotNull($owner);
         $contact = Contact::create($owner, new ContactDetails(null, $lastName, null, null, null), $primary, self::heldNow());
         $this->em()->persist($contact);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $contact->getId()->toRfc4122();
     }

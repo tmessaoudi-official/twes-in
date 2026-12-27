@@ -1074,7 +1074,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         $screws = $this->em()->find(Product::class, Uuid::fromString($this->screws));
         self::assertNotNull($screws);
         $screws->replaceBarcodes($lines, self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
     }
 
     /** A vendor as the entity manager holds it now: a request reboots the kernel and detaches what was read before. */

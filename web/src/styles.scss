@@ -2284,6 +2284,14 @@ app-cookie-notice {
   overflow-wrap: anywhere;
 }
 
+/* A form's chosen value is read whole too, on a second line where a tablet's two columns are narrower than its words: a
+   choice cut short reads as another one. A list's filters keep one line, their bar having no room for two, and a short
+   text (a phone's country) is short already. */
+.twes-form-fields app-select .twes-value:not([data-short]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 td.twes-row-actions {
   position: sticky;
   inset-inline-end: 0;

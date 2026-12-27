@@ -68,6 +68,7 @@ use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\KeptNames;
 use App\Tests\Support\PastFiscalGuard;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -80,6 +81,7 @@ use Symfony\Component\Clock\MockClock;
 final class InvoiceReportsTest extends KernelTestCase
 {
     use PastFiscalGuard;
+    use WritesInATransaction;
 
     private MockClock $clock;
     private Company $company;
@@ -116,13 +118,13 @@ final class InvoiceReportsTest extends KernelTestCase
         $this->pay($first, '2026-08-10', '100');
         $customer = $first->getCustomer();
         $credits = static::getContainer()->get(CustomerCreditRepository::class);
-        $credits->save(CustomerCreditEntry::credited($customer, $first, 'AV-A', '100.000', new \DateTimeImmutable('2026-08-15'), null, $this->clock->now()));
+        self::inATransaction(fn () => $credits->save(CustomerCreditEntry::credited($customer, $first, 'AV-A', '100.000', new \DateTimeImmutable('2026-08-15'), null, $this->clock->now())));
         $second = $this->issued('FAC-B', 'Nabeul Bois', '2026-09-03', 0, '100.000');
         $applied = $this->pay($second, '2026-09-04', '100', PaymentMethod::Other);
-        $credits->save(CustomerCreditEntry::applied($customer, $applied, null, $this->clock->now()));
-        $credits->save(CustomerCreditEntry::overpayment($second, new PaymentDetails(new \DateTimeImmutable('2026-09-06'), '50.000', PaymentMethod::Cash), null, $this->clock->now()));
-        $credits->save(CustomerCreditEntry::credited($customer, $second, 'AV-B', '30.000', new \DateTimeImmutable('2026-09-08'), null, $this->clock->now()));
-        $credits->save(CustomerCreditEntry::refunded($customer, $second, 'AV-B', '30.000', new \DateTimeImmutable('2026-09-08'), null, $this->clock->now()));
+        self::inATransaction(fn () => $credits->save(CustomerCreditEntry::applied($customer, $applied, null, $this->clock->now())));
+        self::inATransaction(fn () => $credits->save(CustomerCreditEntry::overpayment($second, new PaymentDetails(new \DateTimeImmutable('2026-09-06'), '50.000', PaymentMethod::Cash), null, $this->clock->now())));
+        self::inATransaction(fn () => $credits->save(CustomerCreditEntry::credited($customer, $second, 'AV-B', '30.000', new \DateTimeImmutable('2026-09-08'), null, $this->clock->now())));
+        self::inATransaction(fn () => $credits->save(CustomerCreditEntry::refunded($customer, $second, 'AV-B', '30.000', new \DateTimeImmutable('2026-09-08'), null, $this->clock->now())));
         $theirs = $this->issued('GLX-1', 'Autre', '2026-09-03', 0, '1000.000', company: $this->globex);
         $this->pay($theirs, '2026-09-05', '999', PaymentMethod::Cash);
         $this->em()->clear();
@@ -644,7 +646,7 @@ final class InvoiceReportsTest extends KernelTestCase
     private function draft(string $customer): void
     {
         $invoice = Invoice::create($this->company, $this->establishment($this->company), $this->customer($this->company, $customer), new InvoiceHeader(), [$this->line($this->company)], [], $this->clock->now());
-        static::getContainer()->get(InvoiceRepository::class)->save($invoice);
+        self::inATransaction(static fn () => static::getContainer()->get(InvoiceRepository::class)->save($invoice));
     }
 
     /** @param array<string, array{string, string}> $taxes the line taxes charged, by code: their base and amount */
@@ -653,7 +655,7 @@ final class InvoiceReportsTest extends KernelTestCase
         $company ??= $this->company;
         $invoice = Invoice::create($company, $this->establishment($company), $this->customer($company, $customer), new InvoiceHeader(), [$this->line($company, array_keys($taxes))], [], $this->clock->now());
         $invoice->issue($this->issue($invoice, $number, $day, $terms), fn (): InvoiceFigures => $this->figures([$total], $total, $taxes, $withholding), $this->clock->now());
-        static::getContainer()->get(InvoiceRepository::class)->save($invoice);
+        self::inATransaction(static fn () => static::getContainer()->get(InvoiceRepository::class)->save($invoice));
 
         return $invoice;
     }
@@ -668,7 +670,7 @@ final class InvoiceReportsTest extends KernelTestCase
         $details = array_map(fn (array $line): InvoiceLineDetails => new InvoiceLineDetails($line[0], 'Article', $line[1], $line[0]?->getUnit() ?? $this->unit('C62', $company), '1', null, []), $lines);
         $invoice = Invoice::create($company, $this->establishment($company), $this->customer($company, 'Client '.$number), new InvoiceHeader(), $details, [], $this->clock->now());
         $invoice->issue($this->issue($invoice, $number, $day, 30), fn (): InvoiceFigures => $this->figures($nets, $totalNet), $this->clock->now());
-        static::getContainer()->get(InvoiceRepository::class)->save($invoice);
+        self::inATransaction(static fn () => static::getContainer()->get(InvoiceRepository::class)->save($invoice));
 
         return $invoice;
     }
@@ -680,8 +682,10 @@ final class InvoiceReportsTest extends KernelTestCase
         $credit->issue($this->issue($credit, $number, $day, 0), fn (): InvoiceFigures => $this->figures([$total], $total, $taxes, $withholding), $this->clock->now());
         $invoice->credit($credit, $this->clock->now());
         $invoices = static::getContainer()->get(InvoiceRepository::class);
-        $invoices->save($credit);
-        $invoices->save($invoice);
+        self::inATransaction(static function () use ($invoices, $credit, $invoice): void {
+            $invoices->save($credit);
+            $invoices->save($invoice);
+        });
 
         return $credit;
     }
@@ -706,7 +710,7 @@ final class InvoiceReportsTest extends KernelTestCase
     private function pay(Invoice $invoice, string $day, string $amount, PaymentMethod $method = PaymentMethod::Transfer): Payment
     {
         $payment = $invoice->recordPayment(new PaymentDetails(new \DateTimeImmutable($day), $amount, $method), new \DateTimeImmutable('2026-09-21'), 3, null, $this->clock->now());
-        static::getContainer()->get(InvoiceRepository::class)->save($invoice);
+        self::inATransaction(static fn () => static::getContainer()->get(InvoiceRepository::class)->save($invoice));
 
         return $payment;
     }

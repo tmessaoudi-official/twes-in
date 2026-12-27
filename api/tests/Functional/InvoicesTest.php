@@ -1579,7 +1579,7 @@ final class InvoicesTest extends ApiTestCase
         $theirEstablishment = static::getContainer()->get(EstablishmentRepository::class)->ofCompany($globex->getId())[0];
         $theirs = Invoice::create($globex, $theirEstablishment, $this->customer('CLI-0001', 'standard', company: $globex), new InvoiceHeader(), [], [], self::heldNow());
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['invoice.read'], 'reader');
         $this->signedIn(['invoice.read', 'invoice.write']);
         $this->postJson($this->path(), $this->invoice(['documentTaxComponentIds' => []]));
@@ -2008,7 +2008,7 @@ final class InvoicesTest extends ApiTestCase
         static::getContainer()->get(ProvisionCompany::class)->handle($globex);
         $theirs = Invoice::create($globex, static::getContainer()->get(EstablishmentRepository::class)->ofCompany($globex->getId())[0], $this->customer('CLI-0001', 'standard', company: $globex), new InvoiceHeader(), [], [], self::heldNow());
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $their = $theirs->getId()->toRfc4122();
 
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => [$issued, $draft, self::ABSENT, $issued, $their]]);
@@ -2577,7 +2577,7 @@ final class InvoicesTest extends ApiTestCase
         $theirs = Contact::create($elsewhere, new ContactDetails('Someone', 'Else', null, null, null), false, self::heldNow());
         $this->em()->persist($contact);
         $this->em()->persist($theirs);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $ahmed = $contact->getId()->toRfc4122();
         $goods = [['productId' => $this->productId, 'quantity' => '1']];
 
@@ -2693,7 +2693,7 @@ final class InvoicesTest extends ApiTestCase
         $customer = $this->em()->find(Customer::class, Uuid::fromString($this->customerId)) ?? throw new \LogicException('no customer');
         $contact = Contact::create($customer, new ContactDetails('Ahmed', 'Ben Salah', null, null, null), false, self::heldNow());
         $this->em()->persist($contact);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $ahmed = $contact->getId()->toRfc4122();
         $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']], 'receivedBy' => ['name' => 'Mauvais 4821']]));
         $id = $this->stringAt($this->json(), 'id');

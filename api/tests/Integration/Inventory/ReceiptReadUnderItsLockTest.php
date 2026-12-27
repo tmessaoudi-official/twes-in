@@ -22,6 +22,7 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -32,6 +33,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class ReceiptReadUnderItsLockTest extends KernelTestCase
 {
+    use WritesInATransaction;
+
     private Company $company;
     private StockMovement $receipt;
 
@@ -50,7 +53,7 @@ final class ReceiptReadUnderItsLockTest extends KernelTestCase
         $this->em()->flush();
         $shop = static::getContainer()->get(EstablishmentRepository::class)->ofCompany($this->company->getId())[0];
         $this->receipt = StockMovement::receipt($product, static::getContainer()->get(ManageStockLocations::class)->defaultOf($shop), '10', null, $now, unitCost: null, costToComplete: true);
-        static::getContainer()->get(StockMovementRepository::class)->save($this->receipt);
+        self::inATransaction(fn () => static::getContainer()->get(StockMovementRepository::class)->save($this->receipt));
         self::assertSame('5.0000', $this->receipt->getUnitCost(), 'worth the product cost until its own is entered');
         $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET unit_cost = 8, cost_typed = true, cost_to_complete = false WHERE id = ?', [$this->receipt->getId()->toRfc4122()]);
     }

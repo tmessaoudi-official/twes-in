@@ -203,7 +203,7 @@ final class ProductExportTest extends ApiTestCase
         self::assertInstanceOf(Product::class, $service);
         self::assertInstanceOf(Vendor::class, $vendor);
         $service->replaceVendors([$vendor], self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->signIn(['product.read', 'product.write', 'product.cost.read']);
 
         $lines = $this->csv('/exports/products.csv');

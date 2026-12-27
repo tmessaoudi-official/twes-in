@@ -20,6 +20,7 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\WritesInATransaction;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -31,6 +32,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class StockCountReadsTest extends KernelTestCase
 {
+    use WritesInATransaction;
+
     private Company $company;
     private Company $globex;
     private Product $screws;
@@ -122,7 +125,7 @@ final class StockCountReadsTest extends KernelTestCase
     private function save(StockMovement $movement): void
     {
         $this->em()->persist($movement);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
     }
 
     private function em(): EntityManagerInterface

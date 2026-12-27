@@ -61,6 +61,9 @@ TOOLS_RUN := mkdir -p $(TOOLS_TMP) && docker compose --progress quiet --profile 
 WEB_TOOLS_RUN := mkdir -p $(TOOLS_TMP) && docker compose --progress quiet --profile tools run --rm -T
 TOOLS := $(TOOLS_RUN) tools
 WEB_TOOLS := $(WEB_TOOLS_RUN) web-tools
+# The same for a browser run: once it is over, what the web tier, the api and the workers wrote meanwhile is read, and a
+# server error under a page that looked right reds it (scripts/e2e/server-errors.sh).
+WATCHED_WEB_TOOLS := mkdir -p $(TOOLS_TMP) && bash scripts/e2e/server-errors.sh docker compose --progress quiet --profile tools run --rm -T web-tools
 # Runs a command with the published fiscal schemas fetched anew into the toolchain's temporary directory, outside the
 # tree, and named by the variables their tests read (scripts/fiscal/fetch-xsd.sh): a source that does not answer is
 # said as not run, a schema changed at its source stops the run. Inside the tools container, where TOOLS_TMP is mounted.
@@ -380,11 +383,11 @@ playwright-browser: web-tools-image
 cloud-doctor:  ## what a cloud session can lack against the computer, each checked and said with its fix (docs/SPEC.md § 7): Docker, the whole history and its tags, the author, the proxy CA, the toolchain's images, the bootstrap, Docker Hub's pulls left, the CA inside the toolchain
 	bash scripts/cloud/doctor.sh
 
-e2e: playwright-browser   ## needs the full stack up; E2E_ARGS passes options through, e.g. E2E_ARGS=--shard=1/3
-	$(WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test $(E2E_ARGS)'
+e2e: playwright-browser   ## needs the full stack up; red too when the api, a worker or the web tier failed meanwhile (scripts/e2e/server-errors.sh); E2E_ARGS passes options through, e.g. E2E_ARGS=--shard=1/3
+	$(WATCHED_WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test $(E2E_ARGS)'
 
 gallery: playwright-browser   ## every screen, desktop and phone, light and dark, into var/claude/gallery (needs the full stack up and make fixtures; GALLERY_COMPANY, GALLERY_AS, GALLERY_LANG, GALLERY_WIDTHS, GALLERY_AXE, GALLERY_FOCUS (the focus pass, into focus.json), GALLERY_ONLY, GALLERY_SCHEMES, GALLERY_DIR: web/e2e-gallery/gallery.spec.ts; E2E_ARGS=e2e-gallery/gallery.spec.ts runs that one alone)
-	$(WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test -c playwright.gallery.config.ts $(E2E_ARGS)'
+	$(WATCHED_WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test -c playwright.gallery.config.ts $(E2E_ARGS)'
 
 # Recording drops frames on a busy machine and must never share it with a gate (docs/START.md § 12). It refuses to start
 # while a toolchain container runs or while the one-minute load is above MAX_LOAD; a gate started during a recording is
@@ -393,7 +396,7 @@ MAX_LOAD ?= 6
 videos: playwright-browser   ## the guide videos with their captions, into var/claude/videos (needs the full stack up and make fixtures; alone on the machine)
 	@if docker ps --format '{{.Names}}' | grep -q 'tools-run'; then echo 'videos: a toolchain run (a gate?) is going on; record after it' >&2; exit 1; fi
 	@awk -v max=$(MAX_LOAD) '{ if ($$1 + 0 > max + 0) { printf "videos: load %s is above %s (MAX_LOAD): recording drops frames under load\n", $$1, max > "/dev/stderr"; exit 1 } }' /proc/loadavg
-	$(WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test -c playwright.recorder.config.ts'
+	$(WATCHED_WEB_TOOLS) sh -c '$(NPM_INSTALL) && npx playwright test -c playwright.recorder.config.ts'
 
 audit: tools-image web-tools-image   ## known vulnerabilities in what is shipped: every Composer package, npm's production packages, high and above
 	$(TOOLS) sh -c 'cd api && composer audit --locked'

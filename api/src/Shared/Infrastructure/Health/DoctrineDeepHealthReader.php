@@ -66,7 +66,8 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
      */
     private function oldestWaitingSeconds(): ?int
     {
-        $age = $this->connection->fetchOne(<<<'SQL'
+        // The rows it passes over are the answer, so their lock lives no longer than the statement: a transaction of its own.
+        $age = $this->connection->transactional(fn (Connection $connection): mixed => $connection->fetchOne(<<<'SQL'
             WITH unlocked AS MATERIALIZED (
                 SELECT id FROM messenger_messages WHERE queue_name IN ('imports', 'demo') AND delivered_at IS NOT NULL FOR SHARE SKIP LOCKED
             )
@@ -86,7 +87,7 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
                             AND (held.delivered_at > now() AT TIME ZONE 'UTC' - interval '120 seconds' OR held.id NOT IN (SELECT id FROM unlocked))
                     )
                 )
-            SQL, ['turn' => $this->behindAJobLimit]);
+            SQL, ['turn' => $this->behindAJobLimit]));
 
         return null === $age ? null : self::integer($age);
     }

@@ -351,7 +351,7 @@ final class ProductVendorImportTest extends ApiTestCase
         self::assertInstanceOf(Product::class, $product);
         self::assertInstanceOf(Vendor::class, $vendor);
         $product->replaceBarcodes([new BarcodeLine(BarcodeRole::Supplier, new Barcode($code), 1, $vendor)], self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
     }
 
     private function linked(string $reference, string $number): void
@@ -361,7 +361,7 @@ final class ProductVendorImportTest extends ApiTestCase
         self::assertInstanceOf(Product::class, $product);
         self::assertInstanceOf(Vendor::class, $vendor);
         $product->replaceVendors([...$product->getVendors(), $vendor], self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
     }
 
     /** @return list<array{mixed, mixed, mixed}> the report's notes of a vendor dropped: line, code, params */

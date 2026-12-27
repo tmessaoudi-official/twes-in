@@ -865,7 +865,7 @@ final class ProductMergeTest extends ApiTestCase
         self::assertNotNull($location);
 
         try {
-            static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::receipt($product, $location, '1.000', null, self::heldNow(), unitCost: '2.000'));
+            self::inATransaction(static fn () => static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::receipt($product, $location, '1.000', null, self::heldNow(), unitCost: '2.000')));
             self::fail('A movement of a product merged away is refused.');
         } catch (InvalidStockMovement $refused) {
             self::assertSame('product_merged', $refused->reason);

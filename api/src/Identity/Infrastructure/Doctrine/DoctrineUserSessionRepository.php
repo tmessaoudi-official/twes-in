@@ -81,6 +81,21 @@ final readonly class DoctrineUserSessionRepository implements UserSessionReposit
         return $this->entityManager->getRepository(UserSession::class)->findOneBy(['sessionHash' => $session->getSessionHash()]);
     }
 
+    public function enter(UserSession $session, array $companyIds): void
+    {
+        // Added to the row as it stands rather than written from the record read: two tabs entering a company each at the
+        // same moment would otherwise leave only the later one's, and the other's owner could not see or end the session.
+        $this->entityManager->getConnection()->executeStatement(
+            "UPDATE user_session SET companies = companies || (
+                    SELECT COALESCE(jsonb_agg(company), '[]') FROM jsonb_array_elements(CAST(:entered AS jsonb)) AS company
+                     WHERE NOT companies @> jsonb_build_array(company))
+              WHERE id = :id AND revoked_at IS NULL",
+            ['id' => $session->getId()->toRfc4122(), 'entered' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds)],
+            ['entered' => Types::JSON],
+        );
+        $this->entityManager->refresh($session);
+    }
+
     public function save(UserSession $session): void
     {
         $this->entityManager->persist($session);

@@ -2452,7 +2452,7 @@ final class InventoryTest extends ApiTestCase
         self::assertInstanceOf(StockLocation::class, $siteLocation);
         // Goods that left before any arrived: the level falls below zero, as a delivery may make it.
         $this->em()->persist(StockMovement::delivery($cable, $siteLocation, '2', $this->aDeliveryNoteAt($siteLocation), $now));
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->sendJson('PUT', '/api/companies/'.$company->getId()->toRfc4122().'/products/'.$this->laptopId, ['version' => 1, 'reference' => 'ART-001', 'name' => 'Portable 14"', 'description' => null, 'kind' => 'goods', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '1250', 'costPrice' => null, 'categoryId' => null, 'defaultTaxComponentIds' => [], 'customFields' => [], 'isActive' => true, 'tracking' => 'lot']);
         self::assertResponseIsSuccessful();
         $today = self::dayAsDate($company);

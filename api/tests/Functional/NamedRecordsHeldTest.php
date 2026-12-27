@@ -123,8 +123,10 @@ final class NamedRecordsHeldTest extends ApiTestCase
         $this->expectException(DeletedMeanwhile::class);
         match ($subject) {
             'customer_group' => $this->aPriceList(group: $id),
-            'expense_category' => $this->em()->flush(),
-            default => static::getContainer()->get(Attachments::class)->attach($this->company, 'quote', $id, 'plan.png', (string) base64_decode(self::PNG, true), null),
+            'expense_category' => self::inATransaction(fn () => $this->em()->flush()),
+            default => self::inATransaction(function () use ($id): void {
+                static::getContainer()->get(Attachments::class)->attach($this->company, 'quote', $id, 'plan.png', (string) base64_decode(self::PNG, true), null);
+            }),
         };
     }
 
@@ -154,7 +156,7 @@ final class NamedRecordsHeldTest extends ApiTestCase
         $this->em()->persist($naming);
 
         $this->expectException(DeletedMeanwhile::class);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
     }
 
     /** A draft keeps what it names: only its sending refuses a product merged away, which its reader is told of then. */

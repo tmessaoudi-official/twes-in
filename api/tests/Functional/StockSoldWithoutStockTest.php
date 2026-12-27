@@ -242,7 +242,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->tracked(true);
         $lot = StockLot::open($this->product($this->visId), 'L-1', null, self::heldNow());
         $this->em()->persist($lot);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $lotId = $lot->getId()->toRfc4122();
         $this->moved(StockMovement::receipt($this->product($this->visId), $this->place($this->siteId), '5', null, $this->at(1), $this->lot($lotId)));
         $ofTheLot = $this->moved(StockMovement::sale($this->product($this->visId), $this->place($this->siteId), '4', $this->anInvoiceAt($this->place($this->siteId)), $this->at(3), $this->lot($lotId)));
@@ -265,7 +265,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $other = StockLot::open($this->product($this->gantId), 'L-2', null, self::heldNow());
         $this->em()->persist($twin);
         $this->em()->persist($other);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         [$twinId, $otherId] = [$twin->getId()->toRfc4122(), $other->getId()->toRfc4122()];
         $this->em()->getConnection()->executeStatement('UPDATE product SET merged_into_id = ?, is_active = false WHERE id = ?', [$this->gantId, $this->visId]);
         self::assertSame([$short], $this->listed('yes'), 'merged, still to count');
@@ -379,7 +379,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
     private function moved(StockMovement $movement): string
     {
         $this->em()->persist($movement);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $movement->getId()->toRfc4122();
     }

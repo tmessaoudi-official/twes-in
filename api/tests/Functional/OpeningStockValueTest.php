@@ -44,7 +44,7 @@ final class OpeningStockValueTest extends ApiTestCase
         foreach ([$vise, $bare] as $product) {
             $this->em()->persist(StockMovement::receipt($product, $site, '100', null, new \DateTimeImmutable('2026-09-01')));
         }
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         // As every movement written before its cost existed: nothing on it.
         $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET unit_cost = NULL WHERE company_id = ?', [$company->getId()->toRfc4122()]);
         $this->em()->clear();
@@ -54,7 +54,7 @@ final class OpeningStockValueTest extends ApiTestCase
         $site = $this->em()->find(StockLocation::class, $site->getId());
         self::assertNotNull($vise);
         self::assertNotNull($site);
-        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($vise, $site, '10', $this->anInvoiceAt($site), self::heldNow()));
+        self::inATransaction(fn () => static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($vise, $site, '10', $this->anInvoiceAt($site), self::heldNow())));
 
         $values = [];
         foreach (static::getContainer()->get(StockMovementRepository::class)->valuation($company->getId()) as $value) {

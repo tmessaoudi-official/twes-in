@@ -1176,7 +1176,7 @@ Cheville 10 mm,6191234567897
         $this->assertImportStands();
         $screw = $this->product('VIS-6X40');
         $screw->replaceBarcodes([new BarcodeLine(BarcodeRole::Unit, new Barcode('6191234567897'), 1), new BarcodeLine(BarcodeRole::Pack, new Barcode('16191234567894'), 100)], self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->em()->clear();
 
         $this->import("reference,name,barcode\nVIS-6X40,,036000291452\n", mode: 'upsert');
@@ -1197,7 +1197,7 @@ Cheville 10 mm,6191234567897
         $this->assertImportStands();
         $screw = $this->product('VIS-6X40');
         $screw->replaceBarcodes([new BarcodeLine(BarcodeRole::Unit, new Barcode('3017620422003'), 1), new BarcodeLine(BarcodeRole::Unit, new Barcode('6191234567897'), 1), new BarcodeLine(BarcodeRole::Pack, new Barcode('16191234567894'), 100)], self::heldNow());
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         $this->em()->clear();
 
         $this->import("reference,name,barcode\nVIS-6X40,,6191234567897\n", mode: 'upsert', dryRun: true);

@@ -161,7 +161,7 @@ final class StockValuationTest extends ApiTestCase
         self::assertNotNull($mouse);
         self::assertNotNull($location);
         $this->em()->persist(StockMovement::receipt($mouse, $location, '5', null, self::heldNow()));
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         // Written as a movement no cost was known for: nothing on it.
         $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET unit_cost = NULL WHERE company_id = ? AND quantity = 5', [$this->company->getId()->toRfc4122()]);
 
@@ -235,7 +235,7 @@ final class StockValuationTest extends ApiTestCase
         $location = $this->em()->find(StockLocation::class, Uuid::fromString($locationId));
         self::assertNotNull($product);
         self::assertNotNull($location);
-        static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($product, $location, $quantity, $this->anInvoiceAt($location), self::heldNow()));
+        self::inATransaction(fn () => static::getContainer()->get(StockMovementRepository::class)->save(StockMovement::sale($product, $location, $quantity, $this->anInvoiceAt($location), self::heldNow())));
     }
 
     private function site(): string

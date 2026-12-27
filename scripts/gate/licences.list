@@ -163,6 +163,7 @@ test serial bash scripts/gates/tests/no-leftovers.sh infra/web/tests/live-proxy.
 test parallel bash scripts/gates/tests/no-leftovers.sh infra/api/tests/migrate.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh infra/api/tests/entrypoint.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/host-needs.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/server-errors.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh .claude/hooks/tests/lint-on-write.test.sh
 gate parallel php scripts/gates/dependency-licences.php
 gate parallel bash scripts/gates/spdx-headers.sh

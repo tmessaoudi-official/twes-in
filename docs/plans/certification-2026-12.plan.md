@@ -32,6 +32,11 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-24 07:24] AGREED: Wrap up: everything committed, pushed and green, a report, then stop (the developer, 2026-12-24, by message). The third review round is not started; no area has two clean rounds.
 - [2026-12-24 09:31] AGREED: Go on fixing defects and running review rounds until a round finds nothing new, then stop; new work on the stable plan is decided together after that (the developer, 2026-12-24, by message).
 - [2026-12-24 09:36] AGREED: Save everything and stop, to update the kit; the rounds go on in a new session (the developer, 2026-12-24, by message).
+- [2026-12-24 21:43] AGREED: Finish the half-built guards, push them once green, then stop (the developer, 2026-12-24, by question)
+- [2026-12-24 21:43] ASSUMED (review): The lock guard refuses in production as in the tests — because Doctrine refuses its own locks there the same way, and a lock that holds nothing lets two people write over each other unsaid; advisor() agreed. Alternatives: only under the tests, or a warning in production
+- [2026-12-24 21:43] ASSUMED (review): A chosen value wraps in descriptor forms alone — because a filter bar has no room for a second line. Alternatives: every select of the application
+- [2026-12-24 22:08] AGREED: Stop the guards here; they go on in a cloud session later (the developer, 2026-12-24, by question)
+- [2026-12-26 11:24] AGREED: Keep working until everything is certified and correct, then finish the stable version (the developer, 2026-12-26, by message). It replaces « decided together after that » of 2026-12-24 09:31; the rounds still end when one finds nothing new.
 
 ## Formal Plan
 
@@ -93,8 +98,8 @@ Where each stands:
 ### Needs research
 ### Fragile
 ### Known issues
-- 2026-12-24, stopped by the developer's wrap-up, a draft kept outside the tree: no browser test sees a server error behind a page that still looks right (a check of the web tier's log after a run); a row lock read outside a transaction holds nothing when written in raw SQL (one place found so far, the health report's count of waiting jobs, which writes nothing); two choices of the settings cut on a tablet.
-- 2026-12-24, seen and left: two requests changing one session record at the same moment can overwrite its list of companies, put right by the next request; a contact deleted and put back after a merge's undo gave its role to another does not take it again, and says so.
+- 2026-12-24, a chosen value is read whole in every descriptor form now; the `app-select` placed by hand outside one (`git grep '<app-select' -- web/src/app`: the document lines, « Mon compte », the members, the platform, the price lists, the barcodes, the import, the texts) still keep one line, not looked at one by one on a tablet.
+- 2026-12-24, seen and left: a contact deleted and put back after a merge's undo gave its role to another does not take it again, and says so.
 - 2026-12-22, the third round of the API confirmed 47 findings, none P0 nor P1; part of them are fixed, the rest are listed in the session's private notes and read against the code before being built.
 - 2026-12-22, not read a second time: the web, the images, the deployment and backup scripts; never read: the texts and browser-test batches queued, the switched-off choices of the web's lists.
 - 2026-12-22, Doctrine ORM 3.8 and DBAL 4.6 wait until a record's version moves whenever its lines do (docs/UPDATE.md, rule 5).

@@ -377,7 +377,7 @@ final class WatchTest extends ApiTestCase
         $cancelled = $this->em()->getRepository(StockMovement::class)->findOneBy(['product' => $this->products['VIS'], 'sourceType' => StockMovement::SOURCE_DELIVERY_NOTE]);
         self::assertNotNull($cancelled);
         $this->em()->persist(StockMovement::returnOfNote([$cancelled], self::heldNow()));
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         self::assertSame([$this->products['GANT']], array_column($this->rows('stock.running_out'), 1), 'only the goods still gone set a pace');
     }
@@ -669,7 +669,7 @@ final class WatchTest extends ApiTestCase
         $product = $this->em()->find(Product::class, $this->products[$reference]);
         self::assertNotNull($product);
         $this->em()->persist(StockMovement::delivery($product, $location, $quantity, $this->aDeliveryNoteAt($location), self::heldNow()));
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE product_id = ? AND kind = 'out'", [$this->products[$reference]]), 'the delivery was recorded');
     }
 

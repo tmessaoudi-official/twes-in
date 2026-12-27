@@ -848,7 +848,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         $note->validate('BL-'.substr($company->getId()->toRfc4122(), -6), $now, new DeliveryNotePrint('fr', true, true, new PrintSettings('', 'auto', 'auto')), KeptNames::of($note), $now);
         $note->releaseEvents();
         $this->em()->persist($note);
-        $this->em()->flush();
+        self::inATransaction(fn () => $this->em()->flush());
 
         return $note->getId()->toRfc4122();
     }

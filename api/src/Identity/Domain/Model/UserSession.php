@@ -134,20 +134,18 @@ class UserSession
     }
 
     /**
-     * Notes the companies the session holds a proof for now; whether any was new, which is when the row needs storing.
+     * Notes the companies the session holds a proof for, each once. One entered later is added to the row where it is
+     * stored (`UserSessionRepository::enter`), since another request of the session may be adding its own.
      *
      * @param list<Uuid> $companyIds
      */
-    public function entered(array $companyIds): bool
+    public function entered(array $companyIds): void
     {
-        $before = \count($this->companies);
         foreach ($companyIds as $companyId) {
             if (!\in_array($companyId->toRfc4122(), $this->companies, true)) {
                 $this->companies[] = $companyId->toRfc4122();
             }
         }
-
-        return \count($this->companies) !== $before;
     }
 
     /** @return list<string> the companies it entered, by id */
