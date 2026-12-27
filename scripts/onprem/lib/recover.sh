@@ -26,6 +26,7 @@ recover_marked() { [[ ! -f "$state/recover-in-progress" ]] || sed -n "$1p" "$sta
 
 recover_installation() { # the sealed keys
   local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left lost
+  local bucket=(BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY BACKUP_S3_SECRET) given='' offsite=''
   [[ -f "$sealed" ]] || refuse "no such file: $sealed; nothing set up"
   recover_sealed=$(realpath "$sealed")
   [[ ! -f "$state/recover-in-progress" ]] || retake=1
@@ -55,11 +56,14 @@ recover_installation() { # the sealed keys
   folder=$(ask "The backups' folder: the lost computer's drive if it survived, or an empty folder on a second disk to bring them back into (blank: this computer's own disk):")
   source=$(recover_source "$folder") || exit 1
   if [[ "$source" == bucket ]]; then
-    [[ "$(recovered BACKUP_OFFSITE)" == on ]] \
-      || refuse "the lost shop kept no off-site copy (BACKUP_OFFSITE in the keys' file is not on): only its backups' drive can bring it back; nothing set up"
-    for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY BACKUP_S3_SECRET; do
+    # The bucket's values decide, never the switch: keys sealed before the copy was switched on say off, and proving
+    # that copy of them (twes escrow verify) compares the values, which are all its bucket opens with.
+    for name in "${bucket[@]}"; do [[ -z "$(recovered "$name")" ]] || given=1; done
+    [[ -n "$given" ]] || refuse "the lost shop kept no off-site copy (the keys' file names no bucket, BACKUP_S3_*): only its backups' drive can bring it back; nothing set up"
+    for name in "${bucket[@]}"; do
       [[ -n "$(recovered "$name")" ]] || refuse "$sealed holds no $name, so the off-site copy cannot be reached; nothing set up"
     done
+    [[ "$(recovered BACKUP_OFFSITE)" == on ]] || say "the keys were sealed while the off-site copy was off: switched on here, and what the bucket holds may be old (the last change brought back is said at the end)"
   fi
   # Read without git's optional lock, which a status killed while refreshing the index would leave behind. Not asked of
   # a recovery taken again: what its own cut checkout half wrote reads as local changes.
@@ -85,6 +89,8 @@ recover_installation() { # the sealed keys
   recover_mark "$tag" "$source" "$folder" \
     || { [[ -n "$retake" ]] || rm -f "$state/hold"; refuse "$state could not be written (is the disk full?): nothing set up"; }
   [[ -n "$retake" || ! -f "$values" ]] || cp -p "$values" "$values.before-recover-$(date -u -d "@$(now)" +%Y%m%d-%H%M%S)"
+  # Taken again once the copy came, its folder is the source, and what the first try switched on would go back off.
+  if [[ "$source" == bucket || ( -n "$retake" && -f "$values" && "$(value BACKUP_OFFSITE)" == on ) ]]; then offsite=on; fi
   # Beside the file, then over it: a full disk must not leave the one holding every key cut.
   command install -m 600 "$opened" "$values.new.$$"
   mv -f "$values.new.$$" "$values"
@@ -93,6 +99,7 @@ recover_installation() { # the sealed keys
   tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST)
   set_value BACKUP_DIRECTORY "$folder" && set_value BACKUP_FOLDER_ID '' && set_value LAN_HOST '' && set_value TAILNET_HOST '' && set_value PUBLIC_HOST '' \
     || recover_cut "the values could not be written"
+  [[ -z "$offsite" ]] || set_value BACKUP_OFFSITE on || recover_cut "the values could not be written"
   # Taken again after a cut, the installation held since: this command is the checkout's only writer, so what
   # stands in its way is the cut's own.
   if [[ -n "$retake" ]]; then checkout_back "$commit"; else git -C "$root" checkout --quiet --detach "$commit"; fi

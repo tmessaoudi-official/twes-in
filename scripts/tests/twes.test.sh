@@ -2375,11 +2375,18 @@ fresh; out=$(recovering "$n" recover "$o/none" < /dev/null); code=$?; refused_re
 fresh; out=$(typed '' no | recovering "$n" recover "$e"); code=$?; refused_recovering "a release key no one confirmed refused" "the release key was not pinned"
 fresh; echo changed >> "$n/twes-in/infra/postgres/Dockerfile"; out=$(typed '' yes | recovering "$n" recover "$e"); code=$?; refused_recovering "a checkout with local changes refused" "local changes"
 fresh; out=$(VOLUMES=twes-in_postgres-data recovering "$n" recover "$e" < /dev/null); code=$?; refused_recovering "a computer holding a database without its values refused" "this computer holds a twes-in database already"
-plain=$(mktemp -d)/v; without() { sed "$1" "$lost/etc/install.env" > "$plain"; rm -f "$o/part.gpg"; sealed "$plain" "$o/part.gpg"; } # sed's edit: keys sealed without something
-without 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=off/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "no off-site copy and no drive refused" "only its backups' drive can bring it back"
+plain=$(mktemp -d)/v; without() { sed "$@" "$lost/etc/install.env" > "$plain"; rm -f "$o/part.gpg"; sealed "$plain" "$o/part.gpg"; } # sed's edit: keys sealed without something
+without -e 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=off/' -e 's/^\(BACKUP_S3_[A-Z]*\)=.*/\1=/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "no off-site copy and no drive refused" "only its backups' drive can bring it back"
 without 's/^BACKUP_S3_KEY=.*/BACKUP_S3_KEY=/'; fresh; out=$(typed '' | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "a bucket with no key refused, the key named" "holds no BACKUP_S3_KEY"
 without 's/^APP_MFA_KEY=.*/APP_MFA_KEY=/'; fresh; out=$(typed | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "keys that lack one refused, the key named" "holds no APP_MFA_KEY"
 without 's/^TWES_INSTALL=.*/TWES_INSTALL=server/'; fresh; out=$(typed | recovering "$n" recover "$o/part.gpg"); code=$?; refused_recovering "a server's values refused" "does not hold a shop's values"
+# Sealed before the off-site copy was switched on, its bucket's values already there: those say where the copy is.
+without 's/^BACKUP_OFFSITE=.*/BACKUP_OFFSITE=off/'; fresh; out=$(typed '' yes | recovering "$n" recover "$o/part.gpg"); check "recover: keys sealed while the off-site copy was off: brought back from the bucket" $? 0 "$out" "brought back: $NEW"
+check "  fetched there" 0 0 "$(road)" "--compose stop bring-back pgbackrest"
+check "  said, as the bucket may hold an old copy" 0 0 "$out" "the keys were sealed while the off-site copy was off"
+check "  which goes on from here" 0 0 "$(value_of "$n" BACKUP_OFFSITE)" "on"
+fresh; typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$o/part.gpg" > /dev/null 2>&1; out=$(typed '' | recovering "$n" recover "$o/part.gpg")
+check "  cut once it came, then taken again: still on" $? 0 "$(value_of "$n" BACKUP_OFFSITE) $(road)" "on --prepare --compose stop folder-check pgbackrest"
 # Cut short once it began writing: held, every door naming the way on, taken again from the start by the same command.
 fresh; out=$(typed '' yes | RESTORE_EXIT=1 recovering "$n" recover "$e"); check "recover: a restore that fails: held, said how to go on" $? 1 "$out" "the installation is held, half set up; twes recover $e again takes it from the start"
 check "  held and marked" 0 0 "[$(marks "$n")]" "[hold recover-in-progress ]"
