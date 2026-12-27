@@ -150,10 +150,35 @@ init() {
   say "ready: stanza $STANZA and the files repository"
 }
 
+# A backup whose label would come before the newest one's is refused by pgBackRest (106, its ClockError): a clock ran ahead
+# when that one was made. A differential or an incremental one is compared within its own full backup's set, so a full one
+# is taken instead, and the next follow it.
+CLOCK_ERROR=106
+take_backup() { # type, options
+  local type=$1 code=0
+  shift
+  pgbr --type="$type" "$@" backup || code=$?
+  if ((code == CLOCK_ERROR)) && [[ "$type" != full ]]; then
+    say "the last $type backup is dated on a day still to come (a clock that ran ahead): a full one instead"
+    type=full code=0
+    pgbr --type=full "$@" backup || code=$?
+    ((code != 0)) || put full.ok "$(date +%s)"
+  fi
+  ((code == 0)) || return "$code"
+  say "$type backup done"
+}
 base_backup() {
+  local code=0
   wait_for_database
-  pgbr --type="$1" backup
-  say "$1 backup done"
+  take_backup "$1" || code=$?
+  # Only a person can put a full one dated ahead aside: until then each differential, compared with those of its set alone,
+  # is taken once a day, and the step stays failed so somebody is told.
+  if ((code == CLOCK_ERROR)) && [[ "$1" == full ]]; then
+    because="the database's last full backup is dated on a day still to come (a clock that ran ahead), and pgBackRest takes no other until then: docs/RUNBOOK.md « A shop's clock ran ahead »"
+    if (($(since diff) < 20 * 3600)) || { pgbr --type=diff backup && put diff.ok "$(date +%s)"; }; then because+="; a differential one a day meanwhile"; else because+=", and no differential one either"; fi
+    say "$because"
+  fi
+  return "$code"
 }
 
 # The storage keys of the files the dump names, read from the dump as it goes by: its `file` table's rows, by the column
@@ -450,7 +475,7 @@ prune_yearly() {
 # one when there is none yet; the label is read from its own account of the stanza, the last backup listed.
 before_update() {
   wait_for_database
-  pgbr --type=incr --annotation=reason=before-update backup
+  take_backup incr --annotation=reason=before-update
   local info label=''
   info=$(pgbr --output=json info)
   while [[ "$info" =~ \"label\":\"([^\"]*)\" ]]; do label=${BASH_REMATCH[1]}; info=${info#*"${BASH_REMATCH[0]}"}; done
@@ -623,7 +648,7 @@ archive_check() {
   while [[ "$info" =~ \"archive\":\{\"start\":\"([0-9A-F]{24})\" ]]; do newest=${BASH_REMATCH[1]}; info=${info#*"${BASH_REMATCH[0]}"}; done
   # The last hole's place, in the archive the server writes now: an older archive's is behind every backup of this one.
   if [[ "$id" == "$before_id" && ! "$newest" > "$segment" ]]; then
-    pgbr --type=incr --annotation=reason=archive-hole backup
+    take_backup incr --annotation=reason=archive-hole
     say "a base backup taken past the hole: every later moment restores"
   fi
 }

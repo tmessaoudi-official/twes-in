@@ -560,8 +560,8 @@ last, and take the command again from the one before (its full one, `…F`, when
 changes archived since are replayed over it, so nothing more is lost.
 
 ```bash
-export LAN_HOST=$(cat ~/.twes-in/state/lan-host)
-bash scripts/deploy/deploy.sh --compose ~/.twes-in/install.env run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null
+export LAN_HOST=$(cat ~/.twes-in/state/lan-host) C="bash scripts/deploy/deploy.sh --compose $HOME/.twes-in/install.env"
+$C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp info < /dev/null
 bash scripts/onprem/twes recover --set <older set> <the twes-escrow file>
 ```
 
@@ -715,11 +715,25 @@ nothing new is numbered until this is done.
 6. The copies made meanwhile are dated on days still to come. Nothing removes them, and a restore passes them over
    (`twes recover`, `twes import`, `twes-backup restore-files`): it takes the newest copy dated before now and says which
    day's, and how many it left. `latest`, asked of restic by hand, is still one of them.
-   The rest needs nothing: a step whose last success is dated after now is read as never done, so the next half-hourly
-   run takes a full backup, the copy and the read-back again; `twes tick` counts the schedule's silence from the tick
+   A step whose last success is dated after now is read as never done, so the next half-hourly run takes the copy, the
+   read-back and a full backup of the database again; `twes tick` counts the schedule's silence from the tick
    that first read its last word dated ahead, and alerts after an hour and a half of it as usual. What `twes` itself
    wrote on the wrong clock (its last start, its last wake) is counted from now at the next tick, said in
    `state/twes.log`, so its repairs, alerts and updates go on.
+7. Only when « Sauvegarde en échec : full » says that the last full backup is dated on a day still to come: pgBackRest
+   takes no full one before that day, a differential one a day meanwhile, all resting on that one. Tried on the real
+   pgBackRest in a container of the backup image. Put the database's backups aside in their folder, which begins new ones;
+   until the last line ends, the changes wait in PostgreSQL, and nothing restores the database but what is aside:
+
+   ```bash
+   docker compose … exec -T backup flock /tmp/twes-backup.lock mv /backup/pgbackrest /backup/clock-ahead < /dev/null
+   docker compose … exec -T backup twes-backup init < /dev/null
+   docker compose … exec -T backup twes-backup full < /dev/null
+   ```
+
+   Keep `clock-ahead` fourteen days: it alone goes back to a moment before today, moved back in the place of the new
+   one. Then delete it by hand. A differential, or the backup before an update, dated ahead needs nothing: a full one is
+   taken instead.
 7. The worker's tasks (reminders, recurring drafts, the nightly checks) need nothing either: a consumer that sees the
    clock put back leaves and is started again, and a schedule whose last run is dated ahead is counted from now, both
    said in the worker's log (« the clock was put back »).

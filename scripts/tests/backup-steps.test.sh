@@ -23,6 +23,11 @@ EOF
 cat > "$TMPDIR/bin/pgbackrest" <<'EOF'
 #!/usr/bin/env bash
 echo "pgbackrest $*" >> "$TMPDIR/calls"
+# CLOCK_REFUSES: the types of backup whose label would come before one a clock running ahead gave. 2.60.1 answers 106, and
+# (observed) a differential dated ahead refuses the next of its own set and not a full one, a full one only a full one.
+for type in ${CLOCK_REFUSES:-}; do
+  [[ " $* " != *" --type=$type "* || " $* " != *" backup "* ]] || { echo "ERROR: [106]: new backup label is not later than latest backup label" >&2; exit 106; }
+done
 [[ " $* " == *" info "* ]] && printf '%s\n' "${INFO_JSON:-[]}"
 # verify's verdict is what it prints: 2.60.1 exits 0 on a damaged repository (observed), so VERIFY_SAYS is all it says.
 [[ " $* " == *" verify "* ]] && printf 'stanza: twes\nstatus: %s\n  archiveId: 18-1, total WAL checked: 2, total valid WAL: 1\n' "${VERIFY_SAYS:-ok}"
@@ -618,6 +623,21 @@ check "a differential two hours old: no base backup" $? 0 "$(calls)" ""
 
 rm -rf "$O"; done_ago full 200; done_ago diff 2; done_ago copy 2; done_ago verify 30
 out=$(STEP=due run); check "a full backup older than a week: a full one, whatever the differentials" $? 0 "$(calls)" "--type=full backup"
+
+# What a clock that ran ahead leaves in the repository: labels on days still to come, before which none is given.
+rm -rf "$O"; done_ago full 30; out=$(STEP=diff run CLOCK_REFUSES="diff incr")
+check "a differential refused for one dated ahead: a full one instead" $? 0 "$(calls)" "--type=diff backup|pgbackrest --stanza=twes --type=full backup"
+check "  said" 0 0 "$out" "full backup done"
+[[ -f "$O/full.ok" && "$(cat "$O/diff")" == *" ok" ]]; check "  counted as the week's, the step done" $? 0 "$(cat "$O/diff")" ""
+out=$(STEP=before-update run CLOCK_REFUSES="diff incr" INFO_JSON='[{"backup":[{"label":"20261202-010000F"}]}]')
+check "the backup before an update, an export or a reset: a full one too, marked as its own" $? 0 "$(calls)" "--type=full --annotation=reason=before-update backup"
+check "  its label given" 0 0 "$out" "before-update: 20261202-010000F"
+rm -rf "$O"; out=$(STEP=full run CLOCK_REFUSES=full)
+check "a full backup refused for one dated ahead: failed, a differential taken meanwhile" $? 106 "$(calls)" "--type=full backup|pgbackrest --stanza=twes --type=diff backup"
+check "  in its own words, the way out named" 0 0 "$(cat "$O/full")" "failed the database's last full backup is dated on a day still to come (a clock that ran ahead), and pgBackRest takes no other until then: docs/RUNBOOK.md « A shop's clock ran ahead »; a differential one a day meanwhile"
+out=$(STEP=full run CLOCK_REFUSES=full); [[ "$(calls)" != *"--type=diff"* ]]; check "  the differential once a day, though the step is tried each half hour" $? 0 "$(calls)$(cat "$O/full")" "a differential one a day meanwhile"
+rm -rf "$O"; out=$(STEP=full run CLOCK_REFUSES="full diff incr"); check "  nothing it takes: failed, said without that comfort" $? 106 "$(cat "$O/full")" "and no differential one either"
+rm -rf "$O"; out=$(STEP=full run PGBR_STATUS=55); [[ "$(calls)" != *"--type=diff"* ]]; check "any other failure stays its own" $? 0 "$(cat "$O/full")" "failed full exited 55"
 
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 30; done_ago verify 200
 out=$(STEP=due run); check "a week since the last read-back: read back" $? 0 "$(calls)" " verify|"
