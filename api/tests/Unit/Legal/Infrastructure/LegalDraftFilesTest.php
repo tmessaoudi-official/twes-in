@@ -127,6 +127,27 @@ final class LegalDraftFilesTest extends TestCase
         self::assertSame(3, $checked);
     }
 
+    /** A page sending the reader to another quotes the title the footer gives it, or the reader looks for one that is not there. */
+    public function testAPageNamedInsideAnotherIsNamedByItsTitleOnTheScreens(): void
+    {
+        $named = 0;
+        foreach (self::drafts() as $draft) {
+            $language = $draft->language->value;
+            $screens = json_decode((string) file_get_contents(\dirname(__DIR__, 5).'/web/public/i18n/'.$language.'.json'), true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($screens);
+            $legal = $screens['legal'] ?? null;
+            self::assertIsArray($legal);
+            $titles = $legal['pages'] ?? null;
+            self::assertIsArray($titles);
+            preg_match_all('/«\s*([^»]*?)\s*»|"([^"]*)"/u', $draft->body, $quoted, \PREG_SET_ORDER);
+            foreach ($quoted as $quote) {
+                self::assertContains(end($quote), $titles, $draft->page->value.'.'.$language);
+                ++$named;
+            }
+        }
+        self::assertGreaterThan(15, $named);
+    }
+
     public function testTheArabicPagesNameAPasskeyAndARecoveryCodeAsTheScreensDo(): void
     {
         $checked = 0;

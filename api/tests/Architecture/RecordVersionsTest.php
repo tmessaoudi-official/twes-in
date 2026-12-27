@@ -38,6 +38,8 @@ final class RecordVersionsTest extends KernelTestCase
         '/companies/{companyId}/modules/{moduleKey}' => 'one switch of the company, on or off, set as a whole',
         '/companies/{companyId}/security' => 'one switch of the company, set as a whole; it still moves the version the profile form is checked against',
         '/companies/{companyId}/closing' => 'one date of the company, set as a whole; it still moves the version the profile form is checked against',
+        '/companies/{companyId}/stock-lots/{lotId}/use-by' => 'one date of a lot, set as a whole under its row\'s lock, as printed on its goods',
+        '/companies/{companyId}/stock-movements/{movementId}/cost' => 'the cost it replaces stands for its version: one put right meanwhile answers 409',
         '/companies/{companyId}/settings/{key}' => 'one key, a person\'s own preference or a value set by a script, where the last word is what they want; a page saves through the batch',
         '/platform/settings/{key}' => 'one key set by a script, where the last word is what they want; a page saves through the batch',
         '/companies/{companyId}/products/{productId}/home-locations' => 'one place made the main home, which no screen sends; it still moves the version the product form and the list of homes are checked against',
@@ -162,6 +164,7 @@ final class RecordVersionsTest extends KernelTestCase
      */
     private const array ROUTES_WITHOUT = [
         '/api/auth/account' => 'a person\'s own account, asked behind who is at the screen',
+        '/api/auth/account/email-change' => 'a change of address, never edited: the last one asked is the one that waits',
         '/api/auth/customer-screen' => 'the session\'s own state, left',
         '/api/auth/mfa/authenticator' => 'a factor, never edited, asked behind who is at the screen',
         '/api/auth/mfa/passkeys/{id}' => 'a passkey, never edited, asked behind who is at the screen',

@@ -34,6 +34,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-e
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-run-tokens.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/php-snippets.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/named-scripts.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/config-documented.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/release-overlay.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/release/tests/publish.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/release/tests/tag-release.test.sh
@@ -131,6 +132,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/build-versi
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/count-lines.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/rc-lane.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/chaos.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/load.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/tools-cmd.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/keep-images.test.sh
 test serial bash scripts/gates/tests/no-leftovers.sh scripts/tests/tailnet.test.sh
@@ -199,6 +201,7 @@ gate parallel bash scripts/gates/e2e-environment.sh
 gate parallel bash scripts/gates/e2e-run-tokens.sh
 gate parallel bash scripts/gates/php-snippets.sh
 gate parallel bash scripts/gates/named-scripts.sh
+gate parallel bash scripts/gates/config-documented.sh
 gate parallel bash scripts/gates/release-overlay.sh
 gate parallel bash scripts/gates/monitor-config.sh
 gate parallel bash scripts/gates/version-pins.sh

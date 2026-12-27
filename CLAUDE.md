@@ -137,6 +137,9 @@ tables, essay gotchas) was retired with the reset. What applies here:
 ## Where things live
 
 - `docs/SPEC.md` — product, architecture, goals, Decisions Log, status block.
+- `docs/CONFIGURATION.md` — everything that can be set, from the router to the parameters: its tables of settings and
+  parameters are written by `make configuration` (never by hand; `ConfigurationGuideTest` holds them to the code) and its
+  values and `twes` commands held by `config-documented.sh`.
 - `docs/START.md` — bring-up, sign-in, creating users, the seed, `make reset`, the checks; `docs/UPDATE.md` — every
   version pin, its copies and how to bump it (`make versions` prints the values). Keep both true when changing what they describe.
 - `TODO.md` — the developer's own steps (the release, the shop's handover), ticked by the developer; Claude ticks only
@@ -159,6 +162,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   - `decision-stamps.sh` (no Decisions Log stamp later than the commit `git blame` names for it, or than now while uncommitted; a late one found afterwards gains « (stamp corrected: written at HH:MM, commit <sha>) »; CI's licence job checks out the whole history for it)
   - `signed-commits.sh` (every commit since the newest release tag carries a good signature by `infra/onprem/release-key.asc`, read into a keyring of its own, as CI holds no other; a shallow clone is refused, as `decision-stamps.sh` and `additive-migrations.sh` refuse it, since it holds neither the tag nor the commits since; in the snapshot gate's worktree alone, `.claude/worktrees/gate`, its own unsigned snapshot commit is read as its parent; on a cloud branch or in a cloud session, never on master or `release/*`, the unsigned commits are listed as pending land.sh's re-signing, compose handing the tools container `GITHUB_REF_NAME` and `CLAUDE_CODE_REMOTE`)
   - `deferrals-rowed.sh` (a « not scheduled », « until the release », « after the release », « not yet done », « not yet built » or « is not built » in `docs/SPEC.md` § 8's prose, `.claude/rules/*.md` or a gate's `*.allowed` names the row bringing it back, an open plan row `S5.72a` or the spec's `row 338`, or says `deferral-kept: <why>`; a plan row must not be done, a spec row only exist; a floor of 9 files)
+  - `config-documented.sh` (`docs/CONFIGURATION.md` names every value an installation reads, from `new-instance.sh`, `values.defaults`, the compose files, `twes` and `deploy.sh`, and every command of `twes`'s usage line; a floor of 50 values)
   - `named-scripts.sh` (every `scripts/…` or `infra/…` file a comment or a guide names is in the tree: a gate renamed left comments sending their reader to one that is not there; the tests and the dated documents are not read; a floor of 250 paths)
   - `charter-names.sh` (every path and class a reviewer's charter, `.claude/agents/*.md`, names between backticks is in the tree; an ignored path, a library's class, a command and a route aside; a floor of 80 names; the constants, methods and classes `.claude/rules/*.md` and this file name are found in it too)
   - `docs-run-lines.sh` (every `docker compose … run` in a code span or block of `docs/*.md` and `TODO.md` reads `< /dev/null` or a pipe, or says `<!-- run-input: <why> -->`; a floor of 10)
@@ -221,6 +225,7 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 | `make stress` | `tools` (+ compose `postgres`) | running a race by hand in two terminals: the race tests (`api/tests/Concurrency`, `Race::run`) on their own database `twes_test_stress`, under the gate's lock; CI's api job runs it |
 | `make measure-imports` (`MEASURE_ROWS`, `MEASURE_MODES`, `MEASURE_SUBJECTS`) | `tools` (+ compose `postgres`) | timing an import by hand: a file of each size and subject imported, previewed, updated, refused, undone and put back as the worker runs it (`api/tests/Measure`, `scripts/measure/import-scale.sh`), each in a process of its own on the race tests' database, rolled back after each case (the file's own commit not measured), under the gate's lock; time and peak memory in `api/var/measure/imports.tsv` |
 | `make chaos` (`SABOTAGE=1`) | `tools` (+ a compose project of its own, `twes-stress`) | killing the api, the worker or postgres by hand under a sale: `scripts/stress/chaos.sh` brings up a stack with no published port, sellers draft, issue and pay until four SIGKILLs are over, and `chaos-oracle.py` holds the database to their ledger (`var/stress/chaos-<time>`); `SABOTAGE=1` plants a second payment and must go red; under the gate's lock, on compose.yaml's `APP_ENV=dev` |
+| `make load` (`KEEP=1`, `SABOTAGE=1`) | `tools`, `web-tools` (+ a compose project of its own, `twes-load`) | timing a screen by hand and calling it fast: `scripts/stress/load.sh` holds the production image to 2 cores and 4 GB with no published port, five sellers (`load.mjs`) sell without a pause in a company of 100,000 invoices, then each in a small one, then while failing sign-ins flood the door, and `load-judge.py` reds a route whose p95 passes 500 ms, a 5xx, or an api that keeps part of each request (`var/stress/load-<time>/report.md`); `SABOTAGE=1` plants that leak and must go red; its figures are the machine's: a cloud session's are no evidence of the promise; under the gate's lock |
 | `make rc-lane` | `twes-in-tools-rc` (`infra/api/rc.Dockerfile`, + compose `postgres`) | trying the next PHP or Symfony by hand: a copy of `api/` outside the tree on PHP's release candidate and Symfony's next minor, its deprecations, PHPStan and the suite on `twes_test_rc*`, under the gate's lock; `var/rc-lane/summary.md`; CI's `rc-lane` workflow, weekly |
 | `make mutants SPEC=…` | `tools`, `web-tools` | applying a sabotage by hand, running its test and restoring the file; it reads each tool's tally, so a mutant that does not compile is INVALID, not killed |
 | `make gate-licences` | `tools` | the gate chain's `php` and `bash` lines, with `logrotate`, `jq`, `perl`, `python3`, `docker` |
@@ -228,6 +233,7 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 | `make gate-stamps` | `tools` | `bash scripts/gates/decision-stamps.sh` alone |
 | `make gate-api`, `make test-api` | `tools` (+ compose `postgres`, `gotenberg`: the Factur-X case validates a real file) | `cd api && composer gate`, `vendor/bin/phpunit` |
 | `make gate-web`, `make test-web`, `make api-types` | `web-tools` | `cd web && npm run gate`, `npx ng test`, `npm run api:types` |
+| `make configuration` | `tools` | writing docs/CONFIGURATION.md's tables of settings and parameters by hand, after changing one |
 | `make api-openapi` | `tools` | `bin/console api:openapi:export` on host PHP |
 | `make e2e`, `make gallery` (`E2E_ARGS=…`) | `web-tools` | `npx playwright test` and a host-installed Chromium |
 | `make videos` | `web-tools` | filming the guides (`web/e2e-recorder/`, `playwright.recorder.config.ts`, docs/START.md § 12); refuses under load or beside a gate |
@@ -240,7 +246,7 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 
 Still on the host, by design: `make`, `bash`, `git`, `docker`, and what the Makefile and the hook call on their own
 (`id`, `stat`, `mkdir`, `rm`, `ip`, `sed`, `jq`, and `curl` for `make cloud-doctor`'s pulls left at Docker Hub), and the checks that drive
-the host's Docker, sign or read GitHub (`onprem-check`, `move-check`, `update-rehearsal`, `monitor-check`, `staging-check`, `chaos`, `advisories`, `runtime-advisories`, `outdated`,
+the host's Docker, sign or read GitHub (`onprem-check`, `move-check`, `update-rehearsal`, `monitor-check`, `staging-check`, `chaos`, `load`, `advisories`, `runtime-advisories`, `outdated`,
 `release-tag`, and `tailnet`, `tailnet-off`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `ip`, `jq`, `python3`, `tailscale`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
 
 ## Lessons
@@ -352,3 +358,7 @@ test in `gate-scripts.md` (`scripts/gates/**`, `scripts/tests/**`). Here: what a
   starts docker, docker-compose or make is marked `serial` there; the runner reds one doing so beside others. Never
   `make -i`: the flag reaches the gate tests' own `make reset` and fakes 19 reds. Builders'
   suites beside a gate timed a 5-second web case out at load 17: they hold every suite while the main gate runs (2026-11-15).
+- Stage, then run `make gate-docs` (every gate of the list without its test, a minute and a half), `api/tests/Architecture`
+  and the tests holding a list of the whole application, BEFORE each `make gate-snapshot`: `NamedRecordsHeldTest`,
+  `WritePermissionSweepTest`, `UnauthenticatedSweepTest`, `OpenApiTest`, `DoctrineMappingTest`, `SchemaInSyncTest`,
+  `CountedTextsTest`. Three gates of 45 minutes in one day went red on what those five minutes name (2026-12-26).

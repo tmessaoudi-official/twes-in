@@ -16,6 +16,7 @@ use App\Identity\Domain\ValueObject\Email;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Tenancy\Application\Closing\RemoveClosedCompanies;
 use App\Tenancy\Application\Closing\TellClosedCompaniesNearRemoval;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -203,12 +204,13 @@ final class CompanyClosingTest extends ApiTestCase
     public function testTheOwnersAreToldOnceBeforeAClosedCompanyIsRemoved(): void
     {
         $this->createUser('clerk@twes.local', self::PASSWORD, $this->company, ['sale.write'], 'clerk');
+        $operator = $this->createUser('operator@twes.local', self::PASSWORD, operator: true);
         $this->closeDown();
         $tell = static::getContainer()->get(TellClosedCompaniesNearRemoval::class);
         self::assertSame(0, $tell->handle(), 'years ahead');
 
         // The removal notice counts from the application clock's own day, UTC, not a company's.
-        $soon = self::heldNow()->setTimezone(new \DateTimeZone('UTC'))->modify('today')->modify('+10 days')->format('Y-m-d');
+        $soon = self::heldNow()->setTimezone(new \DateTimeZone('UTC'))->modify('today')->modify('+29 days')->format('Y-m-d');
         $this->em()->getConnection()->executeStatement('UPDATE company SET retain_until = ? WHERE id = ?', [$soon, $this->company->getId()->toRfc4122()]);
         $version = $this->em()->getConnection()->fetchOne('SELECT version FROM company WHERE id = ?', [$this->company->getId()->toRfc4122()]);
 
@@ -222,10 +224,39 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertSame($this->company->getId()->toRfc4122(), $told[0]['company_id']);
         self::assertSame(['company' => 'Acme', 'retain_until' => $soon], json_decode($this->stringAt($told[0], 'payload'), true, 4, \JSON_THROW_ON_ERROR));
 
+        $platform = $this->em()->getConnection()->fetchAllAssociative("SELECT recipient_id, company_id, payload FROM inbox_item WHERE type = 'company.removal_due'");
+        self::assertCount(1, $platform, 'the operator, who may set a copy aside');
+        self::assertSame($operator->getId()->toRfc4122(), $platform[0]['recipient_id']);
+        self::assertNull($platform[0]['company_id']);
+        self::assertSame(['company' => 'Acme', 'retain_until' => $soon], json_decode($this->stringAt($platform[0], 'payload'), true, 4, \JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * An installation switched off for months, or a night the telling failed: the last day kept is past and nobody was
+     * told. The company is not removed that night: its owners are told, and it is kept the whole notice from that day.
+     */
+    public function testAClosedCompanyNobodyWasToldOfIsToldAndKeptTheNoticeBeforeItGoes(): void
+    {
+        $this->closeDown();
+        $id = $this->company->getId()->toRfc4122();
+        $connection = $this->em()->getConnection();
         // The removal notice counts from the application clock's own day, UTC, not a company's.
-        $yesterday = self::heldNow()->setTimezone(new \DateTimeZone('UTC'))->modify('today')->modify('-1 day')->format('Y-m-d');
-        $this->em()->getConnection()->executeStatement('UPDATE company SET retain_until = ?, removal_told_at = NULL WHERE id = ?', [$yesterday, $this->company->getId()->toRfc4122()]);
-        self::assertSame(0, $tell->handle(), 'not on the night it goes');
+        $today = self::heldNow()->setTimezone(new \DateTimeZone('UTC'))->modify('today');
+        $connection->executeStatement('UPDATE company SET retain_until = ? WHERE id = ?', [$today->modify('-90 days')->format('Y-m-d'), $id]);
+        $remove = static::getContainer()->get(RemoveClosedCompanies::class);
+
+        self::assertSame(0, $remove->handle(), 'never untold');
+        self::assertSame(1, static::getContainer()->get(TellClosedCompaniesNearRemoval::class)->handle());
+
+        $until = $today->modify('+29 days')->format('Y-m-d');
+        self::assertSame($until, $connection->fetchOne('SELECT retain_until FROM company WHERE id = ?', [$id]));
+        $payload = $connection->fetchOne("SELECT payload FROM inbox_item WHERE type = 'company.removal_near'");
+        self::assertIsString($payload);
+        self::assertSame(['company' => 'Acme', 'retain_until' => $until], json_decode($payload, true, 4, \JSON_THROW_ON_ERROR));
+        self::assertSame(0, $remove->handle(), 'its owners have the days they were told');
+
+        $connection->executeStatement('UPDATE company SET retain_until = ? WHERE id = ?', [$today->modify('-1 day')->format('Y-m-d'), $id]);
+        self::assertSame(1, $remove->handle());
     }
 
     /** The session says until when the company is kept and its closing may be taken back, which the page it lands on shows. */

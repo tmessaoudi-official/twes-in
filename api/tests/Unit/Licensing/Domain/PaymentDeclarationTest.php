@@ -61,6 +61,38 @@ final class PaymentDeclarationTest extends TestCase
         self::assertSame(3, $declaration->getPeriodsCovered());
     }
 
+    public function testItsCompanyTakesItBackOnce(): void
+    {
+        $declaration = $this->declaration();
+        $member = Uuid::v7();
+        $later = new \DateTimeImmutable('2026-09-18T09:00:00+00:00');
+
+        $declaration->withdraw($member, $later);
+
+        self::assertSame(DeclarationStatus::Withdrawn, $declaration->getStatus());
+        self::assertFalse($declaration->isOpen());
+        self::assertSame($member, $declaration->getDecidedBy());
+        self::assertSame($later, $declaration->getDecidedAt());
+        $this->expectException(InvalidPayment::class);
+        $declaration->confirm(Uuid::v7(), $later, null, 1);
+    }
+
+    /** Taken back and declared again, a payment never holds the company open for longer than declared once. */
+    public function testOnlyAWithdrawnDeclarationMadeSinceTheLapseHandsItsHoldOn(): void
+    {
+        $before = new \DateTimeImmutable(self::NOW)->modify('-1 day');
+        $after = new \DateTimeImmutable(self::NOW)->modify('+1 day');
+        $withdrawn = $this->declaration();
+        self::assertNull($withdrawn->holdHandedOn($before), 'it still waits');
+        $withdrawn->withdraw(Uuid::v7(), $after);
+        $rejected = $this->declaration();
+        $rejected->reject(Uuid::v7(), $after, null);
+
+        self::assertEquals(new \DateTimeImmutable(self::NOW), $withdrawn->holdHandedOn($before));
+        self::assertNull($withdrawn->holdHandedOn($after), 'the time paid for ended since');
+        self::assertNull($rejected->holdHandedOn($before), 'an operator answered it');
+    }
+
     public function testADecidedDeclarationIsNotDecidedAgain(): void
     {
         $declaration = $this->declaration();

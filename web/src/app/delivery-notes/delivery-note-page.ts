@@ -815,6 +815,19 @@ export class DeliveryNotePage {
   protected readonly deliversInvoice = computed(() => deliversInvoice(this.current()));
   /** What the header says instead of a delivery day, as the list does. */
   protected readonly invoicedUndelivered = invoicedUndelivered;
+
+  /**
+   * What a note that no longer changes can still become, beyond its status: one on an invoice is not cancelled, or only
+   * once the draft carrying it is abandoned, and one handing over an issued invoice's goods waits for no invoice.
+   */
+  protected fixedNote(note: DeliveryNoteRow): string {
+    if (note.status === 'validated' || note.status === 'delivered') {
+      if (note.invoices.some((invoice) => invoice.number !== null)) return 'on_issued_invoice';
+      if (note.invoices.length > 0) return 'on_draft_invoice';
+      if (note.status === 'delivered' && deliversInvoice(note)) return 'delivered_billed';
+    }
+    return note.status;
+  }
   /**
    * The products the saved note names, each once and in its order, which the stock map lights to say where to pick
    * them; none where the stock is not kept or not readable here, so the action is offered only where it can answer,
@@ -859,7 +872,7 @@ export class DeliveryNotePage {
    * A draft, or a numbered note no invoice carries, is cancelled by whoever validates notes: delivered too, since a
    * press on the wrong draft validates and delivers at once. A draft's cancel is left out where the company
    * offers it only once a delete is refused and the API says nothing names it, but only for whoever is offered its delete:
-   * a validator who may not write notes keeps the one way to end it.
+   * a validator who may not delete notes keeps the one way to end it.
    */
   protected readonly canCancel = computed(() => {
     const current = this.current();
@@ -868,7 +881,7 @@ export class DeliveryNotePage {
     return (
       status === 'draft' &&
       this.mayValidate() &&
-      (current?.offersCancel !== false || !this.mayWrite())
+      (current?.offersCancel !== false || !this.mayWrite() || !this.mayRemove())
     );
   });
 

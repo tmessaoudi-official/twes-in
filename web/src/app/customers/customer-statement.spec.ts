@@ -61,6 +61,7 @@ const account: CustomerStatement = {
       number: 'FA-0002',
       documentId: 'i2',
       reference: null,
+      fromCredit: false,
       debit: '120.000',
       credit: '0.000',
       balance: '190.000',
@@ -71,6 +72,7 @@ const account: CustomerStatement = {
       number: 'FA-0002',
       documentId: 'i2',
       reference: 'VIR-77',
+      fromCredit: false,
       debit: '0.000',
       credit: '40.000',
       balance: '150.000',
@@ -153,6 +155,17 @@ describe('CustomerStatementView', () => {
     statement.set(account);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="statement-loading"]')).toBeNull();
+  });
+
+  it('says a payment was made of the customer’s credit, and nothing of the kind on the others', async () => {
+    const [sold, paid] = account.lines;
+    statement.set({
+      ...account,
+      lines: [sold!, paid!, { ...paid!, reference: null, fromCredit: true }],
+    });
+    const { el } = await render();
+    expect(text(el, 'statement-line-2')).toContain('· invoices.payments.from_credit');
+    expect(text(el, 'statement-line-1')).not.toContain('from_credit');
   });
 
   it.each(['invoice', 'customer'])(

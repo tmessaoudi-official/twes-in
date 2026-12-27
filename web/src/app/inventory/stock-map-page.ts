@@ -1399,10 +1399,17 @@ export class StockMapPage implements OnInit {
 
   /**
    * « Enregistrer »: the floor's whole draft in one request, all of it or none of it. Its toast's « Annuler » takes the
-   * whole step back, the places it created included, which held nothing yet.
+   * whole step back, the places it created included, which held nothing yet. A floor its last read could not bring is
+   * read first: the step is told from what is saved, and over no rows a place changed would go unsent, said saved.
    */
   protected async savePlan(): Promise<void> {
     const companyId = this.company()?.id;
+    if (!this.planRead()) {
+      const asked = this.floor()?.id;
+      if (this.planChanges() === 0 || this.busy()) return;
+      await this.readPlan();
+      if (!this.planRead() || this.floor()?.id !== asked) return;
+    }
     const floor = this.floor();
     const draft = this.draft();
     const count = changeCount(draft);
@@ -1549,7 +1556,11 @@ export class StockMapPage implements OnInit {
     { id: floorId, name: floor }: StockFloorRow,
     sources: PlanStepSources,
   ): Promise<void> {
-    if (this.facade.error() === 'record_changed') {
+    // Erased since is changed since: what is held of that shape is let go, or every later save would be refused for it.
+    const gone = this.facade
+      .refusals()
+      .some(({ reason }) => reason === 'rectangle_gone' || reason === 'piece_gone');
+    if (gone || this.facade.error() === 'record_changed') {
       this.facade.clearError();
       const [, , , plan] = await Promise.all([
         this.facade.loadPlanContext(companyId),

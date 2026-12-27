@@ -7,6 +7,7 @@ import { CompanyProfileFacade } from './company-profile-facade';
 import type { CompanyProfile, CompanyProfileChanges } from './company-types';
 
 const changes: CompanyProfileChanges = {
+  name: 'Demo',
   legalName: 'Demo SARL',
   legalForm: null,
   identifiers: { matricule_fiscal: '1234567A/B/M/000' },
@@ -31,7 +32,6 @@ const saved: CompanyProfile = {
   offersVatOnDebits: false,
   offersStampOnDeclaration: false,
   contactsToCheck: [],
-  name: 'Demo',
   countryCode: 'TN',
   writable: true,
   logoVersion: null,

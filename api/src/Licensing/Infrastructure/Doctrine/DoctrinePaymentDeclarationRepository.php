@@ -72,14 +72,14 @@ final readonly class DoctrinePaymentDeclarationRepository implements PaymentDecl
         return $declarations;
     }
 
-    public function openDeclaredAt(array $companyIds): array
+    public function openHeldSince(array $companyIds): array
     {
         if ([] === $companyIds) {
             return [];
         }
-        /** @var list<array{company: string, declaredAt: \DateTimeImmutable}> $rows */
+        /** @var list<array{company: string, declaredAt: \DateTimeImmutable, holdSince: \DateTimeImmutable|null}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(d.company) AS company', 'd.declaredAt AS declaredAt')
+            ->select('IDENTITY(d.company) AS company', 'd.declaredAt AS declaredAt', 'd.holdSince AS holdSince')
             ->from(PaymentDeclaration::class, 'd')
             ->where('d.status = :status')->setParameter('status', DeclarationStatus::Declared->value)
             ->andWhere('d.company IN (:companies)')
@@ -88,7 +88,7 @@ final readonly class DoctrinePaymentDeclarationRepository implements PaymentDecl
 
         $byCompany = [];
         foreach ($rows as $row) {
-            $byCompany[$row['company']] = $row['declaredAt'];
+            $byCompany[$row['company']] = $row['holdSince'] ?? $row['declaredAt'];
         }
 
         return $byCompany;

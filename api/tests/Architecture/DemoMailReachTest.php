@@ -24,6 +24,7 @@ final class DemoMailReachTest extends TestCase
     /** Each class writing mail, and why a sandbox's copy of it is caught or never written. */
     private const array WRITERS = [
         'Identity/Infrastructure/Mail/SymfonyAccountDeletionMailer.php' => 'to the account deleted; a demo is refused deleting it',
+        'Identity/Infrastructure/Mail/SymfonyEmailChangeMailer.php' => 'to the address an account asks to sign in with; a demo is refused changing it',
         'Identity/Infrastructure/Mail/SymfonyPasswordResetMailer.php' => 'to the account\'s own address: a sandbox\'s owner, caught',
         'Identity/Infrastructure/Mail/SymfonySecurityNoticeMailer.php' => 'to the account\'s own address: a sandbox\'s owner, caught',
         'Inbox/Infrastructure/Mail/SymfonyNotificationMailer.php' => 'to members, a sandbox\'s owner caught; never to the operators about a sandbox: the data checks skip sandboxes, and a demo is refused declaring a payment',

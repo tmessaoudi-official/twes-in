@@ -20,6 +20,9 @@ interface EstablishmentRepository
     /** Null for an establishment that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Establishment;
 
+    /** The same, its row held until the transaction ends, so it is not deleted meanwhile. */
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Establishment;
+
     public function ofCodeInCompany(string $code, Uuid $companyId): ?Establishment;
 
     public function save(Establishment $establishment): void;

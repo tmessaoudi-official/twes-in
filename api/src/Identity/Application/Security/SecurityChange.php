@@ -27,6 +27,10 @@ enum SecurityChange: string
     case PasswordChanged = 'password_changed';
     case PasswordReset = 'password_reset';
     case RecoveryCodesRenewed = 'recovery_codes_renewed';
+    /** Another sign-in address was asked for: told at the one still in force, before a code can come back. */
+    case EmailChangeAsked = 'email_change_asked';
+    /** The account signs in with another address: told at the one it left, which opens nothing any more. */
+    case EmailChanged = 'email_changed';
     /**
      * Whoever runs the installation removed its second factors. Three words for what its next sign-in then does: a new
      * factor to set up, a passkey kept and still asked, or no second step at all where nothing requires one of it.

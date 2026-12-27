@@ -50,6 +50,10 @@ parameters:
     app.rate_limit.password_reset_address.interval: '15 minutes'
     app.rate_limit.password_reset_use.limit: 20
     app.rate_limit.password_reset_use.interval: '15 minutes'
+    app.rate_limit.email_change_account.limit: 5
+    app.rate_limit.email_change_account.interval: '1 hour'
+    app.rate_limit.email_change_address.limit: 3
+    app.rate_limit.email_change_address.interval: '1 hour'
     app.rate_limit.invitation_link.limit: 20
     app.rate_limit.invitation_link.interval: '15 minutes'
     app.rate_limit.scan_pairing_claim.limit: 10
@@ -89,6 +93,9 @@ parameters:
     # (PasswordResetBounds): PT15M to PT24H.
     app.password_reset.link_url: '%env(DEFAULT_URI)%/reset-password/{token}'
     app.password_reset.valid_for: 'PT1H'
+    # How long the code mailed for a change of sign-in address works, checked when the container is built
+    # (EmailChangeBounds): PT5M to PT24H.
+    app.email_change.valid_for: 'PT15M'
     # The fewest characters a new password needs, every way one is chosen (signing up, an invitation, a change, a reset);
     # the screens read it through GET /api/auth/password/rule. Checked when the container is built (PasswordLengthBounds):
     # 12 to 64, raise only: the floor of twelve is the request's own, which no installation goes under.
@@ -240,7 +247,8 @@ parameters:
     app.account.deletion_at: '03:15'
     # The nightly run that removes the closed companies whose retention has ended (RemoveClosedCompanies).
     app.company.removal_at: '03:30'
-    # How many days before that night a closed company's owners are told it goes (TellClosedCompaniesNearRemoval).
+    # How many days before that night a closed company's owners and the platform's operators are told it goes
+    # (TellClosedCompaniesNearRemoval). None goes untold: one told late is kept these days from then.
     # Checked when the container is built (RemovalNoticeBounds): 7 to 90.
     app.company.removal_notice_days: 30
     # How many days before the time a company paid for ends its owners are told (TellLapsingSubscriptions). Checked when

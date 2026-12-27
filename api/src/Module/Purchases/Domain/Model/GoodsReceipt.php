@@ -22,8 +22,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Goods that arrived against an order on one day: the vendor's own number for the delivery when the paper gives one,
- * who of the shop received them, and what came, line by line. What came is never changed: what reached the shelves is
- * corrected by the stock. Who received is put right in place, through the order, and audited: it moves nothing.
+ * who of the shop received them, and what came, line by line. What came is never changed: a receipt recorded by mistake is
+ * cancelled whole, through the order, which takes its goods off the shelves; it stays, marked, and counts for nothing.
+ * Who received is put right in place, through the order, and audited: it moves nothing.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'goods_receipt')]
@@ -78,6 +79,13 @@ class GoodsReceipt implements CompanyOwned
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
+
+    /** When the receipt was cancelled, recorded by mistake; null while it stands. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $cancelledAt = null;
+
+    #[ORM\Column(type: 'uuid', nullable: true)]
+    private ?Uuid $cancelledBy = null;
 
     /** @var Collection<int, GoodsReceiptLine> */
     #[ORM\OneToMany(targetEntity: GoodsReceiptLine::class, mappedBy: 'receipt', cascade: ['persist'], orphanRemoval: true)]
@@ -212,6 +220,23 @@ class GoodsReceipt implements CompanyOwned
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /** @internal a receipt is cancelled by PurchaseOrder, which gives back what it brought */
+    public function cancel(\DateTimeImmutable $at, ?Uuid $by): void
+    {
+        $this->cancelledAt = $at;
+        $this->cancelledBy = $by;
+    }
+
+    public function getCancelledAt(): ?\DateTimeImmutable
+    {
+        return $this->cancelledAt;
+    }
+
+    public function getCancelledBy(): ?Uuid
+    {
+        return $this->cancelledBy;
     }
 
     /** @return list<GoodsReceiptLine> */

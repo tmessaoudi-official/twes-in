@@ -113,7 +113,14 @@
       "title": "Receipts",
       "on": "Received on {{day}}",
       "correct_receiver": "Correct who received…",
-      "receiver_corrected": "Who received the goods is corrected."
+      "receiver_corrected": "Who received the goods is corrected.",
+      "cancel": "Cancel this receipt…",
+      "cancel_title": "Cancel this receipt?",
+      "cancel_message": "The goods received on {{day}} leave the stock and the order waits for them again. The receipt stays shown, as cancelled. If they did arrive, receive them again.",
+      "confirm_cancel": "Cancel the receipt",
+      "keep": "Keep the receipt",
+      "cancelled": "Receipt cancelled: the goods are expected again.",
+      "cancelled_on": "Cancelled on {{day}}"
     },
     "receive": {
       "title": "Receive the goods",

@@ -63,6 +63,7 @@ final class KeepStockCostOnReceiveTest extends TestCase
     private InMemoryProducts $products;
     private InMemoryProductCostChanges $history;
     private KeepStock $keep;
+    private MockClock $clock;
     private Company $company;
     private StockLocation $site;
     private InMemoryStockLocations $locations;
@@ -239,6 +240,22 @@ final class KeepStockCostOnReceiveTest extends TestCase
         yield 'a loss that stands' => [static fn (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array => [StockMovement::loss($p, $site, '4', StockLossReason::Broken, null, null, $at)], '-12.0000000'];
     }
 
+    /** Entered in the order they came, the costs would have ended at the last receipt's: a late one does not go back. */
+    public function testACostEnteredLateDoesNotPutTheProductBackBeforeALaterReceiptsCost(): void
+    {
+        $this->mode('last');
+        $vice = $this->product('ART-003', '5');
+        $first = $this->keep->receive($this->company, $vice->getId(), $this->site->getId(), '10', null, costToComplete: true);
+        $this->clock->sleep(60);
+        $this->keep->receive($this->company, $vice->getId(), $this->site->getId(), '10', null, unitCost: '12');
+        self::assertSame('12.0000', $vice->getDetails()->costPrice);
+
+        $this->keep->enterCost($this->company, $first->getId(), '8', null, null);
+
+        self::assertSame('12.0000', $vice->getDetails()->costPrice, 'the last receipt cost 12');
+        self::assertSame('8.0000', $first->getUnitCost());
+    }
+
     /** Read again before its product's stock is held, a receipt could take the cost somebody enters while this one waits. */
     public function testAReceiptIsReadAgainForItsCostOnlyOnceItsProductsStockIsHeld(): void
     {
@@ -307,7 +324,7 @@ final class KeepStockCostOnReceiveTest extends TestCase
 
     protected function setUp(): void
     {
-        $clock = new MockClock('2026-09-15 09:00:00');
+        $clock = $this->clock = new MockClock('2026-09-15 09:00:00');
         $now = $clock->now();
         $movements = $this->movements = new InMemoryStockMovements();
         $products = $this->products = new InMemoryProducts();

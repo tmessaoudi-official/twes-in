@@ -39,6 +39,7 @@ import {
 import { type LineStock, type OnHand, stockOfLines } from '../shared/documents/line-stock';
 import type { ReceiverChoice } from '../shared/receivers/receiver';
 import { typedText } from '../shared/form/typed-text';
+import { offeredEstablishments } from '../shared/form/choices/establishment-choices';
 
 const FIELDS = 'delivery_notes.fields';
 /** The API's longest line description. */
@@ -203,11 +204,14 @@ export function deliveryNoteForm(
   options: DeliveryNoteOptions,
   current: DeliveryNoteRow | null = null,
 ): FormDescriptor {
-  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
+  const establishmentId = current?.establishmentId ?? null;
+  const establishments: FieldOption[] = offeredEstablishments(
+    options.establishments,
+    establishmentId,
+  ).map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
-  const establishmentId = current?.establishmentId ?? null;
   if (
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)

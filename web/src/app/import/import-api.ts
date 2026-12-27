@@ -4,7 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { ImportGuideImportGuideRead, ImportRunsResponse } from '../api/types.gen';
-import type { ImportJobState } from '../shared/import/import-jobs';
+import { placesOf, type ImportJobState } from '../shared/import/import-jobs';
 import { ImportJobsApi } from '../shared/import/import-jobs-api';
 import { stepUpAsked } from '../shared/step-up/step-up-api';
 import {
@@ -272,16 +272,6 @@ function importJobOf(job: ImportJobState): ImportJob {
         : null,
     effects: job.effects,
   };
-}
-
-/** Where stock others stand on since keeps an undo refused: each product at its place, « reference (place) ». */
-function placesOf(answer: Readonly<Record<string, unknown>> | null): string {
-  const stands = Array.isArray(answer?.['stands'])
-    ? (answer['stands'] as Record<string, unknown>[])
-    : [];
-  return stands
-    .map((stand) => `${String(stand['reference'])} (${String(stand['location'])})`)
-    .join(', ');
 }
 
 /** What an undo took back, kept and left, as its job's report says it (`ImportAnswers::undone`). */

@@ -97,6 +97,23 @@ final class AccountingExportTest extends ApiTestCase
         self::assertSame([['2026-09-05', 'Sotumag', 'Carburant', 'TVA19', '100.000', '19.000', '100.000', '119.000', 'recorded']], array_map(static fn (array $row): array => [$row['date'], $row['vendor'], $row['category'], $row['tax_code'], $row['base'], $row['tax'], $row['net'], $row['gross'], $row['status']], $purchases), 'a draft is not in the books, and October is not September');
     }
 
+    /** Money the customer already had with the company is told apart from money received, and by no internal word. */
+    public function testThePaymentsJournalSaysAPaymentMadeOfTheCustomersCredit(): void
+    {
+        $paid = $this->issued('100', $this->today());
+        $this->getJson($this->path().'/invoices/'.$paid);
+        $this->postJson($this->path().'/invoices/'.$paid.'/payments', ['date' => $this->today(), 'amount' => $this->stringAt($this->json(), 'amountDue'), 'method' => 'transfer', 'reference' => 'VIR-7']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path().'/invoices/'.$paid.'/overpayments', ['date' => $this->today(), 'amount' => '30']);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson($this->path().'/invoices/'.$this->issued('200', $this->today()).'/apply-credit', []);
+        self::assertResponseIsSuccessful();
+
+        $payments = $this->rows('payments-journal', $this->today(), $this->today());
+
+        self::assertSame([['transfer', 'VIR-7'], ['customer_credit', '']], array_map(static fn (array $row): array => [$row['method'], $row['reference']], $payments));
+    }
+
     /**
      * A supplier's bill at two rates with FODEC and the stamp is one journal row a tax, as a sales document is, and adds
      * to the VAT summary at each rate on its own base: FODEC enters the 19 % base, the stamp enters none.

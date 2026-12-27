@@ -16,6 +16,7 @@ export type InventoryError =
   | 'reversed'
   | 'count_again'
   | 'import_undo'
+  | 'receipt_undo'
   | 'not_reversible'
   | 'counted_since'
   | 'below_zero'
@@ -26,6 +27,7 @@ export const TAKE_BACK_REFUSALS: readonly InventoryError[] = [
   'reversed',
   'count_again',
   'import_undo',
+  'receipt_undo',
   'not_reversible',
   'counted_since',
   'below_zero',
@@ -93,6 +95,13 @@ export const STOCK_SOURCE_TYPES: readonly StockSourceType[] = [
 export type StockOperation = 'receive' | 'count' | 'move' | 'loss';
 
 export const STOCK_OPERATIONS: readonly StockOperation[] = ['receive', 'count', 'move', 'loss'];
+
+/** A lot as a correction of its date answers it: the date its goods carry, and the release that may still stand on it. */
+export interface StockLotRow {
+  id: string;
+  expiresOn: string | null;
+  releasedAt: string | null;
+}
 
 /** Whether a word an address carries names a movement this screen records. */
 export function isStockOperation(value: unknown): value is StockOperation {
@@ -490,6 +499,26 @@ export interface ReceiptCostView {
   lastAt: string | null;
 }
 
+/** A unit cost a receipt had until somebody put it right. */
+export interface ReplacedCost {
+  /** None when the receipt had none. */
+  unitCost: string | null;
+  /** Who had typed it; none when nobody had, or for an account gone since. */
+  typedBy: string | null;
+  replacedBy: string | null;
+  /** When it was put right, ISO 8601. */
+  at: string;
+}
+
+/** The unit cost a receipt has, who typed it, and those it replaced, the latest first. */
+export interface ReceiptCostHistory {
+  unitCost: string | null;
+  /** Whether somebody typed it; the stock's average was taken otherwise. */
+  typed: boolean;
+  typedBy: string | null;
+  corrections: readonly ReplacedCost[];
+}
+
 /** One vendor as the receive form's picker answers it. */
 export interface StockVendorOption {
   id: string;
@@ -518,6 +547,8 @@ export interface StockEstablishmentOption {
   id: string;
   code: string;
   name: string;
+  /** Switched off, it keeps what it holds, and no place or floor is opened there. */
+  isActive: boolean;
 }
 
 /**

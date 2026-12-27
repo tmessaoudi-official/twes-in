@@ -14,6 +14,9 @@ use ApiPlatform\OpenApi\Model\Operation;
 use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
+use App\Identity\Application\Account\AccountNameRefused;
+use App\Identity\Application\Account\Email\EmailChangeRefused;
+use App\Identity\Application\Account\RenameAccount;
 use App\Identity\Application\Password\NewPasswordPolicy;
 use App\Identity\Application\Password\NewPasswordRefused;
 use App\Shared\Infrastructure\ApiPlatform\OpenApi\Described;
@@ -22,7 +25,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 /**
  * Documents what a person does with their own account outside signing in, plain controllers API Platform does not
  * describe: their password (ChangePasswordController, PasswordResetController, PasswordRuleController), their connected
- * devices (SessionsController) and deleting it (AccountDeletionController). Signing in is OpenApiExtras'.
+ * devices (SessionsController), their name (AccountNameController) and deleting it (AccountDeletionController). Signing in is OpenApiExtras'.
  */
 #[AsDecorator('api_platform.openapi.factory')]
 final readonly class AccountOpenApi implements OpenApiFactoryInterface
@@ -132,6 +135,67 @@ final readonly class AccountOpenApi implements OpenApiFactoryInterface
             ],
             summary: 'Sign out on one of the others',
             parameters: [Described::identifier('id', 'The device')],
+        )));
+        $paths->addPath('/api/auth/account/name', new PathItem(put: new Operation(
+            operationId: 'renameAccount',
+            tags: ['Auth'],
+            responses: [
+                '204' => new Response('Written, or already so'),
+                '401' => $refused('Not signed in'),
+                '403' => $refused('CSRF check failed'),
+                '422' => Described::violation(\sprintf('A violation on displayName (%s, or %s with max)', AccountNameRefused::MISSING, AccountNameRefused::TOO_LONG)),
+            ],
+            summary: 'Write one\'s own name again',
+            requestBody: Described::body('The name the account goes by', ['type' => 'object', 'required' => ['displayName'], 'properties' => ['displayName' => ['type' => 'string', 'maxLength' => RenameAccount::MAX_LENGTH]]]),
+        )));
+        $pending = ['type' => 'object', 'required' => ['email', 'expiresAt'], 'properties' => ['email' => ['type' => 'string'], 'expiresAt' => ['type' => 'string', 'format' => 'date-time']]];
+        $waiting = static fn (array $shape): array => ['type' => 'object', 'required' => ['pending'], 'properties' => ['pending' => $shape]];
+        $paths->addPath('/api/auth/account/email-change', new PathItem(
+            get: new Operation(
+                operationId: 'pendingEmailChange',
+                tags: ['Auth'],
+                responses: [
+                    '200' => Described::json('The change waiting for its code, null when none is', $waiting(['oneOf' => [$pending, ['type' => 'null']]])),
+                    '401' => $refused('Not signed in'),
+                ],
+                summary: 'The sign-in address one asked for',
+            ),
+            post: new Operation(
+                operationId: 'askEmailChange',
+                tags: ['Auth'],
+                responses: [
+                    '200' => Described::json('A code leaves for that address; the same answer when it already has an account', $waiting($pending)),
+                    '401' => $refused('Not signed in'),
+                    '403' => $refused('CSRF check failed, or no fresh proof of who is at the screen (step_up_required)'),
+                    '422' => Described::violation(\sprintf('A violation on email (%s, or %s)', EmailChangeRefused::MALFORMED, EmailChangeRefused::UNCHANGED)),
+                    '429' => $refused('Too many asked for lately; Retry-After says how long'),
+                ],
+                summary: 'Ask to sign in with another address',
+                requestBody: Described::body('The address wanted', ['type' => 'object', 'required' => ['email'], 'properties' => ['email' => ['type' => 'string', 'maxLength' => 254]]]),
+            ),
+            delete: new Operation(
+                operationId: 'takeBackEmailChange',
+                tags: ['Auth'],
+                responses: [
+                    '204' => new Response('Nothing waits any more, whether anything did'),
+                    '401' => $refused('Not signed in'),
+                    '403' => $refused('CSRF check failed'),
+                ],
+                summary: 'Take back the change of address asked for',
+            ),
+        ));
+        $paths->addPath('/api/auth/account/email-change/confirm', new PathItem(post: new Operation(
+            operationId: 'confirmEmailChange',
+            tags: ['Auth'],
+            responses: [
+                '204' => new Response('The account signs in with the new address; its other sessions are over'),
+                '401' => $refused('Not signed in'),
+                '403' => $refused('CSRF check failed'),
+                '409' => $refused('No change waits any more (email_change_over), or another account took the address (email_taken)'),
+                '422' => $refused('Not the code mailed (invalid_code)'),
+            ],
+            summary: 'Confirm the new address with the code mailed to it',
+            requestBody: Described::body('The code', ['type' => 'object', 'required' => ['code'], 'properties' => ['code' => ['type' => 'string']]]),
         )));
         $paths->addPath('/api/auth/account', new PathItem(delete: new Operation(
             operationId: 'deleteAccount',

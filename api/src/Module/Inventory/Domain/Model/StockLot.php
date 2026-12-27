@@ -124,6 +124,29 @@ class StockLot implements CompanyOwned
     }
 
     /**
+     * The date the goods really carry, put over one typed wrong, or none where they carry none. In date again, a release
+     * goes with the mistake it was made on: kept, the lot would leave after its real day with no word said.
+     *
+     * @param \DateTimeImmutable $today the company's day the release is judged on
+     *
+     * @return bool whether this changed the date
+     */
+    public function correctDate(?\DateTimeImmutable $expiresOn, \DateTimeImmutable $today): bool
+    {
+        $day = self::day($expiresOn);
+        if ($day?->format('Y-m-d') === $this->expiresOn?->format('Y-m-d')) {
+            return false;
+        }
+        $this->expiresOn = $day;
+        if (null === $day || $today->format('Y-m-d') <= $day->format('Y-m-d')) {
+            $this->releasedAt = null;
+            $this->releasedBy = null;
+        }
+
+        return true;
+    }
+
+    /**
      * Whether its goods may leave on that day, the company's day: through the day they are used by, and after it only
      * once released (docs/SPEC.md § 7, 2026-09-23 02:40). A lot without a date never expires.
      */

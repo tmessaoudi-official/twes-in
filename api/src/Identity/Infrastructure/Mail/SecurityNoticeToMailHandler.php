@@ -11,6 +11,7 @@ namespace App\Identity\Infrastructure\Mail;
 
 use App\Identity\Application\Security\MailSecurityNotice;
 use App\Identity\Application\Security\SecurityChange;
+use App\Identity\Domain\ValueObject\Email;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
 
@@ -25,6 +26,6 @@ final readonly class SecurityNoticeToMailHandler
     {
         // day-parse: an ATOM moment MessengerSecurityNotices wrote itself with format(), never one a person typed
         $until = null === $message->until ? null : \DateTimeImmutable::createFromFormat(\DATE_ATOM, $message->until);
-        $this->mail->handle(Uuid::fromString($message->userId), SecurityChange::from($message->change), $message->passkeyName, false === $until ? null : $until);
+        $this->mail->handle(Uuid::fromString($message->userId), SecurityChange::from($message->change), $message->passkeyName, false === $until ? null : $until, null === $message->to ? null : Email::fromString($message->to));
     }
 }

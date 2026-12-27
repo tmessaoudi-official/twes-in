@@ -15,7 +15,7 @@ export interface PaymentRow {
   readonly paidOn: string;
   readonly reference: string | null;
   readonly note: string | null;
-  readonly status: 'declared' | 'confirmed' | 'rejected';
+  readonly status: 'declared' | 'confirmed' | 'rejected' | 'withdrawn';
   readonly declaredAt: string;
   readonly decidedAt: string | null;
   readonly decisionNote: string | null;
@@ -61,6 +61,8 @@ export interface SubscriptionView {
   readonly openPayment: PaymentRow | null;
   readonly payments: readonly PaymentRow[];
   readonly canDeclare: boolean;
+  /** Whether the payment waiting may be taken back by who reads it. */
+  readonly canWithdraw: boolean;
 }
 
 /**

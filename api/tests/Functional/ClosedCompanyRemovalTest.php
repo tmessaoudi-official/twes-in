@@ -92,9 +92,10 @@ final class ClosedCompanyRemovalTest extends ApiTestCase
 
     private function closed(string $companyId, string $retainedUntil): void
     {
-        $this->connection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ? WHERE id = ?", [
+        $this->connection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ?, removal_told_at = ? WHERE id = ?", [
             self::heldNow()->modify('-11 years')->format('Y-m-d H:i:s'),
             self::heldNow()->modify($retainedUntil)->format('Y-m-d'),
+            self::apiNow(),
             $companyId,
         ]);
     }

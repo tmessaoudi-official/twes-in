@@ -42,6 +42,7 @@ scripts/onprem/update-rehearsal.sh $TMPDIR
 scripts/monitor/monitor-check.sh none-given
 scripts/staging/staging-check.sh none-given
 scripts/stress/chaos.sh none-given
+scripts/stress/load.sh none-given
 scripts/security/advisory-feeds.sh none-given
 scripts/security/runtime-advisories.sh --images localhost/x
 scripts/outdated.sh none-given

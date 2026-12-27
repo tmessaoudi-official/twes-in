@@ -18,7 +18,6 @@ final readonly class CompleteSignupRequest
         public string $plainPassword,
         public string $companyName,
         public string $countryCode,
-        public string $timezone,
     ) {
     }
 }

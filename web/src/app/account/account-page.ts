@@ -28,6 +28,8 @@ import { SCANNING_MODULE } from '../shared/scan/scanning-module';
 import type { PasswordChangeOutcome } from '../auth/auth-types';
 import { CompanyFacade } from '../company/company-facade';
 import { AccountDeletion } from './account-deletion';
+import { AccountEmail } from './account-email';
+import { AccountName } from './account-name';
 import { ConnectedDevices } from './connected-devices';
 import { NotificationChoices } from './notification-choices';
 import {
@@ -105,6 +107,8 @@ const PASSWORD_PROBLEM_FIELDS: Readonly<
     PasswordToggle,
     MfaLockout,
     AccountDeletion,
+    AccountEmail,
+    AccountName,
     ConnectedDevices,
     NotificationChoices,
     MatButtonModule,
@@ -167,6 +171,8 @@ export class AccountPage implements OnInit {
   protected readonly passwordAgainDiffers = computed(
     () => this.passwordAgain() !== '' && this.passwordAgain() !== this.passwordNew(),
   );
+  private readonly nameForm = viewChild(AccountName);
+  private readonly emailForm = viewChild(AccountEmail);
   private readonly passwordNewField = viewChild<ElementRef<HTMLInputElement>>('passwordNewField');
   private readonly passwordAgainField =
     viewChild<ElementRef<HTMLInputElement>>('passwordAgainField');
@@ -365,7 +371,7 @@ export class AccountPage implements OnInit {
     const outcome = await this.auth.changePassword(this.passwordCurrent(), this.passwordNew());
     this.passwordBusy.set(false);
     if (outcome === 'changed' || outcome === 'changed_before') {
-      this.forgetPassword();
+      this.forgetTyped();
       if (outcome === 'changed') this.feedback.success('account.password.changed');
       else this.feedback.notice('account.password.changed_before');
       await this.router.navigateByUrl('/login');
@@ -383,8 +389,13 @@ export class AccountPage implements OnInit {
     }
   }
 
-  /** Nothing is typed any more, so leaving asks nothing: the password was changed, or its account deleted. */
-  protected forgetPassword(): void {
+  /**
+   * Nothing typed here can be saved any more, so leaving asks nothing: the password was changed or the account deleted,
+   * and either ended the session.
+   */
+  protected forgetTyped(): void {
+    this.nameForm()?.forget();
+    this.emailForm()?.forget();
     this.passwordCurrent.set('');
     this.passwordNew.set('');
     this.passwordAgain.set('');

@@ -26,7 +26,7 @@ const site: StockLocationRow = {
   version: 1,
 };
 const options: StockOptions = {
-  establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
+  establishments: [{ id: 'e1', code: '000', name: 'Siège', isActive: true }],
   planShapes: [],
   structureShapes: [],
   sharedLocationCode: 'in_hand',

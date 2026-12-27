@@ -18,6 +18,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
@@ -28,7 +29,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepository
@@ -67,7 +67,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             ->addOrderBy('n.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<DeliveryNote> $notes */
         $notes = iterator_to_array($paginator, false);
         $this->loadWhatARowShows($notes);

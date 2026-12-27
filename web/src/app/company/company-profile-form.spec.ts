@@ -45,6 +45,18 @@ const profile: CompanyProfile = {
   vatRegimes: [{ code: 'standard', label: 'Régime normal' }],
 };
 
+describe('the name', () => {
+  it('is asked first, required, and sent as typed', () => {
+    const field = profileForm(profile).sections[0]?.fields[0];
+    expect([field?.id, field?.required, field?.maxLength]).toEqual(['name', true, 160]);
+    expect(field?.hint).toBe('company.profile.hints.name');
+    expect(profileValues(profile)['name']).toBe('Demo');
+    expect(profileChanges(profile, { ...profileValues(profile), name: 'Demo Tunis' }).name).toBe(
+      'Demo Tunis',
+    );
+  });
+});
+
 describe('the débits option', () => {
   const french: CompanyProfile = { ...profile, countryCode: 'FR', offersVatOnDebits: true };
   const ids = (form: ReturnType<typeof profileForm>): string[] =>
@@ -279,6 +291,7 @@ describe('profileValues and profileChanges', () => {
     };
 
     expect(profileChanges(profile, values)).toEqual({
+      name: 'Demo',
       legalName: null,
       legalForm: null,
       identifiers: { matricule_fiscal: '7654321B/A/M/000' },

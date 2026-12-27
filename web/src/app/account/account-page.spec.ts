@@ -35,6 +35,7 @@ import { AccountPage } from './account-page';
 import { NotificationChoicesApi } from './notification-choices-api';
 import { PasskeyClient } from '../auth/passkey-client';
 import { MatDialog } from '@angular/material/dialog';
+import { AccountEmailApi } from './account-email-api';
 import { AccountDeletionApi } from './account-deletion-api';
 
 class StaticLoader implements TranslateLoader {
@@ -167,7 +168,10 @@ describe('AccountPage', () => {
     load: vi.fn(),
     pinAtSignIn: vi.fn(),
   };
-  const me = signal<{ mfa: MfaStatus; user: { demo: boolean } }>({
+  const me = signal<{
+    mfa: MfaStatus;
+    user: { demo: boolean; displayName: string; email: string };
+  }>({
     mfa: {
       enrolled: true,
       required: false,
@@ -179,7 +183,7 @@ describe('AccountPage', () => {
       passkeysHere: 0,
       passkeysGone: 0,
     },
-    user: { demo: false },
+    user: { demo: false, displayName: 'Nadia', email: 'nadia@exemple.tn' },
   });
   const modules = signal<readonly string[]>(['scanning']);
   const closed = signal(false);
@@ -212,6 +216,7 @@ describe('AccountPage', () => {
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
         { provide: NotificationChoicesApi, useValue: notificationChoices },
+        { provide: AccountEmailApi, useValue: { waiting: async () => null } },
         { provide: NotificationsFacade, useValue: { refresh: vi.fn() } },
         provideKnownPasswordRule(),
       ],
@@ -281,7 +286,7 @@ describe('AccountPage', () => {
         passkeysHere: 0,
         passkeysGone: 0,
       },
-      user: { demo: false },
+      user: { demo: false, displayName: 'Nadia', email: 'nadia@exemple.tn' },
     });
     for (const fn of [
       theme.setScheme,
@@ -345,7 +350,7 @@ describe('AccountPage', () => {
         passkeysHere: 0,
         passkeysGone: 0,
       },
-      user: { demo: false },
+      user: { demo: false, displayName: 'Nadia', email: 'nadia@exemple.tn' },
     });
     fixture.detectChanges();
     expect(byTestId(root, 'account-two-factor')?.textContent).toContain('Désactivée');
@@ -365,7 +370,7 @@ describe('AccountPage', () => {
         passkeysHere: 0,
         passkeysGone: 0,
       },
-      user: { demo: false },
+      user: { demo: false, displayName: 'Nadia', email: 'nadia@exemple.tn' },
     });
     // A browser that can make a passkey here, so the warning offers to add one.
     TestBed.overrideProvider(PasskeyClient, {
@@ -394,7 +399,7 @@ describe('AccountPage', () => {
         passkeysHere: 1,
         passkeysGone: 0,
       },
-      user: { demo: false },
+      user: { demo: false, displayName: 'Nadia', email: 'nadia@exemple.tn' },
     });
     fixture.detectChanges();
     expect(byTestId(root, 'mfa-lockout')).toBeNull();
@@ -413,11 +418,13 @@ describe('AccountPage', () => {
         passkeysHere: 0,
         passkeysGone: 0,
       },
-      user: { demo: true },
+      user: { demo: true, displayName: 'Nadia', email: 'nadia@exemple.tn' },
     });
     const root = await render('security');
 
     expect(byTestId(root, 'account-two-factor')).toBeNull();
+    expect(root.querySelector('app-account-name')).toBeNull();
+    expect(root.querySelector('app-account-email')).toBeNull();
     expect(byTestId(root, 'account-password')).toBeNull();
     expect(root.querySelector('app-account-deletion')).toBeNull();
     expect(root.querySelector('app-connected-devices')).not.toBeNull();
@@ -916,7 +923,7 @@ describe('AccountPage', () => {
     });
   });
 
-  it('forgets a password half typed once the account is deleted, since nothing is left to save it to', async () => {
+  it('forgets a name, an address and a password half typed once the account is deleted, since nothing is left to save it to', async () => {
     const deletion = { delete: vi.fn().mockResolvedValue('2026-10-20T15:00:00+00:00') };
     TestBed.overrideProvider(AccountDeletionApi, { useValue: deletion });
     TestBed.overrideProvider(MatDialog, {
@@ -927,8 +934,14 @@ describe('AccountPage', () => {
     const typed = byTestId(root, 'account-password-new') as HTMLInputElement;
     typed.value = 'half-a-pass';
     typed.dispatchEvent(new Event('input'));
+    const name = byTestId(root, 'account-name-field') as HTMLInputElement;
+    name.value = 'Nadia T';
+    name.dispatchEvent(new Event('input'));
+    const email = byTestId(root, 'account-email-field') as HTMLInputElement;
+    email.value = 'nadia.t';
+    email.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(unsaved.count()).toBeGreaterThan(0);
+    expect(unsaved.count()).toBe(3);
     // What the leave question reads as the sign-in page is opened.
     let asked: number | null = null;
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockImplementation(async () => {

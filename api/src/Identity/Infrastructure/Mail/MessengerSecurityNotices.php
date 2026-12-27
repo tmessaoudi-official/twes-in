@@ -11,6 +11,7 @@ namespace App\Identity\Infrastructure\Mail;
 
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
+use App\Identity\Domain\ValueObject\Email;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -21,8 +22,8 @@ final readonly class MessengerSecurityNotices implements SecurityNotices
     {
     }
 
-    public function tell(Uuid $userId, SecurityChange $change, ?string $passkeyName = null, ?\DateTimeImmutable $until = null): void
+    public function tell(Uuid $userId, SecurityChange $change, ?string $passkeyName = null, ?\DateTimeImmutable $until = null, ?Email $to = null): void
     {
-        $this->bus->dispatch(new SecurityNoticeToMail($userId->toRfc4122(), $change->value, $passkeyName, $until?->format(\DATE_ATOM)));
+        $this->bus->dispatch(new SecurityNoticeToMail($userId->toRfc4122(), $change->value, $passkeyName, $until?->format(\DATE_ATOM), $to?->value));
     }
 }

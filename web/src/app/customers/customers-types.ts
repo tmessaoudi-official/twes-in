@@ -127,6 +127,8 @@ export interface StatementLine {
   documentId: string;
   /** A payment's own reference when it has one. */
   reference: string | null;
+  /** A payment made of the credit kept for the customer rather than of new money. */
+  fromCredit: boolean;
   debit: string;
   credit: string;
   /** What the customer owed after this line. */

@@ -11,8 +11,11 @@ import { type KeepsError, saidOfTheOneLeft } from './undone-elsewhere';
 
 /** One value put right on a record already in the books: how it is said, and how « Annuler » puts it back there. */
 export interface Correction<T, V> {
-  /** The sentence the correction is said in, as a text key. */
-  readonly said: string;
+  /**
+   * The sentence the correction is said in, as a text key: one for both ways, or the one of the value it now holds and
+   * the one it held just before, which « Annuler » turns round.
+   */
+  readonly said: string | ((now: V, before: V) => string);
   /** What the record named before the correction, and what it names now. */
   readonly before: V;
   readonly now: V;
@@ -42,7 +45,8 @@ export class Corrections {
   private readonly figures = inject(RefusalFigures);
 
   say<T, V>(correction: Correction<T, V>): void {
-    this.feedback.effect(correction.said, {}, 'corrigeable', {
+    const { said, now, before } = correction;
+    this.feedback.effect(typeof said === 'string' ? said : said(now, before), {}, 'corrigeable', {
       key: 'receivers.undo',
       run: () => void this.undo(correction),
     });

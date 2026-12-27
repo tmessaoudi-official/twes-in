@@ -49,6 +49,13 @@ export const ESTABLISHMENT_LIST: ListDescriptor<EstablishmentRow> = {
       value: (row) => (row.isDefault ? 1 : 0),
       sortable: true,
     },
+    {
+      id: 'isActive',
+      priority: 'high',
+      label: `${FIELDS}.isActive`,
+      value: (row) => (row.isActive ? 1 : 0),
+      sortable: true,
+    },
   ],
 };
 
@@ -114,6 +121,13 @@ export function establishmentForm(codePattern: string, codeLocked = false): Form
             hint: `${FIELDS}.isDefault_hint`,
             span: 2,
           },
+          {
+            id: 'isActive',
+            label: `${FIELDS}.isActive`,
+            kind: 'checkbox',
+            hint: `${FIELDS}.isActive_hint`,
+            span: 2,
+          },
         ],
       },
       {
@@ -167,6 +181,7 @@ export function establishmentFormValues(row: EstablishmentRow): FormValues {
     phone: row.phone ?? '',
     email: row.email ?? '',
     isDefault: row.isDefault,
+    isActive: row.isActive,
   };
 }
 
@@ -186,6 +201,7 @@ export function establishmentInput(values: FormValues): EstablishmentInput {
     phone: text(values['phone']),
     email: text(values['email']),
     isDefault: values['isDefault'] === true,
+    isActive: values['isActive'] === true,
   };
 }
 

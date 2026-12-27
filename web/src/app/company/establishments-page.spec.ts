@@ -27,6 +27,7 @@ import { EstablishmentsPage } from './establishments-page';
 import { ArticleSettings } from '../products/articles/article-settings-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import { announcePlatformSettingMoved, announceSaved } from '../shared/testing/live';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 
@@ -62,6 +63,7 @@ const head: EstablishmentRow = {
   phone: null,
   email: null,
   isDefault: true,
+  isActive: true,
   codePattern: '^[0-9]{3}$',
   codeLocked: false,
   contactsToCheck: [],
@@ -101,6 +103,7 @@ describe('EstablishmentsPage', () => {
     readFailed: profileUnread.asReadonly(),
     load: vi.fn<(companyId: string) => Promise<void>>(),
   };
+  const deletes = { remove: vi.fn() };
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
     hasPermission: vi.fn(),
@@ -109,6 +112,9 @@ describe('EstablishmentsPage', () => {
 
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+
+  const inMenu = (testId: string): HTMLElement | null =>
+    document.querySelector(`[data-testid="${testId}"]`);
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -131,6 +137,7 @@ describe('EstablishmentsPage', () => {
     facade.createEstablishment.mockReset().mockResolvedValue(true);
     facade.reviseEstablishment.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
+    deletes.remove.mockReset().mockResolvedValue(true);
     profile.set(null);
     profileUnread.set(false);
     profileFacade.load.mockReset().mockImplementation(async () =>
@@ -159,6 +166,7 @@ describe('EstablishmentsPage', () => {
         { provide: AuthFacade, useValue: auth },
         { provide: CompanyProfileFacade, useValue: profileFacade },
         { provide: ArticleSettings, useValue: articleSettings },
+        { provide: RecordDeletes, useValue: deletes },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
@@ -185,7 +193,12 @@ describe('EstablishmentsPage', () => {
 
     expect(facade.createEstablishment).toHaveBeenCalledWith(
       'c1',
-      expect.objectContaining({ code: '001', name: 'Agence de Sfax', isDefault: false }),
+      expect.objectContaining({
+        code: '001',
+        name: 'Agence de Sfax',
+        isDefault: false,
+        isActive: true,
+      }),
     );
   });
 
@@ -427,6 +440,52 @@ describe('EstablishmentsPage', () => {
     await settle();
 
     expect(q('establishments-error')?.textContent).toContain('porte déjà ce code');
+  });
+
+  it('deletes an establishment through the shared delete, and closes the form that was open on it', async () => {
+    establishments.set([head, { ...head, id: 'e2', code: '001', name: 'Sfax', isDefault: false }]);
+    await settle();
+    q('row-action-edit-e2')!.click();
+    await settle();
+    expect(q('establishment-save')).not.toBeNull();
+
+    q('row-more-e2')!.click();
+    await settle();
+    inMenu('row-menu-delete-e2')!.click();
+    await settle();
+
+    // It asks nothing: the shared delete says it with « Annuler », naming the row.
+    expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
+    expect(deletes.remove).toHaveBeenCalledWith('c1', 'establishment', [
+      { id: 'e2', label: '001 Sfax' },
+    ]);
+    expect(q('establishment-save')).toBeNull();
+  });
+
+  it('keeps the form open when the delete is refused', async () => {
+    deletes.remove.mockResolvedValue(false);
+    establishments.set([head, { ...head, id: 'e2', code: '001', name: 'Sfax', isDefault: false }]);
+    await settle();
+    q('row-action-edit-e2')!.click();
+    await settle();
+    q('row-more-e2')!.click();
+    await settle();
+    inMenu('row-menu-delete-e2')!.click();
+    await settle();
+
+    expect(q('establishment-save')).not.toBeNull();
+  });
+
+  it('offers no delete of the default establishment, nor to who may not delete one', async () => {
+    // The default's only action is editing it, so it has no « ⋮ » to look behind.
+    expect(q('row-more-e1')).toBeNull();
+
+    auth.hasPermission.mockImplementation((asked: string) => asked !== 'company.remove');
+    establishments.set([head, { ...head, id: 'e2', code: '001', name: 'Sfax', isDefault: false }]);
+    fixture = TestBed.createComponent(EstablishmentsPage);
+    await settle();
+    expect(q('row-action-edit-e2')).not.toBeNull();
+    expect(q('row-more-e2')).toBeNull();
   });
 
   it('offers no change to a reader', async () => {

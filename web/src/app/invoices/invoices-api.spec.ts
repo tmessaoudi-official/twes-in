@@ -105,6 +105,7 @@ const issued = {
       method: 'transfer',
       reference: 'VIR 882104',
       notes: null,
+      fromCredit: true,
       recordedBy: 'u9',
       createdAt: '2026-09-12T13:02:00+00:00',
     },
@@ -296,12 +297,14 @@ describe('InvoicesApi', () => {
         unitPriceNet: '1800.0000',
         defaultTaxComponentIds: [],
         tracking: 'serial',
+        active: false,
         mainPhotoId: 'ph1',
       },
     ]);
     expect((await named)[0]).toMatchObject({
       reference: 'ART-1',
       tracking: 'serial',
+      active: false,
       mainPhotoId: 'ph1',
     });
   });
@@ -346,6 +349,7 @@ describe('InvoicesApi', () => {
       method: 'transfer',
       reference: 'VIR 882104',
       notes: null,
+      fromCredit: true,
     });
   });
 

@@ -22,6 +22,18 @@ signup:
         intro: "Quelqu’un a demandé à ouvrir un compte %product% avec cette adresse, qui en a déjà un."
         call_to_action: 'Se connecter'
         ignore: "Si ce n’était pas vous, ignorez ce message : rien n’a changé."
+email_change:
+    subject: 'Votre code pour changer d’adresse sur %product%'
+    heading: 'Confirmez votre nouvelle adresse'
+    intro: 'Quelqu’un, sans doute vous, veut se connecter à %product% avec cette adresse. Saisissez ce code dans « Mon compte », là où le changement a été demandé.'
+    expires: 'Ce code est valable %minutes% minute et ne sert qu’une fois.|Ce code est valable %minutes% minutes et ne sert qu’une fois.'
+    ignore: 'Si vous n’avez rien demandé, ignorez ce message : rien ne change sans ce code. Ne le donnez à personne.'
+    taken:
+        subject: 'Votre adresse a été demandée sur %product%'
+        heading: 'Cette adresse a déjà un compte'
+        intro: 'Quelqu’un a demandé à se connecter à un autre compte %product% avec cette adresse, qui en a déjà un.'
+        yours: 'Si c’est vous, connectez-vous avec cette adresse, ou choisissez-en une autre pour l’autre compte : deux comptes ne partagent pas une adresse.'
+        ignore: 'Si ce n’est pas vous, ignorez ce message : rien n’a changé.'
 password_reset:
     subject: 'Réinitialisez votre mot de passe %product%'
     heading: 'Choisissez un nouveau mot de passe'
@@ -93,10 +105,12 @@ notification:
         subscription_stopped: 'Abonnement arrêté'
         subscription_lapsing: 'Abonnement bientôt à échéance'
         subscription_payment_declared: 'Règlement déclaré par une entreprise'
+        subscription_payment_withdrawn: 'Règlement déclaré retiré par une entreprise'
         subscription_payment_decided: 'Réponse à votre règlement'
         company_closed_down: 'Entreprise fermée'
         company_reopened: 'Entreprise rouverte'
         company_removal_near: 'Suppression prochaine d’une entreprise fermée'
+        company_removal_due: 'Suppression prochaine d’une entreprise fermée'
         signup_awaiting_approval: 'Entreprise en attente d’approbation'
         installation_security_updated: 'Mise à jour de sécurité appliquée'
     types:
@@ -147,12 +161,14 @@ notification:
         subscription_stopped: 'La plateforme a arrêté l’abonnement de %company% : plus aucun paiement n’est attendu, et l’accès reste entier.'
         subscription_lapsing: 'L’abonnement de %company% est couvert jusqu’au %covered_until%. Sans règlement d’ici le %grace_until%, l’accès sera restreint : déclarez votre règlement dans « Abonnement ».'
         subscription_payment_declared: '%company% a déclaré un règlement de %amount% %currency%.'
+        subscription_payment_withdrawn: '%company% a retiré le règlement de %amount% %currency% qu’elle avait déclaré : il n’y a plus rien à vérifier.'
         subscription_payment_decided: 'Votre règlement de %amount% %currency% a reçu une réponse.'
         subscription_payment_decided_confirmed: 'Votre règlement de %amount% %currency% pour %company% est confirmé.'
         subscription_payment_decided_refused: 'Votre règlement de %amount% %currency% pour %company% n’a pas pu être confirmé. Vous pouvez en déclarer un autre.'
         company_closed_down: '%by% a fermé %company% : plus rien ne s’y crée ni ne s’y modifie. Un propriétaire peut la rouvrir jusqu’au %reopen_until% ; ses documents sont conservés jusqu’au %retain_until%.'
         company_reopened: '%by% a rouvert %company% : on peut de nouveau y travailler.'
         company_removal_near: '%company%, fermée, sera supprimée définitivement avec toutes ses données après le %retain_until%. Téléchargez d’ici là ce que vous devez garder.'
+        company_removal_due: '%company%, fermée, sera supprimée définitivement avec toutes ses données après le %retain_until%. Ses propriétaires sont prévenus de télécharger ce qu’ils doivent garder.'
         signup_awaiting_approval: '%company% (%email%) s’est inscrite et attend votre approbation dans la page de la plateforme.'
         installation_security_updated: 'Cet ordinateur est passé à la version %version% (depuis la %previous%) : elle corrige un défaut de sécurité et a été appliquée sans attendre la fenêtre de mise à jour.'
     open: 'Ouvrir %product%'
@@ -227,6 +243,12 @@ security_notice:
     recovery_codes_renewed:
         heading: 'Nouveaux codes de secours'
         body: 'De nouveaux codes de secours ont été créés pour votre compte : les précédents ne fonctionnent plus.'
+    email_change_asked:
+        heading: 'Changement d’adresse demandé'
+        body: 'Quelqu’un a demandé à se connecter à votre compte avec une autre adresse. Celle-ci reste la vôtre tant que le code envoyé à la nouvelle n’a pas été saisi. Changer votre mot de passe annule la demande.'
+    email_changed:
+        heading: 'Adresse de connexion changée'
+        body: 'Votre compte se connecte désormais avec une autre adresse : celle-ci ne l’ouvre plus.'
     account_locked:
         heading: 'Mot de passe verrouillé'
         body: 'Votre mot de passe a été verrouillé après plusieurs mots de passe ou codes erronés : personne ne peut se connecter avec lui pour l’instant, pas même s’il est le bon.'
@@ -273,6 +295,7 @@ security_notice:
     passkey: 'Clé concernée :'
     if_you: 'Si c’est vous, il n’y a rien à faire.'
     not_you: 'Si ce n’est pas vous et que vous pouvez encore vous connecter, changez votre mot de passe dans « Mon compte », puis vérifiez « Vérification en deux étapes ».'
+    address_left_not_you: 'Si ce n’est pas vous, écrivez tout de suite à la personne qui gère votre installation : elle peut fermer l’accès à ce compte aussitôt.'
     locked_out: 'Si vous ne pouvez plus vous connecter, utilisez « Mot de passe oublié » ou un code de secours, ou demandez à la personne qui gère votre installation.'
 modules:
     customers: 'Clients'

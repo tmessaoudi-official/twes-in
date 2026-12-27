@@ -10,13 +10,14 @@ declare(strict_types=1);
 namespace App\Identity\Application\Security;
 
 use App\Identity\Domain\Repository\UserRepository;
+use App\Identity\Domain\ValueObject\Email;
 use App\Settings\Application\ReaderFormats;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
  * The worker's half of a security notice: the account read again at sending time, in its language, at the address it
- * has then. An account gone since is told nothing; a closed one still is, as a change to how it signs in matters most
+ * has then, unless the notice is for the one it leaves. An account gone since is told nothing; a closed one still is, as a change to how it signs in matters most
  * to an account someone else may be using.
  *
  * When a lock ends is written as its reader writes a moment, in the time zone of the company a sign-in opens for them
@@ -32,7 +33,7 @@ final readonly class MailSecurityNotice
     ) {
     }
 
-    public function handle(Uuid $userId, SecurityChange $change, ?string $passkeyName, ?\DateTimeImmutable $until = null): void
+    public function handle(Uuid $userId, SecurityChange $change, ?string $passkeyName, ?\DateTimeImmutable $until = null, ?Email $to = null): void
     {
         $user = $this->users->ofId($userId);
         if (null === $user) {
@@ -50,6 +51,6 @@ final readonly class MailSecurityNotice
             );
         }
 
-        $this->mailer->send(new SecurityNoticeMail($user->getEmail()->value, $user->getLocale(), $change, $passkeyName, $lock));
+        $this->mailer->send(new SecurityNoticeMail(($to ?? $user->getEmail())->value, $user->getLocale(), $change, $passkeyName, $lock));
     }
 }

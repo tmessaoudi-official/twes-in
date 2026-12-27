@@ -17,6 +17,7 @@ const afterCase = tidiedAfterEach();
 const CSRF = '0123456789abcdef0123456789abcdef';
 
 const WRITABLE = [
+  'name',
   'legalName',
   'legalForm',
   'identifiers',

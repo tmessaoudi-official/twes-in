@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Every setting a company may set, every chain heading its settings page draws a section under, and every whole-number
-# platform setting, which the operators' page draws by its declared label, has a label a person can read, in both
-# languages (docs/SPEC.md § 3 Settings).
+# Every setting a company may set, every chain heading its settings page draws a section under, and every platform
+# setting, which the operators' page names by its declared label (its delays, and the values changed on the installation),
+# has a label a person can read, in every language (docs/SPEC.md § 3 Settings).
 #
 # The same drift `permission-labels.sh` guards one layer over: the settings catalogue is COLLECTED from every
 # `DeclaresSettings` service, so declaring a setting is one `yield` and nothing warns that the settings page will
@@ -23,7 +23,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-# Each floor sits three below what the tree holds (155 company settings, 193 choices, 7 platform numbers), or at it for the
+# Each floor sits three below what the tree holds (155 company settings, 193 choices, 38 platform settings), or at it for the
 # few chains, so a pattern that stops matching reds. What a count cannot see, as it grows past any one file, is held by
 # name below: a declaration in a file this gate does not open, one that gives no label it can read, and a label built at
 # run time in any way, which is how eight of the venue settings' keys were found to be invisible to the first draft of
@@ -31,7 +31,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 floor=${SETTING_LABELS_FLOOR:-152}
 chains_floor=${SETTING_CHAINS_FLOOR:-4}
 choices_floor=${SETTING_CHOICES_FLOOR:-190}
-platform_floor=${SETTING_PLATFORM_FLOOR:-4}
+platform_floor=${SETTING_PLATFORM_FLOOR:-35}
 
 # One key, one language: present, a string, and not blank, in the language's file or in one of its texts parts
 # (web/public/i18n/<part>/<language>.json, shared/i18n/texts-part.ts), which the screens drawing a setting open: the
@@ -67,8 +67,7 @@ fi
 #   BLIND     a declaration or a label key it cannot read, with its place: a key joined, printed or interpolated at run time
 #             is no key a search finds;
 #   KEY       a setting's label. Two kinds are left out, each because no one ever reads the label: a PLATFORM setting is
-#             the operators' own screen, not a company's (its whole numbers are PLATFORM below, the rest sit on cards that
-#             carry their own texts); a key-PATTERN setting (`presentation.list.<id>`) is machine-written state, one row per
+#             the operators' own screen, not a company's (PLATFORM below); a key-PATTERN setting (`presentation.list.<id>`) is machine-written state, one row per
 #             list a person has sorted, with no single key and no field on any page. Its declaration carries `keyPattern:`,
 #             which is the property that makes it one, so that is what is matched rather than the names of today's two;
 #   HINT      one a settings form draws, which says what it does in a sentence under its label, `<label>_hint`: the form
@@ -76,8 +75,9 @@ fi
 #             most of a company's settings unexplained. Left out, as no form draws them: a `Json` setting, machine-written
 #             state, and one only a person holds for themselves (`[SettingLevel::User]`), which « Mon compte » draws with
 #             its own texts;
-#   PLATFORM  a whole-number platform setting, which the operators' page draws as a field labelled by its declaration (the
-#             delays, the demo's count), so a new one has a raw key for a label unless it is written here too;
+#   PLATFORM  a platform setting, whatever its type: the operators' page draws its delays by their declaration's label, and
+#             names by it every value changed on the installation, which showed the raw keys of 25 of them. The label is one
+#             of `settings.platform.…`, or the words of the card that draws it, `platform.…`;
 #   CHOICE    `settings.choices.<setting key>.<choice>`, one per value of a literal `choices: [...]`. A setting offering the
 #             languages the catalogue names for one of its uses (`choices: $this->languages->documents()`) needs none: the
 #             language dropdown names each language itself, in its own words and the screen's (web `languageOption`), so a
@@ -88,6 +88,9 @@ read_out=$(
 import re, sys
 TOKEN = re.compile(r"""//[^\n]*|\#(?!\[)[^\n]*|/\*.*?\*/|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\"""", re.S)
 LABEL = re.compile(r"'(settings\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)'$")
+# A platform setting may also be named by the words of the operators' card that draws it.
+CARD = re.compile(r"'(platform\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)'$")
+PLATFORM = ('settings.platform.', 'platform.')
 DECLARED = re.compile(r'\bnew\s+\\?(?:\w+\\)*SettingDefinition\s*\(')
 
 def arguments(code, start):
@@ -136,14 +139,14 @@ for path in sys.argv[1:]:
         of = lambda name, place: named.get(name, placed[place] if len(placed) > place else '')
         label, kind, levels, choices = of('labelKey', 5), of('type', 1), of('overridableAt', 4), of('choices', 7)
         key = re.fullmatch(r"'([^']+)'", of('key', 0))
-        wrote = LABEL.match(label)
+        wrote = LABEL.match(label) or CARD.match(label)
         pattern = 'keyPattern' in named
         if wrote:
             said.append((wrote.group(1), kind, levels, pattern))
         # A function of the file may take the label, written out where it is called.
         elif not (re.fullmatch(r'\$\w+', label) and re.search(r'\bstring\s+' + re.escape(label) + r'\b', code)):
             print(f'BLIND {path}:{line(m.start())}: gives no label key written out: {label[:80]}')
-        if not choices or pattern or (wrote and wrote.group(1).startswith('settings.platform.')):
+        if not choices or pattern or (wrote and wrote.group(1).startswith(PLATFORM)):
             continue
         values = re.fullmatch(r'\[([^\]]*)\]', choices)
         if key and values:
@@ -160,9 +163,8 @@ for path in sys.argv[1:]:
     if DECLARED.search(code) and not said:
         print(f'BLIND {path}: declares a setting and writes no label key out')
     for label, kind, levels, pattern in said:
-        if label.startswith('settings.platform.'):
-            if kind in ('', 'SettingType::Int'):
-                print(f'PLATFORM {label}')
+        if label.startswith(PLATFORM):
+            print(f'PLATFORM {label}')
         elif not pattern:
             print(f'KEY {label}')
             if kind != 'SettingType::Json' and levels != '[SettingLevel::User]':
@@ -199,7 +201,7 @@ fi
 
 mapfile -t platform_keys < <(said PLATFORM | sort -u)
 if ((${#platform_keys[@]} < platform_floor)); then
-  printf 'setting-labels: FAIL — found only %d platform numbers, below the floor of %d; the discovery pattern is broken\n' \
+  printf 'setting-labels: FAIL — found only %d platform settings, below the floor of %d; the discovery pattern is broken\n' \
     "${#platform_keys[@]}" "$platform_floor"
   exit 1
 fi
@@ -268,5 +270,5 @@ if ((${#missing[@]})); then
   exit 1
 fi
 
-printf 'setting-labels: OK — %d settings, %d platform numbers, %d choices and %d chain headings are labelled, %d settings explained, in %s\n' \
+printf 'setting-labels: OK — %d settings, %d platform settings, %d choices and %d chain headings are labelled, %d settings explained, in %s\n' \
   "${#keys[@]}" "${#platform_keys[@]}" "${#choices[@]}" "${#chains[@]}" "${#hint_keys[@]}" "$(printf '%s, ' "${languages[@]}" | sed 's/, $//')"

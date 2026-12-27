@@ -44,7 +44,7 @@ final readonly class EnterReceiptCostProcessor implements ProcessorInterface
         } catch (StockMovementNotFound $absent) {
             throw new NotFoundHttpException('No such stock movement.', $absent);
         } catch (StockMovementCostKnown $known) {
-            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $known->getMessage(), $known->reason, previous: $known);
+            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $known->getMessage(), $known->reason, $known->params, $known);
         } catch (InvalidStockMovement $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

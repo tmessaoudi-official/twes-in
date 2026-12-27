@@ -1,5 +1,46 @@
 {
   "account": {
+    "name": {
+      "title": "Your name",
+      "label": "Displayed name",
+      "hint": "Seen by the people of your companies, beside what you do.",
+      "submit": "Save the name",
+      "saved": "Your name has been corrected.",
+      "problems": {
+        "value_required": "Write your name: it cannot stay empty.",
+        "network": "The server is not answering. Try again.",
+        "invalid": "This name could not be saved."
+      }
+    },
+    "email": {
+      "title": "Your email address",
+      "current": "You sign in with:",
+      "unread": "The server did not say whether a change of address is waiting.",
+      "label": "New address",
+      "hint": "A code will be sent there, to check it is yours.",
+      "submit": "Send the code",
+      "step_up": "To change your email address, enter your password or use a passkey.",
+      "sent": "The code has been sent to {{email}}.",
+      "waiting": "A code was sent to",
+      "until": "and works until {{time}}. Until then you still sign in with the current address.",
+      "code": "Code received",
+      "confirm": "Confirm the address",
+      "again": "Send another code",
+      "take_back": "Keep the current address",
+      "changed": "You now sign in with {{email}}. Your other devices have been signed out.",
+      "taken_back": "Your address stays the same.",
+      "problems": {
+        "invalid_email": "This address is not complete, as in name@example.com.",
+        "unchanged": "This is already your address. Write the new one.",
+        "step_up_required": "Without your password or a passkey, the address stays the same. Try again.",
+        "too_many_attempts": "Too many requests. {{retry}}",
+        "invalid_code": "This code is not the right one. Check the six digits of the last message received.",
+        "email_change_over": "This code no longer works. Ask for another one.",
+        "email_taken": "This address already has an account. Choose another one, or sign in with it.",
+        "network": "The server is not answering. Try again.",
+        "invalid": "This address could not be saved."
+      }
+    },
     "devices": {
       "title": "Connected devices",
       "intro": "The browsers this account is signed in on. End a session you do not recognise, or one left open on a shared computer: that browser is asked to sign in again.",

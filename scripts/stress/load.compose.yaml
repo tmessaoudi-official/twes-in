@@ -1,0 +1,109 @@
+# The load script's own layer (scripts/stress/load.sh), over compose.yaml and compose.prod.yaml, under the compose project
+# `twes-load` only: the production image a shop runs, on a machine held to 2 cores and 4 GB, so a figure means the same on
+# every computer. Every container the promise covers shares the same two cores, and the memory limits below add up to
+# 4 GB (scripts/tests/load.test.sh adds them), without swap to hide behind. The sellers' container is given the other
+# cores, so asking takes nothing from answering. The web tier stays down: it only passes files and requests on.
+# Nothing publishes a port. The database is named twes_scale, the only name the large dataset's maker writes to.
+x-machine: &machine
+  cpuset: "${LOAD_CORES:-0,1}"
+  ports: !reset []
+
+x-environment: &load-environment
+  DEPLOY_ENV: dev
+  DEFAULT_URI: http://localhost
+  DATABASE_URL_TEMPLATE: "postgresql://twes_app:{postgres_app_password}@postgres:5432/twes_scale?serverVersion=18&charset=utf8"
+
+services:
+  postgres:
+    <<: *machine
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    environment:
+      POSTGRES_DB: twes_scale
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twes -d twes_scale"]
+  api:
+    <<: *machine
+    image: twes-load-api
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    environment:
+      <<: *load-environment
+      # A worker is started again every 500 requests (symfony/runtime), which gives back whatever they kept: here they
+      # live as long as the run, or a leak would never show.
+      FRANKENPHP_LOOP_MAX: "0"
+  migrate:
+    <<: *machine
+    image: twes-load-api
+    environment:
+      <<: *load-environment
+      DATABASE_MIGRATION_URL_TEMPLATE: "postgresql://twes:{postgres_password}@postgres:5432/twes_scale?serverVersion=18&charset=utf8"
+  worker:
+    <<: *machine
+    image: twes-load-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment: *load-environment
+  demo-worker:
+    <<: *machine
+    image: twes-load-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment: *load-environment
+  import-worker:
+    <<: *machine
+    image: twes-load-api
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment: *load-environment
+  gotenberg:
+    <<: *machine
+    mem_limit: 576m
+    memswap_limit: 576m
+  centrifugo:
+    <<: *machine
+    mem_limit: 128m
+    memswap_limit: 128m
+  mailpit:
+    <<: *machine
+    mem_limit: 64m
+    memswap_limit: 64m
+
+  # Writes the dataset, before anything is measured, on every core there is: the development image, which holds the
+  # demo companies and the large dataset's maker the production one leaves out. Built by load.sh. A job: it exits.
+  loader:
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    restart: "no"  # a job: it writes the data and exits
+    image: twes-load-loader
+    profiles: [load]
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://twes:${POSTGRES_PASSWORD:?made by load.sh}@postgres:5432/twes_scale?serverVersion=18&charset=utf8"
+      MAILER_DSN: smtp://mailpit:1025
+      MAILER_SENDER: no-reply@twes.local
+      DEFAULT_URI: http://localhost
+      APP_MFA_KEY: "${APP_MFA_KEY:?made by load.sh}"
+      GOTENBERG_URL: http://gotenberg:3000
+      FILES_DIRECTORY: /app/var/files
+      TWES_RELEASE_STEPS: "api"
+    networks: [default, pdf]
+    volumes:
+      - api-files:/app/var/files
+  # The people (scripts/stress/load.mjs), on the cores the promise does not count. A job: they work, write their answers, exit.
+  sellers:
+    logging: *logging
+    restart: "no"  # a job: it sells, writes its answers and exits
+    image: twes-in-web-tools
+    profiles: [load]
+    cpuset: "${LOAD_SELLERS_CORES:-2,3}"
+    user: "${LOAD_UID:-1000}:${LOAD_GID:-1000}"
+    working_dir: /src
+    entrypoint: ["node", "scripts/stress/load.mjs"]
+    volumes:
+      # Relative paths resolve from the project's folder, compose.yaml's: the checkout's root.
+      - .:/src:ro
+      - ${LOAD_OUT:?the answers' folder}:/out

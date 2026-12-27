@@ -34,12 +34,16 @@ import type {
   StockCountStockCountReadValidationStockCountWrite as StockCountStockCountRead,
   StockCountStockCountWriteValidationStockCountWrite as StockCountStockCountWrite,
   StockReceiptStockReceiptWriteValidationStockReceiptWrite as StockReceiptStockReceiptWrite,
+  ReceiptCostCorrectionReceiptCostCorrectionWriteValidationReceiptCostCorrectionWrite,
+  ReceiptCostHistoryReceiptCostHistoryRead,
   ReceiptCostReceiptCostRead,
   StockOnHandStockOnHandRead,
   StockCountContextStockCountContextRead,
   ReceiptCostEntryReceiptCostEntryWriteValidationReceiptCostEntryWrite as ReceiptCostEntryWrite,
   StockLossAttachmentStockLossAttachmentRead,
   StockMoveFailureStockMoveFailureRead,
+  StockLotStockLotDateValidationStockLotDate as StockLotStockLotDate,
+  StockLotStockLotRead,
 } from '../api/types.gen';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { apiRangeKey } from '../shared/list/list-filters';
@@ -76,12 +80,14 @@ import {
   type StockOptions,
   type StockProductOption,
   type StockVendorOption,
+  type ReceiptCostHistory,
   type ReceiptCostView,
   type StockMovementSearch,
   type StockSearch,
   type StockOnHand,
   type StockValuation,
   type StockPlanSaved,
+  StockLotRow,
 } from './inventory-types';
 import { SILENT } from '../shared/feedback/activity-interceptor';
 import { restoreRefusalsIn } from '../shared/files/restore-refusals-api';
@@ -575,6 +581,25 @@ export class InventoryApi {
     );
   }
 
+  /** The date a lot is used by, put right; null for goods that carry none. In date again, the lot loses its release. */
+  async correctLotDate(
+    companyId: string,
+    lotId: string,
+    expiresOn: string | null,
+  ): Promise<StockLotRow> {
+    const body: StockLotStockLotDate = { expiresOn };
+    return this.saving(async () => {
+      const lot = await firstValueFrom(
+        this.http.put<StockLotStockLotRead>(`${path(companyId, 'stock-lots', lotId)}/use-by`, body),
+      );
+      return {
+        id: lot.id ?? lotId,
+        expiresOn: lot.expiresOn ?? null,
+        releasedAt: lot.releasedAt ?? null,
+      };
+    });
+  }
+
   /** What is drawn on one floor. Only bound rectangles come back: an unlabelled one is on no screen. */
   async drawings(companyId: string, floorId: string): Promise<StockDrawingRow[]> {
     return this.guard(async () =>
@@ -748,6 +773,45 @@ export class InventoryApi {
     );
   }
 
+  /** The unit cost a receipt has and those it replaced, for « Corriger le coût »; read by a cost reader alone. */
+  async receiptCostHistory(companyId: string, movementId: string): Promise<ReceiptCostHistory> {
+    return this.guard(async () => {
+      const held = await firstValueFrom(
+        this.http.get<ReceiptCostHistoryReceiptCostHistoryRead>(
+          `${path(companyId, 'stock-movements', movementId)}/cost`,
+        ),
+      );
+      return {
+        unitCost: held.unitCost ?? null,
+        typed: held.typed ?? false,
+        typedBy: held.typedBy ?? null,
+        corrections: held.corrections ?? [],
+      };
+    });
+  }
+
+  /** The cost of a receipt put right (« Corriger le coût »); refused when the one it replaces is no longer there. */
+  async correctReceiptCost(
+    companyId: string,
+    movementId: string,
+    unitCost: string,
+    replaces: string | null,
+    applyCost: CostBasis | null,
+  ): Promise<StockMovementRow> {
+    const body: ReceiptCostCorrectionReceiptCostCorrectionWriteValidationReceiptCostCorrectionWrite =
+      { unitCost, replaces, ...(applyCost === null ? {} : { applyCost }) };
+    return this.saving(async () =>
+      toMovement(
+        await firstValueFrom(
+          this.http.put<StockMovementStockMovementRead>(
+            `${path(companyId, 'stock-movements', movementId)}/cost`,
+            body,
+          ),
+        ),
+      ),
+    );
+  }
+
   /**
    * A movement taken back by its opposite (« Annuler ce mouvement »): the reversal it records. A refusal keeps the
    * reason the API gave it (`reversed`, `counted_since`, …), which the screen says as it is.
@@ -841,7 +905,7 @@ export class InventoryApi {
 
   /**
    * A save whose refusals name the fields of its form, with their words opened: a stock location's, a movement's, a
-   * receipt or a count over several places, a lot's release.
+   * receipt or a count over several places, a lot's release or its date.
    */
   private async saving<T>(
     call: () => Promise<T>,

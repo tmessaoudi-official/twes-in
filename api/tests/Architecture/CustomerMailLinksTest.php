@@ -25,6 +25,7 @@ final class CustomerMailLinksTest extends TestCase
     /** Each class writing mail: true when it reaches a customer, false when every recipient is a person with an account or signing up for one. */
     private const array REACHES_A_CUSTOMER = [
         'Identity/Infrastructure/Mail/SymfonyAccountDeletionMailer.php' => false,
+        'Identity/Infrastructure/Mail/SymfonyEmailChangeMailer.php' => false,
         'Identity/Infrastructure/Mail/SymfonyPasswordResetMailer.php' => false,
         'Identity/Infrastructure/Mail/SymfonySecurityNoticeMailer.php' => false,
         'Inbox/Infrastructure/Mail/SymfonyNotificationMailer.php' => false,

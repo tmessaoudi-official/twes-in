@@ -374,7 +374,7 @@ final class SubscriptionsTest extends ApiTestCase
         $this->getJson($this->profileOf($company));
         self::assertResponseIsSuccessful();
 
-        $this->sendJson('PUT', $this->profileOf($company), ['version' => $this->storedVersion('company', $company->getId()->toRfc4122()), 'legalName' => 'Acme SARL']);
+        $this->sendJson('PUT', $this->profileOf($company), ['version' => $this->storedVersion('company', $company->getId()->toRfc4122()), 'name' => 'Acme', 'legalName' => 'Acme SARL']);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertStringContainsString('subscription_read_only', $this->stringAt($this->json(), 'detail'));
 
@@ -508,7 +508,7 @@ final class SubscriptionsTest extends ApiTestCase
         $me = $this->section($this->json(), 'company');
         self::assertSame('full', $me['access']);
         self::assertSame('grace', $this->section($me, 'subscription')['stage']);
-        $this->sendJson('PUT', $this->profileOf($inGrace), ['legalName' => 'Acme SARL']);
+        $this->sendJson('PUT', $this->profileOf($inGrace), ['name' => 'Acme', 'legalName' => 'Acme SARL']);
         self::assertNotContains($this->client->getResponse()->getStatusCode(), [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND]);
 
         $this->login('globex@twes.local', 'password-1234');

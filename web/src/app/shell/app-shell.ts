@@ -496,8 +496,7 @@ export class AppShell {
     this.scans.fallback((scan) => this.openScan(scan.code));
     // What changed about this session (a role, a module switched, the company approved, suspended or its
     // subscription changed) shows at once, whoever changed it: another person's change through the connection, this
-    // tab's own through its request's answer (`liveChangesInterceptor`). Not the company's name: nothing writes it,
-    // `reviseProfile` sets `legalName` and the name is constructor-only.
+    // tab's own through its request's answer (`liveChangesInterceptor`).
     effect(() => {
       const companyId = this.watchedCompany();
       if (companyId) untracked(() => void this.watch.load(companyId));

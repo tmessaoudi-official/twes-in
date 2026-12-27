@@ -511,6 +511,45 @@
               </mat-card-content>
             </mat-card>
           }
+          @if (unpaid(); as held) {
+            <mat-card appearance="outlined" data-testid="platform-unpaid">
+              <mat-card-header>
+                <mat-card-title>{{ 'platform.unpaid.title' | translate }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <div class="mt-4 flex flex-col items-start gap-3">
+                  <p class="max-w-prose text-sm">{{ 'platform.unpaid.intro' | translate }}</p>
+                  <app-select
+                    [label]="'settings.platform.licensing_unpaid_mode' | translate"
+                    [labelInside]="true"
+                    [options]="unpaidChoices"
+                    [translateLabels]="true"
+                    [ngModel]="typedOr(held.key, held.value)"
+                    (ngModelChange)="typeSetting(held.key, $event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    [refused]="refusalOf('settings', held.key) !== null"
+                    [describedBy]="refusalOf('settings', held.key) ? 'platform-unpaid-refused' : ''"
+                    testId="platform-unpaid-select"
+                  />
+                  @if (refusalOf('settings', held.key); as said) {
+                    <!-- read-retry: a refusal of what is chosen, put right by another choice -->
+                    <p id="platform-unpaid-refused" role="alert" class="text-sm text-error">
+                      {{ said.key | translate: said.params }}
+                    </p>
+                  }
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="!unpaidReady() || busy()"
+                    (click)="saveUnpaid()"
+                    data-testid="platform-unpaid-save"
+                  >
+                    {{ 'platform.unpaid.save' | translate }}
+                  </button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
           <mat-card appearance="outlined" data-testid="platform-support">
             <mat-card-content>
               @if (supportGroup(); as group) {

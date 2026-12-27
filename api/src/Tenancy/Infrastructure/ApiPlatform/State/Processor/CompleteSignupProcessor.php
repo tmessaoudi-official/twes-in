@@ -54,7 +54,7 @@ final readonly class CompleteSignupProcessor implements ProcessorInterface
         }
 
         try {
-            $outcome = $this->complete->handle(new CompleteSignupRequest($token, TypedText::trimmed($data->displayName), $data->password, TypedText::trimmed($data->companyName), $data->countryCode, $data->timezone));
+            $outcome = $this->complete->handle(new CompleteSignupRequest($token, TypedText::trimmed($data->displayName), $data->password, TypedText::trimmed($data->companyName), $data->countryCode));
         } catch (SignupNotUsable $unusable) {
             throw new NotFoundHttpException('That signup link cannot be used.', $unusable);
         } catch (InvalidSignup $refused) {

@@ -17,6 +17,7 @@ use App\Module\Customers\Domain\ValueObject\CustomerSearch;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
@@ -26,7 +27,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineCustomerRepository implements CustomerRepository
@@ -89,7 +89,7 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
         ListOrder::apply($query, $search->order, self::SORTED_BY, ['customerGroup', 'city'], 'c.number')
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<Customer> $customers */
         $customers = iterator_to_array($paginator, false);
 

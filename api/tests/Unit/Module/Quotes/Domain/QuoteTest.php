@@ -308,6 +308,24 @@ final class QuoteTest extends TestCase
         self::assertTrue($refused->correctReceiver($sami, $this->now, null), 'a refused quote is put right as an accepted one');
     }
 
+    public function testAnAnswerTakenBackLeavesWhoGaveItInTheCorrections(): void
+    {
+        $quote = $this->sent();
+        $quote->accept($this->now, $this->now, $this->now, ReceiverRule::Optional, Receiver::named('Sami Trabelsi'));
+        $later = new \DateTimeImmutable('2026-10-02 10:00:00');
+        $clerk = Uuid::v7();
+        $quote->takeAnswerBack($later, $clerk);
+        self::assertSame([QuoteStatus::Sent, null, null], [$quote->getStatus(), $quote->getReceivedBy(), $quote->getAnsweredOn()]);
+        self::assertSame([
+            ['previous' => 'Sami Trabelsi', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => $clerk->toRfc4122()],
+        ], $quote->getReceiverCorrections());
+
+        $nobody = $this->sent();
+        $nobody->accept($this->now, $this->now, $this->now, ReceiverRule::Optional);
+        $nobody->takeAnswerBack($later, $clerk);
+        self::assertSame([], $nobody->getReceiverCorrections(), 'nobody was named: there is no name to keep');
+    }
+
     public function testEveryStateRefusalNamesItsReasonAndOnlyASentQuoteByItsNumber(): void
     {
         $draft = $this->draft();
@@ -329,6 +347,8 @@ final class QuoteTest extends TestCase
             'an accepted quote refused' => [static fn () => $refuse($accepted), 'quote_answered_already', $reference],
             'a refused quote accepted' => [static fn () => $accept($refused), 'quote_answered_already', $reference],
             'a draft\'s receiver put right' => [fn () => $draft->correctReceiver(Receiver::named('Sami'), $this->now, null), 'quote_not_answered', []],
+            'a draft\'s answer taken back' => [fn () => $draft->takeAnswerBack($this->now, null), 'quote_not_answered', []],
+            'a sent quote\'s answer taken back' => [fn () => $sent->takeAnswerBack($this->now, null), 'quote_not_answered', []],
             'a sent quote\'s receiver put right' => [fn () => $sent->correctReceiver(Receiver::named('Sami'), $this->now, null), 'quote_not_answered', []],
             'an abandoned draft\'s receiver put right' => [fn () => $cancelled->correctReceiver(Receiver::named('Sami'), $this->now, null), 'quote_draft_cancelled', []],
             'a draft invoiced' => [static fn () => $draft->assertInvoiceable(), 'quote_invoice_not_accepted', []],

@@ -310,6 +310,8 @@ export class DocumentDesignPage implements OnInit {
       await this.showPreview();
     } else {
       this.saved.set(savedDesign(this.settings.rows()));
+      // The design saved meanwhile may be the one chosen here, which then holds nothing unsaved.
+      this.counted();
     }
   }
 

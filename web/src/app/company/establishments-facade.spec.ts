@@ -16,6 +16,7 @@ const head: EstablishmentRow = {
   phone: null,
   email: null,
   isDefault: true,
+  isActive: true,
   codePattern: '^[0-9]{3}$',
   codeLocked: false,
   contactsToCheck: [],

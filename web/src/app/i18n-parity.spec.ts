@@ -12,6 +12,9 @@ import frDemoMails from '../../public/i18n/demo-mails/fr.json';
 import arProductList from '../../public/i18n/product-list/ar.json';
 import enProductList from '../../public/i18n/product-list/en.json';
 import frProductList from '../../public/i18n/product-list/fr.json';
+import arReceiptCost from '../../public/i18n/receipt-cost/ar.json';
+import enReceiptCost from '../../public/i18n/receipt-cost/en.json';
+import frReceiptCost from '../../public/i18n/receipt-cost/fr.json';
 import arPurchaseHistory from '../../public/i18n/purchase-history/ar.json';
 import enPurchaseHistory from '../../public/i18n/purchase-history/en.json';
 import frPurchaseHistory from '../../public/i18n/purchase-history/fr.json';
@@ -36,8 +39,11 @@ import frMembers from '../../public/i18n/members/fr.json';
 import arSupportAccess from '../../public/i18n/support-access/ar.json';
 import enSupportAccess from '../../public/i18n/support-access/en.json';
 import frSupportAccess from '../../public/i18n/support-access/fr.json';
+import arQuote from '../../public/i18n/quote/ar.json';
 import arRecords from '../../public/i18n/records/ar.json';
+import enQuote from '../../public/i18n/quote/en.json';
 import enRecords from '../../public/i18n/records/en.json';
+import frQuote from '../../public/i18n/quote/fr.json';
 import frRecords from '../../public/i18n/records/fr.json';
 import arReports from '../../public/i18n/reports/ar.json';
 import enReports from '../../public/i18n/reports/en.json';
@@ -196,6 +202,7 @@ const parts: Record<string, Record<string, unknown>> = {
   purchases: { fr: frPurchases, en: enPurchases, ar: arPurchases },
   members: { fr: frMembers, en: enMembers, ar: arMembers },
   'support-access': { fr: frSupportAccess, en: enSupportAccess, ar: arSupportAccess },
+  quote: { fr: frQuote, en: enQuote, ar: arQuote },
   records: { fr: frRecords, en: enRecords, ar: arRecords },
   reports: { fr: frReports, en: enReports, ar: arReports },
   roles: { fr: frRoles, en: enRoles, ar: arRoles },
@@ -225,6 +232,7 @@ const parts: Record<string, Record<string, unknown>> = {
   refusals: { fr: frRefusals, en: enRefusals, ar: arRefusals },
   'settings-refusals': { fr: frSettingsRefusals, en: enSettingsRefusals, ar: arSettingsRefusals },
   'stock-count': { fr: frStockCount, en: enStockCount, ar: arStockCount },
+  'receipt-cost': { fr: frReceiptCost, en: enReceiptCost, ar: arReceiptCost },
   'stock-moves': { fr: frStockMoves, en: enStockMoves, ar: arStockMoves },
   'stock-plan': { fr: frStockPlan, en: enStockPlan, ar: arStockPlan },
   fiscal: { fr: frFiscal, en: enFiscal, ar: arFiscal },

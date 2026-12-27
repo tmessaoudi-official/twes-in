@@ -134,9 +134,10 @@ final class AccountChangesSaidTest extends ApiTestCase
     public function testAClosedCompanyRemovedForGoodIsSaidToThePlatform(): void
     {
         $id = $this->globex->getId()->toRfc4122();
-        $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ? WHERE id = ?", [
+        $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ?, removal_told_at = ? WHERE id = ?", [
             self::heldNow()->modify('-11 years')->format('Y-m-d H:i:s'),
             self::heldNow()->modify('-1 day')->format('Y-m-d'),
+            self::apiNow(),
             $id,
         ]);
         $this->listening();

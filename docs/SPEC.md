@@ -429,8 +429,10 @@ reference — to `/api/companies/{companyId}/subscription/payments`, one declara
 checks, and a partial unique index holds it against a race). The declaration keeps the company open for the hold
 days, its own `holdDays` or the platform's `licensing.hold_days`, which gives the `held` stage; a confirmation
 carries the covered time forward by the periods the operator names, from where it ends or from today, whichever is
-later, and a rejection ends the hold at once. Operators are told in the app and by mail as soon as it is declared,
-owners as soon as it is decided, and every declaration is kept and audited whatever its answer.
+later, and a rejection ends the hold at once. The company takes its own declaration back while no operator has answered
+it, and the next one keeps the hold where it stood, so declaring again never renews it. Operators are told in the app
+and by mail as soon as it is declared, owners as soon as it is decided, and every declaration is kept and audited
+whatever its answer.
 
 Because a locked company is closed out of the shell, the one page the API still allows it — its own subscription —
 is served OUTSIDE the shell at `/subscription`, with `lockedSubscriptionGuard` admitting exactly a company its

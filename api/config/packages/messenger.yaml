@@ -85,6 +85,7 @@ framework:
         # Only what is named here leaves the request. A mail sent by a handler is sent there and then, not queued again.
         routing:
             App\Identity\Infrastructure\Password\PasswordResetAsked: async
+            App\Identity\Infrastructure\Account\EmailChangeToMail: async
             App\Identity\Infrastructure\Mail\SecurityNoticeToMail: async
             App\Identity\Infrastructure\Mail\AccountDeletionToMail: async
             App\Identity\Infrastructure\Mail\AccountDeletionKeptToMail: async

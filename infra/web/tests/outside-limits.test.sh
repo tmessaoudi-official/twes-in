@@ -17,7 +17,7 @@ dir=$(mktemp -d) || exit 1
 cleanup() { docker rm -f "$id-web" "$id-api" >/dev/null 2>&1; docker network rm "$id" >/dev/null 2>&1; rm -rf "$dir"; }
 trap cleanup EXIT
 # The API answers at once; the realtime server keeps each connection open, as a socket is.
-printf 'server { listen 80; location / { return 200 "api"; } }\nserver { listen 8000; location / { root /srv; limit_rate 1; } }\n' > "$dir/echo.conf"
+printf 'server { listen 80; location / { return 200 "api [$http_x_twes_outside]"; } }\nserver { listen 8000; location / { root /srv; limit_rate 1; } }\n' > "$dir/echo.conf"
 printf '<!doctype html><title>t</title>\n' > "$dir/index.html"
 mkdir -p "$dir/srv/connection"; head -c 4096 /dev/zero > "$dir/srv/connection/websocket"
 # Many requests at once from one container: nginx's image has no load tool, so a shell sends them, wget each.
@@ -48,6 +48,10 @@ ask() { docker exec "$id-api" sh /ask.sh "$@"; }
 some() { [[ "$1" =~ (^| )([0-9]+)\ $2\  ]] && ((BASH_REMATCH[2] > 0)) && echo yes || echo "no: $1"; }
 outside() { printf -- '--header=X-Twes-Outside: 1'; }
 
+said() { docker exec "$id-api" wget -qO- "$@" http://web/api/x; }
+# The API refuses the platform's operators to whom the edge marked (ShopNetwork), whatever address is seen.
+check "the API is told what the edge marked" "$(said "$(outside)" '--header=X-Forwarded-For: 198.51.100.9')" "api [1]"
+check "  and nothing of the shop's own network" "$(said '--header=X-Forwarded-For: 192.168.1.20')" "api []"
 check "a page's own hundred requests at once are all answered" "$(ask 100 /api/x "$(outside)" '--header=X-Forwarded-For: 198.51.100.1')" "100 200 "
 got=$(ask 900 /api/x "$(outside)" '--header=X-Forwarded-For: 198.51.100.2')
 check "nine hundred from one address are not" "$(some "$got" 429)" yes

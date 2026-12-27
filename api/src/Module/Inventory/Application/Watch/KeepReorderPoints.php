@@ -64,7 +64,8 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
     }
 
     /**
-     * Every establishment of the company with the point this product has there, none where it has none: a screen
+     * Every establishment in use with the point this product has there, none where it has none, and one switched off
+     * where it has one: a screen
      * asks for each one, and a member who may revise a product is not necessarily one who may read the company's
      * establishments.
      *
@@ -79,7 +80,7 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
         foreach ($this->points->ofProduct($productId, $company->getId()) as $point) {
             $points[$point->getEstablishment()->getId()->toRfc4122()] = $point;
         }
-        $establishments = $this->establishments->ofCompany($company->getId());
+        $establishments = array_values(array_filter($this->establishments->ofCompany($company->getId()), static fn (Establishment $establishment): bool => $establishment->mayBeNamed(($points[$establishment->getId()->toRfc4122()] ?? null)?->getEstablishment())));
         usort($establishments, static fn (Establishment $a, Establishment $b): int => strcmp($a->getCode(), $b->getCode()));
 
         return array_map(static fn (Establishment $establishment): array => [$establishment, $points[$establishment->getId()->toRfc4122()] ?? null], $establishments);
@@ -102,6 +103,9 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
 
             $existing = $this->points->ofProductInEstablishment($productId, $establishment->getId());
             if (null === $existing) {
+                if (!$establishment->mayBeNamed()) {
+                    throw new InvalidReorderPoint('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+                }
                 $point = ProductReorderPoint::of($product, $establishment, $quantity, $this->clock->now());
                 $this->points->save($point);
                 $this->held->changedBeside($product);

@@ -81,6 +81,30 @@ final class StockReversalTest extends ApiTestCase
         self::assertSame([], $this->effects(), 'a receipt that moved no cost says nothing more');
     }
 
+    /**
+     * 10 at 10, 10 more typed at 100 by mistake, 5 gone at the average of 55: taken back at its own cost alone, the
+     * receipt would leave 5 pieces worth less than nothing, and refuse the right one.
+     */
+    public function testAReceiptTakenBackAfterGoodsLeftLeavesTheOthersWorthWhatTheyCost(): void
+    {
+        $site = $this->site();
+        $this->receive($site, '10', '10');
+        $wrong = $this->receive($site, '10', '100');
+        $this->postJson($this->path('stock-movements'), ['operation' => 'loss', 'productId' => $this->laptopId, 'locationId' => $site, 'quantity' => '5', 'reason' => 'broken']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->postJson($this->path("stock-movements/$wrong/reversal"), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame([['kind' => 'stock.reversed_cost_of_sales', 'id' => $this->laptopId, 'params' => ['costOfSales' => '-225.0000']]], $this->effects());
+        $line = $this->valuationLine();
+        self::assertSame(['5.000', '10.0000', '50.000'], [$line['quantity'], $line['unitCost'], $line['value']]);
+
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $site, 'quantity' => '10', 'unitCost' => '10', 'applyCost' => 'average']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $line = $this->valuationLine();
+        self::assertSame(['15.000', '10.0000', '150.000'], [$line['quantity'], $line['unitCost'], $line['value']]);
+    }
+
     /** Received on the wrong article, or before its unit was right: taken back, it no longer holds the article. */
     public function testAProductWhoseOnlyReceiptWasTakenBackChangesItsUnitAndItsTracking(): void
     {
@@ -247,7 +271,7 @@ final class StockReversalTest extends ApiTestCase
         $imported->importedBy(Uuid::v7());
         self::inATransaction(static fn () => $repository->save($sale, $ordered, $imported));
 
-        foreach ([[$sale, 'not_reversible'], [$ordered, 'not_reversible'], [$imported, 'import_undo']] as [$movement, $reason]) {
+        foreach ([[$sale, 'not_reversible'], [$ordered, 'receipt_undo'], [$imported, 'import_undo']] as [$movement, $reason]) {
             $id = $movement->getId()->toRfc4122();
             $this->postJson($this->path("stock-movements/$id/reversal"), []);
             self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, $reason);

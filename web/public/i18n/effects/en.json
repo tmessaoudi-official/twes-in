@@ -4,6 +4,7 @@
       "both": "The cost of sales is corrected by {{amount}}, and the product's cost goes from {{before}} to {{after}}.",
       "both_set": "The cost of sales is corrected by {{amount}}, and the product now costs {{after}}.",
       "cost_of_sales": "The cost of sales is corrected by {{amount}} for the goods already gone.",
+      "cost_of_sales_unnamed": "The cost of sales is corrected for the goods already gone.",
       "cost": "The product's cost goes from {{before}} to {{after}}.",
       "cost_set": "The product now costs {{after}}.",
       "many": "{{count}} {count, plural, one {cost entered corrected the cost of sales or of the product.} other {costs entered corrected the cost of sales or of the products.}}"
@@ -30,7 +31,9 @@
     },
     "credit": {
       "given_back": "The credit of {{amount}} goes back to the customer.",
-      "given_back_unnamed": "The credit used goes back to the customer."
+      "given_back_unnamed": "The credit used goes back to the customer.",
+      "kept": "{{amount}} goes to the customer’s credit: the invoice no longer owed that much.",
+      "kept_unnamed": "The rest of the money received goes to the customer’s credit: the invoices no longer owed that much."
     },
     "reversed_cost": {
       "kept": "The product’s cost price stays at {{cost}}: this receipt had changed it, and taking it back does not change it.",

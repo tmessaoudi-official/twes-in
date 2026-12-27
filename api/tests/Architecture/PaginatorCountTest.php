@@ -12,32 +12,31 @@ namespace App\Tests\Architecture;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A list that is not fetch-joined counts its rows with COUNT(id). Doctrine's default output walker counts a
- * SELECT DISTINCT of every column of the row instead, which took 8.4 s for a million invoices (docs/SPEC.md § 7).
- * Every `new Paginator(` in the code sets `setUseOutputWalkers(false)`; one that needs the walker must say why here.
+ * A paged list counts its rows with a plain COUNT(id), through the one `CountedPage`. Doctrine's defaults count a SELECT
+ * DISTINCT of every column of the row, 8.4 s for a million invoices, or a COUNT(DISTINCT id), which sorts every id. A
+ * list whose joins repeat a row would count it twice there: it must ask for those rows with EXISTS instead.
  */
 final class PaginatorCountTest extends TestCase
 {
     private const string SRC = __DIR__.'/../../src';
 
-    public function testEveryPaginatorCountsIdsWithoutTheOutputWalker(): void
+    public function testEveryPagedListCountsThroughTheOnePlainCount(): void
     {
-        $found = 0;
-        $walking = [];
+        $lists = 0;
+        $byHand = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::SRC, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
-            if (!$file instanceof \SplFileInfo || 'php' !== $file->getExtension()) {
+            if (!$file instanceof \SplFileInfo || 'php' !== $file->getExtension() || 'CountedPage.php' === $file->getFilename()) {
                 continue;
             }
             $code = (string) file_get_contents($file->getPathname());
-            $built = substr_count($code, 'new Paginator(');
-            $found += $built;
-            if (substr_count($code, '->setUseOutputWalkers(false)') < $built) {
-                $walking[] = $file->getPathname();
+            $lists += substr_count($code, 'CountedPage::of(');
+            if (str_contains($code, 'new Paginator(')) {
+                $byHand[] = $file->getPathname();
             }
         }
 
-        self::assertGreaterThanOrEqual(7, $found, 'the seven paged lists were found: a wrong directory finds none and passes');
-        self::assertSame([], $walking, 'a Paginator without setUseOutputWalkers(false) counts a SELECT DISTINCT of every column');
+        self::assertGreaterThanOrEqual(12, $lists, 'the paged lists were found: a wrong directory finds none and passes');
+        self::assertSame([], $byHand, 'a Paginator built by hand counts a SELECT DISTINCT, or sorts every id: use CountedPage');
     }
 }

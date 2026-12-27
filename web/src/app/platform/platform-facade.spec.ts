@@ -81,6 +81,7 @@ const SETTINGS = {
     rows: { key: 'import.max_rows', labelKey: 'l.i', value: 5000, min: 1, max: 5000 },
   },
   phones: { key: 'platform.phones.outside_ranges', value: 'refuse' as 'refuse' | 'keep' },
+  unpaid: { key: 'licensing.unpaid_mode', value: 'read_only' as 'read_only' | 'locked' },
   overrides: [{ key: 'import.max_rows', labelKey: 'l.i', value: 5000 }],
   versions: {
     'support.phone': 4,
@@ -93,6 +94,7 @@ const SETTINGS = {
     'demo.sandboxes_max': 2,
     'import.max_rows': 3,
     'platform.phones.outside_ranges': 5,
+    'licensing.unpaid_mode': 6,
   },
   values: {
     'support.phone': '+216 71 000 000',
@@ -105,6 +107,7 @@ const SETTINGS = {
     'demo.sandboxes_max': 10,
     'import.max_rows': 5000,
     'platform.phones.outside_ranges': 'refuse',
+    'licensing.unpaid_mode': 'read_only',
   } as Readonly<Record<string, unknown>>,
 };
 
@@ -595,6 +598,23 @@ describe('PlatformFacade', () => {
     ]);
     expect(facade.phones()?.value).toBe('keep');
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('saves what a company keeps once unpaid with the version read, and shows what the platform then holds', async () => {
+    expect(await facade.saveUnpaid('locked')).toBe(false);
+    await facade.load();
+    api.saveSettings.mockResolvedValue(undefined);
+    api.settings.mockResolvedValueOnce({
+      ...SETTINGS,
+      unpaid: { ...SETTINGS.unpaid, value: 'locked' },
+    });
+
+    expect(await facade.saveUnpaid('locked')).toBe(true);
+
+    expect(api.saveSettings.mock.calls).toEqual([
+      [[{ key: 'licensing.unpaid_mode', value: 'locked', version: 6 }]],
+    ]);
+    expect(facade.unpaid()?.value).toBe('locked');
   });
 
   it('saves the support channels changed, and only those, together, then shows what the platform holds', async () => {

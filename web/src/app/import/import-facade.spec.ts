@@ -164,6 +164,24 @@ describe('ImportFacade', () => {
       expect(facade.error()).toBeNull();
     });
 
+    it('read again on a failure, holds the guide on screen until the answer and drops the failure said', async () => {
+      api.guide.mockResolvedValueOnce(guide('products', 2000));
+      await facade.load('c1', 'products');
+      api.run.mockRejectedValueOnce(new ImportRefused('failed'));
+      await facade.run('c1', 'products', new File(['x'], 'p.csv'), 'create', true);
+      expect(facade.error()).not.toBeNull();
+      let answer!: (value: unknown) => void;
+      api.guide.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+      const reading = facade.load('c1', 'products', true);
+      expect(facade.guide()?.maxRows).toBe(2000);
+      expect(facade.error()).toBeNull();
+      answer(guide('products', 3000));
+      await reading;
+
+      expect(facade.guide()?.maxRows).toBe(3000);
+    });
+
     it('keeps the guide it has when it cannot be read again, saying nothing', async () => {
       api.guide.mockResolvedValueOnce(guide('products', 2000));
       await facade.load('c1', 'products');

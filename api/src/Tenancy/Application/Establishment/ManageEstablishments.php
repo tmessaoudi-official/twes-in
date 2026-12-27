@@ -37,7 +37,8 @@ use Symfony\Component\Uid\Uuid;
  * A company's establishments: listed, added and revised, each change audited. A code has the shape the company's fiscal
  * preset gives it and is unique in the company; it stays revisable until a numbered document carries it. A company keeps
  * exactly one default: another establishment takes the role, the default never just steps down. A new establishment
- * numbers each document type the way the default establishment does, from one.
+ * numbers each document type the way the default establishment does, from one. One switched off leaves the choices and
+ * comes back; the default never is.
  */
 final readonly class ManageEstablishments implements DeclaresAuditActions
 {
@@ -89,6 +90,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
     public function create(Company $company, EstablishmentDetails $details, ?Uuid $actorUserId): Establishment
     {
         return $this->transactions->run(function () use ($company, $details, $actorUserId): Establishment {
+            self::checkDefaultActive($details);
             $code = $this->checkedCode($company, $details->code);
             if (null !== $this->establishments->ofCodeInCompany($code, $company->getId())) {
                 throw new EstablishmentCodeTaken(\sprintf('The company already has an establishment coded %s.', $code));
@@ -113,6 +115,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             if ($details->isDefault) {
                 $this->handOverDefault($company, $establishment, $now);
             }
+            $establishment->switchTo($details->isActive, $now);
             $this->establishments->save($establishment);
 
             foreach ($numbering as $documentType => [$format, $reset]) {
@@ -148,6 +151,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             if ($establishment->isDefault() && !$details->isDefault) {
                 throw new InvalidEstablishment('isDefault', 'A company keeps one default establishment: make another one the default instead.', 'default_kept');
             }
+            self::checkDefaultActive($details);
 
             $phone = $this->keptPhone($company, $details->phone, $establishment->getPhone());
             self::checkEmail($details->email, $establishment->getEmail());
@@ -157,6 +161,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             if ($details->isDefault && !$establishment->isDefault()) {
                 $this->handOverDefault($company, $establishment, $now);
             }
+            $establishment->switchTo($details->isActive, $now);
             $after = self::fields($establishment);
             $changed = array_keys(array_filter($after, static fn (mixed $value, string $field): bool => $value !== $before[$field], \ARRAY_FILTER_USE_BOTH));
 
@@ -277,6 +282,18 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
         return $code;
     }
 
+    /**
+     * Asked before anything is changed: one handed the role switched off would leave its predecessor stepped down.
+     *
+     * @throws InvalidEstablishment
+     */
+    private static function checkDefaultActive(EstablishmentDetails $details): void
+    {
+        if ($details->isDefault && !$details->isActive) {
+            throw Establishment::defaultStaysActive();
+        }
+    }
+
     private function defaultOf(Company $company): ?Establishment
     {
         return array_find($this->establishments->ofCompany($company->getId()), static fn (Establishment $e): bool => $e->isDefault());
@@ -324,6 +341,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             'phone' => $e->getPhone(),
             'email' => $e->getEmail(),
             'isDefault' => $e->isDefault(),
+            'isActive' => $e->isActive(),
         ];
     }
 

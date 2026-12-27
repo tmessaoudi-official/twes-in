@@ -22,7 +22,6 @@ final class ReportKindsTest extends TestCase
     /** The tables whose changes are said under another kind than their own name. */
     private const array SAID_AS = [
         'invoice_line' => 'invoice',
-        'invoice_line_tax' => 'invoice',
         'customer_credit_entry' => 'customer',
         'stock_lot' => 'stock',
         'stock_movement' => 'stock',

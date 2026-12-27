@@ -33,7 +33,12 @@ class StaticLoader implements TranslateLoader {
       invoices: {
         statuses: { partially_paid: 'Partiellement payée', paid: 'Soldée', overdue: 'En retard' },
         fields: { issueDate: 'Émise le', dueDate: 'Échéance', establishmentId: 'Établissement' },
-        payments: { title: 'Paiements', collect: 'Encaisser', methods: { transfer: 'Virement' } },
+        payments: {
+          title: 'Paiements',
+          collect: 'Encaisser',
+          from_credit: 'Crédit du client',
+          methods: { transfer: 'Virement', other: 'Autre' },
+        },
         due: { left: 'Reste à encaisser', paid_of: '{{paid}} payés sur {{total}}' },
         home: {
           late: '{{days}} j de retard',
@@ -110,6 +115,7 @@ const invoice: InvoiceRow = {
       method: 'transfer',
       reference: 'VIR 882104',
       notes: null,
+      fromCredit: false,
     },
   ],
 };
@@ -119,7 +125,7 @@ const options: InvoiceOptions = {
   currencyScale: 3,
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
-  establishments: [{ id: 'e1', code: 'S', name: 'Siège — Tunis', isDefault: true }],
+  establishments: [{ id: 'e1', code: 'S', name: 'Siège — Tunis', isDefault: true, isActive: true }],
   retiredUnits: [],
   retiredTaxes: [],
   units: [],
@@ -301,6 +307,21 @@ describe('InvoiceSheet', () => {
     expect(text('invoice-sheet-payment-p1')).toContain('12/09/2026');
     expect(text('invoice-sheet-payment-p1')).toContain('VIR 882104');
     expect(text('invoice-sheet-payment-p1')).toContain('5 950,000');
+  });
+
+  it('reads a payment’s notes back, and says one made of the customer’s credit instead of « Autre »', async () => {
+    const [transfer] = invoice.payments;
+    await open({
+      ...invoice,
+      payments: [
+        { ...transfer!, notes: 'Reçu au salon, par Mme Trabelsi' },
+        { ...transfer!, id: 'p2', method: 'other', reference: null, fromCredit: true },
+      ],
+    });
+    expect(text('invoice-sheet-payment-notes-p1')).toBe('Reçu au salon, par Mme Trabelsi');
+    expect(text('invoice-sheet-payment-p2')).toContain('Crédit du client');
+    expect(text('invoice-sheet-payment-p2')).not.toContain('Autre');
+    expect(q('invoice-sheet-payment-notes-p2')).toBeNull();
   });
 
   it('gives a credit note no due day nor terms, which only an invoice has', async () => {

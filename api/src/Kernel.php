@@ -16,6 +16,7 @@ use App\Erasure\Infrastructure\Http\ErasureUndoBounds;
 use App\Files\Infrastructure\AttachmentBounds;
 use App\Files\Infrastructure\Gd\PhotoQualityBounds;
 use App\Files\Infrastructure\Scheduler\UnnamedBytesBounds;
+use App\Identity\Infrastructure\Account\EmailChangeBounds;
 use App\Identity\Infrastructure\Mfa\PendingSecondFactorBounds;
 use App\Identity\Infrastructure\Mfa\RecoveryCodeBounds;
 use App\Identity\Infrastructure\Password\PasswordLengthBounds;
@@ -100,6 +101,7 @@ class Kernel extends BaseKernel
         $container->addCompilerPass(new SupportVisitBounds());
         $container->addCompilerPass(new RecoveryCodeBounds());
         $container->addCompilerPass(new PasswordResetBounds());
+        $container->addCompilerPass(new EmailChangeBounds());
         $container->addCompilerPass(new PasswordLengthBounds());
         $container->addCompilerPass(new MailStopKeysBounds());
         $container->addCompilerPass(new SupportWindowBounds());

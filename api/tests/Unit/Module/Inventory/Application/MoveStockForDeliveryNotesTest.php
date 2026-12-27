@@ -314,6 +314,21 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertSame([['ART-001', 'R1', 'out', '-3.000'], ['ART-001', 'R2', 'out', '-2.000']], \array_slice($this->written(), $before), 'the main home is emptied first, the next takes the rest, and nothing goes below zero');
     }
 
+    /** An expired lot is told apart from one never received wherever it lies, not only at the first place looked in. */
+    public function testAnExpiredLotNamedIsSaidExpiredAtAnyPlaceOfTheEstablishment(): void
+    {
+        $this->laptop->track(ProductTracking::Lot, $this->clock->now());
+        $home = $this->shelf('R1');
+        $main = $this->manage->defaultOf($this->depot);
+        $this->homesAt($this->laptop, $home, $main);
+        $this->keep->receive($this->company, $this->laptop->getId(), $main->getId(), '3', null, new NamedLot('AUGUST', new \DateTimeImmutable('2026-08-31')));
+
+        $skipped = $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '3.000', $this->piece, 'AUGUST')]);
+
+        self::assertCount(1, $skipped);
+        self::assertStringContainsString('expired', $skipped[0]);
+    }
+
     /** Audit 2026-10-06, H-a29: goods in quarantine wait for a decision, so a delivery never takes them, even from a home. */
     public function testADeliveryNeverTakesGoodsFromAQuarantinePlaceEvenOneThatIsAHome(): void
     {

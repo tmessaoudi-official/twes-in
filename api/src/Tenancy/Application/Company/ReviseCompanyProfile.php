@@ -28,7 +28,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A company revises what its documents say about it. Its fiscal preset decides what that may be: a registration number
+ * A company revises what its documents say about it, its own name with it, one name to a company here. Its fiscal preset decides what that may be: a registration number
  * the preset does not know is refused, one it knows must have its shape, one it requires of a company must be there,
  * the VAT regime must be one the preset offers companies, and only a preset offering the débits option, or wording the
  * stamp paid on declaration, lets a company say so. A revision is audited with the names of the fields it
@@ -46,23 +46,40 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
         private Transactions $transactions,
         private RecordVersions $versions,
         private TypedPhones $phones,
+        private CompanyChanges $changes,
     ) {
     }
 
-    /** @throws InvalidCompanyProfile|RecordChanged */
-    public function handle(Company $company, CompanyProfile $profile, ?Uuid $actorUserId, ?int $version = null): Company
+    /**
+     * @param string|null $name the company's own, put right with the rest; null keeps the one it has
+     *
+     * @throws InvalidCompanyProfile|RecordChanged
+     */
+    public function handle(Company $company, CompanyProfile $profile, ?Uuid $actorUserId, ?int $version = null, ?string $name = null): Company
     {
         $profile = $this->checked($company, $profile);
 
-        return $this->transactions->run(function () use ($company, $profile, $actorUserId, $version): Company {
+        return $this->transactions->run(function () use ($company, $profile, $actorUserId, $version, $name): Company {
             $company = $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
             if (null !== $version) {
                 $this->versions->expect($company, $version);
             }
             $changed = $profile->differencesFrom($company->getProfile());
-            if ($company->reviseProfile($profile, $this->clock->now())) {
+            $now = $this->clock->now();
+            $renamed = null !== $name && $name !== $company->getName();
+            if ($renamed) {
+                // Held as a company opened under it holds it, so two at once never both take the name.
+                $this->companies->holdName($name);
+                $this->assertNameIsFree($company, $name);
+                $company->rename($name, $now);
+                $changed = ['name', ...$changed];
+            }
+            if ($company->reviseProfile($profile, $now) || $renamed) {
                 $this->companies->save($company);
                 $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REVISED, $actorUserId, ['fields' => $changed], $company->getId()));
+            }
+            if ($renamed) {
+                $this->changes->said($company, self::REVISED);
             }
 
             return $company;
@@ -75,11 +92,22 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
      *
      * @throws InvalidCompanyProfile|RecordChanged
      */
-    public function assertMayRevise(Company $company, CompanyProfile $profile, ?int $version = null): void
+    public function assertMayRevise(Company $company, CompanyProfile $profile, ?int $version = null, ?string $name = null): void
     {
         $this->checked($company, $profile);
+        if (null !== $name) {
+            $this->assertNameIsFree($company, $name);
+        }
         if (null !== $version) {
             $this->versions->expect($company, $version);
+        }
+    }
+
+    /** @throws InvalidCompanyProfile */
+    private function assertNameIsFree(Company $company, string $name): void
+    {
+        if ($name !== $company->getName() && $this->companies->nameIsTaken($name, $company->getId())) {
+            throw new InvalidCompanyProfile('name', \sprintf('A company named "%s" already exists.', $name), 'company_name_taken');
         }
     }
 

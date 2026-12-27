@@ -91,6 +91,7 @@ describe('SubscriptionApi', () => {
       periodUnit: 'month',
       payments: [],
       canDeclare: true,
+      canWithdraw: false,
     });
 
     const view = await pending;
@@ -124,6 +125,15 @@ describe('SubscriptionApi', () => {
     request.flush(payment);
 
     expect((await declared).status).toBe('declared');
+  });
+
+  it('takes back a payment declared', async () => {
+    const withdrawing = api.withdraw('c1', 'p/1');
+    const request = http.expectOne('/api/companies/c1/subscription/payments/p%2F1/withdraw');
+    expect(request.request.method).toBe('POST');
+    request.flush({ ...payment, status: 'withdrawn' });
+
+    expect((await withdrawing).status).toBe('withdrawn');
   });
 
   it("reads the operator's queue and answers a payment either way", async () => {

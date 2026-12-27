@@ -9,7 +9,17 @@
       "retention_extra_years": "Années gardées en plus après fermeture",
       "licensing_grace_days": "Jours de grâce après la fin d’un abonnement",
       "licensing_hold_days": "Jours d’accès pour un paiement à confirmer",
-      "passkey_sign_in": "Connexion par clé d’accès seule"
+      "passkey_sign_in": "Connexion par clé d’accès seule",
+      "support": {
+        "phone": "Téléphone du support",
+        "whatsapp": "WhatsApp du support",
+        "email": "Adresse e-mail du support",
+        "status_url": "Page d’état du service"
+      },
+      "phones": {
+        "outside_ranges": "Numéro de téléphone hors des plages connues"
+      },
+      "licensing_unpaid_mode": "Accès d’une entreprise en impayé"
     },
     "intro": "Les valeurs par défaut de l’entreprise. Un client, un produit ou un document peut encore en décider autrement.",
     "no_company": "Choisissez d’abord une entreprise.",

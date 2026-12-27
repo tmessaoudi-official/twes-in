@@ -107,6 +107,34 @@ final class UnofferedProductsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'another company answers as a stranger');
     }
 
+    /**
+     * Read by id a product switched off is answered, since an old document names it: the row says it is off, so what
+     * sends products to a new line (« Ajouter à… ») leaves it out rather than have the whole document refused for it.
+     */
+    #[DataProvider('documents')]
+    public function testARowReadByIdSaysWhetherItsProductIsOnSale(string $path, string $permission): void
+    {
+        $this->signedIn([$permission]);
+        $ids = $this->em()->getConnection()->fetchAllKeyValue("SELECT reference, id FROM product WHERE reference IN ('CAF-1', 'CAF-2')");
+
+        $this->getJson($this->companyPath()."/$path?".http_build_query(['ids' => array_values($ids)]));
+
+        self::assertResponseIsSuccessful();
+        $said = array_column($this->jsonList(), 'active', 'reference');
+        ksort($said);
+        self::assertSame(['CAF-1' => true, 'CAF-2' => false], $said);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function documents(): iterable
+    {
+        foreach (self::readers() as $name => $reader) {
+            if ('stock' !== $name) {
+                yield $name => $reader;
+            }
+        }
+    }
+
     /** @return iterable<string, array{string, string, array{deactivated: int, services: int, notStocked: int}}> */
     public static function selectors(): iterable
     {

@@ -41,7 +41,13 @@ import type {
   PlatformSwitch,
   SupportChannel,
 } from './platform-types';
-import { PLATFORM_COUNTRY, PLATFORM_PHONES, type PlatformPhones } from './platform-types';
+import {
+  PLATFORM_COUNTRY,
+  PLATFORM_PHONES,
+  PLATFORM_UNPAID,
+  type PlatformPhones,
+  type PlatformUnpaid,
+} from './platform-types';
 import { refusedFor } from '../shared/errors/said-already';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
@@ -203,6 +209,7 @@ export class PlatformApi {
         },
         country: platformCountry(rows),
         phones: platformPhones(rows),
+        unpaid: platformUnpaid(rows),
         versions: platformVersions(rows),
         overrides: rows.flatMap((row) =>
           row.key === undefined || row.source !== 'platform'
@@ -491,6 +498,13 @@ function platformPhones(rows: readonly SettingSettingRead[]): PlatformPhones | n
   const row = rows.find((each) => each.key === PLATFORM_PHONES);
   const value = row?.value ?? row?.default;
   return value === 'refuse' || value === 'keep' ? { key: PLATFORM_PHONES, value } : null;
+}
+
+/** What a company keeps once unpaid, its default while none is set; null where the API declares no such setting. */
+function platformUnpaid(rows: readonly SettingSettingRead[]): PlatformUnpaid | null {
+  const row = rows.find((each) => each.key === PLATFORM_UNPAID);
+  const value = row?.value ?? row?.default;
+  return value === 'read_only' || value === 'locked' ? { key: PLATFORM_UNPAID, value } : null;
 }
 
 function toNumber(row: SettingSettingRead): PlatformNumber {

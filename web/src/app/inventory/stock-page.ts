@@ -17,9 +17,10 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { debounceTime, map, startWith } from 'rxjs';
+import { debounceTime, firstValueFrom, map, startWith } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { DescriptorForm } from '../shared/form/descriptor-form';
@@ -72,10 +73,13 @@ import type {
   StockOperation,
   StockProductOption,
   StockVendorOption,
+  StockLotRow,
   StockSearch,
 } from './inventory-types';
 import { countAddress, isStockOperation, movementAddress } from './inventory-types';
+import { Corrections } from '../shared/feedback/corrections';
 import { Feedback } from '../shared/feedback/feedback';
+import { LotDateDialog, type LotDateDialogData } from './corrections/lot-date-dialog';
 import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { addCount } from '../shared/scan/scan-lines';
@@ -115,6 +119,8 @@ export class StockPage implements OnInit {
   private readonly facade = inject(InventoryFacade);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
+  private readonly corrections = inject(Corrections);
+  private readonly dialog = inject(MatDialog);
   private readonly productScans = inject(ProductScans);
   private readonly typingPause = inject(TYPING_PAUSE);
 
@@ -180,6 +186,15 @@ export class StockPage implements OnInit {
           confirmLabel: 'inventory.stock.release_confirm',
           keepLabel: 'inventory.stock.release_keep',
         }),
+      },
+      {
+        id: 'lot_date',
+        label: 'lot_date.action',
+        icon: 'event_note',
+        rare: true,
+        run: (row) => void this.correctDate(row),
+        disabled: () => this.busy(),
+        shown: (row) => this.mayWrite() && row.lotId !== null,
       },
     ],
   }));
@@ -420,6 +435,35 @@ export class StockPage implements OnInit {
     if (await this.facade.releaseLot(companyId, row.lotId)) {
       this.feedback.effect('inventory.stock.released', { lot: row.lotCode ?? '' }, 'definitif');
     }
+  }
+
+  /** A lot's date typed wrong is put right where the lot shows, « Annuler » putting the one before back. */
+  protected async correctDate(row: StockListRow): Promise<void> {
+    const companyId = this.company()?.id;
+    const lotId = row.lotId;
+    if (!companyId || lotId === null) return;
+    const correct = (expiresOn: string | null) =>
+      this.facade.correctLotDate(companyId, lotId, expiresOn);
+    const kept = await firstValueFrom(
+      this.dialog
+        .open<LotDateDialog, LotDateDialogData, StockLotRow | null>(LotDateDialog, {
+          data: { row, correct },
+          autoFocus: 'first-tabbable',
+        })
+        .afterClosed(),
+    );
+    if (!kept || kept.expiresOn === row.lotExpiresOn) return;
+    this.corrections.say<StockLotRow, { expiresOn: string | null; released: boolean }>({
+      said: (now, before) =>
+        before.released && !now.released ? 'lot_date.corrected_unreleased' : 'lot_date.corrected',
+      before: { expiresOn: row.lotExpiresOn, released: row.lotReleased },
+      now: { expiresOn: kept.expiresOn, released: kept.releasedAt !== null },
+      correct: ({ expiresOn }) => correct(expiresOn),
+      valueOf: (lot) => ({ expiresOn: lot.expiresOn, released: lot.releasedAt !== null }),
+      undoRefused: 'lot_date.undo_refused',
+      facade: this.facade,
+      errors: 'inventory.errors',
+    });
   }
 
   constructor() {

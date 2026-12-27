@@ -80,7 +80,7 @@
       {%- for line in statement.lines %}
         <tr>
           <td>{{ line.day|date(dateFormat, 'UTC') }}</td>
-          <td>{{ ('statement.' ~ line.kind)|trans({}, t, locale) }} <bdi>{{ line.number }}</bdi>{% if line.reference %} <span class="muted">· <bdi>{{ line.reference }}</bdi></span>{% endif %}</td>
+          <td>{{ ('statement.' ~ line.kind)|trans({}, t, locale) }} <bdi>{{ line.number }}</bdi>{% if line.fromCredit %} <span class="muted">· {{ 'statement.from_credit'|trans({}, t, locale) }}</span>{% elseif line.reference %} <span class="muted">· <bdi>{{ line.reference }}</bdi></span>{% endif %}</td>
           <td class="number">{% if line.debit|trim('0.-', 'both') != '' %}{{ line.debit|decimal(scale, locale, page.numberFormat) }}{% endif %}</td>
           <td class="number">{% if line.credit|trim('0.-', 'both') != '' %}{{ line.credit|decimal(scale, locale, page.numberFormat) }}{% endif %}</td>
           <td class="number">{{ line.balance|decimal(scale, locale, page.numberFormat) }}</td>

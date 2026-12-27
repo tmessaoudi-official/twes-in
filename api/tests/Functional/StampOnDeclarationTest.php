@@ -123,7 +123,7 @@ final class StampOnDeclarationTest extends ApiTestCase
      */
     private function revisable(array $profile): array
     {
-        return array_intersect_key($profile, array_flip(['version', 'legalName', 'legalForm', 'identifiers', 'addressLine1', 'addressLine2', 'postalCode', 'city', 'email', 'phone', 'website', 'iban', 'bic', 'vatRegime', 'invoiceFooterText', 'latePenaltyText', 'vatOnDebits', 'stampOnDeclaration', 'stampAuthorization']));
+        return array_intersect_key($profile, array_flip(['version', 'name', 'legalName', 'legalForm', 'identifiers', 'addressLine1', 'addressLine2', 'postalCode', 'city', 'email', 'phone', 'website', 'iban', 'bic', 'vatRegime', 'invoiceFooterText', 'latePenaltyText', 'vatOnDebits', 'stampOnDeclaration', 'stampAuthorization']));
     }
 
     private function unit(string $code): \App\Fiscal\Domain\Model\Unit

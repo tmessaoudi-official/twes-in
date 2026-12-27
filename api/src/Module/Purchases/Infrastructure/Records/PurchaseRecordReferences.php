@@ -33,6 +33,7 @@ final readonly class PurchaseRecordReferences implements DeclaresRecordReference
     public function references(): array
     {
         return [
+            RecordReference::uses('purchase_order', 'establishment_id', 'establishment', RecordMerge::Ignored, 'An order is received at its establishment, a draft too.'),
             RecordReference::owned('purchase_order_line', 'purchase_order_id', 'purchase_order', RecordMerge::Ignored, 'A line is part of its draft: it goes with it and comes back with it.'),
             RecordReference::uses('goods_receipt', 'purchase_order_id', 'purchase_order', RecordMerge::Ignored, 'A receipt names the order it took goods in for; a draft has none.'),
             RecordReference::uses('goods_receipt_line', 'purchase_order_line_id', 'purchase_order', RecordMerge::Ignored, 'A receipt\'s line names the order line it took in.')

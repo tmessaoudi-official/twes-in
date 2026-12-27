@@ -427,6 +427,22 @@ class Company
         );
     }
 
+    /**
+     * Puts its name right: a document issued or sent keeps the one it was printed with (`SellerSnapshot`).
+     *
+     * @return bool whether it was another name
+     */
+    public function rename(string $name, \DateTimeImmutable $now): bool
+    {
+        if ($name === $this->name) {
+            return false;
+        }
+        $this->name = $name;
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
     /** @return bool whether this changed anything, so a caller records a revision only when there was one */
     public function reviseProfile(CompanyProfile $profile, \DateTimeImmutable $now): bool
     {

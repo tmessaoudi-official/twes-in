@@ -37,13 +37,13 @@ interface PaymentDeclarationRepository
     public function waiting(): array;
 
     /**
-     * When each of the named companies declared the payment it is waiting on, by company id.
+     * Where the hold of the payment each of the named companies is waiting on starts, by company id.
      *
      * @param list<Uuid> $companyIds
      *
      * @return array<string, \DateTimeImmutable>
      */
-    public function openDeclaredAt(array $companyIds): array;
+    public function openHeldSince(array $companyIds): array;
 
     public function save(PaymentDeclaration $declaration): void;
 }

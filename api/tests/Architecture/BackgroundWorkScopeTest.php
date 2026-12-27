@@ -15,11 +15,13 @@ use App\Demo\Infrastructure\Messenger\SandboxToBuildHandler;
 use App\Demo\Infrastructure\Scheduler\TendDemoSandboxesEveryFiveMinutes;
 use App\Erasure\Infrastructure\Scheduler\EndErasuresEveryQuarterHour;
 use App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour;
+use App\Identity\Infrastructure\Account\EmailChangeToMailHandler;
 use App\Identity\Infrastructure\Mail\AccountDeletionKeptToMailHandler;
 use App\Identity\Infrastructure\Mail\AccountDeletionToMailHandler;
 use App\Identity\Infrastructure\Mail\SecurityNoticeToMailHandler;
 use App\Identity\Infrastructure\Password\PasswordResetAskedHandler;
 use App\Identity\Infrastructure\Scheduler\FinalizeAccountDeletionsEveryNight;
+use App\Identity\Infrastructure\Scheduler\ForgetEmailChangesEveryHour;
 use App\Identity\Infrastructure\Scheduler\RemoveExpiredSessionsEveryHour;
 use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
@@ -74,6 +76,8 @@ final class BackgroundWorkScopeTest extends TestCase
         InvitationToMailHandler::class => 'the invitation by its id, and the company that invitation names',
         NotificationToMailHandler::class => 'the person and the company the message names, both by id',
         UnsentMailHandler::class => 'the account by its id, no company: told to the operators, whose own notices belong to none',
+        EmailChangeToMailHandler::class => 'the change of address by its id, no company: how a person signs in belongs to the account',
+        ForgetEmailChangesEveryHour::class => 'every account at once, on purpose: a change of address nobody confirmed goes by its age alone',
         PasswordResetAskedHandler::class => 'an address, no company: a password belongs to the account',
         PurgeFailedSignInAddressesEveryNight::class => 'every company at once, on purpose: a failed sign-in is purged by its age alone, and it names no company',
         SecurityNoticeToMailHandler::class => 'the account by its id, no company: how a person signs in belongs to the account',
@@ -90,7 +94,7 @@ final class BackgroundWorkScopeTest extends TestCase
         MarkKeptVendorContactsEveryNight::class => 'each vendor keeping a refused value, of an active company with the vendors module on, handed to the use case with its company',
         TellRunOutInvitationsEveryHour::class => 'every company at once, on purpose: an invitation runs out by its date alone, and each one told names its own company, to its sender only while still a member of it',
         TellLapsingSubscriptionsEveryHour::class => 'every company at once, on purpose: a subscription ends by its date alone, and each one told names its own company, to that company\'s owners only',
-        TellClosedCompaniesNearRemovalEveryNight::class => 'each closed company whose removal draws near, by its own id, told to that company\'s owners only',
+        TellClosedCompaniesNearRemovalEveryNight::class => 'each closed company whose removal draws near, by its own id, told to that company\'s owners and to the platform\'s operators',
         RemindLateInvoicesEveryHour::class => 'each active company with the invoices module on, handed to the use case one at a time',
         StoreMissingInvoicePdfsEveryQuarterHour::class => 'each active company with the invoices module on, handed to the use case one at a time, which reads that company\'s documents only',
         StoreMissingDeliveryNotePdfsEveryQuarterHour::class => 'each active company with the delivery notes module on, handed to the use case one at a time, which reads that company\'s notes only',

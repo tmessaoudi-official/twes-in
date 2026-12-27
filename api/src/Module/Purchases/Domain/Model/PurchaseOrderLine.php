@@ -130,6 +130,12 @@ class PurchaseOrderLine implements CompanyOwned
         $this->received = Decimal::format(Decimal::of($this->received)->add(Decimal::of($quantity)), PurchaseOrderLineDetails::QUANTITY_DECIMALS);
     }
 
+    /** @internal a receipt is cancelled by PurchaseOrder, once, with the quantity it brought */
+    public function giveBack(string $quantity): void
+    {
+        $this->received = Decimal::format(Decimal::of($this->received)->sub(Decimal::of($quantity)), PurchaseOrderLineDetails::QUANTITY_DECIMALS);
+    }
+
     public function getId(): Uuid
     {
         return $this->id;

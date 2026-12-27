@@ -250,8 +250,8 @@
           "name": "Nom ou raison sociale de l’éditeur",
           "address": "Adresse du siège",
           "registration": "Immatriculation (RNE, RCS, matricule fiscal…)",
-          "email": "Adresse de contact",
-          "phone": "Téléphone",
+          "email": "Adresse de contact de l’éditeur",
+          "phone": "Téléphone de l’éditeur",
           "director": "Directeur ou directrice de la publication"
         },
         "host": {
@@ -324,6 +324,7 @@
         "account_deletion": "Suppressions de compte",
         "account_deletion_kept": "Comptes gardés",
         "company_decision": "Décisions sur une entreprise",
+        "email_change": "Changements d’adresse e-mail",
         "invitation": "Invitations",
         "notification": "Notifications",
         "password_reset": "Mots de passe oubliés",
@@ -389,6 +390,12 @@
     "overrides": {
       "title": "Valeurs changées sur cette installation",
       "intro": "Chaque paramètre ci-dessous a une valeur choisie ici. « Réinitialiser » le ramène à la valeur livrée ; « Annuler » sur le message la remet."
+    },
+    "unpaid": {
+      "title": "Abonnements impayés",
+      "intro": "Ce que garde une entreprise une fois passés sa période, ses jours de grâce et tout paiement à confirmer. Ce choix vaut pour chaque entreprise dont l’abonnement ne dit pas autre chose ; « Bloquée » ne laisse à ses membres que la page de l’abonnement.",
+      "save": "Enregistrer",
+      "saved": "Accès des entreprises en impayé enregistré."
     }
   }
 }

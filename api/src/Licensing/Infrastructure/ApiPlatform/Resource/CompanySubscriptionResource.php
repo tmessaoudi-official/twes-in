@@ -116,6 +116,11 @@ final class CompanySubscriptionResource
     #[Groups([self::READ])]
     public bool $canDeclare = false;
 
+    /** Whether the caller may withdraw the payment waiting: the page offers it, the POST enforces it. */
+    #[ApiProperty(writable: false, required: true)]
+    #[Groups([self::READ])]
+    public bool $canWithdraw = false;
+
     /**
      * @param list<PaymentDeclaration> $payments newest first
      */
@@ -141,6 +146,7 @@ final class CompanySubscriptionResource
         $resource->openPayment = null === $open ? null : PaymentDeclarationResource::of($open);
         $resource->payments = array_map(PaymentDeclarationResource::of(...), $payments);
         $resource->canDeclare = $mayPay && null === $open;
+        $resource->canWithdraw = $mayPay && null !== $open;
 
         return $resource;
     }

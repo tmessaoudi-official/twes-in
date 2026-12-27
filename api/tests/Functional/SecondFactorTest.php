@@ -168,11 +168,11 @@ final class SecondFactorTest extends ApiTestCase
     {
         $this->enrolledUser('someone@twes.local');
         $this->login('someone@twes.local', self::PASSWORD);
-        $before = $this->client->getCookieJar()->get(self::SESSION_COOKIE)?->getValue();
+        $before = $this->sessionId();
 
         $this->postJson('/api/auth/mfa/verify', ['code' => $this->currentCode()]);
         self::assertResponseIsSuccessful();
-        $after = $this->client->getCookieJar()->get(self::SESSION_COOKIE)?->getValue();
+        $after = $this->sessionId();
 
         self::assertNotNull($before, 'the password step keeps the half-login in a session');
         self::assertNotNull($after);

@@ -23,6 +23,7 @@ use App\Module\Purchases\Application\Receivers\PurchaseReceiptSettings;
 use App\Module\Purchases\Domain\Exception\InvalidPurchaseOrder;
 use App\Module\Purchases\Domain\Exception\PurchaseOrderTransitionRefused;
 use App\Module\Purchases\Domain\Model\GoodsReceipt;
+use App\Module\Purchases\Domain\Model\GoodsReceiptLine;
 use App\Module\Purchases\Domain\Model\PurchaseOrder;
 use App\Module\Purchases\Domain\Model\PurchaseOrderLine;
 use App\Module\Purchases\Domain\Repository\PurchaseOrderRepository;
@@ -57,6 +58,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
     public const string CLOSED = 'purchase_order.closed';
     public const string CANCELLED = 'purchase_order.cancelled';
     public const string RECEIVER_CORRECTED = 'purchase_order.receiver_corrected';
+    public const string RECEIPT_CANCELLED = 'purchase_order.receipt_cancelled';
 
     public function __construct(
         private PurchaseOrderRepository $orders,
@@ -186,6 +188,40 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
     }
 
     /**
+     * « Annuler cette réception »: a receipt recorded by mistake, its goods taken off the shelves in the same
+     * transaction and expected again by the order. What the stock refuses, goods counted or gone since, refuses it whole.
+     *
+     * @param bool $seesCost whether whoever cancels reads costs, so what the receipt leaves of them is said with its figures
+     *
+     * @throws PurchaseOrderNotFound
+     * @throws GoodsReceiptNotFound           when the order has no receipt of that id
+     * @throws PurchaseOrderTransitionRefused
+     */
+    public function cancelReceipt(Company $company, Uuid $id, Uuid $receiptId, bool $seesCost, ?Uuid $actorUserId): PurchaseOrder
+    {
+        return $this->transactions->run(function () use ($company, $id, $receiptId, $seesCost, $actorUserId): PurchaseOrder {
+            $order = $this->locked($company, $id);
+            if (!$order->hasReceipt($receiptId)) {
+                throw new GoodsReceiptNotFound('No such receipt of this order.');
+            }
+            $receipt = $order->cancelReceipt($receiptId, $this->clock->now(), $actorUserId);
+            $lines = array_map(static fn (GoodsReceiptLine $line): Uuid => $line->getId(), $receipt->getLines());
+            if ([] === $lines) {
+                throw new \LogicException('The order records no receipt without lines.');
+            }
+            try {
+                $this->stock->takeBack($company, $lines, $seesCost, $actorUserId);
+            } catch (IntakeRefused $refused) {
+                throw new PurchaseOrderTransitionRefused($refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params);
+            }
+            $this->orders->save($order);
+            $this->record($company, $order, self::RECEIPT_CANCELLED, ['receiptId' => $receiptId->toRfc4122(), 'status' => $order->getStatus()->value], $actorUserId);
+
+            return $order;
+        });
+    }
+
+    /**
      * Who received a receipt's goods, put right, or nobody when someone was named by mistake. Recorded on the order by
      * the field it changed, never the name: the journal keeps no one's name. The same receiver sent again changes and
      * records nothing.
@@ -272,6 +308,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
         return [
             self::CANCELLED => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),
             self::CLOSED => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),
+            self::RECEIPT_CANCELLED => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),
             self::RECEIVED => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),
             self::RECEIVER_CORRECTED => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),
             self::SENT => new Recorded(ManagePurchaseOrders::ENTITY_TYPE, AuditScope::Company),

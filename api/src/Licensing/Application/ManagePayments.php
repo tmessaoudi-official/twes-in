@@ -37,7 +37,8 @@ use Symfony\Component\Uid\Uuid;
  * Cash and transfers (docs/SPEC.md § 7, 2026-09-17): a company declares what it paid, the operator confirms or rejects
  * it, and only a confirmation carries the covered time forward. One declaration waits at a time, so a company cannot
  * keep itself open by declaring again and again; a declaration held the lock off for the hold days either way, and a
- * rejection ends that at once.
+ * rejection ends that at once. Its company may withdraw it while it waits, which ends the hold too: the one declared
+ * next takes the hold up where it started, never a new one.
  *
  * Who is told is told through the notification centre, in the declaration's or the decision's own unit: its mails are
  * queued there, so a mail server out of reach delays them and fails nothing, and nothing is told of a change that
@@ -49,9 +50,11 @@ final readonly class ManagePayments implements DeclaresAuditActions
     public const string DECLARED = 'subscription.payment_declared';
     public const string CONFIRMED = 'subscription.payment_confirmed';
     public const string REJECTED = 'subscription.payment_rejected';
+    public const string WITHDRAWN = 'subscription.payment_withdrawn';
     /** What the operator and the company's owners see in their notification centre. */
     public const string NOTIFICATION_DECLARED = 'subscription.payment_declared';
     public const string NOTIFICATION_DECIDED = 'subscription.payment_decided';
+    public const string NOTIFICATION_WITHDRAWN = 'subscription.payment_withdrawn';
 
     public function __construct(
         private PaymentDeclarationRepository $declarations,
@@ -72,9 +75,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
      */
     public function declare(Company $company, DeclaredPayment $payment, Uuid $userId): PaymentDeclaration
     {
-        if (null === $this->subscriptions->ofCompany($company->getId())) {
-            throw new SubscriptionNotManaged('This company has no subscription to pay for.');
-        }
+        $subscription = $this->subscriptions->ofCompany($company->getId()) ?? throw new SubscriptionNotManaged('This company has no subscription to pay for.');
         if (!$this->scales->knows($payment->currency)) {
             throw new InvalidPayment('currency', 'An ISO 4217 code.', 'unknown_currency');
         }
@@ -82,11 +83,37 @@ final readonly class ManagePayments implements DeclaresAuditActions
             throw new PaymentAlreadyDeclared('A payment is already waiting for a decision.');
         }
 
-        return $this->transactions->run(function () use ($company, $payment, $userId): PaymentDeclaration {
-            $declaration = new PaymentDeclaration($company, $payment, $userId, $this->clock->now());
+        $before = $this->declarations->ofCompany($company->getId(), 1)[0] ?? null;
+        $holdSince = $before?->holdHandedOn($subscription->getTerms()->coveredUntil());
+
+        return $this->transactions->run(function () use ($company, $payment, $userId, $holdSince): PaymentDeclaration {
+            $declaration = new PaymentDeclaration($company, $payment, $userId, $this->clock->now(), $holdSince);
             $this->declarations->save($declaration);
             $this->record($declaration, self::DECLARED, $userId);
-            $this->tellOperators($declaration);
+            $this->tellOperators($declaration, self::NOTIFICATION_DECLARED);
+
+            return $declaration;
+        });
+    }
+
+    /**
+     * The company takes back what it declared, before the operator answers: the hold it gave ends at once.
+     *
+     * @throws PaymentNotFound when the company declared no such payment
+     * @throws InvalidPayment  when it was already decided or withdrawn
+     */
+    public function withdraw(Company $company, Uuid $declarationId, Uuid $userId): PaymentDeclaration
+    {
+        return $this->transactions->run(function () use ($company, $declarationId, $userId): PaymentDeclaration {
+            // Held and read afresh, as a decision holds it: whichever of the two comes second is refused.
+            $declaration = $this->declarations->lockedOfId($declarationId);
+            if (null === $declaration || !$declaration->getCompany()->getId()->equals($company->getId())) {
+                throw new PaymentNotFound('No such payment declaration.');
+            }
+            $declaration->withdraw($userId, $this->clock->now());
+            $this->declarations->save($declaration);
+            $this->record($declaration, self::WITHDRAWN, $userId);
+            $this->tellOperators($declaration, self::NOTIFICATION_WITHDRAWN);
 
             return $declaration;
         });
@@ -96,7 +123,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
      * @param int $periods how many billing periods the payment covers; ignored when it is rejected
      *
      * @throws PaymentNotFound
-     * @throws InvalidPayment      when it was already decided, or confirmed for a company with no subscription left
+     * @throws InvalidPayment      when it was already decided or withdrawn, or confirmed for a company with no subscription left
      * @throws InvalidSubscription when the periods would carry the covered time past the last day it may reach
      */
     public function decide(Uuid $declarationId, bool $confirmed, Uuid $operatorId, ?string $note = null, int $periods = 1): PaymentDeclaration
@@ -127,13 +154,13 @@ final readonly class ManagePayments implements DeclaresAuditActions
         $this->subscriptions->save($subscription);
     }
 
-    private function tellOperators(PaymentDeclaration $declaration): void
+    private function tellOperators(PaymentDeclaration $declaration, string $type): void
     {
         $company = $declaration->getCompany();
         foreach ($this->users->platformOperators() as $operator) {
             $this->notifications->publish(new Notification(
                 'user:'.$operator->getId()->toRfc4122(),
-                self::NOTIFICATION_DECLARED,
+                $type,
                 [
                     'company' => $company->getName(),
                     'amount' => $declaration->getAmount(),
@@ -184,6 +211,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
             self::CONFIRMED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::DECLARED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REJECTED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
+            self::WITHDRAWN => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
     }
 }

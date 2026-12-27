@@ -36,6 +36,7 @@ final readonly class StockFloorRecords implements DeclaresRecordReferences
             RecordReference::owned('venue_structure', 'area_id', 'venue_area', RecordMerge::Ignored, 'A wall or a door is drawn on its floor and goes with it.'),
             RecordReference::placed('stock_location', 'spot_id', 'venue_area', 'A location is only drawn on one of the floor\'s rectangles: taken off the plan with it, the location stays in the stock.')
                 ->below('venue_spot', 'area_id'),
+            RecordReference::uses('venue_area', 'establishment_id', 'establishment', RecordMerge::Ignored, 'A floor drawn is a drawing of the establishment: it is deleted first, by whoever drew it.'),
         ];
     }
 }

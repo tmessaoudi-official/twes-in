@@ -42,6 +42,7 @@ const unpaid: SubscriptionView = {
   openPayment: null,
   payments: [],
   canDeclare: true,
+  canWithdraw: false,
 };
 const held: SubscriptionView = {
   ...unpaid,
@@ -51,6 +52,7 @@ const held: SubscriptionView = {
   openPayment: declared,
   payments: [declared],
   canDeclare: false,
+  canWithdraw: true,
 };
 
 // The proof dialog is answered by the test; `retrying` itself is StepUp's own.
@@ -62,6 +64,7 @@ describe('SubscriptionFacade', () => {
   const api = {
     ofCompany: vi.fn(),
     declare: vi.fn(),
+    withdraw: vi.fn(),
     waiting: vi.fn(),
     confirm: vi.fn(),
     reject: vi.fn(),
@@ -125,6 +128,17 @@ describe('SubscriptionFacade', () => {
     expect(await facade.declare('c1', { ...declared, currency: 'TND' })).toBe(true);
 
     expect(facade.subscription()?.stage).toBe('held');
+    expect(auth.refresh).toHaveBeenCalled();
+  });
+
+  it('reads the session again after withdrawing, because the hold ended with the declaration', async () => {
+    api.withdraw.mockResolvedValue({ ...declared, status: 'withdrawn' });
+    api.ofCompany.mockResolvedValue(unpaid);
+
+    expect(await facade.withdraw('c1', declared.id)).toBe(true);
+
+    expect(api.withdraw).toHaveBeenCalledWith('c1', declared.id);
+    expect(facade.subscription()?.stage).toBe('unpaid');
     expect(auth.refresh).toHaveBeenCalled();
   });
 

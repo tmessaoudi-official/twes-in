@@ -83,6 +83,11 @@ final class PaymentResource
     #[Groups([self::READ, self::WRITE])]
     public ?string $reference = null;
 
+    /** Whether it was paid from the customer's credit balance (POST .../apply-credit): its method is then `other`, its reference null. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $fromCredit = false;
+
     #[Assert\Length(max: PaymentDetails::NOTES_MAX, groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $notes = null;
@@ -110,6 +115,7 @@ final class PaymentResource
         $resource->amount = $payment->getAmount();
         $resource->method = $payment->getMethod()->value;
         $resource->reference = $payment->getReference();
+        $resource->fromCredit = $payment->isFromCredit();
         $resource->notes = $payment->getNotes();
         $resource->recordedBy = $payment->getRecordedBy()?->toRfc4122();
         $resource->createdAt = $payment->getCreatedAt()->format(\DATE_ATOM);

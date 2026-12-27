@@ -23,8 +23,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A payment a company says it made, waiting for an operator's decision (docs/SPEC.md § 7, 2026-09-17). Many are paid in
  * cash, so nothing here takes money: the company declares, the operator confirms or rejects, and only a confirmation
- * carries the subscription's covered time forward. Every declaration is kept, decided or not, as the ledger of what was
- * said and answered.
+ * carries the subscription's covered time forward. While it waits, its company may withdraw it, typed wrong, to declare
+ * the right one. Every declaration is kept, decided, withdrawn or waiting, as the ledger of what was said and answered.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'payment_declaration')]
@@ -71,6 +71,14 @@ class PaymentDeclaration implements CompanyOwned
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $declaredAt;
 
+    /**
+     * Where the hold it gives starts when it takes the place of one withdrawn: with that one, so withdrawing and
+     * declaring again never keeps a company open longer than one declaration would. Null, it starts with this one.
+     */
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $holdSince;
+
+    /** The operator who answered it, or the member who withdrew it. */
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $decidedBy = null;
 
@@ -84,7 +92,8 @@ class PaymentDeclaration implements CompanyOwned
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $periodsCovered = null;
 
-    public function __construct(Company $company, DeclaredPayment $payment, Uuid $declaredBy, \DateTimeImmutable $now)
+    /** @param \DateTimeImmutable|null $holdSince where its hold starts when it takes the place of one withdrawn */
+    public function __construct(Company $company, DeclaredPayment $payment, Uuid $declaredBy, \DateTimeImmutable $now, ?\DateTimeImmutable $holdSince = null)
     {
         $this->id = Uuid::v7();
         $this->company = $company;
@@ -97,12 +106,13 @@ class PaymentDeclaration implements CompanyOwned
         $this->status = DeclarationStatus::Declared->value;
         $this->declaredBy = $declaredBy;
         $this->declaredAt = $now;
+        $this->holdSince = $holdSince;
     }
 
     /**
      * @param int $periods the billing periods the operator takes it for
      *
-     * @throws InvalidPayment when it was already decided: a decision is made once
+     * @throws InvalidPayment when it was already decided or withdrawn: a decision is made once
      */
     public function confirm(Uuid $operatorId, \DateTimeImmutable $now, ?string $note, int $periods): void
     {
@@ -110,10 +120,30 @@ class PaymentDeclaration implements CompanyOwned
         $this->periodsCovered = $periods;
     }
 
-    /** @throws InvalidPayment when it was already decided */
+    /** @throws InvalidPayment when it was already decided or withdrawn */
     public function reject(Uuid $operatorId, \DateTimeImmutable $now, ?string $note): void
     {
         $this->decide(DeclarationStatus::Rejected, $operatorId, $now, $note);
+    }
+
+    /**
+     * Taken back by its company before any answer.
+     *
+     * @throws InvalidPayment when it was already decided or withdrawn
+     */
+    public function withdraw(Uuid $memberId, \DateTimeImmutable $now): void
+    {
+        $this->decide(DeclarationStatus::Withdrawn, $memberId, $now, null);
+    }
+
+    /**
+     * Where the hold of the declaration that follows this one starts: with this one's when it was withdrawn since the
+     * time paid for ended, else null, that declaration's own moment. An operator's answer starts afresh, and so does a
+     * lapse this one came before.
+     */
+    public function holdHandedOn(\DateTimeImmutable $coveredUntil): ?\DateTimeImmutable
+    {
+        return DeclarationStatus::Withdrawn === $this->getStatus() && $this->getHeldSince() > $coveredUntil ? $this->getHeldSince() : null;
     }
 
     public function isOpen(): bool
@@ -176,6 +206,12 @@ class PaymentDeclaration implements CompanyOwned
         return $this->declaredAt;
     }
 
+    /** The moment the hold it gives its company starts. */
+    public function getHeldSince(): \DateTimeImmutable
+    {
+        return $this->holdSince ?? $this->declaredAt;
+    }
+
     public function getDecidedBy(): ?Uuid
     {
         return $this->decidedBy;
@@ -196,17 +232,17 @@ class PaymentDeclaration implements CompanyOwned
         return $this->periodsCovered;
     }
 
-    private function decide(DeclarationStatus $status, Uuid $operatorId, \DateTimeImmutable $now, ?string $note): void
+    private function decide(DeclarationStatus $status, Uuid $accountId, \DateTimeImmutable $now, ?string $note): void
     {
         if (!$this->isOpen()) {
-            throw new InvalidPayment('', 'This payment was already decided.', InvalidPayment::ALREADY_DECIDED);
+            throw new InvalidPayment('', 'This payment was already decided or withdrawn.', InvalidPayment::ALREADY_DECIDED);
         }
         $note = self::trimmed($note);
         if (null !== $note && mb_strlen($note) > DeclaredPayment::NOTE_MAX) {
             throw new InvalidPayment('decisionNote', \sprintf('At most %d characters.', DeclaredPayment::NOTE_MAX), 'invalid_text', ['max' => DeclaredPayment::NOTE_MAX]);
         }
         $this->status = $status->value;
-        $this->decidedBy = $operatorId;
+        $this->decidedBy = $accountId;
         $this->decidedAt = $now;
         $this->decisionNote = $note;
     }

@@ -24,6 +24,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
@@ -101,7 +102,7 @@ final readonly class ImportStock
         if (null !== $home) {
             return $home;
         }
-        $establishments = $this->establishments->ofCompany($company->getId());
+        $establishments = array_values(array_filter($this->establishments->ofCompany($company->getId()), static fn (Establishment $establishment): bool => $establishment->isActive()));
         if ([] === $mains && 1 === \count($establishments)) {
             return $this->manageLocations->defaultOf($establishments[0]);
         }

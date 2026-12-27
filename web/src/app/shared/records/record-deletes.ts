@@ -53,6 +53,7 @@ export const DELETABLE_SUBJECTS = [
   'customer_group',
   'stock_location',
   'venue_area',
+  'establishment',
 ] as const;
 
 /** The refusals of an undo sent again, each the outcome it already had. */
@@ -398,7 +399,11 @@ export class RecordDeletes {
     } else {
       // The time to undo, which `removal_final` names, is the operator's.
       const { key, params } = refusalKey('records.errors', refusal.code);
-      this.feedback.failure(key, { ...params, duration: this.durations.recordsUndoable() });
+      this.feedback.failure(key, {
+        ...params,
+        ...refusal.params,
+        duration: this.durations.recordsUndoable(),
+      });
     }
   }
 

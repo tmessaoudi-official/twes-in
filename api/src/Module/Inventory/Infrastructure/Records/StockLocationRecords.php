@@ -36,6 +36,18 @@ final readonly class StockLocationRecords implements DeclaresRecordReferences
             RecordReference::uses('stock_movement', 'location_id', 'stock_location', RecordMerge::Ignored, 'A movement names the place the goods went in or out of.'),
             RecordReference::uses('goods_receipt_line', 'location_id', 'stock_location', RecordMerge::Ignored, 'A receipt names the place the goods were put.'),
             RecordReference::owned('product_home_location', 'location_id', 'stock_location', RecordMerge::Ignored, 'A product kept at the place loses that home with it and finds it again when it comes back.'),
+            // An establishment's whole tree goes with it, its default place included, while it holds nothing and none has served.
+            RecordReference::owned('stock_location', 'establishment_id', 'establishment', RecordMerge::Ignored, 'The places of an establishment are its own.'),
+            RecordReference::ignored('stock_location', 'parent_id', 'establishment', 'A place sits inside another of its own establishment: both go together.')
+                ->below('stock_location', 'establishment_id'),
+            RecordReference::uses('stock_movement', 'location_id', 'establishment', RecordMerge::Ignored, 'A movement names one of the establishment\'s places: goods went in or out there.')
+                ->below('stock_location', 'establishment_id'),
+            RecordReference::uses('goods_receipt_line', 'location_id', 'establishment', RecordMerge::Ignored, 'A receipt names one of the establishment\'s places.')
+                ->below('stock_location', 'establishment_id'),
+            RecordReference::owned('product_home_location', 'location_id', 'establishment', RecordMerge::Ignored, 'A product kept in the establishment loses its places there with it.')
+                ->below('stock_location', 'establishment_id'),
+            RecordReference::owned('product_home_location', 'establishment_id', 'establishment', RecordMerge::Ignored, 'A product\'s place names the establishment it is in, and goes with that place.'),
+            RecordReference::owned('product_reorder_point', 'establishment_id', 'establishment', RecordMerge::Ignored, 'When to reorder a product in an establishment is of no use without it.'),
         ];
     }
 }

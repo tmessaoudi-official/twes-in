@@ -29,8 +29,11 @@ services:
       context: infra/postgres
     image: twes-in-postgres-backup
     # Every commit reaches the archive within archive_timeout even on a quiet day: what the ruled 15 minutes rest on.
+    # This replaces compose.yaml's command whole, so its own setting is said again.
     command:
       - postgres
+      - -c
+      - jit=off
       - -c
       - wal_level=replica
       - -c

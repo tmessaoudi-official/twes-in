@@ -4,6 +4,7 @@
       "both": "Le coût des ventes est corrigé de {{amount}}, et le coût du produit passe de {{before}} à {{after}}.",
       "both_set": "Le coût des ventes est corrigé de {{amount}}, et le coût du produit est maintenant de {{after}}.",
       "cost_of_sales": "Le coût des ventes est corrigé de {{amount}} pour les articles déjà sortis.",
+      "cost_of_sales_unnamed": "Le coût des ventes est corrigé pour le stock déjà sorti.",
       "cost": "Le coût du produit passe de {{before}} à {{after}}.",
       "cost_set": "Le coût du produit est maintenant de {{after}}.",
       "many": "{{count}} {count, plural, one {coût saisi a corrigé le coût des ventes ou du produit.} other {coûts saisis ont corrigé le coût des ventes ou des produits.}}"
@@ -30,7 +31,9 @@
     },
     "credit": {
       "given_back": "Le crédit de {{amount}} revient au client.",
-      "given_back_unnamed": "Le crédit utilisé revient au client."
+      "given_back_unnamed": "Le crédit utilisé revient au client.",
+      "kept": "{{amount}} vont au crédit du client : la facture n’en devait plus autant.",
+      "kept_unnamed": "Le reste de l’argent reçu va au crédit du client : les factures n’en devaient plus autant."
     },
     "reversed_cost": {
       "kept": "Le prix de revient du produit reste à {{cost}} : cette réception l’avait changé, et l’annuler ne le modifie pas.",

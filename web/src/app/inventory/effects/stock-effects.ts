@@ -15,6 +15,8 @@ export const MERGE_CARRIED = 'stock.merge_carried';
 export const DOCUMENT_NOT_MOVED = 'stock.document_not_moved';
 /** A receipt taken back had moved the product's cost, which stays where it is (`TakeBackStockMovement`). */
 export const REVERSED_COST_KEPT = 'stock.reversed_cost_kept';
+/** Goods had left at an average a receipt now taken back had moved: the cost of sales is corrected (`TakeBackStockMovement`). */
+export const REVERSED_COST_OF_SALES = 'stock.reversed_cost_of_sales';
 
 /**
  * Says what a request did to the stock beyond its subject, whichever screen sent it. Provided with the first page, so it
@@ -29,6 +31,7 @@ export class StockEffects implements EffectSayer {
     MERGE_CARRIED,
     DOCUMENT_NOT_MOVED,
     REVERSED_COST_KEPT,
+    REVERSED_COST_OF_SALES,
   ] as const;
   private readonly injector = inject(Injector);
 

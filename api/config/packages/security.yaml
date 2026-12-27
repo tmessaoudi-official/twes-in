@@ -1,4 +1,7 @@
 security:
+    # A sign-in gives the session a new id, whichever way it is made: one planted in the browser before opens nothing.
+    session_fixation_strategy: migrate
+
     password_hashers:
         # argon2id, tuned: 64 MiB memory, 3 passes, one lane (PHP's default) (PASSWORD_ARGON2ID present on the host and in the
         # FrankenPHP image, checked 2026-09-09). Re-tune in one place; hashes carry their own parameters.
@@ -21,8 +24,8 @@ security:
             provider: app_user_provider
             user_checker: App\Identity\Infrastructure\Security\UserChecker
             entry_point: App\Identity\Infrastructure\Security\JsonAuthenticationEntryPoint
-            # JSON login: {"email": "...", "password": "..."} to POST /api/auth/login. Session id migrates on
-            # success (session_fixation_strategy default). Handlers answer JSON and write the audit rows.
+            # JSON login: {"email": "...", "password": "..."} to POST /api/auth/login. Handlers answer JSON and write
+            # the audit rows.
             json_login:
                 check_path: api_auth_login
                 username_path: email

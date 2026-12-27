@@ -72,13 +72,17 @@ final class DeliveryNoteOptionsResource
     #[Groups([self::READ])]
     public int $currencyScale = 2;
 
-    /** @var list<array{id: string, code: string, name: string, isDefault: bool}> the default first */
+    /**
+     * Every one of the company's: one switched off names the documents that kept it, and is offered to no other.
+     *
+     * @var list<array{id: string, code: string, name: string, isDefault: bool, isActive: bool}> the default first
+     */
     #[ApiProperty(schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['id', 'code', 'name', 'isDefault'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'isDefault' => ['type' => 'boolean']],
+            'required' => ['id', 'code', 'name', 'isDefault', 'isActive'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'isDefault' => ['type' => 'boolean'], 'isActive' => ['type' => 'boolean']],
         ],
     ])]
     #[Groups([self::READ])]

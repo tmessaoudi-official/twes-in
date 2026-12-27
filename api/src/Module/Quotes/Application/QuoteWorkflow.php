@@ -44,8 +44,9 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A quote past its draft: sent (numbered from its own series in the transaction that stores it, nothing being mailed
  * yet, so it is a mark the company makes), accepted or refused on the customer's word, naming who gave it as the
- * customer's setting says and put right afterwards, cancelled while a draft or once sent and no longer pursued, and an accepted one invoiced wholly into a
- * new draft invoice or added to an open one.
+ * customer's setting says and put right afterwards, or taken back while nothing was made from it, cancelled while a
+ * draft or once sent and no longer pursued, and an accepted one invoiced wholly into a new draft invoice or added to an
+ * open one.
  * Every move is audited.
  */
 final readonly class QuoteWorkflow implements DeclaresAuditActions
@@ -58,6 +59,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     public const string INVOICED = 'quote.invoiced';
     public const string DEPOSIT_DRAFTED = 'quote.deposit_drafted';
     public const string RECEIVER_CORRECTED = 'quote.receiver_corrected';
+    public const string ANSWER_TAKEN_BACK = 'quote.answer_taken_back';
     private const string PERCENTAGE = '/^(0|[1-9][0-9]?)(\.[0-9]{1,3})?$/D';
     private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
@@ -187,6 +189,28 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     }
 
     /**
+     * The answer taken back, the quote sent again: while no invoice, deposit or delivery note made from it stands, which
+     * would otherwise rest on a quote nobody accepted. Its former answer is recorded, never the reason's words.
+     *
+     * @throws QuoteNotFound
+     * @throws QuoteTransitionRefused
+     */
+    public function takeAnswerBack(Company $company, Uuid $id, ?Uuid $actorUserId): Quote
+    {
+        return $this->transactions->run(function () use ($company, $id, $actorUserId): Quote {
+            $quote = $this->locked($company, $id);
+            $answer = ['answer' => $quote->getStatus()->value, 'answeredOn' => $quote->getAnsweredOn()?->format('Y-m-d')];
+            $quote->assertAnswered('is taken back');
+            $this->assertNothingMadeFrom($company, $quote);
+            $quote->takeAnswerBack($this->clock->now(), $actorUserId);
+            $this->quotes->save($quote);
+            $this->record($company, $quote, self::ANSWER_TAKEN_BACK, $answer, $actorUserId);
+
+            return $quote;
+        });
+    }
+
+    /**
      * @throws QuoteNotFound
      * @throws QuoteNotDraft
      */
@@ -307,6 +331,37 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     }
 
     /**
+     * Nothing made from the quote stands: an invoice, a deposit or a delivery note rests on the customer's answer, and is
+     * cancelled, or credited whole once issued, before the answer goes.
+     *
+     * @throws QuoteTransitionRefused
+     */
+    private function assertNothingMadeFrom(Company $company, Quote $quote): void
+    {
+        $reference = ['reference' => $quote->getNumber() ?? $quote->getId()->toRfc4122()];
+        $invoiceId = $quote->getInvoiceId();
+        if (null !== $invoiceId && null !== $this->invoices->standingOf($company, $invoiceId)) {
+            throw new QuoteTransitionRefused(\sprintf('The quote %s is on an invoice: cancel that draft, or credit it whole once issued, before its answer is taken back.', $reference['reference']), 'quote_answer_invoiced', $reference);
+        }
+        $deposits = $this->invoices->depositsOf($company, [$quote->getId()])[$quote->getId()->toRfc4122()] ?? [];
+        if (array_any($deposits, static fn (QuoteDeposit $deposit): bool => $deposit->stands)) {
+            throw new QuoteTransitionRefused(\sprintf('The quote %s has a deposit invoice: cancel that draft, or credit it whole once issued, before its answer is taken back.', $reference['reference']), 'quote_answer_deposit', $reference);
+        }
+        if ([] !== $this->notesOf($company, $quote)) {
+            throw new QuoteTransitionRefused(\sprintf('The quote %s is delivered by delivery notes that are not cancelled: cancel them before its answer is taken back.', $reference['reference']), 'quote_answer_delivered', $reference);
+        }
+    }
+
+    /** @return list<mixed> the quote's delivery notes that are not cancelled */
+    private function notesOf(Company $company, Quote $quote): array
+    {
+        $key = $quote->getId()->toRfc4122();
+        $lines = array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
+
+        return $this->deliveries->ofQuotes($company, [$key => $lines])[$key]->notes ?? [];
+    }
+
+    /**
      * A quote delivered by notes that are not cancelled is invoiced through them alone: invoiced as a whole too, its goods
      * would leave stock twice and be billed twice.
      *
@@ -314,11 +369,8 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
      */
     private function assertNotDelivered(Company $company, Quote $quote, bool $deposit): void
     {
-        $key = $quote->getId()->toRfc4122();
-        $lines = array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
-        $notes = $this->deliveries->ofQuotes($company, [$key => $lines])[$key]->notes ?? [];
-        if ([] !== $notes) {
-            $reference = ['reference' => $quote->getNumber() ?? $key];
+        if ([] !== $this->notesOf($company, $quote)) {
+            $reference = ['reference' => $quote->getNumber() ?? $quote->getId()->toRfc4122()];
             throw $deposit ? new QuoteTransitionRefused(\sprintf('The quote %s is delivered by delivery notes that are not cancelled: a deposit comes before them, and the invoice of its notes would not give it back.', $reference['reference']), 'quote_deposit_after_notes', $reference) : new QuoteTransitionRefused(\sprintf('The quote %s is delivered by delivery notes that are not cancelled: it is invoiced through them, « Facturer les bons de livraison ».', $reference['reference']), 'quote_invoiced_by_notes', $reference);
         }
     }
@@ -390,6 +442,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     {
         return [
             self::ACCEPTED => new Recorded(ManageQuotes::ENTITY_TYPE, AuditScope::Company),
+            self::ANSWER_TAKEN_BACK => new Recorded(ManageQuotes::ENTITY_TYPE, AuditScope::Company),
             self::CANCELLED => new Recorded(ManageQuotes::ENTITY_TYPE, AuditScope::Company),
             self::DEPOSIT_DRAFTED => new Recorded(ManageQuotes::ENTITY_TYPE, AuditScope::Company),
             self::INVOICED => new Recorded(ManageQuotes::ENTITY_TYPE, AuditScope::Company),

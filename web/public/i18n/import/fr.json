@@ -252,7 +252,8 @@
       "failed": "Rien n’est importé : le traitement du fichier a échoué. Envoyez-le à nouveau ; si cela se reproduit, prévenez l’administrateur de l’installation.",
       "step_up_resend": "Rien n’a changé : ce fichier demande de confirmer que c’est bien vous. Choisissez-le à nouveau et importez-le, la confirmation vous sera demandée.",
       "job_forgotten": "Le résultat de cet import n’est plus conservé. « Imports récents » montre ce qui a été importé.",
-      "restore_conflict": "Rien n’est remis : des fiches créées depuis prennent la place de cet import (le même numéro, par exemple), ou du stock compté ou sorti depuis l’annulation est en jeu.",
+      "restore_conflict": "Rien n’est remis : des fiches créées depuis prennent la place de cet import (le même numéro, par exemple).",
+      "restore_stock_stands": "Rien n’est remis : depuis l’annulation, du stock a été compté ou est sorti, ou un produit a été fusionné ou a changé d’unité, de type ou de suivi, ici : {{places}}. Rendez au produit ce qui a changé, ou importez de nouveau le fichier.",
       "removal_restored": "Cet import est déjà remis.",
       "removal_final": "Cet import ne se remet plus : le délai de {{duration}} est passé."
     },

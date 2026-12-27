@@ -26,7 +26,7 @@ interface StatementSource
      * What happened from a day to a day, both included, in the order it happened: by day, then invoices, credit notes
      * and payments, then by number, the shorter first (9 before 10) and byte by byte.
      *
-     * @return list<array{day: \DateTimeImmutable, kind: string, number: string, documentId: string, reference: ?string, amount: string}>
+     * @return list<array{day: \DateTimeImmutable, kind: string, number: string, documentId: string, reference: ?string, fromCredit: bool, amount: string}>
      */
     public function entries(Uuid $companyId, Uuid $customerId, \DateTimeImmutable $from, \DateTimeImmutable $to): array;
 }

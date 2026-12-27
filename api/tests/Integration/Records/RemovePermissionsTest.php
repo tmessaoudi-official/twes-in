@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Records;
 
-use App\ModuleRegistry\Application\ModuleCatalog;
 use App\Records\Application\RecordCatalogue;
+use App\Tenancy\Application\Permission\KnownPermissions;
 use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Tenancy\Domain\Model\Role;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -18,17 +18,17 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 /**
  * Least privilege for every removal: deleting and merging a family's records is its own « remove » permission, never the
  * one that writes them, so an owner can let a clerk write drafts, products or vendors without deleting them. A subject
- * added without its own, a remove permission no module offers in its roles' list, or a built-in role writing a family
+ * added without its own, a remove permission the roles' list does not offer, or a built-in role writing a family
  * without removing it (today's behaviour is that writing deletes too) reds here, but the one ruled apart.
  */
 final class RemovePermissionsTest extends KernelTestCase
 {
-    public function testEveryDeletableSubjectHasItsFamilysOwnRemovePermissionOfferedByAModule(): void
+    public function testEveryDeletableSubjectHasItsFamilysOwnRemovePermissionOfferedToRoles(): void
     {
         $subjects = static::getContainer()->get(RecordCatalogue::class)->subjects();
         $offered = [];
-        foreach (static::getContainer()->get(ModuleCatalog::class)->all() as $manifest) {
-            foreach ($manifest->permissions as $permission) {
+        foreach (static::getContainer()->get(KnownPermissions::class)->groups() as $group) {
+            foreach ($group->permissions as $permission) {
                 $offered[$permission] = true;
             }
         }
@@ -43,7 +43,7 @@ final class RemovePermissionsTest extends KernelTestCase
                 strstr($subject->removePermission, '.', true),
                 "$table removes under another family than the one that writes it",
             );
-            self::assertArrayHasKey($subject->removePermission, $offered, "$table: no module offers {$subject->removePermission}");
+            self::assertArrayHasKey($subject->removePermission, $offered, "$table: no group a role is given offers {$subject->removePermission}");
         }
     }
 

@@ -69,6 +69,25 @@ final class PlatformReachTest extends ApiTestCase
         }
     }
 
+    /** What came through the public edge is from outside, though some machines show every visitor under one private address. */
+    public function testWhatThePublicEdgeMarkedIsFromOutsideWhateverItsAddress(): void
+    {
+        $this->signedInAsOperatorFrom('192.168.65.1');
+        $this->getJson('/api/platform/companies');
+        self::assertResponseIsSuccessful();
+
+        $this->client->setServerParameter('HTTP_X_TWES_OUTSIDE', '1');
+        $this->getJson('/api/platform/companies');
+        self::assertResponseStatusCodeSame(404);
+        $this->deepHealth();
+        self::assertResponseStatusCodeSame(404);
+        $this->getJson('/api/auth/me');
+        self::assertResponseStatusCodeSame(401, 'an operator\'s session seen outside is ended');
+        $this->postJson('/api/auth/login', ['email' => 'op@twes.local', 'password' => 'password-1234']);
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame(['error' => UserChecker::OPERATOR_OUTSIDE], $this->json());
+    }
+
     public function testFromTheShopsNetworkOrItsTailnetItIs(): void
     {
         $this->signedInAsOperatorFrom('192.168.1.20');

@@ -25,6 +25,7 @@ use App\Module\Quotes\Domain\Model\Quote;
 use App\Module\Quotes\Infrastructure\Doctrine\DoctrineQuoteRepository;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Infrastructure\Doctrine\DoctrineVendorRepository;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -125,11 +126,22 @@ final class SearchIndexesTest extends KernelTestCase
         self::assertSame(2, substr_count($sql, '?'), $sql);
         $sql = preg_replace('/\?/', "'carthage'", $sql, 1);
         $sql = preg_replace('/\?/', "'019a0000-0000-7000-8000-000000000001'", (string) $sql, 1);
-        $connection = $em->getConnection();
+        // The schema's owner, who alone may drop an index; the application's role may not.
+        $connection = static::getContainer()->get('doctrine.dbal.owner_connection');
+        self::assertInstanceOf(Connection::class, $connection);
 
         $connection->beginTransaction();
         try {
             $connection->executeStatement('SET LOCAL enable_seqscan = off');
+            // On an empty table every index costs the planner the same, so the others are dropped inside this
+            // transaction, which rolls back: only an index that fits a half can then answer it.
+            foreach ($connection->fetchFirstColumn(
+                'SELECT c.relname FROM pg_index x JOIN pg_class c ON c.oid = x.indexrelid WHERE x.indrelid = to_regclass(?) AND NOT x.indisprimary AND c.relname NOT IN (?, ?)',
+                [$em->getClassMetadata($entity)->getTableName(), $words, $party],
+            ) as $other) {
+                self::assertIsString($other);
+                $connection->executeStatement('DROP INDEX '.$other);
+            }
             $plan = implode("\n", array_map(static fn (mixed $line): string => \is_string($line) ? $line : '', $connection->fetchFirstColumn('EXPLAIN '.$sql)));
         } finally {
             $connection->rollBack();

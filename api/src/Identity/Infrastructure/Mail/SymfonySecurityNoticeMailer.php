@@ -56,6 +56,8 @@ final readonly class SymfonySecurityNoticeMailer implements SecurityNoticeMailer
                     'passwordKnown' => \in_array($mail->change, [SecurityChange::SecondFactorLocked, SecurityChange::SecondFactorAddressLocked], true),
                     'lockedUntil' => null === $lockEnd ? null : $this->figures->moment($lockEnd->moment, $mail->locale, $lockEnd->dateFormat),
                     'zone' => $lockEnd?->zone,
+                    // The address told no longer opens the account: nothing it could do itself is offered.
+                    'addressLeft' => SecurityChange::EmailChanged === $mail->change,
                     'productName' => $this->productName,
                 ]),
         );

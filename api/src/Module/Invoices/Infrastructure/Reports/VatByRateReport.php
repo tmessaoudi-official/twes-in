@@ -36,12 +36,9 @@ final readonly class VatByRateReport implements DeclaresReport
     private const string VAT = 'SELECT i.id AS document, i.number, i.customer_snapshot ->> \'name\' AS party, i.issue_date,
                 t ->> \'code\' AS code, t ->> \'rate\' AS rate, (t ->> \'base\')::numeric AS base, (t ->> \'amount\')::numeric AS amount
            FROM invoice i CROSS JOIN LATERAL jsonb_array_elements(i.tax_breakdown) t
+           '.InvoiceRules::VAT_AMONG_BREAKDOWN.'
           WHERE i.company_id = :company AND '.InvoiceRules::ISSUED.'
-            AND i.issue_date BETWEEN :from AND :to %1$s
-            AND EXISTS (
-                SELECT 1 FROM invoice_line l JOIN invoice_line_tax lt ON lt.line_id = l.id JOIN tax_component c ON c.id = lt.tax_component_id
-                 WHERE l.invoice_id = i.id AND lt.code = t ->> \'code\' AND c.family = :vat
-            )';
+            AND i.issue_date BETWEEN :from AND :to %1$s';
 
     /** A row's key: the tax's code and its rate, as the breakdown wrote them. */
     private const string KEY = '/^([A-Za-z0-9_.-]{1,32})@(\d{1,3}(?:\.\d{1,3})?)$/D';

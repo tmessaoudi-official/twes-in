@@ -16,6 +16,7 @@ import type {
   StockFloorRow,
   StockLevelRow,
   StockLocationInput,
+  StockLotRow,
   StockLocationRow,
   StockMovementInput,
   StockMovementRow,
@@ -26,6 +27,7 @@ import type {
   StockVendorOption,
   StockCountInput,
   StockReceiptInput,
+  ReceiptCostHistory,
   ReceiptCostView,
   StockRepeatInput,
   StockStructureRow,
@@ -408,6 +410,33 @@ export class InventoryFacade {
     );
   }
 
+  /** The cost a receipt has and those it replaced, or why it cannot be told: asked for a dialog, said by its page. */
+  async receiptCostHistory(
+    companyId: string,
+    movementId: string,
+  ): Promise<ReceiptCostHistory | NotRead> {
+    try {
+      return await this.api.receiptCostHistory(companyId, movementId);
+    } catch (error) {
+      return { failure: failureOf(error) };
+    }
+  }
+
+  /** The cost of a receipt put right, asked from the dialog that enters one: it answers as `enterReceiptCost` does. */
+  async correctReceiptCost(
+    companyId: string,
+    movementId: string,
+    unitCost: string,
+    replaces: string | null,
+    applyCost: CostBasis | null,
+  ): Promise<FormAnswer<unknown>> {
+    return this.state.writeOrRefuse(
+      () => this.api.correctReceiptCost(companyId, movementId, unitCost, replaces, applyCost),
+      (error) => (error instanceof InventoryRefused ? error.refusals : []),
+      { reread: () => this.reloadMovements(companyId) },
+    );
+  }
+
   /**
    * Takes a movement back: true when kept, else what it was refused for, for the page to announce where the person is
    * (the row may be far below the page's own line), or null when an interceptor already said it.
@@ -526,6 +555,24 @@ export class InventoryFacade {
       async () => {
         const search = this.search;
         if (search !== null) await this.loadStock(companyId, search);
+      },
+    );
+  }
+
+  /** The date a lot is used by, put right; the page in hand is read again, so its row says the date it now carries. */
+  async correctLotDate(
+    companyId: string,
+    lotId: string,
+    expiresOn: string | null,
+  ): Promise<FormAnswer<StockLotRow>> {
+    return this.state.writeOrRefuse(
+      () => this.api.correctLotDate(companyId, lotId, expiresOn),
+      (error) => (error instanceof InventoryRefused ? error.refusals : []),
+      {
+        reread: async () => {
+          const search = this.search;
+          if (search !== null) await this.loadStock(companyId, search);
+        },
       },
     );
   }

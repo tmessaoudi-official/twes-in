@@ -19,13 +19,14 @@ use App\Licensing\Domain\ValueObject\DeclaredPayment;
 use App\Licensing\Domain\ValueObject\PaymentMethod;
 use App\Licensing\Infrastructure\ApiPlatform\State\Processor\DecidePaymentProcessor;
 use App\Licensing\Infrastructure\ApiPlatform\State\Processor\DeclarePaymentProcessor;
+use App\Licensing\Infrastructure\ApiPlatform\State\Processor\WithdrawPaymentProcessor;
 use App\Licensing\Infrastructure\ApiPlatform\State\Provider\WaitingPaymentsProvider;
 use App\Shared\Domain\Service\WrittenDay;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
  * A payment a company says it made (docs/SPEC.md § 7, 2026-09-17). The company declares it, which keeps it open while
- * the operator has not answered; the operator reads what waits and confirms or rejects it, and a confirmation is what
+ * the operator has not answered, or withdraws it; the operator reads what waits and confirms or rejects it, and a confirmation is what
  * carries the covered time forward. Nothing here takes money: many companies pay in cash.
  */
 #[ApiResource(
@@ -39,6 +40,15 @@ use Symfony\Component\Serializer\Attribute\Groups;
             security: 'is_granted("ROLE_USER")',
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE]],
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/subscription/payments/{declarationId}/withdraw',
+            name: self::WITHDRAW,
+            status: 200,
+            input: false,
+            processor: WithdrawPaymentProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            normalizationContext: ['groups' => [self::READ]],
         ),
         new GetCollection(
             uriTemplate: '/platform/payment-declarations',
@@ -73,6 +83,7 @@ final class PaymentDeclarationResource
     public const string WRITE = 'payment_declaration:write';
     public const string DECIDE = 'payment_declaration:decide';
     public const string DECLARE_PAYMENT = 'declare_payment';
+    public const string WITHDRAW = 'withdraw_payment';
     public const string WAITING = 'platform_payment_declarations';
     public const string CONFIRM = 'confirm_payment';
     public const string REJECT = 'reject_payment';
@@ -120,7 +131,7 @@ final class PaymentDeclarationResource
     #[Groups([self::READ, self::WRITE, CompanySubscriptionResource::READ])]
     public ?string $note = null;
 
-    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['declared', 'confirmed', 'rejected']])]
+    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['declared', 'confirmed', 'rejected', 'withdrawn']])]
     #[Groups([self::READ, CompanySubscriptionResource::READ])]
     public string $status = '';
 

@@ -87,6 +87,47 @@ final class CompanyProfileTest extends ApiTestCase
         self::assertEquals(1, $count);
     }
 
+    /** Typed wrong at sign-up, the company's name is put right on its sheet, and everything naming the company says it at once. */
+    public function testTheNameTypedWrongIsPutRight(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+
+        $this->sendJson('PUT', $this->path(), $this->profile(['name' => " Acme Tunis\u{00A0}"]));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Acme Tunis', $this->json()['name'], 'what surrounds it is left out, as at sign-up');
+        $this->getJson('/api/auth/me');
+        self::assertSame('Acme Tunis', $this->section($this->json(), 'company')['name']);
+        $said = $this->em()->getConnection()->fetchOne("SELECT changes->>'fields' FROM audit_log WHERE action = 'company.profile_revised'");
+        self::assertIsString($said);
+        self::assertContains('name', (array) json_decode($said, true), 'the journal says the name changed');
+        self::assertStringNotContainsString('Tunis', $said, 'never what it was changed to');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function refusedNames(): iterable
+    {
+        yield 'another company\'s' => ['Globex', 'company_name_taken'];
+        yield 'nothing' => ['', 'value_required'];
+        yield 'a no-break space' => ["\u{00A0}", 'value_required'];
+        yield 'too long a one' => [str_repeat('é', 161), 'invalid_text'];
+    }
+
+    #[DataProvider('refusedNames')]
+    public function testANameTheCompanyMayNotTakeIsRefusedOnItsField(string $name, string $reason): void
+    {
+        $this->createCompany('Globex');
+        $this->signedIn(['company.read', 'company.settings']);
+
+        $this->sendJson('PUT', $this->path(), $this->profile(['name' => $name, 'city' => 'Sfax']));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['name', $reason], [$this->refusals()[0]['propertyPath'], $this->refusals()[0]['reason']]);
+        $this->getJson($this->path());
+        self::assertSame('Acme', $this->json()['name']);
+        self::assertArrayNotHasKey('city', $this->json(), 'nothing of a refused sheet is kept');
+    }
+
     /** The company's phone is read by its own country, kept as E.164, refused with an example, judged once it changes. */
     public function testThePhoneIsReadByTheCompanysCountry(): void
     {
@@ -359,6 +400,7 @@ final class CompanyProfileTest extends ApiTestCase
     {
         return [...[
             'version' => $this->storedVersion('company', $this->company->getId()->toRfc4122()),
+            'name' => 'Acme',
             'legalName' => null,
             'legalForm' => 'SARL',
             'identifiers' => ['matricule_fiscal' => '1234567A/B/M/000'],

@@ -466,6 +466,44 @@ stand-ins (`scripts/tests/twes.test.sh`); the whole is untried on a shop's compu
 3. The archive lost or its passphrase forgotten: move the backups back in their folder by hand, follow « Restore a shop »
    above from its step 2 (the release that ran), and at its step 6 remove `state/reset-in-progress` with `state/hold`.
 
+## Move a shop to another computer
+
+Tried on the check stack (`make move-check`, every week in CI, which runs the commands below in this order, the import cut
+once in its middle and taken again): 11 s to export a small shop, 23 s to import it and start it
+in the take that was not cut, once the release's images are on the computer. A real shop's time is its database's and its files' copy, and the images' download. Untried between
+two computers of a shop.
+
+Do it while the shop is closed: what is written after step 1 stays on the old computer.
+
+1. On the old computer, in the checkout, with a drive that will travel: `bash scripts/onprem/twes export <folder>`. It backs
+   up, asks a passphrase twice, writes one archive and reads it back; `--with-images` takes the release's images too, for a
+   place whose internet is slow.
+2. On the old computer: `bash scripts/onprem/twes hold on`, so that no tick starts it again, then switch it off and leave
+   it off: Docker brings its containers back at a boot, and two installations of one shop would number the same series twice.
+3. On the new one, Docker and the checkout as for an install (docs/START.md § 16), but no `twes install`:
+   `bash scripts/onprem/twes import <the archive>`. It ends with the chains verified, the data checked and the counts equal
+   to the archive's, or says what differs and stays held. Cut short, the same command takes it again from the start.
+4. Point everything back at the shop, in this order. Nothing of it is done by the import, which ends with the same list:
+   - **The address**: in the router, the old computer's reserved address given to the new one, or a new one reserved; then
+     `LAN_HOST=<it>` in `~/.twes-in/install.env` and `bash scripts/onprem/twes start`. With the same address, no phone
+     and no till has anything to change.
+   - **The phones, tills and other computers**: when the address changed, the new one opened once on each, and the
+     shortcut on its home screen made again. The authority they trust came along: no certificate to install again.
+   - **The barcode phones and the customer screens** paired before: they open the old address, so pair them again if it
+     changed.
+   - **Tailscale**, when the shop had it: in its admin console, the old computer removed, its name given to this one, then
+     `bash scripts/onprem/twes tailscale on`. Under another name, every passkey made at that address stops working.
+   - **The public name**, when the shop had one: port 443 of the router forwarded to the new computer; the name itself
+     follows the shop's internet line, not its computer. Then `bash scripts/onprem/twes public status`.
+   - **The backups' drive**: `BACKUP_DIRECTORY` in the values, then `bash scripts/onprem/twes start`; until it is named, the
+     backups are on this computer's own disk. The off-site copy goes on as it was.
+   - **The start at boot and the tick**: `bash scripts/onprem/twes schedule` (Windows: `install.ps1`).
+   - **The sealed keys**: `bash scripts/onprem/twes escrow <folder>` again, as the reminder starts anew here.
+5. `bash scripts/onprem/twes status` reads health ok and `bash scripts/onprem/twes doctor --network` finds nothing. Sign in from
+   a phone, open the last invoice, print one page.
+6. Keep the old computer off, untouched, until the new one has two nights of backups. Then its disk is wiped, since it
+   holds the shop's data and keys, and the archive with it.
+
 ## Restore a lost shop machine
 
 `twes recover` does it from two things: the sealed keys (`twes escrow`, docs/START.md § 16) with their passphrase, and

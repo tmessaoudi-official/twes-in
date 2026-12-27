@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace App\ImportExport\Application\Undo;
+namespace App\Shared\Application\Accounts;
 
 use Symfony\Component\Uid\Uuid;
 
-/** Who ran each import, by the name the person goes by, for « Imports récents ». */
-interface ImporterNames
+/** Who did something, by the name the person goes by, for a page that keeps only their account's id. */
+interface AccountNames
 {
     /**
      * @param list<Uuid> $userIds

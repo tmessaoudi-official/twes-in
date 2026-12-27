@@ -1,5 +1,46 @@
 {
   "account": {
+    "name": {
+      "title": "Votre nom",
+      "label": "Nom affiché",
+      "hint": "Vu par les personnes de vos entreprises, à côté de ce que vous faites.",
+      "submit": "Enregistrer le nom",
+      "saved": "Votre nom a été corrigé.",
+      "problems": {
+        "value_required": "Écrivez votre nom : il ne peut pas rester vide.",
+        "network": "Le serveur ne répond pas. Réessayez.",
+        "invalid": "Ce nom n’a pas pu être enregistré."
+      }
+    },
+    "email": {
+      "title": "Votre adresse e-mail",
+      "current": "Vous vous connectez avec :",
+      "unread": "Le serveur n’a pas dit si un changement d’adresse est en attente.",
+      "label": "Nouvelle adresse",
+      "hint": "Un code y sera envoyé, pour vérifier qu’elle est bien à vous.",
+      "submit": "Envoyer le code",
+      "step_up": "Pour changer votre adresse e-mail, saisissez votre mot de passe ou utilisez une clé d’accès.",
+      "sent": "Le code est parti à {{email}}.",
+      "waiting": "Un code a été envoyé à",
+      "until": "et vaut jusqu’à {{time}}. D’ici là, vous vous connectez toujours avec l’adresse actuelle.",
+      "code": "Code reçu",
+      "confirm": "Confirmer l’adresse",
+      "again": "Envoyer un autre code",
+      "take_back": "Garder l’adresse actuelle",
+      "changed": "Vous vous connectez maintenant avec {{email}}. Vos autres appareils ont été déconnectés.",
+      "taken_back": "Votre adresse reste la même.",
+      "problems": {
+        "invalid_email": "Cette adresse n’est pas complète, comme dans nom@exemple.tn.",
+        "unchanged": "C’est déjà votre adresse. Écrivez la nouvelle.",
+        "step_up_required": "Sans votre mot de passe ou une clé d’accès, l’adresse reste la même. Réessayez.",
+        "too_many_attempts": "Trop de demandes. {{retry}}",
+        "invalid_code": "Ce code n’est pas le bon. Vérifiez les six chiffres du dernier message reçu.",
+        "email_change_over": "Ce code ne vaut plus. Demandez-en un autre.",
+        "email_taken": "Cette adresse a déjà un compte. Choisissez-en une autre, ou connectez-vous avec elle.",
+        "network": "Le serveur ne répond pas. Réessayez.",
+        "invalid": "Cette adresse n’a pas pu être enregistrée."
+      }
+    },
     "devices": {
       "title": "Appareils connectés",
       "intro": "Les navigateurs sur lesquels ce compte est connecté. Mettez fin à une session que vous ne reconnaissez pas, ou laissée ouverte sur un ordinateur partagé : ce navigateur devra se reconnecter.",

@@ -51,6 +51,7 @@ const answered = {
       receivedOn: '2026-10-12',
       supplierReference: 'BL 77',
       receivedByDeletedAccount: false,
+      cancelledAt: null,
       lines: [
         {
           orderLineId: 'l1',
@@ -232,6 +233,24 @@ describe('PurchasesApi', () => {
       'Sami Ben Ali',
       'required',
       true,
+    ]);
+  });
+
+  it('cancels a receipt recorded by mistake, and reads when each one was cancelled', async () => {
+    const pending = api.cancelReceipt('c1', 'o 1', 'r 1');
+    const request = http.expectOne('/api/companies/c1/purchase-orders/o%201/receipts/r%201/cancel');
+    expect([request.request.method, request.request.body]).toEqual(['POST', {}]);
+    request.flush({
+      ...answered,
+      receipts: [
+        { ...answered.receipts[0], cancelledAt: '2026-10-13T09:00:00+00:00' },
+        { ...answered.receipts[0], id: 'r2' },
+      ],
+    });
+
+    expect((await pending).receipts.map((receipt) => receipt.cancelledAt)).toEqual([
+      '2026-10-13T09:00:00+00:00',
+      null,
     ]);
   });
 

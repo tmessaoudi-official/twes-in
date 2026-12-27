@@ -47,8 +47,6 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'customer';
     public const string OVERPAID = 'customer.credit_overpaid';
     public const string APPLIED = 'customer.credit_applied';
-    /** What a payment made of credit says as its reference. */
-    public const string PAYMENT_REFERENCE = 'credit_balance';
 
     public function __construct(
         private CustomerCreditRepository $credits,
@@ -141,7 +139,7 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
                     throw new InvalidInvoice('amount', 'There is nothing to apply: no credit, or nothing due.', 'nothing_to_apply');
                 }
             }
-            $details = new PaymentDetails($today, $amount, PaymentMethod::Other, self::PAYMENT_REFERENCE);
+            $details = new PaymentDetails($today, $amount, PaymentMethod::Other, Payment::CREDIT_REFERENCE);
             if (Decimal::of($details->amount)->compare($balance) > 0) {
                 throw new InvalidInvoice('amount', \sprintf('Only %s is to the customer\'s credit.', Decimal::format($balance, 3)), 'above_credit', ['amount' => Decimal::format($balance, 3)]);
             }

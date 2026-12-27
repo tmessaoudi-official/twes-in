@@ -13,12 +13,13 @@ use App\Shared\Application\Telling\AccountMail;
 use App\Shared\Application\Telling\MailsAnAccount;
 
 /**
- * A security notice waiting for the worker (routed async in messenger.yaml). The account's id travels, not its address.
+ * A security notice waiting for the worker (routed async in messenger.yaml). The account's id travels, not its
+ * address, unless the notice is for one the account may have left by the time the mail does (`to`).
  * `until` is when a lock ends, as an ATOM moment; a notice queued before it existed arrives without one.
  */
 final readonly class SecurityNoticeToMail implements MailsAnAccount
 {
-    public function __construct(public string $userId, public string $change, public ?string $passkeyName = null, public ?string $until = null)
+    public function __construct(public string $userId, public string $change, public ?string $passkeyName = null, public ?string $until = null, public ?string $to = null)
     {
     }
 

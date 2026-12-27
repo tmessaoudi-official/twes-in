@@ -12,6 +12,7 @@ namespace App\Tenancy\Infrastructure\Doctrine;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use App\Tenancy\Domain\Model\Company;
@@ -24,7 +25,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineCompanyRepository implements CompanyRepository
@@ -70,6 +70,18 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
         return $this->entityManager->getRepository(Company::class)->findOneBy(['name' => $name]);
     }
 
+    public function nameIsTaken(string $name, ?Uuid $except = null): bool
+    {
+        $holders = $this->entityManager->createQueryBuilder()->select('COUNT(c.id)')->from(Company::class, 'c')
+            ->where('c.name = :name')->andWhere('c.status <> :suspended OR c.approvedAt IS NOT NULL')
+            ->setParameter('name', $name)->setParameter('suspended', Company::STATUS_SUSPENDED);
+        if (null !== $except) {
+            $holders->andWhere('c.id <> :except')->setParameter('except', $except, 'uuid');
+        }
+
+        return 0 < (int) $holders->getQuery()->getSingleScalarResult();
+    }
+
     public function holdName(string $name): void
     {
         // No row carries a name nobody has yet, and a unique index would stop an installation already holding two.
@@ -85,21 +97,21 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
     {
         /** @var list<Company> $companies */
         $companies = $this->entityManager->createQueryBuilder()->select('c')->from(Company::class, 'c')
-            ->where('c.status = :closed')->andWhere('c.retainUntil < :day')
+            ->where('c.status = :closed')->andWhere('c.retainUntil < :day')->andWhere('c.removalToldAt IS NOT NULL')
             ->setParameter('closed', Company::STATUS_CLOSED)->setParameter('day', $day, Types::DATE_IMMUTABLE)
             ->orderBy('c.retainUntil')->addOrderBy('c.id')->getQuery()->getResult();
 
         return $companies;
     }
 
-    public function closedDownNearingRemoval(\DateTimeImmutable $from, \DateTimeImmutable $before): array
+    public function closedDownNearingRemoval(\DateTimeImmutable $before): array
     {
         /** @var list<Company> $companies */
         $companies = $this->entityManager->createQueryBuilder()->select('c')->from(Company::class, 'c')
-            ->where('c.status = :closed')->andWhere('c.retainUntil >= :from')->andWhere('c.retainUntil < :before')
+            ->where('c.status = :closed')->andWhere('c.retainUntil < :before')
             ->andWhere('c.removalToldAt IS NULL')
             ->setParameter('closed', Company::STATUS_CLOSED)
-            ->setParameter('from', $from, Types::DATE_IMMUTABLE)->setParameter('before', $before, Types::DATE_IMMUTABLE)
+            ->setParameter('before', $before, Types::DATE_IMMUTABLE)
             ->orderBy('c.retainUntil')->addOrderBy('c.id')->getQuery()
             // Read afresh: a company this worker loaded before keeps what it held then.
             ->setHint(Query::HINT_REFRESH, true)->getResult();
@@ -107,10 +119,10 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
         return $companies;
     }
 
-    public function removalTold(Company $company, \DateTimeImmutable $now): void
+    public function removalTold(Company $company, \DateTimeImmutable $now, \DateTimeImmutable $keptUntil): void
     {
-        $this->entityManager->createQuery('UPDATE '.Company::class.' c SET c.removalToldAt = :now WHERE c.id = :id')
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+        $this->entityManager->createQuery('UPDATE '.Company::class.' c SET c.removalToldAt = :now, c.retainUntil = :until WHERE c.id = :id')
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)->setParameter('until', $keptUntil, Types::DATE_IMMUTABLE)
             ->setParameter('id', $company->getId(), 'uuid')
             ->execute();
     }
@@ -170,7 +182,7 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
         ListOrder::apply($query, $search->order, ['name' => 'c.name', 'countryCode' => 'c.countryCode', 'status' => 'c.status', 'createdAt' => 'c.createdAt'], [], 'c.name')
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<Company> $companies */
         $companies = iterator_to_array($paginator, false);
 

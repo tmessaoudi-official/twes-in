@@ -16,6 +16,7 @@ use App\Identity\Domain\ValueObject\Email;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\ArrayParameterType;
@@ -23,7 +24,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineUserRepository implements UserRepository
@@ -104,7 +104,7 @@ final readonly class DoctrineUserRepository implements UserRepository
         ListOrder::apply($query, $search->order, ['active' => 'u.isActive', 'platformOperator' => 'u.isPlatformOperator', 'createdAt' => 'u.createdAt', 'displayName' => 'u.displayName', 'email' => 'u.email'], [], 'u.email')
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<User> $users */
         $users = iterator_to_array($paginator, false);
 

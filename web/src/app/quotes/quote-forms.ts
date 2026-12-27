@@ -3,6 +3,7 @@
 import type { InvoiceOptions } from '../invoices/invoices-types';
 import { lineDiscount, type LinesArray } from '../invoices/invoice-forms';
 import type { FieldOption, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
+import { atScale } from '../shared/i18n/format';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
@@ -16,6 +17,7 @@ import {
   type QuoteSortKey,
 } from './quotes-types';
 import { typedText } from '../shared/form/typed-text';
+import { offeredEstablishments } from '../shared/form/choices/establishment-choices';
 
 const FIELDS = 'quotes.fields';
 /** An amount as the API takes it: at most twelve digits, then at most three decimals. */
@@ -176,11 +178,14 @@ export function quoteForm(
   options: InvoiceOptions,
   current: QuoteRow | null = null,
 ): FormDescriptor {
-  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
+  const establishmentId = current?.establishmentId ?? null;
+  const establishments: FieldOption[] = offeredEstablishments(
+    options.establishments,
+    establishmentId,
+  ).map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
-  const establishmentId = current?.establishmentId ?? null;
   if (
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)
@@ -246,7 +251,8 @@ export function quoteValues(row: QuoteRow | null, options: InvoiceOptions): Form
   return {
     establishmentId: row?.establishmentId ?? establishment?.id ?? '',
     customerReference: row?.customerReference ?? '',
-    discountAmount: row?.discountAmount ?? '',
+    discountAmount:
+      row?.discountAmount == null ? '' : atScale(row.discountAmount, options.currencyScale),
     notesPrinted: row?.notesPrinted ?? '',
     notesInternal: row?.notesInternal ?? '',
   };

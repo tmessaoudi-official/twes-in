@@ -157,10 +157,12 @@ describe('QuotesApi', () => {
           unitPriceNet: '9000.0000',
           defaultTaxComponentIds: [],
           tracking: 'none',
+          active: false,
           mainPhotoId: 'ph1',
         },
       ]);
     expect((await byWords).map((product) => product.mainPhotoId)).toEqual(['ph1']);
+    expect((await byWords)[0]?.active).toBe(false);
     const byIds = api.pickCustomers('c1', { ids: ['k1'] });
     http
       .expectOne(
@@ -492,6 +494,14 @@ describe('QuotesApi', () => {
       .expectOne((request) => request.url === '/api/companies/c1/quotes')
       .flush({ member: [raw({ receivedBy: null, receiverRule: null })], totalItems: 1 });
     expect((await listed).rows[0]).toMatchObject({ receivedBy: null, receiverRule: null });
+  });
+
+  it('takes an answer back with nothing to send', async () => {
+    const back = api.takeAnswerBack('c1', 'q1');
+    const request = http.expectOne('/api/companies/c1/quotes/q1/take-answer-back');
+    expect([request.request.method, request.request.body]).toEqual(['POST', null]);
+    request.flush({ id: 'q1', status: 'sent' });
+    expect((await back).status).toBe('sent');
   });
 
   it('puts who answered right, or names nobody, and reads the contacts a quote offers', async () => {

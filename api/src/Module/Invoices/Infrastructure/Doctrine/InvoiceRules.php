@@ -36,6 +36,17 @@ final class InvoiceRules
     /** The others: a draft, and a draft withdrawn. */
     public const array UNISSUED_STATUSES = [InvoiceStatus::Draft->value, InvoiceStatus::Cancelled->value];
 
+    /**
+     * Keeps, of the taxes `t` an invoice's breakdown froze, the VATs: one of the lines a tax was charged on names a
+     * component of that family. `LIMIT 1` holds the question to the invoices the statement keeps; asked as an `EXISTS`,
+     * the planner, which counts a hundred taxes in every breakdown, read every line of every company to answer it.
+     * Binds `:vat`.
+     */
+    public const string VAT_AMONG_BREAKDOWN = 'CROSS JOIN LATERAL (
+                 SELECT 1 FROM invoice_line l JOIN invoice_line_tax lt ON lt.line_id = l.id JOIN tax_component c ON c.id = lt.tax_component_id
+                 WHERE l.invoice_id = i.id AND lt.code = t ->> \'code\' AND c.family = :vat LIMIT 1
+             ) vat';
+
     /** What `:cancelled` binds. */
     public const string CANCELLED = InvoiceStatus::Cancelled->value;
 }

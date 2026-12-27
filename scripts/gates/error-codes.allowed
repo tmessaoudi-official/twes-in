@@ -20,6 +20,8 @@ session_not_found act the session to end is no longer one of the person's
 customer_screen_locked act the customer screen holds this session to itself
 platform_operator act an operator's account is not deleted from the account screen
 sole_owner act the person is the only owner of companies named beside the code
+email_change_over act the code asked for no longer waits: ask for another
+email_taken act the address got an account meanwhile: ask for another address
 
 # Second factors and passkeys
 mfa_not_pending act no sign-in waits for a second factor

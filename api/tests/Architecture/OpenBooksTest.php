@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\Module\Expenses\Application\ManageExpenses;
+use App\Module\Inventory\Application\ReceiptCost\CorrectReceiptCost;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
 use App\Module\Invoices\Application\Payment\ManagePayments;
@@ -26,7 +27,7 @@ final class OpenBooksTest extends TestCase
 {
     private const string SRC = __DIR__.'/../../src';
 
-    private const array ASKERS = [ManageExpenses::class, CashInvoicesInBulk::class, ManageCustomerCredit::class, ManagePayments::class, AllocateNumber::class];
+    private const array ASKERS = [ManageExpenses::class, CorrectReceiptCost::class, CashInvoicesInBulk::class, ManageCustomerCredit::class, ManagePayments::class, AllocateNumber::class];
 
     public function testOnlyOpenBooksJudgesADayAgainstTheClosingDay(): void
     {

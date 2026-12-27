@@ -35,7 +35,7 @@ export class CustomerScreenApi {
   private readonly http = inject(HttpClient);
 
   /**
-   * The establishments the screen may stand at. Reading them takes company.read or the screen's own product.read;
+   * The establishments the screen may stand at, those in use. Reading them takes company.read or the screen's own product.read;
    * somebody with neither is answered 404, which reads as no choice to make, and the screen then says the default
    * establishment's stock.
    */
@@ -46,12 +46,14 @@ export class CustomerScreenApi {
           `/api/companies/${companyId}/establishments`,
         ),
       );
-      return rows.map((row) => ({
-        id: row.id ?? '',
-        code: row.code ?? '',
-        name: row.name ?? '',
-        isDefault: row.isDefault ?? false,
-      }));
+      return rows
+        .filter((row) => row.isActive !== false)
+        .map((row) => ({
+          id: row.id ?? '',
+          code: row.code ?? '',
+          name: row.name ?? '',
+          isDefault: row.isDefault ?? false,
+        }));
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) return [];
       throw error;

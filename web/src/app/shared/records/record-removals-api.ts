@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../errors/said-already';
 import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
 import { failureOf, isUnreachable, unknownRefusal } from '../errors/unknown-refusal-api';
-import type { ImportJobState } from '../import/import-jobs';
+import { placesOf, type ImportJobState } from '../import/import-jobs';
 import { ImportJobsApi } from '../import/import-jobs-api';
 
 /** One record a delete took, named as it read when it went: the only thing « Récemment supprimés » shows of it. */
@@ -84,6 +84,7 @@ export type RemovalError =
   | 'no_record'
   | 'record_used'
   | 'restore_conflict'
+  | 'restore_stock_stands'
   | 'removal_final'
   | 'removal_restored'
   | 'merge_undone'
@@ -107,7 +108,7 @@ export type RemovalError =
 /**
  * Thrown when the API refuses. A record in use carries what names each record; a mismatch, the column the records
  * disagree on; an undo refused, what names the record kept since the merge; a merge a module refused, its reason and
- * the words it named (a reference, a serial number).
+ * the words it named (a reference, a serial number); an import not put back, where its stock stands otherwise since.
  */
 export class RemovalRefused extends Error {
   constructor(
@@ -220,6 +221,7 @@ const CODES: readonly RemovalError[] = [
   'no_record',
   'record_used',
   'restore_conflict',
+  'restore_stock_stands',
   'removal_final',
   'removal_restored',
   'merge_undone',
@@ -250,6 +252,10 @@ export function restoredOn(job: ImportJobState): RecordRemoval {
     throw new RemovalRefused('step_up_required');
   }
   const known = CODES.find((candidate) => candidate === job.reason);
+  if (known === 'restore_stock_stands') {
+    // refusal-answer: none, the job's own end, read from an answer that was no refusal.
+    throw new RemovalRefused(known, [], null, [], null, { places: placesOf(job.report) });
+  }
   // refusal-answer: none, the job's own end, read from an answer that was no refusal.
   throw new RemovalRefused(known ?? (job.reason === null ? 'failed' : { unknown: job.reason }));
 }

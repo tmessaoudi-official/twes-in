@@ -92,11 +92,12 @@ async function sayTakenIn(feedback: Feedback, done: TakenIn): Promise<void> {
  * Puts the products asked for on a document's lines, in the order asked, one of each, as a scan would place it: the
  * same product in the same unit counts one more, anything else starts a line, in place of the empty one a new
  * document opens with. `fresh` builds a line with the product applied, by the document's own rule; `placed` is told
- * of each line a product went onto, so the document can price it as it prices a scan.
+ * of each line a product went onto, so the document can price it as it prices a scan. A product switched off is left
+ * out, since the document's save would be refused for it, unless a line already names it, which the save keeps.
  */
 export function productsIntoLines<
   L extends AbstractControl,
-  P extends { readonly id: string; readonly unitId: string },
+  P extends { readonly id: string; readonly unitId: string; readonly active: boolean },
 >(
   lines: LineList<L>,
   fields: (line: L) => LineFields,
@@ -107,9 +108,14 @@ export function productsIntoLines<
 ): TakenIn {
   const byId = new Map(found.map((product) => [product.id, product]));
   let added = 0;
+  let off = 0;
   for (const id of asked) {
     const product = byId.get(id);
     if (product === undefined) continue;
+    if (!product.active && !namedOn(lines, fields, id)) {
+      off += 1;
+      continue;
+    }
     const placement = scanIntoLines(
       lines,
       fields,
@@ -119,5 +125,17 @@ export function productsIntoLines<
     placed(lines.at(placement.index), product);
     added += 1;
   }
-  return { added, leftOut: asked.length - added };
+  return {
+    added,
+    leftOut: asked.length - added - off,
+    refused: { count: off, key: 'documents.add_to.left_out_off' },
+  };
+}
+
+function namedOn<L extends AbstractControl>(
+  lines: LineList<L>,
+  fields: (line: L) => LineFields,
+  productId: string,
+): boolean {
+  return lines.controls.some((line) => fields(line).productId.value === productId);
 }

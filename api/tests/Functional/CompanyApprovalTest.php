@@ -76,6 +76,26 @@ final class CompanyApprovalTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /** Refused, a company opened under a mistyped name no longer keeps it from the right one; taken since, it is not opened again. */
+    public function testARefusedCompanyGivesItsNameBack(): void
+    {
+        $refused = $this->pendingCompany('Nouvelle Société', 'nadia@example.test');
+        $this->signedInAsOperator();
+        $another = ['name' => 'Nouvelle Société', 'countryCode' => 'TN'];
+        $this->postJson('/api/companies', $another);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'it waits, its name its own');
+        $this->postJson($this->pathOf($refused, 'reject'), []);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson('/api/companies', $another);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->postJson($this->pathOf($refused, 'approve'), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => '', 'reason' => 'refused_company_name_taken', 'params' => []]], $this->refusals());
+        self::assertSame('suspended', $this->em()->getConnection()->fetchOne('SELECT status FROM company WHERE id = ?', [$refused->getId()->toRfc4122()]));
+    }
+
     /** A mail about a company is written in the wording the company gives its texts, as its invitation is. */
     public function testTheDecisionMailsAreWrittenInTheCompanysOwnWording(): void
     {

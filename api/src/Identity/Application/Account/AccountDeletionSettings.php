@@ -34,6 +34,6 @@ final readonly class AccountDeletionSettings implements DeclaresSettings
     public function settings(): iterable
     {
         yield new SettingDefinition(self::DAYS, SettingType::Int, self::DEFAULT_DAYS, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.account_deletion_days', self::MODULE, min: 1, max: self::MAX_DAYS);
-        yield new SettingDefinition(self::WITHDRAWN_WHEN_SOLE_OWNER, SettingType::Bool, false, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.account_deletion_withdrawn_when_sole_owner', self::MODULE);
+        yield new SettingDefinition(self::WITHDRAWN_WHEN_SOLE_OWNER, SettingType::Bool, false, SettingChain::Platform, [SettingLevel::Platform], 'platform.signup.deletion_withdrawn_when_sole_owner', self::MODULE);
     }
 }

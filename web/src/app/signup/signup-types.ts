@@ -12,7 +12,6 @@ export interface SignupDetails {
   readonly password: string;
   readonly companyName: string;
   readonly countryCode: string;
-  readonly timezone: string;
 }
 
 export interface SignupCompleted {

@@ -15,7 +15,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 
 /**
- * Says what the company switcher shows of a company, its status and its logo, to each person who is a member of it. The
+ * Says what the company switcher shows of a company, its name, its status and its logo, to each person who is a member of it. The
  * audit says it to that company's screens; a member may be working in another of their companies, or in none, and hears
  * only that one and their own channel: the switcher went on offering a company suspended or closed since, as it was.
  */

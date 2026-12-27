@@ -26,6 +26,9 @@ final readonly class SessionChanges
     public const string COMPANY = 'session.company_changed';
     /** A second factor was added, taken away or replaced, or a recovery code spent. */
     public const string FACTORS = 'session.factors_changed';
+    /** The person goes by another name, which every screen of theirs shows. */
+    public const string RENAMED = 'session.renamed';
+    public const string EMAIL_CHANGED = 'session.email_changed';
 
     public function __construct(private LiveChanges $changes)
     {

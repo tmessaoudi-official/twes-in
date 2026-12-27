@@ -77,7 +77,10 @@
       "payment_instrument": "{count, plural, zero {لا صكوك ولا كمبيالات} one {صك أو كمبيالة واحدة} two {صكين أو كمبيالتين} few {{{count}} صكوك أو كمبيالات} many {{{count}} صكًا أو كمبيالةً} other {{{count}} صك أو كمبيالة}}",
       "invoice_reminder": "{count, plural, zero {لا تذكيرات} one {تذكير واحد} two {تذكيرين} few {{{count}} تذكيرات} many {{{count}} تذكيرًا} other {{{count}} تذكير}}",
       "recurring_invoice": "{count, plural, zero {لا فواتير دورية} one {فاتورة دورية واحدة} two {فاتورتين دوريتين} few {{{count}} فواتير دورية} many {{{count}} فاتورةً دوريةً} other {{{count}} فاتورة دورية}}",
-      "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفين دوريين} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}"
+      "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفين دوريين} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}",
+      "venue_area": "{count, plural, zero {لا طوابق} one {طابق واحد من المخطط} two {طابقين من المخطط} few {{{count}} طوابق من المخطط} many {{{count}} طابقًا من المخطط} other {{{count}} طابق من المخطط}}",
+      "numbering_series": "{count, plural, zero {لا سلاسل ترقيم مستعملة} one {سلسلة ترقيم مستعملة واحدة} two {سلسلتي ترقيم مستعملتين} few {{{count}} سلاسل ترقيم مستعملة} many {{{count}} سلسلةَ ترقيم مستعملة} other {{{count}} سلسلة ترقيم مستعملة}}",
+      "invoice_chain_head": "{count, plural, zero {لا سلاسل فواتير صادرة} one {سلسلة فواتير صادرة واحدة} two {سلسلتي فواتير صادرة} few {{{count}} سلاسل فواتير صادرة} many {{{count}} سلسلةَ فواتير صادرة} other {{{count}} سلسلة فواتير صادرة}}"
     },
     "placed_tables": {
       "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعين} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}"
@@ -89,6 +92,7 @@
       "no_record": "اختر بطاقة واحدة على الأقل لحذفها.",
       "record_used": "لم يُحذف شيء، لأن إحدى البطاقات ما تزال مستعملة.",
       "restore_conflict": "لم يُرجَع شيء، لأن بطاقة أُنشئت بعد ذلك تشغل مكانها (الرقم نفسه مثلًا)، أو لأن بطاقة تذكرها حُذفت أو دُمجت بعد ذلك.",
+      "restore_stock_stands": "لم يُرجَع شيء: منذ الإلغاء عُدّ مخزون أو خرج، أو دُمج منتج أو تغيّرت وحدته أو نوعه أو طريقة تتبّعه، هنا: {{places}}. أعد إلى المنتج ما تغيّر، أو استورد الملف من جديد.",
       "removal_final": "انقضت مدة {{duration}}. أصبح الحذف نهائيًا.",
       "removal_restored": "أُعيد من قبل: ما حُذف موجود من جديد.",
       "merge_undone": "أُلغي هذا الدمج من قبل.",
@@ -141,7 +145,8 @@
         "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}",
         "customer_group": "{count, plural, zero {لا مجموعات حرفاء} one {مجموعة حرفاء واحدة} two {مجموعتا حرفاء} few {{{count}} مجموعات حرفاء} many {{{count}} مجموعة حرفاء} other {{{count}} مجموعة حرفاء}}",
         "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعان} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}",
-        "venue_area": "{count, plural, zero {لا طوابق} one {طابق واحد من المخطط} two {طابقان من المخطط} few {{{count}} طوابق من المخطط} many {{{count}} طابقًا من المخطط} other {{{count}} طابق من المخطط}}"
+        "venue_area": "{count, plural, zero {لا طوابق} one {طابق واحد من المخطط} two {طابقان من المخطط} few {{{count}} طوابق من المخطط} many {{{count}} طابقًا من المخطط} other {{{count}} طابق من المخطط}}",
+        "establishment": "{count, plural, zero {لا فروع} one {فرع واحد} two {فرعان} few {{{count}} فروع} many {{{count}} فرعًا} other {{{count}} فرع}}"
       },
       "files": {
         "expense_attachment": "ملف مصروف",
@@ -164,7 +169,7 @@
       "cost_pending": "لم يُدمج شيء، لأن استلامًا لـ « {{reference}} » ينتظر كلفته. أدخِلها أولًا.",
       "costs_unseen": "لم يُدمج شيء، لأن المخزون ينتقل إلى البطاقة المحتفَظ بها بقيمته، ولا يدمجه إلا من يرى الكلفة.",
       "serial_held": "لم يُدمج شيء، لأن البطاقة المحتفَظ بها تحمل من قبل الرقم التسلسلي « {{code}} ».",
-      "lot_dated_otherwise": "لم يُدمج شيء، لأن الدفعة « {{code}} » لها تاريخ آخر في البطاقة المحتفَظ بها، وللدفعة تاريخ واحد.",
+      "lot_dated_otherwise": "لم يُدمج شيء، لأن الدفعة « {{code}} » لها تاريخ آخر في البطاقة المحتفَظ بها، وللدفعة تاريخ واحد. صحّح أولًا التاريخ الخاطئ في المخزون.",
       "main_contacts": "لم يُدمج شيء، لأن أكثر من بطاقة من هذه البطاقات لها جهة اتصال رئيسية، وقد اختارت الشركة ألّا تُدمج في هذه الحالة. اترك جهة اتصال رئيسية واحدة بينها، ثم ادمج."
     },
     "links_cleared": "أُزيل الرابط إلى البطاقة المحذوفة من {{links}}؛ التراجع عن الحذف يعيده.",

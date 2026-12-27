@@ -17,7 +17,7 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 
 /**
  * A setting is kept at a level, which `level_id` names as `<company id>/<record id>` (SettingAddress): a product's or a
- * product category's, a customer group's or a customer's settings go and come back with it.
+ * product category's, a customer group's, an establishment's or a customer's settings go and come back with it.
  */
 final readonly class SettingRecordReferences implements DeclaresRecordReferences
 {
@@ -48,6 +48,8 @@ final readonly class SettingRecordReferences implements DeclaresRecordReferences
             RecordReference::ignored('setting', 'level_id', 'expense_category', 'No setting is kept at an expense category\'s level.'),
             RecordReference::owned('setting', 'level_id', 'customer_group', RecordMerge::Ignored, 'A setting kept at a customer group\'s level, its payment terms, is the group\'s own.', RecordLink::CompanyPath)
                 ->where('level', SettingLevel::CustomerGroup->value),
+            RecordReference::owned('setting', 'level_id', 'establishment', RecordMerge::Ignored, 'A setting kept at an establishment\'s level, whether its customer screen shows stock, is the establishment\'s own.', RecordLink::CompanyPath)
+                ->where('level', SettingLevel::Establishment->value),
             RecordReference::ignored('setting', 'level_id', 'stock_location', 'No setting is kept at a stock location\'s level.'),
             RecordReference::owned('setting', 'level_id', 'customer', RecordMerge::MovesOrDrops, 'A setting kept at a customer\'s level, its payment terms or credit limit, is the customer\'s own; merged, the customer kept keeps its own where it has one.', RecordLink::CompanyPath)
                 ->droppingTwinsBy('level', 'key')->where('level', SettingLevel::Customer->value),

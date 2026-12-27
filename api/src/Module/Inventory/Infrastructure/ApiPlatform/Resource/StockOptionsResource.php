@@ -45,8 +45,8 @@ final class StockOptionsResource
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['id', 'code', 'name'],
-            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string']],
+            'required' => ['id', 'code', 'name', 'isActive'],
+            'properties' => ['id' => ['type' => 'string'], 'code' => ['type' => 'string'], 'name' => ['type' => 'string'], 'isActive' => ['type' => 'boolean']],
         ],
     ])]
     #[Groups([self::READ])]

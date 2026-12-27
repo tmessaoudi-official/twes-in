@@ -67,7 +67,11 @@ use Symfony\Component\Uid\Uuid;
 // The list's own order, the newest first, read from the end: without it a page sorts every invoice of the company (198,565
 // buffers for a million; docs/SPEC.md § 7).
 #[ORM\Index(name: 'idx_invoice_company_created', columns: ['company_id', 'created_at', 'id'])]
-#[ORM\Index(name: 'idx_invoice_open_due', columns: ['company_id', 'due_date', 'customer_id', 'amount_due'], options: ['where' => "(((document_type)::text = 'invoice'::text) AND ((status)::text = ANY ((ARRAY['issued'::character varying, 'partially_paid'::character varying])::text[])))"])]
+// A period's figures, and what was sold since a day, read its own rows and not the company's whole history.
+#[ORM\Index(name: 'idx_invoice_company_issued', columns: ['company_id', 'issue_date'])]
+// How many a list holds and how many are in each state, answered without the table, whose rows are wide (`make load`).
+#[ORM\Index(name: 'idx_invoice_company_status', columns: ['company_id', 'status', 'document_type', 'customer_id', 'id'])]
+#[ORM\Index(name: 'idx_invoice_open_due', columns: ['company_id', 'due_date', 'customer_id', 'amount_due', 'id'], options: ['where' => "(((document_type)::text = 'invoice'::text) AND ((status)::text = ANY ((ARRAY['issued'::character varying, 'partially_paid'::character varying])::text[])))"])]
 #[ORM\Index(name: 'idx_invoice_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_invoice_customer', columns: ['customer_id'])]
 #[ORM\Index(name: 'idx_invoice_corrects', columns: ['corrects_invoice_id'])]
@@ -77,8 +81,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_invoice_company_type_number', columns: ['company_id', 'document_type', 'number'])]
 // One document per place of a series' chain: a fork is refused by the database, whoever writes. Also the head's index.
 // What a series has issued and not chained yet, asked on every issue under the series' lock: almost always nothing,
-// so the index stays empty and the question never reads the series.
-#[ORM\Index(name: 'idx_invoice_unsealed', columns: ['company_id', 'establishment_id', 'document_type'], options: ['where' => '((chain_hash IS NULL) AND (number IS NOT NULL))'])]
+// so the index stays empty and the question never reads the series. The day comes last because the answer is wanted in
+// that order: without it the planner, which cannot know the index is empty, walks every invoice by its day instead.
+#[ORM\Index(name: 'idx_invoice_unsealed', columns: ['company_id', 'establishment_id', 'document_type', 'issue_date'], options: ['where' => '((chain_hash IS NULL) AND (number IS NOT NULL))'])]
 #[ORM\UniqueConstraint(name: 'uniq_invoice_chain_position', columns: ['company_id', 'establishment_id', 'document_type', 'chain_position'], options: ['where' => '(chain_position IS NOT NULL)'])]
 class Invoice implements CompanyOwned
 {

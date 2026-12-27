@@ -147,6 +147,15 @@ interface StockMovementRepository
      */
     public function reversalsOf(array $movementIds, Uuid $companyId): array;
 
+    /** Whether nothing of the movement stands: taken back by a person, or by the undo of its import, not restored since. */
+    public function isTakenBack(StockMovement $movement): bool;
+
+    /**
+     * The reference of the product this one was merged into, read as the database holds it: asked once the product's stock
+     * is held, a merge holding it while it carries the goods away. None while the product stands.
+     */
+    public function keptInsteadOf(Product $product): ?string;
+
     /**
      * Holds the stock of a product at a location until the current transaction ends, so a count that reads it and a
      * delivery that takes from it run one after the other; a count would otherwise record its difference from a stock

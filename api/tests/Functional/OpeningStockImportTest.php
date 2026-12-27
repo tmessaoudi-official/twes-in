@@ -213,6 +213,14 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->assertImportStands();
         self::assertSame([[2, 'location_code', 'location_needed', []]], $this->rejected());
+
+        // The other one switched off is no choice any more: the only one left is meant.
+        $this->em()->getConnection()->executeStatement("UPDATE establishment SET is_active = false WHERE code = 'LYON'");
+        $this->em()->clear();
+        $this->import(self::HEADER."\nFIL-2,,,,2\n");
+        $this->assertImportStands();
+        self::assertSame([], $this->rejected());
+        self::assertSame('2.000', $this->onHand('FIL-2', '000'));
     }
 
     public function testEveryRejectedRowCarriesACodeAndItsParameters(): void

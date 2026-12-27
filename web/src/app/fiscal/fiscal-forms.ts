@@ -7,6 +7,7 @@ import type {
   FormSection,
   FormValues,
 } from '../shared/form/form-types';
+import { atScale, plainDecimal } from '../shared/i18n/format';
 import { DOCUMENT_LANGUAGES, nameOf, type Language } from '../shared/i18n/languages';
 import type { ListFilter, ListDescriptor } from '../shared/list/list-types';
 import {
@@ -251,16 +252,18 @@ export function taxReviseForm({
   };
 }
 
-export function taxFormValues(row: TaxComponentRow): FormValues {
+/** A tax as its form holds it: a rate without the zeros it is stored with, an amount at its currency's `scale`. */
+export function taxFormValues(row: TaxComponentRow, scale: number): FormValues {
+  const amount = (stored: string | null) => (stored === null ? '' : atScale(stored, scale));
   return {
     name: row.name,
     sortOrder: row.sortOrder,
     exemptionMention: row.exemptionMention ?? '',
     isDefault: row.isDefault,
     isActive: row.isActive,
-    rate: row.rate ?? '',
-    amount: row.amount ?? '',
-    threshold: row.threshold ?? '',
+    rate: plainDecimal(row.rate ?? ''),
+    amount: amount(row.amount),
+    threshold: amount(row.threshold),
     entersVatBase: row.entersVatBase,
     salesAccount: row.salesAccount ?? '',
     purchasesAccount: row.purchasesAccount ?? '',

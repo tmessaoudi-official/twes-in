@@ -140,6 +140,7 @@ export class QuotesApi {
         unitPriceNet: product.unitPriceNet,
         defaultTaxComponentIds: [...product.defaultTaxComponentIds],
         tracking: trackingOf(product.tracking),
+        active: product.active,
         mainPhotoId: product.mainPhotoId ?? null,
       }));
     });
@@ -263,6 +264,11 @@ export class QuotesApi {
   ): Promise<QuoteRow> {
     const body: QuoteReceiveBody = { receivedBy };
     return this.step(companyId, id, 'receiver', body);
+  }
+
+  /** The answer taken back: the quote is sent again, waiting for one; refused while anything made from it stands. */
+  async takeAnswerBack(companyId: string, id: string): Promise<QuoteRow> {
+    return this.step(companyId, id, 'take-answer-back', null);
   }
 
   /** The customer's contacts a quote offers to name who answered, under the quote's own permission. */
@@ -438,7 +444,15 @@ export class QuotesApi {
   private async step(
     companyId: string,
     id: string,
-    action: 'send' | 'accept' | 'refuse' | 'receiver' | 'cancel' | 'invoice' | 'duplicate',
+    action:
+      | 'send'
+      | 'accept'
+      | 'refuse'
+      | 'receiver'
+      | 'take-answer-back'
+      | 'cancel'
+      | 'invoice'
+      | 'duplicate',
     body: object | null,
   ): Promise<QuoteRow> {
     return this.guard(async () =>
@@ -662,11 +676,12 @@ function toOptions(raw: QuoteOptionsQuoteOptionsRead): InvoiceOptions {
   return {
     currency: raw.currency ?? '',
     currencyScale: raw.currencyScale ?? 2,
-    establishments: (raw.establishments ?? []).map(({ id, code, name, isDefault }) => ({
+    establishments: (raw.establishments ?? []).map(({ id, code, name, isDefault, isActive }) => ({
       id,
       code,
       name,
       isDefault,
+      isActive,
     })),
     units: (raw.units ?? []).map(toUnit),
     retiredUnits: (raw.retiredUnits ?? []).map(toUnit),

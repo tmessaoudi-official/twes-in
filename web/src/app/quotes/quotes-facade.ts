@@ -271,6 +271,11 @@ export class QuotesFacade implements LineCatalogue {
     return this.inDialog(id, () => this.api.correctReceiver(companyId, id, receivedBy));
   }
 
+  /** The answer taken back, one recorded on the wrong quote or one the customer went back on. */
+  async takeAnswerBack(companyId: string, id: string): Promise<QuoteRow | null> {
+    return this.step(id, () => this.api.takeAnswerBack(companyId, id));
+  }
+
   /** The customer's contacts « Reçu par » offers; none when they cannot be read, which the screen says. */
   async receivers(companyId: string, customerId: string): Promise<ReceiverContact[]> {
     return this.pick(() => this.api.receivers(companyId, customerId));

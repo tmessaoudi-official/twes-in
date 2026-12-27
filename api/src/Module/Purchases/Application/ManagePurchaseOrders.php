@@ -223,6 +223,9 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         } else {
             $establishment = $this->establishments->ofIdInCompany($input->establishmentId, $company->getId())
                 ?? throw new InvalidPurchaseOrder('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
+            if (!$establishment->mayBeNamed($current?->getEstablishment())) {
+                throw new InvalidPurchaseOrder('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
         }
 
         $products = [];

@@ -27,6 +27,7 @@ import type {
   PlatformCompanyRow,
   PlatformCountry,
   PlatformPhones,
+  PlatformUnpaid,
   PlatformError,
   PlatformSignup,
   PlatformDemo,
@@ -377,6 +378,8 @@ describe('PlatformPage', () => {
   const country = signal<PlatformCountry | null>(countryState);
   const phonesState: PlatformPhones = { key: 'platform.phones.outside_ranges', value: 'refuse' };
   const phones = signal<PlatformPhones | null>(phonesState);
+  const unpaidState: PlatformUnpaid = { key: 'licensing.unpaid_mode', value: 'read_only' };
+  const unpaid = signal<PlatformUnpaid | null>(unpaidState);
   const showComing = signal<boolean | null>(false);
   const passkeys = signal<PlatformPasskeys | null>({ signInAlone: true });
   const overrides = signal<readonly PlatformOverride[]>([]);
@@ -433,6 +436,8 @@ describe('PlatformPage', () => {
     saveCountry: vi.fn(async () => true),
     phones: phones.asReadonly(),
     savePhones: vi.fn(async () => true),
+    unpaid: unpaid.asReadonly(),
+    saveUnpaid: vi.fn(async () => true),
     showComing: showComing.asReadonly(),
     passkeys: passkeys.asReadonly(),
     overrides: overrides.asReadonly(),
@@ -504,6 +509,7 @@ describe('PlatformPage', () => {
     country.set(countryState);
     overrides.set([]);
     phones.set(phonesState);
+    unpaid.set(unpaidState);
     showComing.set(false);
     passkeys.set({ signInAlone: true });
     error.set(null);
@@ -1823,6 +1829,35 @@ describe('PlatformPage', () => {
     phones.set(null);
     const { query } = await render();
     expect(query('platform-phones')).toBeNull();
+  });
+
+  // The setting stood in the API alone: no operator could change it, and each company's subscription named it as « the
+  // platform's own » without a screen saying which that is.
+  it('sets what a company keeps once unpaid, held while unsaved, and says it was saved', async () => {
+    const { fixture, query } = await render();
+    const select = query('platform-unpaid-select')!;
+    expect(select.textContent).toContain('platform.subscription.modes.read_only');
+    expect(query<HTMLButtonElement>('platform-unpaid-save')!.disabled).toBe(true);
+
+    select.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    document.querySelector<HTMLElement>('[data-testid="platform-unpaid-select-locked"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+
+    query<HTMLButtonElement>('platform-unpaid-save')!.click();
+    await fixture.whenStable();
+    expect(facade.saveUnpaid).toHaveBeenCalledWith('locked');
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+      expect.objectContaining({ key: 'platform.unpaid.saved' }),
+    );
+
+    unpaid.set(null);
+    fixture.detectChanges();
+    expect(query('platform-unpaid')).toBeNull();
   });
 
   it('counts what is typed in every card and not saved, holding the page until the platform holds it', async () => {

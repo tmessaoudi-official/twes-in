@@ -42,6 +42,11 @@ final class InMemoryStockLots implements StockLotRepository
         return null;
     }
 
+    public function heldOfIdInCompany(Uuid $id, Uuid $companyId): ?StockLot
+    {
+        return $this->ofIdInCompany($id, $companyId);
+    }
+
     public function ofCode(Uuid $productId, string $code): ?StockLot
     {
         foreach ($this->lots as $lot) {

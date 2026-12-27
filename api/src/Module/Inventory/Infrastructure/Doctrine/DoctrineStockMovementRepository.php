@@ -29,6 +29,7 @@ use App\Settings\Application\ReadSetting;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
@@ -41,7 +42,6 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineStockMovementRepository implements StockMovementRepository
@@ -350,6 +350,22 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return $reversals;
     }
 
+    public function isTakenBack(StockMovement $movement): bool
+    {
+        // Plain SQL, which the company filter does not reach: the movement is the company's, and so is what names it.
+        return true === $this->entityManager->getConnection()->fetchOne(
+            'SELECT EXISTS (SELECT 1 FROM stock_movement WHERE reverses_movement_id = :id)
+                 OR (SELECT COUNT(*) FILTER (WHERE source_type = :undo) > COUNT(*) FILTER (WHERE source_type = :redo)
+                       FROM stock_movement WHERE reverses_source_id = :id)',
+            ['id' => $movement->getId()->toRfc4122(), 'undo' => StockMovement::SOURCE_IMPORT_UNDO, 'redo' => StockMovement::SOURCE_IMPORT_REDO],
+        );
+    }
+
+    public function keptInsteadOf(Product $product): ?string
+    {
+        return $this->mergedProducts->mergedAway([$product->getId()])[$product->getId()->toRfc4122()] ?? null;
+    }
+
     public function ofReversing(Uuid $invoiceId, Uuid $companyId): array
     {
         return $this->entityManager->getRepository(StockMovement::class)->findBy(['reversesSourceId' => $invoiceId, 'company' => $companyId], ['at' => 'ASC', 'id' => 'ASC']);
@@ -406,7 +422,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         // vendors, which no filter reads, drop out of the plan.
         $total = Rows::int((clone $query)->select('COUNT(m.id)')->resetDQLPart('orderBy')
             ->setFirstResult(0)->setMaxResults(null)->getQuery()->getSingleScalarResult());
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<StockMovement> $movements */
         $movements = iterator_to_array($paginator, false);
 
@@ -539,7 +555,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         $rows = $this->entityManager->createQueryBuilder()
             ->select('lt AS lot', 'SUM(m.quantity) AS quantity')
             ->from(StockLot::class, 'lt')
-            ->join(StockMovement::class, 'm', 'WITH', 'm.lot = lt')
+            ->join(StockMovement::class, 'm', 'ON', 'm.lot = lt')
             ->where('m.product = :product')
             ->andWhere('m.location = :location')
             ->groupBy('lt.id')

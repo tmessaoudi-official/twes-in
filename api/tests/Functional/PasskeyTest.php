@@ -67,9 +67,12 @@ final class PasskeyTest extends ApiTestCase
         self::assertSame('required', $this->stringAt($request, 'userVerification'));
         self::assertSame([$authenticator->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($request, 'allowCredentials')));
 
+        $before = $this->sessionId();
         $this->postJson('/api/auth/mfa/passkey-login', ['credential' => $authenticator->assert($request)]);
 
         self::assertResponseIsSuccessful();
+        self::assertNotNull($before, 'the password step keeps the half-login in a session');
+        self::assertNotContains($this->sessionId(), [null, $before], 'a planted id is not the one signed in');
         self::assertSame('someone@twes.local', $this->stringAt($this->section($this->json(), 'user'), 'email'));
         $this->getJson('/api/auth/me');
         self::assertResponseIsSuccessful();

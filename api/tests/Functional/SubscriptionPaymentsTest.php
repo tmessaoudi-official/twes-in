@@ -277,7 +277,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertSame('unpaid', $this->json()['stage']);
         self::assertSame('read_only', $this->json()['access']);
         self::assertSame('rien reçu', $this->jsonPayments()[0]['decisionNote'] ?? null, 'the owner reads what the operator answered beside the payment');
-        $this->sendJson('PUT', $this->profileOf($company), ['version' => $this->storedVersion('company', $company->getId()->toRfc4122()), 'legalName' => 'Acme SARL']);
+        $this->sendJson('PUT', $this->profileOf($company), ['version' => $this->storedVersion('company', $company->getId()->toRfc4122()), 'name' => 'Acme', 'legalName' => 'Acme SARL']);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
         // Rejected, so the way is open to declare again.
@@ -489,6 +489,154 @@ final class SubscriptionPaymentsTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
         self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'nor the decision');
+    }
+
+    /**
+     * Typed wrong, a payment is taken back by its company while it waits, and the right one declared: it stays in the
+     * ledger as withdrawn, the operators are told, and the hold it gave ends with it.
+     */
+    public function testACompanyWithdrawsAPaymentItDeclaredWhileItWaits(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'locked']);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment(['amount' => '6000.000']));
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->deliverQueued();
+        $mark = self::mailMark();
+
+        $this->postJson($this->withdrawalOf($company, $declarationId), []);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('withdrawn', $this->json()['status']);
+        self::assertSame(['subscription.payment_withdrawn'], $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_id = ? AND action <> 'subscription.payment_declared'", [$declarationId]));
+        $this->deliverQueued();
+        self::assertSame(['op@twes.local'], $this->addressesSince($mark), 'the operators are told there is nothing left to check');
+        self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM inbox_item WHERE type = 'subscription.payment_withdrawn'"));
+
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame(['unpaid', 'locked', null], [$this->json()['stage'], $this->json()['access'], $this->json()['openPayment']], 'the hold ends with it');
+        self::assertSame('withdrawn', $this->jsonPayments()[0]['status'], 'and it stays in the ledger');
+
+        // Locked as it is, its owner declares the right one.
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame('held', $this->json()['stage']);
+        $this->signInOperator();
+        $this->getJson('/api/platform/payment-declarations');
+        self::assertSame(['600.000'], array_column($this->jsonList(), 'amount'), 'the operator is asked about the right one alone');
+    }
+
+    /** Withdrawing and declaring again takes the hold up where it started: a company never keeps itself open that way. */
+    public function testWithdrawingAndDeclaringAgainNeverRenewsTheHold(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'holdDays' => 7]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $this->declaredDaysAgo($this->stringAt($this->json(), 'id'), 6);
+        // Twice, so what the second hands on is the first one's start and not its own.
+        foreach ([1, 2] as $_) {
+            $this->postJson($this->withdrawalOf($company, $this->openOf($company)), []);
+            self::assertResponseIsSuccessful();
+            $this->postJson($this->paymentsOf($company), $this->payment());
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame(['held', 1], [$this->json()['stage'], $this->json()['daysLeft']], 'one day is left of the seven');
+        $this->signInOperator();
+        $this->getJson('/api/platform/companies');
+        self::assertSame(['held', 1], [$this->section(array_column($this->jsonList(), null, 'name')['Acme'], 'subscription')['stage'], $this->section(array_column($this->jsonList(), null, 'name')['Acme'], 'subscription')['daysLeft']], 'and the operator reads the same');
+
+        // An operator's answer starts afresh, as it did before anything could be withdrawn.
+        $this->postJson('/api/platform/payment-declarations/'.$this->openOf($company).'/reject', []);
+        self::assertResponseIsSuccessful();
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame(['held', 7], [$this->json()['stage'], $this->json()['daysLeft']]);
+    }
+
+    /** One withdrawn while the time paid for still ran belongs to no lapse: the next lapse gets its whole hold. */
+    public function testAPaymentWithdrawnBeforeTheTimeCoveredEndedShortensNoLaterHold(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-3), 'graceDays' => 0, 'holdDays' => 7]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $withdrawn = $this->stringAt($this->json(), 'id');
+        $this->declaredDaysAgo($withdrawn, 6);
+        $this->postJson($this->withdrawalOf($company, $withdrawn), []);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson($this->paymentsOf($company), $this->payment());
+
+        $this->getJson($this->subscriptionOf($company));
+        self::assertSame(['held', 7], [$this->json()['stage'], $this->json()['daysLeft']]);
+    }
+
+    /** Whichever of an answer and a withdrawal comes second is refused, and a company reaches its own declarations alone. */
+    public function testAPaymentIsWithdrawnOnceBeforeAnyAnswerAndByItsOwnCompany(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30)]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $withdrawn = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->withdrawalOf($company, $withdrawn), []);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->withdrawalOf($company, $withdrawn), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['payment_already_decided', []], $this->refusalOf(''));
+
+        $this->signInOperator();
+        $this->postJson('/api/platform/payment-declarations/'.$withdrawn.'/confirm', ['periods' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'nothing is covered by a payment taken back');
+        self::assertSame(['payment_already_decided', []], $this->refusalOf(''));
+
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $confirmed = $this->stringAt($this->json(), 'id');
+        $other = $this->createCompany('Globex');
+        $this->createUser('other@twes.local', 'password-1234', $other);
+        $this->subscribe($other, ['paidThrough' => $this->day(-30)]);
+        $this->login('other@twes.local', 'password-1234');
+        $this->postJson($this->withdrawalOf($other, $confirmed), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'another company\'s payment is no payment of theirs');
+
+        $this->signInOperator();
+        $this->postJson('/api/platform/payment-declarations/'.$confirmed.'/confirm', ['periods' => 1]);
+        self::assertResponseIsSuccessful();
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->withdrawalOf($company, $confirmed), []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('confirmed', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$confirmed]));
+    }
+
+    private function withdrawalOf(Company $company, string $declarationId): string
+    {
+        return $this->paymentsOf($company).'/'.$declarationId.'/withdraw';
+    }
+
+    private function openOf(Company $company): string
+    {
+        $id = $this->em()->getConnection()->fetchOne("SELECT id FROM payment_declaration WHERE company_id = ? AND status = 'declared'", [$company->getId()->toRfc4122()]);
+        self::assertIsString($id);
+
+        return $id;
+    }
+
+    /** The declaration as if made that many days ago. */
+    private function declaredDaysAgo(string $declarationId, int $days): void
+    {
+        $this->em()->getConnection()->executeStatement('UPDATE payment_declaration SET declared_at = ? WHERE id = ?', [self::heldNow()->modify(\sprintf('-%d days', $days))->format(\DateTimeInterface::ATOM), $declarationId]);
+        $this->em()->clear();
     }
 
     private static function unwritableQueue(): NotificationMailQueue

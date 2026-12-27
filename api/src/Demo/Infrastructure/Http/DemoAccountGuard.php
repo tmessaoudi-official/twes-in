@@ -39,6 +39,10 @@ final readonly class DemoAccountGuard
 
     public const array REFUSED_ROUTES = [
         'api_auth_account_delete',
+        'api_auth_account_name',
+        'api_auth_account_email_change_ask',
+        'api_auth_account_email_change_take_back',
+        'api_auth_account_email_change_confirm',
         'api_auth_password_change',
         'api_auth_mfa_enrolment',
         'api_auth_mfa_enrolment_confirm',
@@ -58,6 +62,7 @@ final readonly class DemoAccountGuard
         'api_company_close_down',
         '_api_/companies/{companyId}/closing_put',
         'declare_payment',
+        'withdraw_payment',
         '_api_/companies/{companyId}/modules/{moduleKey}/interest_put',
         'api_invoice_factur_x_xml',
         'api_invoice_factur_x_pdf',

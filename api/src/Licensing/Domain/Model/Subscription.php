@@ -110,10 +110,10 @@ class Subscription implements CompanyOwned
     }
 
     /**
-     * @param \DateTimeImmutable|null $declaredAt when a payment the operator has not decided on waits, the moment it
-     *                                            was declared: it keeps the company open for the hold days
+     * @param \DateTimeImmutable|null $heldSince when a payment the operator has not decided on waits, the moment its
+     *                                           hold starts: it keeps the company open for the hold days
      */
-    public function standingAt(\DateTimeImmutable $now, LicensingDefaults $defaults, ?\DateTimeImmutable $declaredAt = null): Standing
+    public function standingAt(\DateTimeImmutable $now, LicensingDefaults $defaults, ?\DateTimeImmutable $heldSince = null): Standing
     {
         $terms = $this->getTerms();
         $coveredUntil = $terms->coveredUntil();
@@ -129,8 +129,8 @@ class Subscription implements CompanyOwned
         }
         $holdDays = $terms->holdDays ?? $defaults->holdDays;
         // A hold of zero days is no hold: its end would be the declaration's own instant, which a read in that second meets.
-        if (null !== $declaredAt && $holdDays > 0) {
-            $heldUntil = $this->onTheCompanysCalendar($declaredAt, \sprintf('+%d days', $holdDays));
+        if (null !== $heldSince && $holdDays > 0) {
+            $heldUntil = $this->onTheCompanysCalendar($heldSince, \sprintf('+%d days', $holdDays));
             if ($now <= $heldUntil) {
                 return new Standing(Stage::Held, Access::Full, $coveredUntil, $graceEndsAt, self::daysBetween($now, $heldUntil));
             }

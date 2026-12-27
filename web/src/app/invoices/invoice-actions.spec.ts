@@ -176,6 +176,7 @@ describe('InvoiceActions', () => {
               company: {
                 id: 'c1',
                 timezone: 'Africa/Tunis',
+                currency: 'TND',
                 countryCode: country,
                 eInvoicingFormats: formats,
               },
@@ -487,6 +488,12 @@ describe('InvoiceActions', () => {
       'make-recurring:rare',
       'delete:rare',
     ]);
+    expect(onRow(deleteAlone)).toEqual(onPage(deleteAlone));
+
+    // Whoever may not delete it keeps the one way to end it.
+    granted.delete('invoice.remove');
+    expect(onPage(deleteAlone)).toContain('cancel:rare');
+    expect(onPage(deleteAlone)).not.toContain('delete:rare');
     expect(onRow(deleteAlone)).toEqual(onPage(deleteAlone));
   });
 

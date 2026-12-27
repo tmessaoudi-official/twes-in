@@ -17,6 +17,7 @@ const sfax: EstablishmentInput = {
   phone: null,
   email: null,
   isDefault: false,
+  isActive: true,
 };
 
 describe('CompanyApi establishments and numbering', () => {
@@ -46,6 +47,7 @@ describe('CompanyApi establishments and numbering', () => {
         code: '000',
         name: 'Acme',
         isDefault: true,
+        isActive: true,
         codePattern: '^[0-9]{3}$',
         contactsToCheck: ['phone', 'fax'],
       },
@@ -63,6 +65,7 @@ describe('CompanyApi establishments and numbering', () => {
         phone: null,
         email: null,
         isDefault: true,
+        isActive: true,
         codePattern: '^[0-9]{3}$',
         codeLocked: false,
         contactsToCheck: ['phone'],
@@ -148,6 +151,7 @@ describe('CompanyApi establishments and numbering', () => {
       documentType: 'invoice',
       ...changes,
       isDefault: true,
+      isActive: true,
       numbered: true,
       preview: 'F-000-0012',
       nextByResetPeriod: { yearly: 1, monthly: 1, never: 12 },

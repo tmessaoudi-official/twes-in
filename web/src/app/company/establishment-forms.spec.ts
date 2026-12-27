@@ -24,6 +24,7 @@ const head: EstablishmentRow = {
   phone: null,
   email: null,
   isDefault: true,
+  isActive: true,
   codePattern: '^[0-9]{3}$',
   codeLocked: false,
   contactsToCheck: [],
@@ -68,7 +69,21 @@ describe('establishment forms', () => {
       phone: null,
       email: null,
       isDefault: true,
+      isActive: true,
     });
+  });
+
+  it('switches an establishment off from its form, saying what keeps it', () => {
+    const form = establishmentForm(head.codePattern);
+    expect(fieldOf(form, 'isActive')).toEqual(
+      expect.objectContaining({
+        kind: 'checkbox',
+        hint: 'company.establishments.fields.isActive_hint',
+      }),
+    );
+    expect(
+      establishmentInput({ ...establishmentFormValues({ ...head, isActive: false }) }).isActive,
+    ).toBe(false);
   });
 
   it('shows a code numbered documents carry without letting it change', () => {

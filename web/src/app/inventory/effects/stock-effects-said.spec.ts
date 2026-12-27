@@ -20,6 +20,7 @@ import {
   LATE_COST_ENTERED,
   MERGE_CARRIED,
   REVERSED_COST_KEPT,
+  REVERSED_COST_OF_SALES,
 } from './stock-effects';
 import { StockEffectsSaid } from './stock-effects-said';
 import { figuresIn } from '../../shared/testing/format';
@@ -187,6 +188,16 @@ describe('StockEffectsSaid', () => {
     expect(said()).toEqual([
       { key: 'effects.reversed_cost.kept', params: { cost: '12.5000@as-is' } },
       { key: 'effects.reversed_cost.kept_unnamed', params: {} },
+    ]);
+  });
+
+  it('says what a receipt taken back corrected of the cost of sales, unnamed to who reads no cost', async () => {
+    await say([effect(REVERSED_COST_OF_SALES, { costOfSales: '-225.0000' })]);
+    await say([effect(REVERSED_COST_OF_SALES, { costOfSales: null })]);
+
+    expect(said()).toEqual([
+      { key: 'effects.late_cost.cost_of_sales', params: { amount: '-225.0000@as-is' } },
+      { key: 'effects.late_cost.cost_of_sales_unnamed', params: {} },
     ]);
   });
 

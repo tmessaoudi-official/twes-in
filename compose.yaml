@@ -13,6 +13,10 @@ services:
     logging: *logging
     restart: unless-stopped
     image: postgres:18.7-trixie
+    # Its just-in-time compiler stays off: it is decided on a query's estimated cost, and compiled the home page's VAT
+    # figure for a third of a second at each opening, to read what takes two milliseconds. It pays only on queries that
+    # run for seconds, which none here may.
+    command: [postgres, -c, jit=off]
     # A fast shutdown writes a checkpoint first, which on a shop's slow disk can outlast Docker's ten seconds; killed
     # then, the server replays its log at the next start instead. It stops as soon as it is done, so the margin costs nothing.
     stop_grace_period: 1m

@@ -187,6 +187,47 @@ final class ManageEstablishmentsTest extends TestCase
         self::assertTrue($head->isDefault());
     }
 
+    /** One switched off leaves the choices and comes back; its journal says so, and nothing else changed. */
+    public function testAnEstablishmentIsSwitchedOffAndOnAgain(): void
+    {
+        $sfax = $this->manage->create($this->company, self::details('001', 'Agence de Sfax'), null);
+        self::assertTrue($sfax->isActive(), 'one just opened is in use');
+
+        $this->manage->revise($this->company, $sfax->getId(), self::details('001', 'Agence de Sfax', isActive: false), null);
+        self::assertFalse($sfax->isActive());
+        self::assertSame(['fields' => ['isActive']], $this->audit->entries[1]->changes);
+
+        $this->manage->revise($this->company, $sfax->getId(), self::details('001', 'Agence de Sfax', isActive: true), null);
+        self::assertTrue($sfax->isActive());
+    }
+
+    /** What names no establishment takes the default one, which is therefore always in use. */
+    public function testTheDefaultEstablishmentIsNeverSwitchedOff(): void
+    {
+        $head = $this->manage->list($this->company)[0];
+        $sfax = $this->manage->create($this->company, self::details('001', 'Agence de Sfax'), null);
+
+        foreach ([
+            'the default' => fn () => $this->manage->revise($this->company, $head->getId(), self::details('000', 'Acme', isDefault: true, isActive: false), null),
+            'one taking the role switched off' => fn () => $this->manage->revise($this->company, $sfax->getId(), self::details('001', 'Agence de Sfax', isDefault: true, isActive: false), null),
+            'a new one taking the role switched off' => fn () => $this->manage->create($this->company, self::details('002', 'Agence de Bizerte', isDefault: true, isActive: false), null),
+        ] as $case => $write) {
+            try {
+                $write();
+                self::fail($case.' was switched off');
+            } catch (InvalidEstablishment $refused) {
+                self::assertSame(['isActive', 'default_active'], [$refused->field, $refused->reason], $case);
+            }
+        }
+        self::assertTrue($head->isDefault());
+        self::assertTrue($head->isActive());
+        self::assertTrue($sfax->isActive());
+
+        $this->manage->revise($this->company, $sfax->getId(), self::details('001', 'Agence de Sfax', isActive: false), null);
+        $this->manage->revise($this->company, $sfax->getId(), self::details('001', 'Agence de Sfax', isDefault: true), null);
+        self::assertTrue($sfax->isDefault(), 'switched on and made the default in one save');
+    }
+
     public function testARevisionIsAuditedOnlyWhenItChangesSomething(): void
     {
         $head = $this->manage->list($this->company)[0];
@@ -209,9 +250,9 @@ final class ManageEstablishmentsTest extends TestCase
         $this->manage->revise($this->company, $theirs->getId(), self::details('009', 'Hijacked', isDefault: true), null);
     }
 
-    private static function details(string $code, string $name, ?string $city = null, ?string $postalCode = null, bool $isDefault = false): EstablishmentDetails
+    private static function details(string $code, string $name, ?string $city = null, ?string $postalCode = null, bool $isDefault = false, bool $isActive = true): EstablishmentDetails
     {
-        return new EstablishmentDetails($code, $name, null, null, $postalCode, $city, null, null, $isDefault);
+        return new EstablishmentDetails($code, $name, null, null, $postalCode, $city, null, null, $isDefault, $isActive);
     }
 
     /** @return list<NumberingSeries> */

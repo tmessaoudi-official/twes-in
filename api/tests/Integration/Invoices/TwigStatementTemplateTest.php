@@ -40,6 +40,18 @@ final class TwigStatementTemplateTest extends KernelTestCase
         }
     }
 
+    /** A payment made of the customer's credit says so in their words; one received keeps the reference it was given. */
+    public function testAPaymentMadeOfTheCustomersCreditSaysSo(): void
+    {
+        $paid = static fn (?string $reference, bool $fromCredit): array => ['day' => '2026-09-12', 'kind' => 'payment', 'number' => 'FAC-7', 'documentId' => '0', 'reference' => $reference, 'fromCredit' => $fromCredit, 'debit' => '0.000', 'credit' => '50.000', 'balance' => '50.000'];
+        foreach (['fr' => 'Crédit du client', 'en' => 'Customer’s credit', 'ar' => 'رصيد الحريف الدائن'] as $language => $said) {
+            $html = $this->html($language, '0.000', [$paid(null, true), $paid('VIR-7', false)]);
+
+            self::assertSame(1, substr_count($html, '<bdi>FAC-7</bdi> <span class="muted">· '.$said.'</span>'), $language);
+            self::assertSame(1, substr_count($html, '<bdi>FAC-7</bdi> <span class="muted">· <bdi>VIR-7</bdi></span>'), $language);
+        }
+    }
+
     public function testACustomerAbroadPrintsItsCountryAndTheCompanysOwn(): void
     {
         $html = $this->html('fr', '0.000');
@@ -48,14 +60,15 @@ final class TwigStatementTemplateTest extends KernelTestCase
         self::assertStringContainsString('<div><bdi>1000 Tunis</bdi></div><div>Tunisie</div>', $html);
     }
 
-    private function html(string $language, string $creditBalance): string
+    /** @param list<array{day: string, kind: string, number: string, documentId: string, reference: ?string, fromCredit: bool, debit: string, credit: string, balance: string}> $lines */
+    private function html(string $language, string $creditBalance, array $lines = []): string
     {
         self::bootKernel();
         $company = new Company('Atelier Zitouna', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
 
         return static::getContainer()->get(StatementTemplate::class)->html(new StatementPage(
             $company,
-            new CustomerStatement('0', 'Garage Martin', 'CLI-0007', 'TND', 3, '2026-09-01', '2026-09-30', '0.000', '100.000', '0.000', '100.000', '0', false, $creditBalance, []),
+            new CustomerStatement('0', 'Garage Martin', 'CLI-0007', 'TND', 3, '2026-09-01', '2026-09-30', '0.000', '100.000', '0.000', '100.000', '0', false, $creditBalance, $lines),
             new CustomerSnapshot('CLI-0007', 'company', 'Garage Martin', null, [], new PostalAddress('10 rue de Rivoli', null, '75001', 'Paris', 'FR'), 'export', null),
             new SellerSnapshot('Atelier Zitouna', null, [], new PostalAddress('Rue de Rome', null, '1000', 'Tunis', 'TN'), null, null, null, null, 'TND', 'standard'),
             $language,

@@ -1,0 +1,115 @@
+{
+  "quotes": {
+    "draft_title": "Draft quote",
+    "back": "Back to quotes",
+    "saved": "The draft was saved.",
+    "read_only": "You can read quotes, not change them.",
+    "sent": "Quote {{number}} is marked sent to {{party}}: {{total}} {{currency}}, with its validity date.",
+    "accepted": "The quote is marked accepted.",
+    "refused": "The quote is marked refused.",
+    "cancelled": "The quote was closed as not pursued.",
+    "invoiced": "The quote became a draft invoice.",
+    "added_to_invoice": "The quote was added to the draft invoice.",
+    "invoiced_link": "See the invoice drawn from this quote",
+    "refusal_shown": "Reason for refusal: {{reason}}",
+    "fixed": {
+      "sent": "This quote is sent and no longer changes; it waits for the customer's answer.",
+      "accepted": "This quote is accepted and no longer changes; it can become an invoice.",
+      "delivering": "This quote is accepted and no longer changes; it is invoiced through its delivery notes.",
+      "invoiced": "This quote is invoiced and no longer changes; it can still be printed.",
+      "refused": "This quote is refused and no longer changes; it can still be printed.",
+      "cancelled": "This quote is not pursued and no longer changes; it can still be printed."
+    },
+    "sections": {
+      "parties": "Customer and establishment",
+      "terms": "Terms",
+      "notes": "Notes"
+    },
+    "form": {
+      "reference_hint": "The reference of the customer's request, printed on the quote.",
+      "discount_hint": "An amount before tax, spread over the lines; at most what the lines come to.",
+      "printed_hint": "Printed on the quote.",
+      "internal_hint": "Kept inside the company, never printed.",
+      "customer_hint": "Type the customer's number or name; the first few found are offered.",
+      "customer_required": "Name the customer this quote is for.",
+      "no_customer_found": "No customer found."
+    },
+    "totals": {
+      "title": "Totals",
+      "subtotal": "Total before tax",
+      "discount": "Discount",
+      "tax": "{{code}} {{rate}}% · base {{base}}",
+      "tax_named": "{{name}} · base {{base}}",
+      "total": "Total incl. tax",
+      "as_saved": "In {{currency}}, as last saved. The stamp and the withholding are the invoice's.",
+      "savings": "You save (discounts, excl. tax)"
+    },
+    "actions": {
+      "save": "Save the draft",
+      "send": "Mark sent",
+      "send_title": "Mark this quote sent?",
+      "send_message": "It gets its number and its validity date, and its lines no longer change. Until the customer answers, it can still be closed as not pursued.",
+      "send_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and its lines will no longer change. Until the customer answers, it can still be closed as not pursued.",
+      "confirm_send": "Mark sent",
+      "accept": "Mark accepted",
+      "refuse": "Mark refused",
+      "invoice": "Invoice",
+      "open_invoice": "See the invoice",
+      "pdf": "Download the PDF",
+      "pdf_draft": "Preview the PDF",
+      "cancel": "Close as not pursued…",
+      "cancel_title": "Close this quote as not pursued?",
+      "cancel_message": "It no longer changes, is no longer sent and takes no answer. A quote already sent keeps its number, never given again.",
+      "confirm_cancel": "Close as not pursued",
+      "keep": "Keep the quote",
+      "deposit": "Deposit invoice",
+      "correct_receiver": "Correct who received…",
+      "take_answer_back": "Take the answer back"
+    },
+    "answer": {
+      "accept_title": "The customer accepts this quote",
+      "refuse_title": "The customer refuses this quote",
+      "accept_confirm": "Mark accepted",
+      "refuse_confirm": "Mark refused",
+      "answered_on": "Answered on",
+      "answered_on_hint": "Left empty, today. No earlier than the day the quote was sent.",
+      "signed": "Attach the signed agreement (optional)",
+      "reason": "Reason for refusal (optional)",
+      "reason_hint": "Kept with the quote, never in the activity journal."
+    },
+    "attachments": {
+      "title": "Attachments",
+      "add": "Attach a file",
+      "hint": "The signed agreement, the customer's request…",
+      "none": "No attachment yet.",
+      "remove": "Remove {{name}}",
+      "remove_short": "Remove",
+      "added": "{{name}} is attached to the quote.",
+      "restored": "{{name}} is put back."
+    },
+    "suggest": {
+      "invoice": "Invoice"
+    },
+    "deposit_drafted": "Deposit invoice drafted.",
+    "receiver_corrected": "Who received the quote is corrected.",
+    "answer_taken_back": "The answer is taken back: the quote waits for the customer’s again.",
+    "answer_undo_refused": "{{why}} The answer was not put back.",
+    "deposit": {
+      "title": "Deposit invoice",
+      "help": "A deposit on this quote of {{total}} tax included. Its taxes follow the quote lines' taxes, and the final invoice will deduct it as it was charged.",
+      "by": "Work out the deposit",
+      "by_percentage": "A percentage of the quote",
+      "by_amount": "An amount, tax included",
+      "percentage": "Percentage",
+      "percentage_hint": "Above 0 and under 100, at most three decimals.",
+      "amount": "Amount, tax included",
+      "amount_hint": "Less than the quote's total.",
+      "confirm": "Create the draft"
+    },
+    "deposits": {
+      "title": "Deposits",
+      "draft": "Draft",
+      "hint": "The final invoice deducts every issued deposit, as it was charged."
+    }
+  }
+}

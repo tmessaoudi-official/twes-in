@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { offeredEstablishments } from '../shared/form/choices/establishment-choices';
 import type { FieldValue, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
@@ -674,10 +675,12 @@ export function locationForm(
             kind: 'select',
             required: true,
             readOnly: editing !== null,
-            options: options.establishments.map((establishment) => ({
-              value: establishment.id,
-              label: `${establishment.code} — ${establishment.name}`,
-            })),
+            options: offeredEstablishments(options.establishments, editing?.establishmentId).map(
+              (establishment) => ({
+                value: establishment.id,
+                label: `${establishment.code} — ${establishment.name}`,
+              }),
+            ),
           },
           {
             id: 'parentId',
@@ -732,7 +735,8 @@ export function locationForm(
 }
 
 export function locationValues(row: StockLocationRow | null, options: StockOptions): FormValues {
-  const only = options.establishments.length === 1 ? (options.establishments[0]?.id ?? '') : '';
+  const offered = offeredEstablishments(options.establishments);
+  const only = offered.length === 1 ? (offered[0]?.id ?? '') : '';
   return {
     establishmentId: row?.establishmentId ?? only,
     parentId: row?.parentId ?? '',
@@ -1023,6 +1027,31 @@ export function receiptCostForm(costMode: CostOnReceive | null): FormDescriptor 
       },
     ],
   };
+}
+
+/** The date a lot is used by, corrected: left empty, its goods carry none. */
+export function lotDateForm(): FormDescriptor {
+  return {
+    id: 'stock-lot-date',
+    sections: [
+      {
+        id: 'date',
+        title: 'lot_date.title',
+        fields: [
+          {
+            id: 'expiresOn',
+            label: `${STOCK_FIELDS}.useBy`,
+            kind: 'date',
+            hint: 'lot_date.hint',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function lotDateInput(values: FormValues): string | null {
+  return text(values['expiresOn']) || null;
 }
 
 export function receiptCostValues(): FormValues {

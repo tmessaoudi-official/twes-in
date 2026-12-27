@@ -12,9 +12,9 @@ namespace App\ImportExport\Application\Undo;
 /** What an import's undo took back cannot be put back: goods counted or gone out since stand in its way. */
 final class ImportNotRestored extends \RuntimeException
 {
-    /** @param array<string, string> $params */
-    public function __construct(public readonly string $reason, string $message, public readonly array $params = [])
+    /** @param non-empty-list<array{reference: string, location: string, reason: string}> $stands each product and place in the way */
+    public function __construct(public readonly array $stands)
     {
-        parent::__construct($message);
+        parent::__construct(\sprintf('The stock of %s at %s stands otherwise since the import was undone: it is not put back.', $stands[0]['reference'], $stands[0]['location']));
     }
 }

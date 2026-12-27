@@ -40,6 +40,7 @@ import type { CustomerTaxRegimeRow, TaxComponentRow } from './fiscal-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { NameLanguageAdd } from './name-language-add';
 import { NameLanguages } from './name-languages';
+import { currencyScale } from '../shared/i18n/format';
 import { AmountPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { editorOnAddress } from '../shared/list/editor-address';
 import { ChangeReach } from '../shared/change-reach/change-reach';
@@ -143,7 +144,7 @@ export class FiscalTaxesPage implements OnInit {
     descriptor: this.descriptor,
     values: () => {
       const editing = this.editing();
-      return editing === null || editing === 'new' ? {} : taxFormValues(editing);
+      return editing === null || editing === 'new' ? {} : this.valuesOf(editing);
     },
   });
 
@@ -157,8 +158,12 @@ export class FiscalTaxesPage implements OnInit {
       const companyId = this.company()?.id;
       if (companyId) await this.fiscal.loadTaxes(companyId);
     },
-    values: taxFormValues,
+    values: (row) => this.valuesOf(row),
   });
+
+  private valuesOf(row: TaxComponentRow): FormValues {
+    return taxFormValues(row, currencyScale(this.company()?.currency) ?? 0);
+  }
 
   /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
   private readonly address = editorOnAddress({

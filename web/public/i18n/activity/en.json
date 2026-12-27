@@ -91,6 +91,7 @@
         "accepted": "marked the quote accepted",
         "refused": "marked the quote refused",
         "receiver_corrected": "corrected who received the quote",
+        "answer_taken_back": "took back the answer to the quote",
         "cancelled": "closed the quote as not pursued",
         "invoiced": "invoiced the quote",
         "deleted": "deleted the quote draft",
@@ -183,7 +184,9 @@
       },
       "establishment": {
         "created": "created the establishment",
-        "revised": "changed the establishment"
+        "revised": "changed the establishment",
+        "deleted": "deleted the establishment",
+        "restored": "put the establishment back"
       },
       "numbering_series": {
         "revised": "changed the numbering",
@@ -219,7 +222,8 @@
         "cancelled": "cancelled the purchase order",
         "deleted": "deleted the purchase order draft",
         "restored": "restored the purchase order draft",
-        "receiver_corrected": "corrected who received goods on the purchase order"
+        "receiver_corrected": "corrected who received goods on the purchase order",
+        "receipt_cancelled": "cancelled a receipt of the purchase order"
       },
       "payment_instrument": {
         "deleted": "took a cheque or traite out of the portfolio",
@@ -279,6 +283,7 @@
         "completed": "finished signing up"
       },
       "stock": {
+        "lot_date_corrected": "corrected a lot’s use-by date",
         "move_replayed": "moved a document’s stock again",
         "move_settled": "said a missed stock move was settled"
       },
@@ -291,6 +296,7 @@
         "payment_confirmed": "confirmed a subscription payment",
         "payment_declared": "declared a subscription payment",
         "payment_rejected": "turned down a declared subscription payment",
+        "payment_withdrawn": "withdrew a declared subscription payment",
         "set": "set the subscription’s terms",
         "stopped": "stopped managing the subscription"
       },

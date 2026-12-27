@@ -23,6 +23,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { OneAtATime } from '../shared/actions/one-at-a-time';
+import { runAction } from '../shared/actions/run-action';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { type ActionConfirm, kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
@@ -56,6 +57,7 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { AmountPipe, DayPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { StatusBadge } from '../shared/ui/status-badge';
+import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { DocumentActions } from '../shared/ui/document-actions';
 import {
   type LineGroup,
@@ -384,13 +386,15 @@ export class PurchaseOrderPage {
   );
   /**
    * A draft or a sent order is cancelled by whoever writes orders; a draft's cancel is left out where the company offers
-   * it only once a delete is refused and the API says nothing names it, its delete, which takes the same right, offered.
+   * it only once a delete is refused and the API says nothing names it, but only for whoever is offered its delete:
+   * anyone else keeps the one way to end it.
    */
   protected readonly canCancel = computed(() => {
     const current = this.current();
     const status = current?.status;
     return (
-      (status === 'sent' || (status === 'draft' && current?.offersCancel !== false)) &&
+      (status === 'sent' ||
+        (status === 'draft' && (current?.offersCancel !== false || !this.mayRemove()))) &&
       this.mayWrite()
     );
   });
@@ -882,6 +886,7 @@ export class PurchaseOrderPage {
   protected receiverCorrectable(receipt: Receipt): boolean {
     return (
       this.mayReceive() &&
+      receipt.cancelledAt === null &&
       ((this.current()?.receiverRule ?? 'optional') !== 'off' ||
         receipt.receivedBy !== null ||
         receipt.receivedByDeletedAccount)
@@ -924,6 +929,47 @@ export class PurchaseOrderPage {
       facade: this.facade,
       errors: 'purchases.errors',
     });
+  }
+
+  /**
+   * Goods recorded by mistake: the receipt is cancelled whole, by whoever receives, its goods leaving the shelves and
+   * waited for again. Asked first in a dialog that says so; receiving them again puts it right.
+   */
+  protected askCancelReceipt(receipt: Receipt): void {
+    if (this.busy()) return;
+    const current = this.current();
+    runAction(
+      {
+        run: () => void this.cancelReceipt(receipt),
+        confirm: {
+          kind: 'corrigeable',
+          title: 'purchases.receipts.cancel_title',
+          message: 'purchases.receipts.cancel_message',
+          messageParams: { day: this.format.day(receipt.receivedOn) },
+          subject: wordsOf(current?.number, current?.vendorName),
+          confirmLabel: 'purchases.receipts.confirm_cancel',
+          keepLabel: 'purchases.receipts.keep',
+        },
+      },
+      (confirm) =>
+        this.dialog
+          .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, {
+            data: confirm,
+            autoFocus: 'dialog',
+          })
+          .afterClosed(),
+    );
+  }
+
+  private async cancelReceipt(receipt: Receipt): Promise<void> {
+    const companyId = this.company()?.id;
+    const id = this.id();
+    if (!companyId || id === null || this.busy()) return;
+    if ((await this.facade.cancelReceipt(companyId, id, receipt.id)) === null) {
+      await this.movedOn();
+      return;
+    }
+    this.feedback.effect('purchases.receipts.cancelled', {}, 'corrigeable');
   }
 
   protected async close(): Promise<void> {

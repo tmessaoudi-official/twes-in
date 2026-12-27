@@ -505,7 +505,8 @@ export class ProductPage {
         shown: may && changes > 0,
       },
       {
-        // Onto a new or open draft, where the document's editor shows it on its lines, unsaved.
+        // Onto a new or open draft, where the document's editor shows it on its lines, unsaved; not one switched off,
+        // which every document refuses on a new line.
         id: 'add_to',
         label: 'documents.add_to.action',
         icon: 'add_box',
@@ -513,7 +514,11 @@ export class ProductPage {
           const id = this.id();
           if (id !== null) void this.addTo.open([id]);
         },
-        shown: standing && this.id() !== null && this.addTo.kinds().length > 0,
+        shown:
+          standing &&
+          this.id() !== null &&
+          this.current()?.isActive === true &&
+          this.addTo.kinds().length > 0,
       },
       // What is done to its stock, offered where the product is: each opens Stock's form already naming it, beside
       // its stock place by place, and records nothing until saved there.

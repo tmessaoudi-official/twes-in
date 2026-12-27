@@ -160,13 +160,27 @@
             >
               <span class="flex min-w-0 flex-col">
                 <span>
-                  {{ 'invoices.payments.methods.' + payment.method | translate }} ·
+                  {{
+                    (payment.fromCredit
+                      ? 'invoices.payments.from_credit'
+                      : 'invoices.payments.methods.' + payment.method
+                    ) | translate
+                  }}
+                  ·
                   <span class="tabular-nums">{{ payment.date | day }}</span>
                 </span>
                 @if (payment.reference) {
                   <span class="twes-value text-on-surface-variant" dir="auto">{{
                     payment.reference
                   }}</span>
+                }
+                @if (payment.notes) {
+                  <span
+                    class="twes-value whitespace-pre-line text-on-surface-variant"
+                    dir="auto"
+                    [attr.data-testid]="'invoice-sheet-payment-notes-' + payment.id"
+                    >{{ payment.notes }}</span
+                  >
                 }
               </span>
               <span class="tabular-nums">{{ payment.amount | amount: scale() }}</span>

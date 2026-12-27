@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { offeredEstablishments } from '../shared/form/choices/establishment-choices';
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
 import { snapAngle, snapMetres, type PlanRectangle } from './stock-map-geometry';
 import type { DraftPlace, StructureFacts } from './stock-plan-draft';
@@ -52,10 +53,12 @@ export function floorForm(options: StockOptions, editing: StockFloorRow | null):
             required: true,
             // A floor never moves to another establishment: that is another floor, in another place.
             readOnly: editing !== null,
-            options: options.establishments.map((establishment) => ({
-              value: establishment.id,
-              label: `${establishment.code} — ${establishment.name}`,
-            })),
+            options: offeredEstablishments(options.establishments, editing?.establishmentId).map(
+              (establishment) => ({
+                value: establishment.id,
+                label: `${establishment.code} — ${establishment.name}`,
+              }),
+            ),
           },
           {
             id: 'name',
@@ -92,7 +95,8 @@ export function floorForm(options: StockOptions, editing: StockFloorRow | null):
 }
 
 export function floorValues(row: StockFloorRow | null, options: StockOptions): FormValues {
-  const only = options.establishments.length === 1 ? (options.establishments[0]?.id ?? '') : '';
+  const offered = offeredEstablishments(options.establishments);
+  const only = offered.length === 1 ? (offered[0]?.id ?? '') : '';
 
   return {
     establishmentId: row?.establishmentId ?? only,

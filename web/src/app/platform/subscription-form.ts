@@ -2,6 +2,7 @@
 
 import type { FieldValue, FormDescriptor, FormValues } from '../shared/form/form-types';
 import type { PlatformSubscriptionRow, SubscriptionTerms } from './platform-types';
+import { atScale, currencyScale, plainDecimal } from '../shared/i18n/format';
 import { typedText } from '../shared/form/typed-text';
 
 const TEXTS = 'platform.subscription';
@@ -76,12 +77,19 @@ export function subscriptionValues(held: PlatformSubscriptionRow | null): FormVa
     paidThrough: held?.paidThrough ?? '',
     periodCount: held?.periodCount ?? 1,
     periodUnit: held?.periodUnit ?? 'month',
-    price: held?.price ?? '',
+    price: priceTyped(held),
     currency: held?.currency ?? '',
     graceDays: held?.graceDays ?? null,
     holdDays: held?.holdDays ?? null,
     unpaidMode: held?.unpaidMode ?? '',
   };
+}
+
+/** A price as a person types it: at its currency's decimals, or without its stored zeros where none is named. */
+function priceTyped(held: PlatformSubscriptionRow | null): string {
+  if (held === null || held.price === null) return '';
+  const scale = currencyScale(held.currency ?? undefined);
+  return scale === null ? plainDecimal(held.price) : atScale(held.price, scale);
 }
 
 /** What a valid form holds as the terms it sends: an emptied term is null, which is « follow the platform ». */

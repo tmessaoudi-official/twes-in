@@ -728,7 +728,8 @@ export class ImportPage {
     if (companyId === undefined) return;
     // Reading the guide forgets the job sent or followed, whose outcome the person still waits for.
     const job = this.facade.jobId();
-    void this.facade.load(companyId, this.subject());
+    // The guide on screen is held meanwhile: emptied, it took the day order, decimals and columns chosen for the file.
+    void this.facade.load(companyId, this.subject(), this.guide() !== null);
     void this.facade.loadRecent(companyId);
     if (job !== null) void this.facade.follow(companyId, this.subject(), job);
   }

@@ -253,6 +253,7 @@ final class SensitiveChangesStepUpTest extends ApiTestCase
     {
         return [...[
             'version' => $this->storedVersion('company', $this->company->getId()->toRfc4122()),
+            'name' => $this->company->getName(),
             'legalName' => null,
             'legalForm' => 'SARL',
             'identifiers' => ['matricule_fiscal' => '1234567A/B/M/000'],

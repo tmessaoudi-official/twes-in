@@ -206,7 +206,30 @@
                           {{ 'activity.deleted_account' | translate }}</span
                         >
                       }
+                      @if (receipt.cancelledAt; as cancelledAt) {
+                        <span
+                          class="text-on-surface-variant"
+                          [attr.data-testid]="'purchase-order-receipt-' + receipt.id + '-cancelled'"
+                          >{{
+                            'purchases.receipts.cancelled_on'
+                              | translate: { day: (cancelledAt | day) }
+                          }}</span
+                        >
+                      }
                     </p>
+                    @if (mayReceive() && receipt.cancelledAt === null) {
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="askCancelReceipt(receipt)"
+                          [attr.data-testid]="'purchase-order-receipt-' + receipt.id + '-cancel'"
+                        >
+                          {{ 'purchases.receipts.cancel' | translate }}
+                        </button>
+                      </div>
+                    }
                     @if (receiverCorrectable(receipt)) {
                       <div>
                         <button

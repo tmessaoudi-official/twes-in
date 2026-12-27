@@ -43,6 +43,13 @@ describe('the subscription form', () => {
     });
   });
 
+  it('opens a price at the decimals of its currency, and without its stored zeros where none is named', () => {
+    const price = (currency: string | null) =>
+      subscriptionValues({ ...held, price: '150.000', currency })['price'];
+
+    expect([price('TND'), price('EUR'), price(null)]).toEqual(['150.000', '150.00', '150']);
+  });
+
   it('starts a company licensing does not manage on a month, every term following the platform', () => {
     const group = buildFormGroup(subscriptionForm(), subscriptionValues(null));
 

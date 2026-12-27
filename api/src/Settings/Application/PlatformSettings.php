@@ -31,8 +31,8 @@ final readonly class PlatformSettings implements DeclaresSettings
         $chain = SettingChain::Platform;
         $platform = [SettingLevel::Platform];
 
-        yield new SettingDefinition(self::SIGNUP_ENABLED, SettingType::Bool, false, $chain, $platform, 'settings.platform.signup_enabled', self::MODULE);
-        yield new SettingDefinition(self::SIGNUP_APPROVAL_REQUIRED, SettingType::Bool, true, $chain, $platform, 'settings.platform.signup_approval_required', self::MODULE);
-        yield new SettingDefinition(self::RESUSPEND_UPDATES_REASON, SettingType::Bool, false, $chain, $platform, 'settings.platform.resuspend_updates_reason', self::MODULE);
+        yield new SettingDefinition(self::SIGNUP_ENABLED, SettingType::Bool, false, $chain, $platform, 'platform.signup.enabled', self::MODULE);
+        yield new SettingDefinition(self::SIGNUP_APPROVAL_REQUIRED, SettingType::Bool, true, $chain, $platform, 'platform.signup.approval_required', self::MODULE);
+        yield new SettingDefinition(self::RESUSPEND_UPDATES_REASON, SettingType::Bool, false, $chain, $platform, 'platform.signup.resuspend_updates_reason', self::MODULE);
     }
 }

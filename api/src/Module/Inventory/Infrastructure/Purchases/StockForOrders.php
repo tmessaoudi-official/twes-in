@@ -14,8 +14,10 @@ use App\Module\Inventory\Application\OrderedGoods;
 use App\Module\Inventory\Application\OrderedGoodsRefused;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptDocuments;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
+use App\Module\Inventory\Application\Reversal\TakeBackStockMovement;
 use App\Module\Inventory\Application\Watch\TellStockKeepers;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
+use App\Module\Inventory\Domain\Exception\StockMovementNotTakenBack;
 use App\Module\Inventory\Domain\ValueObject\CostBasis;
 use App\Module\Inventory\Domain\ValueObject\CostOnReceive;
 use App\Module\Inventory\Domain\ValueObject\NamedLot;
@@ -37,8 +39,10 @@ final readonly class StockForOrders implements StockIntake
 {
     /** The fields a stock refusal names, as the receipt's own lines name them. */
     private const array FIELDS = ['lot' => 'lotCode'];
+    /** Why the stock keeps a receipt's goods, as the order's screen words it, naming them. */
+    private const array NOT_TAKEN_BACK = ['counted_since' => 'receipt_counted_since', 'below_zero' => 'receipt_goods_gone'];
 
-    public function __construct(private KeepStock $stock, private ReceiptDocuments $documents, private ReadSetting $settings, private TellStockKeepers $tell)
+    public function __construct(private KeepStock $stock, private ReceiptDocuments $documents, private ReadSetting $settings, private TellStockKeepers $tell, private TakeBackStockMovement $takeBack)
     {
     }
 
@@ -74,6 +78,15 @@ final readonly class StockForOrders implements StockIntake
         }
         if ($this->stock->leavesOrderedOut($company, $goods)) {
             $this->tell->orderLeftLinesOut($document->orderId, $document->orderNumber);
+        }
+    }
+
+    public function takeBack(Company $company, array $receiptLineIds, bool $costShown, ?Uuid $actorUserId): void
+    {
+        try {
+            $this->takeBack->takeBackReceived($company, $receiptLineIds, $actorUserId, $costShown);
+        } catch (StockMovementNotTakenBack $refused) {
+            throw new IntakeRefused(null, '', $refused->getMessage(), $refused, self::NOT_TAKEN_BACK[$refused->reason] ?? throw $refused, $refused->params);
         }
     }
 

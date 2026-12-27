@@ -20,6 +20,7 @@ use App\Settings\Application\SettingContext;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Application\Company\CompanyChanges;
+use App\Tenancy\Application\Company\CompanyNameTaken;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Application\Company\CreateCompany;
 use App\Tenancy\Domain\Exception\SuspensionReasonUnchanged;
@@ -60,7 +61,10 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
     ) {
     }
 
-    /** @throws CompanyNotFound */
+    /**
+     * @throws CompanyNotFound
+     * @throws CompanyNameTaken another company took the name of one refused, which gave it back
+     */
     public function approve(Uuid $companyId, Uuid $operatorId): Company
     {
         // Decided on the row held, never on an earlier read: a suspension saved in between is what is approved.
@@ -68,6 +72,12 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
             $company = $this->heldCompany($companyId);
             if ($company->isActive()) {
                 return $company;
+            }
+            if (Company::STATUS_SUSPENDED === $company->getStatus() && !$company->wasOpened()) {
+                $this->companies->holdName($company->getName());
+                if ($this->companies->nameIsTaken($company->getName(), $company->getId())) {
+                    throw new CompanyNameTaken(\sprintf('A company named "%s" was opened since this one was refused.', $company->getName()));
+                }
             }
             $from = $company->getStatus();
             $action = $company->wasOpened() ? self::RESTORED : self::APPROVED;

@@ -113,7 +113,14 @@
       "title": "Réceptions",
       "on": "Reçue le {{day}}",
       "correct_receiver": "Corriger qui a reçu…",
-      "receiver_corrected": "Qui a reçu la marchandise est corrigé."
+      "receiver_corrected": "Qui a reçu la marchandise est corrigé.",
+      "cancel": "Annuler cette réception…",
+      "cancel_title": "Annuler cette réception ?",
+      "cancel_message": "Les marchandises reçues le {{day}} quittent le stock et la commande les attend de nouveau. La réception reste affichée, annulée. Si elles étaient bien arrivées, réceptionnez-les de nouveau.",
+      "confirm_cancel": "Annuler la réception",
+      "keep": "Garder la réception",
+      "cancelled": "Réception annulée : les marchandises sont de nouveau attendues.",
+      "cancelled_on": "Annulée le {{day}}"
     },
     "receive": {
       "title": "Réceptionner les marchandises",

@@ -1999,6 +1999,50 @@ final class InventoryTest extends ApiTestCase
         self::assertEquals(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM stock_movement WHERE source_type = 'delivery_note' AND lot_id IS NULL"));
     }
 
+    public function testALotsDateTypedWrongIsCorrectedAndTheExitOrderReadsItAtOnce(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $laptop = $this->em()->find(Product::class, $this->laptopId);
+        self::assertNotNull($laptop);
+        $laptop->track(ProductTracking::Lot, self::heldNow());
+        $this->em()->flush();
+        $site = $this->defaultLocationId();
+        $today = self::dayAsDate($this->company);
+        foreach ([['WRONG', '-3 days'], ['OTHER', '+10 days']] as [$code, $offset]) {
+            $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $site, 'quantity' => '4', 'lotCode' => $code, 'lotExpiresOn' => $today->modify($offset)->format('Y-m-d')]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $code);
+        }
+        $lotId = $this->em()->getConnection()->fetchOne("SELECT id FROM stock_lot WHERE code = 'WRONG'");
+        self::assertIsString($lotId);
+        $this->postJson($this->path('stock-lots', $lotId).'/release', null);
+        self::assertResponseIsSuccessful();
+
+        $right = $today->modify('+5 days')->format('Y-m-d');
+        $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['expiresOn' => '31/12/2026']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->sendJson('PUT', $this->path('stock-lots', '0192f5c8-0000-7000-8000-000000000000').'/use-by', ['expiresOn' => $right]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a lot of no company of ours');
+        $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['expiresOn' => $right]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$right, null, null], [$this->json()['expiresOn'], $this->json()['releasedAt'], $this->json()['releasedBy']], 'in date again, its release is gone');
+        $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['expiresOn' => $right]);
+        self::assertResponseIsSuccessful();
+
+        $entries = $this->em()->getConnection()->fetchAllAssociative("SELECT entity_type, entity_id, changes FROM audit_log WHERE action = 'stock.lot_date_corrected'");
+        self::assertCount(1, $entries, 'the same day again corrects nothing');
+        self::assertSame(['stock', $this->laptopId], [$entries[0]['entity_type'], $entries[0]['entity_id']]);
+        self::assertIsString($entries[0]['changes']);
+        $clerkId = $this->em()->getConnection()->fetchOne("SELECT id FROM \"user\" WHERE email = 'stock@twes.local'");
+        self::assertEquals(['fields' => ['expiresOn'], 'lotId' => $lotId, 'releasedBy' => $clerkId], json_decode($entries[0]['changes'], true), 'the release taken back names who had made it');
+
+        $this->validatedNote($this->customer(), '3');
+        self::assertSame(['OTHER' => '4.000', 'WRONG' => '1.000'], $this->levelsByLot(), 'the first to expire leaves first, by its corrected date');
+
+        $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['expiresOn' => null]);
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->json()['expiresOn'], 'goods that carry no date');
+    }
+
     public function testTheSourceKeyHoldsAnUntrackedDeliveryOnceWhileReceiptsRepeatFreely(): void
     {
         $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);

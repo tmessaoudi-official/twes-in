@@ -30,8 +30,8 @@ import type {
 
 const OPTIONS: StockOptions = {
   establishments: [
-    { id: 'e1', code: '000', name: 'Bab Saadoun' },
-    { id: 'e2', code: '001', name: 'La Marsa' },
+    { id: 'e1', code: '000', name: 'Bab Saadoun', isActive: true },
+    { id: 'e2', code: '001', name: 'La Marsa', isActive: true },
   ],
   planShapes: [],
   structureShapes: [],
@@ -92,6 +92,17 @@ describe('floorForm', () => {
       { value: 'e1', label: '000 — Bab Saadoun' },
       { value: 'e2', label: '001 — La Marsa' },
     ]);
+
+    // One switched off opens no new floor, and a floor already there keeps it.
+    const closed = {
+      ...OPTIONS,
+      establishments: OPTIONS.establishments.map((row) => ({ ...row, isActive: row.id !== 'e1' })),
+    };
+    expect(fieldOf(floorForm(closed, null), 'establishmentId').options).toEqual([
+      { value: 'e2', label: '001 — La Marsa' },
+    ]);
+    expect(fieldOf(floorForm(closed, floor), 'establishmentId').options).toHaveLength(2);
+    expect(floorValues(null, closed)['establishmentId']).toBe('e2');
 
     // A floor never moves to another establishment, so the field is shown and not offered.
     expect(fieldOf(floorForm(OPTIONS, floor), 'establishmentId').readOnly).toBe(true);

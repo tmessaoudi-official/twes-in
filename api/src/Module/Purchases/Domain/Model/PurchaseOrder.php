@@ -44,6 +44,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 #[ORM\Table(name: 'purchase_order')]
 #[ORM\Index(name: 'idx_purchase_order_company', columns: ['company_id'])]
+// The list's own order and its counts, as an invoice's: a page neither sorts nor reads the whole table.
+#[ORM\Index(name: 'idx_purchase_order_company_created', columns: ['company_id', 'created_at', 'id'])]
+#[ORM\Index(name: 'idx_purchase_order_company_status', columns: ['company_id', 'status', 'id'])]
 #[ORM\Index(name: 'idx_purchase_order_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_purchase_order_vendor', columns: ['vendor_id'])]
 #[ORM\Index(name: 'idx_purchase_order_logo_file', columns: ['logo_file_id'])]
@@ -309,6 +312,34 @@ class PurchaseOrder implements CompanyOwned
         return $receipt;
     }
 
+    /**
+     * « Annuler cette réception »: goods recorded by mistake, the wrong quantity, the wrong order or twice. Each line
+     * expects again what the receipt had brought, whoever received it is named no more, and the order opens again for
+     * the right receipt, one received whole or closed short included: closed, it would refuse the goods that did come.
+     *
+     * @throws PurchaseOrderTransitionRefused when it was cancelled already
+     */
+    public function cancelReceipt(Uuid $receiptId, \DateTimeImmutable $now, ?Uuid $by): GoodsReceipt
+    {
+        $receipt = $this->receiptOfThisOrder($receiptId) ?? throw new \LogicException('A receipt is cancelled through the order it came against.');
+        if (null !== $receipt->getCancelledAt()) {
+            throw new PurchaseOrderTransitionRefused(\sprintf('This receipt of the order %s was cancelled already.', $this->reference()), 'receipt_cancelled_already', ['reference' => $this->reference()]);
+        }
+        $receipt->cancel($now, $by);
+        foreach ($receipt->getLines() as $line) {
+            $line->getOrderLine()->giveBack($line->getQuantity());
+        }
+        $this->receivers = $this->receiversNamed();
+        $this->status = match (true) {
+            $this->nothingOutstanding() => PurchaseOrderStatus::Received,
+            array_any($this->receipts->toArray(), static fn (GoodsReceipt $left): bool => null === $left->getCancelledAt()) => PurchaseOrderStatus::PartlyReceived,
+            default => PurchaseOrderStatus::Sent,
+        };
+        $this->updatedAt = $now;
+
+        return $receipt;
+    }
+
     /** Whether one of this order's receipts has this id. */
     public function hasReceipt(Uuid $receiptId): bool
     {
@@ -381,10 +412,10 @@ class PurchaseOrder implements CompanyOwned
         return $forgotten;
     }
 
-    /** Each receipt's receiver once, in the order the goods came (as the receipts are read back), or null for nobody. */
+    /** Each standing receipt's receiver once, in the order the goods came (as the receipts are read back), or null for nobody. */
     private function receiversNamed(): ?string
     {
-        $receipts = $this->receipts->toArray();
+        $receipts = array_filter($this->receipts->toArray(), static fn (GoodsReceipt $receipt): bool => null === $receipt->getCancelledAt());
         usort($receipts, static fn (GoodsReceipt $a, GoodsReceipt $b): int => [$a->getReceivedOn(), $a->getCreatedAt(), $a->getId()->toRfc4122()] <=> [$b->getReceivedOn(), $b->getCreatedAt(), $b->getId()->toRfc4122()]);
         $names = array_values(array_unique(array_filter(array_map(static fn (GoodsReceipt $receipt): ?string => $receipt->receiver()?->name, $receipts), static fn (?string $name): bool => null !== $name)));
 

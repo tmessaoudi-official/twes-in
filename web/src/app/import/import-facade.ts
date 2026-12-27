@@ -91,9 +91,9 @@ export class ImportFacade {
   /** Where the job waited on stands, as last read: queued or running while the worker has it. */
   readonly waiting = this.waitingSignal.asReadonly();
 
-  async load(companyId: string, subject: string): Promise<void> {
+  async load(companyId: string, subject: string, holding = false): Promise<void> {
     this.forget();
-    this.guideSignal.set(null);
+    if (!holding) this.guideSignal.set(null);
     this.guideUnread.set(false);
     await this.state.read(
       () =>

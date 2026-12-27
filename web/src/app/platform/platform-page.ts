@@ -87,6 +87,7 @@ import {
   type PlatformSwitch,
   type PlatformNumber,
   type PlatformSubscriptionRow,
+  type UnpaidMode,
 } from './platform-types';
 import { subscriptionForm, subscriptionTerms, subscriptionValues } from './subscription-form';
 import { SUPPORT_CHANNELS, supportForm } from './support-form';
@@ -169,6 +170,7 @@ const FAILED_KINDS: Readonly<Record<string, string>> = {
   AccountDeletionKeptToMail: 'account_deletion_kept',
   AccountDeletionToMail: 'account_deletion',
   CompanyDecisionToMail: 'company_decision',
+  EmailChangeToMail: 'email_change',
   InvitationToMail: 'invitation',
   NotificationToMail: 'notification',
   PasswordResetAsked: 'password_reset',
@@ -574,10 +576,12 @@ export class PlatformPage implements OnInit {
   private readonly settingsTyped = typedOver<string>(() => {
     const country = this.platform.country();
     const phones = this.platform.phones();
+    const unpaid = this.platform.unpaid();
     return {
       ...Object.fromEntries(this.numbers().map((held) => [held.key, String(held.value)])),
       ...(country === null ? {} : { [country.key]: country.value }),
       ...(phones === null ? {} : { [phones.key]: phones.value }),
+      ...(unpaid === null ? {} : { [unpaid.key]: unpaid.value }),
     };
   }, 'platform.typed_replaced');
   /** What a card's field shows: what is typed in it, else what the platform holds. */
@@ -647,6 +651,17 @@ export class PlatformPage implements OnInit {
       testId: `platform-phones-select-${policy}`,
     }),
   );
+  protected readonly unpaid = this.platform.unpaid;
+  /** A mode picked that differs from the platform's. */
+  protected readonly unpaidReady = computed(() => this.picked(this.platform.unpaid()) !== null);
+  /** Named as a company's own subscription names them. */
+  protected readonly unpaidChoices: readonly SelectOption[] = (
+    ['read_only', 'locked'] as const
+  ).map((mode) => ({
+    value: mode,
+    label: `platform.subscription.modes.${mode}`,
+    testId: `platform-unpaid-select-${mode}`,
+  }));
   protected readonly busy = this.platform.busy;
   protected readonly error = this.platform.error;
   /**
@@ -736,6 +751,7 @@ export class PlatformPage implements OnInit {
       this.numbers().filter((held) => this.numberTyped(held) !== null).length +
       (this.countryReady() ? 1 : 0) +
       (this.phonesReady() ? 1 : 0) +
+      (this.unpaidReady() ? 1 : 0) +
       (this.creating() ? filled([this.companyName(), this.ownerEmail()]) : 0) +
       filled(Object.values(this.ownerEmails()))
     );
@@ -1233,6 +1249,17 @@ export class PlatformPage implements OnInit {
       [held.key],
       () => this.platform.savePhones(picked as PhonesOutsideRanges),
       'platform.phones.saved',
+    );
+  }
+
+  protected async saveUnpaid(): Promise<void> {
+    const held = this.platform.unpaid();
+    const picked = this.picked(held);
+    if (held === null || picked === null) return;
+    await this.saveTyped(
+      [held.key],
+      () => this.platform.saveUnpaid(picked as UnpaidMode),
+      'platform.unpaid.saved',
     );
   }
 

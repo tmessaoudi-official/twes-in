@@ -35,6 +35,7 @@ import type {
   PasskeySummary,
   PasswordChangeOutcome,
   SignedInState,
+  SignedInUser,
 } from './auth-types';
 import { PasskeyClient, type PasskeyRequest } from './passkey-client';
 import { refusedFor, saidAlready } from '../shared/errors/said-already';
@@ -112,6 +113,14 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
       this.signedOut();
       return null;
     }
+  }
+
+  /** The person's own correction of their account, in force in this tab without another round trip. */
+  accountCorrected(corrected: Partial<Pick<SignedInUser, 'displayName' | 'email'>>): void {
+    // answer-order: the part just saved merged into the one session held, whose account no answer changes.
+    this.stateSignal.update(
+      (state) => state && { ...state, user: { ...state.user, ...corrected } },
+    );
   }
 
   /**

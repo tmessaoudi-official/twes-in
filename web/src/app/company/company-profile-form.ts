@@ -8,6 +8,7 @@ import { typedText } from '../shared/form/typed-text';
 
 /** The fields a person types, with the limits the API checks again (CompanyProfileResource). */
 const TEXT_FIELDS = [
+  'name',
   'legalName',
   'legalForm',
   'addressLine1',
@@ -57,6 +58,14 @@ export function profileForm(profile: CompanyProfile): FormDescriptor {
     id: 'company-profile',
     sections: [
       section('identity', [
+        {
+          id: 'name',
+          label: label('name'),
+          kind: 'text',
+          required: true,
+          maxLength: 160,
+          hint: 'company.profile.hints.name',
+        },
         {
           id: 'legalName',
           label: label('legalName'),
@@ -232,6 +241,7 @@ export function profileChanges(profile: CompanyProfile, values: FormValues): Com
     if (value !== null) identifiers[field.key] = value;
   }
   return {
+    name: text('name') ?? profile.name,
     legalName: text('legalName'),
     legalForm: text('legalForm'),
     identifiers,

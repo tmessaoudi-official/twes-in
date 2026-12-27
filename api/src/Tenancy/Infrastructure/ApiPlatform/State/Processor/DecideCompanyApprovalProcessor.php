@@ -16,6 +16,7 @@ use App\Licensing\Application\CompanyStandings;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Approval\DecideCompanyApproval;
 use App\Tenancy\Application\Approval\PlatformCompanies;
+use App\Tenancy\Application\Company\CompanyNameTaken;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Domain\Exception\CompanyClosedDown;
 use App\Tenancy\Domain\Exception\SuspensionReasonUnchanged;
@@ -54,6 +55,8 @@ final readonly class DecideCompanyApprovalProcessor implements ProcessorInterfac
         } catch (CompanyClosedDown $closed) {
             // Its owner closed it down: only they take that back, and an operator's decision is no longer asked for.
             throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $closed->getMessage(), 'company_closed_down', [], $closed);
+        } catch (CompanyNameTaken $taken) {
+            throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $taken->getMessage(), 'refused_company_name_taken', [], $taken);
         } catch (SuspensionReasonUnchanged $unchanged) {
             throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $unchanged->getMessage(), 'suspension_reason_unchanged', [], $unchanged);
         }

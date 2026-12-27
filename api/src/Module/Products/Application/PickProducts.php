@@ -33,7 +33,7 @@ final readonly class PickProducts
     }
 
     /**
-     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, mainPhotoId: string|null}>
+     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, active: bool, mainPhotoId: string|null}>
      */
     public function matching(Company $company, string $words): array
     {
@@ -66,7 +66,7 @@ final readonly class PickProducts
      *
      * @param list<Uuid> $ids
      *
-     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, mainPhotoId: string|null}>
+     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, active: bool, mainPhotoId: string|null}>
      */
     public function byIds(Company $company, array $ids): array
     {
@@ -76,7 +76,7 @@ final readonly class PickProducts
     /**
      * @param list<Product> $products
      *
-     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, mainPhotoId: string|null}>
+     * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, active: bool, mainPhotoId: string|null}>
      */
     private function rows(Company $company, array $products): array
     {
@@ -88,7 +88,7 @@ final readonly class PickProducts
         return array_map(static fn (Product $product): array => self::row($product, $photos[$product->getId()->toRfc4122()] ?? null), $products);
     }
 
-    /** @return array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, mainPhotoId: string|null} */
+    /** @return array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, active: bool, mainPhotoId: string|null} */
     private static function row(Product $product, ?string $mainPhotoId): array
     {
         return [
@@ -100,6 +100,8 @@ final readonly class PickProducts
             'defaultTaxComponentIds' => $product->getDefaultTaxComponentIds(),
             // none, lot or serial: whether a line names the lot or serial handed over.
             'tracking' => $product->getTracking()->value,
+            // Only a row read by id can be off: a search offers none.
+            'active' => $product->isActive(),
             'mainPhotoId' => $mainPhotoId,
         ];
     }

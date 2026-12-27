@@ -126,6 +126,11 @@
                     · <bdi>{{ line.reference }}</bdi></span
                   >
                 }
+                @if (line.fromCredit) {
+                  <span class="text-on-surface-variant">
+                    · {{ 'invoices.payments.from_credit' | translate }}</span
+                  >
+                }
               </td>
               <td class="p-2 text-end tabular-nums">
                 @if (line.hasDebit) {

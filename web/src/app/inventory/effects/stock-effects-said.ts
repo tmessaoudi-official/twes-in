@@ -14,6 +14,7 @@ import {
   LATE_COST_ENTERED,
   MERGE_CARRIED,
   REVERSED_COST_KEPT,
+  REVERSED_COST_OF_SALES,
 } from './stock-effects';
 import { decimalsOf } from '../../shared/i18n/format';
 
@@ -86,6 +87,16 @@ export class StockEffectsSaid {
           : {
               key: 'effects.reversed_cost.kept',
               params: { cost: this.format.amount(cost, null) },
+            };
+      }
+      case REVERSED_COST_OF_SALES: {
+        // Its figure goes to a cost reader alone, as the cost kept does.
+        const amount = first === undefined || folded ? null : decimal(first, 'costOfSales');
+        return amount === null
+          ? { key: 'effects.late_cost.cost_of_sales_unnamed', params: {} }
+          : {
+              key: 'effects.late_cost.cost_of_sales',
+              params: { amount: this.format.amount(amount, null) },
             };
       }
       default:

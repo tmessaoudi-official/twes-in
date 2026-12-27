@@ -40,7 +40,10 @@ final class ImportJobEndsWordedTest extends TestCase
         RemovalNoLongerPending::RESTORED,
         RemovalNoLongerPending::FINAL,
         RunImportJob::RESTORE_CONFLICT,
+        RunImportJob::RESTORE_STOCK_STANDS,
     ];
+    /** What only a restore ends on, which the bin says in its own words. */
+    private const array RESTORING = [RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::FINAL, RunImportJob::RESTORE_CONFLICT, RunImportJob::RESTORE_STOCK_STANDS];
 
     /** The ends a job meets before or around its work, whatever it runs: an undo and a restore meet them too. */
     private const array ACTING = [
@@ -81,7 +84,7 @@ final class ImportJobEndsWordedTest extends TestCase
         $records = \dirname($file, 2).'/records/'.basename($file);
         self::assertFileExists($records);
 
-        self::assertSame([], self::unworded(self::ACTING, self::texts($records, 'records', 'errors')));
+        self::assertSame([], self::unworded([...self::ACTING, ...self::RESTORING], self::texts($records, 'records', 'errors')));
     }
 
     public function testTheScreenReadsEveryEnd(): void

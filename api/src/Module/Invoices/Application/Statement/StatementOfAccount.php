@@ -65,6 +65,7 @@ final readonly class StatementOfAccount
                 'number' => $entry['number'],
                 'documentId' => $entry['documentId'],
                 'reference' => $entry['reference'],
+                'fromCredit' => $entry['fromCredit'],
                 'debit' => Decimal::format($debit, $scale),
                 'credit' => Decimal::format($credit, $scale),
                 'balance' => Decimal::format($balance, $scale),

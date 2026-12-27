@@ -403,6 +403,32 @@ describe('DocumentDesignPage', () => {
     expect(button('record-save').disabled).toBe(true);
   });
 
+  it('holds nothing unsaved once the design chosen here is saved elsewhere, and saves the next one on it', async () => {
+    await open();
+    (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+    expect(button('record-save').disabled).toBe(false);
+    settings.load.mockImplementationOnce(async () => {
+      rows.update((all) => [
+        { ...row('document.layout', 'classic', 'compact'), versions: { company: 2 } },
+        ...all.filter(({ key }) => key !== 'document.layout'),
+      ]);
+    });
+
+    await announceSaved('setting', 's1');
+    await settle();
+
+    expect(button('record-save').disabled).toBe(true);
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    (q('documents-layout-classic')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+    button('record-save').click();
+    await settle();
+    expect(settings.save).toHaveBeenLastCalledWith('c1', [
+      { key: 'document.layout', value: 'classic', version: 2 },
+    ]);
+  });
+
   it('follows a logo changed elsewhere: its proportions read again, and the picture asked again with what is being chosen', async () => {
     await open();
     expect(design.loadLogoRatio).toHaveBeenCalledExactlyOnceWith('c1');

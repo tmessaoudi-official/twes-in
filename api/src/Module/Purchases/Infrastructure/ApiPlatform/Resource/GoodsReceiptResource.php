@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Module\Purchases\Domain\Model\GoodsReceipt;
 use App\Module\Purchases\Domain\ValueObject\ReceivedGoods;
+use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\CancelReceiptProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\CorrectReceiptReceiverProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\ReceiveGoodsProcessor;
 use App\Shared\Application\ListLimits;
@@ -58,6 +59,17 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: PurchaseOrderResource::NORMALIZATION,
             denormalizationContext: ['groups' => [self::RECEIVE]],
             validationContext: ['groups' => [self::RECEIVE]],
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/purchase-orders/{purchaseOrderId}/receipts/{receiptId}/cancel',
+            openapi: new OpenApiOperation(summary: 'Cancels a receipt recorded by mistake.', description: 'With purchase.receive, no body: the goods it put on the shelves are taken off by movements naming its own, each line expects them again and the order opens again, one received whole or closed included. The receipt stays, `cancelledAt` telling when. Answers the order. 404 for a receipt of another order; 409 with its reason when it was cancelled already, or when its goods were counted or left their place since.'),
+            status: 200,
+            input: false,
+            processor: CancelReceiptProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            output: PurchaseOrderResource::class,
+            normalizationContext: PurchaseOrderResource::NORMALIZATION,
         ),
     ],
 )]

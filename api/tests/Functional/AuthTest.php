@@ -478,14 +478,17 @@ final class AuthTest extends ApiTestCase
         );
     }
 
+    /** Signed in over a session the browser holds already: a planted id would open the account to who planted it. */
     public function testTheSessionIdChangesAtLogin(): void
     {
+        $this->createUser('colleague@example.test', self::PASSWORD);
         $this->createUser('owner@example.test', self::PASSWORD);
-        $this->client->request('GET', '/api/auth/me');
-        $before = $this->client->getCookieJar()->get(self::SESSION_COOKIE)?->getValue();
+        $this->login('colleague@example.test', self::PASSWORD);
+        $before = $this->sessionId();
+        self::assertNotNull($before);
 
         $this->login('owner@example.test', self::PASSWORD);
-        $after = $this->client->getCookieJar()->get(self::SESSION_COOKIE)?->getValue();
+        $after = $this->sessionId();
 
         self::assertNotNull($after);
         self::assertNotSame($before, $after, 'session fixation: the id is rotated when the user signs in');

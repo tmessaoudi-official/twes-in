@@ -28,5 +28,16 @@
   "cost_choice": {
     "unread": "Le réglage du prix de revient n’a pas pu être lu : si votre entreprise laisse à chaque réception le choix de le changer, ce choix manque ici.",
     "figures_unread": "Les chiffres du prix de revient n’ont pas pu être lus."
+  },
+  "lot_date": {
+    "action": "Corriger la date de péremption",
+    "title": "Date de péremption du lot",
+    "intro": "Saisissez la date imprimée sur les marchandises. Les prochaines sorties et « À surveiller » la suivent aussitôt ; ce qui est déjà sorti ne change pas.",
+    "hint": "Laissée vide, le lot n’a pas de date.",
+    "keep": "Ne rien changer",
+    "save": "Corriger la date",
+    "corrected": "La date du lot est corrigée.",
+    "corrected_unreleased": "La date du lot est corrigée. Le lot n’est plus périmé, donc plus « Libéré ».",
+    "undo_refused": "{{why}} La date du lot n’a pas été remise."
   }
 }

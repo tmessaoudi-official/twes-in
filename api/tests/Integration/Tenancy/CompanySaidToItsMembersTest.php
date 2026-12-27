@@ -16,12 +16,14 @@ use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Application\Approval\DecideCompanyApproval;
 use App\Tenancy\Application\Closing\RemoveClosedCompanies;
 use App\Tenancy\Application\Company\CompanyLogo;
+use App\Tenancy\Application\Company\ReviseCompanyProfile;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use App\Tenancy\Domain\Repository\RoleRepository;
+use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\RecordingRealtimePublisher;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -80,11 +82,20 @@ final class CompanySaidToItsMembersTest extends KernelTestCase
         $this->assertSaidToEveryMember(['company.logo_changed', 'company.logo_removed', 'company.logo_restored']);
     }
 
+    public function testANamePutRightIsSaidToEveryMember(): void
+    {
+        self::getContainer()->get(ReviseCompanyProfile::class)->handle($this->company, new CompanyProfile(identifiers: ['matricule_fiscal' => '1234567A/A/M/000']), null, name: 'Atlas '.bin2hex(random_bytes(6)));
+
+        $this->assertSaidToEveryMember(['company.profile_revised']);
+    }
+
     public function testACompanyRemovedOnceItsRetentionEndsIsSaidToEveryMember(): void
     {
         $now = new \DateTimeImmutable();
         $this->company->closeDown($now, $now->modify('-1 day'), $now);
-        self::getContainer()->get(CompanyRepository::class)->save($this->company);
+        $companies = self::getContainer()->get(CompanyRepository::class);
+        $companies->save($this->company);
+        $companies->removalTold($this->company, $now, $now->modify('-1 day'));
 
         self::assertSame(1, self::getContainer()->get(RemoveClosedCompanies::class)->handle());
 

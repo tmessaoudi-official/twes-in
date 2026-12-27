@@ -227,3 +227,7 @@ the end of § Lessons here.
 - A background child holds the output it was given: `twes-backup due` ended, but its keeper's `sleep 300` kept the pipe open,
   so whoever read that output waited five minutes more. Give such a child its own output (`> /dev/null 2>&1`), and stop it
   for sure: a kill sent between its fork and its exec reaches the shell, not the program it is about to become (2026-12-26).
+- PostgreSQL compiles a statement (JIT) once the planner's guess passes a cost, and compiling costs more than these reads:
+  the VAT rewrite of a list spent 337 ms of it on a request of 400 (`EXPLAIN (ANALYZE)` ends on a JIT line). `jit=off` is
+  set in `compose.yaml` and `compose.backup.yaml`, held by `PostgresSettingsTest`; `make load` is what shows such a cost,
+  on 100,000 invoices, and `var/stress/load-<time>/report.md` what to read after a change to a list (2026-12-26).

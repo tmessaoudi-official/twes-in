@@ -247,7 +247,6 @@ final class SignupTest extends ApiTestCase
     public static function refusedFinishes(): iterable
     {
         yield 'a country with no fiscal preset' => [['countryCode' => 'ZZ']];
-        yield 'a zone that does not exist' => [['timezone' => 'Mars/Olympus']];
         yield 'a short password' => [['password' => 'short']];
         yield 'a blank name' => [['displayName' => ' ']];
         yield 'a name of a no-break space' => [['displayName' => "\u{00A0}"]];
@@ -293,7 +292,7 @@ final class SignupTest extends ApiTestCase
         $this->openSignup();
         $token = $this->requestALink();
         for ($i = 0; $i < 10; ++$i) {
-            $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['timezone' => 'Mars/Olympus']));
+            $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['countryCode' => 'ZZ']));
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
@@ -316,7 +315,7 @@ final class SignupTest extends ApiTestCase
         self::assertSame([['propertyPath' => 'companyName', 'reason' => 'company_name_taken', 'params' => []]], $this->refusals(), 'said under the company name, which is what to change');
     }
 
-    public function testACountryOrAZoneTheInstallationCannotServeIsRefusedOnItsField(): void
+    public function testACountryTheInstallationCannotServeIsRefusedOnItsField(): void
     {
         $this->openSignup();
         $token = $this->requestALink();
@@ -324,10 +323,18 @@ final class SignupTest extends ApiTestCase
         $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['countryCode' => 'ZZ']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'countryCode', 'reason' => 'unknown_choice', 'params' => []]], $this->refusals(), 'a country no fiscal preset serves');
+    }
 
-        $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['timezone' => 'Mars/Olympus']));
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'timezone', 'reason' => 'unknown_choice', 'params' => []]], $this->refusals(), 'a zone that does not exist');
+    /** Nobody can move it afterwards: a zone typed, or a traveller's browser's, dated the company's documents for good. */
+    public function testTheCompanyKeepsItsCountrysZoneNeverTheBrowsers(): void
+    {
+        $this->openSignup();
+        $token = $this->requestALink();
+
+        $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['countryCode' => 'FR', 'timezone' => 'Asia/Tokyo']));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('Europe/Paris', $this->em()->getConnection()->fetchOne("SELECT timezone FROM company WHERE name = 'Nouvelle Société'"));
     }
 
     public function testClosingSignupClosesTheLinksAlreadySent(): void
@@ -416,7 +423,6 @@ final class SignupTest extends ApiTestCase
             'password' => 'a-long-enough-password',
             'companyName' => 'Nouvelle Société',
             'countryCode' => 'TN',
-            'timezone' => 'Africa/Tunis',
         ], $change);
     }
 

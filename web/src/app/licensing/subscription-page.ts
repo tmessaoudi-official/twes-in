@@ -12,25 +12,32 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import type { ActionConfirm } from '../shared/actions/screen-action';
 import { Feedback } from '../shared/feedback/feedback';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import type { FormValues } from '../shared/form/form-types';
 import { dayKey } from '../shared/i18n/format';
+import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { declaredPayment, paymentForm, paymentFormValues } from './subscription-forms';
 import { SubscriptionFacade } from './subscription-facade';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ConfirmDialog } from '../shared/ui/confirm-dialog';
+import type { PaymentRow } from './subscription-types';
 
 /**
  * The company's own subscription page: where it stands, what it costs, and the payments it declared. It is reachable
  * whatever the subscription says — a locked company reaches nothing else, and this is the way out (docs/SPEC.md § 7,
- * 2026-09-17). Nothing here takes money: the company says it paid, and an operator confirms it.
+ * 2026-09-17). Nothing here takes money: the company says it paid, and an operator confirms it; typed wrong, it is
+ * withdrawn while it waits and the right one declared.
  */
 @Component({
   selector: 'app-subscription-page',
@@ -53,6 +60,8 @@ export class SubscriptionPage implements OnInit {
   private readonly facade = inject(SubscriptionFacade);
   private readonly feedback = inject(Feedback);
   private readonly auth = inject(AuthFacade);
+  private readonly dialog = inject(MatDialog);
+  private readonly format = inject(FormatFacade);
 
   protected readonly subscription = this.facade.subscription;
   protected readonly managed = this.facade.managed;
@@ -107,6 +116,31 @@ export class SubscriptionPage implements OnInit {
 
   protected cancel(): void {
     this.declaring.set(false);
+  }
+
+  /** Asked first, since the hold it gives the company ends with it. */
+  protected async withdraw(waiting: PaymentRow): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId || this.busy()) return;
+    const confirm: ActionConfirm = {
+      kind: 'corrigeable',
+      title: 'licensing.payment.withdraw_title',
+      message: 'licensing.payment.withdraw_message',
+      messageParams: {
+        amount: this.format.amount(waiting.amount, null),
+        currency: waiting.currency,
+      },
+      confirmLabel: 'licensing.payment.withdraw_confirm',
+      keepLabel: 'licensing.payment.withdraw_keep',
+    };
+    const sure = await firstValueFrom(
+      this.dialog
+        .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, { data: confirm })
+        .afterClosed(),
+    );
+    if (sure === true && (await this.facade.withdraw(companyId, waiting.id))) {
+      this.feedback.effect('licensing.payment.withdrawn', {}, 'corrigeable');
+    }
   }
 
   protected async submit(values: FormValues): Promise<void> {

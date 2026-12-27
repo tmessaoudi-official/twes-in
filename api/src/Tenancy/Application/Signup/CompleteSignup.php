@@ -79,10 +79,7 @@ final readonly class CompleteSignup implements DeclaresAuditActions
         if (!$this->presets->has($request->countryCode)) {
             throw new InvalidSignup(\sprintf('There is no fiscal preset for %s, so a company there could not invoice.', $request->countryCode), 'countryCode');
         }
-        if (!\in_array($request->timezone, \DateTimeZone::listIdentifiers(), true)) {
-            throw new InvalidSignup(\sprintf('%s is not a time zone.', $request->timezone), 'timezone');
-        }
-        if (null !== $this->companies->ofName($request->companyName)) {
+        if ($this->companies->nameIsTaken($request->companyName)) {
             throw new CompanyNameTaken(\sprintf('A company named "%s" already exists.', $request->companyName));
         }
         $owner = $this->roles->builtIn(Role::OWNER) ?? throw new UnknownRole('The owner role is not seeded.');
@@ -103,7 +100,7 @@ final readonly class CompleteSignup implements DeclaresAuditActions
             $user->setPasswordHash($this->hasher->hash($request->plainPassword), $now);
             $this->users->save($user);
 
-            $company = $this->createCompany->handle(new NewCompany($request->companyName, $request->countryCode, $preset->currency, $companyLocale, $request->timezone), $user->getId());
+            $company = $this->createCompany->handle(new NewCompany($request->companyName, $request->countryCode, $preset->currency, $companyLocale, $preset->timezone), $user->getId());
             $this->memberships->save(new Membership($user, $company, $owner, $now));
             if (!$this->policy->approvalRequired()) {
                 $company->activate($now);

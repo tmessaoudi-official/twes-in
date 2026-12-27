@@ -46,8 +46,8 @@ const options: InvoiceOptions = {
   currency: 'TND',
   currencyScale: 3,
   establishments: [
-    { id: 'e0', code: 'SFAX', name: 'Sfax', isDefault: false },
-    { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true },
+    { id: 'e0', code: 'SFAX', name: 'Sfax', isDefault: false, isActive: true },
+    { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true, isActive: true },
   ],
   retiredUnits: [],
   retiredTaxes: [],
@@ -92,6 +92,7 @@ const design: ProductOption = {
   unitPriceNet: '1800.0000',
   defaultTaxComponentIds: ['t1', 'f1'],
   tracking: 'none',
+  active: true,
   mainPhotoId: null,
 };
 
@@ -394,6 +395,20 @@ describe('invoice forms', () => {
     );
   });
 
+  it('offers no establishment switched off but the one the document already names', () => {
+    const closed: InvoiceOptions = {
+      ...options,
+      establishments: options.establishments.map((row) => ({ ...row, isActive: row.id !== 'e0' })),
+    };
+    const offered = (row: InvoiceRow | null) =>
+      invoiceForm(closed, row)
+        .sections.flatMap((section) => section.fields)
+        .find((field) => field.id === 'establishmentId')
+        ?.options?.map((option) => option.value);
+    expect(offered(null)).toEqual(['e1']);
+    expect(offered(invoice({ establishmentId: 'e0' }))).toEqual(['e0', 'e1']);
+  });
+
   it('asks no document discount on a credit note, which gives back its share of its invoice’s', () => {
     const ids = (row: Parameters<typeof invoiceForm>[1]) =>
       invoiceForm(options, row).sections.flatMap((section) =>
@@ -416,6 +431,11 @@ describe('invoice forms', () => {
     expect(values['establishmentId']).toBe('e1');
     expect(values['paymentTermsDays']).toBe('');
     expect(invoiceValues(invoice({ paymentTermsDays: 0 }), options)['paymentTermsDays']).toBe('0');
+    const euros = { ...options, currencyScale: 2 };
+    expect(invoiceValues(invoice({ discountAmount: '150.000' }), euros)['discountAmount']).toBe(
+      '150.00',
+    );
+    expect(invoiceValues(invoice({ discountAmount: null }), euros)['discountAmount']).toBe('');
   });
 
   it('asks what the operations are only where the law does, « from the lines » first, and sends the choice', () => {

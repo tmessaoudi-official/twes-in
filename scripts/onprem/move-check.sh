@@ -7,7 +7,7 @@
 #                 operator's authenticator enrolled, a customer, an issued invoice and a logo, so the database holds a
 #                 chained fiscal record and the files' volume a stored file
 #   export        twes export, the passphrase given twice on its input, writes the archive; the shop is then taken down,
-#                 its containers and volumes gone, so nothing of it is read again but the archive
+#                 held (twes hold on), its containers and volumes gone, so nothing of it is read again but the archive
 #   the cut       twes import on another clone, its own values, state and compose project, with no container or volume:
 #                 `compose stop` has nothing to stop. Once its stack has started and its checks have begun (the database
 #                 restored, promoted to a new timeline and archiving into the backups' folder), the import's whole
@@ -55,6 +55,11 @@ to_shop=$WORK/to/twes-in to_values=$WORK/to/etc/install.env to_state=$WORK/to/et
 export GNUPGHOME=$WORK/gnupg GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 revisions=()
 passphrase=$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')
+
+# The commands docs/RUNBOOK.md « Move a shop to another computer » gives for the move itself are the ones run here, in
+# that order: a guide whose steps nobody runs is one the shop finds wrong on the day.
+guide=$(sed -n '/^## Move a shop to another computer$/,/^4\. /p' "$root/docs/RUNBOOK.md" | tr '\n' ' ' | grep -oE 'bash +scripts/onprem/twes +[a-z-]+( +on)?' | tr -s ' ' | sed 's/.*twes //' | paste -sd, -)
+[[ "$guide" == "export,hold on,import" ]] || { echo "move-check: docs/RUNBOOK.md moves a shop with « $guide »; this check runs export, hold on, import: change both" >&2; exit 1; }
 
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'move-check: %-66s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
@@ -287,6 +292,10 @@ archive=${archives[0]}
 counts=$(tar -xOf "$archive" MANIFEST | sed -n 's/^counts //p')
 [[ "$counts" =~ ^fiscal-records=[1-9][0-9]*\ fiscal-companies=1\  ]] || fail "the archive does not count the shop's issued invoice: [$counts]"
 step "exported: $(basename "$archive") ($counts)"
+
+# Held first, as the runbook's second step has it: no tick of the old computer starts it again.
+out=$(twes_on from hold on 2>&1) || { echo "$out" >&2; fail "the old computer could not be held"; }
+[[ -e "$from_state/hold" ]] || fail "twes hold on left no hold on the old computer"
 
 # The shop's computer taken down for good: nothing of it is read again but the archive. Its edge's ports are freed.
 dc from down --volumes --remove-orphans < /dev/null > "$WORK/down.log" 2>&1 || { cat "$WORK/down.log" >&2; fail "the shop's computer could not be taken down"; }

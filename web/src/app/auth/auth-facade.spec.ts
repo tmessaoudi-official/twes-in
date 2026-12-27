@@ -608,6 +608,20 @@ describe('AuthFacade', () => {
     expect(await facade.withPassword('le-bon', null)).toBe('passkey_required');
   });
 
+  it('holds what the person just corrected of their account, the rest of the session as it was', async () => {
+    facade.accountCorrected({ displayName: 'Personne' });
+    expect(facade.me()).toBeNull();
+
+    api.me.mockResolvedValue(owner);
+    await facade.load();
+    facade.accountCorrected({ displayName: 'Nadia T.' });
+    facade.accountCorrected({ email: 'nadia.t@exemple.tn' });
+    expect(facade.me()).toEqual({
+      ...owner,
+      user: { ...owner.user, displayName: 'Nadia T.', email: 'nadia.t@exemple.tn' },
+    });
+  });
+
   // What a proof asks follows from the factors the account holds, which the API alone works out from them.
   it('reads the session again once a factor is added or removed', async () => {
     api.me.mockResolvedValue(owner);

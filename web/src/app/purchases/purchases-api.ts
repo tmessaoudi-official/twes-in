@@ -20,6 +20,7 @@ import type {
   PurchaseOrderVendorPickPurchaseOrderVendorPickRead,
   GoodsReceiptGoodsReceiptReceiveValidationGoodsReceiptReceive as GoodsReceiptReceive,
   GoodsReceiptPurchaseOrderResourcePurchaseOrderReadValidationGoodsReceiptReceive as GoodsReceiptCorrected,
+  GoodsReceiptPurchaseOrderResourcePurchaseOrderRead as GoodsReceiptCancelled,
   PurchaseReceiverPickPurchaseReceiverPickRead,
 } from '../api/types.gen';
 import type { ReceiverChoice, ReceiverContact, ReceiverRule } from '../shared/receivers/receiver';
@@ -291,6 +292,23 @@ export class PurchasesApi {
     );
   }
 
+  /**
+   * A receipt recorded by mistake: its goods leave the shelves and are expected again; 409 naming the goods counted or
+   * gone since, or a receipt cancelled already.
+   */
+  async cancelReceipt(companyId: string, id: string, receiptId: string): Promise<PurchaseOrderRow> {
+    return this.guard(async () =>
+      toOrder(
+        await firstValueFrom(
+          this.http.post<GoodsReceiptCancelled>(
+            `${orderPath(companyId, id)}/receipts/${encodeURIComponent(receiptId)}/cancel`,
+            {},
+          ),
+        ),
+      ),
+    );
+  }
+
   /** The company's members a receipt offers as receivers, the person asking first, each in the shared contact shape. */
   async receivers(companyId: string): Promise<ReceiverContact[]> {
     return this.guard(async () => {
@@ -390,7 +408,8 @@ function toOrder(
     | PurchaseOrderPurchaseOrderRead
     | PurchaseOrderJsonldPurchaseOrderRead
     | GoodsReceiptAnswer
-    | GoodsReceiptCorrected,
+    | GoodsReceiptCorrected
+    | GoodsReceiptCancelled,
 ): PurchaseOrderRow {
   return {
     id: raw.id ?? '',
@@ -434,6 +453,7 @@ function toOrder(
           ? null
           : { name: receipt.receivedBy.name, contactId: receipt.receivedBy.memberId ?? null },
       receivedByDeletedAccount: receipt.receivedByDeletedAccount,
+      cancelledAt: receipt.cancelledAt ?? null,
       lines: receipt.lines.map((line) => ({ ...line })),
     })),
     receivers: raw.receivers ?? null,

@@ -208,9 +208,12 @@ final class PasskeySignInTest extends ApiTestCase
         $options = $this->signInOptions();
         self::assertSame([], $options['allowCredentials'] ?? [], 'no address is named, so none is revealed');
         self::assertSame('required', $options['userVerification'] ?? null);
+        $before = $this->sessionId();
         $this->postJson(self::SIGN_IN, ['credential' => $authenticator->assert($options, withUserHandle: true)]);
 
         self::assertResponseIsSuccessful();
+        self::assertNotNull($before, 'the challenge is kept in a session');
+        self::assertNotContains($this->sessionId(), [null, $before], 'a planted id is not the one signed in');
         self::assertSame(self::EMAIL, $this->section($this->json(), 'user')['email'] ?? null);
         self::assertArrayNotHasKey('mfaRequired', $this->json(), 'the passkey with its user verification is both steps');
         $this->getJson('/api/auth/me');

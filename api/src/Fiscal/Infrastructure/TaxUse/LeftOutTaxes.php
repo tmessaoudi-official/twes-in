@@ -26,11 +26,14 @@ final readonly class LeftOutTaxes
 
     /**
      * True when one of the taxes the statement lists (its column `tax_component_id`) is left out; its parameter is
-     * `:company_left_out`, which `parameters()` binds.
+     * `:company_left_out`, which `parameters()` binds. Whether anything can be left out at all is asked before the taxes
+     * are read: for most customers nothing is, and a shop with thousands of drafts would read every line's taxes for it.
      */
     public static function any(string $taxIds, string $regimeColumn): string
     {
-        return 'EXISTS (SELECT 1 FROM ('.$taxIds.') lo JOIN tax_component lt ON lt.id = lo.tax_component_id WHERE '.self::leftOut('lt.family', $regimeColumn).')';
+        return '((CAST(:company_left_out AS text[]) <> \'{}\'
+                 OR EXISTS (SELECT 1 FROM customer_tax_regime lr WHERE lr.id = '.$regimeColumn.' AND lr.excluded_families <> \'[]\'))
+                AND EXISTS (SELECT 1 FROM ('.$taxIds.') lo JOIN tax_component lt ON lt.id = lo.tax_component_id WHERE '.self::leftOut('lt.family', $regimeColumn).'))';
     }
 
     /** The codes of the taxes left out, in order and each once, as the refusal at issue names each. */

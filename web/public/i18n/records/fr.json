@@ -77,7 +77,10 @@
       "payment_instrument": "{{count}} {count, plural, one {chèque ou traite} other {chèques ou traites}}",
       "invoice_reminder": "{{count}} {count, plural, one {relance} other {relances}}",
       "recurring_invoice": "{{count}} {count, plural, one {facture récurrente} other {factures récurrentes}}",
-      "recurring_expense": "{{count}} {count, plural, one {dépense récurrente} other {dépenses récurrentes}}"
+      "recurring_expense": "{{count}} {count, plural, one {dépense récurrente} other {dépenses récurrentes}}",
+      "venue_area": "{{count}} {count, plural, one {étage du plan} other {étages du plan}}",
+      "numbering_series": "{{count}} {count, plural, one {série de numérotation déjà utilisée} other {séries de numérotation déjà utilisées}}",
+      "invoice_chain_head": "{{count}} {count, plural, one {chaîne de factures émises} other {chaînes de factures émises}}"
     },
     "placed_tables": {
       "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}"
@@ -89,6 +92,7 @@
       "no_record": "Choisissez au moins une fiche à supprimer.",
       "record_used": "Rien n’est supprimé, car une fiche sert encore.",
       "restore_conflict": "Rien n’est remis, car une fiche créée depuis prend sa place (le même numéro, par exemple), ou une fiche qu’elle nomme a été supprimée ou fusionnée depuis.",
+      "restore_stock_stands": "Rien n’est remis : depuis l’annulation, du stock a été compté ou est sorti, ou un produit a été fusionné ou a changé d’unité, de type ou de suivi, ici : {{places}}. Rendez au produit ce qui a changé, ou importez de nouveau le fichier.",
       "removal_final": "Le délai de {{duration}} est passé. La suppression est définitive.",
       "removal_restored": "Déjà remis : ce qui avait été supprimé est de nouveau là.",
       "merge_undone": "Cette fusion est déjà annulée.",
@@ -141,7 +145,8 @@
         "price_list": "{{count}} {count, plural, one {tarif} other {tarifs}}",
         "customer_group": "{{count}} {count, plural, one {groupe de clients} other {groupes de clients}}",
         "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}",
-        "venue_area": "{{count}} {count, plural, one {étage du plan} other {étages du plan}}"
+        "venue_area": "{{count}} {count, plural, one {étage du plan} other {étages du plan}}",
+        "establishment": "{{count}} {count, plural, one {établissement} other {établissements}}"
       },
       "files": {
         "expense_attachment": "Fichier d’une dépense",
@@ -164,7 +169,7 @@
       "cost_pending": "Rien n’est fusionné, car une réception de « {{reference}} » attend son coût. Saisissez-le d’abord.",
       "costs_unseen": "Rien n’est fusionné, car du stock passe dans la fiche gardée à sa valeur, et seule une personne qui voit les coûts peut le fusionner.",
       "serial_held": "Rien n’est fusionné, car la fiche gardée a déjà le numéro de série « {{code}} ».",
-      "lot_dated_otherwise": "Rien n’est fusionné, car le lot « {{code}} » a une autre date dans la fiche gardée, et un lot n’a qu’une date.",
+      "lot_dated_otherwise": "Rien n’est fusionné, car le lot « {{code}} » a une autre date dans la fiche gardée, et un lot n’a qu’une date. Corrigez d’abord celle qui est fausse, dans le stock.",
       "main_contacts": "Rien n’est fusionné, car plusieurs de ces fiches ont un contact principal, et l’entreprise a choisi de ne pas les fusionner ainsi. Laissez un seul contact principal parmi elles, puis fusionnez."
     },
     "links_cleared": "Le lien vers la fiche supprimée a été retiré de {{links}} ; annuler la suppression le remet.",

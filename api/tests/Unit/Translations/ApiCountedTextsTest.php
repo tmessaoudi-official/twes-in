@@ -83,6 +83,8 @@ final class ApiCountedTextsTest extends TestCase
         foreach ([0 => 'hours', 1 => 'hour', 2 => 'hours', 24 => 'hours'] as $count => $noun) {
             yield "a signup link of $count hours in English" => ['emails', 'signup.expires', 'en', ['%hours%' => $count, '%count%' => $count], "valid for $count $noun and"];
         }
+        yield 'a code of one minute in French' => ['emails', 'email_change.expires', 'fr', ['%minutes%' => 1, '%count%' => 1], 'valable 1 minute et'];
+        yield 'a code of 15 minutes in English' => ['emails', 'email_change.expires', 'en', ['%minutes%' => 15, '%count%' => 15], 'valid for 15 minutes and'];
         yield 'a reset link of one minute in French' => ['emails', 'password_reset.expires', 'fr', ['%minutes%' => 1, '%count%' => 1], 'valable 1 minute et'];
         yield 'a reset link of 60 minutes in French' => ['emails', 'password_reset.expires', 'fr', ['%minutes%' => 60, '%count%' => 60], 'valable 60 minutes et'];
         yield 'a reset link of one minute in English' => ['emails', 'password_reset.expires', 'en', ['%minutes%' => 1, '%count%' => 1], 'valid for 1 minute and'];

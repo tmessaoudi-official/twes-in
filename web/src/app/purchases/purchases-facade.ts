@@ -206,6 +206,15 @@ export class PurchasesFacade {
     );
   }
 
+  /** The order with a receipt recorded by mistake cancelled, or null with the reason in `error` and `refusals`. */
+  async cancelReceipt(
+    companyId: string,
+    id: string,
+    receiptId: string,
+  ): Promise<PurchaseOrderRow | null> {
+    return this.step(id, () => this.api.cancelReceipt(companyId, id, receiptId));
+  }
+
   /** The company's members « Reçu par » offers; none when they cannot be read, which the screen says. */
   async receivers(companyId: string): Promise<ReceiverContact[]> {
     return this.pick(() => this.api.receivers(companyId));

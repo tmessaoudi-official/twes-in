@@ -42,6 +42,9 @@ export const NAMED_TABLES = [
   'recurring_invoice',
   'recurring_expense',
   'stock_location',
+  'venue_area',
+  'numbering_series',
+  'invoice_chain_head',
 ] as const;
 
 /** What names a record, by the key that words its table, the tables not worded summed as other records. */

@@ -89,6 +89,9 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $establishmentId, $name, $level, $actorUserId): VenueArea {
             $establishment = $this->establishments->ofIdInCompany($establishmentId, $company->getId())
                 ?? throw new VenueAreaNotFound();
+            if (!$establishment->mayBeNamed()) {
+                throw new InvalidVenue('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
             if (null !== $this->areas->ofLevelInEstablishment($level, $establishment->getId())) {
                 throw new VenueLevelTaken();
             }

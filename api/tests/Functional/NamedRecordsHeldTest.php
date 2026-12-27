@@ -181,6 +181,7 @@ final class NamedRecordsHeldTest extends ApiTestCase
         yield 'customer' => [SettingLevel::Customer, 'credit.limit', '900'];
         yield 'product category' => [SettingLevel::ProductCategory, 'article.stock_tracking', true];
         yield 'product' => [SettingLevel::Product, 'article.stock_tracking', true];
+        yield 'establishment' => [SettingLevel::Establishment, 'customer_screen.show_stock', true];
     }
 
     /** A setting names its record by a path nothing guards: its module holds the record, and says when it went. */
@@ -190,6 +191,7 @@ final class NamedRecordsHeldTest extends ApiTestCase
         $gone = Uuid::v7();
         $context = new SettingContext(
             $this->company,
+            establishmentId: SettingLevel::Establishment === $level ? $gone : null,
             customerGroupId: SettingLevel::CustomerGroup === $level ? $gone : null,
             customerId: SettingLevel::Customer === $level ? $gone : null,
             productCategoryId: SettingLevel::ProductCategory === $level ? $gone : null,

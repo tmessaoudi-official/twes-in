@@ -21,6 +21,18 @@ signup:
         intro: 'Someone asked to open a %product% account with this address, which already has one.'
         call_to_action: 'Sign in'
         ignore: 'If that was not you, ignore this message: nothing has changed.'
+email_change:
+    subject: 'Your code to change address on %product%'
+    heading: 'Confirm your new address'
+    intro: 'Someone, most likely you, wants to sign in to %product% with this address. Type this code in “My account”, where the change was asked for.'
+    expires: 'This code is valid for %minutes% minute and works once.|This code is valid for %minutes% minutes and works once.'
+    ignore: 'If you asked for nothing, ignore this message: nothing changes without this code. Give it to nobody.'
+    taken:
+        subject: 'Your address was asked for on %product%'
+        heading: 'This address already has an account'
+        intro: 'Someone asked to sign in to another %product% account with this address, which already has one.'
+        yours: 'If this was you, sign in with this address, or choose another for the other account: two accounts never share one address.'
+        ignore: 'If this was not you, ignore this message: nothing changed.'
 password_reset:
     subject: 'Reset your %product% password'
     heading: 'Choose a new password'
@@ -92,10 +104,12 @@ notification:
         subscription_stopped: 'Subscription stopped'
         subscription_lapsing: 'Subscription ending soon'
         subscription_payment_declared: 'Payment declared by a company'
+        subscription_payment_withdrawn: 'Declared payment withdrawn by a company'
         subscription_payment_decided: 'Answer to your payment'
         company_closed_down: 'Company closed'
         company_reopened: 'Company reopened'
         company_removal_near: 'A closed company is removed soon'
+        company_removal_due: 'A closed company is removed soon'
         signup_awaiting_approval: 'Company waiting for approval'
         installation_security_updated: 'Security update applied'
     types:
@@ -146,12 +160,14 @@ notification:
         subscription_stopped: 'The platform stopped the subscription of %company%: no payment is expected any more, and access stays whole.'
         subscription_lapsing: 'The subscription of %company% is covered until %covered_until%. Without a payment by %grace_until%, access will be restricted: declare your payment under “Subscription”.'
         subscription_payment_declared: '%company% declared a payment of %amount% %currency%.'
+        subscription_payment_withdrawn: '%company% withdrew the payment of %amount% %currency% it had declared: there is nothing left to check.'
         subscription_payment_decided: 'Your payment of %amount% %currency% was answered.'
         subscription_payment_decided_confirmed: 'Your payment of %amount% %currency% for %company% is confirmed.'
         subscription_payment_decided_refused: 'Your payment of %amount% %currency% for %company% could not be confirmed. You may declare another.'
         company_closed_down: '%by% closed %company%: nothing more is created or changed in it. An owner can reopen it until %reopen_until%; its documents are kept until %retain_until%.'
         company_reopened: '%by% reopened %company%: work can go on there again.'
         company_removal_near: '%company%, closed, will be deleted for good with all its data after %retain_until%. Download what you must keep before then.'
+        company_removal_due: '%company%, closed, will be deleted for good with all its data after %retain_until%. Its owners are told to download what they must keep.'
         signup_awaiting_approval: '%company% (%email%) signed up and waits for your approval on the platform page.'
         installation_security_updated: 'This computer moved to version %version% (from %previous%): it mends a security defect and was applied without waiting for the update window.'
     open: 'Open %product%'
@@ -226,6 +242,12 @@ security_notice:
     recovery_codes_renewed:
         heading: 'New recovery codes'
         body: 'New recovery codes were made for your account: the previous ones no longer work.'
+    email_change_asked:
+        heading: 'Change of address asked for'
+        body: 'Someone asked to sign in to your account with another address. This one stays yours until the code sent to the new one is typed. Changing your password cancels the request.'
+    email_changed:
+        heading: 'Sign-in address changed'
+        body: 'Your account now signs in with another address: this one no longer opens it.'
     factors_replaced:
         heading: 'Sign-in factors reset'
         body: 'Whoever runs your installation removed your account’s second factors (authenticator app, recovery codes and, where asked, passkeys) and ended all your sessions. At your next sign-in with your password, you will set up a new one.'
@@ -272,6 +294,7 @@ security_notice:
     passkey: 'Passkey:'
     if_you: 'If this was you, there is nothing to do.'
     not_you: 'If this was not you and you can still sign in, change your password in “My account”, then check “Two-step verification”.'
+    address_left_not_you: 'If this was not you, write at once to whoever runs your installation: they can close access to this account straight away.'
     locked_out: 'If you can no longer sign in, use “Forgot your password?” or a recovery code, or ask whoever runs your installation.'
 modules:
     customers: 'Customers'

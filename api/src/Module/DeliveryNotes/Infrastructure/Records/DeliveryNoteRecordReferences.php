@@ -30,6 +30,7 @@ final readonly class DeliveryNoteRecordReferences implements DeclaresRecordRefer
     public function references(): array
     {
         return [
+            RecordReference::uses('delivery_note', 'establishment_id', 'establishment', RecordMerge::Ignored, 'A delivery note leaves from its establishment, a draft too.'),
             RecordReference::uses('delivery_note', 'invoiced_by_invoice_id', 'invoice', RecordMerge::Ignored, 'A note names the invoice that invoiced it, an issued one; one naming a draft keeps it.'),
             RecordReference::owned('delivery_note_line', 'delivery_note_id', 'delivery_note', RecordMerge::Ignored, 'A line is part of its draft: it goes with it and comes back with it.'),
             RecordReference::uses('delivery_note_line', 'source_quote_line_id', 'quote', RecordMerge::Ignored, 'A delivery note line names the line of the accepted quote it delivers; a draft quote is never delivered.')

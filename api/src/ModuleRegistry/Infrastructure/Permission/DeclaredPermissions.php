@@ -15,6 +15,7 @@ use App\ModuleRegistry\Application\ModuleCatalog;
 use App\ModuleRegistry\Infrastructure\ApiPlatform\Security\ModulePermission;
 use App\Tenancy\Application\Permission\KnownPermissions;
 use App\Tenancy\Application\Permission\PermissionGroup;
+use App\Tenancy\Infrastructure\ApiPlatform\Resource\EstablishmentResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\MemberPermission;
 use App\Texts\Infrastructure\Security\TextsPermission;
 
@@ -39,7 +40,7 @@ final readonly class DeclaredPermissions implements KnownPermissions
 {
     /** What a role may grant outside any module, in the order the screen reads them. */
     private const array UNMODULED = [
-        'company' => [ModulePermission::READ, ModulePermission::WRITE, TextsPermission::WRITE],
+        'company' => [ModulePermission::READ, ModulePermission::WRITE, EstablishmentResource::REMOVE_PERMISSION, TextsPermission::WRITE],
         'members' => [MemberPermission::READ, MemberPermission::WRITE, AuditPermission::READ, AuditPermission::ADDRESS_READ],
         'fiscal' => [FiscalPermission::READ, FiscalPermission::WRITE],
     ];

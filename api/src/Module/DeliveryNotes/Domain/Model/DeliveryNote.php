@@ -51,6 +51,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 #[ORM\Table(name: 'delivery_note')]
 #[ORM\Index(name: 'idx_delivery_note_company', columns: ['company_id'])]
+// The list's own order and its counts, as an invoice's: a page neither sorts nor reads the whole table.
+#[ORM\Index(name: 'idx_delivery_note_company_created', columns: ['company_id', 'created_at', 'id'])]
+#[ORM\Index(name: 'idx_delivery_note_company_status', columns: ['company_id', 'status', 'customer_id', 'id'])]
 #[ORM\Index(name: 'idx_delivery_note_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_delivery_note_customer', columns: ['customer_id'])]
 #[ORM\Index(name: 'idx_delivery_note_pdf_file', columns: ['pdf_file_id'])]

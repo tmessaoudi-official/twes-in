@@ -144,3 +144,4 @@ statement:
     credit_note: 'فاتورة تعديلية'
     payment: 'دفع'
     credit_transfer: 'فائض الفاتورة التعديلية'
+    from_credit: 'رصيد الحريف الدائن'

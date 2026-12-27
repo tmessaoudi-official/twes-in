@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Concurrency\Support\Steps;
 
 use App\Module\Expenses\Application\ManageExpenses;
+use App\Module\Inventory\Application\ReceiptCost\CorrectReceiptCost;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
 use App\Module\Invoices\Application\InvoiceWorkflow;
@@ -73,6 +74,7 @@ final class WriteWhileTheBooksClose implements RaceStep
             'invoice issued' => $container->get(InvoiceWorkflow::class)->issue($company, $of, null),
             'expense recorded' => $container->get(ManageExpenses::class)->recordInBooks($company, $of, null),
             'expense paid' => $container->get(ManageExpenses::class)->pay($company, $of, PaymentMethod::Cash, $day, null),
+            'receipt cost' => $container->get(CorrectReceiptCost::class)->handle($company, $of, '9', $amount, null, null),
             default => throw new \LogicException('The race names nothing this step writes.'),
         };
     }

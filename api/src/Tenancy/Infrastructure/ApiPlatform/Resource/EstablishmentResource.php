@@ -26,7 +26,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A company's establishments. Read with company.read, added and revised with company.settings; every row carries the
+ * A company's establishments. Read with company.read, added, switched off and revised with company.settings; every row carries the
  * shape its company's fiscal preset gives a code, so a form can check it before sending.
  */
 #[ApiResource(
@@ -61,6 +61,9 @@ final class EstablishmentResource
 {
     public const string READ = 'establishment:read';
     public const string WRITE = 'establishment:write';
+
+    /** Deleting an establishment, apart from changing the company's settings as every family keeps its removing apart. */
+    public const string REMOVE_PERMISSION = 'company.remove';
 
     #[ApiProperty(identifier: false, writable: false)]
     #[Groups([self::READ])]
@@ -105,6 +108,10 @@ final class EstablishmentResource
     #[Groups([self::READ, self::WRITE])]
     public bool $isDefault = false;
 
+    /** Off, it is in no choice any more, and what names it goes on with it. The default one is always in use. */
+    #[Groups([self::READ, self::WRITE])]
+    public bool $isActive = true;
+
     /** A regular expression, without delimiters, a code matches whole. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -146,6 +153,7 @@ final class EstablishmentResource
         $resource->phone = GroupedPhones::of($establishment->getPhone());
         $resource->email = $establishment->getEmail();
         $resource->isDefault = $establishment->isDefault();
+        $resource->isActive = $establishment->isActive();
         $resource->codePattern = $codePattern;
         $resource->codeLocked = $codeLocked;
         $resource->contactsToCheck = $contactsToCheck;
@@ -155,6 +163,6 @@ final class EstablishmentResource
 
     public function details(): EstablishmentDetails
     {
-        return new EstablishmentDetails($this->code, $this->name, $this->addressLine1, $this->addressLine2, $this->postalCode, $this->city, $this->phone, $this->email, $this->isDefault);
+        return new EstablishmentDetails($this->code, $this->name, $this->addressLine1, $this->addressLine2, $this->postalCode, $this->city, $this->phone, $this->email, $this->isDefault, $this->isActive);
     }
 }

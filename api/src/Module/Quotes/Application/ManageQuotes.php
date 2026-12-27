@@ -317,6 +317,9 @@ final readonly class ManageQuotes implements DeclaresAuditActions
         } else {
             $establishment = $this->establishments->ofIdInCompany($input->establishmentId, $company->getId())
                 ?? throw new InvalidQuote('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
+            if (!$establishment->mayBeNamed($current?->getEstablishment())) {
+                throw new InvalidQuote('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
         }
 
         $kept = self::named($current);

@@ -228,6 +228,10 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         } else {
             $establishment = $this->establishments->ofIdInCompany($input->establishmentId, $company->getId())
                 ?? throw new InvalidDeliveryNote('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
+            // What was agreed or sold there is still delivered from there.
+            if (!$establishment->mayBeNamed($current?->getEstablishment()) && !array_any($input->lines, static fn (DeliveryNoteLineInput $line): bool => null !== $line->sourceQuoteLineId || null !== $line->sourceInvoiceLineId)) {
+                throw new InvalidDeliveryNote('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
         }
 
         [$inputs, $fromInvoices] = $this->invoiceLines->resolved($company, $input->lines, $customer, $establishment, $current, $locked);

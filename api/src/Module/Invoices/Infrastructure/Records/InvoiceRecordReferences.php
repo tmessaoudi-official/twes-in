@@ -40,6 +40,8 @@ final readonly class InvoiceRecordReferences implements DeclaresRecordReferences
     public function references(): array
     {
         return [
+            RecordReference::uses('invoice', 'establishment_id', 'establishment', RecordMerge::Ignored, 'An invoice is issued from its establishment, a draft too.'),
+            RecordReference::uses('invoice_chain_head', 'establishment_id', 'establishment', RecordMerge::Ignored, 'The seal of an establishment\'s last invoice is what the next one is sealed upon.'),
             RecordReference::uses('invoice', 'corrects_invoice_id', 'invoice', RecordMerge::Ignored, 'A credit note names the invoice it corrects, an issued one; one naming a draft keeps it.'),
             RecordReference::uses('invoice_line', 'deducts_invoice_id', 'invoice', RecordMerge::Ignored, 'A line deducting a deposit names the deposit invoice, an issued one; one naming a draft keeps it.'),
             RecordReference::uses('invoice_line', 'credited_line_id', 'invoice', RecordMerge::Ignored, 'A credit note line names the line it credits, an issued invoice\'s; one naming a draft\'s keeps it.')

@@ -60,6 +60,7 @@ class StaticLoader implements TranslateLoader {
           quantity_above_zero: 'Attendu : une quantité au-dessus de zéro.',
           vendor_deactivated: 'Le fournisseur « {{number}} » est désactivé.',
           order_cancelled_already: 'La commande « {{reference}} » est déjà annulée.',
+          receipt_cancelled_already: 'Une réception de « {{reference}} » est déjà annulée.',
           order_closed_already: 'La commande « {{reference}} » est déjà clôturée.',
         },
       },
@@ -133,6 +134,7 @@ function orderIn(status: PurchaseOrderStatus): PurchaseOrderRow {
               supplierReference: 'BL 77',
               receivedBy: { name: 'Sami Ben Ali', contactId: 'u7' },
               receivedByDeletedAccount: false,
+              cancelledAt: null,
               lines: [
                 {
                   orderLineId: 'l1',
@@ -181,6 +183,7 @@ describe('PurchaseOrderPage', () => {
     receiving: vi.fn(),
     receive: vi.fn(),
     correctReceiver: vi.fn(),
+    cancelReceipt: vi.fn(),
     receivers: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
@@ -289,6 +292,7 @@ describe('PurchaseOrderPage', () => {
     facade.receiving.mockReset().mockResolvedValue(receiving);
     facade.receive.mockReset().mockResolvedValue(orderIn('received'));
     facade.correctReceiver.mockReset().mockResolvedValue({ kept: orderIn('partly_received') });
+    facade.cancelReceipt.mockReset().mockResolvedValue(orderIn('sent'));
     facade.receivers.mockReset().mockResolvedValue([{ contactId: 'u7', name: 'Sami Ben Ali' }]);
     facade.close.mockReset().mockResolvedValue(orderIn('closed'));
     facade.cancel.mockReset().mockResolvedValue(orderIn('cancelled'));
@@ -486,6 +490,12 @@ describe('PurchaseOrderPage', () => {
     order.set({ ...orderIn('draft'), offersCancel: false });
     await open('o1');
     expect(await offered()).toEqual(['delete', 'duplicate', 'pdf', 'save', 'send']);
+
+    // Whoever may not delete it keeps the one way to end it.
+    fixture.destroy();
+    granted.delete('purchase.remove');
+    await open('o1');
+    expect(await offered()).toEqual(['cancel', 'duplicate', 'pdf', 'save', 'send']);
 
     fixture.destroy();
     order.set({ ...orderIn('sent'), offersCancel: false });
@@ -1057,6 +1067,74 @@ describe('PurchaseOrderPage', () => {
       expect(opened[1]?.receiver).toBeUndefined();
     });
 
+    it('cancels a receipt recorded by mistake, saying first what it takes back, then that it did', async () => {
+      order.set(orderIn('partly_received'));
+      await open('o1');
+
+      q('purchase-order-receipt-r1-cancel')!.click();
+      await asked();
+      expect(over('confirm-message')?.textContent).toContain('purchases.receipts.cancel_message');
+      expect(facade.cancelReceipt).not.toHaveBeenCalled();
+      over('confirm-run')!.click();
+
+      await vi.waitFor(() =>
+        expect(effectToasts()).toEqual(['purchases.receipts.cancelled:corrigeable']),
+      );
+      expect(facade.cancelReceipt).toHaveBeenCalledWith('c1', 'o1', 'r1');
+    });
+
+    it('keeps the receipt when the question is answered no', async () => {
+      order.set(orderIn('partly_received'));
+      await open('o1');
+
+      q('purchase-order-receipt-r1-cancel')!.click();
+      await asked();
+      over('confirm-keep')!.click();
+      await settle();
+
+      expect(facade.cancelReceipt).not.toHaveBeenCalled();
+      expect(effectToasts()).toEqual([]);
+    });
+
+    it('says nothing was cancelled when it is refused, and reads the order again', async () => {
+      order.set(orderIn('partly_received'));
+      facade.cancelReceipt.mockImplementation(async () => {
+        error.set('conflict');
+        refusals.set([
+          { field: '', reason: 'receipt_cancelled_already', params: { reference: 'BC-2026-0007' } },
+        ]);
+        return null;
+      });
+      await open('o1');
+      const reads = facade.loadOrder.mock.calls.length;
+
+      q('purchase-order-receipt-r1-cancel')!.click();
+      await asked();
+      over('confirm-run')!.click();
+
+      await vi.waitFor(() => expect(facade.loadOrder.mock.calls.length).toBeGreaterThan(reads));
+      await vi.waitFor(() =>
+        expect(failureToasts()).toEqual(['import.rejections.receipt_cancelled_already']),
+      );
+      expect(effectToasts()).toEqual([]);
+    });
+
+    it('marks a cancelled receipt with its day, and offers nothing more on it', async () => {
+      const received = orderIn('partly_received');
+      order.set({
+        ...received,
+        receipts: received.receipts.map((receipt) => ({
+          ...receipt,
+          cancelledAt: '2026-10-13T09:00:00+00:00',
+        })),
+      });
+      await open('o1');
+
+      expect(q('purchase-order-receipt-r1-cancelled')).not.toBeNull();
+      expect(q('purchase-order-receipt-r1-cancel')).toBeNull();
+      expect(q('purchase-order-receipt-r1-correct-receiver')).toBeNull();
+    });
+
     it('says who received each receipt, and offers whoever receives goods to put it right', async () => {
       order.set(orderIn('partly_received'));
       await open('o1');
@@ -1089,6 +1167,7 @@ describe('PurchaseOrderPage', () => {
 
       expect(q('purchase-order-receipt-r1-received-by')?.textContent).toContain('Sami Ben Ali');
       expect(q('purchase-order-receipt-r1-correct-receiver')).toBeNull();
+      expect(q('purchase-order-receipt-r1-cancel')).toBeNull();
     });
 
     it('offers, where it is switched off, only to take away a name recorded before', async () => {

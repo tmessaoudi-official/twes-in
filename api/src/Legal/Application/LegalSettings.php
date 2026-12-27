@@ -50,23 +50,23 @@ final readonly class LegalSettings implements DeclaresSettings
 
     public function settings(): iterable
     {
-        yield new SettingDefinition(self::PREFIX.'publisher.name', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.name', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'publisher.address', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.address', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'publisher.registration', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.registration', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'publisher.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
-        yield new SettingDefinition(self::PREFIX.'publisher.phone', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.phone', self::MODULE, phone: true);
-        yield new SettingDefinition(self::PREFIX.'publisher.director', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.publisher.director', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'host.name', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.host.name', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'host.address', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.host.address', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'host.phone', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.host.phone', self::MODULE, phone: true);
-        yield new SettingDefinition(self::PREFIX.'host.country', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.host.country', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'privacy.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.privacy.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
-        yield new SettingDefinition(self::PREFIX.'security.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.security.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
-        yield new SettingDefinition(self::PREFIX.'commercial.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.commercial.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
-        yield new SettingDefinition(self::PREFIX.'mail.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.mail.provider', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'backup.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.backup.provider', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'monitor.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.monitor.provider', self::MODULE);
-        yield new SettingDefinition(self::PREFIX.'source.url', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.source.url', self::MODULE, url: true);
-        yield new SettingDefinition(self::PREFIX.'jurisdiction', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.legal.jurisdiction', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'publisher.name', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.name', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'publisher.address', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.address', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'publisher.registration', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.registration', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'publisher.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
+        yield new SettingDefinition(self::PREFIX.'publisher.phone', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.phone', self::MODULE, phone: true);
+        yield new SettingDefinition(self::PREFIX.'publisher.director', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.publisher.director', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'host.name', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.host.name', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'host.address', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.host.address', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'host.phone', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.host.phone', self::MODULE, phone: true);
+        yield new SettingDefinition(self::PREFIX.'host.country', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.host.country', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'privacy.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.privacy.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
+        yield new SettingDefinition(self::PREFIX.'security.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.security.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
+        yield new SettingDefinition(self::PREFIX.'commercial.email', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.commercial.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
+        yield new SettingDefinition(self::PREFIX.'mail.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.mail.provider', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'backup.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.backup.provider', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'monitor.provider', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.monitor.provider', self::MODULE);
+        yield new SettingDefinition(self::PREFIX.'source.url', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.source.url', self::MODULE, url: true);
+        yield new SettingDefinition(self::PREFIX.'jurisdiction', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'platform.legal.identity.jurisdiction', self::MODULE);
     }
 }

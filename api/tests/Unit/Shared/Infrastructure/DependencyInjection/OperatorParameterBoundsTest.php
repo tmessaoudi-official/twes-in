@@ -16,6 +16,7 @@ use App\Erasure\Infrastructure\Http\ErasureUndoBounds;
 use App\Files\Infrastructure\AttachmentBounds;
 use App\Files\Infrastructure\Gd\PhotoQualityBounds;
 use App\Files\Infrastructure\Scheduler\UnnamedBytesBounds;
+use App\Identity\Infrastructure\Account\EmailChangeBounds;
 use App\Identity\Infrastructure\Mfa\PendingSecondFactorBounds;
 use App\Identity\Infrastructure\Mfa\RecoveryCodeBounds;
 use App\Identity\Infrastructure\Password\PasswordLengthBounds;
@@ -94,6 +95,7 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame('PT15M', $parameters['app.support.read_recorded_every']);
         self::assertSame(10, $parameters['app.recovery_codes.per_set']);
         self::assertSame('PT1H', $parameters['app.password_reset.valid_for']);
+        self::assertSame('PT15M', $parameters['app.email_change.valid_for']);
         // NewPasswordPolicy::MIN_LENGTH before it was a parameter: the floor no installation goes under.
         self::assertSame(12, $parameters['app.password.min_length']);
         // HmacMailStopTokens signed under the application secret alone before its keys were a parameter.
@@ -168,7 +170,7 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame(1, $parameters['app.rate_limit.signup_address.limit']);
         self::assertSame(240, $parameters['app.rate_limit.scan_pairing_phone.limit']);
         self::assertSame('1 minute', $parameters['app.rate_limit.scan_pairing_phone.interval']);
-        self::assertCount(18 * 2, array_filter(array_keys($parameters), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')));
+        self::assertCount(20 * 2, array_filter(array_keys($parameters), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')));
 
         $container = new ContainerBuilder();
         foreach ($parameters as $name => $value) {
@@ -204,6 +206,8 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a support read recorded once an hour' => ['app.support.read_recorded_every', 'PT1H'];
         yield 'eight recovery codes' => ['app.recovery_codes.per_set', 8];
         yield 'sixteen recovery codes' => ['app.recovery_codes.per_set', 16];
+        yield 'a code for five minutes' => ['app.email_change.valid_for', 'PT5M'];
+        yield 'a code for a day' => ['app.email_change.valid_for', 'PT24H'];
         yield 'a reset link for a quarter hour' => ['app.password_reset.valid_for', 'PT15M'];
         yield 'a reset link for a day' => ['app.password_reset.valid_for', 'PT24H'];
         yield 'a new password of twelve characters at least' => ['app.password.min_length', 12];
@@ -341,6 +345,8 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'seven recovery codes' => ['app.recovery_codes.per_set', 7];
         yield 'seventeen recovery codes' => ['app.recovery_codes.per_set', 17];
         yield 'recovery codes as text' => ['app.recovery_codes.per_set', '10'];
+        yield 'a code for four minutes' => ['app.email_change.valid_for', 'PT4M'];
+        yield 'a code for 25 hours' => ['app.email_change.valid_for', 'PT25H'];
         yield 'a reset link for 14 minutes' => ['app.password_reset.valid_for', 'PT14M'];
         yield 'a reset link for 25 hours' => ['app.password_reset.valid_for', 'PT25H'];
         yield 'a new password shorter than the floor of twelve' => ['app.password.min_length', 11];
@@ -626,7 +632,7 @@ final class OperatorParameterBoundsTest extends TestCase
             }
             ++$held;
         }
-        self::assertSame(18 * 2, $held);
+        self::assertSame(20 * 2, $held);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> the shipped limits changed so, and what is said */
@@ -691,7 +697,7 @@ final class OperatorParameterBoundsTest extends TestCase
     /** @return list<CompilerPassInterface> */
     private static function passes(): array
     {
-        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds(), new FailedSignInPurgeBounds(), new DataCheckBounds(), new AttachmentBounds(), new AccountDeletionBounds(), new InboxPageBounds(), new ProductPhotoBounds(), new UploadWeightBounds(), new DebugRecordsBounds(), new PdfCatchUpBounds(), new InflatedWorkbookBounds(), new ScratchRoomBounds(), new TextCatalogueBounds(), new ListLimitsBounds()];
+        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new EmailChangeBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds(), new FailedSignInPurgeBounds(), new DataCheckBounds(), new AttachmentBounds(), new AccountDeletionBounds(), new InboxPageBounds(), new ProductPhotoBounds(), new UploadWeightBounds(), new DebugRecordsBounds(), new PdfCatchUpBounds(), new InflatedWorkbookBounds(), new ScratchRoomBounds(), new TextCatalogueBounds(), new ListLimitsBounds()];
     }
 
     /**

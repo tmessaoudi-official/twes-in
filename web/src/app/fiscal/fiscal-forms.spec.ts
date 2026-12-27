@@ -149,7 +149,7 @@ describe('fiscal forms', () => {
 
   it('revises a tax under its own code and family, whatever the values say', () => {
     const input = taxInput(
-      { ...taxFormValues(stamp), code: 'OTHER', family: 'vat', amount: '1.500' },
+      { ...taxFormValues(stamp, 3), code: 'OTHER', family: 'vat', amount: '1.500' },
       stamp,
     );
 
@@ -159,7 +159,7 @@ describe('fiscal forms', () => {
   });
 
   it('round-trips a tax through its revision form', () => {
-    expect(taxInput(taxFormValues(stamp), stamp)).toEqual({
+    expect(taxInput(taxFormValues(stamp, 3), stamp)).toEqual({
       code: stamp.code,
       name: stamp.name,
       family: stamp.family,
@@ -177,6 +177,20 @@ describe('fiscal forms', () => {
     });
   });
 
+  it('opens a rate without the zeros it is stored with, and an amount at the currency’s decimals', () => {
+    const row: TaxComponentRow = {
+      ...stamp,
+      rate: '19.000',
+      amount: '1.000',
+      threshold: '150.000',
+    };
+    const { rate, amount, threshold } = taxFormValues(row, 2);
+    expect([rate, amount, threshold]).toEqual(['19', '1.00', '150.00']);
+
+    const none = taxFormValues({ ...stamp, amount: null }, 2);
+    expect([none['rate'], none['amount'], none['threshold']]).toEqual(['', '', '']);
+  });
+
   it('asks a name in each language documents print in, labelled in that language, a blank one left out', () => {
     for (const descriptor of [
       taxCreateForm(false),
@@ -192,7 +206,7 @@ describe('fiscal forms', () => {
 
     const [first, ...others] = DOCUMENT_LANGUAGES;
     const values = {
-      ...taxFormValues(stamp),
+      ...taxFormValues(stamp, 3),
       ...Object.fromEntries(others.map((language) => [`name-${language}`, '   '])),
       [`name-${first}`]: '  Timbre  ',
     };

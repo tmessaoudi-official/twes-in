@@ -64,12 +64,25 @@
     </mat-card>
 
     @if (current.openPayment; as waiting) {
-      <p role="status" class="text-sm" data-testid="subscription-waiting">
-        {{
-          'licensing.payment.waiting'
-            | translate: { amount: waiting.amount | amount: null, currency: waiting.currency }
-        }}
-      </p>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p role="status" class="text-sm" data-testid="subscription-waiting">
+          {{
+            'licensing.payment.waiting'
+              | translate: { amount: waiting.amount | amount: null, currency: waiting.currency }
+          }}
+        </p>
+        @if (current.canWithdraw) {
+          <button
+            mat-button
+            type="button"
+            [disabled]="busy()"
+            (click)="withdraw(waiting)"
+            data-testid="subscription-withdraw"
+          >
+            {{ 'licensing.payment.withdraw' | translate }}
+          </button>
+        }
+      </div>
     } @else if (current.canDeclare && !declaring()) {
       <div>
         <button

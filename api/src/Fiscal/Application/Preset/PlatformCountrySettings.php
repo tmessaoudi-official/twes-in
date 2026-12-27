@@ -36,6 +36,6 @@ final readonly class PlatformCountrySettings implements DeclaresSettings
 
     public function settings(): iterable
     {
-        yield new SettingDefinition(self::COUNTRY, SettingType::Enum, $this->installationCountry, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.country', self::MODULE, choices: $this->presets->keys());
+        yield new SettingDefinition(self::COUNTRY, SettingType::Enum, $this->installationCountry, SettingChain::Platform, [SettingLevel::Platform], 'platform.country.title', self::MODULE, choices: $this->presets->keys());
     }
 }

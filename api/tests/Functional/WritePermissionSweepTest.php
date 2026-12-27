@@ -162,6 +162,7 @@ final class WritePermissionSweepTest extends ApiTestCase
         ],
         'product.cost.read' => [
             'POST /stock-movements/{movementId}/cost',
+            'PUT /stock-movements/{movementId}/cost',
         ],
         'product.read' => [
             'POST /customer-screen/lock',
@@ -195,6 +196,7 @@ final class WritePermissionSweepTest extends ApiTestCase
         ],
         'purchase.receive' => [
             'POST /purchase-orders/{purchaseOrderId}/receipts',
+            'POST /purchase-orders/{purchaseOrderId}/receipts/{receiptId}/cancel',
             'POST /purchase-orders/{purchaseOrderId}/receipts/{receiptId}/receiver',
         ],
         'purchase.write' => [
@@ -214,6 +216,7 @@ final class WritePermissionSweepTest extends ApiTestCase
             'DELETE /quotes/{quoteId}/attachments/{attachmentId}',
             'POST /quotes/{quoteId}/attachments/{attachmentId}/restore',
             'POST /quotes/{quoteId}/cancel',
+            'POST /quotes/{quoteId}/take-answer-back',
             'POST /quotes/{quoteId}/deposit-invoices',
             'POST /quotes/{quoteId}/duplicate',
             'POST /quotes/{quoteId}/invoice',
@@ -236,6 +239,7 @@ final class WritePermissionSweepTest extends ApiTestCase
             'POST /stock-locations',
             'PUT /stock-locations/{locationId}',
             'POST /stock-lots/{lotId}/release',
+            'PUT /stock-lots/{lotId}/use-by',
             'DELETE /stock-move-failures/{failureId}',
             'POST /stock-move-failures/{failureId}/replay',
             'POST /stock-movements',
@@ -243,6 +247,7 @@ final class WritePermissionSweepTest extends ApiTestCase
             'DELETE /stock-movements/{movementId}/attachments/{attachmentId}',
             'POST /stock-movements/{movementId}/attachments/{attachmentId}/restore',
             'POST /stock-movements/{movementId}/cost',
+            'PUT /stock-movements/{movementId}/cost',
             'POST /stock-movements/{movementId}/reversal',
             'POST /stock-receipts',
             'DELETE /stock-structures/{structureId}',
@@ -250,6 +255,7 @@ final class WritePermissionSweepTest extends ApiTestCase
         ],
         'subscription.pay' => [
             'POST /subscription/payments',
+            'POST /subscription/payments/{declarationId}/withdraw',
         ],
         'user.write' => [
             'DELETE /invitations/{invitationId}',

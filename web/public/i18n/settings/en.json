@@ -9,7 +9,17 @@
       "retention_extra_years": "Extra years kept after closing",
       "licensing_grace_days": "Days of grace after a subscription ends",
       "licensing_hold_days": "Days of access while a payment is confirmed",
-      "passkey_sign_in": "Sign-in with a passkey alone"
+      "passkey_sign_in": "Sign-in with a passkey alone",
+      "support": {
+        "phone": "Support phone",
+        "whatsapp": "Support WhatsApp",
+        "email": "Support email address",
+        "status_url": "Service status page"
+      },
+      "phones": {
+        "outside_ranges": "Phone number outside the known ranges"
+      },
+      "licensing_unpaid_mode": "Access of a company that has not paid"
     },
     "intro": "The company's defaults. A customer, a product or a document may still say otherwise.",
     "no_company": "Choose a company first.",

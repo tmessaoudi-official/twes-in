@@ -23,7 +23,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { FileSaver } from '../shared/files/save-file';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { sayRefusal } from '../shared/form/refusal-words';
-import { todayIn } from '../shared/i18n/format';
+import { atScale, currencyScale, todayIn } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { scheduleNotKept } from '../shared/schedule/schedule-ask';
@@ -109,11 +109,13 @@ export const invoiceMay = {
   abandon: (invoice: InvoiceRow, rights: InvoiceRights) =>
     invoice.status === 'draft' && invoiceMay.touch(invoice, rights),
   /**
-   * Abandoning a draft is offered beside its delete, which takes the same right, unless the company offers it only once
-   * the delete would be refused and nothing names this draft (document.drafts_offer_cancel), as the API says.
+   * Abandoning a draft is offered beside its delete, unless the company offers it only once the delete would be refused
+   * and nothing names this draft (document.drafts_offer_cancel), as the API says: whoever may not delete drafts is then
+   * still offered it, their one way to end one.
    */
   abandonDraft: (invoice: InvoiceRow, rights: InvoiceRights) =>
-    invoiceMay.abandon(invoice, rights) && invoice.offersCancel,
+    invoiceMay.abandon(invoice, rights) &&
+    (invoice.offersCancel || !invoiceMay.remove(invoice, rights)),
   /** Deleting a draft takes the right to delete drafts beside the one to change it. */
   remove: (invoice: InvoiceRow, rights: InvoiceRights) =>
     invoiceMay.abandon(invoice, rights) && rights.remove,
@@ -442,10 +444,14 @@ export class InvoiceActions {
   ): Promise<void> {
     const companyId = this.companyId();
     if (!companyId || this.facade.busy()) return;
+    const scale = currencyScale(this.auth.me()?.company?.currency) ?? 0;
     const data: PaymentDialogData = {
       subject: documentSubject(invoice),
       descriptor: paymentForm(),
-      group: buildFormGroup(paymentForm(), paymentValues(this.today(), invoice.amountDue)),
+      group: buildFormGroup(
+        paymentForm(),
+        paymentValues(this.today(), atScale(invoice.amountDue, scale)),
+      ),
       record: (values) => this.facade.recordPayment(companyId, invoice.id, paymentInput(values)),
     };
     const recorded = await firstValueFrom(

@@ -836,6 +836,17 @@ describe('ProductPage', () => {
         .actions()
         .map((each) => each.id),
     ).not.toContain('add_to');
+
+    // Switched off, every document would refuse the line it made.
+    fixture.destroy();
+    addTo.kinds.mockReturnValue(['invoice']);
+    product.set({ ...laptop, isActive: false });
+    await open(laptop.id);
+    expect(
+      TestBed.inject(ScreenActions)
+        .actions()
+        .map((each) => each.id),
+    ).not.toContain('add_to');
   });
 
   // Round 2: every action where its subject appears. Its stock is moved from the product, not only from Stock.

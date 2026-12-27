@@ -101,6 +101,9 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $establishmentId, $parentId, $kind, $code, $name, $actorUserId): StockLocation {
             $establishment = $this->establishments->ofIdInCompany($establishmentId, $company->getId())
                 ?? throw new InvalidStockLocation('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
+            if (!$establishment->mayBeNamed()) {
+                throw new InvalidStockLocation('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
             $parent = null === $parentId ? $this->defaultOf($establishment) : $this->parent($company, $parentId);
             if (null !== $this->locations->ofCodeInEstablishment(TypedText::trimmed($code), $establishment->getId())) {
                 throw new StockLocationCodeTaken(TypedText::trimmed($code));

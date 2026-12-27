@@ -109,7 +109,6 @@ describe('Signing up, visited again', () => {
       password: 'a-long-enough-password',
       companyName: 'Acme',
       countryCode: 'TN',
-      timezone: 'Africa/Tunis',
     });
     first.query<HTMLButtonElement>('signup-finish-submit')!.click();
     await first.fixture.whenStable();

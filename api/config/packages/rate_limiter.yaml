@@ -64,6 +64,16 @@ framework:
             policy: 'fixed_window'
             limit: '%app.rate_limit.password_reset_use.limit%'
             interval: '%app.rate_limit.password_reset_use.interval%'
+        # Changing one's sign-in address mails whatever address is typed, so both ends are budgeted: five asks an hour from
+        # one account, three an hour to one address, then 429. The code itself is counted on the change (EmailChange).
+        email_change_account:
+            policy: 'fixed_window'
+            limit: '%app.rate_limit.email_change_account.limit%'
+            interval: '%app.rate_limit.email_change_account.interval%'
+        email_change_address:
+            policy: 'fixed_window'
+            limit: '%app.rate_limit.email_change_address.limit%'
+            interval: '%app.rate_limit.email_change_address.interval%'
         # An invitation link is read and accepted with no session. The token is 256 random bits, so the budget is not what
         # protects it; it keeps a client from hammering the table, reading and accepting from one budget.
         invitation_link:

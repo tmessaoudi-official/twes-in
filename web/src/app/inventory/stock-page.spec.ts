@@ -37,7 +37,13 @@ import { StockPage } from './stock-page';
 import { ProductScans } from '../products/scan/product-scans';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { ScanBus } from '../shared/scan/scan-bus';
-import { noticeToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import {
+  noticeToasts,
+  provideQuietFeedback,
+  type RecordedFeedback,
+  successToasts,
+} from '../shared/testing/feedback';
+import { Feedback } from '../shared/feedback/feedback';
 import { exportEntry } from '../shared/testing/list-export';
 import { announceSaved } from '../shared/testing/live';
 
@@ -54,6 +60,13 @@ class StaticLoader implements TranslateLoader {
         },
         errors: { invalid: 'La saisie a été refusée.' },
       },
+      lot_date: {
+        action: 'Corriger la date',
+        corrected: 'Date corrigée.',
+        corrected_unreleased: 'Date corrigée, plus libéré.',
+        undo_refused: '{{why}} Date non remise.',
+      },
+      receivers: { undo: 'Annuler' },
       import: {
         rejections: {
           above_on_hand: 'Il n’y en a que {{quantity}} à cet emplacement.',
@@ -92,7 +105,7 @@ const rack: StockLocationRow = {
   version: 1,
 };
 const options: StockOptions = {
-  establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
+  establishments: [{ id: 'e1', code: '000', name: 'Siège', isActive: true }],
   planShapes: [],
   structureShapes: [],
   sharedLocationCode: 'in_hand',
@@ -201,6 +214,7 @@ describe('StockPage', () => {
     receiveSplit: vi.fn(),
     countSplit: vi.fn(),
     releaseLot: vi.fn(),
+    correctLotDate: vi.fn(),
     clearError: vi.fn(),
   };
   const scans = { named: vi.fn(), piecesPerScan: vi.fn() };
@@ -266,6 +280,7 @@ describe('StockPage', () => {
     facade.receiveSplit.mockReset().mockResolvedValue(true);
     facade.countSplit.mockReset().mockResolvedValue(true);
     facade.releaseLot.mockReset().mockResolvedValue(true);
+    facade.correctLotDate.mockReset();
     scans.named.mockReset().mockResolvedValue(null);
     auth.hasPermission.mockReset().mockReturnValue(true);
     auth.hasModule.mockReset().mockReturnValue(true);
@@ -362,6 +377,90 @@ describe('StockPage', () => {
     (document.querySelector('[data-testid="confirm-run"]') as HTMLElement).click();
     await settle();
     expect(facade.releaseLot).toHaveBeenCalledWith('c1', 'k1');
+  });
+
+  const toasts = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+  /** The row of one lot, whose menu asks for the right date. */
+  const askDate = async (lot: Partial<StockLevelRow>): Promise<HTMLElement> => {
+    levelsSignal.set([
+      {
+        ...shortage,
+        id: 'p1:l1:k1',
+        productReference: 'ART-3',
+        lotId: 'k1',
+        lotCode: 'L-07',
+        ...lot,
+      },
+    ]);
+    await settle();
+    q('row-more-p1:l1:k1')!.click();
+    await settle();
+    document.body
+      .querySelector<HTMLElement>(
+        '.cdk-overlay-container [data-testid="row-menu-lot_date-p1:l1:k1"]',
+      )!
+      .click();
+    await settle();
+    return document.body.querySelector<HTMLElement>('app-lot-date-dialog')!;
+  };
+  const inDialog = (dialog: HTMLElement, testId: string): HTMLElement | null =>
+    dialog.querySelector(`[data-testid="${testId}"]`);
+  const kept = (expiresOn: string | null, releasedAt: string | null = null) => ({
+    kept: { id: 'k1', expiresOn, releasedAt },
+  });
+
+  it("puts a lot's date right, and « Annuler » puts back the one before", async () => {
+    facade.correctLotDate.mockImplementation(async (_company, _lot, day) => kept(day));
+    const dialog = await askDate({ lotExpiresOn: '2020-01-31', lotReleased: true });
+    expect(inDialog(dialog, 'lot-date-product')?.textContent).toContain('Portable');
+    expect(inDialog(dialog, 'lot-date-lot')?.textContent).toContain('L-07');
+
+    const field = dialog.querySelector<HTMLInputElement>('input')!;
+    field.value = '';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('blur'));
+    inDialog(dialog, 'lot-date-save')!.click();
+    await settle();
+
+    expect(facade.correctLotDate).toHaveBeenCalledExactlyOnceWith('c1', 'k1', null);
+    await vi.waitFor(() => expect(document.body.querySelector('app-lot-date-dialog')).toBeNull());
+    await settle();
+    const said = toasts().at(-1)!;
+    expect(said.key, 'its release went with the wrong date').toBe('lot_date.corrected_unreleased');
+
+    said.action!.run!();
+    await settle();
+    expect(facade.correctLotDate).toHaveBeenLastCalledWith('c1', 'k1', '2020-01-31');
+    expect(toasts().at(-1)!.key).toBe('lot_date.corrected');
+  });
+
+  it('says nothing of a date left as it was, and keeps a refused one in its dialog', async () => {
+    facade.correctLotDate.mockResolvedValueOnce({
+      refused: [{ field: 'expiresOn', code: 'invalid', reason: 'not_a_date', params: {} }],
+    });
+    const before = toasts().length;
+    const dialog = await askDate({ lotExpiresOn: '2030-01-31' });
+    inDialog(dialog, 'lot-date-save')!.click();
+    await settle();
+    expect(document.body.querySelector('app-lot-date-dialog')).not.toBeNull();
+
+    facade.correctLotDate.mockResolvedValueOnce(kept('2030-01-31'));
+    const field = dialog.querySelector<HTMLInputElement>('input')!;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('blur'));
+    inDialog(dialog, 'lot-date-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(document.body.querySelector('app-lot-date-dialog')).toBeNull());
+    await settle();
+    expect(toasts()).toHaveLength(before);
+  });
+
+  it('offers no date to put right on stock that names no lot', async () => {
+    levelsSignal.set([shortage]);
+    await settle();
+    q('row-more-p1:l1')?.click();
+    await settle();
+    expect(document.body.querySelector('[data-testid^="row-menu-lot_date"]')).toBeNull();
   });
 
   it('shows a released lot as released, and offers nothing to release', async () => {

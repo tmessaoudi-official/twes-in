@@ -174,7 +174,7 @@ const wall: StockStructureRow = {
 };
 
 const options: StockOptions = {
-  establishments: [{ id: 'e1', code: '000', name: 'Bab Saadoun' }],
+  establishments: [{ id: 'e1', code: '000', name: 'Bab Saadoun', isActive: true }],
   // This company's own sizes, not the declared defaults: a palette that posed 3,90 would pass either way.
   planShapes: [
     { shape: 'rack', width: 2.4, depth: 0.6 },
@@ -747,6 +747,63 @@ describe('StockMapPage', () => {
       expect.objectContaining({ drawingId: 'd2', x: '8.250', version: 1 }),
     ]);
   });
+
+  /**
+   * Erased by someone else since: nothing on the board can let that one change go, so it goes with the plan read again,
+   * as one saved since does, or every later save would be refused for it.
+   */
+  it.each([
+    ['rectangle', 'rectangle_gone', 'moves[0].drawingId'],
+    ['wall', 'piece_gone', 'structureMoves[0].structureId'],
+  ] as const)(
+    'lets go only the %s erased since, keeps the rest of the plan and says it',
+    async (shape, reason, field) => {
+      drawings.set([
+        drawn,
+        { ...drawn, id: 'd2', locationId: 'l2', locationCode: 'Z1', x: '8.000' },
+      ]);
+      await settle();
+      if (shape === 'rectangle') q('stock-drawing-R1')!.click();
+      else q('stock-structure-wall')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await settle();
+      boardKey('ArrowRight');
+      q('stock-drawing-Z1')!.click();
+      await settle();
+      boardKey('ArrowRight');
+      await settle();
+      expect(unsaved()).toBe('2');
+
+      facade.changePlan.mockImplementationOnce(async () => {
+        error.set('invalid');
+        refusedEntry.set(field);
+        refusals.set([{ field, reason, params: {} }]);
+        return null;
+      });
+      const gone = () => {
+        if (shape === 'rectangle') drawings.set(drawings().filter((one) => one.id !== 'd1'));
+        else structures.set([]);
+      };
+      facade.reloadDrawings.mockImplementationOnce(async () => gone());
+      await savePlanned();
+      await vi.waitFor(() =>
+        expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+          expect.objectContaining({
+            kind: 'failure',
+            key: 'inventory.plan.plan_changed',
+            params: { floor: 'Rez-de-chaussée', count: 1 },
+          }),
+        ),
+      );
+      await settle();
+
+      expect(unsaved()).toBe('1');
+      const step = await savePlanned();
+      expect(step.structureMoves).toEqual([]);
+      expect(step.moves).toEqual([
+        expect.objectContaining({ drawingId: 'd2', x: '8.250', version: 1 }),
+      ]);
+    },
+  );
 
   describe('the shape whose form is open, saved by somebody else meanwhile', () => {
     const openForm = async (): Promise<void> => {
@@ -4954,6 +5011,37 @@ describe('StockMapPage', () => {
     expect(q('stock-plan-kept')).not.toBeNull();
     expect(planStorage.getItem(planDraftKey('c1', 'f1'))).toBe(kept);
     expect(failures()).toEqual([]);
+  });
+
+  /** Its rows left empty by a read that failed, a change would go as if the rectangle had never held another place. */
+  it('reads a floor that could not be read before it saves it, and saves nothing while it cannot', async () => {
+    const rect = { x: 2.5, y: 4, width: 3.9, depth: 0.6, rotation: 0, height: 2.1 };
+    const relabelled = placeDrawing(emptyDraft('f1'), 'd1', rect, drawn, 'l2');
+    planStorage.setItem(planDraftKey('c1', 'f1'), JSON.stringify(relabelled));
+    await reopen();
+    press('stock-plan-resume');
+    await settle();
+    expect(unsaved()).toBe('1');
+
+    drawings.set([]);
+    planRead.set(null);
+    facade.loadDrawings.mockResolvedValueOnce(false);
+    await settle();
+    press('stock-plan-save');
+    await settle();
+    await settle();
+    expect(facade.changePlan).not.toHaveBeenCalled();
+    expect(unsaved()).toBe('1');
+
+    facade.loadDrawings.mockImplementationOnce(async () => {
+      drawings.set([drawn]);
+      return true;
+    });
+    press('stock-plan-save');
+    await vi.waitFor(() => expect(facade.changePlan).toHaveBeenCalledTimes(1));
+    expect((facade.changePlan.mock.calls[0]![2] as PlanStep).moves).toEqual([
+      expect.objectContaining({ drawingId: 'd1', locationId: 'l2' }),
+    ]);
   });
 
   it('reads nothing of a floor after a read that failed, which would take its line away', async () => {

@@ -67,6 +67,7 @@ class StaticLoader implements TranslateLoader {
           invalid_price: 'Prix refusé : un montant à partir de 0.',
           file_empty: 'Ce fichier est vide\u00a0: choisissez-en un autre.',
           record_closed: 'Cette fiche est close.',
+          receipt_cost_changed: 'Ce coût vient d’être corrigé.',
         },
       },
     });
@@ -87,7 +88,7 @@ const site: StockLocationRow = {
   version: 1,
 };
 const options: StockOptions = {
-  establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
+  establishments: [{ id: 'e1', code: '000', name: 'Siège', isActive: true }],
   planShapes: [],
   structureShapes: [],
   sharedLocationCode: 'in_hand',
@@ -157,7 +158,19 @@ const photo = {
   createdAt: '2026-10-09T10:00:00+00:00',
 };
 
+/** Typed ten times too high by Sami, put right once by Leila, still wrong. */
+const wrongCost = {
+  unitCost: '80.0000',
+  typed: true,
+  typedBy: 'Leila',
+  corrections: [
+    { unitCost: '800.0000', typedBy: 'Sami', replacedBy: 'Leila', at: '2026-09-16T09:00:00+00:00' },
+  ],
+};
+const costed: StockMovementRow = { ...uncosted, costToComplete: false, costTyped: true };
+
 describe('StockMovementsPage', () => {
+  const texts = { open: vi.fn(() => Promise.resolve()) };
   const shown = signal<readonly StockMovementRow[]>([delivered]);
   const shownError = signal<InventoryError | null>(null);
   const readFailed = signal(false);
@@ -196,6 +209,8 @@ describe('StockMovementsPage', () => {
     receiptCost: vi.fn(),
     receiptToComplete: vi.fn(),
     enterReceiptCost: vi.fn(),
+    receiptCostHistory: vi.fn(),
+    correctReceiptCost: vi.fn(),
     takeBackMovement: vi.fn(),
     leaveMovements: vi.fn(),
     lossFiles: vi.fn(),
@@ -241,6 +256,8 @@ describe('StockMovementsPage', () => {
     }
     facade.receiptCost.mockReset().mockResolvedValue({ mode: 'average' });
     facade.enterReceiptCost.mockReset().mockResolvedValue({ kept: undefined });
+    facade.receiptCostHistory.mockReset().mockResolvedValue(wrongCost);
+    facade.correctReceiptCost.mockReset().mockResolvedValue({ kept: undefined });
     facade.takeBackMovement.mockReset().mockResolvedValue(true);
     facade.lossFiles.mockReset().mockResolvedValue([photo]);
     facade.attachToLoss.mockReset().mockResolvedValue(true);
@@ -254,7 +271,7 @@ describe('StockMovementsPage', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: TextsParts, useValue: { open: () => Promise.resolve() } },
+        { provide: TextsParts, useValue: texts },
         provideRouter([]),
         provideTranslateService({
           lang: 'fr',
@@ -365,7 +382,7 @@ describe('StockMovementsPage', () => {
     expect(
       document.body.querySelector('[data-testid="receipt-cost-product"]')?.textContent,
     ).toContain('ART-1 — Portable');
-    // The cost is final once entered, so the dialog says which receipt it is for: how much, when, where, from whom.
+    // The dialog says which receipt it is for: how much, when, where, from whom.
     const said = (id: string) =>
       document.body.querySelector(`[data-testid="receipt-cost-${id}"]`)?.textContent ?? '';
     expect(said('quantity')).toContain('10');
@@ -389,10 +406,123 @@ describe('StockMovementsPage', () => {
     await settle();
     // The dialog closes on what was kept, then the page says it.
     await settle();
+    await settle();
 
     expect(facade.enterReceiptCost).toHaveBeenCalledWith('c1', 'm2', '1200.5', null);
     // Said once the dialog closed on what was kept.
-    expect(effectToasts()).toEqual(['inventory.receipt_cost.entered:definitif']);
+    expect(effectToasts()).toEqual(['inventory.receipt_cost.entered:corrigeable']);
+  });
+
+  /** Asks « Corriger le coût » of the receipt, from its row's own menu. */
+  async function askCorrection(): Promise<void> {
+    q('row-more-m2')?.click();
+    await settle();
+    document.body
+      .querySelector<HTMLElement>('.cdk-overlay-container [data-testid="row-menu-correct-cost-m2"]')
+      ?.click();
+    await settle();
+    await settle();
+  }
+  const dialogPart = <T extends HTMLElement>(id: string): T | null =>
+    document.body.querySelector<T>(`[data-testid="${id}"]`);
+
+  it('puts a receipt’s cost right from the one it has, showing who typed it and those it replaced', async () => {
+    shown.set([costed]);
+    await settle();
+    await askCorrection();
+
+    expect(texts.open).toHaveBeenCalledWith('receipt-cost');
+    expect(facade.receiptCostHistory).toHaveBeenCalledWith('c1', 'm2');
+    expect(dialogPart('receipt-cost-title')?.textContent).toContain('receipt_cost_fix.title');
+    expect(dialogPart('receipt-cost-current')?.textContent).toContain('80');
+    expect(dialogPart('receipt-cost-current')?.textContent).toContain('Leila');
+    expect(dialogPart('receipt-cost-replaced')?.textContent).toContain('800');
+    expect(dialogPart('receipt-cost-replaced')?.textContent).toContain('Sami');
+    expect(dialogPart('receipt-cost-replaced')?.textContent).toContain('16/09/2026');
+    const cost = dialogPart<HTMLInputElement>('field-unitCost')!;
+    expect(cost.value).toBe('80');
+    cost.value = '8,5';
+    cost.dispatchEvent(new Event('input'));
+    dialogPart('receipt-cost-enter')!.click();
+    await settle();
+    // The dialog closes on what was kept, then the page says it.
+    await settle();
+    await settle();
+
+    expect(facade.correctReceiptCost).toHaveBeenCalledWith('c1', 'm2', '8.5', '80.0000', null);
+    expect(facade.enterReceiptCost).not.toHaveBeenCalled();
+    expect(effectToasts()).toEqual(['receipt_cost_fix.fixed:corrigeable']);
+  });
+
+  it('says a receipt’s cost nobody typed was the average, and one with none has none', async () => {
+    facade.receiptCostHistory.mockResolvedValue({
+      unitCost: null,
+      typed: false,
+      typedBy: null,
+      corrections: [],
+    });
+    shown.set([costed]);
+    await settle();
+    await askCorrection();
+
+    expect(dialogPart('receipt-cost-current')?.textContent).toContain('receipt_cost_fix.none');
+    expect(dialogPart('receipt-cost-replaced')).toBeNull();
+    const cost = dialogPart<HTMLInputElement>('field-unitCost')!;
+    expect(cost.value).toBe('');
+    cost.value = '7';
+    cost.dispatchEvent(new Event('input'));
+    dialogPart('receipt-cost-enter')!.click();
+    await settle();
+    expect(facade.correctReceiptCost).toHaveBeenCalledWith('c1', 'm2', '7', null, null);
+  });
+
+  it('asks no correction while the cost it would replace cannot be read, and says why', async () => {
+    facade.receiptCostHistory.mockResolvedValue({ failure: 'network' });
+    shown.set([costed]);
+    await settle();
+    await askCorrection();
+
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+    expect(failureToasts()).toHaveLength(1);
+  });
+
+  it('keeps the correction asked when somebody put the cost right meanwhile, saying it', async () => {
+    facade.correctReceiptCost.mockResolvedValue({
+      refused: [{ field: '', reason: 'receipt_cost_changed', params: {} }],
+    });
+    shown.set([costed]);
+    await settle();
+    await askCorrection();
+    const cost = dialogPart<HTMLInputElement>('field-unitCost')!;
+    cost.value = '8';
+    cost.dispatchEvent(new Event('input'));
+    dialogPart('receipt-cost-enter')!.click();
+    await settle();
+
+    expect(dialogPart('receipt-cost-refused')?.textContent).toContain(
+      'Ce coût vient d’être corrigé.',
+    );
+    expect(effectToasts()).toEqual([]);
+  });
+
+  it('offers no correction of a receipt taken back, still waiting for its cost, or to who may not read costs', async () => {
+    const offered = async (row: StockMovementRow): Promise<boolean> => {
+      shown.set([row]);
+      await settle();
+      q('row-more-m2')?.click();
+      await settle();
+      const found = document.body.querySelector('[data-testid="row-menu-correct-cost-m2"]');
+      document.body.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+      await settle();
+      return found !== null;
+    };
+
+    expect(await offered(costed)).toBe(true);
+    expect(await offered({ ...costed, reversedById: 'm9' })).toBe(false);
+    expect(await offered(uncosted)).toBe(false);
+    expect(await offered({ ...costed, sourceType: 'credit_note' })).toBe(false);
+    readsCosts.set(false);
+    expect(await offered(costed)).toBe(false);
   });
 
   it('asks a receipt’s cost once for two presses made while what the company leaves open is read', async () => {
@@ -434,6 +564,7 @@ describe('StockMovementsPage', () => {
     cost.dispatchEvent(new Event('input'));
 
     inDialog('receipt-cost-retry')!.click();
+    await settle();
     await settle();
     await settle();
     expect(facade.receiptCost).toHaveBeenCalledTimes(2);
@@ -489,6 +620,7 @@ describe('StockMovementsPage', () => {
     ).toContain('10');
     expect(document.body.querySelector('[data-testid="field-applyCost"]')).not.toBeNull();
     document.body.querySelector<HTMLElement>('[data-testid="receipt-cost-keep"]')!.click();
+    await settle();
     await settle();
     expect(navigate).toHaveBeenCalledWith([], {
       queryParams: { costOf: null },

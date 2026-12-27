@@ -97,21 +97,22 @@ final class CustomerStatementResource
 
     /**
      * What happened in the period, in order. `kind` is `invoice`, `credit_note`, `payment` or `credit_transfer` (what a credit note gave back of money already paid, leaving the invoice for the credit balance or a refund); a payment names the
-     * invoice it settles by that invoice's number and carries its own reference when it has one.
+     * invoice it settles by that invoice's number and carries its own reference when it has one, or says `fromCredit` when it was made of what the customer had to their credit.
      *
-     * @var list<array{day: string, kind: string, number: string, documentId: string, reference: ?string, debit: string, credit: string, balance: string}>
+     * @var list<array{day: string, kind: string, number: string, documentId: string, reference: ?string, fromCredit: bool, debit: string, credit: string, balance: string}>
      */
     #[ApiProperty(schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['day', 'kind', 'number', 'documentId', 'reference', 'debit', 'credit', 'balance'],
+            'required' => ['day', 'kind', 'number', 'documentId', 'reference', 'fromCredit', 'debit', 'credit', 'balance'],
             'properties' => [
                 'day' => self::TEXT,
                 'kind' => ['type' => 'string', 'enum' => ['invoice', 'credit_note', 'payment', 'credit_transfer']],
                 'number' => self::TEXT,
                 'documentId' => self::TEXT,
                 'reference' => ['type' => ['string', 'null']],
+                'fromCredit' => ['type' => 'boolean'],
                 'debit' => self::TEXT,
                 'credit' => self::TEXT,
                 'balance' => self::TEXT,

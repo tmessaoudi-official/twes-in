@@ -47,7 +47,7 @@ final readonly class CompanyStandings implements CompanyAccess
     {
         $open = $this->declarations->openOfCompany($subscription->getCompany()->getId());
 
-        return $subscription->standingAt($this->clock->now(), $this->defaults(), $open?->getDeclaredAt());
+        return $subscription->standingAt($this->clock->now(), $this->defaults(), $open?->getHeldSince());
     }
 
     public function accessOf(Uuid $companyId): Access
@@ -67,11 +67,11 @@ final readonly class CompanyStandings implements CompanyAccess
         $now = $this->clock->now();
         $defaults = $this->defaults();
         // One query for every open declaration rather than one per company.
-        $declaredAt = $this->declarations->openDeclaredAt($companyIds);
+        $heldSince = $this->declarations->openHeldSince($companyIds);
 
         $standings = [];
         foreach ($this->subscriptions->ofCompanies($companyIds) as $id => $subscription) {
-            $standings[$id] = $subscription->standingAt($now, $defaults, $declaredAt[$id] ?? null);
+            $standings[$id] = $subscription->standingAt($now, $defaults, $heldSince[$id] ?? null);
         }
 
         return $standings;

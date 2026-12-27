@@ -68,6 +68,9 @@ MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
 NumberFormat::MAX_PADDING kept a number's digits as a format writes them
 NumberFormat::SEQUENCE_DIGITS kept the digits of the database's widest integer
 ListPosition::MAX kept a typo guard, far more rows than a company orders by hand
+EmailChange::MOST_WRONG_CODES kept how many wrong codes end a change of address: a guess bound, not a business choice
+MailEmailChangeCode::DIGITS kept the format of a mailed code
+ConfigurationTables::VALUE_SHOWN kept where the configuration guide stops showing a value whole
 OtphpTotpCodes::LEEWAY_STEPS kept the authenticator codes' clock leeway, RFC 6238
 PairingEcho::CHOICES_MAX kept the shape of the scanner's echo message
 PictureBlocks::WEBP_METADATA_FLAGS kept WebP's own header bits
@@ -136,3 +139,4 @@ DemoDataset::INVOICES kept the demo's data
 DemoDepot::MOST_RACKS kept the demo's data
 ScaleGenerator::CUSTOMER_SET kept the development data generator
 ScaleGenerator::NUMBERING_CHUNK kept the development data generator
+MakeSmallCompaniesCommand::BATCH kept the development data generator

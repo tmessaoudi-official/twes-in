@@ -17,12 +17,12 @@ use App\Module\Invoices\Domain\ValueObject\InstrumentPortfolioSearch;
 use App\Module\Invoices\Domain\ValueObject\InstrumentStatus;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstrumentRepository
@@ -97,7 +97,7 @@ final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstr
         ListOrder::apply($query, [] === $search->order ? ['dueOn' => 'asc'] : $search->order, self::SORTED_BY, [], 'i.id')
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<PaymentInstrument> $found */
         $found = iterator_to_array($paginator, false);
 

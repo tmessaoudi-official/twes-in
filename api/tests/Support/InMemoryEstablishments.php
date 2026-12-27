@@ -37,6 +37,11 @@ final class InMemoryEstablishments implements EstablishmentRepository
         return null;
     }
 
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Establishment
+    {
+        return $this->ofIdInCompany($id, $companyId);
+    }
+
     public function ofCodeInCompany(string $code, Uuid $companyId): ?Establishment
     {
         foreach ($this->ofCompany($companyId) as $establishment) {

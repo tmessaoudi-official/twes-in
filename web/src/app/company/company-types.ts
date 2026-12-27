@@ -70,6 +70,8 @@ export interface VatRegimeOption {
 
 /** What the company's documents say about it, as the profile page edits it. */
 export interface CompanyProfileChanges {
+  /** What the company is called here, and on its documents until `legalName` is filled. */
+  readonly name: string;
   readonly legalName: string | null;
   readonly legalForm: string | null;
   readonly identifiers: Readonly<Record<string, string>>;
@@ -95,7 +97,6 @@ export interface CompanyProfileChanges {
 
 /** The profile with what the preset asks for and whether the caller may revise it. */
 export interface CompanyProfile extends CompanyProfileChanges {
-  readonly name: string;
   readonly countryCode: string;
   readonly writable: boolean;
   /** The id of the stored logo, which changes when the logo does; null without one. */
@@ -162,6 +163,8 @@ export interface EstablishmentRow {
   readonly phone: string | null;
   readonly email: string | null;
   readonly isDefault: boolean;
+  /** Switched off: what names it keeps it, and nothing new may. */
+  readonly isActive: boolean;
   /** A regular expression the whole code matches: the shape the company's fiscal preset gives a code. */
   readonly codePattern: string;
   /** Whether numbered documents carry the code, which then no longer changes. */

@@ -406,7 +406,7 @@ describe('PlatformApi', () => {
       {
         key: 'signup.enabled',
         type: 'bool',
-        labelKey: 'settings.platform.signup_enabled',
+        labelKey: 'platform.signup.enabled',
         value: true,
         source: 'platform',
         versions: { platform: 2 },
@@ -487,6 +487,14 @@ describe('PlatformApi', () => {
         choices: ['refuse', 'keep'],
         versions: { platform: 10 },
       },
+      {
+        key: 'licensing.unpaid_mode',
+        type: 'enum',
+        value: 'locked',
+        default: 'read_only',
+        choices: ['read_only', 'locked'],
+        versions: { platform: 11 },
+      },
     ]);
 
     expect(await settings).toEqual({
@@ -500,6 +508,8 @@ describe('PlatformApi', () => {
       country: { key: 'platform.country', value: 'FR', choices: ['FR', 'TN'] },
       // What becomes of a phone outside the ranges its country hands out: refused, or kept and marked to check.
       phones: { key: 'platform.phones.outside_ranges', value: 'keep' },
+      // What a company keeps once unpaid, where its own subscription says nothing.
+      unpaid: { key: 'licensing.unpaid_mode', value: 'locked' },
       // What is coming, as the installation shows it until a company or a person chooses.
       showComing: true,
       // The demo's count is not a delay: it has its own card.
@@ -574,11 +584,12 @@ describe('PlatformApi', () => {
         'import.max_rows': 7,
         'platform.country': 9,
         'platform.phones.outside_ranges': 10,
+        'licensing.unpaid_mode': 11,
       },
       // The settings the platform holds a value of its own for, which a reset gives back to their default; a row whose
       // value is the default, or the company's, is not among them.
       overrides: [
-        { key: 'signup.enabled', labelKey: 'settings.platform.signup_enabled', value: true },
+        { key: 'signup.enabled', labelKey: 'platform.signup.enabled', value: true },
         {
           key: 'account.deletion_days',
           labelKey: 'settings.platform.account_deletion_days',
@@ -601,6 +612,7 @@ describe('PlatformApi', () => {
         'import.max_rows': 1200,
         'platform.country': 'FR',
         'platform.phones.outside_ranges': 'keep',
+        'licensing.unpaid_mode': 'locked',
       },
     });
   });
@@ -614,6 +626,7 @@ describe('PlatformApi', () => {
     expect((await settings).imports).toEqual({ rows: null });
     expect((await settings).country).toBeNull();
     expect((await settings).phones).toBeNull();
+    expect((await settings).unpaid).toBeNull();
   });
 
   it('reads the policy for a phone outside the ranges as its default while the platform has set none', async () => {

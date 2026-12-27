@@ -12,13 +12,15 @@
       "no_company": "Choose a company first.",
       "yes": "Yes",
       "no": "No",
+      "delete_named": "Delete “{{name}}”",
       "section": "Establishment",
       "address_section": "Address",
       "copy_company_address": "Use the company's address",
       "fields": {
         "code_hint": "The shape the registration numbers of the company's country give it.",
         "code_locked_hint": "Numbered documents carry this code, so it no longer changes.",
-        "isDefault_hint": "The default stays the default until another establishment takes its place."
+        "isDefault_hint": "The default stays the default until another establishment takes its place.",
+        "isActive_hint": "Switched off, it is no longer offered for a new document, location or floor; what already names it keeps it."
       },
       "errors": {
         "code_taken": "Another establishment already has this code.",

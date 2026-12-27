@@ -11,6 +11,7 @@ namespace App\ImportExport\Application\Undo;
 
 use App\ImportExport\Domain\Model\ImportRun;
 use App\ImportExport\Domain\Repository\ImportRunRepository;
+use App\Shared\Application\Accounts\AccountNames;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -24,7 +25,7 @@ final readonly class ReadImportRuns
 {
     public function __construct(
         private ImportRunRepository $runs,
-        private ImporterNames $names,
+        private AccountNames $names,
         private ClockInterface $clock,
         #[Autowire(param: 'app.records.undoable_for')]
         private string $undoableFor,

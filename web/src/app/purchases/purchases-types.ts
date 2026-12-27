@@ -122,6 +122,8 @@ export interface ReceiptLine {
 export interface Receipt {
   id: string;
   receivedOn: string;
+  /** When it was cancelled, its goods taken off the shelves and expected again; null while it stands. */
+  cancelledAt: string | null;
   supplierReference: string | null;
   /** Who of the shop received the goods, as the receipt copied them; null while nobody is named. */
   receivedBy: Receiver | null;

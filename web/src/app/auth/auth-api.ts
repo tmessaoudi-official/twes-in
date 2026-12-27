@@ -68,8 +68,14 @@ export type AuthCodesWorded = NoneUnworded<
  */
 type NamedByCode = 'customer_screen_locked' | 'enabled_required' | 'not_found';
 
-/** Codes answered to one page alone, which has its own words for them: password reset, connected devices, account deletion. */
-type WordedByItsPage = 'link_not_usable' | 'session_not_found' | 'platform_operator' | 'sole_owner';
+/** Codes answered to one page alone, which has its own words for them: password reset, connected devices, the account's own page. */
+type WordedByItsPage =
+  | 'link_not_usable'
+  | 'session_not_found'
+  | 'platform_operator'
+  | 'sole_owner'
+  | 'email_change_over'
+  | 'email_taken';
 
 /** Thrown by the adapter when the API refuses; carries the stable error code the API answered with. */
 export class AuthRefused extends Error {

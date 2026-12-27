@@ -103,7 +103,7 @@ final class CustomerCreditBalanceTest extends ApiTestCase
         self::assertCount(1, $payments);
         $payment = $payments[0];
         self::assertIsArray($payment);
-        self::assertSame(['other', '100.000'], [$payment['method'], $payment['amount']]);
+        self::assertSame(['other', '100.000', true, null], [$payment['method'], $payment['amount'], $payment['fromCredit'] ?? null, $payment['reference']], 'it says it was the credit, never by an internal word a person would read');
         $this->getJson($this->creditPath());
         self::assertSame(['200.000', ['applied', 'overpayment']], [$this->json()['balance'], array_column($this->arrayAt($this->json(), 'entries'), 'kind')]);
         self::assertSame($invoice, $this->rowOf($this->arrayAt($this->json(), 'entries')[0])['invoiceId'] ?? null);
@@ -141,6 +141,29 @@ final class CustomerCreditBalanceTest extends ApiTestCase
         $this->postJson($this->invoicePath($big).'/apply-credit', []);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'nothing is left to apply');
         self::assertStringContainsString('amount', (string) $this->client->getResponse()->getContent());
+    }
+
+    /** The statement names what paid each invoice: the credit is said as such, a payment received by its own reference. */
+    public function testTheStatementSaysWhichPaymentsWereMadeOfTheCredit(): void
+    {
+        $this->overpaid('300');
+        $invoice = $this->issue('250');
+        $this->postJson($this->invoicePath($invoice).'/apply-credit', ['amount' => '100']);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $this->postJson($this->invoicePath($invoice).'/payments', ['date' => $this->today(), 'amount' => '50', 'method' => 'other', 'reference' => 'VIR-7', 'notes' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->getJson($this->companyPath().'/customers/'.$this->customerId.'/statement');
+
+        self::assertResponseIsSuccessful();
+        $said = [];
+        foreach ($this->arrayAt($this->json(), 'lines') as $line) {
+            $line = $this->rowOf($line);
+            if ($invoice === $line['documentId']) {
+                $said[] = [$line['kind'], $line['credit'], $line['reference'], $line['fromCredit'] ?? null];
+            }
+        }
+        self::assertSame([['invoice', '0.000', null, false], ['payment', '50.000', 'VIR-7', false], ['payment', '100.000', null, true]], $said);
     }
 
     public function testDeletingThePaymentThatAppliedCreditGivesTheCreditBack(): void

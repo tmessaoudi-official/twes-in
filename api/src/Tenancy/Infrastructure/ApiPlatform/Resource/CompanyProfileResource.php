@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Put;
 use App\Shared\Application\ListLimits;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\ContactRule;
 use App\Shared\Infrastructure\Validation\ListLimit;
@@ -68,8 +69,11 @@ final class CompanyProfileResource
         AbstractNormalizer::CALLBACKS => ['identifiers' => [self::class, 'identifiersAsObject']],
     ];
 
-    #[ApiProperty(identifier: false, writable: false)]
-    #[Groups([self::READ])]
+    /** What the company is called here, and on its documents until « Raison sociale » is filled; one company to a name. */
+    #[ApiProperty(identifier: false)]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: [self::WRITE], payload: ['reason' => 'value_required'])]
+    #[Assert\Length(max: 160, normalizer: [TypedText::class, 'trimmed'], groups: [self::WRITE], payload: ['reason' => 'invalid_text', 'params' => ['max' => 160]])]
+    #[Groups([self::READ, self::WRITE])]
     public string $name = '';
 
     #[ApiProperty(writable: false)]

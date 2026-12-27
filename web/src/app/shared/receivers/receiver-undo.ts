@@ -44,7 +44,7 @@ export class ReceiverCorrections {
 }
 
 /** Whoever a document named, chosen again: the same contact, or the name as it was typed, added to nothing. */
-function receiverAgain(receiver: Receiver | null): ReceiverChoice | null {
+export function receiverAgain(receiver: Receiver | null): ReceiverChoice | null {
   if (receiver === null) return null;
   return receiver.contactId !== null
     ? { contactId: receiver.contactId, name: null, addToContacts: false }

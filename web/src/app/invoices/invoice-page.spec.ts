@@ -117,7 +117,7 @@ const options: InvoiceOptions = {
   currencyScale: 3,
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
-  establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
+  establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true, isActive: true }],
   retiredUnits: [],
   retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
@@ -193,6 +193,7 @@ const products: ProductOption[] = [
     unitPriceNet: '1800.0000',
     defaultTaxComponentIds: ['t1'],
     tracking: 'none',
+    active: true,
     mainPhotoId: 'ph1',
   },
 ];
@@ -293,6 +294,7 @@ const issued: InvoiceRow = {
       method: 'transfer',
       reference: 'VIR 882104',
       notes: null,
+      fromCredit: false,
     },
   ],
 };
@@ -349,6 +351,7 @@ describe('InvoicePage', () => {
   const saver = { save: vi.fn() };
   /** The e-invoice formats the company's preset writes, which say whether Factur-X is written for it at all; none in most cases. */
   let formats: string[] = [];
+  let currency = 'TND';
   const scans = { piecesPerScan: vi.fn(), named: vi.fn() };
   const inventory = { onHand: vi.fn(), failedMoves: vi.fn() };
   const display = {
@@ -371,6 +374,7 @@ describe('InvoicePage', () => {
         timezone: 'Africa/Tunis',
         countryCode: 'TN',
         eInvoicingFormats: formats,
+        currency,
       },
       plannedModules: [
         { key: 'mailing', planned: 'v1' },
@@ -476,6 +480,7 @@ describe('InvoicePage', () => {
     granted.clear();
     modulesOn.clear();
     formats = [];
+    currency = 'TND';
     facade.facturX.mockReset();
     saver.save.mockReset();
     facade.productPrice.mockReset().mockResolvedValue(null);
@@ -2633,6 +2638,24 @@ describe('InvoicePage', () => {
     );
   });
 
+  it('reads a payment’s notes back, and says one made of the customer’s credit instead of « Autre »', async () => {
+    const [transfer] = issued.payments;
+    invoice.set({
+      ...issued,
+      payments: [
+        { ...transfer!, notes: 'Reçu au salon, par Mme Trabelsi' },
+        { ...transfer!, id: 'y2', method: 'other', reference: null, fromCredit: true },
+      ],
+    });
+    await open('i1');
+
+    expect(text('payment-y1')).toContain('invoices.payments.methods.transfer');
+    expect(text('payment-notes-y1')).toBe('Reçu au salon, par Mme Trabelsi');
+    expect(text('payment-y2')).toContain('invoices.payments.from_credit');
+    expect(text('payment-y2')).not.toContain('invoices.payments.methods');
+    expect(q('payment-notes-y2')).toBeNull();
+  });
+
   it('offers a duplicate and an up-to-date copy of an issued invoice, and none of a draft', async () => {
     invoice.set(issued);
     await open('i1');
@@ -2741,6 +2764,15 @@ describe('InvoicePage', () => {
     over('factur-x-close')!.click();
     await settle();
     await vi.waitFor(() => expect(over('factur-x-refusal')).toBeNull());
+  });
+
+  it('opens a payment at what is due, at the decimals of the invoice’s currency', async () => {
+    currency = 'EUR';
+    invoice.set({ ...issued, amountDue: '150.000' });
+    await open('i1');
+    q('document-action-record-payment')!.click();
+    await settle();
+    expect((over('field-amount') as HTMLInputElement).value).toBe('150,00');
   });
 
   it('records a payment on the company’s today, for what is still due unless changed', async () => {
@@ -3833,6 +3865,7 @@ describe('InvoicePage', () => {
       unitPriceNet: '4.5000',
       defaultTaxComponentIds: ['t1'],
       tracking: 'none',
+      active: true,
       mainPhotoId: null,
     };
     const quantityOf = (line: number) =>
@@ -3880,6 +3913,34 @@ describe('InvoicePage', () => {
       );
       await settle();
       expect(readById()).toHaveLength(1);
+    });
+
+    it('leaves out a product switched off, which its save would refuse, and says so, but not one it already names', async () => {
+      facade.pickProducts.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+        'ids' in asked
+          ? [
+              ...products.map((each) => ({ ...each, active: false })),
+              paper,
+              { ...paper, id: 'p3', reference: 'PAP-3', name: 'Papier retiré', active: false },
+            ].filter((each) => asked.ids.includes(each.id))
+          : [],
+      );
+      invoice.set(draft);
+      fixture = TestBed.createComponent(InvoicePage);
+      fixture.componentRef.setInput('invoiceId', 'i1');
+      fixture.componentRef.setInput('add', ['p1', 'p3', 'p2']);
+      await settle();
+      await vi.waitFor(() => expect(readById()).not.toEqual([]));
+      await settle();
+      await settle();
+
+      expect(quantityOf(0)).toBe('2');
+      expect((q('line-1-description') as HTMLInputElement).value).toBe('Papier');
+      expect(q('line-2')).toBeNull();
+      expect(noticeToasts()).toEqual([
+        { key: 'documents.add_to.taken_in', params: { count: 2 } },
+        { key: 'documents.add_to.left_out_off', params: { count: 1 } },
+      ]);
     });
 
     it('takes them in once, though the address asks again before it forgets them', async () => {
@@ -3986,6 +4047,7 @@ describe('InvoicePage', () => {
       unitPriceNet: '1.0000',
       unitPriceGross: '1.190',
       priceGross: '1.190',
+      active: true,
       mainPhotoId: null,
     };
 
@@ -4058,6 +4120,7 @@ describe('InvoicePage', () => {
           unitPriceNet: '4.5000',
           defaultTaxComponentIds: ['t1'],
           tracking: 'none',
+          active: true,
           mainPhotoId: null,
         },
       ]);
@@ -4719,8 +4782,8 @@ describe('InvoicePage', () => {
     optionsShown.set({
       ...options,
       establishments: [
-        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
-        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true, isActive: true },
+        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false, isActive: true },
       ],
     });
     invoice.set({ ...draft });

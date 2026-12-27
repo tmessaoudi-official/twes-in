@@ -22,6 +22,7 @@ final class CompanyWordingTest extends TestCase
     /** The mails the platform writes in the installation's wording, each with why. */
     private const array INSTALLATION_VOICE = [
         'Identity/Infrastructure/Mail/SymfonyAccountDeletionMailer.php' => 'about a person\'s own account, in no company',
+        'Identity/Infrastructure/Mail/SymfonyEmailChangeMailer.php' => 'about a person\'s own account, in no company',
         'Identity/Infrastructure/Mail/SymfonyPasswordResetMailer.php' => 'about a person\'s own account, in no company',
         'Identity/Infrastructure/Mail/SymfonySecurityNoticeMailer.php' => 'about a person\'s own account, in no company',
         'Tenancy/Infrastructure/Mail/SymfonySignupMailer.php' => 'before any company exists',

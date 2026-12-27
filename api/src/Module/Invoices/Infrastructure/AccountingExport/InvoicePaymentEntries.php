@@ -17,10 +17,14 @@ use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** The payments journal's entries: every payment the company recorded on an invoice, on the day it was received. */
+/**
+ * The payments journal's entries: every payment the company recorded on an invoice, on the day it was received. One made
+ * of the customer's credit says so as its method, so the books never take it for money received again.
+ */
 final readonly class InvoicePaymentEntries implements PaymentEntries
 {
     private const int BATCH = 200;
+    private const string FROM_CREDIT = 'customer_credit';
 
     public function __construct(private EntityManagerInterface $entityManager)
     {
@@ -46,7 +50,7 @@ final readonly class InvoicePaymentEntries implements PaymentEntries
                     $invoice->getNumber() ?? '',
                     $snapshot->number ?? $invoice->getCustomer()->getNumber(),
                     $snapshot->name ?? $invoice->getCustomer()->getProfile()->name,
-                    $payment->getMethod()->value,
+                    $payment->isFromCredit() ? self::FROM_CREDIT : $payment->getMethod()->value,
                     $payment->getReference() ?? '',
                     $payment->getAmount(),
                 );

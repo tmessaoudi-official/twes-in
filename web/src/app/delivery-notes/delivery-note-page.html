@@ -123,7 +123,7 @@
   } @else if (current(); as note) {
     @if (note.status !== 'draft') {
       <p data-testid="delivery-note-fixed">
-        {{ 'delivery_notes.fixed_notes.' + note.status | translate }}
+        {{ 'delivery_notes.fixed_notes.' + fixedNote(note) | translate }}
       </p>
     } @else if (!mayValidate()) {
       <p data-testid="delivery-note-awaits-validation">

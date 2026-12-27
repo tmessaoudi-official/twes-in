@@ -22,6 +22,7 @@ final readonly class EstablishmentDetails
         public ?string $phone,
         public ?string $email,
         public bool $isDefault,
+        public bool $isActive = true,
     ) {
     }
 }

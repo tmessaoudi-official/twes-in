@@ -144,3 +144,4 @@ statement:
     credit_note: 'Credit note'
     payment: 'Payment'
     credit_transfer: 'Credit note excess'
+    from_credit: 'Customer’s credit'

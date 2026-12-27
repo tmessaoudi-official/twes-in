@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
+use App\Identity\Infrastructure\Account\EmailChangeToMail;
 use App\Identity\Infrastructure\Password\PasswordResetAsked;
 use App\Inbox\Infrastructure\Mail\UnsentMail;
 use App\Shared\Application\Telling\MailsAnAccount;
@@ -25,6 +26,7 @@ final class UnsentMailsToldTest extends TestCase
 {
     private const array TOLD_OTHERWISE = [
         InvitationToMail::class => 'to an address no account may hold yet: « À surveiller » shows it to whoever may invite',
+        EmailChangeToMail::class => 'to an address perhaps no account holds: whoever asked is on the screen waiting for the code, which says to ask again; the operators read its count',
         PasswordResetAsked::class => 'an address typed by anyone: whether an account holds it is said to nobody; the operators read its count',
         SignupAsked::class => 'an address typed by anyone, with no account yet; the operators read its count',
         UnsentMail::class => 'no mail: the notice of one that never left, which the bell alone tells',

@@ -57,6 +57,13 @@ export class SubscriptionFacade {
     });
   }
 
+  /** True when the API took the declaration back; the page and the session then show what the company may do without it. */
+  async withdraw(companyId: string, declarationId: string): Promise<boolean> {
+    return this.state.write(() => this.api.withdraw(companyId, declarationId), {
+      reread: () => this.reread(companyId),
+    });
+  }
+
   /** An operator's queue: every payment waiting for a decision, across all companies. */
   async loadWaiting(): Promise<void> {
     await this.state.read(() => this.readWaiting());

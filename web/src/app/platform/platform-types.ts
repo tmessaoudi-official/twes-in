@@ -20,7 +20,7 @@ export interface SubscriptionTerms {
   readonly currency: string | null;
   /** Null follows the platform's own. */
   readonly graceDays: number | null;
-  readonly unpaidMode: 'read_only' | 'locked' | null;
+  readonly unpaidMode: UnpaidMode | null;
   /** How long a declared payment holds the company open while it waits; null follows the platform's own. */
   readonly holdDays: number | null;
 }
@@ -133,6 +133,17 @@ export interface PlatformPhones {
   readonly value: PhonesOutsideRanges;
 }
 
+/** The key of what a company keeps once unpaid, where its own subscription says nothing (`LicensingSettings` in the API). */
+export const PLATFORM_UNPAID = 'licensing.unpaid_mode';
+
+/** What a company keeps once unpaid: everything to read, the default, or its subscription page alone. */
+export type UnpaidMode = 'read_only' | 'locked';
+
+export interface PlatformUnpaid {
+  readonly key: string;
+  readonly value: UnpaidMode;
+}
+
 /** A way companies reach the platform's operators, which the help panel offers (`SupportSettings` in the API). */
 export type SupportChannel = 'phone' | 'whatsapp' | 'email' | 'status_url';
 
@@ -164,6 +175,8 @@ export interface PlatformSettings {
   readonly country: PlatformCountry | null;
   /** Null where the API declares no such setting. */
   readonly phones: PlatformPhones | null;
+  /** Null where the API declares no such setting. */
+  readonly unpaid: PlatformUnpaid | null;
   readonly versions: Readonly<Record<string, number>>;
   /** Every setting the platform holds a value of its own for, which a reset gives back to its declared default. */
   readonly overrides: readonly PlatformOverride[];

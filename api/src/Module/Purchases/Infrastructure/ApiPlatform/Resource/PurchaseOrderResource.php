@@ -301,7 +301,7 @@ final class PurchaseOrderResource
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['id', 'receivedOn', 'supplierReference', 'receivedBy', 'receivedByDeletedAccount', 'lines'],
+            'required' => ['id', 'receivedOn', 'supplierReference', 'receivedBy', 'receivedByDeletedAccount', 'cancelledAt', 'lines'],
             'properties' => [
                 'id' => self::ID,
                 'receivedOn' => self::DAY,
@@ -316,6 +316,7 @@ final class PurchaseOrderResource
                     ],
                 ],
                 'receivedByDeletedAccount' => ['type' => 'boolean', 'description' => 'A member received the goods whose account was deleted since: their name is forgotten, so receivedBy is null.'],
+                'cancelledAt' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When the receipt was cancelled, recorded by mistake: its goods count for nothing in the order. Null while it stands.'],
                 'lines' => [
                     'type' => 'array',
                     'items' => [
@@ -418,6 +419,7 @@ final class PurchaseOrderResource
             'supplierReference' => $receipt->getSupplierReference(),
             'receivedBy' => self::receivedBy($receipt),
             'receivedByDeletedAccount' => $receipt->receivedByDeletedAccount(),
+            'cancelledAt' => $receipt->getCancelledAt()?->format(\DATE_ATOM),
             'lines' => array_map(static fn (GoodsReceiptLine $line): array => [
                 'orderLineId' => $line->getOrderLine()->getId()->toRfc4122(),
                 'locationId' => $line->getLocationId()->toRfc4122(),

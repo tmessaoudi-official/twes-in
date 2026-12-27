@@ -341,6 +341,59 @@ final class PurchaseOrderTest extends TestCase
         self::assertFalse($order->hasReceipt(Uuid::v7()));
     }
 
+    public function testAReceiptCancelledCountsForNothingAndItsOrderOpensAgainForTheRightOne(): void
+    {
+        $order = $this->sent();
+        [$screws, $wire] = $order->getLines();
+        $wrong = $order->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '4'), new ReceivedGoods($screws->getId(), $this->shelf, '6')], null, $this->now, ReceiverRule::Optional, Receiver::named('Sami'));
+        $right = $order->receive($this->now, $this->now, null, [new ReceivedGoods($wire->getId(), $this->shelf, '2.5')], null, $this->now, ReceiverRule::Optional, Receiver::named('Le chauffeur'));
+        self::assertSame(PurchaseOrderStatus::Received, $order->getStatus());
+        $later = $this->now->modify('+1 hour');
+        $clerk = Uuid::v7();
+
+        self::assertSame($wrong, $order->cancelReceipt($wrong->getId(), $later, $clerk));
+
+        self::assertSame([PurchaseOrderStatus::PartlyReceived, '0.000', '10.000', '2.500', 'Le chauffeur'], [$order->getStatus(), $screws->getReceived(), $screws->outstanding(), $wire->getReceived(), $order->getReceivers()]);
+        self::assertEquals([$later, $clerk, $later], [$wrong->getCancelledAt(), $wrong->getCancelledBy(), $order->getUpdatedAt()]);
+        self::assertCount(2, $order->getReceipts(), 'the receipt stays, marked');
+        try {
+            $order->cancelReceipt($wrong->getId(), $later, null);
+            self::fail('A receipt was cancelled twice.');
+        } catch (PurchaseOrderTransitionRefused $refused) {
+            self::assertSame(['receipt_cancelled_already', ['reference' => $order->getNumber()]], [$refused->reason, $refused->params]);
+        }
+        self::assertSame('0.000', $screws->getReceived(), 'given back once');
+
+        $order->cancelReceipt($right->getId(), $later, $clerk);
+        self::assertSame([PurchaseOrderStatus::Sent, null], [$order->getStatus(), $order->getReceivers()], 'nothing standing: the order waits for its goods as when it was sent');
+    }
+
+    public function testAnOrderClosedShortOpensAgainWhenAReceiptIsCancelled(): void
+    {
+        $order = $this->sent();
+        [$screws, $wire] = $order->getLines();
+        $order->receive($this->now, $this->now, null, [new ReceivedGoods($wire->getId(), $this->shelf, '1')], null, $this->now);
+        $wrong = $order->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '4')], null, $this->now);
+        $order->close($this->now);
+
+        $order->cancelReceipt($wrong->getId(), $this->now, null);
+
+        self::assertSame(PurchaseOrderStatus::PartlyReceived, $order->getStatus(), 'closed, it would refuse the goods that did come');
+    }
+
+    /** More than was ordered may have come, where the company allows it: what is left once a receipt goes can still fill the order. */
+    public function testAnOrderStillFilledWithoutTheReceiptCancelledStaysReceived(): void
+    {
+        $order = $this->sent();
+        [$screws, $wire] = $order->getLines();
+        $twice = $order->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '1'), new ReceivedGoods($wire->getId(), $this->shelf, '0.1')], null, $this->now, tolerancePercent: 10);
+        $order->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '10'), new ReceivedGoods($wire->getId(), $this->shelf, '2.5')], null, $this->now, tolerancePercent: 10);
+
+        $order->cancelReceipt($twice->getId(), $this->now, null);
+
+        self::assertSame([PurchaseOrderStatus::Received, '10.000'], [$order->getStatus(), $screws->getReceived()]);
+    }
+
     public function testADeletedAccountsNameIsForgottenWhereverAReceiptKeptItAndItsAccountStaysBesideIt(): void
     {
         $order = $this->sent();

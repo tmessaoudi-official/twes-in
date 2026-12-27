@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace App\ImportExport\Infrastructure\Doctrine;
+namespace App\Identity\Infrastructure\Doctrine;
 
-use App\ImportExport\Application\Undo\ImporterNames;
+use App\Shared\Application\Accounts\AccountNames;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
 
 /** Reads the names straight from the accounts, as the activity journal does: no company owns an account. */
-final readonly class DbalImporterNames implements ImporterNames
+final readonly class DbalAccountNames implements AccountNames
 {
     public function __construct(private Connection $connection)
     {

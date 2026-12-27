@@ -19,9 +19,14 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * operator's stolen password would otherwise open from anywhere every company a support grant lets an operator read. A
  * server's operators sign in from anywhere, as before. The shop's network is Symfony's private ranges, which hold the
  * tailnet's (100.64.0.0/10, and its IPv6 addresses under fc00::/7) and no prefix a remote client can claim as its own.
+ * The public edge's own mark counts as much as the address, which some machines and routers write over; a client that
+ * types it shuts only itself out.
  */
 final readonly class ShopNetwork
 {
+    /** Written by the public edge over whatever the visitor sent (infra/onprem/public.Caddyfile). */
+    private const string OUTSIDE = 'X-Twes-Outside';
+
     public function __construct(
         #[Autowire(param: 'app.installation')]
         private string $installation,
@@ -32,7 +37,12 @@ final readonly class ShopNetwork
     /** Whether the request being served reaches a shop's computer from outside its network and tailnet. */
     public function outside(): bool
     {
-        return 'onprem' === $this->installation
-            && !IpUtils::checkIp(ClientAddress::of($this->requests->getMainRequest()), IpUtils::PRIVATE_RANGES);
+        if ('onprem' !== $this->installation) {
+            return false;
+        }
+        $request = $this->requests->getMainRequest();
+
+        return '1' === $request?->headers->get(self::OUTSIDE)
+            || !IpUtils::checkIp(ClientAddress::of($request), IpUtils::PRIVATE_RANGES);
     }
 }

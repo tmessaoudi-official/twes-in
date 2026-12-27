@@ -103,7 +103,7 @@ final class KeptRecords
         $alias = self::identifier($alias);
 
         return \sprintf(
-            '%1$s.id IN (SELECT stands_%1$s.id FROM %2$s stands_%1$s JOIN %2$s asked_%1$s WITH (stands_%1$s.id = %3$s OR IDENTITY(stands_%1$s.mergedInto) = %3$s) WHERE asked_%1$s.id IN (%4$s))',
+            '%1$s.id IN (SELECT stands_%1$s.id FROM %2$s stands_%1$s JOIN %2$s asked_%1$s ON (stands_%1$s.id = %3$s OR IDENTITY(stands_%1$s.mergedInto) = %3$s) WHERE asked_%1$s.id IN (%4$s))',
             $alias,
             $entity,
             self::idDql('asked_'.$alias),

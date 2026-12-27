@@ -162,29 +162,6 @@
         }
       </div>
 
-      <div class="twes-auth-field">
-        <label class="twes-field-label" for="signup-timezone-input">{{
-          'signup.finish.timezone' | translate
-        }}</label>
-
-        <!-- length-said: a time zone is one of the IANA names, refused by name -->
-        <mat-form-field>
-          <input
-            matInput
-            id="signup-timezone-input"
-            formControlName="timezone"
-            data-testid="signup-timezone"
-          />
-          @if (form.controls.timezone.getError('refused'); as refused) {
-            <mat-error data-testid="signup-timezone-error">{{
-              refused.key | translate: refused.params
-            }}</mat-error>
-          } @else if (form.controls.timezone.touched && form.controls.timezone.invalid) {
-            <mat-error>{{ 'signup.finish.required' | translate }}</mat-error>
-          }
-        </mat-form-field>
-      </div>
-
       @if (step.unplaced(); as said) {
         <p role="alert" class="twes-auth-error" data-testid="signup-finish-error">
           {{ said.key | translate: said.params }}

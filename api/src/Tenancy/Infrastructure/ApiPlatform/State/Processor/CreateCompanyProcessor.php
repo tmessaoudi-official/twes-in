@@ -12,6 +12,7 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\State\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Identity\Infrastructure\StepUp\RecentProof;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Company\CompanyNameTaken;
 use App\Tenancy\Application\Company\CreateCompany;
@@ -34,7 +35,7 @@ final readonly class CreateCompanyProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): CompanyResource
     {
-        $request = new NewCompany($data->name, $data->countryCode, $data->currency, $data->locale, $data->timezone);
+        $request = new NewCompany(TypedText::trimmed($data->name), $data->countryCode, $data->currency, $data->locale, $data->timezone);
 
         try {
             // What the company refuses is said first: nobody proves who they are only to be told no.

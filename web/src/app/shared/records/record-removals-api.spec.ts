@@ -81,6 +81,17 @@ describe('RecordRemovalsApi', () => {
     expect(() =>
       restoredOn({ ...job, status: 'refused', reason: 'worker_stopped', report: null }),
     ).toThrow(new RemovalRefused('worker_stopped'));
+    const stands = [{ reference: 'P-OLD', location: '000', reason: 'product_changed' }];
+    let refused: unknown;
+    try {
+      restoredOn({ ...job, status: 'refused', reason: 'restore_stock_stands', report: { stands } });
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toMatchObject({
+      code: 'restore_stock_stands',
+      params: { places: 'P-OLD (000)' },
+    });
     expect(() =>
       restoredOn({ ...job, status: 'step_up_required', reason: 'step_up_required', report: null }),
     ).toThrow(new RemovalRefused('step_up_required'));

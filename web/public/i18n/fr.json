@@ -130,6 +130,7 @@
     "company": {
       "read": "Voir l’entreprise",
       "settings": "Modifier les paramètres de l’entreprise",
+      "remove": "Supprimer les établissements",
       "texts": "Modifier les textes de l’application"
     },
     "customer": {
@@ -257,6 +258,7 @@
         "put_back": "Le logo est remis."
       },
       "fields": {
+        "name": "Nom de l’entreprise",
         "legalName": "Raison sociale",
         "legalForm": "Forme juridique",
         "vatRegime": "Régime de TVA",
@@ -284,6 +286,7 @@
         "step_up_required": "Rien n’a changé : confirmez que c’est bien vous pour faire ce changement."
       },
       "hints": {
+        "name": "Affiché partout ici, et imprimé sur vos documents tant que la raison sociale est vide. Un document déjà envoyé garde le nom qu’il porte.",
         "vatOnDebits": "Cochez si l’entreprise a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Toutes ses factures porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
         "stampOnDeclaration": "Cochez si l’entreprise paie le droit de timbre de ses factures sur sa déclaration mensuelle. Ses factures et ses notes d’avoir porteront alors la mention « Droit de timbre payé sur déclaration », le timbre restant compté dans leurs montants.",
         "stampAuthorization": "Le numéro et la date de l’autorisation, si l’entreprise en a une (exemple : n° 1234 du 02/01/2026). Ils suivent la mention tant que la case est cochée.",
@@ -300,7 +303,8 @@
         "city": "Ville",
         "phone": "Téléphone",
         "email": "E-mail",
-        "isDefault": "Établissement par défaut"
+        "isDefault": "Établissement par défaut",
+        "isActive": "Actif"
       }
     },
     "numbering": {
@@ -529,6 +533,7 @@
       "stock_document_moved_no_stock": "Le stock de {{number}} n’a pas pu être mis à jour. Les responsables du stock sont prévenus.",
       "unknown": "Nouvelle notification.",
       "subscription_payment_declared": "{{company}} a déclaré un règlement de {{amount}} {{currency}}.",
+      "subscription_payment_withdrawn": "{{company}} a retiré le règlement de {{amount}} {{currency}} qu’elle avait déclaré : il n’y a plus rien à vérifier.",
       "subscription_payment_decided": "Votre règlement de {{amount}} {{currency}} a reçu une réponse.",
       "subscription_payment_decided_confirmed": "Votre règlement de {{amount}} {{currency}} pour {{company}} est confirmé.",
       "subscription_payment_decided_refused": "Votre règlement de {{amount}} {{currency}} pour {{company}} n’a pas pu être confirmé. Vous pouvez en déclarer un autre.",
@@ -553,6 +558,7 @@
       "company_closed_down": "{{by}} a fermé {{company}} : plus rien ne s’y crée ni ne s’y modifie. Un propriétaire peut la rouvrir jusqu’au {{reopen_until}} ; ses documents sont conservés jusqu’au {{retain_until}}.",
       "company_reopened": "{{by}} a rouvert {{company}} : on peut de nouveau y travailler.",
       "company_removal_near": "{{company}}, fermée, sera supprimée définitivement avec toutes ses données après le {{retain_until}}. Téléchargez d’ici là ce que vous devez garder.",
+      "company_removal_due": "{{company}}, fermée, sera supprimée définitivement avec toutes ses données après le {{retain_until}}. Ses propriétaires sont prévenus de télécharger ce qu’ils doivent garder.",
       "stock_count_difference": "Le comptage de {{product}} ({{reference}}) à {{location}} a trouvé un écart de {{difference}}.",
       "stock_low": "{{product}} ({{reference}}) est tombé à {{on_hand}} à {{establishment}}, au niveau ou sous son seuil de réapprovisionnement de {{point}}.",
       "invoice_credit_limit_passed": "{{customer}} dépasse son plafond de crédit : {{owed}} {{currency}} dus pour {{limit}} après la facture {{number}}.",
@@ -604,6 +610,7 @@
       "expense_recurring_drafted": "Dépense récurrente à vérifier",
       "expense_recurring_stopped": "Dépense récurrente mise en pause",
       "subscription_payment_declared": "Règlement déclaré par une entreprise",
+      "subscription_payment_withdrawn": "Règlement déclaré retiré par une entreprise",
       "subscription_payment_decided": "Réponse à votre règlement",
       "module_arrived": "Module arrivé",
       "data_check_failed": "Contrôle des données en échec",
@@ -619,6 +626,7 @@
       "company_closed_down": "Entreprise fermée",
       "company_reopened": "Entreprise rouverte",
       "company_removal_near": "Suppression prochaine d’une entreprise fermée",
+      "company_removal_due": "Suppression prochaine d’une entreprise fermée",
       "unknown": "Autre notification",
       "stock_imported": "Écarts d’un import de stock",
       "installation_update_available": "Nouvelle version disponible",
@@ -1167,6 +1175,7 @@
         "message": "Le paiement de {{amount}} est retiré de la facture et ce qu’il réglait redevient dû."
       },
       "cancel": "Fermer",
+      "from_credit": "Crédit du client",
       "methods": {
         "transfer": "Virement",
         "cash": "Espèces",
@@ -1243,7 +1252,7 @@
         },
         "cash": {
           "title": "Encaisser ?",
-          "message": "Le paiement est enregistré sur la facture : ce qui reste dû diminue d’autant."
+          "message": "Le paiement est enregistré sur ce qui reste dû ; ce qui le dépasse va au crédit du client."
         },
         "unpaid": {
           "title": "Marquer impayé ?",
@@ -1253,7 +1262,7 @@
       "done": {
         "received": "Le chèque ou la traite est reçu.",
         "deposit": "Le chèque ou la traite est remis à l’encaissement.",
-        "cash": "Le chèque ou la traite est encaissé : le paiement est enregistré.",
+        "cash": "Le chèque ou la traite est encaissé : l’argent reçu est enregistré.",
         "unpaid": "Le chèque ou la traite est marqué impayé."
       }
     },
@@ -1461,7 +1470,10 @@
     "fixed_notes": {
       "validated": "Ce bon est numéroté et ne change plus ; il peut encore être livré, annulé et imprimé.",
       "delivered": "Ce bon est livré et ne change plus ; il attend sa facture, et peut encore être annulé et imprimé.",
-      "cancelled": "Ce bon est annulé et ne change plus ; il peut encore être imprimé."
+      "cancelled": "Ce bon est annulé et ne change plus ; il peut encore être imprimé.",
+      "delivered_billed": "Ce bon est livré et ne change plus ; il peut encore être annulé et imprimé.",
+      "on_draft_invoice": "Ce bon figure sur un brouillon de facture et ne change plus ; pour l’annuler, abandonnez d’abord ce brouillon.",
+      "on_issued_invoice": "Ce bon est facturé en partie sur une facture émise : il ne change plus et ne s’annule plus."
     },
     "invoiced_note": "Ce bon figure sur une facture émise : il ne s’annule plus, et peut encore être imprimé.",
     "not_delivered": "Livraison non enregistrée",
@@ -1961,7 +1973,8 @@
       "reversed": "Ce mouvement est déjà annulé.",
       "count_again": "Un comptage ne s’annule pas : comptez de nouveau pour corriger le stock.",
       "import_undo": "Ce mouvement vient d’un import : annulez l’import depuis « Imports récents ».",
-      "not_reversible": "Ce mouvement suit un document ou une commande et ne s’annule pas seul : corrigez le document s’il le permet, ou comptez l’emplacement pour remettre le stock juste.",
+      "receipt_undo": "Ces marchandises viennent d’une commande fournisseur : annulez la réception depuis la commande.",
+      "not_reversible": "Ce mouvement suit un document et ne s’annule pas seul : corrigez le document s’il le permet, ou comptez l’emplacement pour remettre le stock juste.",
       "counted_since": "Cet emplacement a été compté depuis ce mouvement : le comptage a déjà fixé le stock. Comptez de nouveau pour le corriger.",
       "below_zero": "Annuler ce mouvement laisserait l’emplacement sous zéro : les articles en sont déjà partis.",
       "serial_in_stock": "Ce numéro de série est déjà en stock ailleurs : il ne peut pas revenir ici."
@@ -2105,7 +2118,7 @@
       "delivery_note": "Bon de livraison",
       "invoice": "Facture",
       "credit_note": "Avoir",
-      "cost_correction": "Correction du coût des ventes",
+      "cost_correction": "Correction de coût",
       "merge": "Fusion de produits",
       "import_undo": "Import annulé",
       "import_redo": "Import rétabli",
@@ -2181,7 +2194,7 @@
       "title": "Valorisation du stock",
       "total": "Le stock vaut",
       "forbidden": "Lire ce que vaut le stock demande le droit de lire ce que coûtent les choses.",
-      "unvalued_note": "Le stock sans coût connu est compté à part et laissé hors du total : donnez-lui un coût à sa prochaine réception, ou un prix de revient au produit.",
+      "unvalued_note": "Le stock sans coût connu est compté à part et laissé hors du total : donnez un prix de revient au produit, il servira à l’estimer.",
       "estimated_note": "Une partie du stock n’a pas de coût enregistré : elle est estimée au prix de revient actuel du produit, et sa valeur est marquée « estimé ».",
       "estimated": "estimé",
       "unit_cost": "Coût moyen",
@@ -2206,9 +2219,10 @@
     "receipt_cost": {
       "section": "Coût",
       "title": "Coût de la réception",
-      "intro": "Cette réception a été saisie par quelqu’un qui ne voit pas les coûts. Saisissez ce qu’une unité a coûté : une fois saisi, il ne se change plus.",
+      "intro": "Cette réception a été saisie par quelqu’un qui ne voit pas les coûts. Saisissez ce qu’une unité a coûté.",
       "enter": "Saisir le coût",
       "enter_of": "Saisir le coût de {{name}}",
+      "correct_of": "Corriger le coût de {{name}}",
       "keep": "Plus tard",
       "to_complete": "Coût à compléter",
       "entered": "Coût de la réception saisi."
@@ -2516,7 +2530,6 @@
       "password_too_short": "Le mot de passe doit contenir au moins {{min}} caractères.",
       "company_name": "Nom de l’entreprise",
       "country": "Pays",
-      "timezone": "Fuseau horaire",
       "required": "Ce champ est obligatoire.",
       "submit": "Créer mon compte",
       "ready": "Votre compte est prêt.",
@@ -3224,6 +3237,7 @@
       "taken_in": "{count, plural, one {Un produit ajouté aux lignes, à enregistrer} other {{{count}} produits ajoutés aux lignes, à enregistrer}}",
       "left_out": "{count, plural, one {Un produit introuvable n’a pas été ajouté} other {{{count}} produits introuvables n’ont pas été ajoutés}}",
       "left_out_goods": "{count, plural, one {Un produit n’a pas été ajouté : seuls les biens actifs se commandent} other {{{count}} produits n’ont pas été ajoutés : seuls les biens actifs se commandent}}",
+      "left_out_off": "{count, plural, one {Un produit désactivé n’a pas été ajouté} other {{{count}} produits désactivés n’ont pas été ajoutés}}",
       "not_draft": "Ce document n’est plus un brouillon : rien n’y a été ajouté."
     }
   },
@@ -3234,30 +3248,10 @@
     "none_sentence": "Vos devis apparaîtront ici dès le premier créé.",
     "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouveau devis",
-    "draft_title": "Devis en brouillon",
     "draft": "Brouillon",
-    "back": "Retour aux devis",
-    "saved": "Le brouillon a été enregistré.",
-    "read_only": "Vous pouvez consulter les devis, pas les modifier.",
-    "sent": "Le devis {{number}} est marqué envoyé à {{party}} : {{total}} {{currency}}, avec sa date de validité.",
-    "accepted": "Le devis est marqué accepté.",
-    "refused": "Le devis est marqué refusé.",
-    "cancelled": "Le devis a été classé sans suite.",
-    "invoiced": "Le devis est devenu une facture en brouillon.",
-    "added_to_invoice": "Le devis a été ajouté à la facture en brouillon.",
-    "invoiced_link": "Voir la facture tirée de ce devis",
     "invoice_target": {
       "title": "Sur quelle facture ce devis est-il facturé ?",
       "help": "Une nouvelle facture, ou à la suite des lignes d’un brouillon de ce client. Une facture émise n’est jamais modifiée : un avoir la corrige."
-    },
-    "refusal_shown": "Motif du refus : {{reason}}",
-    "fixed": {
-      "sent": "Ce devis est envoyé et ne change plus ; il attend la réponse du client.",
-      "accepted": "Ce devis est accepté et ne change plus ; il peut devenir une facture.",
-      "delivering": "Ce devis est accepté et ne change plus ; il se facture par ses bons de livraison.",
-      "invoiced": "Ce devis est facturé et ne change plus ; il peut encore être imprimé.",
-      "refused": "Ce devis est refusé et ne change plus ; il peut encore être imprimé.",
-      "cancelled": "Ce devis est classé sans suite et ne change plus ; il peut encore être imprimé."
     },
     "statuses": {
       "draft": "Brouillon",
@@ -3267,11 +3261,6 @@
       "invoiced": "Facturé",
       "refused": "Refusé",
       "cancelled": "Classé sans suite"
-    },
-    "sections": {
-      "parties": "Client et établissement",
-      "terms": "Conditions",
-      "notes": "Notes"
     },
     "fields": {
       "number": "Numéro",
@@ -3289,70 +3278,6 @@
       "notesInternal": "Notes internes",
       "receivedBy": "Reçu par"
     },
-    "form": {
-      "reference_hint": "La référence de la demande du client, imprimée sur le devis.",
-      "discount_hint": "Un montant hors taxes, réparti sur les lignes ; au plus ce que les lignes totalisent.",
-      "printed_hint": "Imprimées sur le devis.",
-      "internal_hint": "Gardées dans l’entreprise, jamais imprimées.",
-      "customer_hint": "Tapez le numéro ou le nom du client ; les premiers trouvés vous sont proposés.",
-      "customer_required": "Nommez le client de ce devis.",
-      "no_customer_found": "Aucun client trouvé."
-    },
-    "totals": {
-      "title": "Totaux",
-      "subtotal": "Total HT",
-      "discount": "Remise",
-      "tax": "{{code}} {{rate}} % · base {{base}}",
-      "tax_named": "{{name}} · base {{base}}",
-      "total": "Total TTC",
-      "as_saved": "En {{currency}}, tels qu’enregistrés en dernier. Le timbre et la retenue à la source sont ceux de la facture.",
-      "savings": "Vous économisez (remises, HT)"
-    },
-    "actions": {
-      "save": "Enregistrer le brouillon",
-      "send": "Marquer envoyé",
-      "send_title": "Marquer ce devis envoyé ?",
-      "send_message": "Il reçoit son numéro et sa date de validité, et ses lignes ne se modifient plus. Tant que le client n’a pas répondu, il peut encore être classé sans suite.",
-      "send_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et ses lignes ne se modifieront plus. Tant que le client n’a pas répondu, il peut encore être classé sans suite.",
-      "confirm_send": "Marquer envoyé",
-      "accept": "Marquer accepté",
-      "refuse": "Marquer refusé",
-      "invoice": "Facturer",
-      "open_invoice": "Voir la facture",
-      "pdf": "Télécharger le PDF",
-      "pdf_draft": "Aperçu du PDF",
-      "cancel": "Classer sans suite…",
-      "cancel_title": "Classer ce devis sans suite ?",
-      "cancel_message": "Il ne change plus, ne s’envoie plus et ne reçoit plus de réponse. Un devis déjà envoyé garde son numéro, qui n’est jamais redonné.",
-      "confirm_cancel": "Classer sans suite",
-      "keep": "Garder le devis",
-      "deposit": "Facture d’acompte",
-      "correct_receiver": "Corriger qui a reçu…"
-    },
-    "answer": {
-      "accept_title": "Le client accepte ce devis",
-      "refuse_title": "Le client refuse ce devis",
-      "accept_confirm": "Marquer accepté",
-      "refuse_confirm": "Marquer refusé",
-      "answered_on": "Réponse le",
-      "answered_on_hint": "Laissée vide, aujourd’hui. Au plus tôt le jour d’envoi du devis.",
-      "signed": "Joindre le bon pour accord signé (facultatif)",
-      "reason": "Motif du refus (facultatif)",
-      "reason_hint": "Gardé avec le devis, jamais dans le journal d’activité."
-    },
-    "attachments": {
-      "title": "Pièces jointes",
-      "add": "Joindre un fichier",
-      "hint": "Le bon pour accord signé, la demande du client…",
-      "none": "Aucune pièce jointe pour l’instant.",
-      "remove": "Retirer {{name}}",
-      "remove_short": "Retirer",
-      "added": "{{name}} est joint au devis.",
-      "restored": "{{name}} est remis."
-    },
-    "suggest": {
-      "invoice": "Facturer"
-    },
     "errors": {
       "network": "Le serveur est injoignable.",
       "not_found": "Devis introuvable, ou le module Factures est désactivé.",
@@ -3364,25 +3289,6 @@
       "files_full": "Ce fichier ne peut pas revenir : le devis garde déjà autant de fichiers qu’il peut. Retirez-en un d’abord.",
       "deposit_refused": "Cet acompte est refusé : il reste sous le total du devis et sous ce que ses autres acomptes laissent, au centime de la devise.",
       "deposit_pending": "Une facture d’acompte de ce devis est encore en brouillon : émettez-la ou abandonnez-la avant de facturer le devis."
-    },
-    "deposit_drafted": "Facture d’acompte créée en brouillon.",
-    "receiver_corrected": "Qui a reçu le devis est corrigé.",
-    "deposit": {
-      "title": "Facture d’acompte",
-      "help": "Un acompte sur ce devis de {{total}} TTC. Ses taxes suivent celles des lignes du devis, et la facture du solde le déduira tel qu’il a été facturé.",
-      "by": "Calculer l’acompte",
-      "by_percentage": "Un pourcentage du devis",
-      "by_amount": "Un montant TTC",
-      "percentage": "Pourcentage",
-      "percentage_hint": "Plus de 0 et moins de 100, trois décimales au plus.",
-      "amount": "Montant TTC",
-      "amount_hint": "Moins que le total du devis.",
-      "confirm": "Créer le brouillon"
-    },
-    "deposits": {
-      "title": "Acomptes",
-      "draft": "Brouillon",
-      "hint": "La facture du solde déduit chaque acompte émis, tel qu’il a été facturé."
     }
   },
   "build": {

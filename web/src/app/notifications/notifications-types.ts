@@ -55,6 +55,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'expense.recurring_drafted',
   'expense.recurring_stopped',
   'subscription.payment_declared',
+  'subscription.payment_withdrawn',
   'subscription.payment_decided',
   'subscription.set',
   'subscription.stopped',
@@ -62,6 +63,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'company.closed_down',
   'company.reopened',
   'company.removal_near',
+  'company.removal_due',
   'module.arrived',
   'support_access.granted',
   'support_access.ended',
@@ -302,6 +304,16 @@ const RECORDS = new Map<string, NotificationRecord>([
       amounts: ['amount'],
     },
   ],
+  // An operator's too: that payment left the queue, taken back by the company.
+  [
+    'subscription.payment_withdrawn',
+    {
+      icon: 'payments',
+      route: '/platform',
+      permission: 'platform.licensing.manage',
+      amounts: ['amount'],
+    },
+  ],
   // An owner's: what the operator answered about the payment their own company declared.
   [
     'subscription.payment_decided',
@@ -354,6 +366,16 @@ const RECORDS = new Map<string, NotificationRecord>([
       icon: 'domain_disabled',
       route: '/accounting-export',
       permission: 'accounting.export',
+      days: ['retain_until'],
+    },
+  ],
+  // An operator's: a closed company goes for good soon, seen in the platform's list.
+  [
+    'company.removal_due',
+    {
+      icon: 'domain_disabled',
+      route: '/platform',
+      permission: 'platform.company.approve',
       days: ['retain_until'],
     },
   ],

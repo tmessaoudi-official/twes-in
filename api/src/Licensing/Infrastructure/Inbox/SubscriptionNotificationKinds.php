@@ -29,6 +29,7 @@ final readonly class SubscriptionNotificationKinds implements DeclaresNotificati
     {
         return [
             new NotificationKind(ManagePayments::NOTIFICATION_DECLARED, NotificationAudience::Platform, amounts: ['amount']),
+            new NotificationKind(ManagePayments::NOTIFICATION_WITHDRAWN, NotificationAudience::Platform, amounts: ['amount']),
             new NotificationKind(ManagePayments::NOTIFICATION_DECIDED, NotificationAudience::Company, reach: NotificationReach::Owners, amounts: ['amount'], variant: new NotificationVariant('decision', ['confirmed', 'refused'])),
             new NotificationKind(ManageSubscriptions::SET, NotificationAudience::Company, reach: NotificationReach::Owners),
             new NotificationKind(ManageSubscriptions::STOPPED, NotificationAudience::Company, reach: NotificationReach::Owners),

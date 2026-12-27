@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Infrastructure\Import;
 
 use App\ImportExport\Application\Undo\ImportedStock;
 use App\ImportExport\Application\Undo\ImportNotRestored;
+use App\Module\Inventory\Application\ReceiptCost\CostsGivenBack;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
 use App\Module\Inventory\Domain\Model\StockMovement;
@@ -37,6 +38,7 @@ final readonly class UndoImportedStock implements ImportedStock
         private LiveChanges $liveChanges,
         private RaiseStockAlerts $alerts,
         private ReceiptCosts $receiptCosts,
+        private CostsGivenBack $costsGivenBack,
     ) {
     }
 
@@ -52,13 +54,14 @@ final readonly class UndoImportedStock implements ImportedStock
                 $kept[] = ['reference' => $movement->getProduct()->getReference(), 'location' => $movement->getLocation()->getCode(), 'reason' => $reason];
                 continue;
             }
-            $reversals[] = StockMovement::reversal($movement, StockMovement::SOURCE_IMPORT_UNDO, self::sourceOf($undoId, $movement), $actorUserId, $this->clock->now());
+            $reversals[] = [$movement, StockMovement::reversal($movement, StockMovement::SOURCE_IMPORT_UNDO, self::sourceOf($undoId, $movement), $actorUserId, $this->clock->now())];
             if (null !== $this->receiptCosts->movedBy($company, $movement->getProduct(), $movement->getId())) {
                 $costs[$movement->getProduct()->getReference()] = true;
             }
             $takenBack[] = ['reference' => $movement->getProduct()->getReference(), 'location' => $movement->getLocation()->getCode(), 'quantity' => new Number($movement->getQuantity())->round($movement->getProduct()->getUnit()->getDecimals())->value];
         }
-        $this->saved($company, $reversals, $actorUserId, 'stock.import_undone');
+        $this->savedWithTheirCosts($reversals);
+        $this->told($company, array_column($reversals, 1), $actorUserId, 'stock.import_undone');
 
         return ['takenBack' => $takenBack, 'kept' => $kept, 'costsKept' => array_map(strval(...), array_keys($costs))];
     }
@@ -69,16 +72,31 @@ final readonly class UndoImportedStock implements ImportedStock
         foreach ($this->movements->ofImportRun($runId, $company->getId()) as $movement) {
             array_push($taken, ...$this->movements->ofSource(StockMovement::SOURCE_IMPORT_UNDO, self::sourceOf($undoId, $movement), $company->getId()));
         }
-        $again = [];
+        $again = $costs = $stands = [];
         foreach ($this->held($taken) as $reversal) {
             // Nothing of it standing, the product was free to change: its pieces are not put back as metres.
             $reason = $reversal->stillFitsItsProduct() ? $this->standingOn($reversal, $reversal->getAt(), $runId, $reversal->getQuantity()) : 'product_changed';
             if (null !== $reason) {
-                throw new ImportNotRestored($reason, \sprintf('The stock of %s at %s stands otherwise since the import was undone: it is not put back.', $reversal->getProduct()->getReference(), $reversal->getLocation()->getCode()), ['reference' => $reversal->getProduct()->getReference(), 'location' => $reversal->getLocation()->getCode()]);
+                $stands[] = ['reference' => $reversal->getProduct()->getReference(), 'location' => $reversal->getLocation()->getCode(), 'reason' => $reason];
+                continue;
             }
-            $again[] = StockMovement::reversal($reversal, StockMovement::SOURCE_IMPORT_REDO, $reversal->getSourceId() ?? throw new \LogicException('An undo\'s movement names its source.'), $actorUserId, $this->clock->now());
+            $restored = StockMovement::reversal($reversal, StockMovement::SOURCE_IMPORT_REDO, $reversal->getSourceId() ?? throw new \LogicException('An undo\'s movement names its source.'), $actorUserId, $this->clock->now());
+            $again[] = $restored;
+            // What the undo gave back of the cost of the goods gone meanwhile leaves again with it.
+            foreach ($this->movements->ofSource(StockMovement::SOURCE_COST_CORRECTION, $reversal->getId(), $company->getId()) as $given) {
+                $costs[] = StockMovement::costGivenBack($restored, new Number($given->getRevaluation() ?? '0')->mul(-1)->value);
+            }
         }
-        $this->saved($company, $again, $actorUserId, 'stock.import_restored');
+        if ([] !== $stands) {
+            throw new ImportNotRestored($stands);
+        }
+        if ([] !== $again) {
+            $this->movements->save(...$again);
+        }
+        foreach ($costs as $cost) {
+            $this->movements->saveValued($cost);
+        }
+        $this->told($company, $again, $actorUserId, 'stock.import_restored');
     }
 
     /**
@@ -122,13 +140,54 @@ final readonly class UndoImportedStock implements ImportedStock
         return $movements;
     }
 
-    /** @param list<StockMovement> $movements */
-    private function saved(Company $company, array $movements, ?Uuid $actorUserId, string $action): void
+    /**
+     * The counter-movements, each with what the goods gone meanwhile had taken of the cost it takes back. A product none
+     * of whose goods left is saved with the others, in one write; one whose goods did is written movement by movement,
+     * the latest first, since each share is read as if those after it had never come.
+     *
+     * @param list<array{StockMovement, StockMovement}> $reversals each movement of the file and what takes it back
+     */
+    private function savedWithTheirCosts(array $reversals): void
+    {
+        $products = [];
+        foreach ($reversals as $pair) {
+            $products[$pair[0]->getProduct()->getId()->toRfc4122()][] = $pair;
+        }
+        // Every product's worth held before any is read, in the order every writer takes them.
+        ksort($products);
+        foreach ($products as $pairs) {
+            $this->movements->lockValueOf($pairs[0][0]->getProduct()->getId());
+        }
+        $whole = [];
+        foreach ($products as $productId => $pairs) {
+            usort($pairs, static fn (array $a, array $b): int => [$b[0]->getAt(), $b[0]->getId()->toRfc4122()] <=> [$a[0]->getAt(), $a[0]->getId()->toRfc4122()]);
+            if (!$this->costsGivenBack->goodsGoneAfter($pairs[array_key_last($pairs)][0])) {
+                array_push($whole, ...array_column($pairs, 1));
+                unset($products[$productId]);
+                continue;
+            }
+            $products[$productId] = $pairs;
+        }
+        if ([] !== $whole) {
+            $this->movements->save(...$whole);
+        }
+        foreach ($products as $pairs) {
+            foreach ($pairs as [$movement, $reversal]) {
+                $share = $this->costsGivenBack->share($movement);
+                $this->movements->save($reversal);
+                if (null !== $share) {
+                    $this->movements->saveValued(StockMovement::costGivenBack($reversal, $share));
+                }
+            }
+        }
+    }
+
+    /** @param list<StockMovement> $movements what was saved */
+    private function told(Company $company, array $movements, ?Uuid $actorUserId, string $action): void
     {
         if ([] === $movements) {
             return;
         }
-        $this->movements->save(...$movements);
         $products = [];
         foreach ($movements as $movement) {
             $products[$movement->getProduct()->getId()->toRfc4122()] = $movement->getProduct()->getId();

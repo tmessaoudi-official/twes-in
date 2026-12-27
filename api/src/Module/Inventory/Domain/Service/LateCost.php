@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Inventory\Domain\Service;
 
 use App\Module\Inventory\Domain\ValueObject\LaterMovement;
+use App\Module\Inventory\Domain\ValueObject\RunningValue;
 use BcMath\Number;
 
 /**
@@ -33,11 +34,69 @@ final class LateCost
      */
     public static function soldShare(string $difference, string $stockAfter, array $since): ?string
     {
+        $sold = new Number($difference)->mul(new Number('1')->sub(self::kept($stockAfter, $since)))->round(7);
+        if (0 === $sold->compare(0)) {
+            return null;
+        }
+
+        return new Number('0.0000000')->add($sold)->value;
+    }
+
+    /**
+     * A receipt taken back after some of its goods had left: they left at an average its cost had moved, so the part of
+     * that cost they took goes back on the stock with the receipt, which leaves at its own cost whole. What stays is then
+     * worth what it would be had the receipt never been: the goods gone left at the average there was before it, or, where
+     * the stock would have run short without it, at what the goods left are themselves worth.
+     *
+     * @param numeric-string      $value    what the receipt brought in worth
+     * @param numeric-string      $quantity what it brought in
+     * @param RunningValue        $before   the stock right before it
+     * @param RunningValue        $now      the stock as it stands, the receipt still in it
+     * @param list<LaterMovement> $since    the valued movements since, in order, moves left out
+     *
+     * @return numeric-string|null what to put back on the stock's value, seven decimals, signed; null when nothing is
+     */
+    public static function takenBackShare(string $value, string $quantity, RunningValue $before, RunningValue $now, array $since): ?string
+    {
+        $kept = self::kept(new Number($before->quantity)->add($quantity)->value, $since);
+        $gone = new Number('1')->sub($kept);
+        if (0 === $gone->compare(0)) {
+            return null;
+        }
+        $lowest = $running = new Number($before->quantity);
+        foreach (self::standing($since) as $later) {
+            $running = $running->add($later->quantity);
+            $lowest = -1 === $running->compare($lowest) ? $running : $lowest;
+        }
+        $left = new Number($now->quantity)->sub($quantity);
+        $shared = $left->add($gone->mul($quantity));
+        $unit = match (true) {
+            1 === new Number($before->quantity)->compare(0) && -1 !== $lowest->compare(0) => new Number($before->amount)->div($before->quantity, self::SCALE),
+            1 === $shared->compare(0) => new Number($now->amount)->sub($kept->mul($value))->div($shared, self::SCALE),
+            default => null,
+        };
+        if (null === $unit) {
+            return null;
+        }
+        $back = $gone->mul(new Number($value)->sub(new Number($quantity)->mul($unit)))->round(7);
+
+        return 0 === $back->compare(0) ? null : new Number('0.0000000')->add($back)->value;
+    }
+
+    /**
+     * The part of the stock as it stood right after a receipt that is still there.
+     *
+     * @param numeric-string      $stockAfter
+     * @param list<LaterMovement> $since
+     */
+    private static function kept(string $stockAfter, array $since): Number
+    {
+        $since = self::standing($since);
         $none = new Number('0');
         $stock = new Number($stockAfter);
         $kept = 1 === $stock->compare(0) ? new Number('1') : $none;
         $changed = [];
-        foreach ($since as $later) {
+        foreach ($since as $index => $later) {
             $before = $kept;
             $after = $stock->add($later->quantity);
             $leaves = -1 === new Number($later->quantity)->compare(0);
@@ -53,30 +112,48 @@ final class LateCost
                 // Goods lifting a shortfall come at their own cost: what the missing ones were worth is forgotten.
                 $kept = $none;
             }
-            $changed[] = $kept->sub($before);
+            $changed[$index] = $kept->sub($before);
             $stock = $after;
         }
         if (1 !== $stock->compare(0)) {
             $kept = $none;
         }
-        $sold = new Number($difference)->mul(new Number('1')->sub($kept))->round(7);
-        if (0 === $sold->compare(0)) {
-            return null;
+
+        return $kept;
+    }
+
+    /**
+     * The movements since, without the arrivals taken back whole and what took them back: the goods gone meanwhile were
+     * given back their part of such an arrival's cost, so they left as if it had never come.
+     *
+     * @param list<LaterMovement> $since
+     *
+     * @return array<int, LaterMovement> each at its place in the list, which the others name it by
+     */
+    private static function standing(array $since): array
+    {
+        $standing = $since;
+        foreach ($since as $index => $later) {
+            $taken = null === $later->takesBack || 1 !== \count($later->takesBack) ? null : $later->takesBack[0];
+            $of = null === $taken ? null : $since[$taken];
+            if (null !== $of && null === $of->takesBack && 1 === new Number($of->quantity)->compare(0) && 0 === new Number($of->quantity)->add($later->quantity)->compare(0)) {
+                unset($standing[$taken], $standing[$index]);
+            }
         }
 
-        return new Number('0.0000000')->add($sold)->value;
+        return $standing;
     }
 
     /**
      * What the movements it takes back did to the part kept, as much of it as it takes back of them.
      *
-     * @param list<Number> $changed what each movement so far did to the part kept
+     * @param array<int, Number> $changed what each movement so far did to the part kept
      */
     private static function share(LaterMovement $later, array $changed): Number
     {
         $done = new Number('0');
         foreach ($later->takesBack ?? [] as $index) {
-            $done = $done->add($changed[$index]);
+            $done = $done->add($changed[$index] ?? '0');
         }
         $back = new Number($later->quantity);
         $back = -1 === $back->compare(0) ? $back->mul(-1) : $back;

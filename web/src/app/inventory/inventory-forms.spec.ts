@@ -37,8 +37,8 @@ import type {
 
 const options: StockOptions = {
   establishments: [
-    { id: 'e1', code: '000', name: 'Siège' },
-    { id: 'e2', code: '001', name: 'Dépôt' },
+    { id: 'e1', code: '000', name: 'Siège', isActive: true },
+    { id: 'e2', code: '001', name: 'Dépôt', isActive: true },
   ],
   planShapes: [],
   structureShapes: [],
@@ -340,6 +340,12 @@ describe('locationValues and locationInput', () => {
       name: '',
     });
     expect(locationValues(null, options)['establishmentId']).toBe('');
+    // One switched off is no choice, so the only one left is taken.
+    const closed: StockOptions = {
+      ...options,
+      establishments: options.establishments.map((row, at) => ({ ...row, isActive: at === 0 })),
+    };
+    expect(locationValues(null, closed)['establishmentId']).toBe('e1');
   });
 
   it('reads a location back, and sends an empty parent as none', () => {

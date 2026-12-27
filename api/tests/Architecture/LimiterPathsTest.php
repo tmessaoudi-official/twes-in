@@ -57,6 +57,8 @@ final class LimiterPathsTest extends TestCase
                 'StepUpController::password' => 'a step-up (POST /api/auth/step-up, …/step-up/passkey)',
             ],
         ],
+        'email_change_account' => ['shared' => null, 'spent' => ['AccountEmailController::ask' => 'another sign-in address asked for']],
+        'email_change_address' => ['shared' => null, 'spent' => ['AccountEmailController::ask' => 'another sign-in address asked for']],
         'mfa_way_in' => ['shared' => null, 'spent' => [
             'MfaController::__invoke' => "the sign-in's second step (POST /api/auth/mfa/verify, /api/auth/mfa/passkey-login)",
             'PasskeyController::login' => "the sign-in's second step (POST /api/auth/mfa/verify, /api/auth/mfa/passkey-login)",

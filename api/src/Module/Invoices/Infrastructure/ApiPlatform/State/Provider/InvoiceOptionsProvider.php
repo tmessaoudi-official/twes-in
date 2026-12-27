@@ -55,6 +55,7 @@ final readonly class InvoiceOptionsProvider implements ProviderInterface
             'code' => $establishment->getCode(),
             'name' => $establishment->getName(),
             'isDefault' => $establishment->isDefault(),
+            'isActive' => $establishment->isActive(),
         ], $this->establishments->ofCompany($companyId));
         $asUnit = static fn (Unit $unit): array => [
             'id' => $unit->getId()->toRfc4122(),

@@ -13,7 +13,6 @@ const details: SignupDetails = {
   password: 'a-long-enough-password',
   companyName: 'Nouvelle Société',
   countryCode: 'TN',
-  timezone: 'Africa/Tunis',
 };
 
 describe('SignupApi', () => {

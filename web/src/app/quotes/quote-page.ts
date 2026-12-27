@@ -62,6 +62,8 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { documentSubject } from '../shared/documents/dialog-subject';
 import { movedOnRefusal, refusedAsWhole, RefusalLine } from '../shared/documents/refusal-line';
+import { Corrections } from '../shared/feedback/corrections';
+import type { FormAnswer } from '../shared/feedback/request-state';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
@@ -90,7 +92,7 @@ import {
 } from './quote-answer-dialog';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
-import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
+import { receiverAgain, ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import { QuoteDepositDialog, type QuoteDepositDialogData } from './quote-deposit-dialog';
 import { quoteForm, quoteInput, quoteValues, shownStatus } from './quote-forms';
 import { QuotesFacade } from './quotes-facade';
@@ -223,6 +225,7 @@ export class QuotePage {
   protected readonly readFailed = this.facade.readFailed;
   private readonly refusalFigures = inject(RefusalFigures);
   private readonly receiverCorrections = inject(ReceiverCorrections);
+  private readonly corrections = inject(Corrections);
   /** What the API refused of the file last sent, in its words, said where files are chosen until one is kept. */
   protected readonly fileRefused = computed((): FieldError | null => {
     const refusal = this.facade.fileRefusal();
@@ -644,6 +647,16 @@ export class QuotePage {
         shown: this.canCorrectReceiver(),
       },
       {
+        id: 'take-answer-back',
+        label: 'quotes.actions.take_answer_back',
+        icon: 'undo',
+        rare: true,
+        disabled: busy,
+        // Asks nothing: the toast offers « Annuler », which records the same answer again.
+        run: () => void this.takeAnswerBack(),
+        shown: this.canTakeAnswerBack(),
+      },
+      {
         id: 'open-invoice',
         label: 'quotes.actions.open_invoice',
         icon: 'receipt_long',
@@ -681,11 +694,12 @@ export class QuotePage {
         destructive: true,
         disabled: busy,
         run: () => void this.cancel(),
-        // Beside a draft's delete, which takes the same right, unless the company offers it only once a delete is refused;
-        // a sent quote, which no delete takes, until the customer answers.
+        // Beside a draft's delete, unless the company offers it only once a delete is refused, which whoever may not
+        // delete drafts never meets: it is their one way to end one. A sent quote, until the customer answers.
         shown:
           this.mayWrite() &&
-          ((status === 'draft' && this.current()?.offersCancel !== false) || status === 'sent'),
+          ((status === 'draft' && (this.current()?.offersCancel !== false || !this.mayRemove())) ||
+            status === 'sent'),
         confirm: {
           kind: 'definitif',
           title: 'quotes.actions.cancel_title',
@@ -746,6 +760,18 @@ export class QuotePage {
       (current?.status === 'accepted' || current?.status === 'refused') &&
       this.mayWrite() &&
       ((current.receiverRule ?? 'optional') !== 'off' || current.receivedBy !== null)
+    );
+  });
+
+  /** An answer goes while nothing made from the quote stands: an invoice, a deposit and a note rest on it. */
+  protected readonly canTakeAnswerBack = computed(() => {
+    const current = this.current();
+    return (
+      (current?.status === 'accepted' || current?.status === 'refused') &&
+      this.mayWrite() &&
+      !current.invoiced &&
+      current.deliveryNotes.length === 0 &&
+      !current.deposits.some((deposit) => deposit.stands)
     );
   });
 
@@ -1138,6 +1164,55 @@ export class QuotePage {
       facade: this.facade,
       errors: 'quotes.errors',
     });
+  }
+
+  /**
+   * The answer taken back, and « Annuler » recording it again as it was: the same day, the same reason, the same person.
+   */
+  protected async takeAnswerBack(): Promise<void> {
+    const companyId = this.company()?.id;
+    const id = this.id();
+    const before = this.current();
+    if (!companyId || id === null || !before || this.busy()) return;
+    if ((await this.facade.takeAnswerBack(companyId, id)) === null) {
+      await this.movedOn();
+      return;
+    }
+    this.corrections.say<QuoteRow, QuoteRow | null>({
+      said: (answered) =>
+        answered === null
+          ? 'quotes.answer_taken_back'
+          : answered.status === 'accepted'
+            ? 'quotes.accepted'
+            : 'quotes.refused',
+      before,
+      now: null,
+      correct: (answered) => this.answerAs(companyId, id, answered),
+      valueOf: (kept) => (kept.answeredOn === null ? null : kept),
+      undoRefused: 'quotes.answer_undo_refused',
+      facade: this.facade,
+      errors: 'quotes.errors',
+    });
+  }
+
+  /** A quote's answer as another reading of it says it: accepted or refused as it was then, or none. */
+  private async answerAs(
+    companyId: string,
+    id: string,
+    answered: QuoteRow | null,
+  ): Promise<FormAnswer<QuoteRow>> {
+    if (answered === null) {
+      const back = await this.facade.takeAnswerBack(companyId, id);
+      return back === null ? null : { kept: back };
+    }
+    const answer = {
+      answeredOn: answered.answeredOn ?? '',
+      refusalReason: answered.refusalReason ?? '',
+      receivedBy: receiverAgain(answered.receivedBy),
+    };
+    return answered.status === 'accepted'
+      ? this.facade.accept(companyId, id, answer, null)
+      : this.facade.refuse(companyId, id, answer);
   }
 
   /** The quote on screen, or the one a toast `named`, which may have left it by the time its step is pressed. */

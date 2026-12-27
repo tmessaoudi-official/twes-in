@@ -150,6 +150,7 @@ export class DeliveryNotesApi {
         unitPriceNet: product.unitPriceNet,
         defaultTaxComponentIds: [...product.defaultTaxComponentIds],
         tracking: trackingOf(product.tracking),
+        active: product.active,
         mainPhotoId: product.mainPhotoId ?? null,
       }));
     });
@@ -663,6 +664,7 @@ function toOptions(raw: DeliveryNoteOptionsDeliveryNoteOptionsRead): DeliveryNot
       code: establishment.code,
       name: establishment.name,
       isDefault: establishment.isDefault,
+      isActive: establishment.isActive,
     })),
     units: (raw.units ?? []).map(toUnit),
     retiredUnits: (raw.retiredUnits ?? []).map(toUnit),

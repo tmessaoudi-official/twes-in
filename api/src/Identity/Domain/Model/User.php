@@ -141,6 +141,23 @@ class User
         return $this->locale;
     }
 
+    /** The address it signs in with from now on; what ends with the old one is its caller's to end. */
+    public function changeEmail(Email $email, \DateTimeImmutable $now): void
+    {
+        $this->email = $email;
+        $this->touch($now);
+    }
+
+    /** The name its person goes by from now on: what is already written, a document or the journal, keeps the one it was written with. */
+    public function rename(string $displayName, \DateTimeImmutable $now): void
+    {
+        if ($displayName === $this->displayName) {
+            return;
+        }
+        $this->displayName = $displayName;
+        $this->touch($now);
+    }
+
     /** The language this account's mails and the API's own words are written in. */
     public function changeLocale(string $locale, \DateTimeImmutable $now): void
     {

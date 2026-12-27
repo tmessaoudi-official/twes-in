@@ -38,7 +38,8 @@ final class SubmissionStancesTest extends KernelTestCase
     /** Sets a value as a whole, which a second sending sets to the same. */
     private const string SETS = 'sets';
 
-    /** The session's own exchanges: signing in and out, a second factor, a passkey, a proof of who is at the screen. */
+    /** The session's own exchanges: signing in and out, a second factor, a passkey, a proof of who is at the screen,
+     *  the address it signs in with (one change waits at most, and its code works once). */
     private const string SESSION = 'session';
 
     /** Reads, a preview or a check, and writes nothing. */
@@ -102,6 +103,7 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/stock-floors' => self::CREATE_UNIQUE,
         '/companies/{companyId}/stock-locations' => self::CREATE_UNIQUE,
         '/companies/{companyId}/subscription/payments' => self::CREATE_UNIQUE,
+        '/companies/{companyId}/subscription/payments/{declarationId}/withdraw' => self::TRANSITION,
         '/companies/{companyId}/tax-components' => self::CREATE_UNIQUE,
         '/companies/{companyId}/units' => self::CREATE_UNIQUE,
         '/companies/{companyId}/vendors' => self::CREATE_UNIQUE,
@@ -124,9 +126,11 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/products/{productId}/price-review' => self::TRANSITION,
         '/companies/{companyId}/purchase-orders/{purchaseOrderId}/cancel' => self::TRANSITION,
         '/companies/{companyId}/purchase-orders/{purchaseOrderId}/close' => self::TRANSITION,
+        '/companies/{companyId}/purchase-orders/{purchaseOrderId}/receipts/{receiptId}/cancel' => self::TRANSITION,
         '/companies/{companyId}/purchase-orders/{purchaseOrderId}/send' => self::TRANSITION,
         '/companies/{companyId}/quotes/{quoteId}/accept' => self::TRANSITION,
         '/companies/{companyId}/quotes/{quoteId}/cancel' => self::TRANSITION,
+        '/companies/{companyId}/quotes/{quoteId}/take-answer-back' => self::TRANSITION,
         '/companies/{companyId}/quotes/{quoteId}/invoice' => self::TRANSITION,
         '/companies/{companyId}/quotes/{quoteId}/invoices/{invoiceId}' => self::TRANSITION,
         '/companies/{companyId}/quotes/{quoteId}/refuse' => self::TRANSITION,
@@ -177,6 +181,8 @@ final class SubmissionStancesTest extends KernelTestCase
         '/platform/companies/{companyId}/owners' => self::SETS,
         '/platform/companies/{companyId}/reject' => self::SETS,
         '/platform/legal-texts/{page}/{language}/validate' => self::SETS,
+        '/auth/account/email-change' => self::SESSION,
+        '/auth/account/email-change/confirm' => self::SESSION,
         '/auth/demo' => self::SESSION,
         '/auth/login' => self::SESSION,
         '/auth/logout' => self::SESSION,

@@ -77,6 +77,7 @@ use App\Settings\Application\SettingContext;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\Doctrine\LetGo;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\Uid\Uuid;
@@ -613,7 +614,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         }
         $establishmentId = null === $homeLocationId ? null : $this->reorderPoints->establishmentOfLocation($company, $homeLocationId);
         if (null === $establishmentId) {
-            $establishments = $context->once('establishments', fn (): array => $this->establishments->ofCompany($company->getId()));
+            $establishments = $context->once('establishments', fn (): array => array_values(array_filter($this->establishments->ofCompany($company->getId()), static fn (Establishment $establishment): bool => $establishment->isActive())));
             if (1 !== \count($establishments)) {
                 throw new RowRejected('reorder_point', 'The company has several establishments, so a reorder point needs the row\'s home_location to say which one.', 'ambiguous_establishment');
             }

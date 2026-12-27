@@ -32,7 +32,6 @@ class StaticLoader implements TranslateLoader {
           password_too_short: 'Trop court : {{min}} au moins',
           company_name: 'Nom de l’entreprise',
           country: 'Pays',
-          timezone: 'Fuseau horaire',
           submit: 'Créer mon compte',
           required: 'Obligatoire',
           ready: 'Votre compte est prêt.',
@@ -162,16 +161,13 @@ describe('FinishSignupPage', () => {
     expect(query<HTMLInputElement>('signup-name')?.value).toBe('Nadia');
   });
 
-  it('finishes with what was typed, in the browser time zone unless another is chosen', async () => {
+  it('finishes with what was typed, the time zone left to the country', async () => {
     const { fixture, query } = await render();
 
-    expect(query<HTMLInputElement>('signup-timezone')!.value).toBe(
-      Intl.DateTimeFormat().resolvedOptions().timeZone,
-    );
+    expect(query('signup-timezone')).toBeNull();
     type(query<HTMLInputElement>('signup-name')!, 'Nadia');
     type(query<HTMLInputElement>('signup-password')!, 'a-long-enough-password');
     type(query<HTMLInputElement>('signup-company')!, 'Nouvelle Société');
-    type(query<HTMLInputElement>('signup-timezone')!, 'Africa/Tunis');
     // The country select is set through its control, as a person picking an option would.
     (
       fixture.componentInstance as unknown as {
@@ -186,7 +182,6 @@ describe('FinishSignupPage', () => {
       password: 'a-long-enough-password',
       companyName: 'Nouvelle Société',
       countryCode: 'TN',
-      timezone: 'Africa/Tunis',
     });
     expect(query('signup-completed')).not.toBeNull();
     expect(query('signup-completed-pending')?.textContent).toContain('Nouvelle Société');

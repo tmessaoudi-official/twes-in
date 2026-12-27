@@ -9,10 +9,11 @@ declare(strict_types=1);
 
 namespace App\Licensing\Domain\ValueObject;
 
-/** Where a declared payment stands: the operator decides once. */
+/** Where a declared payment stands: the operator decides once, unless its company took it back first. */
 enum DeclarationStatus: string
 {
     case Declared = 'declared';
     case Confirmed = 'confirmed';
     case Rejected = 'rejected';
+    case Withdrawn = 'withdrawn';
 }

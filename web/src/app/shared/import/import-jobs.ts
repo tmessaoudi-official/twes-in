@@ -30,6 +30,7 @@ export const IMPORT_JOB_ENDS = [
   'removal_restored',
   'removal_final',
   'restore_conflict',
+  'restore_stock_stands',
 ] as const;
 export type ImportJobEnd = (typeof IMPORT_JOB_ENDS)[number];
 
@@ -59,6 +60,16 @@ export interface ImportJobState {
   readonly report: Readonly<Record<string, unknown>> | null;
   /** What the work did beyond its subject, said by whoever saw it end. */
   readonly effects: readonly SaidEffect[];
+}
+
+/** Where stock others stand on since keeps an undo or its restore refused: each product at its place, « reference (place) ». */
+export function placesOf(answer: Readonly<Record<string, unknown>> | null): string {
+  const stands = Array.isArray(answer?.['stands'])
+    ? (answer['stands'] as Record<string, unknown>[])
+    : [];
+  return stands
+    .map((stand) => `${String(stand['reference'])} (${String(stand['location'])})`)
+    .join(', ');
 }
 
 /** A job waited on to its end; `first` for the one wait that says it, a second press waiting on the same job silent. */

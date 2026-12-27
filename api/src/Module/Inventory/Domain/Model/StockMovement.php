@@ -146,6 +146,21 @@ class StockMovement implements CompanyOwned
     #[ORM\Column(options: ['default' => false])]
     private bool $costTyped = false;
 
+    /**
+     * Who typed the cost, when it was not who recorded the movement: a cost entered or put right afterwards. On a
+     * receipt's correction, who had typed the cost it replaced.
+     */
+    #[ORM\Column(type: 'uuid', nullable: true)]
+    private ?Uuid $costTypedBy = null;
+
+    /**
+     * On a receipt's correction alone, the unit cost it replaced; none when the receipt had none yet.
+     *
+     * @var numeric-string|null
+     */
+    #[ORM\Column(type: Types::DECIMAL, precision: 15, scale: 4, nullable: true)]
+    private ?string $costReplaced = null;
+
     /** A receipt recorded by someone who may not read costs, valued at the average until a cost reader enters its cost. */
     #[ORM\Column(options: ['default' => false])]
     private bool $costToComplete = false;
@@ -397,12 +412,14 @@ class StockMovement implements CompanyOwned
      * « Annuler ce mouvement »: a receipt, a loss or one half of a move a person recorded by mistake, taken back by the
      * same goods the other way at what they moved at, naming the movement and who took it back. The movement stays.
      *
+     * @param bool $withItsReceipt whether the order's receipt it came with is cancelled, which alone takes such goods back
+     *
      * @throws StockMovementNotTakenBack when it is not one a person recorded, or was written to correct another
      * @throws InvalidStockMovement
      */
-    public static function takenBack(self $movement, ?Uuid $recordedBy, \DateTimeImmutable $now): self
+    public static function takenBack(self $movement, ?Uuid $recordedBy, \DateTimeImmutable $now, bool $withItsReceipt = false): self
     {
-        $refused = $movement->whyNotTakenBack();
+        $refused = $movement->whyNotTakenBack($withItsReceipt);
         if (null !== $refused) {
             throw new StockMovementNotTakenBack($refused, \sprintf('A movement of %s from %s is not taken back here.', $movement->sourceType, $movement->product->getReference()));
         }
@@ -415,9 +432,10 @@ class StockMovement implements CompanyOwned
     /**
      * Why « Annuler ce mouvement » does not take this one back, as the screen words it, or none: a count is put right by
      * counting again (taking it back would bring back the figure it corrected), a file's movement by « Annuler cet
-     * import », and what a document, a merge or a correction wrote by the document or the act that wrote it.
+     * import », goods an order received by cancelling the receipt, and what a document, a merge or a correction wrote by
+     * the document or the act that wrote it.
      */
-    public function whyNotTakenBack(): ?string
+    public function whyNotTakenBack(bool $withItsReceipt = false): ?string
     {
         if (null !== $this->importRunId) {
             return 'import_undo';
@@ -425,7 +443,8 @@ class StockMovement implements CompanyOwned
 
         return match ($this->sourceType) {
             self::SOURCE_COUNT => 'count_again',
-            self::SOURCE_RECEIPT, self::SOURCE_LOSS => null === $this->sourceId ? null : 'not_reversible',
+            self::SOURCE_RECEIPT => null === $this->sourceId || $withItsReceipt ? null : 'receipt_undo',
+            self::SOURCE_LOSS => null === $this->sourceId ? null : 'not_reversible',
             self::SOURCE_MOVE => null,
             default => 'not_reversible',
         };
@@ -689,15 +708,52 @@ class StockMovement implements CompanyOwned
      * @throws InvalidStockMovement
      * @throws StockMovementCostKnown
      */
-    public function costEntered(string $unitCost, RunningValue $before): void
+    public function costEntered(string $unitCost, RunningValue $before, ?Uuid $typedBy = null): void
     {
         if (!$this->costToComplete) {
             throw new StockMovementCostKnown('Only a receipt whose cost was left to a cost reader takes one afterwards.', 'receipt_cost_known');
         }
-        $this->unitCost = self::cost($unitCost);
-        $this->costTyped = true;
         $this->costToComplete = false;
-        $this->revaluation = $before->revaluationFor($this->quantity, $this->unitCost);
+        $this->costs(self::cost($unitCost), $before, $typedBy);
+    }
+
+    /**
+     * A cost reader puts right the cost of a receipt that has one: it is worth that from then on, exactly as if it had
+     * been typed so. What it was worth before is kept by the correction written beside it ({@see costCorrection}).
+     *
+     * @param RunningValue $before the product's valued stock before this receipt
+     *
+     * @throws InvalidStockMovement
+     * @throws StockMovementCostKnown
+     */
+    public function costPutRight(string $unitCost, RunningValue $before, ?Uuid $typedBy): void
+    {
+        if (self::SOURCE_RECEIPT !== $this->sourceType) {
+            throw new \LogicException('Only a receipt has a cost somebody puts right.');
+        }
+        if ($this->costToComplete) {
+            throw new StockMovementCostKnown('A receipt whose cost was left to a cost reader has none to put right: it is entered.', 'receipt_cost_waited');
+        }
+        $cost = self::cost($unitCost);
+        if (null !== $this->unitCost && 0 === new Number($cost)->compare($this->unitCost)) {
+            throw new InvalidStockMovement('unitCost', 'The receipt already costs that.', reason: 'receipt_cost_same');
+        }
+        $this->costs($cost, $before, $typedBy);
+    }
+
+    /** @param numeric-string $unitCost */
+    private function costs(string $unitCost, RunningValue $before, ?Uuid $typedBy): void
+    {
+        $this->unitCost = $unitCost;
+        $this->costTyped = true;
+        $this->costTypedBy = $typedBy;
+        $this->revaluation = $before->revaluationFor($this->quantity, $unitCost);
+    }
+
+    /** Who typed the cost it has; none when nobody did, the average having been taken. */
+    public function getCostTypedBy(): ?Uuid
+    {
+        return $this->costTyped ? $this->costTypedBy ?? $this->recordedBy : null;
     }
 
     /**
@@ -773,6 +829,63 @@ class StockMovement implements CompanyOwned
         $correction = new self($receipt->product, $receipt->location, $receipt->lot, StockMovementKind::Adjustment, '0.000', self::SOURCE_COST_CORRECTION, $receipt->id, $recordedBy, $now);
         $correction->unitCost = $receipt->unitCost;
         $correction->revaluation = new Number('0.0000000')->sub(new Number($amount))->value;
+
+        return $correction;
+    }
+
+    /**
+     * What putting a receipt's cost right replaced, kept beside it on the day it was: the unit cost it had, who had typed
+     * it, and what of the difference went with the goods gone since, taken off the stock's value (nothing when none
+     * went). It moves no goods, and each is numbered from 1 after its receipt, whose late cost is the part 0.
+     *
+     * @param int                 $rank     which correction of the receipt it is, from 1
+     * @param numeric-string|null $replaced the unit cost the receipt had
+     * @param Uuid|null           $hadTyped who had typed that cost
+     * @param numeric-string|null $amount   what went with the goods gone, signed
+     *
+     * @throws InvalidStockMovement
+     */
+    public static function costCorrection(self $receipt, int $rank, ?string $replaced, ?Uuid $hadTyped, ?string $amount, ?Uuid $recordedBy, \DateTimeImmutable $now): self
+    {
+        $correction = self::costOfSalesCorrection($receipt, $amount ?? '0', $recordedBy, $now);
+        $correction->sourcePart = $rank;
+        $correction->costReplaced = $replaced;
+        $correction->costTypedBy = $hadTyped;
+
+        return $correction;
+    }
+
+    /** Whether it keeps a cost somebody put right, rather than the share a late cost booked. */
+    public function putsCostRight(): bool
+    {
+        return self::SOURCE_COST_CORRECTION === $this->sourceType && 0 < $this->sourcePart;
+    }
+
+    /** @return numeric-string|null on a correction, the unit cost it replaced */
+    public function getCostReplaced(): ?string
+    {
+        return $this->costReplaced;
+    }
+
+    /** On a correction, who had typed the cost it replaced; none when nobody had. */
+    public function getReplacedCostTypedBy(): ?Uuid
+    {
+        return $this->putsCostRight() ? $this->costTypedBy : null;
+    }
+
+    /**
+     * What the goods gone since took of the cost of a receipt now taken back (`LateCost::takenBackShare`), put back on the
+     * stock's value on the day it is: it moves no goods, and names the movement that took the receipt back.
+     *
+     * @param numeric-string $amount signed: a receipt typed below what the goods cost takes off
+     *
+     * @throws InvalidStockMovement
+     */
+    public static function costGivenBack(self $reversal, string $amount): self
+    {
+        $correction = new self($reversal->product, $reversal->location, $reversal->lot, StockMovementKind::Adjustment, '0.000', self::SOURCE_COST_CORRECTION, $reversal->id, $reversal->recordedBy, $reversal->at);
+        $correction->unitCost = $reversal->unitCost;
+        $correction->revaluation = new Number('0.0000000')->add($amount)->value;
 
         return $correction;
     }

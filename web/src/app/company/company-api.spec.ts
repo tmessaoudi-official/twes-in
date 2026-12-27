@@ -10,6 +10,7 @@ import { TextsParts } from '../shared/i18n/texts-part';
 import { refusalBody } from '../shared/testing/refusal-body';
 
 const changes: CompanyProfileChanges = {
+  name: 'Demo',
   legalName: 'Demo SARL',
   legalForm: null,
   identifiers: { matricule_fiscal: '1234567' },

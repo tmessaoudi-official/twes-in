@@ -139,7 +139,9 @@ describe('CustomerScreenApi', () => {
     const listed = api.places('c1');
     http.expectOne('/api/companies/c1/establishments').flush([
       { id: 'e1', code: '000', name: 'Acme', isDefault: true, codePattern: '\\d{3}' },
-      { id: 'e2', code: '001', name: 'Sfax', isDefault: false },
+      { id: 'e2', code: '001', name: 'Sfax', isDefault: false, isActive: true },
+      // Switched off: no screen is stood there any more.
+      { id: 'e3', code: '002', name: 'Bizerte', isDefault: false, isActive: false },
     ]);
     expect(await listed).toEqual([
       { id: 'e1', code: '000', name: 'Acme', isDefault: true },

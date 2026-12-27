@@ -1687,6 +1687,19 @@ describe('ImportPage', () => {
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
   });
 
+  it('keeps what was chosen for the file through « Réessayer », the guide on screen held while it is read again', async () => {
+    chooseFile();
+    await settle();
+    error.set('network');
+    readFailed.set(true);
+    await settle();
+
+    q('import-retry')!.click();
+    await settle();
+
+    expect(facade.load).toHaveBeenLastCalledWith('c1', 'opening-stock', true);
+  });
+
   describe('a file sent to the worker', () => {
     // An option touched while the file is on its way dropped the wait with its outcome, though the file was stored.
     it('holds every choice made for the file while it is on its way, as the file itself', async () => {

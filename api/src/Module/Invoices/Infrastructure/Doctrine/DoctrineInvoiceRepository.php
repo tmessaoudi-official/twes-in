@@ -21,6 +21,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
@@ -31,7 +32,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineInvoiceRepository implements InvoiceRepository
@@ -70,9 +70,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->addOrderBy('i.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        // Nothing is fetch-joined, so the count is COUNT(i.id): the default output walker counts a SELECT DISTINCT of every
-        // column of the row and its customer, 8.4 s at a million invoices.
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<Invoice> $invoices */
         $invoices = iterator_to_array($paginator, false);
         $this->loadWhatARowShows($invoices);

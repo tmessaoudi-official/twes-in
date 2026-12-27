@@ -218,7 +218,7 @@ final class ImportUndoJobTest extends ApiTestCase
         $this->deliverQueued();
 
         $ended = $this->job($job);
-        self::assertSame(['refused', 'restore_conflict', ['table' => 'stock_movement']], [$ended['status'], $ended['reason'], $ended['report']]);
+        self::assertSame(['refused', 'restore_stock_stands', ['stands' => [['reference' => 'P-OLD', 'location' => '000', 'reason' => 'counted_since']]]], [$ended['status'], $ended['reason'], $ended['report']]);
         self::assertSame(['P-OLD'], $this->productReferences());
         self::assertSame('2.000', $this->onHand('P-OLD'));
     }
@@ -260,7 +260,7 @@ final class ImportUndoJobTest extends ApiTestCase
         $this->deliverQueued();
 
         $ended = $this->job($job);
-        self::assertSame(['refused', 'restore_conflict', ['table' => 'stock_movement']], [$ended['status'], $ended['reason'], $ended['report']]);
+        self::assertSame(['refused', 'restore_stock_stands', ['stands' => [['reference' => 'P-OLD', 'location' => '000', 'reason' => 'product_changed']]]], [$ended['status'], $ended['reason'], $ended['report']]);
         self::assertSame(['P-OLD'], $this->productReferences(), 'nothing of it came back');
         self::assertSame('0.000', $this->onHand('P-OLD'));
     }
@@ -301,6 +301,49 @@ final class ImportUndoJobTest extends ApiTestCase
         self::assertSame('done', $ended['status']);
         $product = $this->em()->getConnection()->fetchOne("SELECT id FROM product WHERE reference = 'P-1'");
         self::assertSame([['kind' => PriceOnCostMove::MARGIN_MOVED, 'id' => $product, 'params' => []]], $ended['effects']);
+    }
+
+    /** A file's cost typed ten times too high, some of its goods gone before it is undone: what is left is worth its cost. */
+    public function testAnImportUndoneAfterGoodsLeftLeavesTheOthersWorthWhatTheyCostAndPutBackAsTheyWere(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nVIS-9,Vis neuve,H87,20,10,10\n");
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nVIS-9,Vis neuve,H87,20,100,10\nVIS-10,Vis longue,H87,20,10,1\n", 'upsert');
+        $this->em()->clear();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $row = $this->em()->getConnection()->fetchAssociative("SELECT m.location_id, m.product_id FROM stock_movement m JOIN product p ON p.id = m.product_id WHERE p.reference = 'VIS-9' LIMIT 1");
+        self::assertIsArray($row);
+        self::assertSame(['20.000', '1100.000'], $this->valued('VIS-9'));
+        static::getContainer()->get(KeepStock::class)->writeOff($company, Uuid::fromString(self::text($row['product_id'])), Uuid::fromString(self::text($row['location_id'])), '5', StockLossReason::Broken, null, null);
+        self::assertSame(['15.000', '825.000'], $this->valued('VIS-9'));
+
+        $undo = $this->undoJob($run);
+        $this->deliverQueued();
+        $report = $this->job($undo)['report'];
+        self::assertIsArray($report);
+        self::assertIsString($report['removal']);
+        self::assertSame(['5.000', '50.000'], $this->valued('VIS-9'));
+
+        $this->restoreJob($report['removal']);
+        $this->deliverQueued();
+        self::assertSame(['15.000', '825.000'], $this->valued('VIS-9'));
+    }
+
+    /** @return list<mixed> the product's quantity and what it is worth */
+    private function valued(string $reference): array
+    {
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT sum(m.quantity)::numeric(14,3)::text AS quantity, sum(m.quantity * m.unit_cost + coalesce(m.revaluation, 0))::numeric(14,3)::text AS worth FROM stock_movement m JOIN product p ON p.id = m.product_id WHERE p.reference = ?', [$reference]);
+        self::assertIsArray($row);
+
+        return array_values($row);
+    }
+
+    private static function text(mixed $value): string
+    {
+        self::assertIsString($value);
+
+        return $value;
     }
 
     /** @param list<string> $permissions */

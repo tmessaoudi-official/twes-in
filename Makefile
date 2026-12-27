@@ -71,7 +71,7 @@ WITH_FISCAL_XSD := bash scripts/fiscal/fetch-xsd.sh $(TOOLS_TMP)/fiscal-xsd --
 # `npm ci` only when package-lock.json is newer than the last one that finished here; an install script that
 # package.json's allowScripts does not name stops it (docs/SPEC.md § 7, scripts/gates/npm-install-scripts.sh).
 NPM_INSTALL := [ node_modules/.twes-installed -nt package-lock.json ] || { npm ci --strict-allow-scripts --no-audit --no-fund && touch node_modules/.twes-installed; }
-.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images tailnet tailnet-off live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions outdated count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
+.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos load playwright-browser tools web-tools php-lint up up-images tailnet tailnet-off live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check move-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions outdated count-lines scale-data api-openapi api-types configuration check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
 
 php-lint:      ## php -l FILE=<path> in the tools container: what .claude/hooks/lint-on-write.sh runs after every edit
 	@$(TOOLS) php -l $(FILE)
@@ -175,6 +175,9 @@ in-api-openapi:
 	mkdir -p api/vendor api/var var/tmp var/cache
 	cd api && composer install --no-interaction --no-progress --prefer-dist
 	cd api && bin/console api:openapi:export --output=var/openapi.json
+
+configuration: tools-image   ## write docs/CONFIGURATION.md's tables again after a setting or a parameter changed
+	$(TOOLS) sh -c 'cd api && APP_ENV=test php bin/console app:configuration:dump --write=../docs/CONFIGURATION.md'
 
 api-types: api-openapi web-tools-image   ## regenerate web/src/app/api (types only, gitignored)
 	$(WEB_TOOLS) sh -c '$(NPM_INSTALL) && npm run api:types'
@@ -346,6 +349,15 @@ chaos:         ## kill the api, the worker and postgres mid-sale on a stack of i
 chaos: tools-image
 	( flock -n 9 || { echo "make chaos: a gate holds /tmp/twes-in-gate.lock; wait for it, never side by side" >&2; exit 3; }; \
 	  bash scripts/stress/chaos.sh $(if $(SABOTAGE),--sabotage) ) 9>/tmp/twes-in-gate.lock
+
+# The load script (scripts/stress/load.sh): the production image on a stack of its own, compose project twes-load, no port
+# published, held to 2 cores and 4 GB, five sellers in a company of 100,000 invoices and then in small ones, a flood of
+# failing sign-ins, the judge reading every route's p95 and the api's memory. About twenty minutes, half of them the data:
+# KEEP=1 leaves the stack up, so the next run finds it made. LOAD_SECONDS and the others: the script's own head.
+load:          ## five sellers held to their p95 on the production image, 2 cores and 4 GB (var/stress/load-*/report.md); KEEP=1 keeps the data, SABOTAGE=1 must go red
+load: tools-image web-tools-image
+	( flock -n 9 || { echo "make load: a gate holds /tmp/twes-in-gate.lock; wait for it, never side by side" >&2; exit 3; }; \
+	  bash scripts/stress/load.sh $(if $(SABOTAGE),--sabotage) $(if $(KEEP),--keep) ) 9>/tmp/twes-in-gate.lock
 
 rc-tools-image: ## build the RC lane's toolchain: the tools image on PHP's next release candidate (infra/api/rc.Dockerfile; KEEP_IMAGES=1 keeps the one built)
 	$(if $(KEEP_IMAGES),@$(call keep_image,twes-in-tools-rc),docker build -q --load $(EXTRA_CA_SECRET) -f infra/api/rc.Dockerfile -t twes-in-tools-rc . >/dev/null)

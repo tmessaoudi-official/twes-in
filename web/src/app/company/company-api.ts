@@ -474,6 +474,7 @@ function toEstablishment(row: EstablishmentEstablishmentRead): EstablishmentRow 
     phone: row.phone ?? null,
     email: row.email ?? null,
     isDefault: row.isDefault ?? false,
+    isActive: row.isActive ?? true,
     codePattern: row.codePattern ?? '',
     codeLocked: row.codeLocked ?? false,
     contactsToCheck: keptContacts(row.contactsToCheck),

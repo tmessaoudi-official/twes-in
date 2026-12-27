@@ -4,6 +4,7 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -21,6 +22,7 @@ import {
   SETTINGS_STORAGE,
   SettingsFacade,
 } from '../shared/settings/settings-facade';
+import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { SubscriptionFacade } from './subscription-facade';
 import { SubscriptionPage } from './subscription-page';
 import type { PaymentRow, SubscriptionError, SubscriptionView } from './subscription-types';
@@ -100,6 +102,7 @@ const unpaid: SubscriptionView = {
   openPayment: null,
   payments: [confirmed],
   canDeclare: true,
+  canWithdraw: false,
 };
 
 describe('SubscriptionPage', () => {
@@ -118,6 +121,7 @@ describe('SubscriptionPage', () => {
     load: vi.fn(),
     refresh: vi.fn(async () => undefined),
     declare: vi.fn(),
+    withdraw: vi.fn(),
   };
   const auth = {
     me: () => ({
@@ -125,6 +129,7 @@ describe('SubscriptionPage', () => {
       company: { id: 'c1', name: 'Acme', currency: 'TND', timezone: 'Africa/Tunis' },
     }),
   };
+  const dialog = { open: vi.fn() };
   const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<SubscriptionPage>;
 
@@ -153,12 +158,15 @@ describe('SubscriptionPage', () => {
     refusals.set([]);
     facade.load.mockReset().mockResolvedValue(undefined);
     facade.declare.mockReset().mockResolvedValue(true);
+    facade.withdraw.mockReset().mockResolvedValue(true);
+    dialog.open.mockReset().mockReturnValue({ afterClosed: () => of(true) });
     live.reloadOn.mockReset();
     await TestBed.configureTestingModule({
       imports: [SubscriptionPage],
       providers: [
         ...provideQuietFeedback(),
         { provide: SubscriptionFacade, useValue: facade },
+        { provide: MatDialog, useValue: dialog },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -279,8 +287,56 @@ describe('SubscriptionPage', () => {
 
     await open();
 
+    expect(q('subscription-withdraw')).toBeNull();
+
     expect(q('subscription-declare')).toBeNull();
     expect(q('subscription-waiting')?.textContent).toContain('600,000 TND');
+  });
+
+  describe('withdrawing the payment that waits', () => {
+    beforeEach(() =>
+      subscription.set({
+        ...unpaid,
+        stage: 'held',
+        access: 'full',
+        openPayment: { ...confirmed, id: 'p1', status: 'declared' },
+        canDeclare: false,
+        canWithdraw: true,
+      }),
+    );
+
+    async function withdraw(): Promise<void> {
+      await open();
+      q('subscription-withdraw')?.click();
+      await fixture.whenStable();
+    }
+
+    it('asks first, naming the payment, then takes it back and says so', async () => {
+      await withdraw();
+
+      expect(dialog.open).toHaveBeenCalledWith(ConfirmDialog, {
+        data: expect.objectContaining({
+          kind: 'corrigeable',
+          message: 'licensing.payment.withdraw_message',
+          messageParams: { amount: '600,000', currency: 'TND' },
+        }),
+      });
+      expect(facade.withdraw).toHaveBeenCalledWith('c1', 'p1');
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+        expect.objectContaining({ key: 'licensing.payment.withdrawn' }),
+      ]);
+    });
+
+    it('sends nothing when it is kept, and says nothing done when it is refused', async () => {
+      dialog.open.mockReturnValueOnce({ afterClosed: () => of(undefined) });
+      await withdraw();
+      expect(facade.withdraw).not.toHaveBeenCalled();
+
+      facade.withdraw.mockResolvedValue(false);
+      await withdraw();
+      expect(facade.withdraw).toHaveBeenCalledOnce();
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+    });
   });
 
   it('says a company licensing does not manage owes nothing', async () => {

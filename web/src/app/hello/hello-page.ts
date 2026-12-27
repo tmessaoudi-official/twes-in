@@ -11,6 +11,7 @@ import {
   signal,
   type Type,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RoleKeyPipe } from '../shared/i18n/role-key';
@@ -36,7 +37,14 @@ interface ShownPanel {
  */
 @Component({
   selector: 'app-hello-page',
-  imports: [PanelFailed, TranslatePipe, RoleKeyPipe, RouterLink, NgComponentOutlet],
+  imports: [
+    MatButtonModule,
+    PanelFailed,
+    TranslatePipe,
+    RoleKeyPipe,
+    RouterLink,
+    NgComponentOutlet,
+  ],
   templateUrl: './hello-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

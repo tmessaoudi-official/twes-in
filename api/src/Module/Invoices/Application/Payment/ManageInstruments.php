@@ -30,6 +30,8 @@ use App\Module\Invoices\Domain\ValueObject\InstrumentKind;
 use App\Module\Invoices\Domain\ValueObject\InstrumentPortfolioSearch;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Shared\Application\Effect;
+use App\Shared\Application\Effects;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
@@ -51,6 +53,8 @@ final readonly class ManageInstruments implements DeclaresAuditActions
     public const string DEPOSITED = 'instrument.deposited';
     public const string CASHED = 'instrument.cashed';
     public const string UNPAID = 'instrument.unpaid';
+    /** What a cheque or traite cashed brought beyond what was still due went on the customer's credit, said to whoever cashed it. */
+    public const string KEPT_ON_CREDIT = 'invoice.kept_on_credit';
 
     public function __construct(
         private InvoiceRepository $invoices,
@@ -61,6 +65,7 @@ final readonly class ManageInstruments implements DeclaresAuditActions
         private CurrencyScales $scales,
         private AuditTrail $audit,
         private ClockInterface $clock,
+        private ?Effects $effects = null,
     ) {
     }
 
@@ -167,6 +172,7 @@ final readonly class ManageInstruments implements DeclaresAuditActions
                 : null;
             if ($onAccount->compare(0) > 0) {
                 $this->credit->overpayment($company, $invoiceId, new PaymentDetails($today, Decimal::format($onAccount, $scale), $method, $instrument->getNumber()), $actorUserId);
+                $this->effects?->said(new Effect(self::KEPT_ON_CREDIT, $invoiceId, ['amount' => Decimal::format($onAccount, 3)]));
             }
             $instrument->cash($payment, $today, $now);
             $this->instruments->save($instrument);

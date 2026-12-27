@@ -1315,6 +1315,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a deposited one stays as the record, as a stranger\'s would');
 
         $this->postJson($instruments.'/'.$chequeId.'/cash', null);
+        self::assertSame([], $this->effects('invoice.kept_on_credit'), 'the invoice took the whole of it');
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         $cashed = $this->json();
         self::assertSame(['cashed', $today], [$cashed['status'], $cashed['settledOn']]);
@@ -1354,6 +1355,7 @@ final class InvoicesTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame('cashed', $this->json()['status']);
+        self::assertSame([['kind' => 'invoice.kept_on_credit', 'id' => $id, 'params' => ['amount' => '60.000']]], $this->effects('invoice.kept_on_credit'), 'whoever cashed it hears what went on account');
         $this->getJson($this->path($id));
         self::assertSame(['paid', '0.000'], [$this->json()['status'], $this->json()['amountDue']], 'the cheque paid the 40 still due');
         self::assertSame([bcsub($due, '40', 3), '40.000'], array_column($this->arrayAt($this->json(), 'payments'), 'amount'));
@@ -1364,6 +1366,7 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($instruments.'/'.$second.'/cash', null);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertNull($this->json()['paymentId'], 'nothing was due, so no payment');
+        self::assertSame([['kind' => 'invoice.kept_on_credit', 'id' => $id, 'params' => ['amount' => '25.000']]], $this->effects('invoice.kept_on_credit'), 'all of it went on account');
         $this->getJson($this->companyPath().'/customers/'.$this->customerId.'/credit-balance');
         self::assertSame('85.000', $this->json()['balance']);
     }

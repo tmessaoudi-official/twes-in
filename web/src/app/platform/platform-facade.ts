@@ -23,6 +23,8 @@ import {
   type PlatformNumber,
   type PlatformOverride,
   type PlatformPhones,
+  type PlatformUnpaid,
+  type UnpaidMode,
   type PlatformSettings,
   type PlatformSignup,
   type PlatformSubscriptionRow,
@@ -58,6 +60,7 @@ export class PlatformFacade {
   private readonly importsSignal = sessionSignal<PlatformImports | null>(null, 'person');
   private readonly countrySignal = sessionSignal<PlatformCountry | null>(null, 'person');
   private readonly phonesSignal = sessionSignal<PlatformPhones | null>(null, 'person');
+  private readonly unpaidSignal = sessionSignal<PlatformUnpaid | null>(null, 'person');
   private readonly showComingSignal = sessionSignal<boolean | null>(null, 'person');
   private readonly passkeysSignal = sessionSignal<PlatformPasskeys | null>(null, 'person');
   /** The version of each platform key's row when read, which a form's save sends back. */
@@ -130,6 +133,8 @@ export class PlatformFacade {
   readonly country = this.countrySignal.asReadonly();
   /** What becomes of a phone outside the ranges its country hands out, null until read or where the API declares none. */
   readonly phones = this.phonesSignal.asReadonly();
+  /** What a company keeps once unpaid, null until read or where the API declares none. */
+  readonly unpaid = this.unpaidSignal.asReadonly();
   /** Whether the installation shows what is coming until a company or a person chooses, null until read. */
   readonly showComing = this.showComingSignal.asReadonly();
   readonly passkeys = this.passkeysSignal.asReadonly();
@@ -511,6 +516,13 @@ export class PlatformFacade {
     return saved;
   }
 
+  /** Saves what a company keeps once unpaid, with the version read, and shows what the platform then holds. */
+  async saveUnpaid(mode: UnpaidMode): Promise<boolean> {
+    const key = this.unpaidSignal()?.key;
+    if (key === undefined) return false;
+    return this.saveSettings([{ key, value: mode }]);
+  }
+
   /**
    * Gives one setting back to its declared default, behind a recent proof, on the version read, and shows what the
    * platform then holds; the signed-in state is read again, since this tab reads some of these settings from it (the
@@ -600,6 +612,7 @@ export class PlatformFacade {
     this.importsSignal.set(settings.imports);
     this.countrySignal.set(settings.country);
     this.phonesSignal.set(settings.phones);
+    this.unpaidSignal.set(settings.unpaid);
     this.showComingSignal.set(settings.showComing);
     this.passkeysSignal.set(settings.passkeys);
     this.overridesSignal.set(settings.overrides);

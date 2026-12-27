@@ -64,6 +64,22 @@ final class DemoEntryTest extends ApiTestCase
         self::assertSame(['enabled' => false, 'countries' => []], $this->json());
     }
 
+    /** Entered over a session the browser holds already: a planted id would share the visitor's sandbox. */
+    public function testEnteringTheDemoGivesTheSessionANewId(): void
+    {
+        $this->readySandbox('TN');
+        $this->em()->flush();
+        $this->createUser('owner@example.com', 'password-1234', $this->createCompany('Quincaillerie'));
+        $this->login('owner@example.com', 'password-1234');
+        $before = $this->sessionId();
+        self::assertNotNull($before);
+
+        $this->postJson('/api/auth/demo', ['country' => 'TN']);
+
+        self::assertResponseIsSuccessful();
+        self::assertNotContains($this->sessionId(), [null, $before]);
+    }
+
     public function testEveryoneElseIsShownAsThemselves(): void
     {
         $company = $this->createCompany('Quincaillerie');

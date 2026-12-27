@@ -599,12 +599,26 @@
                     >
                       <span class="flex flex-col">
                         <span
-                          >{{ 'invoices.payments.methods.' + payment.method | translate }} ·
+                          >{{
+                            (payment.fromCredit
+                              ? 'invoices.payments.from_credit'
+                              : 'invoices.payments.methods.' + payment.method
+                            ) | translate
+                          }}
+                          ·
                           {{ payment.date | day }}</span
                         >
                         @if (payment.reference) {
                           <span class="text-sm text-on-surface-variant"
                             ><bdi>{{ payment.reference }}</bdi></span
+                          >
+                        }
+                        @if (payment.notes) {
+                          <span
+                            class="twes-value whitespace-pre-line text-sm text-on-surface-variant"
+                            dir="auto"
+                            [attr.data-testid]="'payment-notes-' + payment.id"
+                            >{{ payment.notes }}</span
                           >
                         }
                       </span>

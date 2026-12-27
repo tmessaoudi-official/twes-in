@@ -220,13 +220,14 @@ final readonly class MoveStockForDeliveryNotes
                 // earlier group of this note took is not on hand any more, though it is not saved yet. Each place is
                 // read in the order of the homes, so the main home empties before the next is touched.
                 $short = $quantity->value;
-                $first = null;
+                // Where the lot named lies, wherever that is: why it did not leave is read from it.
+                $found = null;
                 foreach ($list as $place) {
                     if (1 !== new Number($short)->compare(0)) {
                         break;
                     }
                     $onHand = self::less($this->movements->lotsAt($product->getId(), $place->getId()), $taking, $place);
-                    $first ??= $onHand;
+                    $found ??= null === $named ? null : LotPicking::find($onHand, $named);
                     $picked = null === $named
                         ? LotPicking::firstExpiring($onHand, $short, $today)
                         : LotPicking::named($onHand, $named, $short, $today);
@@ -238,11 +239,11 @@ final readonly class MoveStockForDeliveryNotes
                     $short = $picked->short;
                 }
                 if (1 === new Number($short)->compare(0) && null !== $named && $refuseNamedLots) {
-                    $refused[] = self::namedRefused($index, $short, $product, $named, $counted, LotPicking::find($first ?? [], $named), $today);
+                    $refused[] = self::namedRefused($index, $short, $product, $named, $counted, $found, $today);
                 } elseif (1 === new Number($short)->compare(0)) {
                     $skipped[] = null === $named
                         ? \sprintf('%s of %s was in no lot in date at %s, so it moved no stock: receive it under its lot, or release an expired one', $short, $product->getReference(), $counted)
-                        : self::namedShort($short, $product->getReference(), $named, $counted, LotPicking::find($first ?? [], $named), $today);
+                        : self::namedShort($short, $product->getReference(), $named, $counted, $found, $today);
                 }
             }
             // Refused, nothing of the sale is written, and its transaction rolls back with this one.

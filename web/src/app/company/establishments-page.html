@@ -103,5 +103,8 @@
     <ng-template appDataListCell="isDefault" let-row>
       {{ (row.isDefault ? 'company.establishments.yes' : 'company.establishments.no') | translate }}
     </ng-template>
+    <ng-template appDataListCell="isActive" let-row>
+      {{ (row.isActive ? 'company.establishments.yes' : 'company.establishments.no') | translate }}
+    </ng-template>
   </app-data-list>
 </section>

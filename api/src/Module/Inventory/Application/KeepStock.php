@@ -330,57 +330,106 @@ final readonly class KeepStock
     {
         return $this->transactions->run(function () use ($company, $movementId, $unitCost, $apply, $actorUserId): StockMovement {
             $receipt = $this->movements->ofIdInCompany($movementId, $company->getId()) ?? throw new StockMovementNotFound();
-            // Held before anything is decided: while this waited, somebody else may have entered the cost or taken the
-            // receipt back, and what they wrote is read once the product's stock is ours.
-            $this->movements->lockValueOf($receipt->getProduct()->getId());
-            $this->movements->readAgain($receipt);
-            // A receipt taken back was taken back at the worth it was given: a cost entered now would move it alone.
-            if ([] !== $this->movements->reversalsOf([$receipt->getId()], $company->getId())) {
-                throw new StockMovementCostKnown('A receipt taken back waits for no cost.', 'receipt_taken_back');
-            }
+            $this->holdReceipt($receipt);
             $before = RunningValue::of($this->movements->valuedTotalsBefore($receipt));
             $provisional = $receipt->value();
-            $product = $receipt->getProduct();
-            $costBefore = $product->getDetails()->costPrice;
-            $receipt->costEntered($unitCost, $before);
+            $receipt->costEntered($unitCost, $before, $actorUserId);
             $this->movements->saveValued($receipt);
-            $sold = $this->costOfSalesShare($receipt, $provisional, $before, $actorUserId);
-            $this->moveCost($company, $product, $receipt, $receipt->getUnitCost(), $apply, $actorUserId);
-            $cost = $product->getDetails()->costPrice;
-            // The page says the cost was entered; what it booked or moved beyond the receipt is said too, never silent.
-            if (null !== $sold || $cost !== $costBefore) {
-                $this->effects?->said(new Effect(self::LATE_COST_ENTERED, $product->getId(), [
-                    'costOfSales' => null === $sold ? null : new Number($sold)->round(4)->value,
-                    'costBefore' => $costBefore,
-                    'cost' => $cost,
-                ]));
+            $sold = $this->soldShare($receipt, $provisional, $before);
+            if (null !== $sold) {
+                $this->movements->saveValued(StockMovement::costOfSalesCorrection($receipt, $sold, $actorUserId, $this->clock->now()));
             }
-            $this->liveChanges->stage(new LiveChange('stock', $receipt->getProduct()->getId(), 'stock.cost_entered', $actorUserId, $company->getId()));
 
-            return $receipt;
+            return $this->costMoved($company, $receipt, $sold, $apply, $actorUserId, 'stock.cost_entered');
         });
     }
 
     /**
-     * What the entered cost changed, split (docs/SPEC.md § 7, the B-F4 ruling): the share that went with the goods gone
-     * since the receipt is booked today against the cost of sales, so the stock left is worth what it cost and the
-     * average the product cost may move to is that cost, not the whole difference crowded onto what remains.
+     * A cost reader puts right the cost a receipt was given wrong (`Application/ReceiptCost/CorrectReceiptCost`, which
+     * holds the receipt and checks it first): the same split as a cost entered late, and a movement always written beside
+     * it, so the cost it replaces and who typed it stay.
      *
-     * @param numeric-string $provisional what the receipt was worth before its cost was entered
+     * @throws StockMovementCostKnown
+     * @throws InvalidStockMovement
+     */
+    public function putCostRight(Company $company, StockMovement $receipt, string $unitCost, ?CostBasis $apply, ?Uuid $actorUserId): StockMovement
+    {
+        return $this->transactions->run(function () use ($company, $receipt, $unitCost, $apply, $actorUserId): StockMovement {
+            $before = RunningValue::of($this->movements->valuedTotalsBefore($receipt));
+            [$had, $replaced, $typedBy] = [$receipt->value(), $receipt->getUnitCost(), $receipt->getCostTypedBy()];
+            $receipt->costPutRight($unitCost, $before, $actorUserId);
+            $this->movements->saveValued($receipt);
+            $sold = $this->soldShare($receipt, $had, $before);
+            $rank = 1 + \count(array_filter($this->movements->ofSource(StockMovement::SOURCE_COST_CORRECTION, $receipt->getId(), $company->getId()), static fn (StockMovement $each): bool => $each->putsCostRight()));
+            $this->movements->saveValued(StockMovement::costCorrection($receipt, $rank, $replaced, $typedBy, $sold, $actorUserId, $this->clock->now()));
+
+            return $this->costMoved($company, $receipt, $sold, $apply, $actorUserId, 'stock.cost_corrected');
+        });
+    }
+
+    /**
+     * Holds the stock of a receipt's product before anything of its cost is decided: while this waited, somebody else may
+     * have given it a cost or taken it back, and what they wrote is read once the stock is ours. The caller is inside the
+     * transaction that will write.
      *
-     * @return numeric-string|null what was booked to the cost of sales, none when no goods had gone
+     * @throws StockMovementCostKnown
+     */
+    public function holdReceipt(StockMovement $receipt): void
+    {
+        $product = $receipt->getProduct();
+        $this->movements->lockValueOf($product->getId());
+        $this->movements->readAgain($receipt);
+        // A receipt taken back was taken back at the worth it was given: a cost given now would move it alone.
+        if ($this->movements->isTakenBack($receipt)) {
+            throw new StockMovementCostKnown('A receipt taken back takes no cost.', 'receipt_taken_back');
+        }
+        // Its goods are the kept product's since the merge, carried at what they were worth: nothing of them is left here.
+        $kept = $this->movements->keptInsteadOf($product);
+        if (null !== $kept) {
+            throw new StockMovementCostKnown(\sprintf('The goods of %s are %s\'s since the merge.', $product->getReference(), $kept), 'receipt_product_merged', ['reference' => $product->getReference(), 'kept' => $kept]);
+        }
+    }
+
+    /**
+     * What a receipt's cost given afterwards does beyond the receipt: the product's own cost moves as the company's
+     * setting says, and what was booked or moved is said, never silent.
+     *
+     * @param numeric-string|null $sold what went to the cost of sales
      *
      * @throws InvalidStockMovement
      */
-    private function costOfSalesShare(StockMovement $receipt, string $provisional, RunningValue $before, ?Uuid $actorUserId): ?string
+    private function costMoved(Company $company, StockMovement $receipt, ?string $sold, ?CostBasis $apply, ?Uuid $actorUserId, string $change): StockMovement
     {
-        $difference = new Number($receipt->value())->sub($provisional)->value;
-        $sold = LateCost::soldShare($difference, new Number($before->quantity)->add($receipt->getQuantity())->value, $this->goneSince->receipt($receipt));
-        if (null !== $sold) {
-            $this->movements->saveValued(StockMovement::costOfSalesCorrection($receipt, $sold, $actorUserId, $this->clock->now()));
+        $product = $receipt->getProduct();
+        $costBefore = $product->getDetails()->costPrice;
+        $this->moveCost($company, $product, $receipt, $receipt->getUnitCost(), $apply, $actorUserId);
+        $cost = $product->getDetails()->costPrice;
+        if (null !== $sold || $cost !== $costBefore) {
+            $this->effects?->said(new Effect(self::LATE_COST_ENTERED, $product->getId(), [
+                'costOfSales' => null === $sold ? null : new Number($sold)->round(4)->value,
+                'costBefore' => $costBefore,
+                'cost' => $cost,
+            ]));
         }
+        $this->liveChanges->stage(new LiveChange('stock', $product->getId(), $change, $actorUserId, $company->getId()));
 
-        return $sold;
+        return $receipt;
+    }
+
+    /**
+     * What the cost given changed, split (docs/SPEC.md § 7, the B-F4 ruling): the share that went with the goods gone
+     * since the receipt, to be booked today against the cost of sales, so the stock left is worth what it cost and the
+     * average the product cost may move to is that cost, not the whole difference crowded onto what remains.
+     *
+     * @param numeric-string $had what the receipt was worth before
+     *
+     * @return numeric-string|null none when no goods had gone
+     */
+    private function soldShare(StockMovement $receipt, string $had, RunningValue $before): ?string
+    {
+        $difference = new Number($receipt->value())->sub($had)->value;
+
+        return LateCost::soldShare($difference, new Number($before->quantity)->add($receipt->getQuantity())->value, $this->goneSince->receipt($receipt));
     }
 
     /**
@@ -394,13 +443,15 @@ final readonly class KeepStock
             return;
         }
         $context = new SettingContext($company, productCategoryId: $product->getCategory()?->getId(), productId: $product->getId());
-        $basis = match (StockCostSettings::modeOf($this->settings->value($context, StockCostSettings::COST_ON_RECEIVE))) {
+        $mode = StockCostSettings::modeOf($this->settings->value($context, StockCostSettings::COST_ON_RECEIVE));
+        $basis = match ($mode) {
             CostOnReceive::Suggest => $asked,
             CostOnReceive::Average => CostBasis::Average,
             CostOnReceive::Last => CostBasis::Last,
             CostOnReceive::Manual => null,
         };
-        if (null === $basis) {
+        // Entered after a later receipt brought its own cost, this one is not the last paid; asked, a person picks it still.
+        if (null === $basis || (CostOnReceive::Last === $mode && $this->paidSince($product, $receipt))) {
             return;
         }
         $cost = CostBasis::Last === $basis ? $typed : $this->movements->averageCostOf($product);
@@ -411,6 +462,14 @@ final readonly class KeepStock
                 throw new InvalidStockMovement('unitCost', $refused->getMessage(), $refused, $refused->reason, $refused->params);
             }
         }
+    }
+
+    /** Whether a receipt after this one came with a cost somebody typed. */
+    private function paidSince(Product $product, StockMovement $receipt): bool
+    {
+        $last = $this->movements->lastTypedCostOf($product);
+
+        return null !== $last && $last->at > $receipt->getAt();
     }
 
     /**
@@ -561,7 +620,7 @@ final readonly class KeepStock
     public function release(Company $company, Uuid $lotId, Uuid $actorUserId): StockLot
     {
         return $this->transactions->run(function () use ($company, $lotId, $actorUserId): StockLot {
-            $lot = $this->lots->ofIdInCompany($lotId, $company->getId()) ?? throw new StockLotNotFound();
+            $lot = $this->lots->heldOfIdInCompany($lotId, $company->getId()) ?? throw new StockLotNotFound();
             $now = $this->clock->now();
             if ($lot->release($actorUserId, $now, $now->setTimezone(new \DateTimeZone($company->getTimezone())))) {
                 $this->lots->save($lot);

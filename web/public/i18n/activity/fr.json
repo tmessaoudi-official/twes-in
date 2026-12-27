@@ -91,6 +91,7 @@
         "accepted": "a marqué le devis accepté",
         "refused": "a marqué le devis refusé",
         "receiver_corrected": "a corrigé qui a reçu le devis",
+        "answer_taken_back": "est revenu sur la réponse au devis",
         "cancelled": "a classé le devis sans suite",
         "invoiced": "a facturé le devis",
         "deleted": "a supprimé le brouillon de devis",
@@ -183,7 +184,9 @@
       },
       "establishment": {
         "created": "a créé l’établissement",
-        "revised": "a modifié l’établissement"
+        "revised": "a modifié l’établissement",
+        "deleted": "a supprimé l’établissement",
+        "restored": "a remis l’établissement"
       },
       "numbering_series": {
         "revised": "a modifié la numérotation",
@@ -219,7 +222,8 @@
         "cancelled": "a annulé la commande fournisseur",
         "deleted": "a supprimé le brouillon de commande fournisseur",
         "restored": "a remis le brouillon de commande fournisseur",
-        "receiver_corrected": "a corrigé qui a reçu de la marchandise de la commande fournisseur"
+        "receiver_corrected": "a corrigé qui a reçu de la marchandise de la commande fournisseur",
+        "receipt_cancelled": "a annulé une réception de la commande fournisseur"
       },
       "payment_instrument": {
         "deleted": "a retiré un chèque ou une traite du portefeuille",
@@ -279,6 +283,7 @@
         "completed": "a terminé son inscription"
       },
       "stock": {
+        "lot_date_corrected": "a corrigé la date de péremption d’un lot",
         "move_replayed": "a refait le mouvement de stock d’un document",
         "move_settled": "a dit réglé un mouvement de stock manqué"
       },
@@ -291,6 +296,7 @@
         "payment_confirmed": "a confirmé un paiement de l’abonnement",
         "payment_declared": "a déclaré un paiement de l’abonnement",
         "payment_rejected": "a refusé un paiement déclaré de l’abonnement",
+        "payment_withdrawn": "a retiré un paiement déclaré de l’abonnement",
         "set": "a fixé les conditions de l’abonnement",
         "stopped": "a cessé de gérer l’abonnement"
       },

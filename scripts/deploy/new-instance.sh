@@ -72,8 +72,8 @@ SENTRY_DSN=
 # Reaching the shop from outside (docs/START.md § 16), each empty while off. This machine's Tailscale name, such as
 # shop-pc.tail1234.ts.net, which mailed links then carry: « twes tailscale on » writes it, « off » empties it.
 TAILNET_HOST=
-# The public path, which no release answers yet (leave it empty): a name the router's DDNS points at the shop, and the ports the router
-# forwards to this machine, HTTPS (443 when empty) and plain HTTP (off when empty).
+# The public path: a name the router's DDNS points at the shop, and the ports the router forwards to this machine, HTTPS
+# (443 when empty) and plain HTTP (off when empty). « twes public on <name> » writes the name once it has answered, « off » empties it.
 PUBLIC_HOST=
 PUBLIC_HTTPS_PORT=443
 PUBLIC_HTTP_PORT=

@@ -10,9 +10,12 @@ declare(strict_types=1);
 namespace App\Tests\Concurrency;
 
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Identity\Domain\Model\User;
 use App\Licensing\Application\ManagePayments as ManageSubscriptionPayments;
+use App\Licensing\Domain\Model\PaymentDeclaration;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\ValueObject\DeclaredPayment;
 use App\Licensing\Domain\ValueObject\PaymentMethod as SubscriptionPaymentMethod;
@@ -34,6 +37,8 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
+use App\Module\Purchases\Application\PurchaseOrderWorkflow;
+use App\Module\Purchases\Domain\ValueObject\ReceivedGoods;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Infrastructure\Doctrine\Rows;
@@ -43,7 +48,9 @@ use App\Tests\Concurrency\Support\Race;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
 use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\ApplyCustomerCredit;
+use App\Tests\Concurrency\Support\Steps\CancelReceipt;
 use App\Tests\Concurrency\Support\Steps\ChangeCost;
+use App\Tests\Concurrency\Support\Steps\CorrectLotDateWhileReleasing;
 use App\Tests\Concurrency\Support\Steps\DecidePaymentDeclaration;
 use App\Tests\Concurrency\Support\Steps\DeleteRecords;
 use App\Tests\Concurrency\Support\Steps\FollowByLotsWhileReceiving;
@@ -55,6 +62,7 @@ use App\Tests\Concurrency\Support\Steps\RunRecurring;
 use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
 use App\Tests\Concurrency\Support\Steps\UndoImportRun;
 use App\Tests\Concurrency\Support\Steps\UndoMergeWhileSending;
+use App\Tests\Concurrency\Support\Steps\WithdrawWhileConfirmingPayment;
 use App\Tests\Concurrency\Support\Steps\WriteWhileMerging;
 use App\Tests\Support\PastFiscalGuard;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -72,6 +80,7 @@ use Symfony\Component\Uid\Uuid;
  * |   held by ManageCustomerCredit::apply through CustomerAccountsHeld         |                                                             |                                                         |
  * | Inventory DoctrineStockLotRepository::lock (advisory, product and code)    | testOneSerialNumberReceivedTwiceAtOnceIsInStockOnce         | a serial number in stock once, its lot opened once      |
  * |   the same, taken by TakeBackStockMovement for a serial number coming back  | testALossTakenBackWhileItsSerialNumberIsReceivedLeaves…     | a serial number in stock once                           |
+ * | Inventory DoctrineStockLotRepository::heldOfIdInCompany (FOR UPDATE)       | testALotReleasedWhileItsDateIsCorrectedKeepsNoRelease       | no lot in date carrying a release                       |
  * | Products DoctrineProductRepository::lockedOfIdInCompany (FOR UPDATE)       | testTwoCostChangesOfOneProductAtOnceAreBothKeptInOrder       | each cost change taken in, its history one chain        |
  * | ImportExport DoctrineImportRunRepository::lockedOfId (FOR UPDATE)          | testOneImportUndoneTwiceAtOnceIsUndoneOnce                  | an import taken back once                               |
  * | ImportExport DoctrineImportRunRepository::holdFile (advisory, company,      | ImportRaceTest's stock file                                 | the later of two runs of one file told it was imported  |
@@ -119,20 +128,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
     public function testOnePaymentDeclarationConfirmedTwiceAtOnceIsDecidedOnce(): void
     {
-        $operator = $this->createUser('op-'.bin2hex(random_bytes(6)).'@twes.local', self::OWNER_PASSWORD, operator: true);
-        $this->login($operator->getEmail()->value, self::OWNER_PASSWORD);
-        $this->stepUp(self::OWNER_PASSWORD);
-        $this->sendJson('PUT', '/api/platform/companies/'.$this->companyId().'/subscription', [
-            'periodCount' => 1, 'periodUnit' => 'month', 'trialEndsOn' => null, 'paidThrough' => self::dayOf($this->company, '+30 days'),
-            'price' => null, 'currency' => null, 'graceDays' => null, 'unpaidMode' => null, 'holdDays' => null, 'version' => 0,
-        ]);
-        self::assertResponseIsSuccessful();
+        [$operator, $declaration] = $this->declaredPayment();
         $before = $this->subscription()->getTerms();
-        $declaration = static::getContainer()->get(ManageSubscriptionPayments::class)->declare(
-            $this->freshCompany(),
-            new DeclaredPayment('600.000', 'TND', SubscriptionPaymentMethod::Cash, self::dayAsDate($this->company, '-1 day')),
-            Uuid::fromString($this->sellerId),
-        );
 
         $outcomes = Race::run(DecidePaymentDeclaration::class, 2, ['declaration' => $declaration->getId()->toRfc4122(), 'operator' => $operator->getId()->toRfc4122()]);
 
@@ -142,6 +139,21 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         self::assertNotNull($before->paidUntil);
         $oneMore = $before->paidUntil->setTimezone(new \DateTimeZone($this->company->getTimezone()))->modify($before->period->shift());
         self::assertEquals($oneMore, $this->subscription()->getTerms()->paidUntil, 'one period carried forward, not two');
+    }
+
+    /** Confirmed by the operator as its company takes it back: one of the two, and time is covered only by the confirmation. */
+    public function testAPaymentConfirmedWhileItsCompanyWithdrawsItIsOneOrTheOther(): void
+    {
+        [$operator, $declaration] = $this->declaredPayment();
+        $before = $this->subscription()->getTerms()->paidUntil;
+
+        $outcomes = Race::run(WithdrawWhileConfirmingPayment::class, 2, ['company' => $this->companyId(), 'declaration' => $declaration->getId()->toRfc4122(), 'account' => $operator->getId()->toRfc4122()]);
+
+        $this->oneWonOneRefused($outcomes, 'already decided or withdrawn');
+        $this->em()->clear();
+        $status = $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declaration->getId()->toRfc4122()]);
+        self::assertContains($status, ['confirmed', 'withdrawn']);
+        self::assertSame('confirmed' === $status, $this->subscription()->getTerms()->paidUntil > $before, 'covered when confirmed, and only then');
     }
 
     /**
@@ -217,6 +229,37 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         self::assertSame(0, $this->rows('SELECT count(*) FROM invoice_reminder WHERE invoice_id = ?', $invoice));
+    }
+
+    /** Read before the correction, the lot looks expired: a release written then would stand on goods now in date. */
+    public function testALotReleasedWhileItsDateIsCorrectedKeepsNoRelease(): void
+    {
+        $product = $this->serialProduct(ProductTracking::Lot);
+        static::getContainer()->get(KeepStock::class)->receive($this->freshCompany(), Uuid::fromString($product), Uuid::fromString($this->defaultPlace()), '1', null, new NamedLot('L-0001', new \DateTimeImmutable(self::dayOf($this->company, '-3 days'))));
+        $lot = Rows::text($this->em()->getConnection()->fetchOne("SELECT id FROM stock_lot WHERE product_id = ? AND code = 'L-0001'", [$product]));
+
+        $outcomes = Race::run(CorrectLotDateWhileReleasing::class, 2, ['company' => $this->companyId(), 'lot' => $lot, 'day' => self::dayOf($this->company, '+30 days'), 'actor' => Uuid::v7()->toRfc4122(), 'signal' => Signal::draw()]);
+
+        $this->oneWonOneRefused($outcomes, 'is still in date');
+        self::assertSame(0, $this->rows('SELECT count(*) FROM stock_lot WHERE id = ? AND released_at IS NOT NULL', $lot), 'in date, with no release');
+    }
+
+    /** Two people cancel one receipt: the order's row holds the second, whose goods are given back once. */
+    public function testOneReceiptCancelledTwiceAtOnceTakesItsGoodsBackOnce(): void
+    {
+        $company = $this->freshCompany();
+        $order = Uuid::fromString($this->draft('purchase-orders', $this->vendor()));
+        $workflow = static::getContainer()->get(PurchaseOrderWorkflow::class);
+        $line = $workflow->send($company, $order, null)->getLines()[0];
+        $today = new \DateTimeImmutable(self::dayOf($this->company));
+        $receipt = $workflow->receive($company, $order, $today, null, [new ReceivedGoods($line->getId(), Uuid::fromString($this->defaultPlace()), $line->getQuantity())], true, null, null);
+        $before = Rows::text($this->em()->getConnection()->fetchOne('SELECT SUM(quantity) FROM stock_movement WHERE product_id = ?', [$this->productId]));
+
+        $outcomes = Race::run(CancelReceipt::class, 2, ['company' => $this->companyId(), 'order' => $order->toRfc4122(), 'receipt' => $receipt->getId()->toRfc4122()]);
+
+        $this->oneWonOneRefused($outcomes, 'was cancelled already');
+        $after = Rows::text($this->em()->getConnection()->fetchOne('SELECT SUM(quantity) FROM stock_movement WHERE product_id = ?', [$this->productId]));
+        self::assertSame($line->getQuantity(), Decimal::format(Decimal::of($before)->sub(Decimal::of($after)), 3), 'taken off the shelves once');
     }
 
     /** A loss taken back brings the piece back while somebody receives it again: whichever holds its number first wins. */
@@ -442,6 +485,26 @@ final class LockSitesRaceTest extends SaleRaceTestCase
     private function establishmentOf(?Uuid $place): string
     {
         return Rows::text($this->em()->getConnection()->fetchOne('SELECT establishment_id::text FROM stock_location WHERE id = ?', [$place?->toRfc4122()]));
+    }
+
+    /** @return array{User, PaymentDeclaration} an operator, and the payment the company declared that waits for one */
+    private function declaredPayment(): array
+    {
+        $operator = $this->createUser('op-'.bin2hex(random_bytes(6)).'@twes.local', self::OWNER_PASSWORD, operator: true);
+        $this->login($operator->getEmail()->value, self::OWNER_PASSWORD);
+        $this->stepUp(self::OWNER_PASSWORD);
+        $this->sendJson('PUT', '/api/platform/companies/'.$this->companyId().'/subscription', [
+            'periodCount' => 1, 'periodUnit' => 'month', 'trialEndsOn' => null, 'paidThrough' => self::dayOf($this->company, '+30 days'),
+            'price' => null, 'currency' => null, 'graceDays' => null, 'unpaidMode' => null, 'holdDays' => null, 'version' => 0,
+        ]);
+        self::assertResponseIsSuccessful();
+        $declaration = static::getContainer()->get(ManageSubscriptionPayments::class)->declare(
+            $this->freshCompany(),
+            new DeclaredPayment('600.000', 'TND', SubscriptionPaymentMethod::Cash, self::dayAsDate($this->company, '-1 day')),
+            Uuid::fromString($this->sellerId),
+        );
+
+        return [$operator, $declaration];
     }
 
     /** @param list<Outcome> $outcomes */

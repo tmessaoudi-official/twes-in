@@ -1,0 +1,16 @@
+{
+  "receipt_cost_fix": {
+    "title": "Corriger le coût de la réception",
+    "intro": "Saisissez ce qu’une unité a vraiment coûté. La part du stock déjà sorti corrige le coût des ventes, et le stock restant prend le nouveau coût.",
+    "now": "Coût actuel",
+    "none": "aucun coût",
+    "nobody": "moyenne du stock, personne ne l’a saisi",
+    "typed_by": "saisi par",
+    "replaced": "Coûts remplacés",
+    "until": "Jusqu’au",
+    "replaced_by": "corrigé par",
+    "keep": "Garder ce coût",
+    "fix": "Corriger le coût",
+    "fixed": "Coût de la réception corrigé."
+  }
+}

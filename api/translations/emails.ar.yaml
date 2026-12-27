@@ -21,6 +21,18 @@ signup:
         intro: 'طلب أحدهم فتح حساب على %product% بهذا العنوان، وله حساب بالفعل.'
         call_to_action: 'تسجيل الدخول'
         ignore: 'إن لم تكن أنت، فتجاهل هذه الرسالة: لم يتغيّر شيء.'
+email_change:
+    subject: 'رمزك لتغيير العنوان في %product%'
+    heading: 'أكّد عنوانك الجديد'
+    intro: 'يريد شخص، وهو أنت على الأرجح، تسجيل الدخول إلى %product% بهذا العنوان. أدخل هذا الرمز في «حسابي»، حيث طُلب التغيير.'
+    expires: 'مدة صلاحية الرمز بالدقائق: %minutes%، ويُستعمل مرة واحدة.'
+    ignore: 'إن لم تطلب شيئًا، فتجاهل هذه الرسالة: لا يتغيّر شيء دون هذا الرمز. لا تعطه لأحد.'
+    taken:
+        subject: 'طُلب عنوانك في %product%'
+        heading: 'لهذا العنوان حساب بالفعل'
+        intro: 'طلب شخص تسجيل الدخول إلى حساب آخر في %product% بهذا العنوان، وله حساب بالفعل.'
+        yours: 'إن كنت أنت، فسجّل الدخول بهذا العنوان، أو اختر عنوانًا آخر للحساب الآخر: لا يتقاسم حسابان عنوانًا واحدًا.'
+        ignore: 'إن لم تكن أنت، فتجاهل هذه الرسالة: لم يتغيّر شيء.'
 password_reset:
     subject: 'إعادة تعيين كلمة المرور على %product%'
     heading: 'اختر كلمة مرور جديدة'
@@ -92,10 +104,12 @@ notification:
         subscription_stopped: 'أُوقف الاشتراك'
         subscription_lapsing: 'اشتراك يقترب من نهايته'
         subscription_payment_declared: 'دفع صرّحت به شركة'
+        subscription_payment_withdrawn: 'دفع مصرّح به سحبته شركة'
         subscription_payment_decided: 'ردّ على دفعك'
         company_closed_down: 'أُغلقت الشركة'
         company_reopened: 'أُعيد فتح الشركة'
         company_removal_near: 'حذف قريب لشركة مغلقة'
+        company_removal_due: 'حذف قريب لشركة مغلقة'
         signup_awaiting_approval: 'شركة في انتظار الموافقة'
         installation_security_updated: 'تحديث أمني مُطبَّق'
     types:
@@ -146,12 +160,14 @@ notification:
         subscription_stopped: 'أوقفت المنصّة اشتراك %company%: لم يعد أيّ دفع منتظرًا، ويبقى الوصول كاملًا.'
         subscription_lapsing: 'اشتراك %company% مغطّى حتّى %covered_until%. دون دفع قبل %grace_until%، سيُقيَّد الوصول: صرّح بدفعك في «الاشتراك».'
         subscription_payment_declared: 'صرّحت %company% بدفع مبلغ %amount% %currency%.'
+        subscription_payment_withdrawn: 'سحبت %company% الدفع بمبلغ %amount% %currency% الذي صرّحت به: لم يبقَ ما يجب التحقّق منه.'
         subscription_payment_decided: 'تلقّى دفعك بمبلغ %amount% %currency% ردًّا.'
         subscription_payment_decided_confirmed: 'تمّ تأكيد دفعك بمبلغ %amount% %currency% لـ %company%.'
         subscription_payment_decided_refused: 'تعذّر تأكيد دفعك بمبلغ %amount% %currency% لـ %company%. يمكنك التصريح بدفعة أخرى.'
         company_closed_down: 'أغلق %by% %company%: لا يُنشأ فيها شيء ولا يُعدَّل بعد الآن. يمكن لمالك إعادة فتحها حتى %reopen_until%؛ وتُحفظ وثائقها حتى %retain_until%.'
         company_reopened: 'أعاد %by% فتح %company%: يمكن العمل فيها من جديد.'
         company_removal_near: 'ستُحذف %company% المغلقة نهائيًا مع كلّ بياناتها بعد %retain_until%. نزّل قبل ذلك ما يجب أن تحتفظ به.'
+        company_removal_due: 'ستُحذف %company% المغلقة نهائيًا مع كلّ بياناتها بعد %retain_until%. وقد نُبّه مالكوها إلى تنزيل ما يجب أن يحتفظوا به.'
         signup_awaiting_approval: 'سجّلت %company% (%email%) وهي في انتظار موافقتك في صفحة المنصّة.'
         installation_security_updated: 'انتقل هذا الحاسوب إلى الإصدار %version% (بعد الإصدار %previous%): يصلح خللًا أمنيًّا، وطُبِّق دون انتظار نافذة التحديث.'
     open: 'فتح %product%'
@@ -226,6 +242,12 @@ security_notice:
     recovery_codes_renewed:
         heading: 'رموز نجدة جديدة'
         body: 'أُنشئت رموز نجدة جديدة لحسابك: لم تعد الرموز السابقة صالحة.'
+    email_change_asked:
+        heading: 'طلب تغيير العنوان'
+        body: 'طلب شخص تسجيل الدخول إلى حسابك بعنوان آخر. يبقى هذا العنوان عنوانك ما لم يُدخَل الرمز المرسل إلى العنوان الجديد. تغيير كلمة مرورك يلغي الطلب.'
+    email_changed:
+        heading: 'تغيير عنوان تسجيل الدخول'
+        body: 'أصبح حسابك يسجّل الدخول بعنوان آخر: لم يعد هذا العنوان يفتحه.'
     factors_replaced:
         heading: 'إعادة تعيين عوامل تسجيل الدخول'
         body: 'أزال المسؤول عن تثبيتك عوامل التحقق الثانية من حسابك (تطبيق المصادقة ورموز النجدة، ومفاتيح المرور عند الاقتضاء) وأنهى كل جلساتك. عند تسجيل دخولك التالي بكلمة مرورك، ستضبط عاملًا جديدًا.'
@@ -272,6 +294,7 @@ security_notice:
     passkey: 'المفتاح المعني:'
     if_you: 'إن كنت أنت صاحب هذا التغيير، فلا شيء عليك فعله.'
     not_you: 'إن لم تكن أنت وما زلت تستطيع تسجيل الدخول، فغيّر كلمة مرورك في «حسابي»، ثم تحقّق من «التحقق بخطوتين».'
+    address_left_not_you: 'إن لم تكن أنت، فراسل فورًا المسؤول عن تثبيتك: يستطيع إغلاق الوصول إلى هذا الحساب في الحال.'
     locked_out: 'إن لم تعد تستطيع تسجيل الدخول، فاستعمل «نسيت كلمة المرور» أو رمز نجدة، أو اطلب ذلك من المسؤول عن تثبيتك.'
 modules:
     customers: 'الحرفاء'

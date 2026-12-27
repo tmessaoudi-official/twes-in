@@ -17,6 +17,7 @@ use App\Files\Application\DeleteLeftBytes;
 use App\Files\Application\Files;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
+use App\Identity\Application\Account\Email\MailEmailChangeCode;
 use App\Identity\Application\Account\KeepAccountLanguage;
 use App\Identity\Application\Login\PasswordAttempts;
 use App\Identity\Application\Mfa\Passkey\PasskeyAssertions;
@@ -35,6 +36,7 @@ use App\Module\DeliveryNotes\Application\Quotes\DeliverQuotes;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Merge\CarryMergedStock;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
+use App\Module\Inventory\Application\ReceiptCost\CorrectReceiptCost;
 use App\Module\Inventory\Application\Reversal\TakeBackStockMovement;
 use App\Module\Inventory\Application\StockMap\DrawStockMap;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
@@ -99,11 +101,13 @@ final class CommandsAndQueriesTest extends TestCase
         DrawStockMap::class => 'it composes the venue and the stock locations, each recording its own entry',
         KeepStock::class => 'the movements are the record, each staged as a live change',
         TakeBackStockMovement::class => 'the reversal is itself the record, keeping who took back which movement, staged as a live change',
+        CorrectReceiptCost::class => 'the corrections booked are themselves the record, keeping the cost replaced, who had typed it, who put it right and when, staged as a live change',
         MoveStockForDeliveryNotes::class => 'a part of validating or cancelling a delivery note, whose use case records it',
         DeliverQuotes::class => 'the draft note goes through ManageDeliveryNotes, which records it with the quote it delivers',
         DeliverInvoices::class => 'the draft note goes through ManageDeliveryNotes, which records it with the invoice it delivers',
         PhonePairings::class => 'a phone lent to a tab for a while, nothing the company keeps',
         MailInvitation::class => 'the worker mailing an invitation whose creation was recorded',
+        MailEmailChangeCode::class => 'the worker mailing the code of a change of address whose asking was recorded',
         LiftMemberLock::class => 'the accounts\' LiftPasswordLock, which it calls through its PasswordLocks port, records it in the company\'s journal',
         AllocateNumber::class => 'a part of issuing, inside the transaction of the document it numbers, which records it',
         SealInvoiceChains::class => 'the chain is itself the record: issuing seals within its own audited transaction, and the start seals what an earlier release issued, which no person changes',
@@ -118,7 +122,7 @@ final class CommandsAndQueriesTest extends TestCase
         ResealSecondFactors::class => 'the same secrets under a new key, run on the console with the service stopped, which no person changes; the runbook is its record',
         TellInstallation::class => 'a line of the shop\'s own script, with no actor: it changes nothing but the notifications it leaves, which are its record',
         TellLapsingSubscriptions::class => 'a scheduled run with no actor: it marks the end of covered time told, outside the terms and their version, and its notification is the signal',
-        TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told, outside its version, and its notification is the signal',
+        TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told and until when it said it is kept, outside its version, and its notification is the signal',
         TellOperatorsOfUnsentMail::class => 'the worker telling of a mail it gave up on, with no actor: it changes nothing but the notifications it leaves, which are its record',
         TellGrantsEndedByTheInstallation::class => 'a start with no actor: the end it tells of is journalled by the installation that gave it, and its notification is the signal',
         FollowMovedTexts::class => 'the start copying a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',

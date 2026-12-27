@@ -225,6 +225,8 @@ export interface Payment {
   method: PaymentMethod;
   reference: string | null;
   notes: string | null;
+  /** Made of the credit kept for the customer rather than of new money: said so in place of its method. */
+  fromCredit: boolean;
 }
 
 /** Money paid beyond an invoice with nothing left due, kept to the customer's credit (a « trop-perçu »). */
@@ -470,6 +472,8 @@ export interface EstablishmentOption {
   code: string;
   name: string;
   isDefault: boolean;
+  /** Switched off, it is offered to no other document than those naming it. */
+  isActive: boolean;
 }
 
 /** One customer as a picker answers it: what a document header starts from. */
@@ -500,6 +504,8 @@ export interface ProductOption {
   defaultTaxComponentIds: string[];
   /** Whether a line of it names the lot or serial sold. */
   tracking: ProductTracking;
+  /** Whether a new line may name it: a product switched off is read by id alone, for what already names it. */
+  active: boolean;
   /** The product's main photo, which the line's picker shows beside its words; null when it has none. */
   mainPhotoId: string | null;
 }

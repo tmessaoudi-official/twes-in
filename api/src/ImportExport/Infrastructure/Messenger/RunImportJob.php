@@ -21,6 +21,7 @@ use App\ImportExport\Application\Export\UnknownExportSubject;
 use App\ImportExport\Application\Export\UnwritableExport;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\RunImport;
+use App\ImportExport\Application\Undo\ImportNotRestored;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
 use App\ImportExport\Application\Undo\UndoImport;
 use App\ImportExport\Application\Undo\UnknownImportRun;
@@ -111,6 +112,8 @@ final readonly class RunImportJob
     public const string FILE_UNPREPARED = 'file_unprepared';
     /** Records written since in the way of a restore; the report names their table. */
     public const string RESTORE_CONFLICT = 'restore_conflict';
+    /** Stock counted, gone out or held otherwise since the undo in the way of its import's restore; the report names where. */
+    public const string RESTORE_STOCK_STANDS = 'restore_stock_stands';
     /** The live change a job's end is said as, to whoever sent it: the screen waiting on it reads it again. */
     public const string KIND = 'import_job';
     public const string ENDED = 'import_job.ended';
@@ -294,6 +297,11 @@ final readonly class RunImportJob
         } catch (RemovalNoLongerPending $over) {
             return [ImportJobStatus::Refused, $over->reason, null];
         } catch (RemovalConflict $conflict) {
+            $stock = $conflict->getPrevious();
+            if ($stock instanceof ImportNotRestored) {
+                return [ImportJobStatus::Refused, self::RESTORE_STOCK_STANDS, ['stands' => $stock->stands]];
+            }
+
             return [ImportJobStatus::Refused, self::RESTORE_CONFLICT, ['table' => $conflict->table]];
         } catch (UnknownRecords) {
             return [ImportJobStatus::Refused, self::NOT_FOUND, null];

@@ -110,10 +110,6 @@ final class SignupResource
     #[Groups([self::COMPLETE])]
     public string $countryCode = '';
 
-    #[Assert\NotBlank(groups: [self::COMPLETE])]
-    #[Groups([self::COMPLETE])]
-    public string $timezone = '';
-
     #[ApiProperty(writable: false)]
     #[Groups([self::COMPLETED])]
     public ?string $userId = null;

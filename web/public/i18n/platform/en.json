@@ -250,8 +250,8 @@
           "name": "Publisher’s name or company name",
           "address": "Registered address",
           "registration": "Registration (RNE, RCS, tax number…)",
-          "email": "Contact address",
-          "phone": "Phone",
+          "email": "Publisher’s contact address",
+          "phone": "Publisher’s phone",
           "director": "Director of publication"
         },
         "host": {
@@ -324,6 +324,7 @@
         "account_deletion": "Account deletions",
         "account_deletion_kept": "Accounts kept",
         "company_decision": "Decisions on a company",
+        "email_change": "Changes of email address",
         "invitation": "Invitations",
         "notification": "Notifications",
         "password_reset": "Forgotten passwords",
@@ -389,6 +390,12 @@
     "overrides": {
       "title": "Values changed on this installation",
       "intro": "Each setting below holds a value chosen here. “Reset” takes it back to the shipped default; “Undo” on the message puts it back."
+    },
+    "unpaid": {
+      "title": "Unpaid subscriptions",
+      "intro": "What a company keeps once its period, its days of grace and any payment waiting are over. It holds for every company whose own subscription does not say otherwise; “Locked” leaves its members the subscription page alone.",
+      "save": "Save",
+      "saved": "Access of unpaid companies saved."
     }
   }
 }

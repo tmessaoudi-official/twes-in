@@ -102,7 +102,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             // The customers kept: a customer merged into another counts as the one kept, so only the customer each
             // invoice names is joined, by its key, for the one it points at; the names are the page's business.
             self::LATE_CUSTOMER => ['SELECT COUNT(*) FROM (SELECT 1 FROM invoice i JOIN customer cn ON cn.id = i.customer_id WHERE '.self::LATE_WHERE.' GROUP BY '.KeptRecords::id('cn').') late', ...$this->lateBindings($company, $today)],
-            self::UNSOLD_PRODUCTS => ['SELECT COUNT(*) FROM ('.$this->unsoldFrom().') unsold', ...$this->unsoldBindings($company, $today)],
+            self::UNSOLD_PRODUCTS => ['SELECT COUNT(*) FROM ('.self::unsoldFrom().') unsold', ...$this->unsoldBindings($company, $today)],
             self::INSTRUMENTS_DUE => ['SELECT COUNT(*) FROM payment_instrument pi WHERE '.self::INSTRUMENTS_WHERE, ...$this->dueBindings($company, $today)],
             self::REGIME_REFUSES_TAX => ['SELECT COUNT(*) '.self::REFUSED_DRAFTS.' AND '.LeftOutTaxes::any(self::DRAFT_TAX_IDS, 'c.tax_regime_id'), $this->refusedBindings($company), []],
             default => throw new \LogicException(\sprintf('The invoices watch has no %s.', $kind)),
@@ -170,7 +170,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
     {
         [$params, $types] = $this->unsoldBindings($company, $today);
         $rows = $this->connection->fetchAllAssociative(
-            $this->unsoldFrom().' ORDER BY p.reference, p.id LIMIT :limit OFFSET :offset',
+            self::unsoldFrom().' ORDER BY p.reference, p.id LIMIT :limit OFFSET :offset',
             $params + $paging,
             $types,
         );
@@ -295,18 +295,18 @@ final readonly class InvoiceWatch implements DeclaresWatch
     }
 
     /**
-     * The products to list, unordered and unpaged: the count wraps it and the page orders and cuts it. Not sold since the
-     * threshold is a `NOT EXISTS`, which stops at the first recent sale: a product that sells is answered in a few rows,
-     * and one that does not has few rows to read.
+     * The products to list, unordered and unpaged: the count wraps it and the page orders and cuts it. What was sold since
+     * the threshold is one set of the records kept, which the products are held against: asked of each product in turn,
+     * every one of them would be compared with every line sold since.
      */
-    private function unsoldFrom(): string
+    public static function unsoldFrom(): string
     {
         return "SELECT p.id, p.name, p.reference, CAST(p.created_at AS date) AS created
                   FROM product p
                  WHERE p.company_id = :company AND p.is_active AND p.kind = 'goods' AND p.created_at < :since
                    AND NOT EXISTS (
-                       SELECT 1 FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id
-                        WHERE ".KeptRecords::among('l.product_id', 'product', 'p.id').' AND i.document_type = :type AND i.status IN (:sold) AND i.issue_date >= :since
+                       SELECT 1 FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id JOIN product s ON s.id = l.product_id
+                        WHERE i.company_id = :company AND ".KeptRecords::id('s').' = p.id AND i.document_type = :type AND i.status IN (:sold) AND i.issue_date >= :since
                    )';
     }
 

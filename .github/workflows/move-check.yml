@@ -23,6 +23,7 @@ on:
       - compose.onprem-tailnet.yaml
       - compose.onprem-public.yaml
       - compose.release.yaml
+      - docs/RUNBOOK.md
       - infra/onprem/**
       - infra/postgres/**
       - scripts/lib/edge-ports.sh

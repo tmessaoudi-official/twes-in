@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application\Reversal;
 
+use App\Module\Inventory\Application\ReceiptCost\CostsGivenBack;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\StockMovementNotFound;
 use App\Module\Inventory\Application\Watch\RaiseStockAlerts;
@@ -17,6 +18,7 @@ use App\Module\Inventory\Domain\Exception\StockMovementNotTakenBack;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockLotRepository;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
+use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
@@ -40,6 +42,8 @@ final readonly class TakeBackStockMovement
 {
     /** A receipt taken back had moved the product's cost, which stays where it is: said to whoever took it back. */
     public const string REVERSED_COST_KEPT = 'stock.reversed_cost_kept';
+    /** Goods sold meanwhile had left at an average the receipt had moved: what that changed of the cost of sales, signed. */
+    public const string REVERSED_COST_OF_SALES = 'stock.reversed_cost_of_sales';
 
     public function __construct(
         private StockMovementRepository $movements,
@@ -50,6 +54,7 @@ final readonly class TakeBackStockMovement
         private ?RaiseStockAlerts $alerts = null,
         private ?ReceiptCosts $receiptCosts = null,
         private ?Effects $effects = null,
+        private ?CostsGivenBack $costsGivenBack = null,
     ) {
     }
 
@@ -71,18 +76,14 @@ final readonly class TakeBackStockMovement
                 throw new StockMovementNotTakenBack($refused, \sprintf('A movement from %s is not taken back here.', $asked->getSourceType()));
             }
             $legs = $this->legsOf($company, $asked);
-            $this->held($legs);
-            // A cost entered while this waited is the worth the goods leave at.
-            $this->movements->readAgain(...$legs);
-            $reversed = $this->movements->reversalsOf(array_map(static fn (StockMovement $leg): Uuid => $leg->getId(), $legs), $company->getId());
-            if ([] !== $reversed) {
-                throw new StockMovementNotTakenBack('reversed', 'This movement was already taken back.');
-            }
+            $this->holdAsTheyStand($company, $legs);
             $now = $this->clock->now();
             $reversals = [];
             $answer = null;
+            $share = null;
             foreach ($legs as $leg) {
                 $this->standsOn($leg);
+                $share = StockMovement::SOURCE_RECEIPT === $leg->getSourceType() ? $this->costsGivenBack?->share($leg) : null;
                 $reversal = StockMovement::takenBack($leg, $actorUserId, $now);
                 $this->inStockOnce($reversal);
                 $reversals[] = $reversal;
@@ -91,18 +92,96 @@ final readonly class TakeBackStockMovement
                 }
             }
             $this->movements->save(...$reversals);
-            $this->alerts?->raise($reversals);
-            $product = $asked->getProduct();
-            $this->liveChanges->stage(new LiveChange('stock', $product->getId(), 'stock.reversed', $actorUserId, $company->getId()));
-            if (StockMovement::SOURCE_RECEIPT === $asked->getSourceType()) {
-                $cost = $this->receiptCosts?->movedBy($company, $product, $asked->getId());
-                if (null !== $cost) {
-                    $this->effects?->said(new Effect(self::REVERSED_COST_KEPT, $product->getId(), ['cost' => $costShown ? $cost : null]));
-                }
+            if (null !== $share) {
+                $this->movements->saveValued(StockMovement::costGivenBack($reversals[0], $share));
             }
+            $this->alerts?->raise($reversals);
+            $this->said($company, $asked->getProduct(), $share, StockMovement::SOURCE_RECEIPT === $asked->getSourceType() ? [$asked] : [], $costShown, $actorUserId);
 
             return $answer ?? throw new \LogicException('The movement asked for is one of its own legs.');
         });
+    }
+
+    /**
+     * What the lines of an order's receipt had put on the shelves, taken back with the receipt, which its order cancels:
+     * all of it or none. Two lines of the same goods are taken back one after the other, each reading what the other
+     * left. A line that moved nothing has nothing to give back.
+     *
+     * @param list<Uuid> $receiptLineIds
+     *
+     * @throws StockMovementNotTakenBack
+     */
+    public function takeBackReceived(Company $company, array $receiptLineIds, ?Uuid $actorUserId, bool $costShown): void
+    {
+        $this->transactions->run(function () use ($company, $receiptLineIds, $actorUserId, $costShown): void {
+            $received = array_merge(...array_map(fn (Uuid $line): array => $this->movements->ofSource(StockMovement::SOURCE_RECEIPT, $line, $company->getId()), $receiptLineIds));
+            if ([] === $received) {
+                return;
+            }
+            $this->holdAsTheyStand($company, $received);
+            $now = $this->clock->now();
+            $reversals = [];
+            /** @var array<string, array{product: Product, share: ?numeric-string, receipts: list<StockMovement>}> $products */
+            $products = [];
+            foreach ($received as $movement) {
+                $this->standsOn($movement);
+                $share = $this->costsGivenBack?->share($movement);
+                $reversal = StockMovement::takenBack($movement, $actorUserId, $now, withItsReceipt: true);
+                $this->movements->save($reversal);
+                $reversals[] = $reversal;
+                $product = $movement->getProduct();
+                $products[$product->getId()->toRfc4122()] ??= ['product' => $product, 'share' => null, 'receipts' => []];
+                $products[$product->getId()->toRfc4122()]['receipts'][] = $movement;
+                if (null !== $share) {
+                    $this->movements->saveValued(StockMovement::costGivenBack($reversal, $share));
+                    $soFar = $products[$product->getId()->toRfc4122()]['share'] ?? '0';
+                    $products[$product->getId()->toRfc4122()]['share'] = new Number($soFar)->add($share)->value;
+                }
+            }
+            $this->alerts?->raise($reversals);
+            foreach ($products as ['product' => $product, 'share' => $share, 'receipts' => $receipts]) {
+                $this->said($company, $product, $share, $receipts, $costShown, $actorUserId);
+            }
+        });
+    }
+
+    /**
+     * Held, then read again: a cost entered while this waited is the worth the goods leave at.
+     *
+     * @param list<StockMovement> $movements
+     *
+     * @throws StockMovementNotTakenBack when one of them was taken back already
+     */
+    private function holdAsTheyStand(Company $company, array $movements): void
+    {
+        $this->held($movements);
+        $this->movements->readAgain(...$movements);
+        if ([] !== $this->movements->reversalsOf(array_map(static fn (StockMovement $movement): Uuid => $movement->getId(), $movements), $company->getId())) {
+            throw new StockMovementNotTakenBack('reversed', 'This movement was already taken back.');
+        }
+    }
+
+    /**
+     * What taking back changed beyond the shelves, said to whoever did it: the cost of sales corrected by `$share`, and
+     * the product's cost one of its `$receipts` had moved, which stays.
+     *
+     * @param ?numeric-string     $share
+     * @param list<StockMovement> $receipts
+     */
+    private function said(Company $company, Product $product, ?string $share, array $receipts, bool $costShown, ?Uuid $actorUserId): void
+    {
+        if (null !== $share) {
+            $this->effects?->said(new Effect(self::REVERSED_COST_OF_SALES, $product->getId(), ['costOfSales' => $costShown ? new Number($share)->mul(-1)->round(4)->value : null]));
+        }
+        $this->liveChanges->stage(new LiveChange('stock', $product->getId(), 'stock.reversed', $actorUserId, $company->getId()));
+        foreach ($receipts as $receipt) {
+            $cost = $this->receiptCosts?->movedBy($company, $product, $receipt->getId());
+            if (null !== $cost) {
+                $this->effects?->said(new Effect(self::REVERSED_COST_KEPT, $product->getId(), ['cost' => $costShown ? $cost : null]));
+
+                return;
+            }
+        }
     }
 
     /** @return list<StockMovement> the movement, or both legs of a move */
@@ -149,11 +228,11 @@ final readonly class TakeBackStockMovement
         $product = $leg->getProduct();
         $location = $leg->getLocation();
         if ($this->movements->countedSince($product->getId(), $location->getId(), $leg->getAt(), null, $leg->getCompany()->getId())) {
-            throw new StockMovementNotTakenBack('counted_since', \sprintf('%s was counted at %s since: count it again.', $product->getReference(), $location->getCode()));
+            throw new StockMovementNotTakenBack('counted_since', \sprintf('%s was counted at %s since: count it again.', $product->getReference(), $location->getCode()), ['reference' => $product->getReference(), 'place' => $location->getCode()]);
         }
         $left = new Number($this->movements->onHand($product->getId(), $location->getId(), $leg->getLot()?->getId()))->sub($leg->getQuantity());
         if (-1 === $left->compare(0)) {
-            throw new StockMovementNotTakenBack('below_zero', \sprintf('Goods of %s left %s since: taking it back would leave less than nothing.', $product->getReference(), $location->getCode()));
+            throw new StockMovementNotTakenBack('below_zero', \sprintf('Goods of %s left %s since: taking it back would leave less than nothing.', $product->getReference(), $location->getCode()), ['reference' => $product->getReference(), 'place' => $location->getCode()]);
         }
     }
 

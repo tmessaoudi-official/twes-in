@@ -18,6 +18,12 @@ interface StockLotRepository
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?StockLot;
 
+    /**
+     * The lot, its row held until the current transaction ends and read again under that hold, so a release and a
+     * correction of its date are decided one after the other. Taken inside a transaction only.
+     */
+    public function heldOfIdInCompany(Uuid $id, Uuid $companyId): ?StockLot;
+
     /** The product's lot under that code, exactly as written. */
     public function ofCode(Uuid $productId, string $code): ?StockLot;
 

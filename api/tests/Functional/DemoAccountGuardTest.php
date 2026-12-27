@@ -58,6 +58,7 @@ final class DemoAccountGuardTest extends ApiTestCase
         '_api_/me/companies_get_collection',
         '_api_/me/company-at-sign-in_put',
         '_api_/me/company_post',
+        'api_auth_account_email_change',
         'api_auth_customer_screen_leave',
         'api_auth_demo',
         'api_auth_demo_availability',

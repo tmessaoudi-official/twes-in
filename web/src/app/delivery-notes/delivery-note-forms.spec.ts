@@ -27,8 +27,8 @@ const options: DeliveryNoteOptions = {
   currency: 'TND',
   currencyScale: 3,
   establishments: [
-    { id: 'e0', code: 'DEPOT', name: 'Dépôt', isDefault: false },
-    { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true },
+    { id: 'e0', code: 'DEPOT', name: 'Dépôt', isDefault: false, isActive: true },
+    { id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true, isActive: true },
   ],
   retiredUnits: [],
   retiredTaxes: [],
@@ -74,6 +74,7 @@ const laptop: ProductOption = {
   unitPriceNet: '1250.5000',
   defaultTaxComponentIds: ['t1', 't2'],
   tracking: 'none',
+  active: true,
   mainPhotoId: null,
 };
 
@@ -214,6 +215,24 @@ describe('delivery note forms', () => {
     ]);
     expect(byId.get('deliveryDate')?.kind).toBe('date');
     expect(byId.get('customerReference')?.maxLength).toBe(64);
+  });
+
+  it('offers no establishment switched off but the one the note already names', () => {
+    const closed = {
+      ...options,
+      establishments: options.establishments.map((row) => ({
+        ...row,
+        isActive: row.code !== 'DEPOT',
+      })),
+    };
+    const offered = (row: Parameters<typeof deliveryNoteForm>[1]) =>
+      deliveryNoteForm(closed, row)
+        .sections.flatMap((section) => section.fields)
+        .find((field) => field.id === 'establishmentId')
+        ?.options?.map((option) => option.label);
+    const depot = options.establishments.find((row) => row.code === 'DEPOT')!.id;
+    expect(offered(null)).toEqual(['SIEGE · Siège']);
+    expect(offered({ ...validated, establishmentId: depot })).toContain('DEPOT · Dépôt');
   });
 
   it('starts a new note at the default establishment and an existing one at its values', () => {

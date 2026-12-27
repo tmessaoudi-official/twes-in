@@ -54,6 +54,7 @@ final readonly class ShopSettings implements DeclaresSettings
         yield new SettingDefinition('shop.side-door', SettingType::Enum, 'open', $c, $l, 'settings.shop.side_door', 'shop', choices: ['open', 'shut']);
         yield new SettingDefinition('platform.seats', SettingType::Int, 1, $c, $l, 'settings.platform.seats', 'core');
         yield new SettingDefinition('platform.phone', SettingType::Text, '', $c, $l, 'settings.platform.phone', 'core');
+        yield new SettingDefinition('platform.door', SettingType::Bool, false, $c, $l, 'platform.signup.door', 'core');
         yield new SettingDefinition('shop.list.<id>', SettingType::Json, null, $c, $l, 'settings.shop.list', 'shop', keyPattern: self::LIST);
     }
 }
@@ -70,11 +71,12 @@ translations() {
   for language in fr en; do
     DROP="$drop" python3 -c '
 import json, os, sys
-doc = {"settings": {"chains": {"parties": "Clients", "venue": "Plan"}, "platform": {"seats": "Places"},
+doc = {"settings": {"chains": {"parties": "Clients", "venue": "Plan"}, "platform": {"seats": "Places", "phone": "Téléphone"},
                     "shop": {"hours": "Horaires", "colour": "Couleur", "side_door": "Porte",
                              "hours_hint": "Les heures d’ouverture.", "colour_hint": "La couleur.",
                              "side_door_hint": "Si la porte du côté est ouverte."},
-                    "choices": {"shop": {"side-door": {"open": "Ouverte", "shut": "Fermée"}}}}}
+                    "choices": {"shop": {"side-door": {"open": "Ouverte", "shut": "Fermée"}}}},
+       "platform": {"signup": {"door": "Porte ouverte"}}}
 drop = os.environ["DROP"]
 if drop == "label":
     del doc["settings"]["shop"]["colour"]
@@ -84,6 +86,10 @@ if drop == "choice":
     del doc["settings"]["choices"]["shop"]["side-door"]["shut"]
 if drop == "platform":
     del doc["settings"]["platform"]["seats"]
+if drop == "platform-text":
+    del doc["settings"]["platform"]["phone"]
+if drop == "platform-card":
+    del doc["platform"]["signup"]["door"]
 if drop == "hint":
     del doc["settings"]["shop"]["colour_hint"]
 if drop == "blank":
@@ -102,10 +108,10 @@ echo "setting-labels gate"
 d=$(repo) && translations "$d"
 out=$(gate --root "$d" 2>&1)
 code=$?
-# The platform's text setting and the key-pattern one are deliberately left out: no page draws their labels.
-check "a fully labelled tree passes" "$code" 0 "$out" "3 settings, 1 platform numbers, 2 choices and 2 chain headings"
+# The key-pattern setting is deliberately left out: no page draws its label.
+check "a fully labelled tree passes" "$code" 0 "$out" "3 settings, 3 platform settings, 2 choices and 2 chain headings"
 
-# The operators' page draws every whole-number platform setting by its declared label, as its delays.
+# The operators' page names every platform setting changed on the installation by its declared label, whatever its type.
 # The labels may sit in a texts part (web/public/i18n/<part>/<lang>.json), which the screens drawing them open: the
 # settings' words moved there to give the main files room under the screen texts budget.
 in_part() {
@@ -119,7 +125,7 @@ in_part() {
 d=$(repo) && translations "$d" && in_part "$d"
 out=$(gate --root "$d" 2>&1)
 code=$?
-check "labels in a texts part count" "$code" 0 "$out" "3 settings, 1 platform numbers, 2 choices and 2 chain headings"
+check "labels in a texts part count" "$code" 0 "$out" "3 settings, 3 platform settings, 2 choices and 2 chain headings"
 
 d=$(repo) && translations "$d" label && in_part "$d"
 out=$(gate --root "$d" 2>&1)
@@ -150,10 +156,21 @@ out=$(gate --root "$d" 2>&1)
 code=$?
 check "an unlabelled platform number fails" "$code" 1 "$out" "settings.platform.seats"
 
+d=$(repo) && translations "$d" platform-text
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "an unlabelled platform text setting fails" "$code" 1 "$out" "settings.platform.phone"
+
+# One a card of the operators' page draws is named by the card's own words, which its declaration gives.
+d=$(repo) && translations "$d" platform-card
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a platform setting named by a card's words is held too" "$code" 1 "$out" "platform.signup.door"
+
 d=$(repo) && translations "$d"
 out=$(SETTING_LABELS_FLOOR=2 SETTING_CHAINS_FLOOR=2 SETTING_CHOICES_FLOOR=2 SETTING_PLATFORM_FLOOR=99 bash "$GATE" --root "$d" 2>&1)
 code=$?
-check "too few platform numbers found is a broken pattern, not a pass" "$code" 1 "$out" "below the floor"
+check "too few platform settings found is a broken pattern, not a pass" "$code" 1 "$out" "below the floor"
 
 d=$(repo) && translations "$d" label
 out=$(gate --root "$d" 2>&1)
@@ -211,7 +228,7 @@ PY
 d=$(repo) && translations "$d" && language_tree "$d"
 out=$(gate --root "$d" 2>&1)
 code=$?
-check "a language setting's choices ask no label" "$code" 0 "$out" "4 settings, 1 platform numbers, 2 choices"
+check "a language setting's choices ask no label" "$code" 0 "$out" "4 settings, 3 platform settings, 2 choices"
 
 d=$(repo) && translations "$d" && language_tree "$d"
 python3 - "$d" <<'PY'
@@ -312,7 +329,7 @@ PY
 grep -q '$labelKey,' "$d/api/src/Shop/Application/ShopSettings.php" || echo "  FIXTURE the helper was not written"
 out=$(gate --root "$d" 2>&1)
 code=$?
-check "a label handed to the file's own function is read where it is written" "$code" 0 "$out" "3 settings, 1 platform numbers"
+check "a label handed to the file's own function is read where it is written" "$code" 0 "$out" "3 settings, 3 platform settings"
 
 # A declaration wrapped over lines is one declaration: its type and its label no longer share a line.
 d=$(repo) && translations "$d" platform

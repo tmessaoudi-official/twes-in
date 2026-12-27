@@ -16,6 +16,7 @@ import {
   DELIVERY_NOTES_MODULE,
   DELIVERY_NOTES_NAV,
 } from './delivery-notes/delivery-notes-nav';
+import { QUOTE_TEXTS } from './quotes/quote-texts';
 import { QUOTES_COMMANDS, QUOTES_MODULE, QUOTES_NAV } from './quotes/quotes-nav';
 import { INVOICES_COMMANDS, INVOICES_MODULE, INVOICES_NAV } from './invoices/invoices-nav';
 import {
@@ -436,6 +437,7 @@ export const routes: Routes = [
           moduleGuard(QUOTES_MODULE),
           permissionGuard(QUOTES_COMMANDS, '/quotes/new'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(QUOTE_TEXTS),
         ],
         loadComponent: () => import('./quotes/quote-page').then((m) => m.QuotePage),
       },
@@ -446,6 +448,7 @@ export const routes: Routes = [
           moduleGuard(QUOTES_MODULE),
           permissionGuard(QUOTES_NAV, '/quotes'),
           textsOpened(DELIVERIES_TEXTS),
+          textsOpened(QUOTE_TEXTS),
           textsOpened(RECORDS_TEXTS),
         ],
         loadComponent: () => import('./quotes/quote-page').then((m) => m.QuotePage),

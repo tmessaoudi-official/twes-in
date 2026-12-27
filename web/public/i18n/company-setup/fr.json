@@ -12,13 +12,15 @@
       "no_company": "Choisissez d’abord une entreprise.",
       "yes": "Oui",
       "no": "Non",
+      "delete_named": "Supprimer « {{name}} »",
       "section": "Établissement",
       "address_section": "Adresse",
       "copy_company_address": "Reprendre l’adresse de l’entreprise",
       "fields": {
         "code_hint": "La forme que lui donnent les numéros d’immatriculation du pays de l’entreprise.",
         "code_locked_hint": "Des documents numérotés portent ce code : il ne change plus.",
-        "isDefault_hint": "L’établissement par défaut le reste tant qu’un autre ne prend pas sa place."
+        "isDefault_hint": "L’établissement par défaut le reste tant qu’un autre ne prend pas sa place.",
+        "isActive_hint": "Désactivé, il n’est plus proposé pour un nouveau document, un nouvel emplacement ou un nouvel étage ; ce qui le nomme déjà le garde."
       },
       "errors": {
         "code_taken": "Un autre établissement porte déjà ce code.",

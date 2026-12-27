@@ -31,17 +31,18 @@ final readonly class DoctrineStatementSource implements StatementSource
     private const array TYPES = ['customers' => ArrayParameterType::STRING];
 
     private const string ACCOUNT = <<<'SQL'
-        SELECT i.issue_date AS day, i.document_type AS kind, i.number, i.id AS document_id, NULL::text AS reference,
+        SELECT i.issue_date AS day, i.document_type AS kind, i.number, i.id AS document_id, NULL::text AS reference, false AS from_credit,
                i.total_gross - i.withholding_amount AS amount,
                CASE i.document_type WHEN 'invoice' THEN 1 ELSE 2 END AS rank
           FROM invoice i
          WHERE i.company_id = :company AND i.customer_id IN (:customers) AND %1$s
         UNION ALL
-        SELECT p.payment_date, 'payment', i.number, i.id, p.reference, -p.amount, 3
+        SELECT p.payment_date, 'payment', i.number, i.id, p.reference,
+               EXISTS (SELECT 1 FROM customer_credit_entry applied WHERE applied.payment_id = p.id), -p.amount, 3
           FROM payment p JOIN invoice i ON i.id = p.invoice_id
          WHERE i.company_id = :company AND i.customer_id IN (:customers) AND %1$s
         UNION ALL
-        SELECT c.entry_date, 'credit_transfer', i.number, i.id, c.reference, c.amount, 4
+        SELECT c.entry_date, 'credit_transfer', i.number, i.id, c.reference, false, c.amount, 4
           FROM customer_credit_entry c JOIN invoice i ON i.id = c.invoice_id
          WHERE c.company_id = :company AND c.customer_id IN (:customers) AND c.kind = 'credited'
         SQL;
@@ -78,7 +79,9 @@ final readonly class DoctrineStatementSource implements StatementSource
             'kind' => self::text($row['kind']),
             'number' => self::text($row['number']),
             'documentId' => self::text($row['document_id']),
-            'reference' => null === $row['reference'] ? null : self::text($row['reference']),
+            // A payment made of the customer's credit is stored with a word of ours in the place of a reference.
+            'reference' => null === $row['reference'] || true === $row['from_credit'] ? null : self::text($row['reference']),
+            'fromCredit' => true === $row['from_credit'],
             'amount' => self::text($row['amount']),
         ], $rows);
     }

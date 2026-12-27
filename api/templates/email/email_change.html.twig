@@ -1,0 +1,14 @@
+{# The code proving a new sign-in address is read by whoever asked for it, typed on their own screen: no link to follow. #}
+<!DOCTYPE html>
+<html lang="{{ app.locale }}" dir="{{ text_direction(app.locale) }}">
+  <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #111;">
+    <div dir="{{ text_direction(app.locale) }}" lang="{{ app.locale }}">
+      <h1 style="font-size: 20px;">{{ 'email_change.heading'|trans({}, 'emails') }}</h1>
+      <p>{{ 'email_change.intro'|trans_typed({'%product%': productName}, 'emails') }}</p>
+      <p style="font-size: 28px; letter-spacing: 4px; font-weight: 700;"><bdi dir="ltr">{{ code }}</bdi></p>
+      <p style="font-size: 13px; color: #555;">{{ 'email_change.expires'|trans({'%minutes%': validForMinutes, '%count%': validForMinutes}, 'emails') }}</p>
+      <p style="font-size: 13px; color: #555;">{{ 'email_change.ignore'|trans({}, 'emails') }}</p>
+      <p dir="auto" style="font-size: 12px; color: #888;">{{ productName }}</p>
+    </div>
+  </body>
+</html>

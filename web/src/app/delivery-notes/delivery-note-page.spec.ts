@@ -87,6 +87,9 @@ class StaticLoader implements TranslateLoader {
           validated: 'Numéroté, il peut encore être livré.',
           delivered: 'Livré, il attend sa facture.',
           cancelled: 'Annulé, il peut encore être imprimé.',
+          delivered_billed: 'Livré, il peut encore être annulé.',
+          on_draft_invoice: 'Pour l’annuler, abandonnez le brouillon.',
+          on_issued_invoice: 'Une facture émise en porte une partie.',
         },
         invoiced_note: 'Ce bon est sur une facture.',
         on_invoices: 'Facturé sur',
@@ -100,7 +103,7 @@ class StaticLoader implements TranslateLoader {
 const options: DeliveryNoteOptions = {
   currency: 'TND',
   currencyScale: 3,
-  establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
+  establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true, isActive: true }],
   retiredUnits: [],
   retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
@@ -155,6 +158,7 @@ const products: ProductOption[] = [
     unitPriceNet: '1250.0000',
     defaultTaxComponentIds: ['t1'],
     tracking: 'none',
+    active: true,
     mainPhotoId: 'ph1',
   },
 ];
@@ -693,7 +697,7 @@ describe('DeliveryNotePage', () => {
         ...options,
         establishments: [
           ...options.establishments,
-          { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+          { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false, isActive: true },
         ],
       });
       note.set(draft);
@@ -2325,6 +2329,9 @@ describe('DeliveryNotePage', () => {
     expect(link?.textContent?.trim()).toBe('FAC-2026-10-00009');
     expect(link?.getAttribute('href')).toBe('/invoices/i9');
     expect(q('delivery-note-billed-already')).not.toBeNull();
+    expect(q('delivery-note-fixed')?.textContent?.trim()).toBe(
+      'Livré, il peut encore être annulé.',
+    );
     expect(q('document-action-invoice'), 'its invoice billed the goods already').toBeNull();
     expect(q('document-action-invoice-part')).toBeNull();
     expect(TestBed.inject(ScreenActions).next()?.id).not.toBe('invoice');
@@ -2354,6 +2361,23 @@ describe('DeliveryNotePage', () => {
     expect(q('document-action-deliver')).toBeNull();
     expect(await inMenu('document-menu-')).toEqual([]);
   });
+
+  it.each([
+    ['a draft invoice', null, 'draft', 'Pour l’annuler, abandonnez le brouillon.'],
+    ['an issued invoice in part', 'FAC-9', 'issued', 'Une facture émise en porte une partie.'],
+  ] as const)(
+    'never tells a note on %s that it waits for its invoice or can be cancelled',
+    async (_on, number, status, said) => {
+      const invoices = [{ invoiceId: 'i9', number, status }];
+      note.set({ ...validated, invoices });
+      await open('n1');
+      expect(q('delivery-note-fixed')?.textContent?.trim()).toBe(said);
+
+      note.set({ ...validated, status: 'delivered', deliveryDate: '2026-09-20', invoices });
+      await settle();
+      expect(q('delivery-note-fixed')?.textContent?.trim()).toBe(said);
+    },
+  );
 
   // A press on the wrong draft validates and delivers at once: its goods come back as a validated note's do.
   it.each([
@@ -2933,6 +2957,7 @@ describe('DeliveryNotePage', () => {
       unitPriceNet: '1000.0000',
       unitPriceGross: '1190.000',
       priceGross: '1190.000',
+      active: true,
       mainPhotoId: null,
     };
     const scanned = (code: string) => TestBed.inject(ScanBus).receive(code, 'wedge');
@@ -3032,6 +3057,7 @@ describe('DeliveryNotePage', () => {
           unitPriceNet: '30.0000',
           defaultTaxComponentIds: [],
           tracking: 'none',
+          active: true,
           mainPhotoId: null,
         },
       ]);
@@ -3053,6 +3079,7 @@ describe('DeliveryNotePage', () => {
         unitPriceNet: '1.2000',
         defaultTaxComponentIds: [],
         tracking: 'lot',
+        active: true,
         mainPhotoId: null,
       };
       facade.pickProducts.mockResolvedValue([yoghurt]);
@@ -3337,6 +3364,7 @@ describe('DeliveryNotePage', () => {
       unitPriceNet: '4.5000',
       defaultTaxComponentIds: ['t1'],
       tracking: 'none',
+      active: true,
       mainPhotoId: null,
     };
     const readById = () =>
@@ -3368,6 +3396,34 @@ describe('DeliveryNotePage', () => {
       expect((q('line-1-description') as HTMLInputElement).value).toBe('Papier');
       expect(facade.revise).not.toHaveBeenCalled();
       expect(noticeToasts()).toEqual([{ key: 'documents.add_to.taken_in', params: { count: 2 } }]);
+    });
+
+    it('leaves out a product switched off, which its save would refuse, and says so, but not one it already names', async () => {
+      facade.pickProducts.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+        'ids' in asked
+          ? [
+              ...products.map((each) => ({ ...each, active: false })),
+              paper,
+              { ...paper, id: 'p3', reference: 'PAP-3', name: 'Papier retiré', active: false },
+            ].filter((each) => asked.ids.includes(each.id))
+          : [],
+      );
+      note.set(draft);
+      fixture = TestBed.createComponent(DeliveryNotePage);
+      fixture.componentRef.setInput('deliveryNoteId', 'n1');
+      fixture.componentRef.setInput('add', ['p1', 'p3', 'p2']);
+      await settle();
+      await vi.waitFor(() => expect(readById()).not.toEqual([]));
+      await settle();
+      await settle();
+
+      expect(quantityOf(0)).toBe('3');
+      expect((q('line-1-description') as HTMLInputElement).value).toBe('Papier');
+      expect(q('line-2')).toBeNull();
+      expect(noticeToasts()).toEqual([
+        { key: 'documents.add_to.taken_in', params: { count: 2 } },
+        { key: 'documents.add_to.left_out_off', params: { count: 1 } },
+      ]);
     });
 
     it('waits for the customer the draft names, whose regime says the taxes', async () => {
@@ -3511,11 +3567,14 @@ describe('DeliveryNotePage', () => {
       expect(await menuEntry('delete')).not.toBeNull();
       expect(inMenu('cancel')).toBeNull();
 
-      fixture.destroy();
-      granted.delete('delivery_note.write');
-      await open('n1');
-      expect(await menuEntry('cancel')).not.toBeNull();
-      expect(inMenu('delete')).toBeNull();
+      for (const lacking of ['delivery_note.remove', 'delivery_note.write']) {
+        fixture.destroy();
+        granted.delete(lacking);
+        await open('n1');
+        expect(await menuEntry('cancel'), lacking).not.toBeNull();
+        expect(inMenu('delete'), lacking).toBeNull();
+        granted.add(lacking);
+      }
     });
 
     it('offers a validated note its cancel whatever its drafts offer', async () => {
@@ -3563,8 +3622,8 @@ describe('DeliveryNotePage', () => {
     shownOptions.set({
       ...options,
       establishments: [
-        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
-        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true, isActive: true },
+        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false, isActive: true },
       ],
     });
     note.set({ ...draft });

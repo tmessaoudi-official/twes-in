@@ -44,6 +44,7 @@ import {
   INVOICE_STATUS_TONES,
 } from './invoices-types';
 import { typedText } from '../shared/form/typed-text';
+import { offeredEstablishments } from '../shared/form/choices/establishment-choices';
 
 const FIELDS = 'invoices.fields';
 /** The API's longest line description. */
@@ -308,11 +309,14 @@ export function invoiceForm(
   current: InvoiceRow | null = null,
   asksAttestation = false,
 ): FormDescriptor {
-  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
+  const establishmentId = current?.establishmentId ?? null;
+  const establishments: FieldOption[] = offeredEstablishments(
+    options.establishments,
+    establishmentId,
+  ).map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
-  const establishmentId = current?.establishmentId ?? null;
   if (
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)
@@ -456,7 +460,8 @@ export function invoiceValues(
     supplyDate: row?.supplyDate ?? '',
     paymentTermsDays:
       row?.paymentTermsDays === null || row === null ? '' : String(row.paymentTermsDays),
-    discountAmount: row?.discountAmount ?? '',
+    discountAmount:
+      row?.discountAmount == null ? '' : atScale(row.discountAmount, options.currencyScale),
     notesPrinted: row?.notesPrinted ?? '',
     notesInternal: row?.notesInternal ?? '',
     operationCategory: row?.operationCategory ?? '',

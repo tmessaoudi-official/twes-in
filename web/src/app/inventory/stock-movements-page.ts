@@ -26,7 +26,9 @@ import { buildFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { plainDecimal } from '../shared/i18n/format';
 import { AmountPipe, MomentPipe } from '../shared/i18n/format-pipes';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { ExportFormat } from '../shared/list/export-address';
 import { heldPicks } from '../shared/list/held-picks';
@@ -52,13 +54,20 @@ import {
   type StockMovementListRow,
 } from './inventory-forms';
 import { INVENTORY_TABS } from './inventory-nav';
-import { countAddress, type StockMovementSearch } from './inventory-types';
-import { ReceiptCostDialog, type ReceiptCostDialogData } from './receipt-cost-dialog';
+import {
+  type CostBasis,
+  countAddress,
+  type ReceiptCostHistory,
+  type ReceiptCostView,
+  type StockMovementSearch,
+} from './inventory-types';
+import { ReceiptCostDialog, type ReceiptCostDialogData } from './corrections/receipt-cost-dialog';
+import { RECEIPT_COST_TEXTS } from './corrections/receipt-cost-texts';
 import { LossFilesDialog, type LossFilesDialogData } from './loss-files-dialog';
 import { typedText } from '../shared/form/typed-text';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
-import { refusalKey } from '../shared/errors/unknown-refusal';
+import { type NotRead, refusalKey } from '../shared/errors/unknown-refusal';
 
 /**
  * How stock moved: one product's movements when the address names it, one lot's or serial number's when it names that
@@ -104,6 +113,7 @@ export class StockMovementsPage {
   private readonly productScans = inject(ProductScans);
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
+  private readonly texts = inject(TextsParts);
 
   /** Whether a receipt's cost is about to be asked, its dialog not open yet. */
   private preparingCost = false;
@@ -115,6 +125,20 @@ export class StockMovementsPage {
     icon: 'request_quote',
     run: (row) => void this.enterCost(row),
     shown: (row) => row.costToComplete && this.mayEnterCosts(),
+  };
+  /** The cost a receipt was given wrong, put right whatever left the stock since: nothing of one taken back is left. */
+  private readonly correctCostAction: RowAction<StockMovementListRow> = {
+    id: 'correct-cost',
+    label: 'inventory.receipt_cost.correct_of',
+    labelParams: (row) => ({ name: row.productLabel }),
+    icon: 'request_quote',
+    run: (row) => void this.correctCost(row),
+    rare: true,
+    shown: (row) =>
+      row.sourceType === 'receipt' &&
+      !row.costToComplete &&
+      row.reversedById === null &&
+      this.mayEnterCosts(),
   };
   /** A loss's files — the photo of what broke, the complaint for a theft — opened by any reader of the movements. */
   private readonly lossFilesAction: RowAction<StockMovementListRow> = {
@@ -166,6 +190,7 @@ export class StockMovementsPage {
     actions: [
       ...(MOVEMENTS_LIST.actions ?? []),
       this.enterCostAction,
+      this.correctCostAction,
       this.lossFilesAction,
       this.countWithoutStockAction,
       this.takeBackAction,
@@ -246,7 +271,7 @@ export class StockMovementsPage {
   /**
    * Asks a cost reader for a receipt's cost, with the choice the company leaves to a receipt when it leaves one, and
    * enters it. The movements are read again, so the row stops saying its cost is to complete. That choice unread is
-   * said in the dialog, which asks for it again and keeps what was typed (`typed`): the cost is final once entered.
+   * said in the dialog, which asks for it again and keeps what was typed (`typed`).
    */
   private async enterCost(
     receipt: StockMovementListRow,
@@ -258,19 +283,70 @@ export class StockMovementsPage {
     this.preparingCost = true;
     const cost = await this.facade.receiptCost(companyId, receipt.productId, '1', '0');
     this.preparingCost = false;
+    const entered = await this.askCost(receipt, cost, null, typed, (unitCost, applyCost) =>
+      this.facade.enterReceiptCost(companyId, receipt.id, unitCost, applyCost),
+    );
+    if (typeof entered === 'object') {
+      await this.enterCost(receipt, entered);
+      return;
+    }
+    this.forgetCostOf();
+    if (entered) this.feedback.effect('inventory.receipt_cost.entered', {}, 'corrigeable');
+  }
+
+  /**
+   * « Corriger le coût »: the cost the receipt has, who typed it and those it replaced are read first, and the correction
+   * names the one it was shown, so two people correcting it at once never write over each other.
+   */
+  private async correctCost(receipt: StockMovementListRow, typed?: FormValues): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId || this.preparingCost) return;
+    this.preparingCost = true;
+    const [cost, history] = await Promise.all([
+      this.facade.receiptCost(companyId, receipt.productId, '1', '0'),
+      this.facade.receiptCostHistory(companyId, receipt.id),
+      this.texts.open(RECEIPT_COST_TEXTS),
+    ]);
+    this.preparingCost = false;
+    if ('failure' in history) {
+      const { key, params } = refusalKey('inventory.errors', history.failure);
+      this.feedback.failure(key, params);
+      return;
+    }
+    const had = history.unitCost;
+    const values = typed ?? {
+      ...receiptCostValues(),
+      unitCost: had === null ? '' : plainDecimal(had),
+    };
+    const corrected = await this.askCost(receipt, cost, history, values, (unitCost, applyCost) =>
+      this.facade.correctReceiptCost(companyId, receipt.id, unitCost, had, applyCost),
+    );
+    if (typeof corrected === 'object') await this.correctCost(receipt, corrected);
+    else if (corrected) this.feedback.effect('receipt_cost_fix.fixed', {}, 'corrigeable');
+  }
+
+  /** The dialog a cost is typed in: whether it was kept, or what was typed when the company's choice is to be read again. */
+  private async askCost(
+    receipt: StockMovementListRow,
+    cost: ReceiptCostView | NotRead,
+    history: ReceiptCostHistory | null,
+    typed: FormValues,
+    keep: (unitCost: string, applyCost: CostBasis | null) => Promise<FormAnswer<unknown>>,
+  ): Promise<boolean | FormValues> {
     const descriptor = receiptCostForm('failure' in cost ? null : cost.mode);
     const group = buildFormGroup(descriptor, typed);
     const enter = (values: FormValues): Promise<FormAnswer<unknown>> => {
       const { unitCost, applyCost } = receiptCostInput(values);
-      return this.facade.enterReceiptCost(companyId, receipt.id, unitCost, applyCost);
+      return keep(unitCost, applyCost);
     };
-    const entered = await firstValueFrom(
+    const kept = await firstValueFrom(
       this.dialog
         .open<ReceiptCostDialog, ReceiptCostDialogData, boolean | 'again'>(ReceiptCostDialog, {
           data: {
             descriptor,
             group,
             receipt,
+            history,
             choiceUnread: 'failure' in cost ? cost.failure : null,
             enter,
           },
@@ -278,12 +354,8 @@ export class StockMovementsPage {
         })
         .afterClosed(),
     );
-    if (entered === 'again') {
-      await this.enterCost(receipt, { ...receiptCostValues(), ...group.getRawValue() });
-      return;
-    }
-    this.forgetCostOf();
-    if (entered === true) this.feedback.effect('inventory.receipt_cost.entered', {}, 'definitif');
+    if (kept === 'again') return { ...receiptCostValues(), ...group.getRawValue() };
+    return kept === true;
   }
 
   /** The address forgets the receipt « À surveiller » named, once it was asked about or no longer waits. */

@@ -106,7 +106,7 @@ final readonly class CreateCompany implements DeclaresAuditActions
      */
     private function creatable(NewCompany $request): string
     {
-        if (null !== $this->companies->ofName($request->name)) {
+        if ($this->companies->nameIsTaken($request->name)) {
             throw new CompanyNameTaken(\sprintf('A company named "%s" already exists.', $request->name));
         }
 

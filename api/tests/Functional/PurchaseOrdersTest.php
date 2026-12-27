@@ -506,6 +506,117 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['11.000', '0.000', '0.000'], [$this->rows($order, 'lines')[0]['received'] ?? null, $this->rows($order, 'lines')[0]['outstanding'] ?? null, $this->rows($order, 'lines')[0]['receivable'] ?? null]);
     }
 
+    /**
+     * Goods recorded by mistake: the receipt cancelled takes them off the shelves, line by line, and the order waits
+     * for them again. Nothing is erased: the receipt stays, saying when, and each movement is answered by its own.
+     */
+    public function testAReceiptRecordedByMistakeIsCancelledItsGoodsTakenOffTheShelvesAndExpectedAgain(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10', 'unitPriceNet' => '0.2000'], ['productId' => $this->paint, 'quantity' => '2', 'unitPriceNet' => '20']]);
+        [$screws, $paint] = $this->lineIds($id);
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [
+            ['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '4'],
+            ['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '6'],
+            ['orderLineId' => $paint, 'locationId' => $this->site, 'quantity' => '2', 'lotCode' => 'L-1'],
+        ]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('received', $this->json()['status']);
+        $receipt = $this->stringAt($this->rows($this->json(), 'receipts')[0] ?? [], 'id');
+        self::assertNull($this->rows($this->json(), 'receipts')[0]['cancelledAt'] ?? null);
+        $this->signedIn('clerk', self::RECEIVER);
+
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+
+        self::assertResponseIsSuccessful();
+        $order = $this->json();
+        self::assertSame('sent', $order['status']);
+        self::assertSame([['0.000', '10.000'], ['0.000', '2.000']], array_map(static fn (array $line): array => [$line['received'] ?? null, $line['outstanding'] ?? null], $this->rows($order, 'lines')));
+        self::assertIsString($this->rows($order, 'receipts')[0]['cancelledAt'] ?? null, 'the receipt stays, saying when it was cancelled');
+        $connection = $this->em()->getConnection();
+        self::assertSame(['0.000', '0.000'], $connection->fetchFirstColumn('SELECT SUM(quantity) FROM stock_movement GROUP BY product_id'));
+        self::assertEquals(3, $connection->fetchOne("SELECT count(*) FROM stock_movement r JOIN stock_movement m ON m.id = r.reverses_movement_id WHERE r.source_type = 'reversal' AND r.quantity = -m.quantity"), 'each movement answered by its own');
+        self::assertSame(['["status", "receiptId"]'], $connection->fetchFirstColumn("SELECT jsonb_path_query_array(changes::jsonb, '$.keyvalue().key')::text FROM audit_log WHERE action = 'purchase_order.receipt_cancelled'"));
+
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'cancelled once');
+        self::assertSame(['receipt_cancelled_already', ['reference']], $this->refusedWholeAs());
+
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '10']]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('partly_received', $this->json()['status'], 'the right receipt goes in');
+    }
+
+    /** What reached the shelves and left them since cannot be taken off them: the whole receipt stays, naming the goods and the place. */
+    public function testAReceiptWhoseGoodsWereCountedOrLeftSinceStaysWholeNamingThem(): void
+    {
+        $this->signedIn('owner', []);
+        $id = $this->sent([['productId' => $this->paint, 'quantity' => '2', 'unitPriceNet' => '20'], ['productId' => $this->screws, 'quantity' => '10', 'unitPriceNet' => '0.2000']]);
+        [$paint, $screws] = $this->lineIds($id);
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [
+            ['orderLineId' => $paint, 'locationId' => $this->site, 'quantity' => '2', 'lotCode' => 'L-1'],
+            ['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '10'],
+        ]]);
+        self::assertResponseIsSuccessful();
+        $receipt = $this->stringAt($this->rows($this->json(), 'receipts')[0] ?? [], 'id');
+        $this->postJson($this->companyPath().'/stock-movements', ['operation' => 'loss', 'productId' => $this->screws, 'locationId' => $this->site, 'quantity' => '1', 'reason' => 'stolen']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $movements = $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement');
+
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['receipt_goods_gone', ['reference', 'place']], $this->refusedWholeAs());
+        self::assertStringContainsString('VIS-6', (string) $this->client->getResponse()->getContent());
+        self::assertSame($movements, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement'), 'the paint taken off first is back: all or nothing');
+        self::assertSame('received', $this->em()->getConnection()->fetchOne('SELECT status FROM purchase_order WHERE id = ?', [$id]));
+
+        $this->postJson($this->companyPath().'/stock-movements', ['operation' => 'count', 'productId' => $this->screws, 'locationId' => $this->site, 'quantity' => '12']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['receipt_counted_since', ['reference', 'place']], $this->refusedWholeAs());
+    }
+
+    /** The product's cost the receipt had moved stays, and whoever reads costs hears the figure once per product. */
+    public function testCancellingAReceiptSaysTheCostItLeft(): void
+    {
+        $this->give('stock.cost_on_receive', 'last');
+        $this->signedIn('buyer', self::BUYER);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10', 'unitPriceNet' => '0.4000']]);
+        [$line] = $this->lineIds($id);
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [
+            ['orderLineId' => $line, 'locationId' => $this->site, 'quantity' => '4'],
+            ['orderLineId' => $line, 'locationId' => $this->site, 'quantity' => '6'],
+        ]]);
+        self::assertResponseIsSuccessful();
+        $receipt = $this->stringAt($this->rows($this->json(), 'receipts')[0] ?? [], 'id');
+
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([['kind' => 'stock.reversed_cost_kept', 'id' => $this->screws, 'params' => ['cost' => '0.4000']]], $this->effects());
+        self::assertSame('0.4000', $this->em()->getConnection()->fetchOne('SELECT cost_price FROM product WHERE id = ?', [$this->screws]));
+    }
+
+    public function testAReceiptIsCancelledByWhoeverReceivesOnItsOwnOrderAlone(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10']]);
+        [$line] = $this->lineIds($id);
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [['orderLineId' => $line, 'locationId' => $this->site, 'quantity' => '4']]]);
+        $receipt = $this->stringAt($this->rows($this->json(), 'receipts')[0] ?? [], 'id');
+        $other = $this->sent([['productId' => $this->screws, 'quantity' => '1']]);
+
+        $this->postJson($this->path($other)."/receipts/$receipt/cancel", null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $this->signedIn('writer', self::WRITER);
+        $this->postJson($this->path($id)."/receipts/$receipt/cancel", null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'whoever writes orders without receiving is answered as a stranger');
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM goods_receipt WHERE cancelled_at IS NULL'));
+    }
+
     public function testWhoeverMayNotReadCostsReceivesAtTheOrdersPriceAndLeavesTheRestToComplete(): void
     {
         $this->signedIn('buyer', self::BUYER);

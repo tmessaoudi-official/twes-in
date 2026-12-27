@@ -1318,8 +1318,15 @@ Cheville 10 mm,6191234567897
 
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertInstanceOf(Company::class, $company);
-        $this->em()->persist(Establishment::create($company, 'SFAX', 'Sfax', false, self::heldNow()));
+        $sfax = Establishment::create($company, 'SFAX', 'Sfax', false, self::heldNow());
+        $sfax->switchTo(false, self::heldNow());
+        $this->em()->persist($sfax);
         $this->em()->flush();
+        $this->import("reference,name,reorder_point\nVIS-6X40,Vis 6x40 zinguée,6\n", mode: 'upsert');
+        $this->assertImportStands();
+        self::assertSame(['6.000'], $this->pointsOf('VIS-6X40'), 'one switched off is no choice, so the row still needs no home');
+        $this->em()->getConnection()->executeStatement("UPDATE establishment SET is_active = true WHERE code = 'SFAX'");
+        $this->em()->clear();
         $this->import("reference,name,reorder_point\nVIS-6X40,Vis 6x40 zinguée,5\n", mode: 'upsert');
         $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
@@ -1328,7 +1335,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,5\n", mode: 'upsert');
         $this->assertImportStands();
-        self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'home_location', 'before' => '', 'after' => 'Z1'], ['line' => 2, 'column' => 'reorder_point', 'before' => '12.000', 'after' => '5.000']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
+        self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'home_location', 'before' => '', 'after' => 'Z1'], ['line' => 2, 'column' => 'reorder_point', 'before' => '6.000', 'after' => '5.000']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(['5.000'], $this->pointsOf('VIS-6X40'), 'the home names the establishment');
 
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,-1\n", mode: 'upsert');

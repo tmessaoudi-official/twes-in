@@ -182,7 +182,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             'Why the job did not end done. Any job: %s, or the person no longer acting for the company. A file: its refusal, as the report names it. An undo: %s. A restore: %s. A file to write: %s.',
             $named(RunImportJob::STEP_UP_REQUIRED, RunImportJob::NOT_FOUND, RunImportJob::WORKER_STOPPED, RunImportJob::FAILED),
             $named(ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL, ImportNotUndoable::STOCK_STANDS),
-            $named(RemovalNoLongerPending::FINAL, RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::MERGE_UNDONE, RunImportJob::RESTORE_CONFLICT),
+            $named(RemovalNoLongerPending::FINAL, RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::MERGE_UNDONE, RunImportJob::RESTORE_CONFLICT, RunImportJob::RESTORE_STOCK_STANDS),
             $named(RunImportJob::FILTER_REFUSED, RunImportJob::FILE_REFUSED, RunImportJob::RENDERER_UNAVAILABLE, RunImportJob::STORAGE_FULL, RunImportJob::FILE_UNPREPARED),
         );
         $queued = $json(['type' => 'object', 'required' => ['id'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The job, read at `GET …/import-jobs/{id}` until it ends.']]]);

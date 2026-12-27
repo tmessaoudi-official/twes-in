@@ -842,6 +842,43 @@ describe('InventoryApi', () => {
     });
   });
 
+  it('reads the cost a receipt has with those it replaced, and puts it right from the one it was shown', async () => {
+    const read = api.receiptCostHistory('c1', 'm1');
+    const corrections = [
+      {
+        unitCost: '80.0000',
+        typedBy: 'Sami',
+        replacedBy: 'Leila',
+        at: '2026-12-01T09:00:00+00:00',
+      },
+    ];
+    const get = http.expectOne('/api/companies/c1/stock-movements/m1/cost');
+    expect(get.request.method).toBe('GET');
+    get.flush({ unitCost: '8.0000', typed: true, typedBy: 'Leila', corrections });
+    expect(await read).toEqual({ unitCost: '8.0000', typed: true, typedBy: 'Leila', corrections });
+
+    const corrected = api.correctReceiptCost('c1', 'm1', '7.5', '8.0000', null);
+    const put = http.expectOne('/api/companies/c1/stock-movements/m1/cost');
+    expect([put.request.method, put.request.body]).toEqual([
+      'PUT',
+      { unitCost: '7.5', replaces: '8.0000' },
+    ]);
+    put.flush({ id: 'm1', sourceType: 'receipt', costTyped: true });
+    expect(await corrected).toMatchObject({ id: 'm1', costTyped: true });
+
+    // A receipt that never had a cost says so, and what the company leaves open goes with it.
+    const late = api.correctReceiptCost('c1', 'm1', '7', null, 'last');
+    const again = http.expectOne('/api/companies/c1/stock-movements/m1/cost');
+    expect(again.request.body).toEqual({ unitCost: '7', replaces: null, applyCost: 'last' });
+    again.flush(
+      { violations: [{ propertyPath: '', payload: { reason: 'receipt_cost_changed' } }] },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(late).rejects.toMatchObject({
+      refusals: [{ field: '', reason: 'receipt_cost_changed' }],
+    });
+  });
+
   it('takes a movement back, and keeps the reason the API refused it for', async () => {
     const taken = api.takeBackMovement('c1', 'm1');
     const post = http.expectOne('/api/companies/c1/stock-movements/m1/reversal');
@@ -1338,6 +1375,20 @@ describe('InventoryApi', () => {
       code: 'invalid',
       refusals: [{ field: 'firstCode', reason: 'code_taken', params: { code: 'R3' } }],
     });
+  });
+
+  it("puts a lot's date right, or takes it off", async () => {
+    const corrected = api.correctLotDate('c1', 'k1', '2027-03-01');
+    const call = http.expectOne('/api/companies/c1/stock-lots/k1/use-by');
+    expect([call.request.method, call.request.body]).toEqual(['PUT', { expiresOn: '2027-03-01' }]);
+    call.flush({ id: 'k1', code: 'L-07', expiresOn: '2027-03-01', releasedAt: null });
+    expect(await corrected).toEqual({ id: 'k1', expiresOn: '2027-03-01', releasedAt: null });
+
+    const none = api.correctLotDate('c1', 'k1', null);
+    http
+      .expectOne('/api/companies/c1/stock-lots/k1/use-by')
+      .flush({ id: 'k1', code: 'L-07', expiresOn: null, releasedAt: null });
+    expect((await none).expiresOn).toBeNull();
   });
 
   it('releases an expired lot, and says so when the lot is not in date', async () => {

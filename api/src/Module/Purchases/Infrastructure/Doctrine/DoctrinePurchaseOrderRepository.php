@@ -16,6 +16,7 @@ use App\Module\Purchases\Domain\ValueObject\PurchaseOrderStatus;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\CountedPage;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
@@ -25,7 +26,6 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRepository
@@ -63,7 +63,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
             ->addOrderBy('o.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
-        $paginator = new Paginator($query, fetchJoinCollection: false)->setUseOutputWalkers(false);
+        $paginator = CountedPage::of($query);
         /** @var list<PurchaseOrder> $orders */
         $orders = iterator_to_array($paginator, false);
         $this->loadWhatARowShows($orders);

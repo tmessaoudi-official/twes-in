@@ -68,6 +68,13 @@ final class InMemoryCompanies implements CompanyRepository
         return null;
     }
 
+    public function nameIsTaken(string $name, ?Uuid $except = null): bool
+    {
+        return array_any($this->companies, static fn (Company $company): bool => $company->getName() === $name
+            && (Company::STATUS_SUSPENDED !== $company->getStatus() || $company->wasOpened())
+            && (null === $except || !$company->getId()->equals($except)));
+    }
+
     public function all(): array
     {
         return $this->companies;
@@ -96,22 +103,22 @@ final class InMemoryCompanies implements CompanyRepository
 
     public function closedDownKeptUntilBefore(\DateTimeImmutable $day): array
     {
-        $due = array_values(array_filter($this->companies, static fn (Company $company): bool => $company->isClosedDown() && $company->getRetainUntil() < $day));
+        $due = array_values(array_filter($this->companies, fn (Company $company): bool => $company->isClosedDown() && $company->getRetainUntil() < $day && \in_array($company, $this->removalTold, true)));
         usort($due, static fn (Company $a, Company $b): int => $a->getRetainUntil() <=> $b->getRetainUntil());
 
         return $due;
     }
 
-    public function closedDownNearingRemoval(\DateTimeImmutable $from, \DateTimeImmutable $before): array
+    public function closedDownNearingRemoval(\DateTimeImmutable $before): array
     {
         $near = array_values(array_filter($this->companies, fn (Company $company): bool => $company->isClosedDown()
-            && $company->getRetainUntil() >= $from && $company->getRetainUntil() < $before && !\in_array($company, $this->removalTold, true)));
+            && $company->getRetainUntil() < $before && !\in_array($company, $this->removalTold, true)));
         usort($near, static fn (Company $a, Company $b): int => $a->getRetainUntil() <=> $b->getRetainUntil());
 
         return $near;
     }
 
-    public function removalTold(Company $company, \DateTimeImmutable $now): void
+    public function removalTold(Company $company, \DateTimeImmutable $now, \DateTimeImmutable $keptUntil): void
     {
         $this->removalTold[] = $company;
     }

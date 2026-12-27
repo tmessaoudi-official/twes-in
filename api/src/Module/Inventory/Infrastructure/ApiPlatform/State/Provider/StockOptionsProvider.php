@@ -43,6 +43,7 @@ final readonly class StockOptionsProvider implements ProviderInterface
             $establishment->getId()->toRfc4122(),
             $establishment->getCode(),
             $establishment->getName(),
+            $establishment->isActive(),
         ), $this->establishments->ofCompany($company->getId()));
 
         // The palette's sizes, resolved for this company. The order is the palette's own, which is why it is

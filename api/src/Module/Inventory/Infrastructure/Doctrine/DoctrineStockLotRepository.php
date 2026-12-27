@@ -11,7 +11,9 @@ namespace App\Module\Inventory\Infrastructure\Doctrine;
 
 use App\Module\Inventory\Domain\Model\StockLot;
 use App\Module\Inventory\Domain\Repository\StockLotRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineStockLotRepository implements StockLotRepository
@@ -29,6 +31,23 @@ final readonly class DoctrineStockLotRepository implements StockLotRepository
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?StockLot
     {
         return $this->entityManager->getRepository(StockLot::class)->findOneBy(['id' => $id, 'company' => $companyId]);
+    }
+
+    public function heldOfIdInCompany(Uuid $id, Uuid $companyId): ?StockLot
+    {
+        $lot = $this->entityManager->createQueryBuilder()
+            ->select('l')
+            ->from(StockLot::class, 'l')
+            ->where('l.id = :id')
+            ->andWhere('l.company = :company')
+            ->setParameter('id', $id, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $lot instanceof StockLot ? $lot : null;
     }
 
     public function ofCode(Uuid $productId, string $code): ?StockLot

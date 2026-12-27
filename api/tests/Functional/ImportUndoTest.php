@@ -261,7 +261,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
 
         $this->assertImportStopped();
-        self::assertSame(['restore_conflict', 'stock_movement'], [$this->json()['error'], $this->json()['table']]);
+        self::assertSame(['restore_stock_stands', [['reference' => 'P-OLD', 'location' => '000', 'reason' => 'counted_since']]], [$this->json()['error'], $this->json()['stands']]);
         self::assertSame(['P-OLD'], $this->productReferences());
         self::assertSame('2.000', $this->onHand('P-OLD'));
         $this->getJson($this->path('import-runs'));
@@ -376,7 +376,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
 
         $this->assertImportStopped();
-        self::assertSame(['restore_conflict', 'stock_movement'], [$this->json()['error'], $this->json()['table']]);
+        self::assertSame(['restore_stock_stands', [['reference' => 'P-OLD', 'location' => '000', 'reason' => 'product_merged']]], [$this->json()['error'], $this->json()['stands']]);
         self::assertSame('0.000', $this->onHand('P-OLD'));
     }
 

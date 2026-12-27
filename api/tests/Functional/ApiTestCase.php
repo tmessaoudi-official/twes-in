@@ -698,6 +698,12 @@ abstract class ApiTestCase extends WebTestCase
         return $read;
     }
 
+    /** The id of the session the browser holds, null when it holds none. */
+    protected function sessionId(): ?string
+    {
+        return $this->client->getCookieJar()->get(self::SESSION_COOKIE)?->getValue();
+    }
+
     /** Signs in; for an account createUser enrolled, the code step too, leaving the answer a one-step login gives. */
     protected function login(string $email, string $password): void
     {

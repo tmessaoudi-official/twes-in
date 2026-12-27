@@ -28,5 +28,16 @@
   "cost_choice": {
     "unread": "The cost price setting could not be read: if your company leaves each receipt the choice to change it, that choice is missing here.",
     "figures_unread": "The cost price figures could not be read."
+  },
+  "lot_date": {
+    "action": "Correct the use-by date",
+    "title": "The lot’s use-by date",
+    "intro": "Enter the date printed on the goods. The next deliveries and “To watch” follow it at once; what already left does not change.",
+    "hint": "Left empty, the lot has no date.",
+    "keep": "Change nothing",
+    "save": "Correct the date",
+    "corrected": "The lot’s date is corrected.",
+    "corrected_unreleased": "The lot’s date is corrected. The lot is no longer expired, so no longer “Released”.",
+    "undo_refused": "{{why}} The lot’s date was not put back."
   }
 }

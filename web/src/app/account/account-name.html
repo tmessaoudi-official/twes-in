@@ -1,0 +1,44 @@
+<form
+  class="flex max-w-md flex-col gap-3"
+  (submit)="$event.preventDefault(); save()"
+  data-testid="account-name"
+>
+  <h2 class="text-heading">{{ 'account.name.title' | translate }}</h2>
+  <div class="flex min-w-0 flex-col gap-1.5">
+    <label class="twes-field-label" for="account-name-field">{{
+      'account.name.label' | translate
+    }}</label>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <input
+        matInput
+        id="account-name-field"
+        type="text"
+        dir="auto"
+        autocomplete="name"
+        [value]="name()"
+        (input)="type($any($event.target).value)"
+        [appRefused]="said() !== null"
+        data-testid="account-name-field"
+      />
+      <mat-hint>{{ 'account.name.hint' | translate }}</mat-hint>
+      @if (said(); as problem) {
+        <mat-error data-testid="account-name-error">
+          {{ problem.key | translate: problem.params }}
+          @if (problem.count) {
+            <bdi>{{ problem.count }}</bdi>
+          }
+        </mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div>
+    <button
+      mat-flat-button
+      type="submit"
+      [disabled]="!changed() || said() !== null || busy()"
+      data-testid="account-name-submit"
+    >
+      {{ 'account.name.submit' | translate }}
+    </button>
+  </div>
+</form>

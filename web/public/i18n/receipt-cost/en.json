@@ -1,0 +1,16 @@
+{
+  "receipt_cost_fix": {
+    "title": "Correct the cost of the receipt",
+    "intro": "Enter what one unit really cost. The share of the goods already gone corrects the cost of sales, and the stock left takes the new cost.",
+    "now": "Current cost",
+    "none": "no cost",
+    "nobody": "average of the stock, nobody entered it",
+    "typed_by": "entered by",
+    "replaced": "Replaced costs",
+    "until": "Until",
+    "replaced_by": "corrected by",
+    "keep": "Keep this cost",
+    "fix": "Correct the cost",
+    "fixed": "Receipt cost corrected."
+  }
+}

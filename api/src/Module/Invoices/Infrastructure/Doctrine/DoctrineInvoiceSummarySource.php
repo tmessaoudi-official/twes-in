@@ -161,12 +161,9 @@ final readonly class DoctrineInvoiceSummarySource implements InvoiceSummarySourc
              FROM (
              SELECT t ->> \'code\' AS code, t ->> \'rate\' AS rate, SUM((t ->> \'amount\')::numeric) AS amount
              FROM invoice i CROSS JOIN LATERAL jsonb_array_elements(i.tax_breakdown) t
+             '.InvoiceRules::VAT_AMONG_BREAKDOWN.'
              WHERE i.company_id = :company AND '.InvoiceRules::ISSUED.'
                AND i.issue_date >= :from AND i.issue_date < :until
-               AND EXISTS (
-                   SELECT 1 FROM invoice_line l JOIN invoice_line_tax lt ON lt.line_id = l.id JOIN tax_component c ON c.id = lt.tax_component_id
-                   WHERE l.invoice_id = i.id AND lt.code = t ->> \'code\' AND c.family = :vat
-               )
              GROUP BY 1, 2
              ) v',
             ['company' => $companyId->toRfc4122(), 'cancelled' => InvoiceRules::CANCELLED, 'from' => $from->format('Y-m-d'), 'until' => $until->format('Y-m-d'), 'vat' => TaxFamily::Vat->value],

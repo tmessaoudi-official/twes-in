@@ -224,6 +224,8 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
 - `make api-openapi` exports from the dev cache, so a stale `api/var/cache/dev` exports an OLD schema and the web gate
   fails locally while CI (fresh cache) passes, or the reverse. After an API resource change: `make tools CMD='cd api && bin/console cache:clear'`
   before `make gate-web` (2026-09-13: `Me` exported without `mfa`, three days after `MeMfa` landed).
+- A setting or a parameter added, renamed or given other limits: `make configuration` rewrites its line of docs/CONFIGURATION.md's
+  tables, which `ConfigurationGuideTest` holds to the code; never by hand.
 - API Platform's metadata pools survive `cache:clear`: a property added to a resource is then silently dropped on write and
   missing from the OpenAPI export. After a resource property change run `make tools CMD='cd api && bin/console cache:pool:clear --all && bin/console cache:pool:clear --all --env=test'` (dev and test) (2026-09-14: `customFields` arrived empty until the pools were cleared).
 - A `@var list<string>` on an API Platform property refuses nothing: a JSON object is denormalized with its keys and

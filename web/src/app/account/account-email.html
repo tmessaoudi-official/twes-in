@@ -1,0 +1,137 @@
+<section class="flex max-w-md flex-col gap-3" data-testid="account-email">
+  <h2 class="text-heading">{{ 'account.email.title' | translate }}</h2>
+  <p class="m-0 text-sm text-on-surface-variant">
+    {{ 'account.email.current' | translate }}
+    <bdi class="font-medium text-on-surface break-all" data-testid="account-email-current">{{
+      current()
+    }}</bdi>
+  </p>
+
+  @if (read() === 'failed') {
+    <app-read-failed
+      testId="account-email-unread"
+      [failure]="unread()"
+      retryTestId="account-email-read-again"
+      (retry)="load()"
+      >{{ 'account.email.unread' | translate }}</app-read-failed
+    >
+  } @else if (read() === 'read') {
+    @if (waiting(); as asked) {
+      <form
+        class="flex flex-col gap-3"
+        (submit)="$event.preventDefault(); confirm()"
+        data-testid="account-email-confirm"
+      >
+        <p class="m-0 text-sm" role="status" data-testid="account-email-waiting">
+          {{ 'account.email.waiting' | translate }}
+          <bdi class="font-medium break-all">{{ asked.email }}</bdi>
+          {{ 'account.email.until' | translate: { time: until() } }}
+        </p>
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="twes-field-label" for="account-email-code">{{
+            'account.email.code' | translate
+          }}</label>
+          <!-- length-said: a code is compared, never kept -->
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="account-email-code"
+              type="text"
+              dir="ltr"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              [value]="code()"
+              (input)="typeCode($any($event.target).value)"
+              [appRefused]="codeSaid() !== null"
+              data-testid="account-email-code"
+            />
+            @if (codeSaid(); as problem) {
+              <mat-error data-testid="account-email-code-error">{{
+                problem.key | translate: problem.params
+              }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="busy() || code().trim() === ''"
+            data-testid="account-email-confirm-submit"
+          >
+            {{ 'account.email.confirm' | translate }}
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="busy()"
+            (click)="askAgain()"
+            data-testid="account-email-again"
+          >
+            {{ 'account.email.again' | translate }}
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="busy()"
+            (click)="takeBack()"
+            data-testid="account-email-take-back"
+          >
+            {{ 'account.email.take_back' | translate }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <form
+        class="flex flex-col gap-3"
+        (submit)="$event.preventDefault(); ask()"
+        novalidate
+        data-testid="account-email-ask"
+      >
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label class="twes-field-label" for="account-email-field">{{
+            'account.email.label' | translate
+          }}</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="account-email-field"
+              type="email"
+              dir="ltr"
+              autocomplete="email"
+              [value]="email()"
+              (input)="typeEmail($any($event.target).value)"
+              [appRefused]="emailSaid() !== null"
+              data-testid="account-email-field"
+            />
+            @if (typo(); as address) {
+              <mat-hint data-testid="account-email-typo"
+                >{{ 'form.email_typo' | translate }} <bdi>{{ address }}</bdi></mat-hint
+              >
+            } @else {
+              <mat-hint>{{ 'account.email.hint' | translate }}</mat-hint>
+            }
+            @if (emailSaid(); as problem) {
+              <mat-error data-testid="account-email-error">
+                {{ problem.key | translate: problem.params }}
+                @if (problem.count) {
+                  <bdi>{{ problem.count }}</bdi>
+                }
+              </mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div>
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="busy() || email().trim() === '' || emailSaid() !== null"
+            data-testid="account-email-submit"
+          >
+            {{ 'account.email.submit' | translate }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</section>

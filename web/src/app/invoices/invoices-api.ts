@@ -183,6 +183,7 @@ export class InvoicesApi {
         unitPriceNet: product.unitPriceNet,
         defaultTaxComponentIds: [...product.defaultTaxComponentIds],
         tracking: trackingOf(product.tracking),
+        active: product.active,
         mainPhotoId: product.mainPhotoId ?? null,
       }));
     });
@@ -833,6 +834,7 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
       method: PAYMENT_METHODS.find((method) => method === payment.method) ?? 'other',
       reference: payment.reference,
       notes: payment.notes,
+      fromCredit: payment.fromCredit,
     })),
   };
 }
@@ -920,11 +922,12 @@ function toOptions(raw: InvoiceOptionsInvoiceOptionsRead): InvoiceOptions {
   return {
     currency: raw.currency ?? '',
     currencyScale: raw.currencyScale ?? 2,
-    establishments: (raw.establishments ?? []).map(({ id, code, name, isDefault }) => ({
+    establishments: (raw.establishments ?? []).map(({ id, code, name, isDefault, isActive }) => ({
       id,
       code,
       name,
       isDefault,
+      isActive,
     })),
     units: (raw.units ?? []).map(toUnit),
     retiredUnits: (raw.retiredUnits ?? []).map(toUnit),

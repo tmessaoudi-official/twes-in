@@ -13,6 +13,7 @@ use App\Module\Expenses\Application\ExpenseInput;
 use App\Module\Expenses\Application\ManageExpenseCategories;
 use App\Module\Expenses\Application\ManageExpenses;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
+use App\Module\Inventory\Application\KeepStock;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
 use App\Module\Invoices\Application\InvoiceWorkflow;
 use App\Module\Invoices\Application\Payment\ManagePayments;
@@ -47,7 +48,7 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
     /** @return iterable<string, array{string}> */
     public static function whatDatesAWrite(): iterable
     {
-        foreach (['payment', 'payment taken off', 'credit', 'invoices cashed', 'credit spent', 'invoice issued', 'expense recorded', 'expense paid'] as $write) {
+        foreach (['payment', 'payment taken off', 'credit', 'invoices cashed', 'credit spent', 'invoice issued', 'receipt cost', 'expense recorded', 'expense paid'] as $write) {
             yield $write => [$write];
         }
     }
@@ -56,9 +57,13 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
     public function testNothingIsWrittenIntoBooksClosedSinceTheRequestArrived(string $write): void
     {
         // What is dated on its own day, never a day said, meets a closing only across midnight: the books close the next day.
-        $midnight = \in_array($write, ['credit spent', 'invoice issued'], true);
+        $midnight = \in_array($write, ['credit spent', 'invoice issued', 'receipt cost'], true);
         $day = self::dayOf($this->company, $midnight ? 'today' : '-1 day');
-        $written = str_starts_with($write, 'expense') ? $this->expense($day, 'expense paid' === $write) : $this->invoice($write, $day);
+        $written = match (true) {
+            str_starts_with($write, 'expense') => $this->expense($day, 'expense paid' === $write),
+            'receipt cost' === $write => $this->receipt(),
+            default => $this->invoice($write, $day),
+        };
         $before = $this->books();
 
         $outcomes = Race::run(WriteWhileTheBooksClose::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'day' => $day, 'write' => $write, 'midnight' => $midnight, ...$written]);
@@ -66,7 +71,8 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
         $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertSame($before, $this->books(), 'the closed books hold what they held: '.$said);
-        self::assertStringContainsString('PeriodClosed', $outcomes[1]->message, $said);
+        // A receipt's cost says it in its own words, no day being chosen there.
+        self::assertStringContainsString('receipt cost' === $write ? 'The books are closed through' : 'PeriodClosed', $outcomes[1]->message, $said);
     }
 
     /** @return array<string, string> the expense, a draft or already in the books */
@@ -80,6 +86,15 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
         }
 
         return ['of' => $id->toRfc4122(), 'amount' => '500.000'];
+    }
+
+    /** @return array<string, string> the goods the shop holds, come in today, their cost known */
+    private function receipt(): array
+    {
+        $id = Rows::text($this->em()->getConnection()->fetchOne("SELECT id FROM stock_movement WHERE company_id = ? AND source_type = 'receipt'", [$this->company->getId()->toRfc4122()]));
+        $receipt = static::getContainer()->get(KeepStock::class)->enterCost($this->held(), Uuid::fromString($id), '8', null, null);
+
+        return ['of' => $id, 'amount' => $receipt->getUnitCost() ?? throw new \LogicException('no cost')];
     }
 
     /** @return array<string, string> an invoice issued before the day closed, paid already where the write needs it */
@@ -116,7 +131,8 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
             "SELECT (SELECT count(*) FROM payment p JOIN invoice i ON i.id = p.invoice_id WHERE i.company_id = :company) AS payments,
                     (SELECT count(*) FROM customer_credit_entry WHERE company_id = :company) AS credits,
                     (SELECT string_agg(status, ',' ORDER BY id) FROM invoice WHERE company_id = :company) AS invoices,
-                    (SELECT string_agg(status, ',') FROM expense WHERE company_id = :company) AS expenses",
+                    (SELECT string_agg(status, ',') FROM expense WHERE company_id = :company) AS expenses,
+                    (SELECT string_agg(source_type || ' ' || COALESCE(unit_cost::text, '-'), ',' ORDER BY id) FROM stock_movement WHERE company_id = :company) AS stock",
             ['company' => $id],
         );
     }

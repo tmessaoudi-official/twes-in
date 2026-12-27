@@ -100,11 +100,6 @@ export class FinishSignupPage implements OnInit {
       validators: [onTypedText(Validators.required), Validators.maxLength(160)],
     }),
     countryCode: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    // The company's zone starts as the one this browser is in, which is right for nearly everyone who signs up.
-    timezone: new FormControl(Intl.DateTimeFormat().resolvedOptions().timeZone, {
-      nonNullable: true,
-      validators: [onTypedText(Validators.required)],
-    }),
   });
   /** The shortest password the API takes, said in the hint and the refusal once read. */
   protected readonly passwordMin = heldToPasswordRule(this.form.controls.password);
@@ -133,7 +128,6 @@ export class FinishSignupPage implements OnInit {
           password: value.password,
           companyName: typedText(value.companyName),
           countryCode: value.countryCode,
-          timezone: typedText(value.timezone),
         }),
       // A name already taken is said under the company's name, a breached password under the password: the words
       // say what to change there, and typing there takes them away.

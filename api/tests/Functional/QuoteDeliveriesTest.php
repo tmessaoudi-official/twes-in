@@ -272,6 +272,9 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a quote its notes deliver is invoiced through them');
         self::assertSame(['quote_invoiced_by_notes', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         self::assertStringContainsString('delivered by delivery notes', $this->detail());
+        $this->postJson($this->path('quotes', $delivered).'/take-answer-back', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor is the answer they rest on taken back');
+        self::assertSame(['quote_answer_delivered', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         // An open draft of the same customer: another quote invoiced whole.
         $other = $this->accepted();
         $this->postJson($this->path('quotes', $other).'/invoice', null);

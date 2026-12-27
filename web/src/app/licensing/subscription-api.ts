@@ -68,6 +68,20 @@ export class SubscriptionApi {
     );
   }
 
+  /** Takes back a payment the company declared, while no operator has answered it. */
+  withdraw(companyId: string, declarationId: string): Promise<PaymentRow> {
+    return this.guard(async () =>
+      toPayment(
+        await firstValueFrom(
+          this.http.post<PaymentDeclarationPaymentDeclarationRead>(
+            `${subscriptionPath(companyId)}/payments/${encodeURIComponent(declarationId)}/withdraw`,
+            {},
+          ),
+        ),
+      ),
+    );
+  }
+
   /** Every payment waiting for a decision, oldest first: an operator's queue, across all companies. */
   waiting(): Promise<WaitingPayment[]> {
     return this.guard(async () =>
@@ -146,6 +160,7 @@ function toView(read: CompanySubscriptionCompanySubscriptionRead): SubscriptionV
     openPayment: read.openPayment ? toPayment(read.openPayment) : null,
     payments: (read.payments ?? []).map(toPayment),
     canDeclare: read.canDeclare ?? false,
+    canWithdraw: read.canWithdraw ?? false,
   };
 }
 

@@ -22,6 +22,9 @@ final readonly class StockEstablishmentOption
         public string $code,
         #[Groups([StockOptionsResource::READ])]
         public string $name,
+        /** Switched off, it still holds what it holds, and nothing new is opened there. */
+        #[Groups([StockOptionsResource::READ])]
+        public bool $isActive,
     ) {
     }
 }

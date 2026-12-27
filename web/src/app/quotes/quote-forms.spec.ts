@@ -3,7 +3,14 @@
 import { linesArray } from '../invoices/invoice-forms';
 import type { InvoiceOptions } from '../invoices/invoices-types';
 import type { ListQuery } from '../shared/list/list-types';
-import { quoteInput, quoteListRows, quoteSearch, quoteValues, shownStatus } from './quote-forms';
+import {
+  quoteForm,
+  quoteInput,
+  quoteListRows,
+  quoteSearch,
+  quoteValues,
+  shownStatus,
+} from './quote-forms';
 import type { QuoteRow } from './quotes-types';
 
 const options: InvoiceOptions = {
@@ -12,8 +19,8 @@ const options: InvoiceOptions = {
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
   establishments: [
-    { id: 'e0', code: '001', name: 'Agence', isDefault: false },
-    { id: 'e1', code: '000', name: 'Siège', isDefault: true },
+    { id: 'e0', code: '001', name: 'Agence', isDefault: false, isActive: true },
+    { id: 'e1', code: '000', name: 'Siège', isDefault: true, isActive: true },
   ],
   retiredUnits: [],
   retiredTaxes: [],
@@ -107,6 +114,28 @@ describe('quote forms', () => {
   it('starts a new quote at the default establishment and keeps a saved one’s', () => {
     expect(quoteValues(null, options)['establishmentId']).toBe('e1');
     expect(quoteValues(quote({ establishmentId: 'e0' }), options)['establishmentId']).toBe('e0');
+  });
+
+  it('offers no establishment switched off but the one the quote already names', () => {
+    const closed = {
+      ...options,
+      establishments: options.establishments.map((row) => ({ ...row, isActive: row.id !== 'e0' })),
+    };
+    const offered = (row: Parameters<typeof quoteForm>[1]) =>
+      quoteForm(closed, row)
+        .sections.flatMap((section) => section.fields)
+        .find((field) => field.id === 'establishmentId')
+        ?.options?.map((option) => option.value);
+    expect(offered(null)).toEqual(['e1']);
+    expect(offered(quote({ establishmentId: 'e0' }))).toEqual(['e0', 'e1']);
+  });
+
+  it('opens a discount on the whole at the currency’s decimals, as a line’s is', () => {
+    const euros = { ...options, currencyScale: 2 };
+    expect(quoteValues(quote({ discountAmount: '150.000' }), euros)['discountAmount']).toBe(
+      '150.00',
+    );
+    expect(quoteValues(quote({ discountAmount: null }), euros)['discountAmount']).toBe('');
   });
 
   it('sends the header trimmed, an empty field as none, and lines without what a quote never names', () => {

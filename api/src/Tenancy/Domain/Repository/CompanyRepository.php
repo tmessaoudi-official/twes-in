@@ -27,6 +27,9 @@ interface CompanyRepository
 
     public function ofName(string $name): ?Company;
 
+    /** Whether a company holds the name, `$except` aside; one refused before it ever opened gives its own back. */
+    public function nameIsTaken(string $name, ?Uuid $except = null): bool;
+
     /** Holds the name until the transaction this runs in ends: another opening a company under it waits, and then finds it. */
     public function holdName(string $name): void;
 
@@ -42,17 +45,23 @@ interface CompanyRepository
 
     public function save(Company $company): void;
 
-    /** @return list<Company> the companies closed down whose last day kept is before $day, the earliest first */
+    /**
+     * @return list<Company> the companies closed down whose last day kept is before $day and whose owners were told of
+     *                       their removal, the earliest first
+     */
     public function closedDownKeptUntilBefore(\DateTimeImmutable $day): array;
 
     /**
-     * @return list<Company> the companies closed down whose last day kept falls from $from to before $before and whose
-     *                       owners were not yet told, the earliest first
+     * @return list<Company> the companies closed down whose last day kept falls before $before, past ones included, and
+     *                       whose owners were not yet told, the earliest first
      */
-    public function closedDownNearingRemoval(\DateTimeImmutable $from, \DateTimeImmutable $before): array;
+    public function closedDownNearingRemoval(\DateTimeImmutable $before): array;
 
-    /** Keeps that its owners were told it is soon removed, without touching the company or its version. */
-    public function removalTold(Company $company, \DateTimeImmutable $now): void;
+    /**
+     * Keeps that its owners were told it is soon removed, and the last day kept they were told, without touching the
+     * company's version.
+     */
+    public function removalTold(Company $company, \DateTimeImmutable $now, \DateTimeImmutable $keptUntil): void;
 
     /**
      * Deletes the company and every row that is its own, in one statement the database's cascades carry through. The

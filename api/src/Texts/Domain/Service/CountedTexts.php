@@ -24,6 +24,7 @@ final class CountedTexts
     public const array KEYS = [
         'emails' => [
             'account_deletion.final',
+            'email_change.expires',
             'notification.types.data_check_failed',
             'notification.types.invoice_late_fee_drafted',
             'notification.types.invoice_late_fee_not_drafted',

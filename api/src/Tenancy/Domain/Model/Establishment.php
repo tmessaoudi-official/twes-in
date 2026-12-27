@@ -20,7 +20,8 @@ use Symfony\Component\Uid\Uuid;
  * A place a company issues documents from (docs/SPEC.md § 4). A company starts with one, its default; its code is
  * the establishment part of a registration number (the three digits closing a Tunisian matricule fiscal, the NIC of
  * a French SIRET), so its shape is the fiscal preset's to check. Documents and numbering series name the issuing
- * establishment; exactly one establishment of a company is its default.
+ * establishment; exactly one establishment of a company is its default. One switched off is in no choice any more: what
+ * names it goes on with it, and nothing new does. The default is never switched off.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'establishment')]
@@ -66,6 +67,9 @@ class Establishment implements CompanyOwned
 
     #[ORM\Column]
     private bool $isDefault = false;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $isActive = true;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -125,6 +129,30 @@ class Establishment implements CompanyOwned
         $this->updatedAt = $now;
 
         return true;
+    }
+
+    /**
+     * @return bool whether this changed anything
+     *
+     * @throws InvalidEstablishment for the default one, which what names no establishment takes
+     */
+    public function switchTo(bool $isActive, \DateTimeImmutable $now): bool
+    {
+        if ($this->isDefault && !$isActive) {
+            throw self::defaultStaysActive();
+        }
+        if ($this->isActive === $isActive) {
+            return false;
+        }
+        $this->isActive = $isActive;
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
+    public static function defaultStaysActive(): InvalidEstablishment
+    {
+        return new InvalidEstablishment('isActive', 'The default establishment stays in use: make another one the default first.', 'default_active');
     }
 
     private static function code(string $code): string
@@ -212,5 +240,32 @@ class Establishment implements CompanyOwned
     public function isDefault(): bool
     {
         return $this->isDefault;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->isActive;
+    }
+
+    /** Whether a person may name it now: switched off, only on what already names it. */
+    public function mayBeNamed(?self $kept = null): bool
+    {
+        return $this->isActive || (null !== $kept && $kept->id->equals($this->id));
+    }
+
+    /** Why nothing new may name it, switched off as it is. */
+    public function whySwitchedOff(): string
+    {
+        return \sprintf('The establishment %s is switched off.', $this->code);
+    }
+
+    /**
+     * The same, as the reason and parameters a screen says it in.
+     *
+     * @return array{string, array<string, string>}
+     */
+    public function switchedOffReason(): array
+    {
+        return ['establishment_deactivated', ['code' => $this->code, 'name' => $this->name]];
     }
 }

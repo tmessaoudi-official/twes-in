@@ -26,8 +26,9 @@ use App\Tenancy\Domain\Repository\CompanyRepository;
 use Psr\Clock\ClockInterface;
 
 /**
- * Removes every company closed down whose last day kept has passed, each in a transaction of its own: every row that is
- * its own goes with it, then the bytes of its files once that is committed, for bytes without a record are only unused.
+ * Removes every company closed down whose last day kept has passed and whose owners were told so in time
+ * (TellClosedCompaniesNearRemoval), each in a transaction of its own: every row that is its own goes with it, then the
+ * bytes of its files once that is committed, for bytes without a record are only unused.
  * One that fails keeps none of the others waiting.
  * The journal keeps its entries, which name the company by its id only, and the removal itself.
  */

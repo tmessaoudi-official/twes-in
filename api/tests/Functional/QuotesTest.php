@@ -362,6 +362,64 @@ final class QuotesTest extends ApiTestCase
         self::assertSame('cancelled', $this->json()['status']);
     }
 
+    public function testAnAnswerIsTakenBackWhileNothingMadeFromTheQuoteStands(): void
+    {
+        $this->signedIn(self::WRITER);
+        $refused = $this->sent();
+        $this->postJson($this->path($refused).'/take-answer-back', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'there is no answer yet');
+        self::assertSame(['quote_not_answered', []], $this->refusedWholeAs(), 'the reason it is said with');
+        $this->postJson($this->path($refused).'/refuse', ['refusalReason' => 'Trop cher.', 'receivedBy' => ['name' => 'Sami Trabelsi']]);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson($this->path($refused).'/take-answer-back', null);
+        self::assertResponseIsSuccessful();
+        $quote = $this->json();
+        self::assertSame(['sent', null, null, null], [$quote['status'], $quote['answeredOn'], $quote['refusalReason'], $quote['receivedBy']], 'the quote waits for its answer again');
+        $audit = $this->text("SELECT changes::text FROM audit_log WHERE action = 'quote.answer_taken_back'");
+        self::assertStringContainsString('refused', $audit, 'the journal says which answer went');
+        self::assertStringNotContainsString('Sami', $audit);
+        self::assertStringNotContainsString('Trop cher', $audit);
+
+        $this->postJson($this->path($refused).'/accept', ['answeredOn' => null]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('accepted', $this->json()['status'], 'and is answered as the customer did');
+
+        $this->postJson($this->path($refused).'/deposit-invoices', ['depositPercentage' => '30', 'depositAmount' => null]);
+        self::assertResponseIsSuccessful();
+        [$made] = $this->arrayAt($this->json(), 'deposits');
+        self::assertIsArray($made);
+        $deposit = $made['invoiceId'] ?? null;
+        self::assertIsString($deposit);
+        $this->takenBackRefusedAs($refused, 'quote_answer_deposit');
+        $this->postJson($this->companyPath().'/invoices/'.$deposit.'/cancel', null);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson($this->path($refused).'/invoice', null);
+        self::assertResponseIsSuccessful();
+        $invoice = $this->stringAt($this->json(), 'invoiceId');
+        $this->takenBackRefusedAs($refused, 'quote_answer_invoiced');
+        $this->postJson($this->companyPath().'/invoices/'.$invoice.'/cancel', null);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson($this->path($refused).'/take-answer-back', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame('sent', $this->json()['status'], 'everything made from it cancelled, the answer goes');
+        $this->postJson($this->path($refused).'/invoice', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a quote nobody accepted is not invoiced');
+        $this->postJson($this->path($refused).'/cancel', null);
+        self::assertSame('cancelled', $this->json()['status'], 'and may be classed without follow-up');
+    }
+
+    private function takenBackRefusedAs(string $quoteId, string $reason): void
+    {
+        $this->postJson($this->path($quoteId).'/take-answer-back', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([$reason, ['reference']], $this->refusedWholeAs());
+        $this->getJson($this->path($quoteId));
+        self::assertSame('accepted', $this->json()['status'], 'the answer stands');
+    }
+
     public function testAnAcceptedQuoteIsInvoicedOnceIntoADraftThatTakesTheInvoicesStamp(): void
     {
         $this->signedIn(self::WRITER);

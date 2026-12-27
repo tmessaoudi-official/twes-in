@@ -439,6 +439,10 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         } else {
             $establishment = $this->establishments->ofIdInCompany($input->establishmentId, $company->getId())
                 ?? throw new InvalidInvoice('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
+            // The notes it bills left from there: their invoice is still made, as their quote's is.
+            if (!$establishment->mayBeNamed($current?->getEstablishment()) && !array_any($input->lines, static fn (InvoiceLineInput $line): bool => null !== $line->sourceDeliveryNoteLineId)) {
+                throw new InvalidInvoice('establishmentId', $establishment->whySwitchedOff(), ...$establishment->switchedOffReason());
+            }
         }
 
         if (null !== $current && InvoiceType::Invoice === $current->getType()) {

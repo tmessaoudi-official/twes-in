@@ -312,5 +312,6 @@ describe('HelloPage', () => {
     const link = asOperator.el.querySelector('[data-testid="hello-platform-link"]');
     expect(link?.getAttribute('href')).toBe('/platform');
     expect(link?.textContent?.trim()).toBe('Gérer la plateforme');
+    expect(link?.classList).toContain('mat-mdc-outlined-button');
   });
 });

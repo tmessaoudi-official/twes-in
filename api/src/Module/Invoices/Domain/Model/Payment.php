@@ -22,8 +22,13 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Table(name: 'payment')]
 #[ORM\Index(name: 'idx_payment_invoice', columns: ['invoice_id'])]
 #[ORM\Index(name: 'idx_payment_company', columns: ['company_id'])]
+// What a period took reads its own days (`make load`).
+#[ORM\Index(name: 'idx_payment_company_date', columns: ['company_id', 'payment_date'])]
 class Payment implements CompanyOwned
 {
+    /** What a payment made of the customer's credit is stored with, in the place of a reference: `isFromCredit` says it. */
+    public const string CREDIT_REFERENCE = 'credit_balance';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -98,9 +103,16 @@ class Payment implements CompanyOwned
         return $this->method;
     }
 
+    /** What the person typed; a payment made of the customer's credit has none, its stored word being nobody's to read. */
     public function getReference(): ?string
     {
-        return $this->reference;
+        return $this->isFromCredit() ? null : $this->reference;
+    }
+
+    /** Whether it was paid from what the customer had to their credit, rather than with money received that day. */
+    public function isFromCredit(): bool
+    {
+        return PaymentMethod::Other === $this->method && self::CREDIT_REFERENCE === $this->reference;
     }
 
     public function getNotes(): ?string

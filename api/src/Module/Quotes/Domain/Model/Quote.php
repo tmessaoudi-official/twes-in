@@ -47,6 +47,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 #[ORM\Table(name: 'quote')]
 #[ORM\Index(name: 'idx_quote_company', columns: ['company_id'])]
+// The list's own order and its counts, as an invoice's: a page neither sorts nor reads the whole table.
+#[ORM\Index(name: 'idx_quote_company_created', columns: ['company_id', 'created_at', 'id'])]
+#[ORM\Index(name: 'idx_quote_company_status', columns: ['company_id', 'status', 'customer_id', 'id'])]
 #[ORM\Index(name: 'idx_quote_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_quote_customer', columns: ['customer_id'])]
 #[ORM\Index(name: 'idx_quote_logo_file', columns: ['logo_file_id'])]
@@ -354,11 +357,32 @@ class Quote implements CompanyOwned
         return $this->receiverCorrections;
     }
 
+    /**
+     * The answer taken back, one recorded on the wrong quote or one the customer went back on: the quote is sent again,
+     * waiting for its answer. Its day, its reason and who gave it go with it; whoever was named stays kept, as one put
+     * right does.
+     *
+     * @throws QuoteTransitionRefused
+     */
+    public function takeAnswerBack(\DateTimeImmutable $now, ?Uuid $by): void
+    {
+        $this->assertAnswered('is taken back');
+        $receiver = $this->getReceivedBy();
+        if (null !== $receiver) {
+            $this->receiverCorrections[] = ReceiverCorrection::entry($receiver, $now, $by);
+        }
+        $this->status = QuoteStatus::Sent;
+        $this->answeredOn = null;
+        $this->refusalReason = null;
+        $this->receive(null);
+        $this->updatedAt = $now;
+    }
+
     /** @throws QuoteTransitionRefused unless the customer accepted or refused the quote */
-    public function assertAnswered(): void
+    public function assertAnswered(string $what = 'names who answered'): void
     {
         if (QuoteStatus::Accepted !== $this->status && QuoteStatus::Refused !== $this->status) {
-            throw new QuoteTransitionRefused(\sprintf('The quote %s is %s: only an accepted or refused quote names who answered.', $this->reference(), $this->status->value), ...$this->unlessAbandoned('quote_not_answered'));
+            throw new QuoteTransitionRefused(\sprintf('The quote %s is %s: only an accepted or refused quote %s.', $this->reference(), $this->status->value, $what), ...$this->unlessAbandoned('quote_not_answered'));
         }
     }
 

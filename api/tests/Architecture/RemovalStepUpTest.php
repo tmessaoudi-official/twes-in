@@ -54,6 +54,7 @@ final class RemovalStepUpTest extends KernelTestCase
         '_api_/companies/{companyId}/stock-structures/{structureId}_delete' => ['kept', 'a structure of the stock map, final behind a dialog'],
         '_api_/platform/companies/{companyId}/subscription_delete' => ['platform', 'a platform write'],
         'api_auth_account_delete' => ['access', 'the account itself'],
+        'api_auth_account_email_change_take_back' => ['own', 'a change of address not yet in force: the account keeps the one it has'],
         'api_auth_customer_screen_leave' => ['access', 'the tab held for the customer is given back to whoever proves who they are'],
         'api_auth_mfa_authenticator_remove' => ['access', 'a factor of the account: a taken session must not strip it'],
         'api_auth_mfa_passkeys_remove' => ['access', 'a factor of the account: a taken session must not strip it'],

@@ -77,7 +77,10 @@
       "payment_instrument": "{{count}} {count, plural, one {cheque or traite} other {cheques or traites}}",
       "invoice_reminder": "{{count}} {count, plural, one {reminder} other {reminders}}",
       "recurring_invoice": "{{count}} {count, plural, one {recurring invoice} other {recurring invoices}}",
-      "recurring_expense": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}"
+      "recurring_expense": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}",
+      "venue_area": "{{count}} {count, plural, one {floor of the stock plan} other {floors of the stock plan}}",
+      "numbering_series": "{{count}} {count, plural, one {numbering series already used} other {numbering series already used}}",
+      "invoice_chain_head": "{{count}} {count, plural, one {chain of issued invoices} other {chains of issued invoices}}"
     },
     "placed_tables": {
       "stock_location": "{{count}} {count, plural, one {location} other {locations}}"
@@ -89,6 +92,7 @@
       "no_record": "Choose at least one record to delete.",
       "record_used": "Nothing is deleted, because a record is still in use.",
       "restore_conflict": "Nothing is put back, because a record made since takes its place (the same number, for instance), or a record it names has been deleted or merged since.",
+      "restore_stock_stands": "Nothing is put back: since the undo, stock was counted or has gone out, or a product was merged or changed its unit, kind or tracking, here: {{places}}. Give the product back what changed, or import the file again.",
       "removal_final": "The time to undo it ({{duration}}) is over. The delete is final.",
       "removal_restored": "Put back already: what was deleted is there again.",
       "merge_undone": "This merge is undone already.",
@@ -141,7 +145,8 @@
         "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
         "customer_group": "{{count}} {count, plural, one {customer group} other {customer groups}}",
         "stock_location": "{{count}} {count, plural, one {location} other {locations}}",
-        "venue_area": "{{count}} {count, plural, one {floor of the stock plan} other {floors of the stock plan}}"
+        "venue_area": "{{count}} {count, plural, one {floor of the stock plan} other {floors of the stock plan}}",
+        "establishment": "{{count}} {count, plural, one {establishment} other {establishments}}"
       },
       "files": {
         "expense_attachment": "An expense’s file",
@@ -164,7 +169,7 @@
       "cost_pending": "Nothing is merged, because a receipt of “{{reference}}” is waiting for its cost. Enter it first.",
       "costs_unseen": "Nothing is merged, because stock goes to the record kept at its value, and only someone who sees costs can merge it.",
       "serial_held": "Nothing is merged, because the record kept already has the serial number “{{code}}”.",
-      "lot_dated_otherwise": "Nothing is merged, because the lot “{{code}}” has another date in the record kept, and a lot has one date.",
+      "lot_dated_otherwise": "Nothing is merged, because the lot “{{code}}” has another date in the record kept, and a lot has one date. Correct the wrong one first, in the stock.",
       "main_contacts": "Nothing is merged, because more than one of these records has a primary contact, and the company chose not to merge them so. Leave one primary contact among them, then merge."
     },
     "links_cleared": "The link to the deleted record was taken off {{links}}; undoing the delete puts it back.",

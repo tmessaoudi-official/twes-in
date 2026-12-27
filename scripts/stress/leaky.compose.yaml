@@ -1,0 +1,6 @@
+# The load script's sabotage (load.sh --sabotage): the api started from an entry point that keeps 64 KB of every request
+# it answers, which the judge must name. Added over load.compose.yaml for that run alone.
+services:
+  api:
+    volumes:
+      - ./scripts/stress/leaky-index.php:/app/public/index.php:ro

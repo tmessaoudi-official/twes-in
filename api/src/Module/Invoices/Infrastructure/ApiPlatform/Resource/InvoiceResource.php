@@ -629,19 +629,20 @@ final class InvoiceResource
     /**
      * The payments recorded on the invoice, by day (POST .../payments, DELETE .../payments/{paymentId}).
      *
-     * @var list<array{id: string, date: string, amount: string, method: string, reference: string|null, notes: string|null, recordedBy: string|null, createdAt: string}>
+     * @var list<array{id: string, date: string, amount: string, method: string, reference: string|null, fromCredit: bool, notes: string|null, recordedBy: string|null, createdAt: string}>
      */
     #[ApiProperty(writable: false, schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['id', 'date', 'amount', 'method', 'reference', 'notes', 'recordedBy', 'createdAt'],
+            'required' => ['id', 'date', 'amount', 'method', 'reference', 'fromCredit', 'notes', 'recordedBy', 'createdAt'],
             'properties' => [
                 'id' => self::ID,
                 'date' => ['type' => 'string', 'format' => 'date'],
                 'amount' => ['type' => 'string'],
                 'method' => ['type' => 'string', 'enum' => ['transfer', 'cash', 'check', 'card', 'other']],
                 'reference' => self::TEXT_OR_NULL,
+                'fromCredit' => ['type' => 'boolean', 'description' => 'Paid from the customer\'s credit balance: its method is then `other`, its reference null.'],
                 'notes' => self::TEXT_OR_NULL,
                 'recordedBy' => ['type' => ['string', 'null'], 'format' => 'uuid'],
                 'createdAt' => ['type' => 'string', 'format' => 'date-time'],
@@ -797,7 +798,7 @@ final class InvoiceResource
         $resource->payments = array_map(static function (Payment $payment): array {
             $row = PaymentResource::of($payment);
 
-            return ['id' => (string) $row->id, 'date' => $row->date, 'amount' => $row->amount, 'method' => $row->method, 'reference' => $row->reference, 'notes' => $row->notes, 'recordedBy' => $row->recordedBy, 'createdAt' => $row->createdAt];
+            return ['id' => (string) $row->id, 'date' => $row->date, 'amount' => $row->amount, 'method' => $row->method, 'reference' => $row->reference, 'fromCredit' => $row->fromCredit, 'notes' => $row->notes, 'recordedBy' => $row->recordedBy, 'createdAt' => $row->createdAt];
         }, $invoice->getPayments());
         $resource->dueDate = $invoice->getDueDate()?->format('Y-m-d');
         $resource->language = $invoice->getLanguage();

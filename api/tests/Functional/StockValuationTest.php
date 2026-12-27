@@ -132,6 +132,12 @@ final class StockValuationTest extends ApiTestCase
 
         $line = $this->line($this->laptopId);
         self::assertSame(['3.000', null, '0.000', '3.000'], [$line['quantity'], $line['unitCost'], $line['value'], $line['unvaluedQuantity']], 'the laptop has no cost price and the receipt no cost');
+
+        // What the screen advises: the product's cost price values it, a later receipt's own cost does not.
+        $this->receive($this->laptopId, $this->site(), '1', '500');
+        self::assertSame('3.000', $this->line($this->laptopId)['unvaluedQuantity']);
+        $this->em()->getConnection()->executeStatement('UPDATE product SET cost_price = 400 WHERE id = ?', [$this->laptopId]);
+        self::assertSame(['0.000', '3.000', '1700.000'], [$this->line($this->laptopId)['unvaluedQuantity'], $this->line($this->laptopId)['estimatedQuantity'], $this->line($this->laptopId)['value']]);
     }
 
     public function testAReceiptFillingAStockSoldBelowNothingIsAcceptedAndValuedAtItsOwnCost(): void

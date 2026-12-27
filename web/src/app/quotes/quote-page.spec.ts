@@ -94,7 +94,7 @@ const options: InvoiceOptions = {
   currencyScale: 3,
   operationCategory: false,
   lineDiscountAmountEntry: 'per_line' as const,
-  establishments: [{ id: 'e1', code: '000', name: 'Siège', isDefault: true }],
+  establishments: [{ id: 'e1', code: '000', name: 'Siège', isDefault: true, isActive: true }],
   retiredUnits: [],
   retiredTaxes: [],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
@@ -131,6 +131,7 @@ const products: ProductOption[] = [
     unitPriceNet: '250.0000',
     defaultTaxComponentIds: ['t1'],
     tracking: 'lot',
+    active: true,
     mainPhotoId: null,
   },
 ];
@@ -254,6 +255,7 @@ describe('QuotePage', () => {
     accept: vi.fn(),
     refuse: vi.fn(),
     correctReceiver: vi.fn(),
+    takeAnswerBack: vi.fn(),
     receivers: vi.fn(),
     cancel: vi.fn(),
     duplicate: vi.fn(),
@@ -365,6 +367,9 @@ describe('QuotePage', () => {
     facade.accept.mockReset().mockResolvedValue({ kept: accepted });
     facade.refuse.mockReset().mockResolvedValue({ kept: { ...sent, status: 'refused' } });
     facade.correctReceiver.mockReset().mockResolvedValue({ kept: accepted });
+    facade.takeAnswerBack
+      .mockReset()
+      .mockResolvedValue({ ...accepted, status: 'sent', answeredOn: null });
     facade.receivers.mockReset().mockResolvedValue([{ contactId: 'kc1', name: 'Ahmed Ben Salah' }]);
     facade.cancel.mockReset().mockResolvedValue({ ...draft, status: 'cancelled' });
     facade.duplicate.mockReset().mockResolvedValue({ ...draft, id: 'q8' });
@@ -1323,8 +1328,8 @@ describe('QuotePage', () => {
     it('reads an answered quote again when a setting moves, so « Reçu par » follows the rule now in force', async () => {
       quote.set({ ...accepted, receiverRule: 'off' });
       await open('q1');
-      // Its one item is « Reçu par », so no « ⋮ » is drawn while the rule says nobody.
-      expect(q('document-more')).toBeNull();
+      await openMenu();
+      expect(over('document-menu-correct-receiver')).toBeNull();
       facade.loadQuote.mockImplementation(async () => quote.set(accepted));
 
       const reads = facade.loadQuote.mock.calls.length;
@@ -1332,7 +1337,6 @@ describe('QuotePage', () => {
       await settle();
 
       expect(facade.loadQuote.mock.calls.slice(reads)).toEqual([['c1', 'q1']]);
-      await openMenu();
       expect(over('document-menu-correct-receiver')).not.toBeNull();
     });
 
@@ -1379,6 +1383,59 @@ describe('QuotePage', () => {
           'quotes.receiver_corrected:corrigeable',
         ]),
       );
+    });
+
+    it('takes the answer back, « Annuler » recording it again as it was', async () => {
+      const refused: QuoteRow = {
+        ...accepted,
+        status: 'refused',
+        answeredOn: '2026-10-03',
+        refusalReason: 'Trop cher.',
+        receivedBy: { name: 'Sami', contactId: null },
+      };
+      quote.set(refused);
+      await open('q1');
+      await openMenu();
+      over('document-menu-take-answer-back')!.click();
+      await vi.waitFor(() => expect(facade.takeAnswerBack).toHaveBeenCalledWith('c1', 'q1'));
+      await vi.waitFor(() =>
+        expect(effectToasts()).toEqual(['quotes.answer_taken_back:corrigeable']),
+      );
+
+      facade.refuse.mockResolvedValue({ kept: refused });
+      offeredNext()!.run();
+      await vi.waitFor(() =>
+        expect(facade.refuse).toHaveBeenCalledWith('c1', 'q1', {
+          answeredOn: '2026-10-03',
+          refusalReason: 'Trop cher.',
+          receivedBy: { contactId: null, name: 'Sami', addToContacts: false },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(effectToasts()).toEqual([
+          'quotes.answer_taken_back:corrigeable',
+          'quotes.refused:corrigeable',
+        ]),
+      );
+    });
+
+    it.each([
+      ['an invoice', { invoiced: true, invoiceId: 'i1' }],
+      [
+        'a deposit that stands',
+        {
+          deposits: [
+            { invoiceId: 'i1', number: null, status: 'draft', total: '10.000', stands: true },
+          ],
+        },
+      ],
+      ['a note', { deliveryNotes: [{ id: 'n1', number: null, status: 'draft' }] }],
+      ['no answer', { status: 'sent' }],
+    ] as [string, object][])('offers no way back on the answer with %s', async (_, over_) => {
+      quote.set({ ...accepted, ...over_ } as QuoteRow);
+      await open('q1');
+      await openMenu();
+      expect(over('document-menu-take-answer-back')).toBeNull();
     });
 
     it('takes back a contact named over nobody by naming nobody again', async () => {
@@ -2205,6 +2262,7 @@ describe('QuotePage', () => {
       unitPriceNet: '4.5000',
       defaultTaxComponentIds: [],
       tracking: 'none',
+      active: true,
       mainPhotoId: null,
     };
     const readById = () =>
@@ -2236,6 +2294,34 @@ describe('QuotePage', () => {
       expect((q('line-1-description') as HTMLInputElement).value).toBe('Papier');
       expect(facade.revise).not.toHaveBeenCalled();
       expect(noticeToasts()).toEqual([{ key: 'documents.add_to.taken_in', params: { count: 2 } }]);
+    });
+
+    it('leaves out a product switched off, which its save would refuse, and says so, but not one it already names', async () => {
+      facade.pickProducts.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+        'ids' in asked
+          ? [
+              ...products.map((each) => ({ ...each, active: false })),
+              paper,
+              { ...paper, id: 'p3', reference: 'PAP-3', name: 'Papier retiré', active: false },
+            ].filter((each) => asked.ids.includes(each.id))
+          : [],
+      );
+      quote.set(draft);
+      fixture = TestBed.createComponent(QuotePage);
+      fixture.componentRef.setInput('quoteId', 'q1');
+      fixture.componentRef.setInput('add', ['p1', 'p3', 'p2']);
+      await settle();
+      await vi.waitFor(() => expect(readById()).not.toEqual([]));
+      await settle();
+      await settle();
+
+      expect(quantityOf(0)).toBe('3');
+      expect((q('line-1-description') as HTMLInputElement).value).toBe('Papier');
+      expect(q('line-2')).toBeNull();
+      expect(noticeToasts()).toEqual([
+        { key: 'documents.add_to.taken_in', params: { count: 2 } },
+        { key: 'documents.add_to.left_out_off', params: { count: 1 } },
+      ]);
     });
 
     it('waits for the customer the draft names, whose regime says the taxes', async () => {
@@ -2301,6 +2387,7 @@ describe('QuotePage', () => {
       unitPriceNet: '250.0000',
       unitPriceGross: '297.500',
       priceGross: '297.500',
+      active: true,
       mainPhotoId: null,
     };
     const scanned = (code: string) => TestBed.inject(ScanBus).receive(code, 'wedge');
@@ -2535,6 +2622,15 @@ describe('QuotePage', () => {
       expect(await menuEntry('delete')).not.toBeNull();
       expect(document.body.querySelector('[data-testid="document-menu-cancel"]')).toBeNull();
     });
+
+    it('keeps the cancel of a draft nothing names for whoever may not delete it', async () => {
+      quote.set({ ...draft, offersCancel: false });
+      granted.delete('quote.remove');
+      await open('q1');
+
+      expect(await menuEntry('cancel')).not.toBeNull();
+      expect(document.body.querySelector('[data-testid="document-menu-delete"]')).toBeNull();
+    });
   });
 
   describe('what is typed on a draft read again', () => {
@@ -2606,8 +2702,8 @@ describe('QuotePage', () => {
       optionsShown.set({
         ...options,
         establishments: [
-          { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
-          { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+          { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true, isActive: true },
+          { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false, isActive: true },
         ],
       });
       quote.set({ ...draft });

@@ -44,6 +44,7 @@ import { ArticleDefaults } from '../products/articles/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { editorOnAddress } from '../shared/list/editor-address';
+import { RecordDeletes } from '../shared/records/record-deletes';
 
 /** The places the company issues documents from, one of them its default. */
 @Component({
@@ -72,6 +73,7 @@ export class EstablishmentsPage implements OnInit {
   private readonly feedback = inject(Feedback);
   private readonly auth = inject(AuthFacade);
   private readonly profile = inject(CompanyProfileFacade);
+  private readonly deletes = inject(RecordDeletes);
 
   protected readonly addressSection = ESTABLISHMENT_ADDRESS_SECTION;
   /**
@@ -84,7 +86,7 @@ export class EstablishmentsPage implements OnInit {
     return holdsAddress(address, ESTABLISHMENT_ADDRESS_FIELDS) ? address : null;
   });
 
-  /** Editing is an establishment's one action: nothing closes or deletes one. */
+  /** Editing, where one no longer used is switched off; deleting one nothing names sits behind « ⋮ ». */
   protected readonly list = computed<ListDescriptor<EstablishmentRow>>(() => ({
     // Only where « Modifier » is offered: a reader opens no editor.
     ...(this.mayManage() ? this.address : {}),
@@ -97,6 +99,18 @@ export class EstablishmentsPage implements OnInit {
         run: (row) => this.edit(row),
         disabled: () => this.busy(),
         shown: () => this.mayManage(),
+      },
+      {
+        id: 'delete',
+        label: 'company.establishments.delete_named',
+        labelParams: (row) => ({ name: row.name }),
+        icon: 'delete',
+        destructive: true,
+        // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps it a day; one still named is refused by name.
+        undoable: true,
+        run: (row) => void this.remove(row),
+        disabled: () => this.busy(),
+        shown: (row) => this.mayRemove() && !row.isDefault,
       },
     ],
   }));
@@ -123,6 +137,10 @@ export class EstablishmentsPage implements OnInit {
     },
   }));
   protected readonly mayManage = computed(() => this.auth.hasPermission('company.settings'));
+  /** Only who manages them can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayManage() && this.auth.hasPermission('company.remove'),
+  );
   /** Each establishment keeping a contact today's rules refuse, named above the list so it is opened and corrected. */
   protected readonly contactChecks = computed<readonly CheckItem[]>(() =>
     this.establishments().flatMap((row) =>
@@ -172,7 +190,8 @@ export class EstablishmentsPage implements OnInit {
     descriptor: this.descriptor,
     values: () => {
       const editing = this.editing();
-      return editing === null || editing === 'new' ? {} : establishmentFormValues(editing);
+      if (editing === 'new') return { isActive: true };
+      return editing === null ? {} : establishmentFormValues(editing);
     },
   });
 
@@ -271,6 +290,19 @@ export class EstablishmentsPage implements OnInit {
       // Each field the API refused said on that field; the line above the form stays for what it says as a whole.
       const refused = this.facade.refusals();
       if (refused.length > 0) this.editor()?.showRefused(refused);
+    }
+  }
+
+  private async remove(row: EstablishmentRow): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId || this.busy()) return;
+    const gone = await this.deletes.remove(companyId, 'establishment', [
+      { id: row.id, label: `${row.code} ${row.name}` },
+    ]);
+    // Its editor goes with it: a save from there would be refused, the row being no more.
+    if (gone && editedId(this.editing()) === row.id) {
+      this.editing.set(null);
+      this.facade.clearError();
     }
   }
 

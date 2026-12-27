@@ -54,7 +54,7 @@ final class KeptRecordsTest extends TestCase
         self::assertSame('COALESCE(IDENTITY(c.mergedInto), c.id)', KeptRecords::idDql('c'));
         self::assertSame('(c.id = :customer OR IDENTITY(c.mergedInto) = :customer)', KeptRecords::amongDql('c', ':customer'));
         self::assertSame(
-            'c.id IN (SELECT stands_c.id FROM '.Customer::class.' stands_c JOIN '.Customer::class.' asked_c WITH (stands_c.id = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id) OR IDENTITY(stands_c.mergedInto) = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id)) WHERE asked_c.id IN (:customers))',
+            'c.id IN (SELECT stands_c.id FROM '.Customer::class.' stands_c JOIN '.Customer::class.' asked_c ON (stands_c.id = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id) OR IDENTITY(stands_c.mergedInto) = COALESCE(IDENTITY(asked_c.mergedInto), asked_c.id)) WHERE asked_c.id IN (:customers))',
             KeptRecords::askedDql('c', Customer::class, ':customers'),
         );
     }

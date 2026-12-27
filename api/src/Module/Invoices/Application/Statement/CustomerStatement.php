@@ -16,7 +16,7 @@ namespace App\Module\Invoices\Application\Statement;
 final readonly class CustomerStatement
 {
     /**
-     * @param list<array{day: string, kind: string, number: string, documentId: string, reference: ?string, debit: string, credit: string, balance: string}> $lines
+     * @param list<array{day: string, kind: string, number: string, documentId: string, reference: ?string, fromCredit: bool, debit: string, credit: string, balance: string}> $lines
      */
     public function __construct(
         public string $customerId,

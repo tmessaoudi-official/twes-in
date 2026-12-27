@@ -43,6 +43,7 @@ use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\PreviewQuotePro
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\ReceiveQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\ReviseQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\SendQuoteProcessor;
+use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\TakeQuoteAnswerBackProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Provider\QuoteCollectionProvider;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Provider\QuoteItemProvider;
 use App\Shared\Application\ListLimits;
@@ -174,6 +175,16 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: self::NORMALIZATION,
             denormalizationContext: ['groups' => [self::RECEIVE]],
             validationContext: ['groups' => [self::RECEIVE]],
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/quotes/{quoteId}/take-answer-back',
+            openapi: new OpenApiOperation(summary: 'Takes back the answer recorded on a quote, which is then sent again, waiting for one.', description: 'For an answer recorded on the wrong quote, or one the customer went back on. Asks quote.write. The day, the reason and who answered go with it. 409 on a quote not answered, or while an invoice, a deposit or a delivery note made from it stands: cancelled, or credited whole once issued, first.'),
+            status: 200,
+            processor: TakeQuoteAnswerBackProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            input: false,
+            normalizationContext: self::NORMALIZATION,
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/quotes/{quoteId}/cancel',

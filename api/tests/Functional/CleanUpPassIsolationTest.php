@@ -62,7 +62,7 @@ final class CleanUpPassIsolationTest extends ApiTestCase
     {
         foreach (['Un', 'Deux', 'Trois'] as $name) {
             $this->filed($company = $this->createCompany($name));
-            $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ? WHERE id = ?", [self::apiNow('-11 years'), self::dayOf($company, '-1 month'), $company->getId()->toRfc4122()]);
+            $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed', closed_down_at = ?, retain_until = ?, removal_told_at = ? WHERE id = ?", [self::apiNow('-11 years'), self::dayOf($company, '-1 month'), self::apiNow(), $company->getId()->toRfc4122()]);
         }
 
         $this->onePassEndsAllButTheFirst(RemoveClosedCompanies::REMOVED, static fn (): int => static::getContainer()->get(RemoveClosedCompanies::class)->handle(), 2);

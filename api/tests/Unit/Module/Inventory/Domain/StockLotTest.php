@@ -94,6 +94,26 @@ final class StockLotTest extends TestCase
         self::assertSame('2027-01-31', $undated->getExpiresOn()->format('Y-m-d'));
     }
 
+    public function testADateTypedWrongIsCorrectedAndAReleaseGoesOnceTheLotIsInDateAgain(): void
+    {
+        $today = new \DateTimeImmutable('2026-09-23');
+        $lot = StockLot::open($this->glue, 'L1', new \DateTimeImmutable('2026-09-20'), $this->now);
+        $lot->release(Uuid::v7(), $this->now, $today);
+
+        self::assertFalse($lot->correctDate(new \DateTimeImmutable('2026-09-20 18:00'), $today), 'the same day corrects nothing');
+        self::assertTrue($lot->correctDate(new \DateTimeImmutable('2026-09-10'), $today));
+        self::assertNotNull($lot->getReleasedAt(), 'still expired, what a person decided of its goods holds');
+
+        self::assertTrue($lot->correctDate(new \DateTimeImmutable('2026-09-23'), $today), 'good through its last day');
+        self::assertSame(['2026-09-23', null, null], [$lot->getExpiresOn()?->format('Y-m-d'), $lot->getReleasedAt(), $lot->getReleasedBy()]);
+        self::assertFalse($lot->deliverableOn(new \DateTimeImmutable('2026-09-24')), 'and it expires on its own day, unreleased');
+
+        $lot->release(Uuid::v7(), $this->now, new \DateTimeImmutable('2026-09-24'));
+        self::assertTrue($lot->correctDate(null, new \DateTimeImmutable('2026-09-24')), 'goods that carry no date');
+        self::assertSame([null, null], [$lot->getExpiresOn(), $lot->getReleasedAt()]);
+        self::assertTrue($lot->correctDate(new \DateTimeImmutable('2027-01-31'), $today), 'a date given to a lot without one');
+    }
+
     public function testAnExpiredLotLeavesOnlyOnceSomeoneReleasesIt(): void
     {
         $lot = StockLot::open($this->glue, 'L1', new \DateTimeImmutable('2026-09-20'), $this->now);
