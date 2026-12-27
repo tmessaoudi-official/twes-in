@@ -235,7 +235,7 @@ final class InMemoryStockMovements implements StockMovementRepository
     public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, ?Uuid $exceptRunId, Uuid $companyId): bool
     {
         foreach ($this->movements as $m) {
-            if ($m->getCompany()->getId()->equals($companyId) && $m->getProduct()->getId()->equals($productId) && $m->getLocation()->getId()->equals($locationId) && StockMovement::SOURCE_COUNT === $m->getSourceType() && $m->getAt() >= $since && (null === $exceptRunId || !($m->getImportRunId()?->equals($exceptRunId) ?? false))) {
+            if ($m->getCompany()->getId()->equals($companyId) && $m->getProduct()->getId()->equals($productId) && $m->getLocation()->getId()->equals($locationId) && StockMovement::SOURCE_COUNT === $m->getSourceType() && $m->getAt() >= $since && (null === $exceptRunId || !($m->getImportRunId()?->equals($exceptRunId) ?? false)) && !$this->isTakenBack($m)) {
                 return true;
             }
         }
@@ -248,12 +248,12 @@ final class InMemoryStockMovements implements StockMovementRepository
         $here = array_filter($this->movements, static fn (StockMovement $m) => $m->getCompany()->getId()->equals($companyId) && $m->getProduct()->getId()->equals($productId) && $m->getLocation()->getId()->equals($locationId));
         $counted = null;
         foreach ($here as $m) {
-            if (StockMovement::SOURCE_COUNT === $m->getSourceType() && (null === $counted || $m->getAt() > $counted)) {
+            if (StockMovement::SOURCE_COUNT === $m->getSourceType() && !$this->isTakenBack($m) && (null === $counted || $m->getAt() > $counted)) {
                 $counted = $m->getAt();
             }
         }
         foreach ($here as $m) {
-            if (!\in_array($m->getSourceType(), [StockMovement::SOURCE_COUNT, StockMovement::SOURCE_COST_CORRECTION], true) && 0 !== bccomp($m->getQuantity(), '0', 3) && (null === $counted || $m->getAt() >= $counted)) {
+            if (!\in_array($m->getSourceType(), [StockMovement::SOURCE_COUNT, StockMovement::SOURCE_COST_CORRECTION], true) && StockMovement::SOURCE_COUNT !== $m->getReverses()?->getSourceType() && 0 !== bccomp($m->getQuantity(), '0', 3) && (null === $counted || $m->getAt() >= $counted)) {
                 return true;
             }
         }

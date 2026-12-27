@@ -67,6 +67,10 @@ final readonly class InvoiceTotals
      */
     public function checked(Invoice $invoice): DocumentTotals
     {
+        $corrected = InvoiceType::CreditNote === $invoice->getType() ? $invoice->getCorrectedInvoice() : null;
+        if (null !== $corrected && TaxBasis::Inclusive === $invoice->getTaxBasis() && !self::givesBackWhole($corrected, $invoice)) {
+            throw new InvalidInvoice('lines', 'An invoice typed tax included is credited whole: each of its lines, at its quantity, price, discount and taxes.', 'credit_note_taxes_included_whole');
+        }
         $this->checkLineDiscounts($invoice);
         $discount = $invoice->getHeader()->discountAmount;
         if (null !== $discount) {
@@ -78,7 +82,9 @@ final readonly class InvoiceTotals
 
         try {
             if (null !== $discount) {
-                $lines = Decimal::absolute(Decimal::of($this->calculate($invoice, null)->subtotalNet));
+                // In the prices' terms: a discount on prices typed tax included is held to them, not to their net.
+                $undiscounted = $this->calculate($invoice, null);
+                $lines = Decimal::absolute(Decimal::of($undiscounted->subtotalGross ?? $undiscounted->subtotalNet));
                 if (Decimal::of($discount)->compare($lines) > 0) {
                     throw new InvalidInvoice('discountAmount', \sprintf('A document discount is at most what the lines come to, %s.', Decimal::format($lines, 3)), 'discount_above_total');
                 }
@@ -183,6 +189,13 @@ final readonly class InvoiceTotals
         if (null === $corrected) {
             return $this->calculate($invoice, $invoice->getHeader()->discountAmount);
         }
+        if (TaxBasis::Inclusive === $invoice->getTaxBasis()) {
+            // Its net is worked out of the prices typed, so what is left of one is no figure to complete: given back whole,
+            // it is the invoice worked out again; in part, a draft still read, which `checked` refuses.
+            $whole = self::givesBackWhole($corrected, $invoice);
+
+            return $this->calculate($invoice, $whole ? $corrected->getHeader()->discountAmount : null, $whole);
+        }
         // What a credit note gives back of its invoice's discount and stamp follows from what its lines come to.
         $siblings = self::issuedSiblings($corrected, $invoice);
         $base = $this->calculate($invoice, null)->subtotalNet;
@@ -192,6 +205,30 @@ final readonly class InvoiceTotals
         $left = $completes ? $this->taxesLeft($invoice, $corrected, $siblings, $totals) : [];
 
         return [] === $left ? $totals : $this->calculate($invoice, $discount, $completes, $left);
+    }
+
+    /**
+     * Whether a credit note is its whole invoice, line for line: nothing credited of it yet, and each line once at its
+     * own quantity, price, discount and taxes.
+     */
+    private static function givesBackWhole(Invoice $corrected, Invoice $correction): bool
+    {
+        $credited = [];
+        foreach ($corrected->getLines() as $line) {
+            $credited[$line->getId()->toRfc4122()] = $line;
+        }
+        $codes = static fn (InvoiceLine $line): array => array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes());
+        foreach ($correction->getLines() as $line) {
+            $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
+            $whole = $credited[$id] ?? null;
+            if (null === $whole || 0 !== Decimal::of($line->getQuantity())->compare(Decimal::of($whole->getQuantity())) || !self::sameTerms($line, $whole)
+                || 0 !== Decimal::of($line->getDiscountAmount() ?? '0')->compare(Decimal::of($whole->getDiscountAmount() ?? '0')) || $codes($line) !== $codes($whole)) {
+                return false;
+            }
+            unset($credited[$id]);
+        }
+
+        return [] === $credited && [] === self::issuedSiblings($corrected, $correction);
     }
 
     /**
@@ -267,7 +304,7 @@ final readonly class InvoiceTotals
     private function lineNetsLeft(Invoice $correction): array
     {
         $corrected = InvoiceType::CreditNote === $correction->getType() ? $correction->getCorrectedInvoice() : null;
-        if (null === $corrected) {
+        if (null === $corrected || TaxBasis::Inclusive === $correction->getTaxBasis()) {
             return [];
         }
         $figures = $corrected->getIssuedFigures()->lines ?? [];
@@ -515,7 +552,9 @@ final readonly class InvoiceTotals
         }
         $siblings = self::issuedSiblings($corrected, $invoice);
         $withheld = $this->remainingWithholdings($corrected, $invoice);
-        $completes = self::completes($corrected, $siblings, $this->calculate($invoice, null)->subtotalNet);
+        $completes = TaxBasis::Inclusive === $invoice->getTaxBasis()
+            ? self::givesBackWhole($corrected, $invoice)
+            : self::completes($corrected, $siblings, $this->calculate($invoice, null)->subtotalNet);
         $kept = StampOnCorrection::Kept === $this->stampRuleOf($invoice);
         $left = self::stampsLeft($corrected, $siblings);
         $out = [];
@@ -613,7 +652,7 @@ final readonly class InvoiceTotals
         return new DocumentCalculator()->calculate(new DocumentInput(
             $this->scales->of($company->getCurrency()),
             InvoiceType::CreditNote === $invoice->getType(),
-            TaxBasis::Exclusive,
+            $invoice->getTaxBasis(),
             $this->pointOf($invoice),
             $lines,
             $documentDiscount,

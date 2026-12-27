@@ -210,6 +210,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'article.check_left_out',
   'article.photo_strip_metadata',
   'document.vat_rounding_point',
+  'document.tax_basis',
   'document.line_discount_amount_entry',
   'credit_note.stamp',
   'credit_note.cost',

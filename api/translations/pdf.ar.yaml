@@ -83,11 +83,13 @@ line:
     quantity: 'الكمية'
     unit: 'الوحدة'
     unit_price: 'سعر الوحدة دون اعتبار الأداءات'
+    unit_price_taxes_included: 'سعر الوحدة باعتبار الأداءات'
     taxes: 'الأداءات'
     net: 'المبلغ دون اعتبار الأداءات'
     section_subtotal: 'المجموع الفرعي %title%'
 totals:
     document_discount: 'تخفيض'
+    document_discount_taxes_included: 'تخفيض باعتبار الأداءات، مطروح مسبقًا'
     total_net: 'المجموع دون اعتبار الأداءات بعد التخفيض'
     withheld: 'الخصم من المورد'
     amount_due: 'الصافي للدفع'
@@ -99,6 +101,7 @@ totals:
     total_tax: 'مجموع الأداءات'
     total: 'المجموع باعتبار الأداءات'
     savings: 'وفّرت %amount% دون اعتبار الأداءات بفضل التخفيضات.'
+    savings_taxes_included: 'وفّرت %amount% باعتبار الأداءات بفضل التخفيضات.'
     quantities: 'الكميات:'
     currency: 'المبالغ بـ %currency%'
 payment:

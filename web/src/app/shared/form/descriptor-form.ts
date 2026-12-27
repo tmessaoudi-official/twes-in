@@ -33,7 +33,7 @@ import { Session } from '../session/session';
 import { DayCalendarButton } from './day-calendar-button';
 import { DayInput } from './day-input';
 import { emailTypo } from './email-rule';
-import { PickField, type PickOption, pickText } from './pick-field';
+import { PickField, type PickOption, pickText, type PickSearch } from './pick-field';
 import type { ExplainNone } from '../unoffered/unoffered-products';
 import { Select } from './select';
 import { RefusalPipe } from '../errors/refusal-pipe';
@@ -59,7 +59,7 @@ export interface FieldAction {
 
 /** Where one `pick` field's rows come from, and the record it holds now as that record itself says it. */
 export interface PickSource {
-  search: (words: string) => Promise<readonly PickOption[]>;
+  search: PickSearch;
   /**
    * False where the person may not search the book: a `picks` field then offers no box to add one, and still shows
    * what it holds, which may be taken off.

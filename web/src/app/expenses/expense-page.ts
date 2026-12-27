@@ -21,7 +21,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
-import type { PickOption } from '../shared/form/pick-field';
+import type { PickOption, PickSearch } from '../shared/form/pick-field';
 import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { followPickedNames } from '../shared/realtime/picked-names';
@@ -309,10 +309,11 @@ export class ExpensePage {
   private readonly vendorReads = signal(0);
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly known = new Map<string, ExpenseVendorOption>();
-  protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchVendors: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickVendors(companyId, { words });
+    if (found === null) return null;
     for (const vendor of found) this.known.set(vendor.id, vendor);
     return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
   };
@@ -414,7 +415,8 @@ export class ExpensePage {
         // Another expense's vendor is never shown on this one while its own is read.
         this.vendor.set(null);
         // Retired or not, a vendor is read back by id: the book is never read whole.
-        void this.facade.pickVendors(companyId, { ids: [vendorId] }).then(([found]) => {
+        void this.facade.pickVendors(companyId, { ids: [vendorId] }).then((read) => {
+          const found = read?.[0];
           if (found) this.known.set(found.id, found);
           if (form.controls['vendorId']?.value === vendorId) this.vendor.set(found ?? null);
         });

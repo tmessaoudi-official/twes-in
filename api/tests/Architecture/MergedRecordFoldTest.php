@@ -24,8 +24,11 @@ final class MergedRecordFoldTest extends TestCase
 {
     private const string SRC = __DIR__.'/../../src';
 
-    /** Paths below src/ that may name the column: the engine that writes it, the large-data generator that clones it, and the fold's home. */
-    private const array OWNERS = ['Records/', 'DataFixtures/Scale/', 'Shared/Infrastructure/Doctrine/KeptRecords.php'];
+    /**
+     * Paths below src/ that may name the column: the engine that writes it, the one that switches a record off and leaves an
+     * alias as it stands, the large-data generator that clones it, and the fold's home.
+     */
+    private const array OWNERS = ['Records/', 'Erasure/', 'DataFixtures/Scale/', 'Shared/Infrastructure/Doctrine/KeptRecords.php'];
 
     /**
      * The queries reading `mergedInto` for something else than which record stands for which, below src/, each with what.
@@ -94,8 +97,9 @@ final class MergedRecordFoldTest extends TestCase
                     continue 2;
                 }
             }
-            // A module's declarations to the records engine name the column the engine moves on a merge and its undo.
-            if (str_contains($path, '/Infrastructure/Records/')) {
+            // A module's declarations to the records engine name the column the engine moves on a merge and its undo, and
+            // those to the erasure the link that keeps the record an alias stands for.
+            if (str_contains($path, '/Infrastructure/Records/') || str_contains($path, '/Infrastructure/Erasure/')) {
                 continue;
             }
             // An entity maps the column by name; that is its storage, not a statement.

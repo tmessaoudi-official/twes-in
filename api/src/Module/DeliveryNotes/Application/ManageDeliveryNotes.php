@@ -14,8 +14,10 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Fiscal\Application\Basis\TaxBases;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\Calculation\DocumentTotals;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
@@ -80,6 +82,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         private ChooseReceiver $receivers,
         private ReadSetting $settings,
         private NoteDiscounts $discounts,
+        private TaxBases $bases,
     ) {
     }
 
@@ -123,15 +126,16 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
 
     /**
      * @param array<string, string> $origin what the note was drawn from, as its audit entry says it
+     * @param TaxBasis|null         $basis  what the prices given were typed on; null for the document its lines deliver, else the company's choice
      *
      * @throws InvalidDeliveryNote
      */
-    public function create(Company $company, DeliveryNoteInput $input, ?Uuid $actorUserId, array $origin = []): DeliveryNote
+    public function create(Company $company, DeliveryNoteInput $input, ?Uuid $actorUserId, array $origin = [], ?TaxBasis $basis = null): DeliveryNote
     {
-        return $this->transactions->run(function () use ($company, $input, $actorUserId, $origin): DeliveryNote {
-            [$establishment, $customer, $lines] = $this->checked($company, $input, null, true);
+        return $this->transactions->run(function () use ($company, $input, $actorUserId, $origin, $basis): DeliveryNote {
+            [$establishment, $customer, $lines, $basis] = $this->checked($company, $input, null, true, $basis);
             $header = $this->received($company, $customer, $input, null, $actorUserId);
-            $note = DeliveryNote::create($company, $establishment, $customer, $header, $lines, $this->clock->now());
+            $note = DeliveryNote::create($company, $establishment, $customer, $header, $lines, $this->clock->now(), $basis);
             $this->totals->checked($note);
             $this->notes->save($note);
             $this->record($company, $note->getId(), self::CREATED, $origin, $actorUserId);
@@ -149,7 +153,9 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
      */
     public function duplicate(Company $company, Uuid $noteId, ?Uuid $actorUserId): DeliveryNote
     {
-        return $this->create($company, DeliveryNoteInput::copyOf($this->get($company, $noteId)), $actorUserId, ['duplicateOfDeliveryNoteId' => $noteId->toRfc4122()]);
+        $original = $this->get($company, $noteId);
+
+        return $this->create($company, DeliveryNoteInput::copyOf($original), $actorUserId, ['duplicateOfDeliveryNoteId' => $noteId->toRfc4122()], $original->getTaxBasis());
     }
 
     /**
@@ -170,7 +176,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
             if (null !== $version) {
                 $this->versions->expect($note, $version);
             }
-            [$establishment, $customer, $lines] = $this->checked($company, $input, $note, true);
+            [$establishment, $customer, $lines] = $this->checked($company, $input, $note, true, $note->getTaxBasis());
             $header = $this->received($company, $customer, $input, $note, $actorUserId);
             $changed = $note->revise($establishment, $customer, $header, $lines, $this->clock->now());
             if ([] !== $changed) {
@@ -195,14 +201,14 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
     {
         $current = null === $id ? null : $this->get($company, $id);
         $current?->assertDraft('changes');
-        [$establishment, $customer, $lines] = $this->checked($company, $input, $current, false);
+        [$establishment, $customer, $lines, $basis] = $this->checked($company, $input, $current, false, $current?->getTaxBasis());
         // Refused as a save would refuse it, without adding the name typed to the customer's contacts.
         $choice = $input->receivedBy;
         $this->received($company, $customer, new DeliveryNoteInput($input->customerId, $input->establishmentId, $input->header, $input->lines, null === $choice ? null : new ReceiverChoice($choice->contactId, $choice->name)), $current, null);
 
         // What a revision would make of the draft is a new note of the same parts, saved nowhere: a note's figures
         // depend on its lines alone, and on where the draft stands among the notes delivering the same quote lines.
-        $previewed = DeliveryNote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now());
+        $previewed = DeliveryNote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now(), $basis);
 
         return $this->totals->checked($previewed, $this->discounts->of($company, [$previewed], $current?->getId()));
     }
@@ -212,9 +218,9 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
      * is what a quote line it delivers names. With `$locked`, the quotes its lines deliver are held until the
      * transaction ends, so what is left of them cannot be taken twice.
      *
-     * @return array{Establishment, Customer, list<DeliveryNoteLineDetails>}
+     * @return array{Establishment, Customer, list<DeliveryNoteLineDetails>, TaxBasis} last, what its prices are typed on
      */
-    private function checked(Company $company, DeliveryNoteInput $input, ?DeliveryNote $current, bool $locked): array
+    private function checked(Company $company, DeliveryNoteInput $input, ?DeliveryNote $current, bool $locked, ?TaxBasis $basis): array
     {
         $customer = $this->customers->ofIdInCompany($input->customerId, $company->getId())
             ?? throw new InvalidDeliveryNote('customerId', 'No customer of this company has this id.', 'unknown_choice');
@@ -236,6 +242,11 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
 
         [$inputs, $fromInvoices] = $this->invoiceLines->resolved($company, $input->lines, $customer, $establishment, $current, $locked);
         [$inputs, $fromQuotes] = $this->quoteLines->resolved($company, $inputs, $customer, $establishment, $current, $locked);
+        $source = $fromInvoices['basis'] ?? $fromQuotes['basis'];
+        $basis ??= $source ?? $this->bases->ofCompany($company);
+        if (null !== $source && $source !== $basis) {
+            throw new InvalidDeliveryNote('lines', 'Lines priced net of tax and lines priced tax included are never on one document.', 'tax_basis_differs');
+        }
         $named = self::named($current);
         $kept = [
             'products' => [...$named['products'], ...$fromQuotes['products'], ...$fromInvoices['products']],
@@ -245,13 +256,13 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         $lines = [];
         foreach ($inputs as $index => $line) {
             try {
-                $lines[] = $this->line($company, $customer, $line, $kept);
+                $lines[] = $this->line($company, $customer, $line, $kept, $basis);
             } catch (InvalidDeliveryNote $refused) {
                 throw $refused->within("lines[$index]");
             }
         }
 
-        return [$establishment, $customer, $lines];
+        return [$establishment, $customer, $lines, $basis];
     }
 
     /**
@@ -283,7 +294,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
     }
 
     /** @param array{products: list<string>, units: list<string>, taxes: list<string>} $kept */
-    private function line(Company $company, Customer $customer, DeliveryNoteLineInput $line, array $kept): DeliveryNoteLineDetails
+    private function line(Company $company, Customer $customer, DeliveryNoteLineInput $line, array $kept, TaxBasis $basis): DeliveryNoteLineDetails
     {
         $product = null;
         if (null !== $line->productId) {
@@ -300,6 +311,9 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
             throw new InvalidDeliveryNote('unitId', \sprintf('The unit %s is retired.', $unit->getCode()), 'unknown_choice');
         }
 
+        if (null === $line->unitPriceNet && null !== $product && TaxBasis::Inclusive === $basis) {
+            throw new InvalidDeliveryNote('unitPriceNet', 'A product\'s price is kept net of tax: on a document typed tax included, its line states its price.', 'price_typed_tax_included');
+        }
         // A product line sent without a price starts where the screen would have started it: the customer's list price.
         $price = $line->unitPriceNet
             ?? (null === $product ? null : $this->linePrices->startingPrice($product, $customer->getId(), $line->quantity))

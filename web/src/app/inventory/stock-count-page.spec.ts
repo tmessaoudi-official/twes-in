@@ -227,6 +227,16 @@ describe('StockCountPage', () => {
     expect(facade.pickProducts).toHaveBeenCalledWith('c1', { ids: ['p1'] });
   });
 
+  it('says a scan failed when its product could not be read, and counts nothing', async () => {
+    await scanned(`https://twes.example/stock/locations/${rack.id}`);
+    scans.named.mockResolvedValue(scanOf('p1'));
+    facade.pickProducts.mockResolvedValueOnce(null as never);
+
+    expect(await scanned('3017620422003')).toEqual({ kind: 'refused', key: 'scan.failed' });
+    await settle();
+    expect(q('stock-count-0')).toBeNull();
+  });
+
   it('offers « Réessayer » only after a read failed, never under a refused count, and reads again as on opening', async () => {
     error.set('network');
     await settle();

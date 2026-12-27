@@ -35,13 +35,15 @@ final class StockMovesSayThemselvesTest extends TestCase
                 continue;
             }
             $writers[] = $file->getFilename();
-            if (1 !== preg_match("/new LiveChange\\(\\s*'stock'/", $code)) {
+            // What a part of an erasure writes is said by the erasure, under the kind the part declares.
+            $said = str_contains($code, 'implements DeclaresErasureAct') ? "/function live\\(\\): string\\s*\\{\\s*return 'stock';/" : "/new LiveChange\\(\\s*'stock'/";
+            if (1 !== preg_match($said, $code)) {
                 $silent[] = $file->getFilename();
             }
         }
         sort($writers);
 
-        // Today's writers: the stock's own actions, a merge carrying stock, a sale's or a return's move, an import undone.
+        // Today's writers: the stock's own actions, a merge carrying stock, a sale's or a return's move, an import undone, an erasure's reset.
         self::assertGreaterThanOrEqual(4, \count($writers), 'every writer was found: '.implode(', ', $writers));
         self::assertSame([], $silent, 'a stock movement written with no `stock` change leaves every stock screen on the stock before it');
     }

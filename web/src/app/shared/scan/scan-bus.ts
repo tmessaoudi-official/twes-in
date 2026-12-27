@@ -33,6 +33,9 @@ export type ScanOutcome =
   /** Not something this screen acts on: the generic card takes it. */
   | { readonly kind: 'unclaimed' };
 
+/** The answer to a scan whose read got no answer: said as such, never as a code nobody holds. */
+export const SCAN_FAILED: ScanOutcome = { kind: 'refused', key: 'scan.failed' };
+
 export type ScanHandler = (scan: Scan) => Promise<ScanOutcome>;
 
 /** A scan as the log keeps it. */
@@ -119,7 +122,7 @@ export class ScanBus {
     try {
       outcome = handler === undefined ? { kind: 'unclaimed' } : await handler(scan);
     } catch (error) {
-      outcome = { kind: 'refused', key: 'scan.failed' };
+      outcome = SCAN_FAILED;
       // An answer for a session that moved is not this one's: the log it would join was forgotten, and nothing is said.
       if (sessionLeft(error)) return outcome;
     }

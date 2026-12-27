@@ -56,11 +56,11 @@ import {
   pickedCustomer,
 } from './delivery-note-forms';
 import { ProductScans } from '../products/scan/product-scans';
-import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { SCAN_FAILED, type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { placedOutcome, scanIntoLines, scannedLot } from '../shared/scan/scan-lines';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import { linePriced } from '../shared/customer-display/line-price';
-import { PickField, type PickOption } from '../shared/form/pick-field';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
 import { DeliveryNoteCreditNotice } from './delivery-note-credit-notice';
 import { DeliveryNoteLines } from './delivery-note-lines';
 import { DeliveryNotesFacade } from './delivery-notes-facade';
@@ -586,10 +586,11 @@ export class DeliveryNotePage {
     () => [this.form(), this.lines(), this.receiver()],
     () => this.customerRefused.set(null),
   );
-  protected readonly searchCustomers = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchCustomers: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, { words });
+    if (found === null) return null;
     this.named.know(found);
     return found.map((customer) => pickedCustomer(customer) as PickOption);
   };
@@ -901,6 +902,7 @@ export class DeliveryNotePage {
     const companyId = this.company()?.id;
     if (lines === null || options === null || !companyId) return null;
     const found = await this.facade.pickProducts(companyId, { ids: [...asked] });
+    if (found === null) return null;
     const excluded = this.excludedFamilies();
     return productsIntoLines<LineGroup, ProductOption>(
       lines,
@@ -937,7 +939,9 @@ export class DeliveryNotePage {
     if (named === null) return { kind: 'unclaimed' };
     if (!named.isActive)
       return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
-    const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    const found = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    if (found === null) return SCAN_FAILED;
+    const [product] = found;
     if (product === undefined) return { kind: 'unclaimed' };
 
     const excluded = this.excludedFamilies();

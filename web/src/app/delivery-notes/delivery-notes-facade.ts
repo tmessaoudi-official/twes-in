@@ -76,7 +76,7 @@ export class DeliveryNotesFacade {
    * still offered or not. A search that fails answers nothing and says so in `error`, rather than reading as "nothing
    * found": what the picker could not ask for is not the same as what does not exist.
    */
-  async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[]> {
+  async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[] | null> {
     return this.pick(() => this.api.pickCustomers(companyId, asked));
   }
 
@@ -103,7 +103,7 @@ export class DeliveryNotesFacade {
     return this.prices.productPrice(companyId, productId, customerId, quantity);
   }
 
-  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
+  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[] | null> {
     return this.pick(() => this.api.pickProducts(companyId, asked));
   }
 
@@ -265,7 +265,7 @@ export class DeliveryNotesFacade {
 
   /** The customer's contacts « Reçu par » offers; none when they cannot be read, which the screen says. */
   async receivers(companyId: string, customerId: string): Promise<ReceiverContact[]> {
-    return this.pick(() => this.api.receivers(companyId, customerId));
+    return (await this.pick(() => this.api.receivers(companyId, customerId))) ?? [];
   }
 
   async cancel(companyId: string, id: string): Promise<DeliveryNoteRow | null> {
@@ -386,13 +386,16 @@ export class DeliveryNotesFacade {
     this.state.clearError();
   }
 
-  /** A picker's own call: it never marks the screen busy, because a person is typing while it runs. */
-  private async pick<T>(call: () => Promise<T[]>): Promise<T[]> {
+  /**
+   * A picker's own call: it never marks the screen busy, because a person is typing while it runs. Null when no answer
+   * came, which must not read as nothing found.
+   */
+  private async pick<T>(call: () => Promise<T[]>): Promise<T[] | null> {
     try {
       return await call();
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

@@ -62,7 +62,11 @@ const line = (
 describe('VendorPurchasesSection', () => {
   const api = { purchases: vi.fn() };
   const texts = { open: vi.fn() };
-  const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };
+  const auth = {
+    me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
+    hasPermission: () => true,
+    hasModule: () => true,
+  };
   let fixture: ComponentFixture<VendorPurchasesSection>;
 
   const q = (testId: string): HTMLElement | null =>

@@ -301,13 +301,13 @@ export class ExpensesFacade {
    * The few vendors a person means while typing, and — by id — the one an expense already names, active or not. A
    * search that fails answers nothing and says so in `error`, rather than reading as "no such vendor".
    */
-  async pickVendors(companyId: string, asked: PickAsked): Promise<ExpenseVendorOption[]> {
+  async pickVendors(companyId: string, asked: PickAsked): Promise<ExpenseVendorOption[] | null> {
     // A picker never marks the screen busy, because a person is typing while it runs.
     try {
       return await this.api.pickVendors(companyId, asked);
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

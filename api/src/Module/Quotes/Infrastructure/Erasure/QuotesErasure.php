@@ -37,6 +37,9 @@ final readonly class QuotesErasure implements DeclaresErasure
     public function references(): array
     {
         return [
+            ErasureReference::ignore('quote', 'received_by_contact_id', 'contact', 'A quote names a contact of its customer, who stays with their contacts while it does.'),
+            ErasureReference::archive('quote', 'customer_id', 'customer', 'A quote names the customer it is for.'),
+            ErasureReference::archive('quote_line', 'product_id', 'product', 'A line names the product offered.'),
             ErasureReference::link('quote', 'invoice_id', 'invoice', 'A quote that stays no longer names the draft invoice made from it, until the undo names it again.'),
         ];
     }

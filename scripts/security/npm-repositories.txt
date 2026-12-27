@@ -1,0 +1,8 @@
+# Where a package of web/package-lock.json has its maintainer's advisories, for the ones npm's registry names no GitHub
+# repository for, or a wrong one (scripts/security/advisory-feeds.sh --npm reads this file).
+# One a line: the package, its repository on GitHub as owner/name, then why the registry's entry does not do. « - » in
+# the repository's place says no list of its advisories exists to read, and the run tells it as a gap every week: those
+# packages are held by npm audit alone.
+
+@isaacs/nonrecursive-glob-match - its registry entry names no repository, no homepage and no author
+libphonenumber-js - it is developed on GitLab, whose projects publish no list of advisories

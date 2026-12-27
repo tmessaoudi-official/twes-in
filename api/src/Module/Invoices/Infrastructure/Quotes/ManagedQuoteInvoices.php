@@ -14,6 +14,7 @@ use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Invoices\Application\Deposit\DepositDeductions;
@@ -84,6 +85,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
                 ['quoteId' => $quote->getId()->toRfc4122()],
                 $actorUserId,
                 $quote->getId(),
+                taxBasis: $quote->getTaxBasis(),
             );
         } catch (InvalidInvoice $refused) {
             throw new QuoteInvoicingRefused($refused->field, $refused->getMessage(), $refused, $refused->reason, $refused->params);
@@ -111,7 +113,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             throw new QuoteInvoicingRefused('discountAmount', 'A quote with a discount on the whole is invoiced on a draft of its own: spread over the other lines of an invoice, it would move tax from one rate to another.', null, 'quote_discount_own_draft');
         }
         try {
-            $this->manage->appendLines($company, $invoiceId, $this->withDepositsGivenBack($quote, $this->linesOf($quote, $this->stillOutOf($quote))), ['quoteId' => $quote->getId()->toRfc4122()], $actorUserId);
+            $this->manage->appendLines($company, $invoiceId, $this->withDepositsGivenBack($quote, $this->linesOf($quote, $this->stillOutOf($quote))), ['quoteId' => $quote->getId()->toRfc4122()], $actorUserId, $quote->getTaxBasis());
         } catch (InvalidInvoice $refused) {
             throw new QuoteInvoicingRefused($refused->field, $refused->getMessage(), $refused, $refused->reason, $refused->params);
         }
@@ -121,6 +123,10 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
     {
         $company = $quote->getCompany();
         $field = null === $percentage ? 'depositAmount' : 'depositPercentage';
+        if (TaxBasis::Inclusive === $quote->getTaxBasis()) {
+            // The final invoice, on the quote's basis, could not give back a deposit charged net of tax.
+            throw new QuoteInvoicingRefused($field, 'A quote typed tax included takes no deposit invoice: the invoice of the whole could not give it back.', null, 'deposit_taxes_included');
+        }
         $scale = $this->scales->of($company->getCurrency());
         try {
             $whole = $this->wholeOf($quote);
@@ -376,7 +382,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
      */
     private function wholeOf(Quote $quote): DocumentTotals
     {
-        $whole = Invoice::create($quote->getCompany(), $quote->getEstablishment(), $quote->getCustomer(), new InvoiceHeader(discountAmount: $quote->getHeader()->discountAmount), $this->linesOf($quote), [], $this->clock->now());
+        $whole = Invoice::create($quote->getCompany(), $quote->getEstablishment(), $quote->getCustomer(), new InvoiceHeader(discountAmount: $quote->getHeader()->discountAmount), $this->linesOf($quote), [], $this->clock->now(), taxBasis: $quote->getTaxBasis());
         try {
             return $this->totals->of($whole);
         } catch (InvalidDocument $refused) {

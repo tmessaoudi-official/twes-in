@@ -181,6 +181,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
      * @throws UnknownRecords
      * @throws RemovalNoLongerPending
      * @throws StepUpRequired
+     * @throws RemovalConflict        when a record a merge kept or took is gone, erased since
      * @throws MergeAlias
      * @throws MergeTransacted
      */
@@ -195,6 +196,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
     /**
      * @throws RemovalNoLongerPending
      * @throws StepUpRequired
+     * @throws RemovalConflict        when a record a merge kept or took is gone, erased since
      * @throws MergeAlias
      * @throws MergeTransacted
      */
@@ -209,6 +211,12 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             // Merged into another since, the record kept holds what this merge gave it under that one: that merge is
             // undone first, or this one would hand back what is no longer the record kept's.
             $subject = $this->catalogue->subject($removal->getSubject());
+            // The records merged into it stand as its aliases: one of them gone was erased, and comes back with that
+            // erasure alone. Handing back the others would leave it an alias no merge explains.
+            $merged = [Uuid::fromString($kept['id']), ...$removal->recordIds()];
+            if (MergedAway::Aliased === $subject->mergedAway && \count($this->store->labels($company->getId(), $subject, $merged)) !== \count($merged)) {
+                throw new RemovalConflict($removal->getSubject());
+            }
             if ([] !== $this->store->mergedAwayAmong($company->getId(), $subject, [Uuid::fromString($kept['id'])])) {
                 throw new MergeAlias(\sprintf('The %s this merge kept was merged into another since: that merge is undone first.', $removal->getSubject()));
             }

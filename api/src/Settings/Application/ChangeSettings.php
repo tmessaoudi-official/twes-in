@@ -211,8 +211,8 @@ final readonly class ChangeSettings implements DeclaresAuditActions
      */
     public function reset(SettingContext $context, string $key, SettingLevel $level, ?Uuid $actorUserId, ?int $version = null): ResolvedSetting
     {
-        [$definition, $address] = $this->locate($context, $key, $level);
-        $this->transactions->run(function () use ($context, $level, $definition, $address, $key, $actorUserId, $version): void {
+        [, $address] = $this->locate($context, $key, $level);
+        $this->transactions->run(function () use ($context, $level, $address, $key, $actorUserId, $version): void {
             $this->hold($context, $level);
             $setting = $this->settings->lockedFind($address, $key);
             if (null !== $version && (null === $setting ? 0 : $setting->getVersion()) !== $version) {
@@ -221,15 +221,17 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             if (null === $setting) {
                 return;
             }
-            // Going back puts the declared default in force: a change for the setting's rule, unless the row held it already.
-            $rule = $setting->getValue() === $definition->default ? null : $this->ruleOf($key);
-            $refusal = $rule?->refusal($definition->default, $context);
+            // Going back puts in force what the level inherits (a more general level's value, the country's default or the
+            // declared one): a change for the setting's rule, unless the row held it already.
+            $inherited = $this->resolve->without($context, $key, $level)->value;
+            $rule = $setting->getValue() === $inherited ? null : $this->ruleOf($key);
+            $refusal = $rule?->refusal($inherited, $context);
             if (null !== $refusal) {
                 throw new InvalidSettingValue([$key => $refusal]);
             }
             $this->settings->remove($setting);
             $this->record(self::RESET, $setting, $address, $actorUserId);
-            $rule?->changed($definition->default);
+            $rule?->changed($inherited);
             // What is in force once the row is gone, read inside the change: the row's removal is already flushed.
             $this->events->publish(...self::personal($address, $key, null, $this->resolve->one($context, $key)->value));
         });

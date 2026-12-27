@@ -51,7 +51,7 @@ final class Decimal
 
     public static function round(Number $value, int $scale): Number
     {
-        return $value->round($scale, \RoundingMode::HalfAwayFromZero);
+        return $value->round($scale, RoundingRule::HalfUp->mode());
     }
 
     /** Toward negative infinity, so a negative share floors away from zero and allocation never overshoots. */

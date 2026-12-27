@@ -329,3 +329,6 @@ the end of § Lessons here.
   Firefox since 150: « Paramètres » on a phone, whose list is as long as its entries, moved under no swipe begun on an
   entry, while `scrollTo`, `toBeInViewport` after a click and every screenshot said all was well. What a phone scrolls is
   checked with a finger, `swipeUp` (`web/e2e/finger.ts`, Chromium alone), and a control swipe that must move (2026-12-25).
+- Spec files share a worker's modules, so what a file fills as it loads (the guarded pages of `permission-guard.ts`) is there or
+  not by the order they ran in: a spec whose stand-in for `AuthFacade` lacked `hasModule` passed for weeks, then reddened a gate. A
+  stand-in on a screen drawing links gives `hasPermission`, `hasModule` and `grantedByRole`, and a link expected names the right it needs.

@@ -30,7 +30,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import type { DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
-import type { PickOption } from '../shared/form/pick-field';
+import type { PickSearch } from '../shared/form/pick-field';
 import { keptForm } from '../shared/form/kept/kept-form';
 import { InventoryFacade } from './inventory-facade';
 import { locationLabels, movementForm, movementInput, movementValues } from './inventory-forms';
@@ -135,8 +135,9 @@ export class PlaceMovement implements OnInit {
     () => this.companyId(),
     'stock-options',
   );
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const found = await this.facade.pickProducts(this.companyId(), { words });
+    if (found === null) return null;
     for (const product of found) this.known.set(product.id, product);
     return found.map((product) => ({
       id: product.id,

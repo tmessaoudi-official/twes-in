@@ -15,6 +15,7 @@ use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Application\Preset\PresetParties;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\RoundingRule;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\IdentifierCheck;
 use App\Fiscal\Domain\ValueObject\RetentionStart;
@@ -52,12 +53,11 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
             ->arrayNode('document_languages')->isRequired()->requiresAtLeastOneElement()->scalarPrototype()->end()->end()
             ->arrayNode('rounding')->isRequired()
                 ->children()
-                    ->enumNode('mode')->isRequired()->values(['half_up'])->end()
+                    ->enumNode('mode')->isRequired()->values(array_map(static fn (RoundingRule $rule) => $rule->value, RoundingRule::cases()))->end()
                     ->enumNode('vat_point')->isRequired()->values(array_map(static fn (RoundingPoint $point) => $point->value, RoundingPoint::cases()))->end()
                     ->arrayNode('vat_points')->isRequired()->requiresAtLeastOneElement()->enumPrototype()->values(array_map(static fn (RoundingPoint $point) => $point->value, RoundingPoint::cases()))->end()->end()
-                    // Every document is worked out on prices entered before tax: a preset saying otherwise would be
-                    // loaded and its tax added to prices already holding it.
-                    ->enumNode('tax_basis')->isRequired()->values([TaxBasis::Exclusive->value])->end()
+                    ->enumNode('tax_basis')->isRequired()->values(array_map(static fn (TaxBasis $basis) => $basis->value, TaxBasis::cases()))->end()
+                    ->arrayNode('tax_bases')->isRequired()->requiresAtLeastOneElement()->enumPrototype()->values(array_map(static fn (TaxBasis $basis) => $basis->value, TaxBasis::cases()))->end()->end()
                 ->end()
             ->end()
             ->arrayNode('corrections')->isRequired()

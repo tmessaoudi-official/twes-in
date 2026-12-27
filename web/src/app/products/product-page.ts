@@ -624,9 +624,10 @@ export class ProductPage {
     void this.save(form.getRawValue());
   }
 
-  private async searchVendors(words: string): Promise<PickOption[]> {
+  private async searchVendors(words: string): Promise<PickOption[] | null> {
     const companyId = this.company()?.id;
-    return companyId ? (await this.facade.pickVendors(companyId, { words })).map(vendorPick) : [];
+    if (!companyId) return [];
+    return (await this.facade.pickVendors(companyId, { words }))?.map(vendorPick) ?? null;
   }
 
   protected revert(): void {

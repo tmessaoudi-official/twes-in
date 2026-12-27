@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\DeliveryNotes;
 
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDrafts;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoiceHeaderOfNotes;
@@ -37,14 +38,12 @@ final readonly class ManagedInvoiceDrafts implements InvoiceDrafts
 
     public function createFromLines(Company $company, Establishment $establishment, Customer $customer, InvoiceHeaderOfNotes $header, array $lines, array $origin, ?Uuid $actorUserId): Uuid
     {
-        $header = new InvoiceHeader($header->supplyDate, customerReference: $header->customerReference);
-
-        return $this->manage->createFromLines($company, $establishment, $customer, $header, self::lines($lines), $origin, $actorUserId)->getId();
+        return $this->manage->createFromLines($company, $establishment, $customer, new InvoiceHeader($header->supplyDate, customerReference: $header->customerReference), self::lines($lines), $origin, $actorUserId, taxBasis: $header->taxBasis)->getId();
     }
 
-    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId): void
+    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId, TaxBasis $taxBasis): void
     {
-        $this->manage->appendLines($company, $id, self::lines($lines), $origin, $actorUserId);
+        $this->manage->appendLines($company, $id, self::lines($lines), $origin, $actorUserId, $taxBasis);
     }
 
     public function ofId(Company $company, Uuid $id, bool $locked): ?InvoiceToAddTo
@@ -56,7 +55,7 @@ final readonly class ManagedInvoiceDrafts implements InvoiceDrafts
 
     private static function toAddTo(Invoice $invoice): InvoiceToAddTo
     {
-        return new InvoiceToAddTo($invoice->getId(), $invoice->getCustomer()->getId(), $invoice->getEstablishment()->getId(), InvoiceStatus::Draft === $invoice->getStatus(), InvoiceType::Invoice === $invoice->getType() && !$invoice->isDeposit());
+        return new InvoiceToAddTo($invoice->getId(), $invoice->getCustomer()->getId(), $invoice->getEstablishment()->getId(), InvoiceStatus::Draft === $invoice->getStatus(), InvoiceType::Invoice === $invoice->getType() && !$invoice->isDeposit(), $invoice->getTaxBasis());
     }
 
     /**

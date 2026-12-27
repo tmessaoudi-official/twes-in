@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Fiscal\Application\Preset;
 
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\RoundingRule;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\RetentionStart;
 use App\Fiscal\Domain\ValueObject\StampOnCorrection;
@@ -29,6 +30,7 @@ final readonly class FiscalPreset
     /**
      * @param list<string>                   $documentLanguages
      * @param list<RoundingPoint>            $vatRoundingPoints    the points a company there may choose, its default among them
+     * @param list<TaxBasis>                 $taxBases             the bases a company there may type its prices on, its default among them
      * @param list<PresetIdentifier>         $identifiers
      * @param list<PresetTaxComponent>       $taxComponents
      * @param list<PresetRegime>             $customerTaxRegimes
@@ -45,6 +47,7 @@ final readonly class FiscalPreset
      * @param list<string>                   $eInvoicingFormats    the e-invoice formats its invoices are written in, of E_INVOICING_FORMATS
      * @param PresetParties                  $parties              what its law adds to what an invoice says of its parties
      * @param RetentionStart                 $retentionCountedFrom from when its retention years run for a company closed down
+     * @param RoundingRule                   $roundingRule         how its documents' figures are rounded
      */
     public function __construct(
         public string $country,
@@ -54,6 +57,7 @@ final readonly class FiscalPreset
         public RoundingPoint $vatRoundingPoint,
         public array $vatRoundingPoints,
         public TaxBasis $taxBasis,
+        public array $taxBases,
         public array $identifiers,
         public array $taxComponents,
         public array $customerTaxRegimes,
@@ -70,6 +74,7 @@ final readonly class FiscalPreset
         public array $eInvoicingFormats = [],
         public PresetParties $parties = new PresetParties(),
         public RetentionStart $retentionCountedFrom = RetentionStart::ClosingYearEnd,
+        public RoundingRule $roundingRule = RoundingRule::HalfUp,
     ) {
     }
 

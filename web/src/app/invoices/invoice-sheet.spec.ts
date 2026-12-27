@@ -148,6 +148,7 @@ describe('InvoiceSheet', () => {
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', timezone: 'Africa/Tunis' } }),
     hasPermission: (permission: string) => granted.has(permission),
+    grantedByRole: (permission: string) => granted.has(permission),
     hasModule: (module: string) => modules.has(module),
   };
   const modules = new Set(['customers']);
@@ -197,6 +198,7 @@ describe('InvoiceSheet', () => {
   });
 
   it('reads the document it is given and says what is still to collect, and by when', async () => {
+    granted.add('customer.read');
     await open();
     expect(facade.peek).toHaveBeenCalledWith('c1', 'i1');
 

@@ -11,6 +11,7 @@ namespace App\Module\Quotes\Domain\Model;
 
 use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
@@ -107,6 +108,10 @@ class Quote implements CompanyOwned
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $sellerSnapshot = null;
 
+    /** Whether its prices were typed net of tax or tax included: the company's choice when it was made, whatever it chooses since. */
+    #[ORM\Column(length: 16, enumType: TaxBasis::class, options: ['default' => 'exclusive'])]
+    private TaxBasis $taxBasis;
+
     /** Where its VAT was rounded, kept when it was sent or given up; null on a draft and on one sent or given up before documents kept it. */
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
@@ -177,10 +182,11 @@ class Quote implements CompanyOwned
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
     private int $version = 1;
 
-    private function __construct(Company $company, \DateTimeImmutable $now)
+    private function __construct(Company $company, \DateTimeImmutable $now, TaxBasis $taxBasis)
     {
         $this->id = Uuid::v7();
         $this->company = $company;
+        $this->taxBasis = $taxBasis;
         $this->lines = new ArrayCollection();
         $this->createdAt = $now;
         $this->updatedAt = $now;
@@ -191,9 +197,9 @@ class Quote implements CompanyOwned
      *
      * @throws InvalidQuote
      */
-    public static function create(Company $company, Establishment $establishment, Customer $customer, QuoteHeader $header, array $lines, \DateTimeImmutable $now): self
+    public static function create(Company $company, Establishment $establishment, Customer $customer, QuoteHeader $header, array $lines, \DateTimeImmutable $now, TaxBasis $taxBasis = TaxBasis::Exclusive): self
     {
-        $quote = new self($company, $now);
+        $quote = new self($company, $now, $taxBasis);
         $quote->establishment = $quote->establishmentOfThisCompany($establishment);
         $quote->customer = $quote->customerOfThisCompany($customer);
         $quote->apply($header);
@@ -698,6 +704,12 @@ class Quote implements CompanyOwned
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** Whether its prices are typed net of tax or tax included. */
+    public function getTaxBasis(): TaxBasis
+    {
+        return $this->taxBasis;
     }
 
     /** Where its VAT was rounded when it was sent; null on a draft and on one sent before documents kept it. */

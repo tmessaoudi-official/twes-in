@@ -41,7 +41,7 @@ import {
 import type { CustomerOption, ProductOption } from '../invoices/invoices-types';
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
 import { ProductScans } from '../products/scan/product-scans';
-import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { SCAN_FAILED, type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { placedOutcome, scanIntoLines } from '../shared/scan/scan-lines';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import { linePriced } from '../shared/customer-display/line-price';
@@ -78,7 +78,7 @@ import { FirstSave } from '../shared/form/kept/first-save';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PartConflict } from '../shared/form/part-conflict';
-import { PickField, type PickOption } from '../shared/form/pick-field';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
@@ -518,10 +518,11 @@ export class QuotePage {
     () => [this.form(), this.lines()],
     () => this.customerRefused.set(null),
   );
-  protected readonly searchCustomers = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchCustomers: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, { words });
+    if (found === null) return null;
     this.named.know(found);
     return found.map((customer) => pickedCustomer(customer) as PickOption);
   };
@@ -894,7 +895,7 @@ export class QuotePage {
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
-        const [found] = await this.facade.pickCustomers(companyId, { ids: [customerId] });
+        const found = (await this.facade.pickCustomers(companyId, { ids: [customerId] }))?.[0];
         // A customer picked meanwhile is the person's later word.
         if (found === undefined || this.customer() !== null) return;
         this.named.know([found]);
@@ -1466,7 +1467,9 @@ export class QuotePage {
     if (named === null) return { kind: 'unclaimed' };
     if (!named.isActive)
       return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
-    const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    const found = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    if (found === null) return SCAN_FAILED;
+    const [product] = found;
     if (product === undefined) return { kind: 'unclaimed' };
 
     const customer = this.customer();
@@ -1519,6 +1522,7 @@ export class QuotePage {
     const companyId = this.company()?.id;
     if (lines === null || options === null || !companyId) return null;
     const found = await this.facade.pickProducts(companyId, { ids: [...asked] });
+    if (found === null) return null;
     const customer = this.customer();
     return productsIntoLines<LineGroup, ProductOption>(
       lines,

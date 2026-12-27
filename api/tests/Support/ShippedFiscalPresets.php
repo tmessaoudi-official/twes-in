@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Fiscal\Application\Basis\TaxBases;
+use App\Fiscal\Application\Basis\TaxBasisSettings;
 use App\Fiscal\Application\Corrections\StampOnCorrections;
 use App\Fiscal\Application\Corrections\StampOnCorrectionSettings;
 use App\Fiscal\Application\CurrencyScales;
@@ -47,8 +49,14 @@ final class ShippedFiscalPresets
         return new StampOnCorrections(self::choices($presets ?? self::presets()));
     }
 
+    /** Whether each company's prices are typed net or tax included as nobody chose otherwise: its preset's basis, of the presets given. */
+    public static function taxBases(?YamlFiscalPresets $presets = null): TaxBases
+    {
+        return new TaxBases(self::choices($presets ?? self::presets()));
+    }
+
     private static function choices(YamlFiscalPresets $presets): RememberedFiscalChoices
     {
-        return new RememberedFiscalChoices(new ReadSetting(new ResolveSettings(new SettingCatalog([new VatRoundingSettings(), new StampOnCorrectionSettings()]), new InMemorySettings(), new PresetCountrySettingDefaults($presets))));
+        return new RememberedFiscalChoices(new ReadSetting(new ResolveSettings(new SettingCatalog([new VatRoundingSettings(), new StampOnCorrectionSettings(), new TaxBasisSettings()]), new InMemorySettings(), new PresetCountrySettingDefaults($presets))));
     }
 }

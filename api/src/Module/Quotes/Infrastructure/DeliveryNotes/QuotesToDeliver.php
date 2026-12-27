@@ -102,6 +102,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
                 $line->getDiscountAmount(),
                 $out[$line->getId()->toRfc4122()] ?? '0.000',
             ), $quote->getLines()),
+            $quote->getTaxBasis(),
         );
     }
 }

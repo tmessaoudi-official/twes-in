@@ -98,7 +98,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
     }
 
     /**
-     * One draft invoice for each customer and establishment the notes name, as `draftInvoice` drafts one, in the order of
+     * One draft invoice for each customer, establishment and way of pricing (net or tax included) the notes name, as `draftInvoice` drafts one, in the order of
      * each one's first note, all in one transaction: a note one draft refuses refuses them all. A company invoicing the
      * first party alone (`$eachParty` false) refuses notes of two customers or two establishments, as `draftInvoice` does.
      *
@@ -125,7 +125,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
             self::allFound($notes, $named);
             $groups = [];
             foreach ($notes as $note) {
-                $party = $eachParty ? $note->getCustomer()->standingFor()->getId()->toRfc4122().'|'.$note->getEstablishment()->getId()->toRfc4122() : '';
+                $party = $eachParty ? $note->getCustomer()->standingFor()->getId()->toRfc4122().'|'.$note->getEstablishment()->getId()->toRfc4122().'|'.$note->getTaxBasis()->value : '';
                 $groups[$party][] = $note->getId();
             }
             $drafts = [];
@@ -173,7 +173,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 throw new InvalidDeliveryNote('invoiceId', 'Delivery notes are added to an invoice of their customer and their establishment.', 'notes_other_party');
             }
 
-            $this->invoicing->appendLines($company, $invoiceId, $lines, ['deliveryNoteIds' => array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId);
+            $this->invoicing->appendLines($company, $invoiceId, $lines, ['deliveryNoteIds' => array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId, $notes[0]->getTaxBasis());
         });
     }
 
@@ -218,7 +218,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
             $found[$note->getId()->toRfc4122()] = $note;
         }
         $left = $this->invoiced->taken($company->getId(), self::lineIds(array_values($found)));
-        [$customer, $establishment] = null === $target ? [null, null] : [$target->customerId, $target->establishmentId];
+        [$customer, $establishment, $basis] = null === $target ? [null, null, null] : [$target->customerId, $target->establishmentId, $target->taxBasis];
         $rows = [];
         foreach ($unique as $key => $id) {
             $note = $found[$key] ?? null;
@@ -233,10 +233,11 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 ($eachParty && null === $target) => null,
                 null !== $customer && !$note->getCustomer()->standingFor()->getId()->equals($customer) => InvoicingCheckRow::OTHER_CUSTOMER,
                 null !== $establishment && !$note->getEstablishment()->getId()->equals($establishment) => InvoicingCheckRow::OTHER_ESTABLISHMENT,
+                null !== $basis && $note->getTaxBasis() !== $basis => InvoicingCheckRow::OTHER_TAX_BASIS,
                 default => null,
             };
             if (null === $skipped && null === $customer) {
-                [$customer, $establishment] = [$note->getCustomer()->standingFor()->getId(), $note->getEstablishment()->getId()];
+                [$customer, $establishment, $basis] = [$note->getCustomer()->standingFor()->getId(), $note->getEstablishment()->getId(), $note->getTaxBasis()];
             }
             $rows[] = new InvoicingCheckRow($id, $note, $skipped);
         }
@@ -287,6 +288,9 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
             }
             if (!$note->getEstablishment()->getId()->equals($first->getEstablishment()->getId())) {
                 throw new InvalidDeliveryNote('deliveryNoteIds', 'An invoice is drafted from delivery notes of one establishment, whose series numbers it.', 'notes_one_establishment');
+            }
+            if ($note->getTaxBasis() !== $first->getTaxBasis()) {
+                throw new InvalidDeliveryNote('deliveryNoteIds', 'An invoice is drafted from delivery notes all priced net of tax, or all priced tax included.', 'notes_one_tax_basis');
             }
         }
         $taken = $this->invoiced->taken($company->getId(), self::lineIds($notes));
@@ -349,7 +353,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
             );
         }
         $references = array_values(array_unique(array_map(static fn (DeliveryNote $note): string => $note->getHeader()->customerReference ?? '', $notes)));
-        $header = new InvoiceHeaderOfNotes(self::lastDelivery($notes), 1 === \count($references) ? $references[0] : null);
+        $header = new InvoiceHeaderOfNotes(self::lastDelivery($notes), 1 === \count($references) ? $references[0] : null, $first->getTaxBasis());
 
         return [$notes, $lines, $header];
     }

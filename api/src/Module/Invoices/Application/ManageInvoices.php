@@ -14,10 +14,12 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Fiscal\Application\Basis\TaxBases;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\SectionedTotals;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
@@ -94,6 +96,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         private ChooseReceiver $receivers,
         private ReadSetting $settings,
         private GoodsAlreadyOut $goodsOut,
+        private TaxBases $bases,
     ) {
     }
 
@@ -160,9 +163,10 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     public function create(Company $company, InvoiceInput $input, ?Uuid $actorUserId): Invoice
     {
         return $this->transactions->run(function () use ($company, $input, $actorUserId): Invoice {
-            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, null, true);
+            $basis = $this->bases->ofCompany($company);
+            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, null, true, $basis);
             $header = $this->received($company, $customer, $input, null, $actorUserId);
-            $invoice = Invoice::create($company, $establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
+            $invoice = Invoice::create($company, $establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now(), taxBasis: $basis);
             $this->totals->checked($invoice);
             $this->invoices->save($invoice);
             $this->record($company, $invoice->getId(), self::CREATED, [], $actorUserId);
@@ -174,20 +178,20 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     /**
      * A draft of lines already written, such as a delivery note's (docs/SPEC.md § 7, 2026-09-14) or a quote's: its
      * document taxes are those a draft leaving them out has, and it is audited as created with what it was drafted from.
-     * A quote's names it, and its deposit invoices say so.
+     * A quote's names it, and its deposit invoices say so. Its prices are on the basis of what they were copied from.
      *
      * @param list<InvoiceLineDetails> $lines
      * @param array<string, mixed>     $origin
      *
      * @throws InvalidInvoice
      */
-    public function createFromLines(Company $company, Establishment $establishment, Customer $customer, InvoiceHeader $header, array $lines, array $origin, ?Uuid $actorUserId, ?Uuid $quoteId = null, bool $deposit = false): Invoice
+    public function createFromLines(Company $company, Establishment $establishment, Customer $customer, InvoiceHeader $header, array $lines, array $origin, ?Uuid $actorUserId, ?Uuid $quoteId = null, bool $deposit = false, TaxBasis $taxBasis = TaxBasis::Exclusive): Invoice
     {
         // What stayed with a customer merged into another, a delivered note or an accepted quote, is invoiced to the customer kept.
         $customer = $customer->standingFor();
 
-        return $this->transactions->run(function () use ($company, $establishment, $customer, $header, $lines, $origin, $actorUserId, $quoteId, $deposit): Invoice {
-            $invoice = Invoice::create($company, $establishment, $customer, $header, $lines, $this->documentTaxes($company, $customer, null, [], []), $this->clock->now(), $quoteId, $deposit);
+        return $this->transactions->run(function () use ($company, $establishment, $customer, $header, $lines, $origin, $actorUserId, $quoteId, $deposit, $taxBasis): Invoice {
+            $invoice = Invoice::create($company, $establishment, $customer, $header, $lines, $this->documentTaxes($company, $customer, null, [], []), $this->clock->now(), $quoteId, $deposit, $taxBasis);
             $this->checkLineCount($invoice);
             $this->totals->checked($invoice);
             $this->invoices->save($invoice);
@@ -198,7 +202,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     }
 
     /**
-     * Lines added to a draft after its own, audited as a revision of its lines with what they came from.
+     * Lines added to a draft after its own, audited as a revision of its lines with what they came from. A document's
+     * prices are all net or all tax included, so lines priced on the other basis are refused.
      *
      * @param list<InvoiceLineDetails> $lines
      * @param array<string, mixed>     $origin
@@ -207,10 +212,13 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      * @throws InvoiceNotDraft
      * @throws InvalidInvoice
      */
-    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId): Invoice
+    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId, TaxBasis $taxBasis = TaxBasis::Exclusive): Invoice
     {
-        return $this->transactions->run(function () use ($company, $id, $lines, $origin, $actorUserId): Invoice {
+        return $this->transactions->run(function () use ($company, $id, $lines, $origin, $actorUserId, $taxBasis): Invoice {
             $invoice = $this->locked($company, $id);
+            if ($taxBasis !== $invoice->getTaxBasis()) {
+                throw new InvalidInvoice('lines', 'Lines priced net of tax and lines priced tax included are never on one document.', 'tax_basis_differs');
+            }
             $invoice->addLines($lines, $this->clock->now());
             $this->checkLineCount($invoice);
             $this->totals->checked($invoice);
@@ -320,7 +328,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             if (null !== $version) {
                 $this->versions->expect($invoice, $version);
             }
-            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, $invoice, true);
+            [$establishment, $customer, $lines, $documentTaxes] = $this->checked($company, $input, $invoice, true, $invoice->getTaxBasis());
             $header = $this->received($company, $customer, $input, $invoice, $actorUserId);
             $changed = $invoice->revise($establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
             if ([] !== $changed) {
@@ -346,12 +354,13 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     {
         $current = null === $id ? null : $this->get($company, $id);
         $current?->assertDraft('changes');
-        [$establishment, $customer, $lines, $documentTaxes, $sentAt] = $this->checked($company, $input, $current, false);
+        $basis = $current?->getTaxBasis() ?? $this->bases->ofCompany($company);
+        [$establishment, $customer, $lines, $documentTaxes, $sentAt] = $this->checked($company, $input, $current, false, $basis);
         // Refused as a save would refuse it, without adding the name typed to the customer's contacts.
         $choice = $input->receivedBy;
         $header = $this->received($company, $customer, new InvoiceInput($input->customerId, $input->establishmentId, $input->header, $input->lines, $input->documentTaxComponentIds, null === $choice ? null : new ReceiverChoice($choice->contactId, $choice->name)), $current, null);
         $draft = null === $current
-            ? Invoice::create($company, $establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now())
+            ? Invoice::create($company, $establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now(), taxBasis: $basis)
             : $current->previewOf($establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
 
         $kept = null === $current ? array_keys($lines) : $current->linesSentFrom($lines);
@@ -416,7 +425,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      *
      * @return array{Establishment, Customer, list<InvoiceLineDetails>, list<TaxComponent>, list<int|null>}
      */
-    private function checked(Company $company, InvoiceInput $input, ?Invoice $current, bool $held): array
+    private function checked(Company $company, InvoiceInput $input, ?Invoice $current, bool $held, TaxBasis $basis): array
     {
         if (null !== $input->header->operationCategory && !$this->presets->get($company->getFiscalPreset())->invoiceFields->operationCategory) {
             throw new InvalidInvoice('operationCategory', 'This company\'s invoices state no category of operations: its country\'s law asks for none.', 'no_operation_category');
@@ -463,7 +472,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         foreach ($input->lines as $index => $line) {
             try {
                 if (null === $line->deductsInvoiceId) {
-                    $lines[] = $this->line($company, $customer, $line, $kept);
+                    $lines[] = $this->line($company, $customer, $line, $kept, $basis);
                     $sentFrom[] = $index;
                     continue;
                 }
@@ -573,7 +582,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     }
 
     /** @param array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>, leftWith: array<string, string>} $kept */
-    private function line(Company $company, Customer $customer, InvoiceLineInput $line, array $kept): InvoiceLineDetails
+    private function line(Company $company, Customer $customer, InvoiceLineInput $line, array $kept, TaxBasis $basis): InvoiceLineDetails
     {
         if (null !== $line->sourceDeliveryNoteLineId && !\in_array($line->sourceDeliveryNoteLineId->toRfc4122(), $kept['sources'], true)) {
             throw new InvalidInvoice('sourceDeliveryNoteLineId', 'A line invoices a delivery note line only when its draft already did: an invoice of delivery notes is drafted from them.', 'source_note_line_not_drafted');
@@ -599,6 +608,9 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             throw new InvalidInvoice('leftWithLineId', 'A line says its goods left with an earlier invoice only where its draft already did, for the same product in the same unit.', 'left_with_not_drafted');
         }
 
+        if (null === $line->unitPriceNet && null !== $product && TaxBasis::Inclusive === $basis) {
+            throw new InvalidInvoice('unitPriceNet', 'A product\'s price is kept net of tax: on a document typed tax included, its line states its price.', 'price_typed_tax_included');
+        }
         // A product line sent without a price starts where the screen would have started it: the customer's list price.
         $price = $line->unitPriceNet
             ?? (null === $product ? null : $this->linePrices->startingPrice($product, $customer->getId(), $line->quantity))

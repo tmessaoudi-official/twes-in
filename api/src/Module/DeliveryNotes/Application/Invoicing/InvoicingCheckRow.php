@@ -30,6 +30,8 @@ final readonly class InvoicingCheckRow
     public const string OTHER_CUSTOMER = 'other_customer';
     /** Of another establishment than the invoice's, whose series numbers it. */
     public const string OTHER_ESTABLISHMENT = 'other_establishment';
+    /** Priced net of tax where the invoice is priced tax included, or the other way round. */
+    public const string OTHER_TAX_BASIS = 'other_tax_basis';
 
     public function __construct(public Uuid $id, public ?DeliveryNote $note, public ?string $skipped = null)
     {

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Erasure\Application\EndDueErasures;
+use App\Erasure\Application\ErasureCatalogue;
 use App\Erasure\Application\UndoErasure;
 use App\Erasure\Domain\Exception\ErasureNoLongerPending;
 use App\Files\Application\FileStorage;
@@ -136,10 +137,15 @@ final class DataErasureTest extends ApiTestCase
         $this->getJson($this->path('data-erasure'));
 
         self::assertResponseIsSuccessful();
-        self::assertSame([
+        self::assertEquals([
             ['part' => 'stock_map', 'counts' => ['floors' => 1, 'places' => 2, 'structures' => 1]],
             // Two of the four drafts stay: one is what a recurring invoice copies, the other an invoice already issued.
             ['part' => 'drafts', 'counts' => ['drafts' => 2, 'quotes' => 1]],
+            // Each part as it would go alone: the documents that stay name the customer and the product.
+            ['part' => 'products', 'counts' => ['products' => 0, 'archived' => 1, 'price_lists' => 0]],
+            ['part' => 'customers', 'counts' => ['customers' => 0, 'archived' => 1, 'price_lists' => 0]],
+            ['part' => 'vendors', 'counts' => ['vendors' => 0, 'archived' => 0]],
+            ['part' => 'stock_reset', 'counts' => ['products' => 1]],
         ], $this->json()['parts']);
         self::assertNull($this->json()['pending']);
     }
@@ -189,7 +195,7 @@ final class DataErasureTest extends ApiTestCase
         // Every part the page offers: the largest erasure there is, whose answer must still name all it changed.
         $offered = $this->json()['parts'];
         self::assertIsArray($offered);
-        self::assertSame(['stock_map', 'drafts'], array_column($offered, 'part'));
+        self::assertSame(ErasureCatalogue::PARTS, array_column($offered, 'part'));
         $this->postJson($this->path('data-erasures'), ['parts' => ['stock_map', 'drafts']], server: ['HTTP_X_TAB' => 'tab-1']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

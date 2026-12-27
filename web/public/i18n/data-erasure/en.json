@@ -5,8 +5,54 @@
     "confirm": "Confirm it is me",
     "confirmed": "Identity confirmed at {{time}}. The page closes after 10 minutes without action; confirming again reopens it.",
     "some": "Erase a part",
+    "parts": {
+      "stock_map": {
+        "title": "Stock plan",
+        "count": "{{floors}} {floors, plural, one {floor} other {floors}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {building element} other {building elements}}",
+        "short": "{{floors}} {floors, plural, one {floor} other {floors}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {element} other {elements}}",
+        "effect": "The map is empty again; the stock locations themselves stay."
+      },
+      "drafts": {
+        "title": "Drafts and quotes",
+        "count": "{{drafts}} {drafts, plural, one {draft} other {drafts}}, {{quotes}} {quotes, plural, one {quote} other {quotes}}",
+        "short": "{{drafts}} {drafts, plural, one {draft} other {drafts}}, {{quotes}} {quotes, plural, one {quote} other {quotes}}",
+        "effect": "Nothing issued: erased entirely. A draft a recurring invoice copies, and a quote an issued invoice names, stay."
+      },
+      "products": {
+        "title": "Products and prices",
+        "count": "{{products}} {products, plural, one {product} other {products}} erased, {{archived}} archived, {{price_lists}} {price_lists, plural, one {price list} other {price lists}} erased",
+        "short": "{{products}} {products, plural, one {product} other {products}} erased, {{archived}} archived, {{price_lists}} {price_lists, plural, one {price list} other {price lists}} erased",
+        "effect": "A product a kept document, an order or a stock movement names is archived, not erased: it becomes inactive and the document keeps its line. Every price list is erased; the categories stay."
+      },
+      "customers": {
+        "title": "Customers",
+        "count": "{{customers}} {customers, plural, one {customer} other {customers}} erased, {{archived}} archived, {{price_lists}} {price_lists, plural, one {price list} other {price lists}} erased",
+        "short": "{{customers}} {customers, plural, one {customer} other {customers}} erased, {{archived}} archived, {{price_lists}} {price_lists, plural, one {price list} other {price lists}} erased",
+        "effect": "Same rule: a customer a kept document names is archived, with its contacts; the others are erased, along with the price lists made for them. Customer groups stay."
+      },
+      "vendors": {
+        "title": "Vendors",
+        "count": "{{vendors}} {vendors, plural, one {vendor} other {vendors}} erased, {{archived}} archived",
+        "short": "{{vendors}} {vendors, plural, one {vendor} other {vendors}} erased, {{archived}} archived",
+        "effect": "A vendor an expense, an order or a stock movement names is archived; the others are erased, along with their references on your products."
+      },
+      "stock_reset": {
+        "title": "Stock reset to zero",
+        "count": "{{products}} {products, plural, one {product} other {products}} reset to zero",
+        "short": "{{products}} {products, plural, one {product} other {products}} reset to zero",
+        "effect": "A count to zero per location, and per lot or serial number: each quantity goes back to zero, a shortage included. The movement history stays whole."
+      },
+      "files": {
+        "title": "Files and photos",
+        "effect": "Product photos and imported files; the PDFs of issued documents stay."
+      },
+      "settings": {
+        "title": "Settings back to defaults",
+        "effect": "The profile, numbering and taxes do not move."
+      }
+    },
     "kept_title": "Always kept",
-    "kept": "Issued invoices, credit notes and delivery notes, their numbers and their PDFs · recorded payments and expenses · closings · the activity journal · members, their roles and the subscription. Keep a copy first: “Export” in the lists of invoices and delivery notes; for a quote, its PDF; the stock plan has no copy.",
+    "kept": "Issued invoices, credit notes and delivery notes, their numbers and their PDFs · recorded payments and expenses · closings · the activity journal · members, their roles and the subscription. Keep a copy first: “Export” in the lists of invoices, delivery notes, products, customers and vendors; for a quote, its PDF; the stock plan and the price lists have no copy.",
     "waiting": "An erasure is still waiting for its end: undo it from the banner, or wait until it is final, before making another.",
     "review": "See what will be erased ({{count}})",
     "erased": "Erased: {{parts}}.",
@@ -24,7 +70,12 @@
       "venue_structure": "a building element",
       "invoice": "an invoice",
       "delivery_note": "a delivery note",
-      "quote": "a quote"
+      "quote": "a quote",
+      "product": "a product",
+      "product_barcode": "a barcode",
+      "customer": "a customer",
+      "vendor": "a vendor",
+      "price_list": "a price list"
     },
     "errors": {
       "network": "The server did not answer; try again.",
@@ -35,9 +86,14 @@
       "erasure_final": "This erasure is final: nothing comes back.",
       "erasure_conflict": "Nothing came back: {{table}} made since stands where what was erased would go. Clear it, then undo again.",
       "erasure_conflict_any": "Nothing came back: something made since stands where what was erased would go.",
-      "erasure_names_deleted_customer": "Nothing came back: an erased document names a customer deleted since. Put that customer back from “Recently deleted”, then undo again.",
-      "erasure_names_deleted_product": "Nothing came back: an erased line names a product deleted since. Put that product back from “Recently deleted”, then undo again.",
+      "erasure_names_deleted_customer": "Nothing came back: what was erased names a customer deleted since. Put that customer back from “Recently deleted”, then undo again.",
+      "erasure_names_deleted_product": "Nothing came back: what was erased names a product deleted since. Put that product back from “Recently deleted”, then undo again.",
+      "erasure_names_deleted_vendor": "Nothing came back: what was erased names a vendor deleted since. Put that vendor back from “Recently deleted”, then undo again.",
       "erasure_names_deleted_any": "Nothing came back: what was erased names a record deleted since. Put it back from “Recently deleted”, then undo again.",
+      "erasure_stock_counted_since": "Nothing came back: {{reference}} was counted since at the location {{place}}, and that count stands. Put the earlier stock back with a new count.",
+      "erasure_stock_product_merged": "Nothing came back: {{reference}} was merged into another product since. Undo the merge from “Recently deleted”, then undo again.",
+      "erasure_stock_serial_back": "Nothing came back: the serial number {{serial}} of {{reference}} is in stock again. Take it out of stock, then undo again.",
+      "erasure_stock_period_closed": "Nothing came back: the day of the reset is in closed books since. Put the earlier stock back with a new count.",
       "no_part": "Choose at least one part to erase.",
       "unknown_part": "This part does not exist."
     }

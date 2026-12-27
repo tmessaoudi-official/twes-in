@@ -453,11 +453,13 @@ export class StockMovementsPage {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickProducts(companyId, asked);
-    return found.map((product) => ({
-      id: product.id,
-      code: product.reference,
-      name: product.name,
-    }));
+    return (
+      found?.map((product) => ({
+        id: product.id,
+        code: product.reference,
+        name: product.name,
+      })) ?? null
+    );
   }
   private locationChoices() {
     const labels = locationLabels(this.facade.locations());

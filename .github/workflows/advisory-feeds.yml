@@ -1,6 +1,6 @@
 # The weekly read of the maintainers' own advisories (scripts/security/advisory-feeds.sh, docs/UPDATE.md): every
-# repository a Composer package comes from, and the monorepos publishing for their splits, read for published advisories
-# reaching a locked version, which composer audit misses until GitHub reviews them. And of the runtimes' own
+# repository a Composer or npm package comes from, and the monorepos publishing for their splits, read for published
+# advisories reaching a locked version, which composer audit and npm audit miss until GitHub reviews them. And of the runtimes' own
 # (scripts/security/runtime-advisories.sh): PHP, Node, nginx, PostgreSQL, Caddy and FrankenPHP, which no package audit
 # reads. Weekly and by hand, against the versions our published images at :master carry, so a new one shows within a
 # week; and on any push that changes the lock, a version read from the tree, the triage or the reads themselves, against
@@ -17,6 +17,7 @@ on:
     branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
     paths:
       - api/composer.lock
+      - web/package-lock.json
       - .advisoryignore
       # The versions runtime-advisories.sh reads from the tree: a pin moved is read against its advisories at once.
       - compose.yaml
@@ -28,6 +29,7 @@ on:
       - infra/web/Dockerfile
       - scripts/lib/host-needs.sh
       - scripts/security/advisory-feeds.sh
+      - scripts/security/npm-repositories.txt
       - scripts/security/runtime-advisories.sh
       - scripts/security/lib/**
       - .github/workflows/advisory-feeds.yml
@@ -47,6 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash scripts/security/advisory-feeds.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # npm's own step, so that a finding in one lock never hides the other's.
+      - if: ${{ !cancelled() }}
+        run: bash scripts/security/advisory-feeds.sh --npm
         env:
           GH_TOKEN: ${{ github.token }}
   runtimes:

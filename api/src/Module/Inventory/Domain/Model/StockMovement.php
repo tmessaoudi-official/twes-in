@@ -286,6 +286,19 @@ class StockMovement implements CompanyOwned
         return new self($product, $location, $lot, StockMovementKind::Adjustment, $difference, self::SOURCE_COUNT, null, $recordedBy, $now);
     }
 
+    /**
+     * What « Stock remis à zéro » writes: whatever was held at a place counted to nothing, a shortage included, naming
+     * the erasure it came with. Taken as it was held, whatever the unit counts today.
+     *
+     * @param numeric-string $held signed, "12.000"
+     *
+     * @throws InvalidStockMovement
+     */
+    public static function countedByErasure(Product $product, StockLocation $location, string $held, Uuid $erasureId, Uuid $recordedBy, \DateTimeImmutable $now, ?StockLot $lot = null): self
+    {
+        return new self($product, $location, $lot, StockMovementKind::Adjustment, new Number('0.000')->sub($held)->value, self::SOURCE_COUNT, $erasureId, $recordedBy, $now);
+    }
+
     /** @throws InvalidStockMovement */
     public static function delivery(Product $product, StockLocation $location, string $quantity, Uuid $deliveryNoteId, \DateTimeImmutable $now, ?StockLot $lot = null): self
     {
@@ -425,6 +438,23 @@ class StockMovement implements CompanyOwned
         }
         $reversal = self::opposite($movement, self::SOURCE_REVERSAL, null, $recordedBy, $now);
         $reversal->reverses = $movement;
+
+        return $reversal;
+    }
+
+    /**
+     * « Annuler l'effacement » of a stock counted to zero: the one count taken back, since nobody counted anything, by
+     * the same goods the other way at what they left at.
+     *
+     * @throws InvalidStockMovement
+     */
+    public static function erasureTakenBack(self $count, Uuid $recordedBy, \DateTimeImmutable $now): self
+    {
+        if (self::SOURCE_COUNT !== $count->sourceType || null === $count->sourceId) {
+            throw new \LogicException('Only what an erasure counted to zero is taken back with it.');
+        }
+        $reversal = self::opposite($count, self::SOURCE_REVERSAL, null, $recordedBy, $now);
+        $reversal->reverses = $count;
 
         return $reversal;
     }

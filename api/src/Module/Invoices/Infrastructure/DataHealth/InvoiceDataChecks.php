@@ -85,6 +85,7 @@ final readonly class InvoiceDataChecks implements DeclaresDataChecks
     /**
      * The sums an issued document's figures are frozen from, each read again from its lines, taxes and payments. The
      * tax of each line is left out: it is rounded per line, the document's per rate, and the two may differ by design.
+     * A discount typed tax included came off before the tax was taken out, so the lines' net is already after it.
      * An invoice's due never goes below nothing: money paid beyond what a credit note left due is the customer's credit;
      * a credit note's is what it gives back, below nothing.
      *
@@ -96,7 +97,7 @@ final readonly class InvoiceDataChecks implements DeclaresDataChecks
             SELECT company_id, number, unequal FROM (
                 SELECT i.company_id, i.number, array_remove(ARRAY[
                     CASE WHEN i.subtotal_net IS DISTINCT FROM COALESCE((SELECT SUM(l.line_net) FROM invoice_line l WHERE l.invoice_id = i.id), 0) THEN 'subtotal' END,
-                    CASE WHEN i.total_net IS DISTINCT FROM i.subtotal_net - COALESCE(i.document_discount, 0) THEN 'net' END,
+                    CASE WHEN i.total_net IS DISTINCT FROM i.subtotal_net - CASE WHEN i.tax_basis = 'inclusive' THEN 0 ELSE COALESCE(i.document_discount, 0) END THEN 'net' END,
                     CASE WHEN i.total_tax IS DISTINCT FROM COALESCE((SELECT SUM((t->>'amount')::numeric) FROM jsonb_array_elements(i.tax_breakdown) t), 0) THEN 'tax' END,
                     CASE WHEN i.total_gross IS DISTINCT FROM i.total_net + i.total_tax + COALESCE((SELECT SUM((f->>'amount')::numeric) FROM jsonb_array_elements(i.fixed_taxes) f), 0) THEN 'gross' END,
                     CASE WHEN i.amount_due IS DISTINCT FROM CASE WHEN i.document_type = 'credit_note' THEN i.total_gross - COALESCE(i.withholding_amount, 0) - i.amount_paid - i.amount_credited

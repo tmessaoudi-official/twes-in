@@ -97,7 +97,7 @@
         <th>{{ 'line.description'|trans({}, t, locale) }}</th>
         <th class="number">{{ 'line.quantity'|trans({}, t, locale) }}</th>
         <th>{{ 'line.unit'|trans({}, t, locale) }}</th>
-        <th class="number">{{ 'line.unit_price'|trans({}, t, locale) }}</th>
+        <th class="number">{{ (invoice.taxBasis.value == 'inclusive' ? 'line.unit_price_taxes_included' : 'line.unit_price')|trans({}, t, locale) }}</th>
         <th class="number">{{ 'line.discount'|trans({}, t, locale) }}</th>
         <th>{{ 'line.taxes'|trans({}, t, locale) }}</th>
         <th class="number">{{ 'line.net'|trans({}, t, locale) }}</th>
@@ -131,8 +131,13 @@
   <table class="totals">
     <tr><td>{{ 'totals.subtotal'|trans({}, t, locale) }}</td><td class="number">{{ figures.subtotalNet|decimal(scale, locale, page.numberFormat) }}</td></tr>
     {%- if figures.hasDocumentDiscount() %}
+      {#- Typed tax included, the discount came off before the tax was taken out: the total above is already after it. #}
+      {%- if invoice.taxBasis.value == 'inclusive' %}
+      <tr><td>{{ 'totals.document_discount_taxes_included'|trans({}, t, locale) }}</td><td class="number">{{ figures.documentDiscount|deduction(scale, locale, page.numberFormat) }}</td></tr>
+      {%- else %}
       <tr><td>{{ 'totals.document_discount'|trans({}, t, locale) }}</td><td class="number">{{ figures.documentDiscount|deduction(scale, locale, page.numberFormat) }}</td></tr>
       <tr><td>{{ 'totals.total_net'|trans({}, t, locale) }}</td><td class="number">{{ figures.totalNet|decimal(scale, locale, page.numberFormat) }}</td></tr>
+      {%- endif %}
     {%- endif %}
     {%- for tax in figures.taxes %}
       <tr>
@@ -158,7 +163,7 @@
     {%- endif %}
   </table>
   {%- if page.savings %}
-    <p data-testid="savings">{{ 'totals.savings'|trans({'%amount%': page.savings|decimal(scale, locale, page.numberFormat)}, t, locale) }}</p>
+    <p data-testid="savings">{{ (invoice.taxBasis.value == 'inclusive' ? 'totals.savings_taxes_included' : 'totals.savings')|trans({'%amount%': page.savings|decimal(scale, locale, page.numberFormat)}, t, locale) }}</p>
   {%- endif %}
   {%- if page.amountInWords %}
     <p data-testid="amount-in-words">{{ (invoice.type.value == 'credit_note' ? 'totals.in_words_credit_note' : 'totals.in_words')|trans({}, t, locale) }} {{ page.amountInWords }}.</p>

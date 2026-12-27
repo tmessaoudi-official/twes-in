@@ -5,8 +5,54 @@
     "confirm": "تأكيد أنّني أنا",
     "confirmed": "تمّ تأكيد الهوية على الساعة {{time}}. تُغلق الصفحة بعد 10 دقائق دون أيّ إجراء؛ ويعيد التأكيد من جديد فتحها.",
     "some": "محو جزء",
+    "parts": {
+      "stock_map": {
+        "title": "مخطّط المخزون",
+        "count": "{floors, plural, zero {لا طوابق} one {طابق واحد} two {طابقان} few {{{floors}} طوابق} many {{{floors}} طابقًا} other {{{floors}} طابق}}، {places, plural, zero {لا مستطيلات} one {مستطيل واحد} two {مستطيلان} few {{{places}} مستطيلات} many {{{places}} مستطيلًا} other {{{places}} مستطيل}}، {structures, plural, zero {لا عناصر من المبنى} one {عنصر واحد من المبنى} two {عنصران من المبنى} few {{{structures}} عناصر من المبنى} many {{{structures}} عنصرًا من المبنى} other {{{structures}} عنصر من المبنى}}",
+        "short": "{floors, plural, zero {لا طوابق} one {طابق واحد} two {طابقان} few {{{floors}} طوابق} many {{{floors}} طابقًا} other {{{floors}} طابق}}، {places, plural, zero {لا مستطيلات} one {مستطيل واحد} two {مستطيلان} few {{{places}} مستطيلات} many {{{places}} مستطيلًا} other {{{places}} مستطيل}}، {structures, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {{{structures}} عناصر} many {{{structures}} عنصرًا} other {{{structures}} عنصر}}",
+        "effect": "يعود المخطّط فارغًا؛ وتبقى المواقع نفسها."
+      },
+      "drafts": {
+        "title": "المسودات وعروض الأسعار",
+        "count": "{drafts, plural, zero {لا مسودات} one {مسودة واحدة} two {مسودتان} few {{{drafts}} مسودات} many {{{drafts}} مسودة} other {{{drafts}} مسودة}}، عروض الأسعار: {{quotes}}",
+        "short": "{drafts, plural, zero {لا مسودات} one {مسودة واحدة} two {مسودتان} few {{{drafts}} مسودات} many {{{drafts}} مسودة} other {{{drafts}} مسودة}}، عروض الأسعار: {{quotes}}",
+        "effect": "لا شيء صادر: تُمحى كليًا. تبقى المسودة التي تنسخها فاتورة دورية، وعرض السعر الذي تذكره فاتورة صادرة."
+      },
+      "products": {
+        "title": "المنتجات وقوائم الأسعار",
+        "count": "يُمحى: {products, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {{{products}} منتجات} many {{{products}} منتجًا} other {{{products}} منتج}}، {price_lists, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{price_lists}} قوائم أسعار} many {{{price_lists}} قائمة أسعار} other {{{price_lists}} قائمة أسعار}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "short": "يُمحى: {products, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {{{products}} منتجات} many {{{products}} منتجًا} other {{{products}} منتج}}، {price_lists, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{price_lists}} قوائم أسعار} many {{{price_lists}} قائمة أسعار} other {{{price_lists}} قائمة أسعار}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "effect": "المنتج الذي تذكره وثيقة محفوظة أو طلبية أو حركة مخزون يُؤرشف ولا يُمحى: يصبح غير نشط وتحتفظ الوثيقة بسطرها. تُمحى كلّ قوائم الأسعار؛ وتبقى الأصناف."
+      },
+      "customers": {
+        "title": "الحرفاء",
+        "count": "يُمحى: {customers, plural, zero {لا حرفاء} one {حريف واحد} two {حريفان} few {{{customers}} حرفاء} many {{{customers}} حريفًا} other {{{customers}} حريف}}، {price_lists, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{price_lists}} قوائم أسعار} many {{{price_lists}} قائمة أسعار} other {{{price_lists}} قائمة أسعار}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "short": "يُمحى: {customers, plural, zero {لا حرفاء} one {حريف واحد} two {حريفان} few {{{customers}} حرفاء} many {{{customers}} حريفًا} other {{{customers}} حريف}}، {price_lists, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتا أسعار} few {{{price_lists}} قوائم أسعار} many {{{price_lists}} قائمة أسعار} other {{{price_lists}} قائمة أسعار}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "effect": "القاعدة نفسها: الحريف الذي تذكره وثيقة محفوظة يُؤرشف مع جهات اتصاله؛ ويُمحى الآخرون ومعهم قوائم الأسعار الخاصّة بهم. وتبقى مجموعات الحرفاء."
+      },
+      "vendors": {
+        "title": "المزوّدون",
+        "count": "يُمحى: {vendors, plural, zero {لا مزوّدين} one {مزوّد واحد} two {مزوّدان} few {{{vendors}} مزوّدين} many {{{vendors}} مزوّدًا} other {{{vendors}} مزوّد}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "short": "يُمحى: {vendors, plural, zero {لا مزوّدين} one {مزوّد واحد} two {مزوّدان} few {{{vendors}} مزوّدين} many {{{vendors}} مزوّدًا} other {{{vendors}} مزوّد}}؛ يُؤرشف: {archived, plural, zero {لا شيء} one {واحد} two {اثنان} few {{{archived}}} many {{{archived}}} other {{{archived}}}}",
+        "effect": "المزوّد الذي يذكره مصروف أو طلبية أو حركة مخزون يُؤرشف؛ ويُمحى الآخرون ومعهم مراجعهم على منتجاتك."
+      },
+      "stock_reset": {
+        "title": "تصفير المخزون",
+        "count": "يُصفَّر مخزون: {products, plural, zero {لا منتجات} one {منتج واحد} two {منتجين} few {{{products}} منتجات} many {{{products}} منتجًا} other {{{products}} منتج}}",
+        "short": "يُصفَّر مخزون: {products, plural, zero {لا منتجات} one {منتج واحد} two {منتجين} few {{{products}} منتجات} many {{{products}} منتجًا} other {{{products}} منتج}}",
+        "effect": "جرد بصفر لكلّ موقع، ولكلّ دفعة أو رقم تسلسلي: تعود كلّ كمية إلى الصفر، بما فيها النقص. ويبقى تاريخ الحركات كاملًا."
+      },
+      "files": {
+        "title": "الملفات والصور",
+        "effect": "صور المنتجات والملفات المستوردة؛ وتبقى ملفات PDF للوثائق الصادرة."
+      },
+      "settings": {
+        "title": "إرجاع الإعدادات إلى قيمها الافتراضية",
+        "effect": "لا يتغيّر الملفّ ولا الترقيم ولا الجباية."
+      }
+    },
     "kept_title": "محفوظ دائمًا",
-    "kept": "الفواتير والفواتير التعديلية ووصولات التسليم الصادرة، وأرقامها وملفات PDF الخاصّة بها · الدفوعات والمصاريف المسجّلة · ختم الحسابات · سجلّ النشاط · الأعضاء وأدوارهم والاشتراك. احتفظ بنسخة قبل ذلك: زرّ « تصدير » في قائمتي الفواتير ووصولات التسليم؛ ولكلّ عرض سعر ملف PDF الخاصّ به؛ أمّا مخطّط المخزون فلا نسخة له.",
+    "kept": "الفواتير والفواتير التعديلية ووصولات التسليم الصادرة، وأرقامها وملفات PDF الخاصّة بها · الدفوعات والمصاريف المسجّلة · ختم الحسابات · سجلّ النشاط · الأعضاء وأدوارهم والاشتراك. احتفظ بنسخة قبل ذلك: زرّ « تصدير » في قوائم الفواتير ووصولات التسليم والمنتجات والحرفاء والمزوّدين؛ ولكلّ عرض سعر ملف PDF الخاصّ به؛ أمّا مخطّط المخزون وقوائم الأسعار فلا نسخة لها.",
     "waiting": "ما يزال محو في انتظار نهايته: تراجع عنه من الشريط، أو انتظر أن يصبح نهائيًا، قبل القيام بمحو آخر.",
     "review": "عرض ما سيُمحى ({{count}})",
     "erased": "تمّ المحو: {{parts}}.",
@@ -24,7 +70,12 @@
       "venue_structure": "عنصر من المبنى",
       "invoice": "فاتورة",
       "delivery_note": "وصل تسليم",
-      "quote": "عرض سعر"
+      "quote": "عرض سعر",
+      "product": "منتج",
+      "product_barcode": "رمز شريطي",
+      "customer": "حريف",
+      "vendor": "مزوّد",
+      "price_list": "قائمة أسعار"
     },
     "errors": {
       "network": "لم يستجب الخادم؛ أعد المحاولة.",
@@ -35,9 +86,14 @@
       "erasure_final": "هذا المحو نهائي: لا يعود شيء.",
       "erasure_conflict": "لم يعد شيء: مكان ما مُحي مشغول منذ ذلك الحين بـ: {{table}}. حرّره، ثمّ تراجع من جديد.",
       "erasure_conflict_any": "لم يعد شيء: عنصر أُنشئ منذ ذلك الحين يشغل مكان ما مُحي.",
-      "erasure_names_deleted_customer": "لم يعد شيء: وثيقة ممحوّة تذكر حريفًا حُذف منذ ذلك الحين. أرجع هذا الحريف من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
-      "erasure_names_deleted_product": "لم يعد شيء: سطر ممحوّ يذكر منتجًا حُذف منذ ذلك الحين. أرجع هذا المنتج من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
+      "erasure_names_deleted_customer": "لم يعد شيء: ما مُحي يذكر حريفًا حُذف منذ ذلك الحين. أرجع هذا الحريف من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
+      "erasure_names_deleted_product": "لم يعد شيء: ما مُحي يذكر منتجًا حُذف منذ ذلك الحين. أرجع هذا المنتج من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
+      "erasure_names_deleted_vendor": "لم يعد شيء: ما مُحي يذكر مزوّدًا حُذف منذ ذلك الحين. أرجع هذا المزوّد من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
       "erasure_names_deleted_any": "لم يعد شيء: ما مُحي يذكر بطاقة حُذفت منذ ذلك الحين. أرجعها من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
+      "erasure_stock_counted_since": "لم يعد شيء: جُرد {{reference}} منذ ذلك الحين في الموقع {{place}}، وهذا الجرد هو المعتمد. يُرجَع المخزون السابق بجرد جديد.",
+      "erasure_stock_product_merged": "لم يعد شيء: دُمج {{reference}} منذ ذلك الحين في منتج آخر. تراجع عن الدمج من « المحذوفات مؤخرًا »، ثمّ تراجع من جديد.",
+      "erasure_stock_serial_back": "لم يعد شيء: الرقم التسلسلي {{serial}} للمنتج {{reference}} في المخزون من جديد. أخرجه من المخزون، ثمّ تراجع من جديد.",
+      "erasure_stock_period_closed": "لم يعد شيء: خُتمت الحسابات منذ ذلك الحين بما يشمل يوم التصفير. يُرجَع المخزون السابق بجرد جديد.",
       "no_part": "اختر جزءًا واحدًا على الأقلّ لمحوه.",
       "unknown_part": "هذا الجزء غير موجود."
     }

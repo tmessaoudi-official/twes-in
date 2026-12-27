@@ -205,13 +205,13 @@ export interface ListPickRecord {
 /** What a list asks a screen for, to let a person pick records by searching and to name the ones an address holds. */
 export type ListPickSource = {
   /** The few records matching these words. */
-  search: (words: string) => Promise<readonly ListPickRecord[]>;
+  search: (words: string) => Promise<readonly ListPickRecord[] | null>;
   /** Why `search` found nothing, where the screen can tell (a product filter, `UnofferedProducts`). */
   explainNone?: ExplainNone;
 } & (
   | {
-      /** Exactly these records, whether or not they are still offered by `search`. */
-      byIds: (ids: readonly string[]) => Promise<readonly ListPickRecord[]>;
+      /** Exactly these records, whether or not they are still offered by `search`; null where no answer came. */
+      byIds: (ids: readonly string[]) => Promise<readonly ListPickRecord[] | null>;
       held?: undefined;
     }
   | {

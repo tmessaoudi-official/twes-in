@@ -17,7 +17,10 @@ rounding:
     vat_point: per_rate_group
     # The points a company may choose instead: no Tunisian text says where VAT is rounded (docs/fiscal/TN.md § 10).
     vat_points: [per_rate_group, per_line]
+    # Prices are typed net of tax. No Tunisian text read so far settles typing them tax included, so nothing else is
+    # allowed until the accountant answers (docs/fiscal/TN-accountant-packet.md, T4).
     tax_basis: exclusive
+    tax_bases: [exclusive]
 
 # What a credit note does with a fixed charge per document its invoice charged, the stamp (docs/fiscal/TN.md § 4a).
 corrections:

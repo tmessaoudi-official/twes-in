@@ -39,14 +39,7 @@ import { LatestRequest } from '../shared/feedback/request-state';
 export const ERASURE_PAGE_IDLE_MS = 10 * 60 * 1000;
 
 /** The parts of the vision not built yet, listed « Bientôt » after the working ones, in the page's order. */
-export const COMING_ERASURE_PARTS = [
-  'products',
-  'customers',
-  'vendors',
-  'stock_reset',
-  'files',
-  'settings',
-] as const;
+export const COMING_ERASURE_PARTS = ['files', 'settings'] as const;
 
 /**
  * « Effacer des données »: the owner, having just proved who they are, chooses parts of the company's data, sees what
@@ -84,6 +77,8 @@ export class DataErasurePage {
     return at === null ? '' : this.format.time(at, this.company()?.timezone);
   });
   private readonly counts = new LatestRequest();
+  /** The dry run's own, so that a change read again meanwhile does not drop it and leave the button without an answer. */
+  private readonly dryRun = new LatestRequest();
   private idle: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -98,6 +93,11 @@ export class DataErasurePage {
         'invoice',
         'delivery_note',
         'quote',
+        'product',
+        'price_list',
+        'customer',
+        'vendor',
+        'stock',
       ],
       () => this.reload(),
       destroyRef,
@@ -133,20 +133,19 @@ export class DataErasurePage {
     );
   }
 
-  /** The dry run, counted again as it opens, then the erasure when it is answered « Effacer ». */
+  /** The dry run, the parts chosen counted together as it opens, then the erasure when it is answered « Effacer ». */
   protected async review(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy() || this.chosen().size === 0) return;
     this.busy.set(true);
     try {
-      if (!(await this.reload())) return;
       const chosen = ERASURE_PARTS.filter((part) => this.chosen().has(part));
-      const lines: ErasurePreviewLine[] = this.parts()
-        .filter((part) => this.chosen().has(part.part))
-        .map((part) => ({
-          label: this.translate.instant(`data_erasure.parts.${part.part}.title`),
-          summary: this.summary(part, true),
-        }));
+      const together = await this.counted(this.dryRun, chosen);
+      if (together === null || this.pending.erasure() !== null) return;
+      const lines: ErasurePreviewLine[] = together.map((part) => ({
+        label: this.translate.instant(`data_erasure.parts.${part.part}.title`),
+        summary: this.summary(part, true),
+      }));
       const answer = await firstValueFrom(
         this.dialog
           .open<ErasurePreviewDialog, readonly ErasurePreviewLine[], boolean>(
@@ -195,16 +194,26 @@ export class DataErasurePage {
     }
   }
 
-  /** Reads the counts again while the page is open; says whether it could. */
-  private async reload(): Promise<boolean> {
+  /** Reads what each part would take alone again, while the page is open. */
+  private async reload(): Promise<void> {
+    const parts = await this.counted(this.counts);
+    if (parts !== null) this.parts.set(parts);
+  }
+
+  /** The counts of the parts named, together, or of every part alone; null when they could not be read, which is said. */
+  private async counted(
+    asked: LatestRequest,
+    together: readonly ErasurePart[] = [],
+  ): Promise<readonly PartCounts[] | null> {
     const companyId = this.company()?.id;
-    if (!companyId || this.confirmedAt() === null) return false;
+    if (!companyId || this.confirmedAt() === null) return null;
+    let parts: readonly PartCounts[] | null = null;
     try {
       // Counts asked before the page closed itself, or before an erasure, are not put back on it.
-      return await this.counts.take(
-        () => this.api.preview(companyId),
+      await asked.take(
+        () => this.api.preview(companyId, together),
         (preview) => {
-          this.parts.set(preview.parts);
+          parts = preview.parts;
           this.unread.set(null);
           this.pending.shown(preview.pending);
         },
@@ -215,8 +224,8 @@ export class DataErasurePage {
       } else if (!saidAlready(error)) {
         this.unread.set(refusalToast(error, this.translate));
       }
-      return false;
     }
+    return parts;
   }
 
   /** « Réessayer »: counted as once the identity was confirmed. */
@@ -226,6 +235,7 @@ export class DataErasurePage {
 
   private close(): void {
     this.counts.next();
+    this.dryRun.next();
     this.stopIdle();
     this.confirmedAt.set(null);
     this.parts.set([]);

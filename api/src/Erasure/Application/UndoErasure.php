@@ -54,6 +54,7 @@ final readonly class UndoErasure implements DeclaresAuditActions
      * @throws ErasureNoLongerPending
      * @throws ErasureConflict
      * @throws ErasureNamesDeleted
+     * @throws ErasureActNotUndone
      */
     public function handle(Company $company, Uuid $actorUserId, Uuid $erasureId): DataErasure
     {
@@ -64,6 +65,9 @@ final readonly class UndoErasure implements DeclaresAuditActions
             $now = $this->clock->now();
             if (!$erasure->isUndoableAt($now)) {
                 throw $erasure->noLongerPending();
+            }
+            foreach ($this->catalogue->actsOf($erasure->getParts()) as $act) {
+                $act->undo($company, $erasure->getId(), $actorUserId);
             }
             $this->merges->handle($company->getId(), $erasure->getId());
             $this->store->restore($company->getId(), $erasure->getId(), $this->catalogue->references());

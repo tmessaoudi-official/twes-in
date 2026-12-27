@@ -257,7 +257,7 @@ describe('QuotesFacade', () => {
 
   it('answers a failed pick with nothing and says why', async () => {
     api.pickProducts.mockRejectedValue(new QuotesRefused('not_found'));
-    expect(await facade.pickProducts('c1', { words: 'tour' })).toEqual([]);
+    expect(await facade.pickProducts('c1', { words: 'tour' })).toBeNull();
     expect(facade.error()).toBe('not_found');
   });
 

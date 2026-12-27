@@ -46,6 +46,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | timbre fiscal | معلوم الطابع الجبائي | `[Unverified]` |
 | matricule fiscal | المعرّف الجبائي | `[Unverified]` |
 | HT / TTC | دون اعتبار الأداءات / باعتبار الأداءات | `[Unverified]` |
+| dinar, millime, dirham, dollar, centime (amount in words) | the four forms each noun takes, in `api/config/currencies.json` | `[Unverified]` |
 | facture | فاتورة | |
 | facture d'avoir, avoir | فاتورة تعديلية | `[Unverified]` alternative « إشعار دائن » |
 | devis | عرض سعر | `[Unverified]` |

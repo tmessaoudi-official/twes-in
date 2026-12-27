@@ -12,6 +12,7 @@ namespace App\Module\Invoices\Domain\Model;
 use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Fiscal\Domain\ValueObject\TaxKind;
@@ -225,6 +226,10 @@ class Invoice implements CompanyOwned
     #[ORM\Column(nullable: true)]
     private ?bool $vatOnDebits = null;
 
+    /** Whether its prices were typed net of tax or tax included: the company's choice when it was made, whatever it chooses since. */
+    #[ORM\Column(length: 16, enumType: TaxBasis::class, options: ['default' => 'exclusive'])]
+    private TaxBasis $taxBasis;
+
     /** Where its VAT was rounded, kept when it was issued or given up; null on a draft and on one issued or given up before documents kept it. */
     #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
     private ?RoundingPoint $vatRoundingPoint = null;
@@ -344,10 +349,11 @@ class Invoice implements CompanyOwned
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
     private int $version = 1;
 
-    private function __construct(Company $company, \DateTimeImmutable $now)
+    private function __construct(Company $company, \DateTimeImmutable $now, TaxBasis $taxBasis)
     {
         $this->id = Uuid::v7();
         $this->company = $company;
+        $this->taxBasis = $taxBasis;
         // Set here, not as property defaults: a default naming an enum case leaves the class's defaults to resolve at
         // runtime, which Doctrine's lazy ghost of a corrected invoice skips (the local debug PHP aborts on it).
         $this->documentType = InvoiceType::Invoice;
@@ -366,9 +372,9 @@ class Invoice implements CompanyOwned
      *
      * @throws InvalidInvoice
      */
-    public static function create(Company $company, Establishment $establishment, Customer $customer, InvoiceHeader $header, array $lines, array $documentTaxes, \DateTimeImmutable $now, ?Uuid $quoteId = null, bool $deposit = false): self
+    public static function create(Company $company, Establishment $establishment, Customer $customer, InvoiceHeader $header, array $lines, array $documentTaxes, \DateTimeImmutable $now, ?Uuid $quoteId = null, bool $deposit = false, TaxBasis $taxBasis = TaxBasis::Exclusive): self
     {
-        $invoice = new self($company, $now);
+        $invoice = new self($company, $now, $taxBasis);
         $invoice->deposit = $deposit;
         $invoice->quoteId = $quoteId;
         $invoice->establishment = $invoice->establishmentOfThisCompany($establishment);
@@ -403,7 +409,7 @@ class Invoice implements CompanyOwned
         if (InvoiceType::Invoice !== $invoice->documentType) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s corrects another document: it is not duplicated.', $invoice->documentType->value, $invoice->reference()), 'credit_note_not_duplicated');
         }
-        $copy = new self($invoice->company, $now);
+        $copy = new self($invoice->company, $now, $invoice->taxBasis);
         $copy->establishment = $invoice->establishment;
         // A copy is a new document: one of a customer merged into another is made out to the customer kept.
         $copy->customer = $invoice->customer->standingFor();
@@ -508,7 +514,7 @@ class Invoice implements CompanyOwned
         if (mb_strlen($reason) > self::CREDIT_NOTE_REASON_MAX) {
             throw new InvalidInvoice('creditNoteReason', \sprintf('A credit note\'s reason is at most %d characters.', self::CREDIT_NOTE_REASON_MAX), 'invalid_text', ['max' => self::CREDIT_NOTE_REASON_MAX]);
         }
-        $credit = new self($invoice->company, $now);
+        $credit = new self($invoice->company, $now, $invoice->taxBasis);
         $credit->documentType = InvoiceType::CreditNote;
         $credit->correctsInvoice = $invoice;
         $credit->creditNoteReason = $reason;
@@ -627,7 +633,7 @@ class Invoice implements CompanyOwned
         $this->assertDraft('changes');
         $this->assertOwnDiscount($header);
         [$establishment, $customer, $lines, $documentTaxes] = $this->checkedRevision($establishment, $customer, $lines, $documentTaxes);
-        $preview = new self($this->company, $now);
+        $preview = new self($this->company, $now, $this->taxBasis);
         $preview->documentType = $this->documentType;
         $preview->correctsInvoice = $this->correctsInvoice;
         $preview->deposit = $this->deposit;
@@ -2246,6 +2252,12 @@ class Invoice implements CompanyOwned
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** Whether its prices are typed net of tax or tax included. */
+    public function getTaxBasis(): TaxBasis
+    {
+        return $this->taxBasis;
     }
 
     /** Where its VAT was rounded when it was issued; null on a draft and on one issued before documents kept it. */

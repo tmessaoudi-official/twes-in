@@ -1,0 +1,30 @@
+{
+  "_comment": "Each currency's words for the amount in words, per document language: the unit's nouns and its smallest part's. French and English give the singular and the plural; Arabic gives the forms for one, two, three to ten and eleven or more (the last in the accusative). A language a currency has no words in says why under 'missing'. The grammar that counts with them is code (Shared/Domain/Service/AmountInWords); the decimals come from ISO 4217 through Intl. A person reviews every Arabic form before it is printed for a shop, as docs/i18n/ar-glossary.md says.",
+  "currencies": {
+    "TND": {
+      "fr": { "unit": ["dinar", "dinars"], "part": ["millime", "millimes"] },
+      "en": { "unit": ["dinar", "dinars"], "part": ["millime", "millimes"] },
+      "ar": { "unit": ["دينار", "ديناران", "دنانير", "دينارا"], "part": ["مليم", "مليمان", "مليمات", "مليما"] }
+    },
+    "EUR": {
+      "fr": { "unit": ["euro", "euros"], "part": ["centime", "centimes"] },
+      "en": { "unit": ["euro", "euros"], "part": ["cent", "cents"] },
+      "ar": { "missing": "« يورو » does not decline, and nothing settles yet how an invoice counts it" }
+    },
+    "USD": {
+      "fr": { "unit": ["dollar", "dollars"], "part": ["cent", "cents"] },
+      "en": { "unit": ["dollar", "dollars"], "part": ["cent", "cents"] },
+      "ar": { "unit": ["دولار", "دولاران", "دولارات", "دولارا"], "part": ["سنت", "سنتان", "سنتات", "سنتا"] }
+    },
+    "MAD": {
+      "fr": { "unit": ["dirham", "dirhams"], "part": ["centime", "centimes"] },
+      "en": { "unit": ["dirham", "dirhams"], "part": ["centime", "centimes"] },
+      "ar": { "unit": ["درهم", "درهمان", "دراهم", "درهما"], "part": ["سنتيم", "سنتيمان", "سنتيمات", "سنتيما"] }
+    },
+    "DZD": {
+      "fr": { "unit": ["dinar", "dinars"], "part": ["centime", "centimes"] },
+      "en": { "unit": ["dinar", "dinars"], "part": ["centime", "centimes"] },
+      "ar": { "unit": ["دينار", "ديناران", "دنانير", "دينارا"], "part": ["سنتيم", "سنتيمان", "سنتيمات", "سنتيما"] }
+    }
+  }
+}

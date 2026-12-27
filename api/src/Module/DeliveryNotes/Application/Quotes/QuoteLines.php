@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Application\Quotes;
 
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\DeliveryNotes\Application\DeliveryNoteLineInput;
@@ -40,13 +41,13 @@ final readonly class QuoteLines
      *
      * @param list<DeliveryNoteLineInput> $lines
      *
-     * @return array{list<DeliveryNoteLineInput>, array{products: list<string>, units: list<string>, taxes: list<string>}}
+     * @return array{list<DeliveryNoteLineInput>, array{products: list<string>, units: list<string>, taxes: list<string>, basis: TaxBasis|null}} the basis of the document they deliver, null for none
      *
      * @throws InvalidDeliveryNote
      */
     public function resolved(Company $company, array $lines, Customer $customer, Establishment $establishment, ?DeliveryNote $current, bool $locked): array
     {
-        $kept = ['products' => [], 'units' => [], 'taxes' => []];
+        $kept = ['products' => [], 'units' => [], 'taxes' => [], 'basis' => null];
         $named = [];
         foreach ($lines as $index => $line) {
             if (null === $line->sourceQuoteLineId) {
@@ -79,6 +80,7 @@ final readonly class QuoteLines
                 throw new InvalidDeliveryNote('establishmentId', \sprintf('A note delivering the quote %s leaves its establishment, %s.', QuoteDelivery::reference($quote), $quote->establishment->getCode()), 'establishment_of_source', ['reference' => QuoteDelivery::reference($quote), 'code' => $quote->establishment->getCode()]);
             }
         }
+        $kept['basis'] = $quote?->taxBasis;
         $taken = null === $quote ? [] : $this->notes->quoteLineQuantities($company->getId(), array_values($named), $current?->getId());
 
         $resolved = [];

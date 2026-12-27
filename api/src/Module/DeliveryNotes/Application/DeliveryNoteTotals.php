@@ -19,7 +19,6 @@ use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\Rate;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
-use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
 use App\Module\DeliveryNotes\Application\Quotes\DiscountShare;
@@ -31,7 +30,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
 use App\Tenancy\Domain\Model\Company;
 
 /**
- * What a delivery note's lines come to, worked out by the calculator every document shares: prices net of tax, the
+ * What a delivery note's lines come to, worked out by the calculator every document shares: prices as they were typed, the
  * line taxes at the rates the note keeps, rounded where the company's fiscal preset rounds VAT and at its currency's
  * scale. A note carries no document tax and no discount of its own: one delivering a discounted line of a quote or an invoice is totalled with
  * the discount `Quotes/NoteDiscounts` gives that line, which saving never checks, since that document's was checked already.
@@ -90,7 +89,7 @@ final readonly class DeliveryNoteTotals
         return new DocumentCalculator()->calculate(new DocumentInput(
             $scale,
             false,
-            TaxBasis::Exclusive,
+            $note->getTaxBasis(),
             $this->pointOf($note),
             $lines,
         ));

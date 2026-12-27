@@ -43,7 +43,7 @@
       "how_to_pay": "Imprimer sur les factures et les devis comment payer (IBAN, BIC, numéro à rappeler)",
       "how_to_pay_hint": "Sous les totaux d’une facture ou d’un devis, l’IBAN et le BIC de l’entreprise, avec le numéro du document comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
       "amount_in_words": "Écrire le total en lettres sur les documents",
-      "amount_in_words_hint": "Sous les totaux d’une facture, d’un avoir ou d’un devis, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ».",
+      "amount_in_words_hint": "Sous les totaux d’une facture, d’un avoir ou d’un devis, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ». En dinars tunisiens (TND), euros (EUR, sauf en arabe), dollars (USD), dirhams (MAD) et dinars algériens (DZD).",
       "savings_line": "Imprimer sous les totaux ce que les remises font économiser (« Vous économisez… »)",
       "savings_line_hint": "Sous les totaux d’une facture ou d’un devis imprimé, une ligne dit le montant HT que les remises ont retiré. L’écran le montre toujours.",
       "paid_stamp": "Tamponner sur la copie à jour ce que la facture est devenue (« Acquittée », « Soldée », « Réglée partiellement »)",
@@ -80,6 +80,8 @@
       "drafts_offer_cancel_hint": "Abandonner, classer sans suite ou annuler garde la trace du brouillon ; un brouillon qu’un autre document nomme ne peut être que gardé ainsi.",
       "vat_rounding_point": "Arrondi de la TVA",
       "vat_rounding_point_hint": "« Une fois par taux » : la TVA de chaque taux est calculée sur la somme des lignes à ce taux, puis arrondie une seule fois, comme le fait la norme européenne de facture électronique (EN 16931) ; c’est le seul arrondi proposé en France. « Ligne par ligne » : chaque ligne arrondit sa TVA, puis on additionne ; l’écart est de quelques millimes. Aucun texte tunisien ne tranche : voyez avec votre comptable. Seuls les documents rédigés ensuite changent ; une facture émise, un devis envoyé ou un bon validé garde son arrondi, et un avoir rend la TVA de sa facture.",
+      "tax_basis": "Prix tapés",
+      "tax_basis_hint": "« Hors taxes » : la taxe s’ajoute au prix tapé. « Taxes comprises » : le prix et la remise tapés contiennent déjà la taxe, qui en est retirée ; une ligne de produit demande alors son prix, un avoir rend la facture entière, et ni acompte ni fichier Factur-X n’est possible. Seuls les documents créés ensuite changent : un document, ses copies et ce qui en est tiré gardent leur façon.",
       "line_discount_amount_entry": "Remise en montant",
       "line_discount_amount_entry_hint": "« Pour la ligne » : le montant tapé est la remise de toute la ligne. « Par unité » : il est retiré de chaque unité, et la ligne le multiplie par sa quantité. La facture et le devis gardent toujours la remise de toute la ligne, au plus son montant ; seule la saisie change."
     },
@@ -320,6 +322,10 @@
         "vat_rounding_point": {
           "per_rate_group": "Une fois par taux",
           "per_line": "Ligne par ligne"
+        },
+        "tax_basis": {
+          "exclusive": "Hors taxes",
+          "inclusive": "Taxes comprises"
         },
         "line_discount_amount_entry": {
           "per_line": "Pour la ligne",

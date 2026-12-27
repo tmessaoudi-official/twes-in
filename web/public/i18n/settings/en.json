@@ -43,7 +43,7 @@
       "how_to_pay": "Print how to pay on invoices and quotes (IBAN, BIC, number to quote)",
       "how_to_pay_hint": "Under the totals of an invoice or a quote, the company’s IBAN and BIC, with the document’s number as the reference to give. Nothing prints without a saved IBAN, nor on a credit note.",
       "amount_in_words": "Write the total out in words on documents",
-      "amount_in_words_hint": "Under the totals of an invoice, a credit note or a quote, the total including tax written out in words: “This invoice is closed at the sum, tax included, of: …”.",
+      "amount_in_words_hint": "Under the totals of an invoice, a credit note or a quote, the total including tax written out in words: “This invoice is closed at the sum, tax included, of: …”. In Tunisian dinars (TND), euros (EUR, not in Arabic), dollars (USD), dirhams (MAD) and Algerian dinars (DZD).",
       "savings_line": "Print under the totals what the discounts save (“You save …”)",
       "savings_line_hint": "Under the totals of a printed invoice or quote, a line says the amount before tax the discounts took off. The screen always shows it.",
       "paid_stamp": "Stamp what became of the invoice on its up-to-date copy (“Paid”, “Settled”, “Partly paid”)",
@@ -80,6 +80,8 @@
       "drafts_offer_cancel_hint": "Abandoning, closing as not pursued or cancelling keeps a record of the draft; a draft another document names can only be kept that way.",
       "vat_rounding_point": "VAT rounding",
       "vat_rounding_point_hint": "“Once per rate”: each rate’s VAT is worked out on the sum of the lines at that rate, then rounded once, as the European e-invoicing standard (EN 16931) does; it is the only rounding offered in France. “Line by line”: each line rounds its VAT, then they are added up; the two differ by a few thousandths. No Tunisian text decides it: check with your accountant. Only documents drafted afterwards change; an issued invoice, a sent quote or a validated note keeps its rounding, and a credit note gives back its invoice’s VAT.",
+      "tax_basis": "Prices typed",
+      "tax_basis_hint": "“Net of tax”: the tax is added to the price typed. “Tax included”: the price and the discount typed already hold the tax, which is taken out of them; a product line then asks for its price, a credit note gives back the whole invoice, and neither a deposit nor a Factur-X file is possible. Only documents made afterwards change: a document, its copies and what is drawn from it keep their way.",
       "line_discount_amount_entry": "Discount as an amount",
       "line_discount_amount_entry_hint": "“For the line”: the amount typed is the whole line’s discount. “Per unit”: it comes off each unit, and the line multiplies it by its quantity. The invoice and the quote always keep the whole line’s discount, at most its amount; only the typing changes."
     },
@@ -320,6 +322,10 @@
         "vat_rounding_point": {
           "per_rate_group": "Once per rate",
           "per_line": "Line by line"
+        },
+        "tax_basis": {
+          "exclusive": "Net of tax",
+          "inclusive": "Tax included"
         },
         "line_discount_amount_entry": {
           "per_line": "For the line",

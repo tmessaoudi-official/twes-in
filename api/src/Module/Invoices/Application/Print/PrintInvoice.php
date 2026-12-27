@@ -32,6 +32,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
+use App\Shared\Application\Intl\CurrencyWordsCatalogue;
 use App\Shared\Application\MissingPdfsStored;
 use App\Shared\Application\Pass\PassFailures;
 use App\Shared\Application\Pdf\PdfRendererSilent;
@@ -68,6 +69,7 @@ final readonly class PrintInvoice
         private Transactions $transactions,
         private DocumentNames $names,
         private PassFailures $failures,
+        private CurrencyWordsCatalogue $words,
     ) {
     }
 
@@ -249,7 +251,7 @@ final readonly class PrintInvoice
             $footer,
             $print->dateFormat,
             $print->numberFormat,
-            $print->amountInWords ? AmountInWords::of($figures->total, $company->getCurrency(), $language) : null,
+            $print->amountInWords ? AmountInWords::of($figures->total, $this->words->of($company->getCurrency()), $language) : null,
             $print->howToPay,
             $copy,
             $copiedOn,

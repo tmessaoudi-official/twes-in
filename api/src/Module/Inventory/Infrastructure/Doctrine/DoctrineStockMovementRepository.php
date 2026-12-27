@@ -63,6 +63,9 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
     /** Whether stock is kept of the product `p`, the company's word bound as `companyKeepsStock` ({@see StockKept}). */
     private const string KEPT = 'STOCK_KEPT(p.kind, IDENTITY(p.company), IDENTITY(p.category), p.id, :companyKeepsStock) = true';
 
+    /** In SQL, a count `m` that stands: only « Annuler l'effacement » takes one back, and it is then as never made. */
+    private const string NOT_TAKEN_BACK = ' AND NOT EXISTS (SELECT 1 FROM stock_movement taking WHERE taking.reverses_movement_id = m.id)';
+
     /** Whether the movement `m` left its place below zero, the sums of the whole company's places worked out once. */
     private const string BELOW_ZERO = 'LEFT_BELOW_ZERO(m.id, :belowZeroCompany)';
 
@@ -82,7 +85,9 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         .' AND (c.product = m.product OR c.product = p.mergedInto) AND c.sourceType = \''.StockMovement::SOURCE_COUNT.'\''
         .' AND ((c.lot IS NULL AND m.lot IS NULL) OR c.lot = m.lot OR c.lot IN (SELECT tw.id FROM '.StockLot::class.' tw, '
         .StockLot::class.' ml WHERE ml.id = IDENTITY(m.lot) AND tw.product = p.mergedInto AND tw.code = ml.code))'
-        .' AND c.at >= m.at AND (c.at > m.at OR c.id > m.id))';
+        .' AND c.at >= m.at AND (c.at > m.at OR c.id > m.id)'
+        // A count an undone erasure wrote was taken back: it settles nothing.
+        .' AND NOT EXISTS (SELECT ct.id FROM '.StockMovement::class.' ct WHERE ct.reverses = c))';
 
     public function __construct(private EntityManagerInterface $entityManager, private MergedProducts $mergedProducts, private ReadSetting $settings)
     {
@@ -304,7 +309,10 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         $moved = $this->entityManager->getConnection()->fetchOne(
             'SELECT EXISTS (SELECT 1 FROM stock_movement m WHERE m.company_id = :company AND m.product_id = :product AND m.location_id = :location'
             .' AND m.source_type NOT IN (:count, :correction) AND m.quantity <> 0'
-            .' AND m.at >= COALESCE((SELECT MAX(c.at) FROM stock_movement c WHERE c.company_id = :company AND c.product_id = :product AND c.location_id = :location AND c.source_type = :count), \'-infinity\'))',
+            // A count an undone erasure wrote and what took it back leave the place as it was before them.
+            .' AND NOT EXISTS (SELECT 1 FROM stock_movement counted WHERE counted.id = m.reverses_movement_id AND counted.source_type = :count)'
+            .' AND m.at >= COALESCE((SELECT MAX(c.at) FROM stock_movement c WHERE c.company_id = :company AND c.product_id = :product AND c.location_id = :location AND c.source_type = :count'
+            .' AND NOT EXISTS (SELECT 1 FROM stock_movement taking WHERE taking.reverses_movement_id = c.id)), \'-infinity\'))',
             ['company' => $companyId->toRfc4122(), 'product' => $productId->toRfc4122(), 'location' => $locationId->toRfc4122(), 'count' => StockMovement::SOURCE_COUNT, 'correction' => StockMovement::SOURCE_COST_CORRECTION],
         );
 
@@ -323,7 +331,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         }
         $counted = $this->entityManager->getConnection()->fetchOne(
             'SELECT EXISTS (SELECT 1 FROM stock_movement m WHERE m.company_id = :company AND m.product_id = :product AND m.location_id = :location'
-            .' AND m.source_type = :count AND m.at >= :since'.(null === $exceptRunId ? '' : ' AND m.import_run_id IS DISTINCT FROM :run').')',
+            .' AND m.source_type = :count AND m.at >= :since'.self::NOT_TAKEN_BACK.(null === $exceptRunId ? '' : ' AND m.import_run_id IS DISTINCT FROM :run').')',
             $parameters,
             ['since' => Types::DATETIME_IMMUTABLE],
         );

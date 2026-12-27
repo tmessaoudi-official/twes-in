@@ -12,6 +12,7 @@ namespace App\Settings\Infrastructure\ApiPlatform\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Settings\Application\ResolveSettings;
+use App\Settings\Application\Rules\OfferedSettings;
 use App\Settings\Domain\ValueObject\SettingChain;
 use App\Settings\Infrastructure\ApiPlatform\Resource\SettingResource;
 use App\Settings\Infrastructure\ApiPlatform\Security\SettingAccess;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 /** @implements ProviderInterface<SettingResource> */
 final readonly class SettingCollectionProvider implements ProviderInterface
 {
-    public function __construct(private ResolveSettings $resolve, private SettingAccess $access)
+    public function __construct(private ResolveSettings $resolve, private SettingAccess $access, private OfferedSettings $offered)
     {
     }
 
@@ -40,6 +41,9 @@ final readonly class SettingCollectionProvider implements ProviderInterface
         $rows = [];
         foreach ($this->chains($context) as $chain) {
             foreach ($this->resolve->handle($chain, $settingContext) as $setting) {
+                if (!$this->offered->offers($setting->key, $settingContext)) {
+                    continue;
+                }
                 $rows[] = SettingResource::of($setting, $this->access->writableLevels($setting->definition, $mayShare, $mayWriteParties, $settingContext, $mayWriteArticles));
             }
         }

@@ -168,6 +168,8 @@ describe('NotificationBell', () => {
             me: me.asReadonly(),
             needsEnrolment: () => false,
             hasPermission: () => permitted(),
+            hasModule: () => true,
+            grantedByRole: () => true,
           },
         },
         {

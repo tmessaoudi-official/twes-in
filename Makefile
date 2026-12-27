@@ -417,8 +417,8 @@ audit: tools-image web-tools-image   ## known vulnerabilities in what is shipped
 	$(TOOLS) sh -c 'cd api && composer audit --locked'
 	$(WEB_TOOLS) sh -c '$(NPM_INSTALL) && npm audit --omit=dev --audit-level=high'
 
-advisories:   ## the maintainers' own advisories composer audit misses, read for every Composer package (scripts/security/advisory-feeds.sh, .advisoryignore; CI's advisory-feeds workflow, weekly); runs on the host's gh, signed in
-	bash scripts/security/advisory-feeds.sh
+advisories:   ## the maintainers' own advisories composer audit and npm audit miss, read for every Composer and npm package (scripts/security/advisory-feeds.sh, .advisoryignore; CI's advisory-feeds workflow, weekly); runs on the host's gh, signed in, and its curl
+	@failed=0; bash scripts/security/advisory-feeds.sh || failed=1; bash scripts/security/advisory-feeds.sh --npm || failed=1; exit $$failed
 
 runtime-advisories:   ## the runtimes' own advisories (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) against the versions our images at :master carry (scripts/security/runtime-advisories.sh, .advisoryignore; CI's advisory-feeds workflow, weekly); pulls the images, reads GitHub through the host's gh
 	bash scripts/security/runtime-advisories.sh --images $(REGISTRY)

@@ -115,6 +115,8 @@ describe('ActivityPage', () => {
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
     hasPermission: vi.fn(),
+    hasModule: () => true,
+    grantedByRole: () => true,
   };
   let fixture: ComponentFixture<ActivityPage>;
 

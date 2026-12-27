@@ -1,7 +1,7 @@
 # The weekly read of the maintainers' own advisories (scripts/security/advisory-feeds.sh) and of the runtimes' own
 # (scripts/security/runtime-advisories.sh), both run by .github/workflows/advisory-feeds.yml.
 # An advisory published on a package's repository reaches GitHub's reviewed database, which composer audit reads, only
-# once GitHub reviews it, and a runtime built from its own sources (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) or a
+# once GitHub reviews it (npm audit reads the same database), and a runtime built from its own sources (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) or a
 # binary shipped beside them (Centrifugo, Gotenberg, mailpit, Gatus, supercronic, rclone) is read by no package audit; this file triages those that reach a locked package or a runtime the images carry, as
 # .trivyignore does for the images: the id (a GHSA, a CVE, or php-<release> and node-<release> for a security release)
 # with the date it is read again (exp:), then one comment line per package or runtime holding the verdict and the reason.
@@ -40,3 +40,18 @@ GHSA-j3fj-qppj-fmmc exp:2027-03-10
 
 GHSA-r553-m4fv-5v97 exp:2027-01-10
 #   MEDIUM mailpit (>= 1.30.0; the advisory says both « patched 1.30.5 » and « no fixed version identified »): one SMTP DATA line past the size limit is buffered whole, memory growing — NOT REACHABLE beyond the developer's own computer: mailpit runs in development only (make up), its SMTP port bound to 127.0.0.1 (compose.yaml) and never opened to Tailscale, where scripts/dev/tailnet.sh puts the inbox's page alone; read again by its date for a fixed release
+
+GHSA-qjw8-8hmp-c3m6 exp:2027-03-26
+#   MEDIUM rclone (« >= 1.75.0 », left open-ended): `serve s3` counts a multipart upload's memory past its limit — NOT AFFECTED: fixed in 1.75.2 by its CVE record (CVE-2026-116188, read 2026-12-26), ours is 1.76.1; no rclone of ours serves S3 (infra/postgres/backup/twes-backup lists, reads and copies a shop's Drive, and restic starts `rclone serve restic` on its own pipe)
+
+GHSA-r5wv-vqqh-2r9c exp:2027-03-26
+#   MEDIUM rclone (« >= 1.59.0 », left open-ended): a planted symlink has a copy with --links --metadata write user.* attributes outside its folder — NOT AFFECTED: fixed in 1.76.0 by its CVE record (CVE-2026-134354, read 2026-12-26), ours is 1.76.1; neither option is ever given
+
+GHSA-35g6-9fjv-rmx5 exp:2027-03-26
+#   rclone (« >=v1.68.0 <= 1.75.1 », a range in words): `serve s3 --auth-proxy` lets one tenant act on another's multipart upload — NOT AFFECTED, read by hand: fixed in 1.75.2 (CVE-2026-116187), ours is 1.76.1
+
+GHSA-38xv-hf3p-h7mq exp:2027-03-26
+#   rclone (« all versions < fixed », a range in words): a source object named with `..` escapes the destination's root on sftp, smb, ftp, b2 and others — NOT AFFECTED, read by hand: fixed in 1.75.1 (osv.dev), ours is 1.76.1; ours copies a Drive to a local folder, a pair it does not name
+
+GHSA-hrxh-9w67-g4cv exp:2027-03-26
+#   rclone (« From 1.59.0 to 1.68.1 », a range in words): --links --metadata changes the owner of a symlink's target — NOT AFFECTED, read by hand: fixed in 1.68.2 (osv.dev), ours is 1.76.1

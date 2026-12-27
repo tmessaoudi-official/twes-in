@@ -12,12 +12,14 @@ namespace App\Erasure\Application;
 /**
  * What an erasure does about a column that names rows a part may take, declared by the module owning that column:
  * - keep: a row it names is kept, not taken, while a row that stays names it (the invoice a recurring invoice copies);
+ * - archive: a row it names is switched off, not taken, while a row that stays names it (the customer of an invoice);
  * - link: the column of a row that stays is emptied, and filled again by the undo (a place's drawing on the plan);
  * - ignore: it never names a row a part takes, and says why.
  */
 final readonly class ErasureReference
 {
     public const string KEEP = 'keep';
+    public const string ARCHIVE = 'archive';
     public const string LINK = 'link';
     public const string IGNORE = 'ignore';
 
@@ -38,6 +40,12 @@ final readonly class ErasureReference
     public static function keep(string $table, string $column, string $target, string $why): self
     {
         return new self(self::KEEP, $table, $column, $target, $why);
+    }
+
+    /** The table named is one a part archives (ErasedRows::archiving). */
+    public static function archive(string $table, string $column, string $target, string $why): self
+    {
+        return new self(self::ARCHIVE, $table, $column, $target, $why);
     }
 
     public static function link(string $table, string $column, string $target, string $why, ?string $live = null): self

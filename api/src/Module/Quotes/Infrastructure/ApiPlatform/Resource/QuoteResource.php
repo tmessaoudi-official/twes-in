@@ -525,6 +525,11 @@ final class QuoteResource
     #[Groups([self::READ, self::WRITE])]
     public array $lines = [];
 
+    /** What its prices were typed on, chosen by the company as it was made: a unit price and a discount amount are read on it. */
+    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['exclusive', 'inclusive'], 'readOnly' => true])]
+    #[Groups([self::READ])]
+    public string $taxBasis = 'exclusive';
+
     /** The lines' net amounts added up. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -622,6 +627,7 @@ final class QuoteResource
         ], $quote->getLines(), $totals->lines);
         $resource->deliveryNotes = array_map(static fn (QuoteDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $deliveries->notes ?? []);
         $resource->delivery = self::delivery($quote, $deliveries);
+        $resource->taxBasis = $quote->getTaxBasis()->value;
         $resource->subtotalNet = $totals->subtotalNet;
         $resource->documentDiscount = $totals->documentDiscount;
         $resource->savings = $totals->savings();

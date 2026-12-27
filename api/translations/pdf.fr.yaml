@@ -83,11 +83,13 @@ line:
     quantity: 'Quantité'
     unit: 'Unité'
     unit_price: 'Prix unitaire HT'
+    unit_price_taxes_included: 'Prix unitaire TTC'
     taxes: 'Taxes'
     net: 'Montant HT'
     section_subtotal: 'Sous-total %title%'
 totals:
     document_discount: 'Remise'
+    document_discount_taxes_included: 'Remise TTC, déjà déduite'
     total_net: 'Total HT après remise'
     withheld: 'Retenue à la source'
     amount_due: 'Net à payer'
@@ -99,6 +101,7 @@ totals:
     total_tax: 'Total des taxes'
     total: 'Total TTC'
     savings: 'Vous économisez %amount% HT grâce aux remises.'
+    savings_taxes_included: 'Vous économisez %amount% TTC grâce aux remises.'
     quantities: 'Quantités :'
     currency: 'Montants en %currency%'
 payment:

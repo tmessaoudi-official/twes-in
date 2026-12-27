@@ -101,13 +101,13 @@ export class ProductsFacade {
    * The few vendors a person means while typing, by id the ones a product names. A search that fails answers nothing
    * and says so in `error`, rather than reading as "no such vendor".
    */
-  async pickVendors(companyId: string, asked: PickAsked): Promise<ProductVendor[]> {
+  async pickVendors(companyId: string, asked: PickAsked): Promise<ProductVendor[] | null> {
     // A picker never marks the screen busy, because a person is typing while it runs.
     try {
       return await this.api.pickVendors(companyId, asked);
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

@@ -31,7 +31,8 @@ export type InvoicingSkipReason =
   | 'invoiced'
   | 'nothing_left'
   | 'other_customer'
-  | 'other_establishment';
+  | 'other_establishment'
+  | 'other_tax_basis';
 
 /** One selected note, and whether invoicing the selection takes it. */
 export interface InvoicingCheckRow {

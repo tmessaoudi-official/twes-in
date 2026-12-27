@@ -107,7 +107,7 @@ GitHub as you. Each says what is missing before it starts anything (`scripts/lib
 | `make onprem-check`, `make move-check`, `make update-rehearsal` | `curl`, `flock`, `gpg`, `ip` (iproute2), `jq`, `python3` |
 | `make monitor-check`, `make staging-check`, `make chaos`, `make load` | `jq` |
 | `make tailnet`, `make tailnet-off` (§ 0) | `jq`, `tailscale` (connected, and its operator: `sudo tailscale set --operator=$USER`) |
-| `make advisories` | `gh` (signed in), `jq` |
+| `make advisories` | `curl`, `gh` (signed in), `jq` |
 | `make runtime-advisories` | `curl`, `gh` (signed in), `jq` |
 | `make outdated` | `curl`, `jq` |
 | `make release-tag` | `gpg` (holding the release key), `jq` |
@@ -1191,6 +1191,14 @@ hand. `twes public status` and `twes status` say what this computer sees: its ed
 leads to the shop's internet address, and whether this computer still has the network address the router was given. Each
 `tick` reads the same, and one that stays wrong is mailed to `ALERT_EMAIL`, once for each reason. That the router still
 forwards the port is seen from outside alone: open the address from a phone, its Wi-Fi off.
+
+What stops working when it goes, and what does not. Closed, or its name or address lost: that address, and the passkeys
+added at that name, which open nothing anywhere else. `https://localhost`, the shop's network and Tailscale go on, and no
+mailed link breaks, since none carries that name. The internet address changed: the router's dynamic DNS moves the name
+within its own delay, the name opening nothing until then, which `twes public status` says. The name changed: `twes public
+on <the new name>`, then each person signs in there with a code and adds a passkey. A browser that opened a name once asks
+it over HTTPS alone for a year. For good: `twes public off`, the router's forward removed, then the A record or the dynamic
+name deleted, so that nobody else's computer answers at it later.
 
 An edge of its own answers the internet (`compose.onprem-public.yaml`, `infra/onprem/public.Caddyfile`), beside the shop's: it
 answers that name and shows no certificate to anyone asking for another, or for none; it sends HSTS for that host alone,

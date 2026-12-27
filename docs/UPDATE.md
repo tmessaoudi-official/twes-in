@@ -106,16 +106,21 @@ the finding into `.trivyignore` with its verdict and an `exp:` date.
 
 #### A maintainer's own advisory
 
-`composer audit` reads GitHub's reviewed database, which an advisory a maintainer publishes on its repository reaches only
+`composer audit` and `npm audit` read GitHub's reviewed database, which an advisory a maintainer publishes on its repository reaches only
 once GitHub reviews it (API Platform's and webauthn-framework's of November 2026 never did). The weekly read
 (`.github/workflows/advisory-feeds.yml`, `scripts/security/advisory-feeds.sh`, by hand `make advisories` with `gh`
-signed in) reads the published advisories of every repository a package of `api/composer.lock` comes from, and fails on
-one reaching a locked version that `.advisoryignore` does not hold: take the fixed release, or triage it there with its
-verdict and an `exp:` date. An advisory naming no Composer package (nothing given as affected, or filed under « other »),
+signed in) reads the published advisories of every repository a package of `api/composer.lock` or `web/package-lock.json` comes
+from, and fails on one reaching a locked version that `.advisoryignore` does not hold: take the fixed release, or triage it there with its
+verdict and an `exp:` date. An advisory naming no package of the lock's kind (nothing given as affected, or filed under « other »),
 no range, or a range in words fails the run too, until a person reads it and writes there, « read by hand », whether it
 reaches ours; so does a repository whose answer is not a list of advisories. A package whose repository is a split of a monorepo (its issues switched off, as Symfony's
 components and polyfills, webauthn-lib, async-aws's clients) has its advisories on the monorepo: a new dependency from
 such a family adds the monorepo to the script's `extra` list.
+
+npm's lock names no repository, so the read asks npm's registry which one each package says is its own. A package naming
+none on GitHub, or one that does not answer, fails the run by its name: write its line in
+`scripts/security/npm-repositories.txt`, the right repository, or `-` when its maintainer publishes no list to read, with
+the reason. The run tells each such gap every week; on 2026-12-26 there were two, of 580 packages and 310 repositories.
 
 #### A runtime's own advisory
 

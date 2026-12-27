@@ -43,6 +43,43 @@ final class ErasureCoverageTest extends KernelTestCase
         self::assertContains('recurring_invoice.model_invoice_id points at invoice, which the part drafts erases, and is neither copied nor classified', ErasureCoverage::unaccounted($this->connection(), $without));
     }
 
+    public function testARecordsOwnSettingsForgottenAreNamedThoughNoKeyBacksTheirPath(): void
+    {
+        $without = $this->without(static fn (ErasedRows $step): bool => 'setting' === $step->table && 'customers' === $step->part);
+
+        self::assertContains('setting.level_id points at customer, which the part customers erases, and is neither copied nor classified', ErasureCoverage::unaccounted($this->connection(), $without));
+    }
+
+    /** Two parts erase price lists: what one copies with them says nothing for the other. */
+    public function testWhatOnePartCopiesIsNoExcuseForAnotherErasingTheSameTable(): void
+    {
+        $without = $this->without(static fn (ErasedRows $step): bool => 'price_list_item' === $step->table && 'customers' === $step->part);
+
+        self::assertSame(['price_list_item.price_list_id points at price_list, which the part customers erases, and is neither copied nor classified'], ErasureCoverage::unaccounted($this->connection(), $without));
+    }
+
+    public function testATableArchivedWithNothingToSwitchOffIsNamed(): void
+    {
+        $archived = new class implements DeclaresErasure {
+            public function steps(): array
+            {
+                return [ErasedRows::of('customers', 'customer_group', 'true')->archiving('archived')];
+            }
+
+            public function references(): array
+            {
+                return [];
+            }
+
+            public function files(): array
+            {
+                return [];
+            }
+        };
+
+        self::assertContains('customer_group is archived by the part customers and has no merged_into_id', ErasureCoverage::unaccounted($this->connection(), [$archived]));
+    }
+
     public function testATableAPartNamesThatNoLongerExistsIsNamed(): void
     {
         $gone = new class implements DeclaresErasure {

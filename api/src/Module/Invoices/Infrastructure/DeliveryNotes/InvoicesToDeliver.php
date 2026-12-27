@@ -76,6 +76,7 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
                 isset($takenOff[$line->getId()->toRfc4122()]) ? null : $line->getDiscountRate(),
                 self::ofWhatLeaves($line, $takenOff[$line->getId()->toRfc4122()] ?? $line->getDiscountAmount(), $this->totals->scaleOf($invoice)),
             ), GoodsToDeliver::lines($invoice)),
+            $invoice->getTaxBasis(),
         );
     }
 

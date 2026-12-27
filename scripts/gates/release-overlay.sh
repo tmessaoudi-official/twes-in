@@ -99,13 +99,14 @@ for installation in server shop; do
   started=$(cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$env_file" "${files[@]}" -f compose.release.yaml config --format json 2>&1) \
     || { problem "docker compose config failed on the $installation's files with compose.release.yaml: $started"; continue; }
   # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
+  found=$(jq -r --argjson ours "$ours" '.services | to_entries[]
+    | select((.value.image // "") as $i | $ours | index($i) | not) | "\(.key)\t\(.value.image // "(no image)")"' <<<"$started") \
+    || problem "jq could not read the $installation's configuration (exit $?): ${started:0:200}"
   while IFS=$'\t' read -r service image; do
     [[ -n "$service" ]] || continue
     pinned=$((pinned+1))
     [[ "$image" =~ ^[^@[:space:]]+:[A-Za-z0-9_.-]+@sha256:[0-9a-f]{64}$ ]] \
       || problem "the $installation starts $service on $image: name it by tag and index digest, <name>:<tag>@sha256:<64 hex> (docs/UPDATE.md)"
-  done < <(jq -r --argjson ours "$ours" '.services | to_entries[]
-    | select((.value.image // "") as $i | $ours | index($i) | not) | "\(.key)\t\(.value.image // "(no image)")"' <<<"$started")
-  wait "$!" || problem "jq could not read the $installation's configuration (exit $?): ${started:0:200}"
+  done <<<"$found"
 done
 finish

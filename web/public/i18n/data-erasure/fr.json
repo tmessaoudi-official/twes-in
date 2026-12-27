@@ -5,8 +5,54 @@
     "confirm": "Confirmer que c’est moi",
     "confirmed": "Identité confirmée à {{time}}. La page se referme après 10 minutes sans action ; la confirmer de nouveau la rouvre.",
     "some": "Effacer une partie",
+    "parts": {
+      "stock_map": {
+        "title": "Plan du stock",
+        "count": "{{floors}} {floors, plural, one {étage} other {étages}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {élément du bâtiment} other {éléments du bâtiment}}",
+        "short": "{{floors}} {floors, plural, one {étage} other {étages}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {élément} other {éléments}}",
+        "effect": "Le plan redevient vide ; les emplacements eux-mêmes restent."
+      },
+      "drafts": {
+        "title": "Brouillons et devis",
+        "count": "{{drafts}} {drafts, plural, one {brouillon} other {brouillons}}, {{quotes}} devis",
+        "short": "{{drafts}} {drafts, plural, one {brouillon} other {brouillons}}, {{quotes}} devis",
+        "effect": "Rien d’émis : effacés entièrement. Un brouillon qu’une facture récurrente copie, et un devis qu’une facture émise cite, restent."
+      },
+      "products": {
+        "title": "Produits et tarifs",
+        "count": "{{products}} {products, plural, one {produit effacé} other {produits effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}, {{price_lists}} {price_lists, plural, one {tarif effacé} other {tarifs effacés}}",
+        "short": "{{products}} {products, plural, one {produit effacé} other {produits effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}, {{price_lists}} {price_lists, plural, one {tarif effacé} other {tarifs effacés}}",
+        "effect": "Un produit qu’un document gardé, une commande ou un mouvement de stock nomme est archivé, pas effacé : il devient inactif et le document garde sa ligne. Tous les tarifs sont effacés ; les catégories restent."
+      },
+      "customers": {
+        "title": "Clients",
+        "count": "{{customers}} {customers, plural, one {client effacé} other {clients effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}, {{price_lists}} {price_lists, plural, one {tarif effacé} other {tarifs effacés}}",
+        "short": "{{customers}} {customers, plural, one {client effacé} other {clients effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}, {{price_lists}} {price_lists, plural, one {tarif effacé} other {tarifs effacés}}",
+        "effect": "Même règle : un client qu’un document gardé nomme est archivé, avec ses contacts ; les autres sont effacés, et avec eux les tarifs faits pour eux. Les groupes de clients restent."
+      },
+      "vendors": {
+        "title": "Fournisseurs",
+        "count": "{{vendors}} {vendors, plural, one {fournisseur effacé} other {fournisseurs effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}",
+        "short": "{{vendors}} {vendors, plural, one {fournisseur effacé} other {fournisseurs effacés}}, {{archived}} {archived, plural, one {archivé} other {archivés}}",
+        "effect": "Un fournisseur qu’une dépense, une commande ou un mouvement de stock nomme est archivé ; les autres sont effacés, et avec eux leurs références sur vos produits."
+      },
+      "stock_reset": {
+        "title": "Stock remis à zéro",
+        "count": "{{products}} {products, plural, one {produit remis à zéro} other {produits remis à zéro}}",
+        "short": "{{products}} {products, plural, one {produit remis à zéro} other {produits remis à zéro}}",
+        "effect": "Un comptage à zéro par emplacement, et par lot ou numéro de série : chaque quantité revient à zéro, un manque compris. L’historique des mouvements reste entier."
+      },
+      "files": {
+        "title": "Fichiers et photos",
+        "effect": "Photos de produits et fichiers importés ; les PDF des documents émis restent."
+      },
+      "settings": {
+        "title": "Réglages remis par défaut",
+        "effect": "Le profil, la numérotation et la fiscalité ne bougent pas."
+      }
+    },
     "kept_title": "Toujours gardé",
-    "kept": "Factures, avoirs et bons de livraison émis, leurs numéros et leurs PDF · paiements et dépenses enregistrés · clôtures · le journal d’activité · les membres, leurs rôles et l’abonnement. Gardez une copie avant : « Exporter » dans les listes des factures et des bons de livraison ; pour un devis, son PDF ; le plan du stock n’a aucune copie.",
+    "kept": "Factures, avoirs et bons de livraison émis, leurs numéros et leurs PDF · paiements et dépenses enregistrés · clôtures · le journal d’activité · les membres, leurs rôles et l’abonnement. Gardez une copie avant : « Exporter » dans les listes des factures, des bons de livraison, des produits, des clients et des fournisseurs ; pour un devis, son PDF ; le plan du stock et les tarifs n’ont aucune copie.",
     "waiting": "Un effacement attend encore sa fin : annulez-le depuis le bandeau, ou attendez qu’il soit définitif, avant d’en faire un autre.",
     "review": "Voir ce qui sera effacé ({{count}})",
     "erased": "Effacé : {{parts}}.",
@@ -24,7 +70,12 @@
       "venue_structure": "un élément du bâtiment",
       "invoice": "une facture",
       "delivery_note": "un bon de livraison",
-      "quote": "un devis"
+      "quote": "un devis",
+      "product": "un produit",
+      "product_barcode": "un code-barres",
+      "customer": "un client",
+      "vendor": "un fournisseur",
+      "price_list": "un tarif"
     },
     "errors": {
       "network": "Le serveur n’a pas répondu ; réessayez.",
@@ -35,9 +86,14 @@
       "erasure_final": "Cet effacement est définitif : rien ne revient.",
       "erasure_conflict": "Rien n’est revenu : la place de ce qui était effacé est prise depuis par {{table}}. Libérez-la, puis annulez de nouveau.",
       "erasure_conflict_any": "Rien n’est revenu : quelque chose créé depuis prend la place de ce qui était effacé.",
-      "erasure_names_deleted_customer": "Rien n’est revenu : un document effacé nomme un client supprimé depuis. Remettez ce client depuis « Récemment supprimés », puis annulez de nouveau.",
-      "erasure_names_deleted_product": "Rien n’est revenu : une ligne effacée nomme un produit supprimé depuis. Remettez ce produit depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_names_deleted_customer": "Rien n’est revenu : ce qui était effacé nomme un client supprimé depuis. Remettez ce client depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_names_deleted_product": "Rien n’est revenu : ce qui était effacé nomme un produit supprimé depuis. Remettez ce produit depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_names_deleted_vendor": "Rien n’est revenu : ce qui était effacé nomme un fournisseur supprimé depuis. Remettez ce fournisseur depuis « Récemment supprimés », puis annulez de nouveau.",
       "erasure_names_deleted_any": "Rien n’est revenu : ce qui était effacé nomme une fiche supprimée depuis. Remettez-la depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_stock_counted_since": "Rien n’est revenu : {{reference}} a été compté depuis à l’emplacement {{place}}, et ce comptage fait foi. Le stock d’avant se remet par un nouveau comptage.",
+      "erasure_stock_product_merged": "Rien n’est revenu : {{reference}} a été fusionné depuis avec un autre produit. Annulez la fusion depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_stock_serial_back": "Rien n’est revenu : le numéro de série {{serial}} de {{reference}} est de nouveau en stock. Sortez-le du stock, puis annulez de nouveau.",
+      "erasure_stock_period_closed": "Rien n’est revenu : le jour de la remise à zéro est clôturé depuis. Le stock d’avant se remet par un nouveau comptage.",
       "no_part": "Choisissez au moins une partie à effacer.",
       "unknown_part": "Cette partie n’existe pas."
     }

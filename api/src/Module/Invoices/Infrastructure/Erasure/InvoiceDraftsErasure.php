@@ -39,6 +39,10 @@ final readonly class InvoiceDraftsErasure implements DeclaresErasure
     {
         return [
             ErasureReference::keep('invoice_reminder', 'late_fee_invoice_id', 'invoice', 'The late fee a reminder raised stays while the reminder names it.'),
+            ErasureReference::ignore('invoice', 'received_by_contact_id', 'contact', 'An invoice names a contact of its customer, who stays with their contacts while it does.'),
+            ErasureReference::archive('invoice', 'customer_id', 'customer', 'An invoice names the customer it is for.'),
+            ErasureReference::archive('customer_credit_entry', 'customer_id', 'customer', 'What a customer has to their credit is part of the accounts.'),
+            ErasureReference::archive('invoice_line', 'product_id', 'product', 'A line names the product sold.'),
             ErasureReference::ignore('invoice_reminder', 'invoice_id', 'invoice', 'Only an issued invoice is reminded.'),
             ErasureReference::keep('invoice', 'quote_id', 'quote', 'A quote stays while an invoice that stays says it came from it.'),
             ErasureReference::ignore('invoice', 'corrects_invoice_id', 'invoice', 'Only an issued invoice is corrected; a draft credit note goes as any draft.'),

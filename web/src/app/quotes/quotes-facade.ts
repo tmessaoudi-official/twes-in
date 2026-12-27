@@ -154,7 +154,7 @@ export class QuotesFacade implements LineCatalogue {
   }
 
   /** A search that fails answers nothing and says so in `error`, rather than reading as "nothing found". */
-  async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[]> {
+  async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[] | null> {
     return this.pick(() => this.api.pickCustomers(companyId, asked));
   }
 
@@ -171,7 +171,7 @@ export class QuotesFacade implements LineCatalogue {
     }
   }
 
-  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
+  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[] | null> {
     return this.pick(() => this.api.pickProducts(companyId, asked));
   }
 
@@ -278,7 +278,7 @@ export class QuotesFacade implements LineCatalogue {
 
   /** The customer's contacts « Reçu par » offers; none when they cannot be read, which the screen says. */
   async receivers(companyId: string, customerId: string): Promise<ReceiverContact[]> {
-    return this.pick(() => this.api.receivers(companyId, customerId));
+    return (await this.pick(() => this.api.receivers(companyId, customerId))) ?? [];
   }
 
   async cancel(companyId: string, id: string): Promise<QuoteRow | null> {
@@ -406,13 +406,16 @@ export class QuotesFacade implements LineCatalogue {
     this.state.clearError();
   }
 
-  /** A picker's own call: it never marks the screen busy, because a person is typing while it runs. */
-  private async pick<T>(call: () => Promise<T[]>): Promise<T[]> {
+  /**
+   * A picker's own call: it never marks the screen busy, because a person is typing while it runs. Null when no answer
+   * came, which must not read as nothing found.
+   */
+  private async pick<T>(call: () => Promise<T[]>): Promise<T[] | null> {
     try {
       return await call();
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

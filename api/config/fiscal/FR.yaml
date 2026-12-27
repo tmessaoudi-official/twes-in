@@ -17,7 +17,9 @@ rounding:
     vat_point: per_rate_group
     # EN 16931 BR-CO-17, which the French e-invoicing formats follow, rounds once per VAT category (docs/fiscal/FR.md § 7).
     vat_points: [per_rate_group]
+    # Prices are typed net of tax, the net unit price being what an EN 16931 invoice states (BT-146): nothing else is allowed.
     tax_basis: exclusive
+    tax_bases: [exclusive]
 
 # What a credit note does with a fixed charge per document its invoice charged (docs/fiscal/FR.md § 7a).
 corrections:

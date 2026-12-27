@@ -16,7 +16,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * One row an erasure took, as it was, or one link it cut (a kept row's column that named a row taken). The copy holds
+ * One row an erasure took, as it was, one link it cut (a kept row's column that named a row taken), or one record it
+ * switched off because something staying names it. The copy holds
  * whatever the rows held, personal data included, and lives only as long as its erasure may be undone. It is written and
  * read in bulk by the erasure's own SQL; the mapping is here so the schema says what it is.
  */
@@ -27,6 +28,7 @@ class DataErasureRow implements CompanyOwned
 {
     public const string ROW = 'row';
     public const string LINK = 'link';
+    public const string ARCHIVED = 'archived';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

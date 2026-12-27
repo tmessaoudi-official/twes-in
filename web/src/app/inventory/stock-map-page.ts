@@ -36,8 +36,8 @@ import { CountInput } from '../shared/form/count-input';
 import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { DescriptorForm } from '../shared/form/descriptor-form';
-import { PickField, type PickOption } from '../shared/form/pick-field';
-import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
+import { SCAN_FAILED, type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { editedId, listRecord } from '../shared/form/list-record';
 import { liveRecord } from '../shared/form/live-record';
@@ -667,10 +667,12 @@ export class StockMapPage implements OnInit {
     'stock-options',
   );
   /** Only goods whose stock is kept can be anywhere, so the picker offers those alone. */
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
-    return (await this.facade.pickProducts(companyId, { words })).map((product) => ({
+    const found = await this.facade.pickProducts(companyId, { words });
+    if (found === null) return null;
+    return found.map((product) => ({
       id: product.id,
       code: product.reference,
       name: product.name,
@@ -1130,7 +1132,9 @@ export class StockMapPage implements OnInit {
   private async scanned(scan: Scan): Promise<ScanOutcome> {
     const companyId = this.company()?.id;
     if (!companyId || this.arranging()) return { kind: 'unclaimed' };
-    const [product] = await this.facade.pickProducts(companyId, { words: scan.code });
+    const found = await this.facade.pickProducts(companyId, { words: scan.code });
+    if (found === null) return SCAN_FAILED;
+    const [product] = found;
     if (product === undefined) return { kind: 'unclaimed' };
     await this.searchFor({ id: product.id, code: product.reference, name: product.name });
     return { kind: 'done', key: 'inventory.plan.search.scanned', params: { name: product.name } };

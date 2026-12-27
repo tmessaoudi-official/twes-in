@@ -75,6 +75,10 @@ erasure_final act the erasure's day is over
 erasure_undone act the erasure was already undone
 erasure_conflict act the erasure collides with a change made since
 erasure_names_deleted act a record the erased rows name was deleted since and is put back first
+erasure_stock_counted_since act goods the erasure counted to zero were counted since
+erasure_stock_product_merged act a product the erasure counted to zero was merged since
+erasure_stock_serial_back act a serial number the erasure counted to zero is in stock again
+erasure_stock_period_closed act the day the stock was reset is in closed books
 
 # Imports
 import_undone act the import was already taken back

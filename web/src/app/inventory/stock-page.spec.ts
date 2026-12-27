@@ -1194,6 +1194,16 @@ describe('StockPage', () => {
     const scanned = (code: string) => TestBed.inject(ScanBus).receive(code, 'wedge');
     const values = () => form().getRawValue() as Record<string, unknown>;
 
+    it('says a scan failed when its product could not be read, and fills nothing', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      facade.pickProducts.mockResolvedValueOnce(null as never);
+
+      expect(await scanned(glue.code)).toEqual({ kind: 'refused', key: 'scan.failed' });
+      expect(values()['productId']).toBeFalsy();
+    });
+
     it('fills an open receipt from a GS1 label: the product, its lot, its use-by day and the pieces', async () => {
       q('stock-receive')!.click();
       await settle();

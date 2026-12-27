@@ -15,15 +15,26 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 final readonly class ErasureCatalogue
 {
     /** The parts built so far; the page lists them in this order. */
-    public const array PARTS = ['stock_map', 'drafts'];
+    public const array PARTS = ['stock_map', 'drafts', 'products', 'customers', 'vendors', 'stock_reset'];
 
     /** @var list<DeclaresErasure> */
     private array $declarations;
+    /** @var list<DeclaresErasureAct> */
+    private array $acts;
 
-    /** @param iterable<DeclaresErasure> $declarations */
-    public function __construct(#[AutowireIterator('app.erasure.declarations')] iterable $declarations)
+    /**
+     * @param iterable<DeclaresErasure>    $declarations
+     * @param iterable<DeclaresErasureAct> $acts
+     */
+    public function __construct(#[AutowireIterator('app.erasure.declarations')] iterable $declarations, #[AutowireIterator('app.erasure.acts')] iterable $acts = [])
     {
         $this->declarations = array_values([...$declarations]);
+        $this->acts = array_values([...$acts]);
+        foreach ($this->acts as $act) {
+            if (!\in_array($act->part(), self::PARTS, true)) {
+                throw new \LogicException(\sprintf('%s acts for a part no page offers: "%s".', $act::class, $act->part()));
+            }
+        }
         foreach ($this->declarations as $declaration) {
             foreach ($declaration->steps() as $step) {
                 if (!\in_array($step->part, self::PARTS, true)) {
@@ -63,6 +74,8 @@ final readonly class ErasureCatalogue
     }
 
     /**
+     * In the page's order of parts: a row two of them take is taken, and counted, under the first.
+     *
      * @param list<string> $parts
      *
      * @return list<ErasedRows>
@@ -70,15 +83,34 @@ final readonly class ErasureCatalogue
     public function stepsOf(array $parts): array
     {
         $steps = [];
-        foreach ($this->declarations as $declaration) {
-            foreach ($declaration->steps() as $step) {
-                if (\in_array($step->part, $parts, true)) {
-                    $steps[] = $step;
+        foreach (array_intersect(self::PARTS, $parts) as $part) {
+            foreach ($this->declarations as $declaration) {
+                foreach ($declaration->steps() as $step) {
+                    if ($step->part === $part) {
+                        $steps[] = $step;
+                    }
                 }
             }
         }
 
         return $steps;
+    }
+
+    /**
+     * What these parts do rather than take, in the page's order.
+     *
+     * @param list<string> $parts
+     *
+     * @return list<DeclaresErasureAct>
+     */
+    public function actsOf(array $parts): array
+    {
+        $acts = [];
+        foreach (array_intersect(self::PARTS, $parts) as $part) {
+            array_push($acts, ...array_filter($this->acts, static fn (DeclaresErasureAct $act): bool => $act->part() === $part));
+        }
+
+        return $acts;
     }
 
     /** @return list<ErasureReference> */
@@ -100,7 +132,14 @@ final readonly class ErasureCatalogue
      */
     public function countedIn(string $part): array
     {
-        return array_values(array_unique(array_filter(array_map(static fn (ErasedRows $step): ?string => $step->counted, $this->stepsOf([$part])), static fn (?string $word): bool => null !== $word)));
+        $words = [];
+        foreach ($this->stepsOf([$part]) as $step) {
+            array_push($words, ...array_filter([$step->counted, $step->archived], static fn (?string $word): bool => null !== $word));
+        }
+
+        array_push($words, ...array_map(static fn (DeclaresErasureAct $act): string => $act->counted(), $this->actsOf([$part])));
+
+        return array_values(array_unique($words));
     }
 
     /**
@@ -133,7 +172,7 @@ final readonly class ErasureCatalogue
      */
     public function liveKindsOf(array $parts): array
     {
-        $kinds = [];
+        $kinds = array_map(static fn (DeclaresErasureAct $act): string => $act->live(), $this->actsOf($parts));
         foreach ($this->stepsOf($parts) as $step) {
             if (null !== $step->live) {
                 $kinds[] = $step->live;

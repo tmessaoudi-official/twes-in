@@ -57,7 +57,7 @@ final class InvoicingCheckResource
                 'number' => ['type' => ['string', 'null']],
                 'customerName' => ['type' => ['string', 'null']],
                 'outcome' => ['type' => 'string', 'enum' => ['included', 'skipped']],
-                'reason' => ['type' => ['string', 'null'], 'enum' => ['not_found', 'draft', 'cancelled', 'invoiced', 'nothing_left', 'other_customer', 'other_establishment', null]],
+                'reason' => ['type' => ['string', 'null'], 'enum' => ['not_found', 'draft', 'cancelled', 'invoiced', 'nothing_left', 'other_customer', 'other_establishment', 'other_tax_basis', null]],
             ],
         ],
     ];

@@ -912,6 +912,55 @@ ask the lawyer before the pilot what is owed and to whom [unverified: not resear
 7. Tell the companies now and notify within the 72 hours where twes-in is controller, then write what happened and what
    changed here.
 
+## A suspected breach on a shop's computer
+
+The same reading as above, on a computer in a shop: nobody can take a snapshot of it, the backups lie on it or beside it,
+and the shop still sells. Steps 3 and 4 are tried on the check stack (`make onprem-check` runs the two blocks as they are
+written here); the rest is untried.
+
+1. Write down what was seen and when. Leave the computer on, and take it off the network: its cable out, its Wi-Fi off, or
+   the router's internet side unplugged when the tills must still reach it. The shop goes on at `https://localhost`.
+   When it can be reached from outside, close that first, while it still has a network: `twes public off`, then
+   `twes tailscale off`, and the router's forward removed.
+2. Keep what will be needed, on a drive that then leaves with you: `bash scripts/onprem/twes export <folder>` (the whole
+   installation, under a passphrase you choose now), and what the containers wrote, which their next start drops:
+   `docker compose … logs --no-color > <folder>/logs.txt < /dev/null`, with `~/.twes-in/state/twes.log`.
+3. End every session of every account; each person signs in again, and is told by mail once the network is back:
+
+<!-- check: breach-sessions -->
+```bash
+export LAN_HOST=$(cat ~/.twes-in/state/lan-host) C="bash scripts/deploy/deploy.sh --compose $HOME/.twes-in/install.env"
+$C exec -T api bin/console app:sessions:end-all --force < /dev/null
+```
+
+4. Whoever was on the computer could read its values. These four are renewed in one go, the file as it was kept beside it;
+   links already mailed stop working, and nothing else is seen:
+
+<!-- check: breach-values -->
+```bash
+cp -p ~/.twes-in/install.env ~/.twes-in/install.env.before-renewal
+for name in APP_SECRET REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRES_APP_PASSWORD; do
+  sed -i "s/^$name=.*/$name=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')/" ~/.twes-in/install.env
+done
+bash scripts/onprem/twes start
+```
+
+   Then « Rotate a secret » above for `POSTGRES_PASSWORD`, `APP_MFA_KEY` and the backups' two passphrases, and at their
+   own providers the mail account's password, the bucket's keys, or the Drive's access (removed at
+   `https://myaccount.google.com/connections`, then `twes offsite drive`). Delete `install.env.before-renewal`, which still
+   holds the old keys, once the shop works, and seal the new ones: `twes escrow <folder>`, then `twes escrow verify <file>`;
+   the older sealed files still open the older backups, so keep them until those are gone.
+5. Every person changes their password (« Mon compte »), the owners and the operator first; « Membres » and « Appareils
+   connectés » are read for anybody and anything the shop does not know.
+6. Read the journal, as in step 5 of the server's procedure.
+7. The computer itself in doubt (a program nobody installed, a remote session, a ransom note): do not clean it. Set the
+   shop up on another one with `twes recover` (« Restore a lost shop machine » above), or from an export made before the
+   doubt with `twes import`, then renew the values there. A backup made after the intrusion holds what the intruder
+   wrote: `twes recover --set <label>` starts from an older one but replays the changes since, so read what was issued and
+   paid in the doubtful days with the owner.
+8. Whom to tell: the shop decides for its own customers and staff, whose data it is, and must know at once; its country's
+   authority and delay are the lawyer's to confirm, as above [unverified: not researched here].
+
 ## Forget the journal's old values
 
 Steps 1 and 3 were run as written on a development stack of images, and `OwnerJournalValuesTest` runs them on a

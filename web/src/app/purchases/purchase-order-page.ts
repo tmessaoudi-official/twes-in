@@ -50,7 +50,7 @@ import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import { PartConflict } from '../shared/form/part-conflict';
-import type { PickOption } from '../shared/form/pick-field';
+import type { PickOption, PickSearch } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordView } from '../shared/form/record-view';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
@@ -317,10 +317,11 @@ export class PurchaseOrderPage {
     const current = this.current();
     return current == null ? null : { id: current.vendorId, code: '', name: current.vendorName };
   });
-  protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchVendors: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickVendors(companyId, { words });
+    if (found === null) return null;
     for (const vendor of found) this.knownVendors.set(vendor.id, vendor);
     return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
   };
@@ -612,7 +613,8 @@ export class PurchaseOrderPage {
         }
         // Another order's vendor is never shown on this one while its own is read.
         this.vendor.set(null);
-        void this.facade.pickVendors(companyId, { ids: [vendorId] }).then(([found]) => {
+        void this.facade.pickVendors(companyId, { ids: [vendorId] }).then((read) => {
+          const found = read?.[0];
           if (found) this.knownVendors.set(found.id, found);
           if (form.controls['vendorId']?.value === vendorId) this.vendor.set(found ?? null);
         });
@@ -630,6 +632,7 @@ export class PurchaseOrderPage {
     // product or a unit renamed elsewhere is read again, or the draft's lines would go on calling it as before.
     const readNamed = async (companyId: string, ids: readonly string[]): Promise<void> => {
       const found = await this.facade.pickProducts(companyId, { ids });
+      if (found === null) return;
       this.named.update((named) => new Map([...named, ...found.map((p) => [p.id, p] as const)]));
     };
     effect(() => {
@@ -1003,6 +1006,7 @@ export class PurchaseOrderPage {
     const companyId = this.company()?.id;
     if (lines === null || !companyId) return null;
     const found = await this.facade.pickProducts(companyId, { ids: [...asked] });
+    if (found === null) return null;
     const orderable = found.filter((product) => product.goods && product.active);
     this.named.update(
       (named) => new Map([...named, ...orderable.map((product) => [product.id, product] as const)]),

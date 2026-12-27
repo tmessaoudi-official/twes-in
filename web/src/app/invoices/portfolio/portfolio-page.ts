@@ -67,11 +67,13 @@ export class PortfolioPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.invoices.pickCustomers(companyId, asked);
-    return found.map((customer) => ({
-      id: customer.id,
-      code: customer.number,
-      name: customer.name,
-    }));
+    return (
+      found?.map((customer) => ({
+        id: customer.id,
+        code: customer.number,
+        name: customer.name,
+      })) ?? null
+    );
   }
 
   /** What the list last asked the API for; nothing is read until the list has said what it wants. */

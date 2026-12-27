@@ -60,7 +60,7 @@ import { DecimalInput } from '../shared/form/decimal-input';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { SaidOf } from '../shared/form/refused/said-of';
 import { RefusedField } from '../shared/form/refused-field';
-import { PickField, type PickOption } from '../shared/form/pick-field';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
 import { Select, type SelectOption } from '../shared/form/select';
 import { ProductScans } from '../products/scan/product-scans';
 import { InventoryFacade } from '../inventory/inventory-facade';
@@ -584,8 +584,9 @@ export class InvoiceLines {
     () => this.companyId(),
     this.facade.productSelector,
   );
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const found = await this.facade.pickProducts(this.companyId(), { words });
+    if (found === null) return null;
     for (const product of found) this.known.set(product.id, product);
     return found.map((product) => ({
       id: product.id,

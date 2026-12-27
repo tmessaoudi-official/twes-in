@@ -479,6 +479,11 @@ final class DeliveryNoteResource
     #[Groups([self::READ, self::WRITE])]
     public array $lines = [];
 
+    /** What its prices were typed on, chosen by the company as it was made: a unit price and a discount amount are read on it. */
+    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['exclusive', 'inclusive'], 'readOnly' => true])]
+    #[Groups([self::READ])]
+    public string $taxBasis = 'exclusive';
+
     /** The lines' net amounts added up. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -562,6 +567,7 @@ final class DeliveryNoteResource
             'discountAmount' => $discounts[$line->getId()->toRfc4122()][1] ?? null,
             'net' => $figures->net,
         ], $note->getLines(), $totals->lines);
+        $resource->taxBasis = $note->getTaxBasis()->value;
         $resource->subtotalNet = $totals->subtotalNet;
         $resource->taxes = array_map(static fn (TaxTotal $tax): array => [
             'code' => $tax->code,

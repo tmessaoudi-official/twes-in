@@ -119,6 +119,8 @@ describe('WatchSubjectPage', () => {
           useValue: {
             me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
             hasPermission: may,
+            hasModule: () => true,
+            grantedByRole: () => true,
           },
         },
         { provide: Session, useExisting: AuthFacade },

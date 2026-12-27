@@ -3936,6 +3936,17 @@ describe('StockMapPage', () => {
     );
   });
 
+  it('says a scan failed when its product could not be read, and searches nothing', async () => {
+    await consult();
+    facade.pickProducts.mockResolvedValueOnce(null);
+
+    expect(await TestBed.inject(ScanBus).receive('6191234567890', 'wedge')).toEqual({
+      kind: 'refused',
+      key: 'scan.failed',
+    });
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+
   // ——— the map over the whole window (docs/SPEC.md § 7, 2026-10-09 23:19 and 2026-10-10 00:27) ———
 
   describe('in full screen', () => {

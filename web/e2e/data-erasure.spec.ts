@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
+import { aCustomer } from './catalogue';
 import { invitationTokenFor } from './mailpit';
 import { OPERATOR_PASSWORD, signIn as signInAsOperator } from './session';
 import { sendProving } from './step-up';
@@ -29,7 +30,7 @@ async function api(page: Page, method: string, path: string, body: unknown): Pro
   );
 }
 
-test('an owner erases the stock plan, sees it waiting on every page, and undoes it', async ({
+test('an owner erases the stock plan, then the customers, sees it waiting on every page, and undoes it', async ({
   page,
   browser,
   request,
@@ -87,6 +88,7 @@ test('an owner erases the stock plan, sees it waiting on every page, and undoes 
     widthMetres: '24',
     depthMetres: '15',
   });
+  await aCustomer(theirPage, `EFF-${stamp}`);
 
   // Reached from the settings, under « Données », and closed until the password is given again.
   await theirPage.getByTestId('nav-settings').click();
@@ -129,5 +131,30 @@ test('an owner erases the stock plan, sees it waiting on every page, and undoes 
   await expect(toast(theirPage)).toContainText('tout est revenu');
   await expect(banner).toBeHidden();
   expect(await floors()).toHaveLength(1);
+
+  // A record's part: a customer nothing names is erased, gone from the list at once, and comes back whole.
+  await expect(theirPage.getByTestId('erasure-waiting')).toBeHidden();
+  const customers = theirPage.getByTestId('erasure-part-customers');
+  await expect(customers).toContainText('1 client');
+  await theirPage.screenshot({
+    path: test.info().outputPath('data-erasure-parts.png'),
+    fullPage: true,
+  });
+  await customers.locator('input[type="checkbox"]').check();
+  await theirPage.getByTestId('erasure-review').click();
+  await expect(theirPage.getByTestId('erasure-preview-lines')).toContainText('1 client effacé');
+  expect(await wcagViolations(theirPage)).toEqual([]);
+  await theirPage.getByTestId('erasure-preview-erase').click();
+  await expect(banner).toBeVisible();
+  const kept = async (): Promise<number> =>
+    (
+      (await api(theirPage, 'GET', `${base}/customers`, null)) as {
+        member: unknown[];
+      }
+    ).member.length;
+  expect(await kept()).toBe(0);
+  await theirPage.getByTestId('erasure-undo').click();
+  await expect(banner).toBeHidden();
+  expect(await kept()).toBe(1);
   await theirs.close();
 });

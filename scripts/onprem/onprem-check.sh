@@ -30,6 +30,8 @@
 #   signatures   A and B are tagged by tag-release.sh with a key made for the check, which the shop pins as it would the
 #                developer's; a newer tag nobody signed (C) is refused before anything moves, written down, and the
 #                operator told in the application
+#   breach       the two blocks of docs/RUNBOOK.md « A suspected breach on a shop's computer », read from the page and run:
+#                every session ended, four values renewed, the old password refused, the shop healthy on the new ones
 #   lost         the computer gone, its containers and volumes with it: on another clone, twes recover brings the shop back
 #                from the keys twes escrow sealed and the backups' folder that survived, to its last archived change,
 #                passing over the tag nobody signed (C), B taken back by its publisher; it signs in and backs up again
@@ -476,6 +478,33 @@ code=$(deep); [[ "$code" == 200 ]] || fail "$A after refusing $C answers its dee
 [[ "$(sql "SELECT count(*) FROM inbox_item WHERE type = 'installation.update_refused'")" == 1 ]] || fail "the operator was not told of the refused $C in the application"
 step "$C unsigned: refused before anything moved, told"
 
+# A suspected breach: the two blocks of docs/RUNBOOK.md, read from it and run as a person pastes them, its values' folder
+# being this shop's here.
+documented() { # the block's name in the page
+  local block
+  block=$(awk -v mark="<!-- check: $1 -->" '$0 == mark { on = 1; next } on && /^```/ { if (inside) exit; inside = 1; next } on && inside' "$root/docs/RUNBOOK.md")
+  [[ -n "$block" ]] || fail "docs/RUNBOOK.md has no block « $1 »"
+  block=${block//"~/.twes-in"/"$(dirname "$values")"}
+  printf '%s\n' "${block//'$HOME/.twes-in'/"$(dirname "$values")"}"
+}
+documented breach-sessions > "$WORK/breach-sessions.sh" && documented breach-values > "$WORK/breach-values.sh"
+signs_in "before the breach"
+(cd "$shop" && bash -s < "$WORK/breach-sessions.sh") > "$WORK/breach.log" 2>&1 || { cat "$WORK/breach.log" >&2; fail "the runbook's block ending every session did not run"; }
+code=$(ask -b "$WORK/jar" -o /dev/null -w '%{http_code}' -H 'Origin: https://localhost' https://localhost/api/auth/me)
+[[ "$code" == 401 ]] || fail "a session opened before the breach still reads /api/auth/me: $code"
+renewed=(APP_SECRET REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRES_APP_PASSWORD)
+declare -A before_renewal
+for name in "${renewed[@]}"; do before_renewal[$name]=$(value "$name"); done
+(cd "$shop" && bash -s < "$WORK/breach-values.sh") > "$WORK/breach.log" 2>&1 || { cat "$WORK/breach.log" >&2; fail "the runbook's block renewing the values did not run"; }
+for name in "${renewed[@]}"; do [[ -n "$(value "$name")" && "$(value "$name")" != "${before_renewal[$name]}" ]] || fail "$name was not renewed"; done
+app_opens() { dc exec -T -e PGPASSWORD="$1" backup psql -h postgres -U twes_app -d twes -tAc 'SELECT 1' < /dev/null 2>/dev/null || true; }
+[[ "$(app_opens "${before_renewal[POSTGRES_APP_PASSWORD]}")" != 1 ]] || fail "the database still takes the application's old password"
+[[ "$(app_opens "$(value POSTGRES_APP_PASSWORD)")" == 1 ]] || fail "the database refuses the application's new password"
+[[ "$(dc exec -T api cat /run/secrets/app_secret < /dev/null)" == "$(value APP_SECRET)" ]] || fail "the api still holds the old APP_SECRET"
+code=$(deep); [[ "$code" == 200 ]] || fail "$A after its values were renewed answers its deep health $code"
+signs_in "after the breach"
+step "a suspected breach: the runbook's blocks ended every session and renewed four values"
+
 # The computer lost: its backups' folder is all that is left of it, and the keys sealed on a stick. A change made after the
 # last backup, archived, comes back too.
 passphrase='a passphrase for the check'
@@ -493,7 +522,9 @@ for _ in $(seq 1 60); do
 done
 [[ "$archived" == t ]] || fail "the last change before the loss was never archived ($written)"
 dc stop < /dev/null > /dev/null 2>&1 || fail "the shop could not be stopped"
-docker run --rm --network none -v "${PROJECT}_backup-local:/backup:ro" -v "$WORK/drive:/drive" --entrypoint sh "$REGISTRY_IMAGE" -c 'cp -a /backup/. /drive/' \
+# `cp -a` gives the folder the volume's owner too; a folder on a second disk stays the account's own, which recover asks.
+docker run --rm --network none -v "${PROJECT}_backup-local:/backup:ro" -v "$WORK/drive:/drive" --entrypoint sh "$REGISTRY_IMAGE" \
+  -c 'cp -a /backup/. /drive/ && chown "$0" /drive && chmod 755 /drive' "$(id -u):$(id -g)" \
   || fail "the backups' folder could not be copied to the drive that survives"
 files_volume_gone "$PROJECT"
 docker compose -p "$PROJECT" down --volumes --remove-orphans > /dev/null 2>&1

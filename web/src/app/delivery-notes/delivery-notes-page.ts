@@ -148,11 +148,13 @@ export class DeliveryNotesPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, asked);
-    return found.map((customer) => ({
-      id: customer.id,
-      code: customer.number,
-      name: customer.name,
-    }));
+    return (
+      found?.map((customer) => ({
+        id: customer.id,
+        code: customer.number,
+        name: customer.name,
+      })) ?? null
+    );
   }
   /** The person's key for a new note, named on the button. */
   protected readonly newKey = computed(() => this.keys().new);

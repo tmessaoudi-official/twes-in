@@ -28,14 +28,16 @@ for installation in server shop development images monitor; do
   config=$(cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose "${args[@]}" --profile '*' config --no-interpolate --format json 2>&1) \
     || { unread+=("$installation: docker compose config failed: $config"); continue; }
   # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
-  mapfile -t -O "${#names[@]}" names < <(jq -r '.services | keys[]' <<<"$config")
-  wait "$!" || unread+=("$installation: jq could not read its configuration (exit $?): ${config:0:200}")
+  found=$(jq -r '.services | keys[]' <<<"$config") \
+    || unread+=("$installation: jq could not read its configuration (exit $?): ${config:0:200}")
+  [[ -z "$found" ]] || mapfile -t -O "${#names[@]}" names <<<"$found"
+  found=$(jq -r '.services | to_entries[]
+    | select(.value.logging.driver != "json-file" or .value.logging.options["max-size"] != "10m" or .value.logging.options["max-file"] != "5")
+    | .key' <<<"$config") \
+    || unread+=("$installation: jq could not read its configuration (exit $?): ${config:0:200}")
   while IFS= read -r service; do
     if [[ -n "$service" ]]; then wrong+=("$service ($installation)"); fi
-  done < <(jq -r '.services | to_entries[]
-    | select(.value.logging.driver != "json-file" or .value.logging.options["max-size"] != "10m" or .value.logging.options["max-file"] != "5")
-    | .key' <<<"$config")
-  wait "$!" || unread+=("$installation: jq could not read its configuration (exit $?): ${config:0:200}")
+  done <<<"$found"
 done
 ((${#names[@]})) || unread+=("read no service in any installation: the check would pass over nothing")
 if ((${#unread[@]})); then

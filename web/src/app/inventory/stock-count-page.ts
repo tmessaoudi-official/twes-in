@@ -36,7 +36,7 @@ import { refusedError } from '../shared/form/refusal-words';
 import { RefusedField } from '../shared/form/refused-field';
 import { Select } from '../shared/form/select';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { SCAN_FAILED, type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -485,7 +485,9 @@ export class StockCountPage implements OnInit {
     if (!named.isActive) {
       return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
     }
-    const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    const found = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    if (found === null) return SCAN_FAILED;
+    const [product] = found;
     if (product === undefined) return { kind: 'unclaimed' };
     if (this.locationId() === '') return { kind: 'refused', key: 'count_sheet.place_first' };
 

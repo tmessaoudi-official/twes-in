@@ -23,8 +23,10 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 import { debounceTime } from 'rxjs';
 import { ScanGap } from '../scan/scan-gap';
+import { ReadFailed } from '../feedback/read-failed';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
 import { RefusedField } from './refused-field';
 import type { SaidUnder } from './refused/said-of';
@@ -43,6 +45,12 @@ export interface PickOption {
    */
   picture?: string | null;
 }
+
+/**
+ * What a picker asks for the words typed: the rows that match, none where nothing does, null where no answer came, so a
+ * lost connection never reads as « no such customer ».
+ */
+export type PickSearch = (words: string) => Promise<readonly PickOption[] | null>;
 
 /** A pick as its field, its chip and its filter say it: its code and name, or its name alone where it carries no code. */
 export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
@@ -69,6 +77,8 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
     MatAutocompleteModule,
     RefusedField,
     RouterLink,
+    TranslatePipe,
+    ReadFailed,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -93,6 +103,7 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
         autocomplete="off"
         (input)="clocked($event)"
         (keydown.enter)="resolve($event)"
+        (focus)="entered()"
         (blur)="left()"
       />
       @if (hint() !== '') {
@@ -144,7 +155,14 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
             ><bdi>{{ noneLabel() }}</bdi></mat-option
           >
         }
-        @if (asked() && offered().length === 0) {
+        @if (unanswered()) {
+          <!-- value-direction: a sentence in the screen's language, which reads in the screen's direction -->
+          <mat-option disabled [attr.data-testid]="testId() + '-option-unanswered'"
+            ><span class="whitespace-normal">{{
+              'form.search_unanswered' | translate
+            }}</span></mat-option
+          >
+        } @else if (asked() && offered().length === 0) {
           <mat-option disabled [attr.data-testid]="testId() + '-none-found'">
             @if (noneFound(); as why) {
               <!-- value-direction: sentences in the screen's language, which read in the screen's direction -->
@@ -156,6 +174,16 @@ export function pickText(pick: Pick<PickOption, 'code' | 'name'>): string {
         }
       </mat-autocomplete>
     </mat-form-field>
+    <!-- Said under the field too, where « Réessayer » can be reached; never before the person came to it. -->
+    @if (unanswered() && visited()) {
+      <app-read-failed
+        class="mb-2"
+        [testId]="testId() + '-unanswered'"
+        [retryTestId]="testId() + '-search-again'"
+        (retry)="retry()"
+        >{{ 'form.search_unanswered' | translate }}</app-read-failed
+      >
+    }
     <!-- Under the field, where Tab reaches it: a row of the list cannot take the focus while the box keeps it. -->
     @if (noneFound()?.link; as link) {
       <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
@@ -173,7 +201,7 @@ export class PickField implements SaidUnder {
   readonly label = input.required<string>();
   readonly testId = input.required<string>();
   /** What the API answers for these words. It is asked once the typing stops, never on every keystroke. */
-  readonly search = input.required<(words: string) => Promise<readonly PickOption[]>>();
+  readonly search = input.required<PickSearch>();
   /** What is picked now, as the record itself says it; null for a field nothing has been picked in. */
   readonly value = input<PickOption | null>(null);
   /**
@@ -235,6 +263,12 @@ export class PickField implements SaidUnder {
   protected readonly offered = signal<readonly PickOption[]>([]);
   /** Whether an answer has come back for what is typed, so "nothing found" is never shown before asking. */
   protected readonly asked = signal(false);
+  /** Whether the last question got no answer, which must not read as an answer that nothing matches. */
+  protected readonly unanswered = signal(false);
+  /** Whether the person came to the field: a page opened with no connection says so itself, not once per picker. */
+  protected readonly visited = signal(false);
+  /** Moved to ask the same words again. */
+  private readonly asksAgain = signal(0);
   /** Why the last answer was empty, when the screen could tell; null otherwise or once something is offered. */
   protected readonly noneFound = signal<NoneFound | null>(null);
   /** Whether the characters are arriving too fast for a hand — see `clocked` below. */
@@ -278,16 +312,49 @@ export class PickField implements SaidUnder {
     effect(async () => {
       const words = this.wanted();
       const search = this.search();
+      this.asksAgain();
       const turn = ++this.asking;
       this.asked.set(false);
+      this.unanswered.set(false);
       this.noneFound.set(null);
-      const found = await search(words);
+      const found = await this.answerOf(search, words);
       // A later keystroke may have asked again while this one was answering; its answer wins.
       if (turn !== this.asking) return;
-      this.offered.set(found);
-      this.asked.set(true);
+      this.show(found);
       await this.explain(found, words, turn);
     });
+  }
+
+  /** What the search answers; null when it got no answer, whether its page says so or let the failure through. */
+  private async answerOf(search: PickSearch, words: string): Promise<readonly PickOption[] | null> {
+    try {
+      return await search(words);
+    } catch {
+      // failure-kept: the field says the search got no answer, and offers to ask again.
+      return null;
+    }
+  }
+
+  private show(found: readonly PickOption[] | null): void {
+    this.offered.set(found ?? []);
+    this.asked.set(true);
+    this.unanswered.set(found === null);
+  }
+
+  private askAgain(): void {
+    this.asksAgain.update((times) => times + 1);
+  }
+
+  /** « Réessayer »: the same words again, back in the box, whose list shows what comes. */
+  protected retry(): void {
+    this.askAgain();
+    this.box().nativeElement.focus();
+  }
+
+  /** Coming to a field whose question got no answer asks it again: the connection is often back by then. */
+  protected entered(): void {
+    this.visited.set(true);
+    if (this.unanswered()) this.askAgain();
   }
 
   /**
@@ -312,6 +379,7 @@ export class PickField implements SaidUnder {
       this.asking += 1;
       this.offered.set([]);
       this.asked.set(false);
+      this.unanswered.set(false);
       this.noneFound.set(null);
     }
   }
@@ -342,15 +410,16 @@ export class PickField implements SaidUnder {
     const entry = this.entries;
     this.asking += 1;
     this.noneFound.set(null);
+    this.unanswered.set(false);
+    this.visited.set(true);
     this.box().nativeElement.select();
-    const found = await this.search()(words);
+    const found = await this.answerOf(this.search(), words);
     if (entry !== this.entries) return;
     // The pause's own question for these words, still out, has nothing to add.
     const turn = ++this.asking;
-    this.offered.set(found);
-    this.asked.set(true);
+    this.show(found);
     void this.explain(found, words, turn);
-    if (found.length === 1) {
+    if (found?.length === 1) {
       this.typed.setValue(this.clearsAfterPick() ? '' : found[0], { emitEvent: false });
       this.picked.emit(found[0]);
       this.scanned.emit(words);
@@ -362,9 +431,13 @@ export class PickField implements SaidUnder {
   }
 
   /** Asks the screen why words typed found nothing; an answer for words since replaced is dropped, as a search's is. */
-  private async explain(found: readonly PickOption[], words: string, turn: number): Promise<void> {
+  private async explain(
+    found: readonly PickOption[] | null,
+    words: string,
+    turn: number,
+  ): Promise<void> {
     const explainNone = this.explainNone();
-    if (found.length > 0 || words === '' || explainNone === null) return;
+    if (found === null || found.length > 0 || words === '' || explainNone === null) return;
     const why = await explainNone(words);
     if (turn === this.asking) this.noneFound.set(why);
   }

@@ -41,11 +41,15 @@ export type CreditExcessTo = 'balance' | 'refund';
 export type FacturXFormat = 'pdf' | 'xml';
 
 /**
- * Why the API writes no Factur-X: a draft, a company outside the presets it serves, data EN 16931 asks for, or a file
+ * Why the API writes no Factur-X: a draft, a company outside the presets it serves, prices holding their tax, data EN 16931 asks for, or a file
  * the PDF engine made with violations left.
  */
 export type FacturXRefusalCode =
-  'not_issued' | 'preset_not_supported' | 'incomplete_document' | 'pdf_not_conformant';
+  | 'not_issued'
+  | 'preset_not_supported'
+  | 'prices_include_tax'
+  | 'incomplete_document'
+  | 'pdf_not_conformant';
 
 /** One datum a document lacks, by its code, with what the screen needs to say which line or field. */
 export interface FacturXGap {

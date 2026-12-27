@@ -14,6 +14,7 @@ use App\Fiscal\Application\Preset\FiscalPreset;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Preset\PresetRegime;
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
 use App\Module\Invoices\Application\InvoiceNotFound;
@@ -72,6 +73,9 @@ final readonly class DescribeFacturX
         $preset = $this->presets->get($presetKey);
         if (!$preset->writes(FiscalPreset::FACTUR_X)) {
             throw new FacturXRefused(\sprintf('No Factur-X is written for a company on the %s preset.', $presetKey), 'preset_not_supported', ['preset' => $presetKey]);
+        }
+        if (TaxBasis::Inclusive === $invoice->getTaxBasis()) {
+            throw new FacturXRefused('A document priced tax included is not written as Factur-X: its unit prices are net there.', FacturXRefused::PRICES_INCLUDE_TAX);
         }
         // Every document issued since the snapshot existed carries one, and the migration froze the older ones.
         $seller = $invoice->getSellerSnapshot() ?? SellerSnapshot::of($company, $invoice->getEstablishment());

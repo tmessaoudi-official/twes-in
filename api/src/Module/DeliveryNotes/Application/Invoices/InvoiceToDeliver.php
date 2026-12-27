@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\DeliveryNotes\Application\Invoices;
 
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Tenancy\Domain\Model\Establishment;
 use Symfony\Component\Uid\Uuid;
@@ -33,6 +34,8 @@ final readonly class InvoiceToDeliver
         public Establishment $establishment,
         public ?string $customerReference,
         public array $lines,
+        /** What its prices were typed on, which the note delivering it keeps. */
+        public TaxBasis $taxBasis,
     ) {
     }
 }

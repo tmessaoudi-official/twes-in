@@ -14,6 +14,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\DocumentNames;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\ChargeLeftOut;
@@ -44,6 +45,7 @@ use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
 use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
 use App\Module\Invoices\Domain\Model\Invoice;
+use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
 use App\Module\Invoices\Domain\Model\InvoiceTax;
 use App\Module\Invoices\Domain\ValueObject\Deduction;
@@ -603,6 +605,83 @@ final class InvoiceWorkflowTest extends TestCase
      * A country whose rule keeps the stamp with the invoice says so on every credit note, the completing one included:
      * the reason comes from the preset, never from which note it is.
      */
+    public function testACreditNoteOfAnInvoiceTypedTaxIncludedGivesItBackWholeToTheMillime(): void
+    {
+        $invoice = $this->typedTaxIncluded(['10', '0.013', '7.777'], '3.001');
+        $this->workflow->issue($this->company, $invoice->getId(), null);
+        $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
+        $this->invoices->save($credit);
+
+        $this->workflow->issue($this->company, $credit->getId(), null);
+
+        $charged = $invoice->getIssuedFigures();
+        $given = $credit->getIssuedFigures();
+        self::assertNotNull($charged);
+        self::assertNotNull($given);
+        $negative = static fn (string $amount): string => Decimal::format(Decimal::of($amount)->mul(-1), 3);
+        self::assertSame(TaxBasis::Inclusive, $credit->getTaxBasis());
+        self::assertSame('14.789', Decimal::format(Decimal::of($charged->totalNet)->add(Decimal::of($charged->totalTax)), 3), 'what was typed, less the discount');
+        self::assertSame(
+            array_map($negative, [$charged->totalNet, $charged->totalTax, $charged->documentDiscount, $charged->total]),
+            [$given->totalNet, $given->totalTax, $given->documentDiscount, $given->total],
+            'net, tax, discount and stamp alike',
+        );
+        self::assertSame(array_map($negative, array_column($charged->lines, 'net')), array_column($given->lines, 'net'));
+        self::assertSame([], $this->totals()->chargesLeftOut($credit));
+    }
+
+    public function testAnInvoiceTypedTaxIncludedIsNeverCreditedInPart(): void
+    {
+        $invoice = $this->typedTaxIncluded(['10', '20'], null);
+        $this->workflow->issue($this->company, $invoice->getId(), null);
+        $credit = $this->creditOf($invoice, 0);
+
+        self::assertSame('-10.000', $this->totals()->of($credit)->total, 'a draft is still read, its stamp kept until the whole is given back');
+        $this->assertCreditedInPart(fn () => $this->totals()->checked($credit));
+        $this->assertCreditedInPart(fn () => $this->workflow->issue($this->company, $credit->getId(), null));
+
+        // As many lines at another price are no more the invoice than fewer of them.
+        $repriced = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
+        $lines = $repriced->getLines();
+        $repriced->revise($repriced->getEstablishment(), $repriced->getCustomer(), $repriced->getHeader(), array_map(static fn (InvoiceLine $line, string $price): InvoiceLineDetails => new InvoiceLineDetails(null, $line->getDescription(), '1', $line->getUnit(), $price, null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()), creditedLineId: $line->getCreditedLineId()), $lines, ['9', '21']), [], $this->clock->now());
+        $this->assertCreditedInPart(fn () => $this->totals()->checked($repriced));
+    }
+
+    private function assertCreditedInPart(\Closure $attempt): void
+    {
+        try {
+            $attempt();
+            self::fail('An invoice typed tax included was credited in part.');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['lines', 'credit_note_taxes_included_whole'], [$refused->field, $refused->reason]);
+        }
+    }
+
+    /**
+     * A draft of one piece at each price, typed with its VAT 19 % in, carrying the stamp.
+     *
+     * @param list<string> $prices
+     */
+    private function typedTaxIncluded(array $prices, ?string $discount): Invoice
+    {
+        $unit = $this->units->ofCodeInCompany('C62', $this->company->getId());
+        $vat = $this->taxes->ofCodeInCompany('TVA19', $this->company->getId());
+        $stamp = $this->taxes->ofCodeInCompany('TIMBRE', $this->company->getId());
+        self::assertNotNull($unit);
+        self::assertNotNull($vat);
+        self::assertNotNull($stamp);
+        $lines = array_map(static fn (string $price): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $unit, $price, null, [$vat]), $prices);
+        $invoice = Invoice::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], $this->customer('standard', null), new InvoiceHeader(discountAmount: $discount), $lines, [$stamp], $this->clock->now(), taxBasis: TaxBasis::Inclusive);
+        $this->invoices->save($invoice);
+
+        return $invoice;
+    }
+
+    private function totals(): InvoiceTotals
+    {
+        return new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
+    }
+
     public function testACreditNoteSaysAStampTheCountryKeepsIsKept(): void
     {
         $invoice = $this->workflow->issue($this->company, $this->withholdingDraft(['1000'])->getId(), null);

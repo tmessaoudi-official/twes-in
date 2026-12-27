@@ -192,7 +192,7 @@ describe('PurchasesFacade', () => {
     expect(facade.busy()).toBe(false);
     refuse(new PurchasesRefused('network'));
 
-    expect(await picked).toEqual([]);
+    expect(await picked).toBeNull();
     expect(facade.error()).toBe('network');
   });
 });

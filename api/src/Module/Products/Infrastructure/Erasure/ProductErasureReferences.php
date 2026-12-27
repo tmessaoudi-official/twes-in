@@ -12,7 +12,7 @@ namespace App\Module\Products\Infrastructure\Erasure;
 use App\Erasure\Application\DeclaresErasure;
 use App\Erasure\Application\ErasureReference;
 
-/** A product's cost history is kept whole: each change names what caused it, which no part of this slice erases. */
+/** What caused a change of cost, named in its history: nothing a part erases. */
 final readonly class ProductErasureReferences implements DeclaresErasure
 {
     public function steps(): array
@@ -22,7 +22,7 @@ final readonly class ProductErasureReferences implements DeclaresErasure
 
     public function references(): array
     {
-        return [ErasureReference::ignore('product_cost_change', 'source_id', null, 'A cost changes from a receipt, a movement or a hand edit, never a draft, a quote or the plan.')];
+        return [ErasureReference::ignore('product_cost_change', 'source_id', null, 'A cost changes from a receipt, a movement or a hand edit, never a draft, a quote, the plan or a record.')];
     }
 
     public function files(): array

@@ -25,7 +25,8 @@ interface ErasureStore
     public function count(Uuid $companyId, array $steps, array $references): array;
 
     /**
-     * Takes the rows at once, copying each under the erasure as it goes, and empties the links that named them.
+     * Takes the rows at once, copying each under the erasure as it goes, empties the links that named them, and switches
+     * off the records that something staying names.
      *
      * @param list<ErasedRows>       $steps
      * @param list<ErasureReference> $references
@@ -35,7 +36,8 @@ interface ErasureStore
     public function erase(Uuid $companyId, Uuid $erasureId, array $steps, array $references): array;
 
     /**
-     * Puts every copied row back and fills the links again, all or nothing, and lets the copy go.
+     * Puts every copied row back, fills the links again and switches on what was switched off, unless someone did or it
+     * was merged into another since; all or nothing, and lets the copy go.
      *
      * @param list<ErasureReference> $references
      *

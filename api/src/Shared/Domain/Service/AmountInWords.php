@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Domain\Service;
 
+use App\Shared\Domain\ValueObject\Currency\CurrencyWords;
+
 /**
  * An amount of money written out, as a printed invoice states it (« Arrêtée la présente facture à la somme de … »).
  * French follows the traditional spelling (hyphens only between a ten and its unit, « quatre-vingts » and « cents » taking
@@ -17,8 +19,9 @@ namespace App\Shared\Domain\Service;
  * after it (« دينار واحد », « ديناران »), three to ten its plural (« ثلاثة دنانير »), eleven to ninety-nine its singular in
  * the accusative (« أحد عشر دينارا »), and a round hundred, thousand or million its singular, the number then losing its
  * nunation (« مائتا دينار », « أحد عشر ألف دينار »); one or two after a hundred is said with its noun again (« مائة دينار
- * ودينار »), as « مائة وواحد » would read as a hundred and one of something else. A currency or a language it has no
- * words for gives null, so that nothing is printed rather than a wrong sentence.
+ * ودينار »), as « مائة وواحد » would read as a hundred and one of something else. What a currency is called is data
+ * (CurrencyWords): one without words in the language, or a language with no grammar here, gives null, so that nothing is
+ * printed rather than a wrong sentence.
  */
 final class AmountInWords
 {
@@ -27,23 +30,8 @@ final class AmountInWords
     private const string ENGLISH = 'en'; // language-literal: the English counting rules below are written for English alone
     private const string ARABIC = 'ar'; // language-literal: the Arabic counting rules below are written for Arabic alone
 
-    /** @var array<string, array{fr: array{string, string, string, string}, en: array{string, string, string, string}, digits: int}> */
-    private const CURRENCIES = [
-        'TND' => [self::FRENCH => ['dinar', 'dinars', 'millime', 'millimes'], self::ENGLISH => ['dinar', 'dinars', 'millime', 'millimes'], 'digits' => 3],
-        'EUR' => [self::FRENCH => ['euro', 'euros', 'centime', 'centimes'], self::ENGLISH => ['euro', 'euros', 'cent', 'cents'], 'digits' => 2],
-        'USD' => [self::FRENCH => ['dollar', 'dollars', 'cent', 'cents'], self::ENGLISH => ['dollar', 'dollars', 'cent', 'cents'], 'digits' => 2],
-    ];
-
-    /**
-     * Each currency's nouns in Arabic, for one, two, three to ten and eleven or more, the unit's and then its smallest
-     * part's. The euro has none yet: « يورو » does not decline, and how an invoice counts it is not settled.
-     *
-     * @var array<string, array{array{string, string, string, string}, array{string, string, string, string}}>
-     */
-    private const AR_CURRENCIES = [
-        'TND' => [['دينار', 'ديناران', 'دنانير', 'دينارا'], ['مليم', 'مليمان', 'مليمات', 'مليما']],
-        'USD' => [['دولار', 'دولاران', 'دولارات', 'دولارا'], ['سنت', 'سنتان', 'سنتات', 'سنتا']],
-    ];
+    /** How many forms of a noun each language counts with: one and several, or Arabic's one, two, three to ten, eleven or more. */
+    public const array FORMS = [self::FRENCH => 2, self::ENGLISH => 2, self::ARABIC => 4];
 
     /** Thousands, millions and billions, counted as nouns are: one, two, three to ten, eleven or more. */
     private const AR_SCALES = [
@@ -66,62 +54,53 @@ final class AmountInWords
     private const EN_TENS = [2 => 'twenty', 3 => 'thirty', 4 => 'forty', 5 => 'fifty', 6 => 'sixty', 7 => 'seventy', 8 => 'eighty', 9 => 'ninety'];
 
     /** @param string $amount a decimal string, "1234.578"; its sign is ignored, and so is anything finer than the currency's smallest unit */
-    public static function of(string $amount, string $currency, string $language): ?string
+    public static function of(string $amount, ?CurrencyWords $currency, string $language): ?string
     {
+        $nouns = $currency?->in($language);
+        if (null === $currency || null === $nouns || !isset(self::FORMS[$language]) || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/D', $amount, $parts)) {
+            return null;
+        }
+        $whole = (int) $parts[1];
+        $part = (int) str_pad(substr($parts[2] ?? '', 0, $currency->digits), $currency->digits, '0');
         if (self::ARABIC === $language) {
-            return self::arabic($amount, $currency);
-        }
-        $entry = self::CURRENCIES[$currency] ?? null;
-        $names = null === $entry ? null : (self::FRENCH === $language ? $entry[self::FRENCH] : (self::ENGLISH === $language ? $entry[self::ENGLISH] : null));
-        if (null === $entry || null === $names || !\in_array($language, [self::FRENCH, self::ENGLISH], true) || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/D', $amount, $parts)) {
-            return null;
-        }
-        $digits = $entry['digits'];
-        $whole = (int) $parts[1];
-        $fraction = (int) str_pad(substr($parts[2] ?? '', 0, $digits), $entry['digits'], '0');
-
-        $words = self::counted($whole, $names[0], $names[1], $language);
-        if ($fraction > 0) {
-            $words .= (self::FRENCH === $language ? ' et ' : ' and ').self::counted($fraction, $names[2], $names[3], $language);
+            return self::arabic($whole, $part, $nouns['unit'], $nouns['part']);
         }
 
-        return $words;
-    }
-
-    private static function arabic(string $amount, string $currency): ?string
-    {
-        $nouns = self::AR_CURRENCIES[$currency] ?? null;
-        $entry = self::CURRENCIES[$currency] ?? null;
-        if (null === $nouns || null === $entry || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/D', $amount, $parts)) {
-            return null;
-        }
-        $whole = (int) $parts[1];
-        $fraction = (int) str_pad(substr($parts[2] ?? '', 0, $entry['digits']), $entry['digits'], '0');
-
-        $words = 0 === $whole ? self::AR_UNITS[0].' '.$nouns[0][0] : self::arabicCounted($whole, $nouns[0], true);
-        if ($fraction > 0) {
-            $words .= ' و'.self::arabicCounted($fraction, $nouns[1], true);
+        $words = self::counted($whole, $nouns['unit'], $language);
+        if ($part > 0) {
+            $words .= (self::FRENCH === $language ? ' et ' : ' and ').self::counted($part, $nouns['part'], $language);
         }
 
         return $words;
     }
 
     /**
+     * @param list<string> $unit
+     * @param list<string> $partNoun
+     */
+    private static function arabic(int $whole, int $part, array $unit, array $partNoun): string
+    {
+        $words = 0 === $whole ? self::AR_UNITS[0].' '.self::word($unit, 0) : self::arabicCounted($whole, $unit, true);
+
+        return $part > 0 ? $words.' و'.self::arabicCounted($part, $partNoun, true) : $words;
+    }
+
+    /**
      * A number with the noun it counts, which takes the form its last part asks for.
      *
-     * @param array{string, string, string, string} $noun  for one, two, three to ten, eleven or more
-     * @param bool                                  $alone whether one is said « واحد » after the noun, as a sum is, or not, as « ألف » is
+     * @param list<string> $noun  for one, two, three to ten, eleven or more
+     * @param bool         $alone whether one is said « واحد » after the noun, as a sum is, or not, as « ألف » is
      */
     private static function arabicCounted(int $number, array $noun, bool $alone): string
     {
         $rest = $number % 100;
 
         return match (true) {
-            1 === $number => $alone ? $noun[0].' '.self::AR_UNITS[1] : $noun[0],
-            2 === $number => $noun[1],
-            1 === $rest, 2 === $rest => self::arabicCounted($number - $rest, $noun, $alone).' و'.$noun[$rest - 1],
-            0 === $rest => self::arabicConstruct(self::arabicNumber($number)).' '.$noun[0],
-            default => self::arabicNumber($number).' '.($rest <= 10 ? $noun[2] : $noun[3]),
+            1 === $number => $alone ? self::word($noun, 0).' '.self::AR_UNITS[1] : self::word($noun, 0),
+            2 === $number => self::word($noun, 1),
+            1 === $rest, 2 === $rest => self::arabicCounted($number - $rest, $noun, $alone).' و'.self::word($noun, $rest - 1),
+            0 === $rest => self::arabicConstruct(self::arabicNumber($number)).' '.self::word($noun, 0),
+            default => self::arabicNumber($number).' '.($rest <= 10 ? self::word($noun, 2) : self::word($noun, 3)),
         };
     }
 
@@ -180,18 +159,19 @@ final class AmountInWords
         return $words[$index] ?? throw new \LogicException(\sprintf('No word at %d.', $index));
     }
 
-    private static function counted(int $number, string $singular, string $plural, string $language): string
+    /** @param list<string> $noun one and several */
+    private static function counted(int $number, array $noun, string $language): string
     {
         if (self::ENGLISH === $language) {
-            return self::english($number).' '.(1 === $number ? $singular : $plural);
+            return self::english($number).' '.self::word($noun, 1 === $number ? 0 : 1);
         }
 
-        $noun = $number >= 2 ? $plural : $singular;
+        $noun = self::word($noun, $number >= 2 ? 1 : 0);
         // « un million de dinars », « un million d’euros »: a whole count of millions or more is followed by « de »,
-        // elided before a vowel.
+        // elided before a vowel (« d’euros », « d’écus »), which the y of « yens » is not.
         $of = match (true) {
             $number < 1_000_000 || 0 !== $number % 1_000_000 => ' ',
-            1 === preg_match('/^[aeiouy]/', $noun) => ' d’',
+            1 === preg_match('/^[aeiouàâéèêëîïôœ]/iu', $noun) => ' d’',
             default => ' de ',
         };
 

@@ -554,6 +554,11 @@ final class InvoiceResource
     #[Groups([self::READ, self::WRITE])]
     public array $lines = [];
 
+    /** What its prices were typed on, chosen by the company as it was made: a unit price and a discount amount are read on it. */
+    #[ApiProperty(writable: false, required: true, schema: ['type' => 'string', 'enum' => ['exclusive', 'inclusive'], 'readOnly' => true])]
+    #[Groups([self::READ])]
+    public string $taxBasis = 'exclusive';
+
     /** The lines' amounts after their own discounts, added up. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -781,6 +786,7 @@ final class InvoiceResource
             'net' => $fixed['net'],
             'unitCost' => $withCosts ? $line->getUnitCost() : null,
         ], $invoice->getLines(), $figures->lines);
+        $resource->taxBasis = $invoice->getTaxBasis()->value;
         $resource->subtotalNet = $figures->subtotalNet;
         $resource->sections = DocumentPreview::sections(SectionSubtotals::of(array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $invoice->getLines(), $figures->lines)));
         $resource->documentDiscount = $figures->documentDiscount;

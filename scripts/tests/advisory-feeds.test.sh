@@ -4,6 +4,7 @@
 # each repository's published advisories from a fixture: an advisory reaching the locked version fails the run unless
 # .advisoryignore names it with a date not yet passed, an advisory naming a package by name is matched whichever
 # repository published it, and a repository that cannot be read or a range that cannot be read is said, never skipped.
+# Composer's packages first, then npm's.
 set -uo pipefail
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # every case's fixture is made here and goes with it
 SCRIPT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/security/advisory-feeds.sh
@@ -64,6 +65,11 @@ out=$(run); check "  a bound shorter than the version reads as padded, 8.1.0 wit
 lock "acme/lib@v2.3.4@acme/lib" "beta/tool@1.0.0@beta/tool"
 feed acme/lib "GHSA-cccc-cccc-cccc|acme/lib|>= 2.0.0, < 2.10.0"
 out=$(run); check "  versions compare as numbers, 2.3.4 below 2.10.0" $? 3 "$out" "GHSA-cccc-cccc-cccc"
+
+# A maintainer writes one entry a branch: the same package, each entry its own range.
+feed acme/lib "GHSA-cccc-cccc-cccc|acme/lib|>= 1.0.0, < 1.4.0" "GHSA-qqqq-qqqq-qqqq|acme/lib|< 1.0.0"
+sed -i 's/"vulnerable_version_range":">= 1.0.0, < 1.4.0"}/&,{"package":{"ecosystem":"composer","name":"acme\/lib"},"vulnerable_version_range":">= 2.0.0, < 2.3.5"}/' "$TMPDIR/feeds/acme__lib.json"
+out=$(run); check "an advisory naming the package once a branch is read for each" $? 3 "$out" "GHSA-cccc-cccc-cccc acme/lib v2.3.4 (>= 2.0.0, < 2.3.5)"
 
 # A package locked with no source (its archive alone) names its repository in the archive's own address; one naming none
 # of GitHub is said, never passed over.
@@ -160,6 +166,98 @@ out=$(run); check "a repository that cannot be read fails the run" $? 1 "$out" "
 
 printf '{"packages":[],"packages-dev":[]}\n' > "$TMPDIR/composer.lock"
 out=$(run); check "a lock naming no GitHub package reads nothing and fails" $? 2 "$out" "found no package"
+
+# npm's half (--npm): web/package-lock.json names no repository, so each package's comes from what its own version says
+# in npm's registry, a stand-in here, or from npm-repositories.txt where that is missing or wrong.
+mkdir -p "$TMPDIR/registry"
+cat > "$TMPDIR/bin/curl" <<EOF
+#!/usr/bin/env bash
+status=0
+for url in "\$@"; do
+  [[ "\$url" == https://registry.npmjs.org/* ]] || continue
+  f="$TMPDIR/registry/\${url#https://registry.npmjs.org/}"
+  if [[ -f "\$f" ]]; then cat "\$f"; else echo "curl: (22) The requested URL returned error: 404" >&2; status=22; fi
+done
+exit \$status
+EOF
+chmod +x "$TMPDIR/bin/curl"
+manifest() { # name, version, its repository as JSON
+  mkdir -p "$TMPDIR/registry/${1/\//%2f}"
+  printf '{"name":"%s","version":"%s","repository":%s}' "$1" "$2" "$3" > "$TMPDIR/registry/${1/\//%2f}/$2"
+}
+npmlock() { # path under node_modules@version …
+  local entries=() item
+  for item in "$@"; do entries+=("\"node_modules/${item%@*}\":{\"version\":\"${item##*@}\"}"); done
+  local joined; joined=$(IFS=,; echo "${entries[*]}")
+  printf '{"packages":{"":{"name":"ours","version":"0.1.0"},%s}}\n' "$joined" > "$TMPDIR/package-lock.json"
+}
+npmfeed() { feed "$@"; sed -i 's/"ecosystem":"composer"/"ecosystem":"npm"/g' "$TMPDIR/feeds/${1/\//__}.json"; }
+npm() { rm -f "$TMPDIR/asked"; touch "$TMPDIR/ignore" "$TMPDIR/repositories"; env PATH="$TMPDIR/bin:$PATH" bash "$SCRIPT" --npm "$TMPDIR/package-lock.json" "$TMPDIR/ignore" "$TMPDIR/repositories" 2>&1; }
+
+npmlock "@acme/lib@2.3.4" "tool@1.0.0"
+manifest @acme/lib 2.3.4 '{"type":"git","url":"git+https://github.com/acme/lib.git","directory":"packages/lib"}'
+manifest tool 1.0.0 '"beta/tool"'
+npmfeed acme/lib; npmfeed beta/tool
+out=$(npm); check "npm: nothing reaching the locked versions passes" $? 0 "$out" "advisory-feeds: OK — 2 repositories"
+check "  every repository the registry names is read, whichever way it is written" 0 0 "$(sort "$TMPDIR/asked" | tr '\n' ' ')" "acme/lib beta/tool"
+for written in 'git://github.com/acme/lib.git' 'git+ssh://git@github.com/acme/lib.git' 'git@github.com:acme/lib.git' 'https://github.com/acme/lib/tree/main/packages/lib' 'github:acme/lib' 'https://github.com/acme/lib#readme'; do
+  manifest @acme/lib 2.3.4 "{\"url\":\"$written\"}"
+  npm > /dev/null; check "  $written too" 0 0 "$(sort "$TMPDIR/asked" | tr '\n' ' ')" "acme/lib beta/tool"
+done
+npmfeed acme/lib "GHSA-pppp-pppp-pppp|@acme/lib|<= 2.3.4"
+out=$(npm); check "npm: an advisory reaching a locked version fails" $? 3 "$out" "GHSA-pppp-pppp-pppp @acme/lib 2.3.4 (<= 2.3.4)"
+feed acme/lib "GHSA-pppp-pppp-pppp|@acme/lib|<= 2.3.4"
+out=$(npm); check "  Composer's of the same name leaves npm's alone" $? 0 "$out" "advisory-feeds: OK"
+npmfeed acme/lib "GHSA-pppp-pppp-pppp||<= 2.3.4"
+out=$(npm); check "  one naming no npm package is said" $? 1 "$out" "names no npm package (acme/lib)"
+
+# A package locked before its release: 2.0.0-beta.2 is below 2.0.0, above 2.0.0-beta.1 and beside 1.x.
+prerelease() { # expected status, locked version, range, words
+  npmlock "@acme/lib@$2" "tool@1.0.0"; manifest @acme/lib "$2" '{"url":"https://github.com/acme/lib"}'
+  npmfeed acme/lib "GHSA-pppp-pppp-pppp|@acme/lib|$3"
+  out=$(npm); check "npm: $2 $4 « $3 »" $? "$1" "$out" "advisory-feeds"
+}
+prerelease 3 2.0.0-beta.2 "< 2.0.0" "is below its release, so in"
+prerelease 0 2.0.0-beta.2 ">= 2.0.0" "is not in"
+prerelease 0 2.0.0-beta.2 "<= 1.9.9" "is not in"
+prerelease 3 2.0.0-beta.2 ">= 2.0.0-alpha.6, < 2.0.0-beta.10" "is in"
+prerelease 0 2.0.0-beta.10 "< 2.0.0-beta.2" "is not in"
+prerelease 0 2.0.0-beta.2 "<= 2.0.0-alpha.6" "is not in"
+prerelease 0 2.0.0 "< 2.0.0-rc.1" "is not in"
+prerelease 3 2.0.0 ">= 2.0.0-rc.1" "is in"
+prerelease 3 2.0.0-RC1 "< 2.0.0" "is below its release, so in"
+prerelease 0 2.0.0-RC1 ">= 2.0.0" "is not in"
+prerelease 0 2.0.0 "< 2.0.0-RC1" "is not in"
+prerelease 3 2.0.0-beta2 "< 2.0.0-RC1" "is in"
+prerelease 3 2.0.0-beta "< 2.0.0-beta.1" "is in"
+prerelease 3 2.0.0+build5 "<= 2.0.0" "is in"
+prerelease 3 2.0.0+build.5 "<= 2.0.0" "is in"
+prerelease 0 2.0.0 "< 2.0.0+build.5" "is not in"
+
+npmlock "@acme/lib@3.0.0" "tool@1.0.0" "tool/node_modules/@acme/lib@2.3.4"
+manifest @acme/lib 3.0.0 '{"url":"https://github.com/acme/lib"}'
+npmfeed acme/lib "GHSA-pppp-pppp-pppp|@acme/lib|<= 2.3.4"
+out=$(npm); check "npm: a second version of a package, locked under another, is read too" $? 3 "$out" "GHSA-pppp-pppp-pppp @acme/lib 2.3.4"
+npmfeed acme/lib
+
+manifest tool 1.0.0 '{"url":"git+https://gitlab.com/beta/tool.git"}'
+out=$(npm); check "npm: a package naming no repository of GitHub is said, never passed over" $? 1 "$out" "tool: names no repository of GitHub"
+printf '# corrections\ntool beta/tool its registry entry names a mirror\n' > "$TMPDIR/repositories"
+out=$(npm); check "  until npm-repositories.txt names the right one" $? 0 "$out" "2 repositories"
+printf 'tool - GitLab publishes no list of advisories\n' > "$TMPDIR/repositories"
+out=$(npm); check "  or says no list exists, which the run then tells as a gap" $? 0 "$out" "tool: not read, GitLab publishes no list of advisories"
+printf 'tool -\n' > "$TMPDIR/repositories"
+out=$(npm); check "  never without its reason" $? 1 "$out" "tool: npm-repositories.txt gives no reason"
+printf 'tool beta/tool a mirror\nleft-pad beta/pad gone since\n' > "$TMPDIR/repositories"
+out=$(npm); check "  and a line for a package no longer locked is said" $? 1 "$out" "left-pad: npm-repositories.txt names it, and it is no longer locked"
+: > "$TMPDIR/repositories"
+
+rm "$TMPDIR/registry/tool/1.0.0"
+out=$(npm); check "npm: a package the registry does not answer for is said" $? 1 "$out" "tool@1.0.0: the registry did not answer for it"
+manifest tool 1.0.0 '{"url":"https://github.com/moved/away"}'
+out=$(npm); check "npm: a repository that cannot be read names the packages that named it" $? 1 "$out" "moved/away: could not be read (gh: Not Found (HTTP 404)), named by tool"
+printf '{"packages":{"":{"name":"ours"}}}\n' > "$TMPDIR/package-lock.json"
+out=$(npm); check "npm: a lock naming no package reads nothing and fails" $? 2 "$out" "found no package"
 
 echo "advisory feeds: $pass passed, $fail failed"
 ((fail == 0))

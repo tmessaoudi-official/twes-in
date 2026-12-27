@@ -39,6 +39,12 @@ describe('DataErasureApi', () => {
     http.expectOne('/api/companies/c%2F1/data-erasure').flush({ parts: [], pending: null });
     expect(await preview).toEqual({ parts: [], pending: null });
 
+    const together = api.preview('c1', ['drafts', 'customers']);
+    http
+      .expectOne('/api/companies/c1/data-erasure?parts%5B%5D=drafts&parts%5B%5D=customers')
+      .flush({ parts: [], pending: null });
+    expect(await together).toEqual({ parts: [], pending: null });
+
     const erased = api.erase('c1', ['stock_map', 'drafts']);
     const post = http.expectOne('/api/companies/c1/data-erasures');
     expect([post.request.method, post.request.body]).toEqual([
@@ -99,6 +105,19 @@ describe('DataErasureApi', () => {
     await expect(names).rejects.toMatchObject({
       code: 'erasure_names_deleted',
       table: 'customer',
+    });
+
+    const counted = api.undo('c1', 'e1');
+    http
+      .expectOne('/api/companies/c1/data-erasures/e1/undo')
+      .flush(
+        { error: 'erasure_stock_counted_since', reference: 'VIS', place: 'RAYON' },
+        { status: 409, statusText: 'x' },
+      );
+    await expect(counted).rejects.toMatchObject({
+      code: 'erasure_stock_counted_since',
+      table: null,
+      named: { reference: 'VIS', place: 'RAYON' },
     });
 
     const gone = api.undo('c1', 'e2');

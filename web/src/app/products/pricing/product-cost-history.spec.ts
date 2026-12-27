@@ -88,7 +88,11 @@ describe('ProductCostHistorySection', () => {
     error: error.asReadonly(),
     load: vi.fn(),
   };
-  const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };
+  const auth = {
+    me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
+    hasPermission: () => true,
+    hasModule: () => true,
+  };
   const texts = { open: vi.fn() };
   let fixture: ComponentFixture<ProductCostHistorySection>;
 

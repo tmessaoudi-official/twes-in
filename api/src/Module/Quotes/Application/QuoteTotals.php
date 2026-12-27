@@ -19,7 +19,6 @@ use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\Rate;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
-use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
 use App\Module\Quotes\Domain\Exception\InvalidQuote;
@@ -31,7 +30,7 @@ use App\Tenancy\Domain\Model\Company;
 
 /**
  * What a quote comes to, worked out by the calculator every document shares, the way the invoice it becomes will:
- * prices net of tax, each line's discount, the document discount spread over the lines, the line taxes at the rates the
+ * prices as they were typed, net or tax included, each line's discount, the document discount spread over the lines, the line taxes at the rates the
  * quote keeps, rounded where the company's fiscal preset rounds VAT and at its currency's scale. A quote carries no
  * document tax: the stamp and the withholding belong to the invoice that is issued (docs/SPEC.md § 7, 2026-10-07 10:21).
  */
@@ -61,7 +60,9 @@ final readonly class QuoteTotals
 
         try {
             if (null !== $discount) {
-                $lines = Decimal::of($this->calculate($quote, null)->subtotalNet);
+                // In the prices' terms: a discount on prices typed tax included is held to them, not to their net.
+                $undiscounted = $this->calculate($quote, null);
+                $lines = Decimal::of($undiscounted->subtotalGross ?? $undiscounted->subtotalNet);
                 if (Decimal::of($discount)->compare($lines) > 0) {
                     throw new InvalidQuote('discountAmount', \sprintf('A document discount is at most what the lines come to, %s.', Decimal::format($lines, 3)), 'discount_above_total');
                 }
@@ -116,7 +117,7 @@ final readonly class QuoteTotals
         return new DocumentCalculator()->calculate(new DocumentInput(
             $this->scales->of($company->getCurrency()),
             false,
-            TaxBasis::Exclusive,
+            $quote->getTaxBasis(),
             $this->points->ofDocument($company, $quote->getVatRoundingPoint(), QuoteStatus::Draft === $quote->getStatus()),
             $lines,
             $documentDiscount,

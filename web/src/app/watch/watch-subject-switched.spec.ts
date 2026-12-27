@@ -61,6 +61,7 @@ describe('WatchSubjectPage, taken from one subject to another', () => {
           useValue: {
             me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
             hasPermission: () => true,
+            hasModule: () => true,
           },
         },
         { provide: Session, useExisting: AuthFacade },

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Erasure\Infrastructure;
 
+use App\Erasure\Application\ErasedRows;
 use App\Erasure\Application\ErasureConflict;
 use App\Erasure\Application\ErasureNamesDeleted;
 use App\Erasure\Application\ErasureReference;
@@ -16,6 +17,8 @@ use App\Erasure\Application\ErasureStore;
 use App\Erasure\Application\NamedFile;
 use App\Erasure\Domain\Model\DataErasureRow;
 use App\Files\Infrastructure\Doctrine\UnnamedFiles;
+use App\Shared\Infrastructure\Doctrine\Rows;
+use App\Shared\Infrastructure\Doctrine\SchemaLinks;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -29,6 +32,9 @@ use Symfony\Component\Uid\Uuid;
  * picked and locked: a line added to a draft meanwhile waits for the erasure, and is then refused for a draft that is
  * gone, rather than vanishing by cascade with no copy. A row goes back through `jsonb_populate_record` with the columns
  * it was copied with that the table still has, so a column added within its window takes its default.
+ *
+ * A record archived rather than taken is judged once it is locked, by a second statement: a document naming it that was
+ * being written meanwhile is then either there to keep it, or waits and is refused for a record that is gone.
  */
 final readonly class DbalErasureStore implements ErasureStore
 {
@@ -65,16 +71,28 @@ final readonly class DbalErasureStore implements ErasureStore
             $this->connection->executeStatement(\sprintf('UPDATE %s SET %s = NULL WHERE %s', $this->name($link->table), $this->name($link->column), $where), $parameters);
         }
 
-        // The rows that belong to others first, so that no cascade reaches a row before its copy is made.
-        for ($position = \count($plan->steps) - 1; $position >= 0; --$position) {
-            $ids = $picked[$position];
+        foreach ($plan->steps as $position => $step) {
+            if ([] === $picked->switchedOff[$position]) {
+                continue;
+            }
+            $parameters = ['company' => $company, 'ids' => self::array($picked->switchedOff[$position])];
+            $this->connection->executeStatement(
+                \sprintf("INSERT INTO data_erasure_row (id, erasure_id, company_id, table_name, step, kind, snapshot) SELECT gen_random_uuid(), :erasure, :company, :table, -1, :kind, jsonb_build_object('id', id) FROM %s WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) AND is_active", $this->name($step->table)),
+                [...$parameters, 'erasure' => $erasure, 'table' => $step->table, 'kind' => DataErasureRow::ARCHIVED],
+            );
+            $this->connection->executeStatement(\sprintf('UPDATE %s SET is_active = false, version = version + 1 WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) AND is_active', $this->name($step->table)), $parameters);
+        }
+
+        // The rows that name others first, so that no cascade reaches a row before its copy is made and no key refuses.
+        foreach (array_reverse($plan->written(new SchemaLinks($this->connection)->foreignKeys()), true) as $rank => $position) {
+            $ids = $picked->taken[$position];
             if ([] === $ids) {
                 continue;
             }
             $table = $plan->steps[$position]->table;
             $copied = $this->connection->executeStatement(
                 \sprintf('WITH gone AS (DELETE FROM %s WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) RETURNING *) INSERT INTO data_erasure_row (id, erasure_id, company_id, table_name, step, kind, snapshot) SELECT gen_random_uuid(), :erasure, :company, :table, :step, :kind, to_jsonb(gone) FROM gone', $this->name($table)),
-                ['company' => $company, 'ids' => self::array($ids), 'erasure' => $erasure, 'table' => $table, 'step' => $position, 'kind' => DataErasureRow::ROW],
+                ['company' => $company, 'ids' => self::array($ids), 'erasure' => $erasure, 'table' => $table, 'step' => $rank, 'kind' => DataErasureRow::ROW],
             );
             if ($copied !== \count($ids)) {
                 throw new \LogicException(\sprintf('%d rows of %s were picked and %d copied: the erasure stops rather than lose one.', \count($ids), $table, $copied));
@@ -116,6 +134,13 @@ final readonly class DbalErasureStore implements ErasureStore
                 $this->connection->executeStatement(
                     \sprintf("UPDATE %1\$s x SET %2\$s = CAST(d.snapshot->>'value' AS uuid) FROM data_erasure_row d WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.kind = :kind AND d.table_name = :table AND d.snapshot->>'column' = :column AND x.id = CAST(d.snapshot->>'id' AS uuid) AND x.company_id = :company AND x.%2\$s IS NULL", $this->name($link->table), $this->name($link->column)),
                     [...$parameters, 'kind' => DataErasureRow::LINK, 'table' => $link->table, 'column' => $link->column],
+                );
+            }
+            foreach (Rows::texts($this->connection->fetchFirstColumn('SELECT DISTINCT table_name FROM data_erasure_row WHERE erasure_id = :erasure AND company_id = :company AND kind = :kind ORDER BY table_name', [...$parameters, 'kind' => DataErasureRow::ARCHIVED])) as $table) {
+                // One switched on since is left so, and one merged into another since stands for that other.
+                $this->connection->executeStatement(
+                    \sprintf("UPDATE %s x SET is_active = true, version = x.version + 1 FROM data_erasure_row d WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.kind = :kind AND d.table_name = :table AND x.id = CAST(d.snapshot->>'id' AS uuid) AND x.company_id = :company AND NOT x.is_active AND x.merged_into_id IS NULL", $this->name($table)),
+                    [...$parameters, 'kind' => DataErasureRow::ARCHIVED, 'table' => $table],
                 );
             }
             $this->connection->executeStatement('DELETE FROM data_erasure_row WHERE erasure_id = :erasure AND company_id = :company', $parameters);
@@ -177,24 +202,29 @@ final readonly class DbalErasureStore implements ErasureStore
     }
 
     /**
-     * The ids each step takes, picked in the plan's order and, while erasing, locked until the transaction ends.
-     *
-     * @return array<int, list<string>> by position in the plan
+     * The ids each step takes, picked in the plan's order and, while erasing, locked until the transaction ends. A row
+     * two steps would take goes with the first.
      */
-    private function pick(Uuid $companyId, ErasurePlan $plan, bool $lock): array
+    private function pick(Uuid $companyId, ErasurePlan $plan, bool $lock): PickedRows
     {
-        $picked = [];
+        $picked = new PickedRows();
         foreach ($plan->steps as $position => $step) {
             $sql = \sprintf('SELECT id::text FROM %s WHERE company_id = :company AND (%s)', $this->name($step->table), $step->where);
             $parameters = ['company' => $companyId->toRfc4122()];
-            if (null !== $step->parent && null !== $step->parentColumn) {
-                $above = $picked[$plan->positionOf($step->parent)];
+            $parent = $plan->parentOf($step);
+            if (null !== $parent && null !== $step->parentColumn) {
+                $above = $picked->taken[$parent];
                 if ([] === $above) {
-                    $picked[$position] = [];
+                    $picked->take($position, []);
                     continue;
                 }
-                $sql .= \sprintf(' AND %s = ANY(CAST(:above AS uuid[]))', $this->name($step->parentColumn));
-                $parameters['above'] = self::array($above);
+                $sql .= \sprintf(' AND %s = ANY(CAST(:above AS %s[]))', $this->name($step->parentColumn), $step->byPath ? 'text' : 'uuid');
+                $parameters['above'] = self::array($step->byPath ? array_map(static fn (string $id): string => $companyId->toRfc4122().'/'.$id, $above) : $above);
+            }
+            $already = $this->idsOn($plan, $picked, $step->table);
+            if ([] !== $already) {
+                $sql .= ' AND NOT (id = ANY(CAST(:already AS uuid[])))';
+                $parameters['already'] = self::array($already);
             }
             foreach ($plan->keeping($step->table) as $index => $keep) {
                 $erased = $this->idsOn($plan, $picked, $keep->table);
@@ -202,34 +232,82 @@ final readonly class DbalErasureStore implements ErasureStore
                 $sql .= \sprintf(' AND id NOT IN (SELECT %1$s FROM %2$s WHERE company_id = :company AND %1$s IS NOT NULL%3$s)', $this->name($keep->column), $this->name($keep->table), [] === $erased ? '' : " AND NOT (id = ANY(CAST(:kept$index AS uuid[])))");
                 $parameters["kept$index"] = self::array($erased);
             }
-            $picked[$position] = array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \LogicException('An id reads as text.'), $this->connection->fetchFirstColumn($sql.($lock ? ' FOR UPDATE' : ''), $parameters));
+            $ids = Rows::texts($this->connection->fetchFirstColumn($sql.' ORDER BY id'.($lock ? ' FOR UPDATE' : ''), $parameters));
+            if (null === $step->archived || [] === $ids) {
+                $picked->take($position, $ids);
+                continue;
+            }
+            $this->archiveOrTake($companyId, $plan, $picked, $position, $ids);
         }
 
         return $picked;
     }
 
     /**
-     * @param array<int, list<string>> $picked
+     * What stays of an archiving step's rows is what a row that stays names, and what one of those was merged into.
      *
-     * @return list<string>
+     * @param list<string> $ids
      */
-    private function idsOn(ErasurePlan $plan, array $picked, string $table): array
+    private function archiveOrTake(Uuid $companyId, ErasurePlan $plan, PickedRows $picked, int $position, array $ids): void
     {
-        return array_merge(...array_map(static fn (int $position): array => $picked[$position] ?? [], $plan->stepsOn($table)));
+        $step = $plan->steps[$position];
+        $staying = [];
+        $within = [];
+        foreach ($plan->archiving($step->table) as $reference) {
+            $own = $reference->table === $step->table;
+            $sql = \sprintf('SELECT DISTINCT %1$s::text AS named%3$s FROM %2$s WHERE company_id = :company AND %1$s = ANY(CAST(:ids AS uuid[])) AND NOT (id = ANY(CAST(:erased AS uuid[])))', $this->name($reference->column), $this->name($reference->table), $own ? ', id::text AS id' : '');
+            foreach ($this->connection->fetchAllAssociative($sql, ['company' => $companyId->toRfc4122(), 'ids' => self::array($ids), 'erased' => self::array($this->idsOn($plan, $picked, $reference->table))]) as $row) {
+                if ($own && \in_array(Rows::text($row['id']), $ids, true)) {
+                    $within[Rows::text($row['id'])][] = Rows::text($row['named']);
+                } else {
+                    $staying[Rows::text($row['named'])] = true;
+                }
+            }
+        }
+        $followed = array_keys($staying);
+        while (null !== $id = array_pop($followed)) {
+            foreach ($within[$id] ?? [] as $named) {
+                if (!isset($staying[$named])) {
+                    $staying[$named] = true;
+                    $followed[] = $named;
+                }
+            }
+        }
+
+        $taken = [];
+        $counted = 0;
+        $switchedOff = [];
+        foreach ($this->connection->fetchAllAssociative(\sprintf('SELECT id::text AS id, is_active, merged_into_id IS NOT NULL AS is_alias FROM %s WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) ORDER BY id', $this->name($step->table)), ['company' => $companyId->toRfc4122(), 'ids' => self::array($ids)]) as $row) {
+            $id = Rows::text($row['id']);
+            $isAlias = Rows::bool($row['is_alias']);
+            if (!isset($staying[$id])) {
+                $taken[] = $id;
+                $counted += $isAlias ? 0 : 1;
+            } elseif (!$isAlias && Rows::bool($row['is_active'])) {
+                $switchedOff[] = $id;
+            }
+        }
+        $picked->take($position, $taken, $counted, $switchedOff);
     }
 
-    /**
-     * @param array<int, list<string>> $picked
-     *
-     * @return array<string, array<string, int>>
-     */
-    private function counted(ErasurePlan $plan, array $picked): array
+    /** @return list<string> */
+    private function idsOn(ErasurePlan $plan, PickedRows $picked, string $table): array
+    {
+        return array_merge(...array_map(static fn (int $position): array => $picked->taken[$position] ?? [], $plan->stepsOn($table)));
+    }
+
+    /** @return array<string, array<string, int>> */
+    private function counted(ErasurePlan $plan, PickedRows $picked): array
     {
         $counts = [];
-        foreach ($plan->steps as $position => $step) {
-            if (null !== $step->counted) {
-                $counts[$step->part][$step->counted] = ($counts[$step->part][$step->counted] ?? 0) + \count($picked[$position]);
+        $add = static function (ErasedRows $step, ?string $word, int $rows) use (&$counts): void {
+            if (null !== $word) {
+                $counts[$step->part][$word] = ($counts[$step->part][$word] ?? 0) + $rows;
             }
+        };
+        foreach ($plan->steps as $position => $step) {
+            $add($step, $step->counted, $picked->counted[$position]);
+            $add($step, $step->archived, \count($picked->switchedOff[$position]));
         }
 
         return $counts;

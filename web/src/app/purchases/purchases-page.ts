@@ -135,7 +135,9 @@ export class PurchasesPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickVendors(companyId, asked);
-    return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
+    return (
+      found?.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name })) ?? null
+    );
   }
 
   private async reload(companyId: string): Promise<void> {

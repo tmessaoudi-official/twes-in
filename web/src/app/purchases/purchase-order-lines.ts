@@ -21,7 +21,7 @@ import { LineRefusals, refusedOn } from '../shared/documents/line-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { DecimalInput } from '../shared/form/decimal-input';
-import { PickField, type PickOption } from '../shared/form/pick-field';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
 import { type LineGroup, lineGroup } from './purchase-order-forms';
 import { PurchasesFacade } from './purchases-facade';
 import type { ProductOption } from './purchases-types';
@@ -91,10 +91,11 @@ export class PurchaseOrderLines {
     () => this.companyId(),
     'purchase-order-options',
   );
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const companyId = this.companyId();
     if (companyId === '') return [];
     const products = await this.facade.pickProducts(companyId, { words });
+    if (products === null) return null;
     for (const product of products) this.found.set(product.id, product);
     return products.map(option);
   };

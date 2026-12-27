@@ -15,6 +15,7 @@ use App\Identity\Infrastructure\Session\PostgresSessionHandler;
 use App\Kernel;
 use App\Module\Invoices\Application\FacturX\CiiInvoiceXml;
 use App\Shared\Infrastructure\Intl\CatalogueLanguages;
+use App\Shared\Infrastructure\Intl\JsonCurrencyWords;
 use App\Shared\Infrastructure\Logging\ChannelStreams;
 use App\Shared\Infrastructure\Scheduler\ClockPutBack;
 use App\Tests\Support\Events\HandOverEvents;
@@ -48,6 +49,7 @@ final class StatefulServicesTest extends TestCase
     private const array LISTED = [
         AuditVocabulary::class => 'a memo of the audit actions every class declares, the same for every request',
         CatalogueLanguages::class => 'a memo of config/languages.json, the same for every request',
+        JsonCurrencyWords::class => 'a memo of config/currencies.json, the same for every request',
         YamlFiscalPresets::class => 'a memo of the fiscal presets under config/fiscal, the same for every request',
         ClockPutBack::class => 'the moment a consumer last looked at the clock, kept across its messages on purpose: forgotten between two, a clock put back while the first ran would go unseen',
         ShippedTextFiles::class => 'a memo of the shipped text files, the same for every request; what a company worded is OverridingTranslator\'s, which resets',

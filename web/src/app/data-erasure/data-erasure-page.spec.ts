@@ -9,6 +9,7 @@ import {
   provideTranslateLoader,
   provideTranslateService,
   TranslateLoader,
+  TranslateService,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
@@ -19,6 +20,7 @@ import {
   SETTINGS_STORAGE,
   SettingsFacade,
 } from '../shared/settings/settings-facade';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { StepUp } from '../shared/step-up/step-up';
 import { Feedback } from '../shared/feedback/feedback';
 import {
@@ -47,6 +49,7 @@ const PREVIEW: ErasurePreview = {
   parts: [
     { part: 'stock_map', counts: { floors: 1, places: 6, structures: 9 } },
     { part: 'drafts', counts: { drafts: 17, quotes: 23 } },
+    { part: 'customers', counts: { customers: 4, archived: 3, price_lists: 0 } },
   ],
   pending: null,
 };
@@ -60,6 +63,14 @@ const ERASURE: Erasure = {
   kinds: ['venue_area'],
 };
 
+/** The API's answer: every part alone, or the parts asked, with the erasure that waits. */
+const answering =
+  (pending: Erasure | null) =>
+  async (_companyId: string, together: readonly string[] = []): Promise<ErasurePreview> => ({
+    parts: PREVIEW.parts.filter(({ part }) => together.length === 0 || together.includes(part)),
+    pending,
+  });
+
 describe('DataErasurePage', () => {
   let fixture: ComponentFixture<DataErasurePage>;
   let proved = true;
@@ -67,7 +78,7 @@ describe('DataErasurePage', () => {
   const shown: (readonly ErasurePreviewLine[])[] = [];
   const showComing = signal(true);
   const api = {
-    preview: vi.fn<(companyId: string) => Promise<ErasurePreview>>(),
+    preview: vi.fn<(companyId: string, together?: readonly string[]) => Promise<ErasurePreview>>(),
     erase: vi.fn<(companyId: string, parts: readonly string[]) => Promise<Erasure>>(),
     pending: vi.fn<(companyId: string) => Promise<Erasure | null>>(),
     undo: vi.fn(),
@@ -110,7 +121,7 @@ describe('DataErasurePage', () => {
     answer = true;
     shown.length = 0;
     showComing.set(true);
-    api.preview.mockReset().mockResolvedValue(PREVIEW);
+    api.preview.mockReset().mockImplementation(answering(null));
     api.erase.mockReset();
     api.pending.mockReset().mockResolvedValue(null);
     stepUp.request.mockClear();
@@ -164,16 +175,17 @@ describe('DataErasurePage', () => {
     await open();
     await confirmIdentity();
 
-    expect(api.preview).toHaveBeenCalledWith('c1');
+    expect(api.preview).toHaveBeenCalledWith('c1', []);
     expect(q('erasure-confirmed')).not.toBeNull();
     expect(q('erasure-part-stock_map')).not.toBeNull();
     expect(q('erasure-part-drafts')).not.toBeNull();
-    expect(q('erasure-coming-products')?.textContent).toContain('shell.soon');
+    expect(q('erasure-part-customers')).not.toBeNull();
+    expect(q('erasure-coming-files')?.textContent).toContain('shell.soon');
     expect((q('erasure-review') as HTMLButtonElement).disabled).toBe(true);
 
     showComing.set(false);
     await settle();
-    expect(q('erasure-coming-products')).toBeNull();
+    expect(q('erasure-coming-files')).toBeNull();
   });
 
   it('says a count that failed in place of the parts, and counts again on « Réessayer »', async () => {
@@ -211,12 +223,12 @@ describe('DataErasurePage', () => {
     await choose('stock_map');
     api.erase.mockResolvedValue(ERASURE);
     // Counted again for the dry run, then once more after the erasure, which the API now names as waiting.
-    api.preview.mockResolvedValueOnce(PREVIEW).mockResolvedValue({ ...PREVIEW, pending: ERASURE });
+    api.preview.mockImplementationOnce(answering(null)).mockImplementation(answering(ERASURE));
 
     q('erasure-review')!.click();
     await settle();
 
-    expect(api.preview).toHaveBeenCalledTimes(3);
+    expect(api.preview.mock.calls.map(([, together]) => together)).toEqual([[], ['stock_map'], []]);
     expect(shown).toEqual([
       [
         {
@@ -228,6 +240,69 @@ describe('DataErasurePage', () => {
     expect(api.erase).toHaveBeenCalledWith('c1', ['stock_map']);
     expect(effectToasts()).toEqual(['data_erasure.erased:annulable']);
     expect(TestBed.inject(PendingErasure).erasure()).toEqual(ERASURE);
+  });
+
+  // A customer only a draft names goes with the drafts, and is switched off without them: the parts chosen are counted as
+  // they would go together, while the list keeps saying what each would take alone.
+  it('counts the parts chosen together for the dry run, in the page’s order', async () => {
+    await open();
+    await confirmIdentity();
+    await choose('customers');
+    await choose('drafts');
+    answer = false;
+    api.preview.mockResolvedValueOnce({
+      parts: [
+        { part: 'drafts', counts: { drafts: 17, quotes: 23 } },
+        { part: 'customers', counts: { customers: 7, archived: 0, price_lists: 0 } },
+      ],
+      pending: null,
+    });
+    const said = vi.spyOn(TestBed.inject(TranslateService), 'instant');
+
+    q('erasure-review')!.click();
+    await settle();
+
+    expect(api.preview).toHaveBeenLastCalledWith('c1', ['drafts', 'customers']);
+    expect(shown[0]?.map((line) => line.label)).toEqual([
+      'data_erasure.parts.drafts.title',
+      'data_erasure.parts.customers.title',
+    ]);
+    expect(said).toHaveBeenCalledWith('data_erasure.parts.customers.short', {
+      customers: 7,
+      archived: 0,
+      price_lists: 0,
+    });
+    expect(q('erasure-part-stock_map')).not.toBeNull();
+  });
+
+  it('still opens the dry run when a change elsewhere has the list counted again meanwhile', async () => {
+    await open();
+    await confirmIdentity();
+    await choose('stock_map');
+    answer = false;
+    let counted: (preview: ErasurePreview) => void = () => undefined;
+    api.preview.mockReturnValueOnce(new Promise((resolve) => (counted = resolve)));
+
+    q('erasure-review')!.click();
+    TestBed.inject(LiveChanges).readAgain();
+    await settle();
+    counted(PREVIEW);
+    await settle();
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no dry run when another erasure was made meanwhile', async () => {
+    await open();
+    await confirmIdentity();
+    await choose('stock_map');
+    api.preview.mockResolvedValueOnce({ ...PREVIEW, pending: ERASURE });
+
+    q('erasure-review')!.click();
+    await settle();
+
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(q('erasure-waiting')).not.toBeNull();
   });
 
   it('erases nothing when the dry run is answered « Retour »', async () => {

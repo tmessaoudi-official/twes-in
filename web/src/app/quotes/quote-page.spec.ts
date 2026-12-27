@@ -2394,6 +2394,18 @@ describe('QuotePage', () => {
     const quantityOf = (line: number) =>
       (q(`line-${line}-quantity`) as HTMLInputElement | null)?.value ?? null;
 
+    /** « Aucun produit » would be a lie: the reading got no answer, so the person scans again. */
+    it('says a scan failed when its product could not be read, and adds no line', async () => {
+      scans.named.mockResolvedValue(drill);
+      fixture = TestBed.createComponent(QuotePage);
+      await settle();
+      facade.pickProducts.mockResolvedValueOnce(null as never);
+
+      expect(await scanned('3017620422003')).toEqual({ kind: 'refused', key: 'scan.failed' });
+      await settle();
+      expect((q('line-0-description') as HTMLInputElement | null)?.value ?? '').toBe('');
+    });
+
     it('starts a new quote with the product a scan card sent here, once', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       scans.named.mockResolvedValue(drill);

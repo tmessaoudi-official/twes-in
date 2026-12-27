@@ -291,6 +291,7 @@ describe('DeliveryNotePage', () => {
       ],
     }),
     hasPermission: (permission: string) => granted.has(permission),
+    grantedByRole: (permission: string) => granted.has(permission),
     hasModule: (module: string) => modules.has(module),
   };
   let fixture: ComponentFixture<DeliveryNotePage>;
@@ -2303,6 +2304,8 @@ describe('DeliveryNotePage', () => {
   });
 
   it('links to the quote it delivers, and says nothing of a quote when it delivers none', async () => {
+    granted.add('quote.read');
+    modules.add('quotes');
     note.set({ ...validated, quote: { quoteId: 'q1', number: 'DEV-2026-10-00003' } });
     await open('n1');
     const link = q('delivery-note-quote-link');
@@ -2965,6 +2968,18 @@ describe('DeliveryNotePage', () => {
       (q(`line-${line}-quantity`) as HTMLInputElement | null)?.value ?? null;
 
     beforeEach(() => granted.add('product.read'));
+
+    /** « Aucun produit » would be a lie: the reading got no answer, so the person scans again. */
+    it('says a scan failed when its product could not be read, and adds no line', async () => {
+      scans.named.mockResolvedValue(laptop);
+      fixture = TestBed.createComponent(DeliveryNotePage);
+      await settle();
+      facade.pickProducts.mockResolvedValueOnce(null as never);
+
+      expect(await scanned('3017620422003')).toEqual({ kind: 'refused', key: 'scan.failed' });
+      await settle();
+      expect((q('line-0-description') as HTMLInputElement | null)?.value ?? '').toBe('');
+    });
 
     it('starts a new document with the product a scan card sent here, once', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

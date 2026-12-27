@@ -72,6 +72,7 @@ use App\Tests\Support\InMemoryTaxComponents;
 use App\Tests\Support\InMemoryUnits;
 use App\Tests\Support\RecordingDomainEvents;
 use App\Tests\Support\RecordingInvoiceTemplate;
+use App\Tests\Support\ShippedCurrencyWords;
 use App\Tests\Support\ShippedFiscalPresets;
 use App\Tests\Support\ShippedMentionWording;
 use PHPUnit\Framework\TestCase;
@@ -126,6 +127,7 @@ final class PrintInvoiceTest extends TestCase
             new FakeTransactions(),
             new DocumentNames($this->taxes),
             self::createStub(PassFailures::class),
+            ShippedCurrencyWords::catalogue(),
         );
     }
 

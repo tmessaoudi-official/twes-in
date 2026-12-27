@@ -84,6 +84,37 @@ final class StockCountReadsTest extends KernelTestCase
         self::assertTrue($this->movements()->countedSince($this->screws->getId(), $this->shelf->getId(), $this->at('2026-09-01 00:00'), Uuid::v7(), $this->company->getId()));
     }
 
+    /**
+     * Counted to zero by an erasure undone since, the place reads as it did before: no count stands on what came before
+     * it, and nothing moved since the last count.
+     */
+    public function testACountAnUndoneErasureWroteIsNoCountAndWhatTookItBackNoMovement(): void
+    {
+        $this->save(StockMovement::receipt($this->screws, $this->shelf, '2', null, $this->at('2026-09-01 09:00')));
+        $this->save(StockMovement::count($this->screws, $this->shelf, '0', '2', null, $this->at('2026-09-01 10:00')));
+        $reset = StockMovement::countedByErasure($this->screws, $this->shelf, '4.000', Uuid::v7(), Uuid::v7(), $this->at('2026-09-02 10:00'));
+        $this->save($reset);
+        self::assertTrue($this->movements()->countedSince($this->screws->getId(), $this->shelf->getId(), $this->at('2026-09-02 00:00'), null, $this->company->getId()), 'while it stands, it is one');
+
+        $this->save(StockMovement::erasureTakenBack($reset, Uuid::v7(), $this->at('2026-09-02 11:00')));
+
+        self::assertFalse($this->movements()->countedSince($this->screws->getId(), $this->shelf->getId(), $this->at('2026-09-02 00:00'), null, $this->company->getId()));
+        self::assertFalse($this->movements()->movedSinceLastCount($this->screws->getId(), $this->shelf->getId(), $this->company->getId()));
+
+        $this->save(StockMovement::receipt($this->screws, $this->shelf, '1', null, $this->at('2026-09-01 12:00')));
+        self::assertTrue($this->movements()->movedSinceLastCount($this->screws->getId(), $this->shelf->getId(), $this->company->getId()), 'the last count is the one before it');
+    }
+
+    /** Only what an erasure counted is taken back so: a person's count is put right by counting again. */
+    public function testAPersonsCountIsNotTakenBackAsAnErasuresIs(): void
+    {
+        $count = StockMovement::count($this->screws, $this->shelf, '10', '0', null, $this->at('2026-09-01 10:00'));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Only what an erasure counted to zero is taken back with it.');
+        StockMovement::erasureTakenBack($count, Uuid::v7(), $this->at('2026-09-02 10:00'));
+    }
+
     /** Another company's movement, rewritten to name this company's product and place. */
     private function foreignRow(StockMovement $movement): void
     {

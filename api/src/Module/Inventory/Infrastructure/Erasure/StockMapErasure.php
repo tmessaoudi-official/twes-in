@@ -37,7 +37,7 @@ final readonly class StockMapErasure implements DeclaresErasure
     {
         return [
             ErasureReference::link('stock_location', 'spot_id', 'venue_spot', 'A place stays when the plan goes, only its drawing goes with it, and the undo draws it again.'),
-            ErasureReference::ignore('stock_movement', 'source_id', null, 'A movement comes from an issued or validated document or a count, never a draft, a quote or the plan.'),
+            ErasureReference::ignore('stock_movement', 'source_id', null, 'A movement comes from an issued or validated document, or from a count or the erasure that wrote it, never a draft, a quote or the plan.'),
         ];
     }
 

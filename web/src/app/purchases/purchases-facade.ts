@@ -83,11 +83,11 @@ export class PurchasesFacade {
    * The few vendors or products a person means while typing, and — by id — exactly the records an open order names. A
    * search that fails answers nothing and says so in `error`, rather than reading as "nothing found".
    */
-  async pickVendors(companyId: string, asked: PickAsked): Promise<VendorOption[]> {
+  async pickVendors(companyId: string, asked: PickAsked): Promise<VendorOption[] | null> {
     return this.pick(() => this.api.pickVendors(companyId, asked));
   }
 
-  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
+  async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[] | null> {
     return this.pick(() => this.api.pickProducts(companyId, asked));
   }
 
@@ -217,7 +217,7 @@ export class PurchasesFacade {
 
   /** The company's members « Reçu par » offers; none when they cannot be read, which the screen says. */
   async receivers(companyId: string): Promise<ReceiverContact[]> {
-    return this.pick(() => this.api.receivers(companyId));
+    return (await this.pick(() => this.api.receivers(companyId))) ?? [];
   }
 
   clearError(): void {
@@ -225,13 +225,16 @@ export class PurchasesFacade {
     this.refusedSignal.set(null);
   }
 
-  /** A picker's own call: it never marks the screen busy, because a person is typing while it runs. */
-  private async pick<T>(call: () => Promise<T[]>): Promise<T[]> {
+  /**
+   * A picker's own call: it never marks the screen busy, because a person is typing while it runs. Null when no answer
+   * came, which must not read as nothing found.
+   */
+  private async pick<T>(call: () => Promise<T[]>): Promise<T[] | null> {
     try {
       return await call();
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

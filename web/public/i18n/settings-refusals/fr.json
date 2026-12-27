@@ -10,6 +10,8 @@
       "invalid_late_fee_tiers": "Jusqu’à cinq frais séparés par des points-virgules, chacun un montant ou un pourcentage du reste dû (exemple : 5 ; 10 ; 2 %).",
       "invalid_reminder_stages": "Jusqu’à cinq nombres de jours de retard, de trois chiffres au plus, séparés par des virgules (exemple : 7, 15, 30).",
       "vat_rounding_point_not_in_preset": "Refusé : le pays de l’entreprise n’autorise que l’arrondi une fois par taux, celui de la facture électronique (EN 16931).",
+      "tax_basis_not_in_preset": "Refusé : le pays de l’entreprise n’autorise que des prix tapés hors taxes.",
+      "currency_without_words": "Refusé : un total en {{currency}} ne s’écrit pas encore en lettres, seulement en {{currencies}}. Laissez ce réglage désactivé.",
       "unknown_late_fee_tax": "Refusé : votre entreprise n’a pas de taxe {{tax}}. Choisissez parmi ses taxes de ligne.",
       "late_fee_tax_retired": "Refusé : la taxe {{tax}} est retirée. Réactivez-la dans la fiscalité ou choisissez-en une autre.",
       "late_fee_tax_not_on_lines": "Refusé : {{tax}} se compte sur tout le document, pas sur une ligne. Choisissez une taxe de ligne, comme la TVA.",

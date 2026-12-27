@@ -738,6 +738,7 @@
       "time": "Saisissez une heure valide, par exemple 9h05.",
       "colour": "Saisissez une couleur au format #rrggbb, par exemple #1f6feb."
     },
+    "search_unanswered": "La recherche n’a pas abouti.",
     "email_typo": "Vouliez-vous dire :",
     "phone": {
       "country": "Indicatif du pays",
@@ -1411,6 +1412,7 @@
       "refused": {
         "not_issued": "Un brouillon n’a pas de Factur-X : il s’écrit une fois la facture émise.",
         "preset_not_supported": "Factur-X ne s’écrit que pour une entreprise française.",
+        "prices_include_tax": "Les prix de ce document sont tapés taxes comprises : Factur-X n’écrit que des prix hors taxes. Remettez le PDF émis.",
         "incomplete_document": "Il manque ce que la norme EN 16931 demande. Complétez-le, puis téléchargez à nouveau :",
         "pdf_not_conformant": "Le fichier Factur-X obtenu ne respecte pas toutes les règles Factur-X et PDF/A-3 : il n’est pas remis, et un nouveau téléchargement donnerait le même. Le PDF émis reste disponible ; signalez ce problème."
       },
@@ -1633,7 +1635,8 @@
         "invoiced": "Déjà facturé : sa facture est émise",
         "nothing_left": "Déjà sur une facture, brouillon compris : plus rien à facturer",
         "other_customer": "D’un autre client : une facture ne s’adresse qu’à un seul",
-        "other_establishment": "D’un autre établissement : chacun numérote ses propres factures"
+        "other_establishment": "D’un autre établissement : chacun numérote ses propres factures",
+        "other_tax_basis": "Prix tapés autrement : les prix d’une facture sont tous hors taxes, ou tous taxes comprises"
       }
     }
   },
@@ -3532,42 +3535,22 @@
     "undone": "Effacement annulé : tout est revenu.",
     "parts": {
       "stock_map": {
-        "title": "Plan du stock",
-        "inline": "plan du stock",
-        "count": "{{floors}} {floors, plural, one {étage} other {étages}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {élément du bâtiment} other {éléments du bâtiment}}",
-        "short": "{{floors}} {floors, plural, one {étage} other {étages}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {élément} other {éléments}}",
-        "effect": "Le plan redevient vide ; les emplacements eux-mêmes restent."
+        "inline": "plan du stock"
       },
       "drafts": {
-        "title": "Brouillons et devis",
-        "inline": "brouillons et devis",
-        "count": "{{drafts}} {drafts, plural, one {brouillon} other {brouillons}}, {{quotes}} devis",
-        "short": "{{drafts}} {drafts, plural, one {brouillon} other {brouillons}}, {{quotes}} devis",
-        "effect": "Rien d’émis : effacés entièrement. Un brouillon qu’une facture récurrente copie, et un devis qu’une facture émise cite, restent."
+        "inline": "brouillons et devis"
       },
       "products": {
-        "title": "Produits et tarifs",
-        "effect": "Ceux qui figurent sur un document émis sont archivés, pas effacés : le document garde sa ligne."
+        "inline": "produits et tarifs"
       },
       "customers": {
-        "title": "Clients",
-        "effect": "Même règle : un client facturé est archivé ; les autres sont effacés."
+        "inline": "clients"
       },
       "vendors": {
-        "title": "Fournisseurs",
-        "effect": "Un fournisseur lié à une dépense enregistrée est archivé."
+        "inline": "fournisseurs"
       },
       "stock_reset": {
-        "title": "Stock remis à zéro",
-        "effect": "Un comptage à zéro par ligne : chaque quantité revient à zéro, l’historique des mouvements reste entier."
-      },
-      "files": {
-        "title": "Fichiers et photos",
-        "effect": "Photos de produits et fichiers importés ; les PDF des documents émis restent."
-      },
-      "settings": {
-        "title": "Réglages remis par défaut",
-        "effect": "Le profil, la numérotation et la fiscalité ne bougent pas."
+        "inline": "stock remis à zéro"
       }
     },
     "banner": {

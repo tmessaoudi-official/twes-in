@@ -23,6 +23,7 @@ use App\Fiscal\Application\Preset\PresetRegime;
 use App\Fiscal\Application\Preset\PresetTaxComponent;
 use App\Fiscal\Application\Preset\PresetUnit;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\RoundingRule;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\IdentifierCheck;
 use App\Fiscal\Domain\ValueObject\RetentionStart;
@@ -89,6 +90,12 @@ final readonly class PresetReader
             $this->refuse('rounding.vat_points', 'must allow the default vat_point, '.$vatPoint->value);
         }
 
+        $basis = TaxBasis::from($this->string($rounding, 'tax_basis', 'rounding.tax_basis'));
+        $bases = array_map(static fn (string $one): TaxBasis => TaxBasis::from($one), $this->strings($rounding, 'tax_bases', 'rounding.tax_bases'));
+        if (!\in_array($basis, $bases, true)) {
+            $this->refuse('rounding.tax_bases', 'must allow the default tax_basis, '.$basis->value);
+        }
+
         return new FiscalPreset(
             $country,
             $currency,
@@ -96,7 +103,8 @@ final readonly class PresetReader
             $languages,
             $vatPoint,
             $vatPoints,
-            TaxBasis::from($this->string($rounding, 'tax_basis', 'rounding.tax_basis')),
+            $basis,
+            $bases,
             $this->identifiers($this->node($config, 'identifiers', 'identifiers'), $country),
             $this->components($this->node($config, 'tax_components', 'tax_components'), $minorUnit),
             $this->regimes($this->node($config, 'customer_tax_regimes', 'customer_tax_regimes'), 'customer_tax_regimes'),
@@ -113,6 +121,7 @@ final readonly class PresetReader
             $this->eInvoicingFormats($config),
             $this->parties($config),
             RetentionStart::from($this->string($config, 'retention_counted_from', 'retention_counted_from')),
+            RoundingRule::from($this->string($rounding, 'mode', 'rounding.mode')),
         );
     }
 

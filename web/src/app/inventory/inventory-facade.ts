@@ -162,13 +162,13 @@ export class InventoryFacade {
    * or not. A search that fails answers nothing and says so in `error`, rather than reading as "nothing found":
    * what the picker could not ask for is not the same as what does not exist.
    */
-  async pickProducts(companyId: string, asked: PickAsked): Promise<StockProductOption[]> {
+  async pickProducts(companyId: string, asked: PickAsked): Promise<StockProductOption[] | null> {
     // A picker never marks the screen busy, because a person is typing while it runs.
     try {
       return await this.api.pickProducts(companyId, asked);
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 
@@ -189,12 +189,12 @@ export class InventoryFacade {
   }
 
   /** The few vendors a person means while typing, by id the ones a movement names; never marks the screen busy. */
-  async pickVendors(companyId: string, asked: PickAsked): Promise<StockVendorOption[]> {
+  async pickVendors(companyId: string, asked: PickAsked): Promise<StockVendorOption[] | null> {
     try {
       return await this.api.pickVendors(companyId, asked);
     } catch (error) {
       this.state.fail(error);
-      return [];
+      return null;
     }
   }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../shared/errors/said-already';
@@ -9,10 +9,17 @@ import { failureOf, isUnreachable, unknownRefusal } from '../shared/errors/unkno
 import { refusalsIn } from '../shared/form/field-refusals';
 
 /** The parts « Effacer des données » offers today, in the page's order. */
-export const ERASURE_PARTS = ['stock_map', 'drafts'] as const;
+export const ERASURE_PARTS = [
+  'stock_map',
+  'drafts',
+  'products',
+  'customers',
+  'vendors',
+  'stock_reset',
+] as const;
 export type ErasurePart = (typeof ERASURE_PARTS)[number];
 
-/** What a part would take now, by the word the page counts it under (« floors », « quotes »). */
+/** What a part would take now, by the word the page counts it under (« floors », « archived »). */
 export interface PartCounts {
   readonly part: ErasurePart;
   readonly counts: Readonly<Record<string, number>>;
@@ -46,17 +53,23 @@ export type ErasureError =
   | 'erasure_undone'
   | 'erasure_conflict'
   | 'erasure_names_deleted'
+  | 'erasure_stock_counted_since'
+  | 'erasure_stock_product_merged'
+  | 'erasure_stock_serial_back'
+  | 'erasure_stock_period_closed'
   | 'no_part'
   | 'unknown_part';
 
 /**
  * Thrown when the API refuses; carries the code, and the table to look in: for a conflict the one something new stands
- * in, for a record deleted since the one it was in.
+ * in, for a record deleted since the one it was in. `named` is what the sentence of a stock left at zero names: the
+ * product, the place, the serial number.
  */
 export class ErasureRefused extends Error {
   constructor(
     readonly code: ErasureError | UnknownRefusal,
     readonly table: string | null = null,
+    readonly named: Readonly<Record<string, string>> = {},
   ) {
     super(codeText(code));
   }
@@ -70,9 +83,17 @@ export class ErasureRefused extends Error {
 export class DataErasureApi {
   private readonly http = inject(HttpClient);
 
-  /** What each part would take, counted now; only within minutes of proving who is at the screen. */
-  async preview(companyId: string): Promise<ErasurePreview> {
-    return this.call(() => this.http.get<ErasurePreview>(`${base(companyId)}/data-erasure`));
+  /**
+   * What would go, counted now; only within minutes of proving who is at the screen. Each part as it would go alone, or
+   * the parts named as they would go together: a customer only a draft names is erased with the drafts, and switched off
+   * without them.
+   */
+  async preview(companyId: string, together: readonly ErasurePart[] = []): Promise<ErasurePreview> {
+    let params = new HttpParams();
+    for (const part of together) params = params.append('parts[]', part);
+    return this.call(() =>
+      this.http.get<ErasurePreview>(`${base(companyId)}/data-erasure`, { params }),
+    );
   }
 
   async erase(companyId: string, parts: readonly ErasurePart[]): Promise<Erasure> {
@@ -114,6 +135,10 @@ const CODES: readonly ErasureError[] = [
   'erasure_undone',
   'erasure_conflict',
   'erasure_names_deleted',
+  'erasure_stock_counted_since',
+  'erasure_stock_product_merged',
+  'erasure_stock_serial_back',
+  'erasure_stock_period_closed',
   'no_part',
   'unknown_part',
 ];
@@ -136,6 +161,19 @@ function refusal(error: unknown): ErasureRefused {
   const known = CODES.find((candidate) => candidate === code);
   return refusedFor(
     error,
-    new ErasureRefused(known ?? unknownRefusal(error), typeof table === 'string' ? table : null),
+    new ErasureRefused(
+      known ?? unknownRefusal(error),
+      typeof table === 'string' ? table : null,
+      known?.startsWith('erasure_stock_') === true ? namedIn(body) : {},
+    ),
   );
+}
+
+/** What a stock's refusal names beside its code. */
+function namedIn(body: unknown): Record<string, string> {
+  const named: Record<string, string> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (key !== 'error' && typeof value === 'string') named[key] = value;
+  }
+  return named;
 }

@@ -29,17 +29,29 @@ final readonly class ReadErasures
     }
 
     /**
-     * Counted now, without touching anything.
+     * Counted now, without touching anything: each part as it would go alone, or, for the parts asked, all of them as they
+     * would go together, a customer only a draft names being erased with the drafts and switched off without them.
+     *
+     * @param mixed $parts null for the page's list
      *
      * @return list<array{part: string, counts: array<string, int>}>
      *
      * @throws OwnerOnly
      * @throws StepUpRequired
+     * @throws NoPartChosen
+     * @throws UnknownErasurePart
      */
-    public function preview(Company $company, Uuid $actorUserId): array
+    public function preview(Company $company, Uuid $actorUserId, mixed $parts = null): array
     {
         $this->gate->provedOwner($company, $actorUserId);
-        $counted = $this->catalogue->shaped($this->store->count($company->getId(), $this->catalogue->stepsOf(ErasureCatalogue::PARTS), $this->catalogue->references()), ErasureCatalogue::PARTS);
+        $counted = [];
+        foreach (null === $parts ? array_chunk(ErasureCatalogue::PARTS, 1) : [$this->catalogue->chosen($parts)] as $together) {
+            $counts = $this->store->count($company->getId(), $this->catalogue->stepsOf($together), $this->catalogue->references());
+            foreach ($this->catalogue->actsOf($together) as $act) {
+                $counts[$act->part()][$act->counted()] = $act->count($company);
+            }
+            $counted += $this->catalogue->shaped($counts, $together);
+        }
 
         return array_map(static fn (string $part, array $counts): array => ['part' => $part, 'counts' => $counts], array_keys($counted), array_values($counted));
     }

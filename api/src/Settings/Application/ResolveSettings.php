@@ -14,6 +14,7 @@ use App\Settings\Domain\Repository\SettingRepository;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingChain;
 use App\Settings\Domain\ValueObject\SettingDefinition;
+use App\Settings\Domain\ValueObject\SettingLevel;
 
 /**
  * Walks a chain for one context: the most specific level holding a value wins, down to the default, which is the
@@ -66,6 +67,20 @@ final readonly class ResolveSettings
         $definition = $this->catalog->definitionOf($key) ?? throw new UnknownSetting(\sprintf('No setting is declared as %s.', $key));
 
         return $this->resolve($key, $definition, $this->stored($context->addresses($definition->chain))[$key] ?? [], $this->countryDefaults($context));
+    }
+
+    /**
+     * What would be in force once this level holds nothing of its own.
+     *
+     * @throws UnknownSetting
+     */
+    public function without(SettingContext $context, string $key, SettingLevel $level): ResolvedSetting
+    {
+        $definition = $this->catalog->definitionOf($key) ?? throw new UnknownSetting(\sprintf('No setting is declared as %s.', $key));
+        $stored = $this->stored($context->addresses($definition->chain))[$key] ?? [];
+        unset($stored[$level->value]);
+
+        return $this->resolve($key, $definition, $stored, $this->countryDefaults($context));
     }
 
     /**

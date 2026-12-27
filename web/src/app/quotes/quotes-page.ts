@@ -131,11 +131,13 @@ export class QuotesPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, asked);
-    return found.map((customer) => ({
-      id: customer.id,
-      code: customer.number,
-      name: customer.name,
-    }));
+    return (
+      found?.map((customer) => ({
+        id: customer.id,
+        code: customer.number,
+        name: customer.name,
+      })) ?? null
+    );
   }
 
   private async reload(companyId: string): Promise<void> {

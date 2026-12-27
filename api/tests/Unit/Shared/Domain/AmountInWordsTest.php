@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Domain;
 
 use App\Shared\Domain\Service\AmountInWords;
+use App\Shared\Domain\ValueObject\Currency\CurrencyWords;
+use App\Tests\Support\ShippedCurrencyWords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -74,11 +76,36 @@ final class AmountInWordsTest extends TestCase
         yield 'arabic zero' => ['0.000', 'TND', 'ar', 'صفر دينار'];
         yield 'arabic dollars and cents' => ['15.25', 'USD', 'ar', 'خمسة عشر دولارا وخمسة وعشرون سنتا'];
         yield 'arabic has no words for the euro yet' => ['12.00', 'EUR', 'ar', null];
+        yield 'dirhams and centimes' => ['1234.56', 'MAD', 'fr', 'mille deux cent trente-quatre dirhams et cinquante-six centimes'];
+        yield 'english dirhams' => ['1.01', 'MAD', 'en', 'one dirham and one centime'];
+        yield 'arabic dirhams three to ten count the plural' => ['3.10', 'MAD', 'ar', 'ثلاثة دراهم وعشرة سنتيمات'];
+        yield 'arabic dirhams eleven and more count the accusative singular' => ['11.12', 'MAD', 'ar', 'أحد عشر درهما واثنا عشر سنتيما'];
+        yield 'arabic dirhams one and two' => ['2.01', 'MAD', 'ar', 'درهمان وسنتيم واحد'];
+        yield 'an algerian dinar parts into a hundred centimes, not a thousand millimes' => ['80.50', 'DZD', 'fr', 'quatre-vingts dinars et cinquante centimes'];
+        yield 'english algerian dinars' => ['1000.00', 'DZD', 'en', 'one thousand dinars'];
+        yield 'arabic algerian dinars' => ['12.25', 'DZD', 'ar', 'اثنا عشر دينارا وخمسة وعشرون سنتيما'];
     }
 
     #[DataProvider('amounts')]
     public function testSpellsAnAmountOutInTheDocumentsLanguage(string $amount, string $currency, string $language, ?string $words): void
     {
-        self::assertSame($words, AmountInWords::of($amount, $currency, $language));
+        self::assertSame($words, AmountInWords::of($amount, ShippedCurrencyWords::catalogue()->of($currency), $language));
+    }
+
+    /** The nouns are data, so the grammar meets any a catalogue may bring: « de » elides before a vowel, not before a y. */
+    public function testAMillionElidesDeBeforeAVowelOfTheNounOnly(): void
+    {
+        $words = static fn (string $one, string $several): CurrencyWords => new CurrencyWords('XXX', 0, ['fr' => ['unit' => [$one, $several], 'part' => ['', '']]]);
+
+        self::assertSame('un million de yens', AmountInWords::of('1000000', $words('yen', 'yens'), 'fr'));
+        self::assertSame('un million d’écus', AmountInWords::of('1000000', $words('écu', 'écus'), 'fr'));
+    }
+
+    /** A currency with no smaller part (the yen) has nothing after the comma to say, and never reads one as a whole. */
+    public function testACurrencyWithoutASmallerPartSaysOnlyItsUnit(): void
+    {
+        $yen = new CurrencyWords('JPY', 0, ['en' => ['unit' => ['yen', 'yen'], 'part' => ['', '']]]);
+
+        self::assertSame('twelve yen', AmountInWords::of('12.90', $yen, 'en'));
     }
 }

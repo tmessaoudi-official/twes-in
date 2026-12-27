@@ -1256,7 +1256,7 @@ export class DataList<Row> implements OnInit {
       const records = await byIds(ids);
       this.pickNames.update((names) => ({
         ...names,
-        ...Object.fromEntries(records.map((record) => [record.id, pickText(record)])),
+        ...Object.fromEntries((records ?? []).map((record) => [record.id, pickText(record)])),
       }));
     } catch {
       // failure-kept: the id stays as the chip's text; the filter itself still applies.

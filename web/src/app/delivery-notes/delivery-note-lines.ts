@@ -44,7 +44,7 @@ import { DecimalInput } from '../shared/form/decimal-input';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { SaidOf } from '../shared/form/refused/said-of';
 import { RefusedField } from '../shared/form/refused-field';
-import { PickField, type PickOption } from '../shared/form/pick-field';
+import { PickField, type PickOption, type PickSearch } from '../shared/form/pick-field';
 import { Select, type SelectOption } from '../shared/form/select';
 import { type IssuedLine, IssuedLines } from '../shared/ui/issued-lines';
 import { LineSubstitutes } from './delivery-note-line-substitutes';
@@ -365,8 +365,9 @@ export class DeliveryNoteLines {
     () => this.companyId(),
     'delivery-note-options',
   );
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const found = await this.facade.pickProducts(this.companyId(), { words });
+    if (found === null) return null;
     for (const product of found) this.known.set(product.id, product);
     return found.map((product) => ({
       id: product.id,
@@ -470,7 +471,7 @@ export class DeliveryNoteLines {
   /** Puts a substitute on the line in place of its product, the quantity asked staying as it is. */
   protected async swapTo(line: LineGroup, productId: string): Promise<void> {
     const replaced = line.controls.productId.value;
-    const [product] = await this.facade.pickProducts(this.companyId(), { ids: [productId] });
+    const product = (await this.facade.pickProducts(this.companyId(), { ids: [productId] }))?.[0];
     // Another product chosen on the line meanwhile is the person's later word.
     if (product === undefined || line.controls.productId.value !== replaced) return;
     this.known.set(product.id, product);

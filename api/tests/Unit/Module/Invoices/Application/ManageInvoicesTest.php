@@ -11,10 +11,12 @@ namespace App\Tests\Unit\Module\Invoices\Application;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Model\Unit;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
+use App\Fiscal\Infrastructure\Preset\YamlFiscalPresets;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
@@ -69,6 +71,7 @@ use App\Tests\Support\ShelfLinePrices;
 use App\Tests\Support\ShippedDepositDeductions;
 use App\Tests\Support\ShippedFiscalPresets;
 use App\Tests\Support\ShippedLanguages;
+use App\Tests\Support\TaxIncludedPresets;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -92,6 +95,8 @@ final class ManageInvoicesTest extends TestCase
     private Company $company;
     private ChangeSettings $change;
     private InMemoryReceiverContacts $contacts;
+    /** @var \Closure(?YamlFiscalPresets=): ManageInvoices the use case, a new document's prices typed on what these presets say, the shipped ones when null */
+    private \Closure $make;
 
     protected function setUp(): void
     {
@@ -109,10 +114,90 @@ final class ManageInvoicesTest extends TestCase
         $catalog = new SettingCatalog([new BusinessDefaultSettings(ShippedLanguages::catalogue()), new InvoiceReceiverSettings()]);
         $resolve = new ResolveSettings($catalog, $settings);
         $this->change = new ChangeSettings($catalog, $settings, $resolve, new InMemoryAuditTrail($settingTransactions = new FakeTransactions()), $this->clock, $settingTransactions, new RecordingDomainEvents(), new \App\Shared\Application\Phones\TypedPhones(new \App\Shared\Infrastructure\Intl\LibPhoneNumbers(new \Symfony\Component\Translation\IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Tests\Support\RecordingLiveChanges());
-        $this->manage = new ManageInvoices($this->invoices = new InMemoryInvoices(), $transactions, $this->customers, $this->products, $this->units, $this->taxes, $this->establishments, $this->totals, $this->audit, $this->clock, new ShelfLinePrices(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), new DeliveryNoteRoom($this->sourceLines = new InMemorySourceDeliveryNoteLines(), $this->invoices), ShippedDepositDeductions::of($this->invoices, $this->totals), ShippedFiscalPresets::presets(), new InMemoryRecordVersions(), new ParameterListLimits([ListLimits::DOCUMENT_LINES => self::LINES_MOST]), new ChooseReceiver($this->contacts = new InMemoryReceiverContacts()), new ReadSetting($resolve), new GoodsAlreadyOut($this->invoices));
+        $this->invoices = new InMemoryInvoices();
+        $this->sourceLines = new InMemorySourceDeliveryNoteLines();
+        $this->contacts = new InMemoryReceiverContacts();
+        $make = fn (?YamlFiscalPresets $presets = null): ManageInvoices => new ManageInvoices($this->invoices, $transactions, $this->customers, $this->products, $this->units, $this->taxes, $this->establishments, $this->totals, $this->audit, $this->clock, new ShelfLinePrices(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), new DeliveryNoteRoom($this->sourceLines, $this->invoices), ShippedDepositDeductions::of($this->invoices, $this->totals), ShippedFiscalPresets::presets(), new InMemoryRecordVersions(), new ParameterListLimits([ListLimits::DOCUMENT_LINES => self::LINES_MOST]), new ChooseReceiver($this->contacts), new ReadSetting($resolve), new GoodsAlreadyOut($this->invoices), ShippedFiscalPresets::taxBases($presets));
+        $this->make = $make;
+        $this->manage = $make();
         $this->invoices->transactions = $transactions;
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->provision->handle($this->company);
+    }
+
+    public function testAnInvoiceKeepsTheBasisItsPricesWereTypedOnWhateverTheCompanyChoosesSince(): void
+    {
+        $included = $this->typingTaxIncluded();
+        $customer = $this->customer();
+        $line = new InvoiceLineInput(null, 'Vis', '2', $this->unit('C62')->getId(), '119', null, [$this->tax('TVA19')->getId()]);
+
+        $figures = $this->manage->preview($this->company, $this->input($customer, [$line], []), null)->totals;
+        $invoice = $this->manage->create($this->company, $this->input($customer, [$line], []), null);
+
+        self::assertSame(['200.000', '38.000', '238.000'], [$figures->subtotalNet, $figures->totalTax, $figures->total], 'a price typed tax included holds its tax');
+        self::assertSame([TaxBasis::Inclusive, '238.000'], [$invoice->getTaxBasis(), $this->totals->of($invoice)->total]);
+
+        $this->manage = ($this->make)();
+        $revised = $this->manage->revise($this->company, $invoice->getId(), $this->input($customer, [$line], [], new InvoiceHeader(customerReference: 'BC 12')), null);
+        self::assertSame([TaxBasis::Inclusive, '238.000'], [$revised->getTaxBasis(), $this->totals->of($revised)->total], 'a choice made since never moves a draft');
+        self::assertSame('238.000', $this->manage->preview($this->company, $this->input($customer, [$line], []), $invoice->getId())->totals->total);
+        self::assertSame(TaxBasis::Inclusive, $this->manage->duplicate($this->company, $invoice->getId(), null)->getTaxBasis(), 'its copy holds the prices as they were typed');
+        self::assertSame(TaxBasis::Inclusive, $this->manage->draftFromModel($this->company, $invoice->getId(), [])->getTaxBasis(), 'as does each invoice of its schedule');
+        self::assertSame([TaxBasis::Exclusive, '283.220'], [($net = $this->manage->create($this->company, $this->input($customer, [$line], []), null))->getTaxBasis(), $this->totals->of($net)->total], 'a new one is typed as the company chooses now');
+        $included->remove();
+    }
+
+    public function testADiscountOfAnInvoiceTypedTaxIncludedIsHeldToWhatItsLinesWereTypedAt(): void
+    {
+        $included = $this->typingTaxIncluded();
+        $customer = $this->customer();
+        $line = new InvoiceLineInput(null, 'Vis', '2', $this->unit('C62')->getId(), '119', null, [$this->tax('TVA19')->getId()]);
+
+        $all = $this->manage->create($this->company, $this->input($customer, [$line], [], new InvoiceHeader(discountAmount: '238')), null);
+        self::assertSame('0.000', $this->totals->of($all)->total, 'the whole of the prices typed, above their net');
+
+        try {
+            $this->manage->create($this->company, $this->input($customer, [$line], [], new InvoiceHeader(discountAmount: '238.001')), null);
+            self::fail('A discount above the prices typed was taken.');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['discountAmount', 'discount_above_total'], [$refused->field, $refused->reason]);
+        }
+        $included->remove();
+    }
+
+    public function testAProductsNetPriceNeverStartsALineTypedTaxIncluded(): void
+    {
+        $included = $this->typingTaxIncluded();
+        try {
+            $this->manage->create($this->company, $this->input($this->customer(), [new InvoiceLineInput($this->product(['TVA19'])->getId(), null, '1')], []), null);
+            self::fail('A net price was read as one typed tax included.');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['lines[0].unitPriceNet', 'price_typed_tax_included'], [$refused->field, $refused->reason]);
+        }
+        $included->remove();
+    }
+
+    public function testLinesPricedOnOneBasisNeverJoinADraftPricedOnTheOther(): void
+    {
+        $line = new InvoiceLineDetails(null, 'Vis', '1', $this->unit('C62'), '119', null, [$this->tax('TVA19')]);
+        $draft = $this->manage->create($this->company, $this->input($this->customer(), [new InvoiceLineInput(null, 'Vis', '1', $this->unit('C62')->getId(), '10', null, [])], []), null);
+
+        try {
+            $this->manage->appendLines($this->company, $draft->getId(), [$line], [], null, TaxBasis::Inclusive);
+            self::fail('A price typed tax included joined net ones.');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['lines', 'tax_basis_differs'], [$refused->field, $refused->reason]);
+        }
+        self::assertCount(1, $draft->getLines());
+    }
+
+    /** From here on the company's prices are typed tax included, on a copy of its preset that allows it. */
+    private function typingTaxIncluded(): TaxIncludedPresets
+    {
+        $included = new TaxIncludedPresets('inclusive');
+        $this->manage = ($this->make)($included->read());
+
+        return $included;
     }
 
     public function testALineNamingAProductStartsFromItAndDropsTheTaxesTheCustomersRegimeDoesNotCharge(): void

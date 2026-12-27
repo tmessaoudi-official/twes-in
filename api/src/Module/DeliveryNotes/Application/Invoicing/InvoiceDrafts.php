@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\DeliveryNotes\Application\Invoicing;
 
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
@@ -37,12 +38,13 @@ interface InvoiceDrafts
     /**
      * @param list<InvoiceLineOfNote> $lines
      * @param array<string, mixed>    $origin
+     * @param TaxBasis                $taxBasis what the lines' prices were typed on
      *
      * @throws InvoiceNotFound
      * @throws InvoiceNotDraft
      * @throws InvalidInvoice  when what a note says no longer makes an invoice line
      */
-    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId): void;
+    public function appendLines(Company $company, Uuid $id, array $lines, array $origin, ?Uuid $actorUserId, TaxBasis $taxBasis): void;
 
     /**
      * The company's invoice of this id as notes see it, read under a lock when `$locked`, or null when it has none. It

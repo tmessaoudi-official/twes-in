@@ -12,7 +12,8 @@ import type { ProductSelector } from '../shared/unoffered/unoffered-products-api
  */
 @Injectable({ providedIn: 'root', useFactory: () => inject(InvoicesFacade) })
 export abstract class LineCatalogue {
-  abstract pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]>;
+  /** The products asked for; null where no answer came. */
+  abstract pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[] | null>;
   /** The options its product picker is read under, which also say what that picker left out of what was typed. */
   abstract readonly productSelector: ProductSelector;
 

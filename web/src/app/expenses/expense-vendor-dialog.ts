@@ -9,7 +9,7 @@ import type { FormAnswer } from '../shared/feedback/request-state';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
-import type { PickOption } from '../shared/form/pick-field';
+import type { PickOption, PickSearch } from '../shared/form/pick-field';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { paidVendorForm } from './expense-forms';
 import type { ExpenseRow } from './expenses-types';
@@ -21,7 +21,7 @@ export interface ExpenseVendorDialogData {
   readonly current: PickOption;
   /** Whether the payment withheld something: its declaration, if already sent, is put right elsewhere. */
   readonly withheld: boolean;
-  readonly search: (words: string) => Promise<readonly PickOption[]>;
+  readonly search: PickSearch;
   /** Names the vendor chosen; the dialog stays open on a refusal, said under the field. */
   readonly save: (vendorId: string) => Promise<FormAnswer<ExpenseRow>>;
 }
@@ -98,9 +98,9 @@ export class ExpenseVendorDialog {
       ?.valueChanges.subscribe((id) => this.chosen.set(this.known.get(String(id)) ?? null));
   }
 
-  protected readonly search = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly search: PickSearch = async (words) => {
     const found = await this.data.search(words);
-    for (const vendor of found) this.known.set(vendor.id, vendor);
+    for (const vendor of found ?? []) this.known.set(vendor.id, vendor);
     return found;
   };
 

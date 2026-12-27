@@ -3,16 +3,25 @@
 # runtimes the images carry): one reading of a version, of a range, of a repository's published advisories and of the
 # triage file, so the two never disagree on whether a version is reached, a repository was read or an entry still holds.
 
-# -1, 0 or 1 as $1 is below, equal to or above $2, both read as dotted numbers (a leading v dropped), the shorter padded
-# with zeros: a bound of « <= 8.1 » holds 8.1.0, which sort -V alone puts above it.
+# -1, 0 or 1 as $1 is below, equal to or above $2: their dotted numbers first (a leading v dropped), the shorter padded
+# with zeros, so a bound of « <= 8.1 » holds 8.1.0. Then what follows the numbers: a version not released yet (2.0.0-rc.1,
+# 2.0.0-RC1) is below its release, which sort -V alone puts above it, and a build's mark (+5) changes nothing.
 compare() {
-  local a=${1#v} b=${2#v} x y
-  IFS=. read -ra x <<<"$a"; IFS=. read -ra y <<<"$b"
-  while ((${#x[@]} < ${#y[@]})); do x+=(0); done
-  while ((${#y[@]} < ${#x[@]})); do y+=(0); done
-  a=$(IFS=.; echo "${x[*]}") b=$(IFS=.; echo "${y[*]}")
-  [[ "$a" == "$b" ]] && { echo 0; return; }
-  [[ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | head -n 1)" == "$a" ]] && echo -1 || echo 1
+  local a=${1#v} b=${2#v} m n i x y
+  a=${a%%+*} b=${b%%+*}
+  m=${a%%[!0-9.]*} n=${b%%[!0-9.]*}
+  IFS=. read -ra x <<<"$m"; IFS=. read -ra y <<<"$n"
+  for ((i = 0; i < ${#x[@]} || i < ${#y[@]}; i++)); do
+    ((10#0${x[i]:-} == 10#0${y[i]:-})) && continue
+    ((10#0${x[i]:-} < 10#0${y[i]:-})) && echo -1 || echo 1
+    return
+  done
+  a=${a#"$m"} b=${b#"$n"} a=${a#-} b=${b#-} a=${a,,} b=${b,,}
+  if [[ "$a" == "$b" ]]; then echo 0
+  elif [[ -z "$b" ]]; then echo -1
+  elif [[ -z "$a" ]]; then echo 1
+  elif [[ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | head -n 1)" == "$a" ]]; then echo -1
+  else echo 1; fi
 }
 
 # Whether version $1 lies in GitHub's range $2: alternatives joined by ||, each of clauses joined by commas that must all

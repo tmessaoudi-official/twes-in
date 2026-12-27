@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Module\Invoices\Application\FacturX;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Module\Customers\Domain\Model\Customer;
@@ -316,6 +317,19 @@ final class DescribeFacturXTest extends TestCase
         $this->describe->describe($tunisian, $draft->getId());
     }
 
+    /** EN 16931 writes a net unit price (BT-146): a document whose prices hold their tax is refused in words, never a file that does not add up. */
+    public function testADocumentPricedTaxIncludedIsRefusedBeforeAnyFileIsWritten(): void
+    {
+        $invoice = $this->issued($this->customer('standard'), [$this->line('Réglage du tour', '1', 'C62', '120', null, 'TVA20')], basis: TaxBasis::Inclusive);
+
+        try {
+            $this->describe->describe($this->company, $invoice->getId());
+            self::fail('A document priced tax included was written as Factur-X.');
+        } catch (FacturXRefused $refused) {
+            self::assertSame(['prices_include_tax', [], []], [$refused->reason, $refused->params, $refused->gaps]);
+        }
+    }
+
     /** Which formats a country's invoices are written in is its preset's: a France whose preset names none writes no Factur-X. */
     public function testAPresetNamingNoFacturXWritesNone(): void
     {
@@ -451,9 +465,9 @@ final class DescribeFacturXTest extends TestCase
     }
 
     /** @param list<InvoiceLineDetails> $lines */
-    private function issued(Customer $customer, array $lines, InvoiceHeader $header = new InvoiceHeader(paymentTermsDays: 30)): Invoice
+    private function issued(Customer $customer, array $lines, InvoiceHeader $header = new InvoiceHeader(paymentTermsDays: 30), TaxBasis $basis = TaxBasis::Exclusive): Invoice
     {
-        $invoice = Invoice::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], $customer, $header, $lines, [], $this->clock->now());
+        $invoice = Invoice::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], $customer, $header, $lines, [], $this->clock->now(), taxBasis: $basis);
         $invoice->issue(new InvoiceIssue('FA-2026-00001', new \DateTimeImmutable('2026-09-15'), $header->paymentTermsDays ?? 30, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($invoice)), fn (Invoice $issuing) => $this->totals->issued($issuing), $this->clock->now());
         $invoice->releaseEvents();
         $this->invoices->save($invoice);

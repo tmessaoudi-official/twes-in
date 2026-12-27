@@ -9,10 +9,12 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Infrastructure\Settings;
 
+use App\Fiscal\Application\Basis\TaxBasisSettings;
 use App\Fiscal\Application\Choices\FiscalChoices;
 use App\Fiscal\Application\Corrections\StampOnCorrectionSettings;
 use App\Fiscal\Application\Rounding\VatRoundingSettings;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\StampOnCorrection;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
@@ -35,6 +37,11 @@ final class RememberedFiscalChoices implements FiscalChoices, ResetInterface
     public function vatRoundingPoint(Company $company): RoundingPoint
     {
         return RoundingPoint::from($this->text($company, VatRoundingSettings::POINT));
+    }
+
+    public function taxBasis(Company $company): TaxBasis
+    {
+        return TaxBasis::from($this->text($company, TaxBasisSettings::BASIS));
     }
 
     public function stampOnCorrection(Company $company): StampOnCorrection

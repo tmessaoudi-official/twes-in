@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Fiscal\Application\Choices;
 
 use App\Fiscal\Domain\Calculation\RoundingPoint;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\StampOnCorrection;
 use App\Tenancy\Domain\Model\Company;
 
@@ -20,6 +21,8 @@ use App\Tenancy\Domain\Model\Company;
 interface FiscalChoices
 {
     public function vatRoundingPoint(Company $company): RoundingPoint;
+
+    public function taxBasis(Company $company): TaxBasis;
 
     public function stampOnCorrection(Company $company): StampOnCorrection;
 }

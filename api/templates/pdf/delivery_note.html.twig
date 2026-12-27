@@ -85,7 +85,7 @@
         <th class="number">{{ 'line.quantity'|trans({}, t, locale) }}</th>
         <th>{{ 'line.unit'|trans({}, t, locale) }}</th>
         {%- if page.showPrices %}
-          <th class="number">{{ 'line.unit_price'|trans({}, t, locale) }}</th>
+          <th class="number">{{ (note.taxBasis.value == 'inclusive' ? 'line.unit_price_taxes_included' : 'line.unit_price')|trans({}, t, locale) }}</th>
           <th>{{ 'line.taxes'|trans({}, t, locale) }}</th>
           <th class="number">{{ 'line.net'|trans({}, t, locale) }}</th>
         {%- endif %}

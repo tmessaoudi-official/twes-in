@@ -11,11 +11,13 @@ namespace App\Tests\Concurrency\Support\Steps;
 
 use App\Module\Expenses\Application\ManageExpenses;
 use App\Module\Inventory\Application\ReceiptCost\CorrectReceiptCost;
+use App\Module\Inventory\Infrastructure\Erasure\StockResetErasure;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
 use App\Module\Invoices\Application\InvoiceWorkflow;
 use App\Module\Invoices\Application\Payment\ManagePayments;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Application\Closing\ClosePeriod;
@@ -75,6 +77,7 @@ final class WriteWhileTheBooksClose implements RaceStep
             'expense recorded' => $container->get(ManageExpenses::class)->recordInBooks($company, $of, null),
             'expense paid' => $container->get(ManageExpenses::class)->pay($company, $of, PaymentMethod::Cash, $day, null),
             'receipt cost' => $container->get(CorrectReceiptCost::class)->handle($company, $of, '9', $amount, null, null),
+            'stock reset undone' => $container->get(Transactions::class)->run(static fn () => $container->get(StockResetErasure::class)->undo($company, $of, $of)),
             default => throw new \LogicException('The race names nothing this step writes.'),
         };
     }

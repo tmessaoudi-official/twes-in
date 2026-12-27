@@ -179,6 +179,7 @@ may be written at. A row whose label is « — » would have no name on any scre
 | Accounts in the accounting files | `accounting_export.account_codes` | one of `off`, `columns` | `off` | company |
 | Times in the files | `export.moments` | one of `local`, `iso8601` | `local` | company |
 | VAT rounding | `document.vat_rounding_point` | one of `per_rate_group`, `per_line` | `per_rate_group` | company |
+| Prices typed | `document.tax_basis` | one of `exclusive`, `inclusive` | `exclusive` | company |
 | Discount as an amount | `document.line_discount_amount_entry` | one of `per_line`, `per_unit` | `per_line` | company |
 | Who hears a member joined | `notifications.reach.invitation.accepted` | one of `owners`, `owners_and_admins`, `everyone` | `everyone` | company |
 | Who hears the company closed | `notifications.reach.company.closed_down` | one of `owners`, `owners_and_admins`, `everyone` | `everyone` | company |
@@ -643,14 +644,14 @@ What no override may change, by domain: `*` a whole domain, an exact key, or `pr
 ```yaml
 app.texts.locked:
     fiscal: ['*']
-    pdf: ['format.*', 'invoice.corrects', 'invoice.reason', 'invoice.supply_date', 'invoice.operations', 'invoice.operations_goods', 'invoice.operations_services', 'invoice.operations_both', 'invoice.fingerprint', 'line.unit_price', 'line.net', 'totals.subtotal', 'totals.total_net', 'totals.total_tax', 'totals.total', 'totals.withheld', 'watermark.*', 'demo.*', 'copy.*']
+    pdf: ['format.*', 'invoice.corrects', 'invoice.reason', 'invoice.supply_date', 'invoice.operations', 'invoice.operations_goods', 'invoice.operations_services', 'invoice.operations_both', 'invoice.fingerprint', 'line.unit_price', 'line.unit_price_taxes_included', 'line.net', 'totals.subtotal', 'totals.total_net', 'totals.document_discount_taxes_included', 'totals.total_tax', 'totals.total', 'totals.withheld', 'watermark.*', 'demo.*', 'copy.*']
 ```
 
 The printed labels a company or the operator may word their own way; with the locked ones they class every key of pdf, so a label added is classed in the change that adds it (ShippedTextsTest).
 
 ```yaml
 app.texts.open:
-    pdf: ['company.*', 'delivery_note.*', 'purchase_order.*', 'invoice.title', 'invoice.deposit_title', 'invoice.deposit_share_line', 'invoice.deposit_line', 'invoice.deduction_line', 'invoice.late_fee_line', 'invoice.credit_note_title', 'invoice.customer', 'invoice.customer_number', 'invoice.issue_date', 'invoice.due_date', 'invoice.customer_reference', 'invoice.payment', 'invoice.payment_terms', 'invoice.remarks', 'invoice.received_by', 'quote.*', 'line.discount', 'line.description', 'line.quantity', 'line.unit', 'line.taxes', 'line.section_subtotal', 'totals.document_discount', 'totals.amount_due', 'totals.left_due', 'totals.in_words', 'totals.in_words_credit_note', 'totals.in_words_quote', 'totals.savings', 'totals.quantities', 'totals.currency', 'payment.*', 'stamp.*', 'statement.*']
+    pdf: ['company.*', 'delivery_note.*', 'purchase_order.*', 'invoice.title', 'invoice.deposit_title', 'invoice.deposit_share_line', 'invoice.deposit_line', 'invoice.deduction_line', 'invoice.late_fee_line', 'invoice.credit_note_title', 'invoice.customer', 'invoice.customer_number', 'invoice.issue_date', 'invoice.due_date', 'invoice.customer_reference', 'invoice.payment', 'invoice.payment_terms', 'invoice.remarks', 'invoice.received_by', 'quote.*', 'line.discount', 'line.description', 'line.quantity', 'line.unit', 'line.taxes', 'line.section_subtotal', 'totals.document_discount', 'totals.amount_due', 'totals.left_due', 'totals.in_words', 'totals.in_words_credit_note', 'totals.in_words_quote', 'totals.savings', 'totals.savings_taxes_included', 'totals.quantities', 'totals.currency', 'payment.*', 'stamp.*', 'statement.*']
 ```
 
 The hour, in the server's time, at which the data checks run each day (CheckDataEveryNight). This hour and the nightly ones below are checked when the container is built: 00:00 to 23:59, two digits each (DataCheckBounds, FailedSignInPurgeBounds, AccountDeletionBounds, RemovalNoticeBounds).

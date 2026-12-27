@@ -4,6 +4,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
 import type { ExplainNone, NoneFound } from '../unoffered/unoffered-products';
 import { PickField, type PickOption } from './pick-field';
 
@@ -44,7 +45,8 @@ class Host {
   readonly read = (code: string): void => {
     this.handed.push(code);
   };
-  answer: readonly PickOption[] = [SCREW, BOLT];
+  /** What the API answers; null as a facade answers a search it could not read, 'throws' as a raw call fails. */
+  answer: readonly PickOption[] | null | 'throws' = [SCREW, BOLT];
   /** The words the field asked why it found nothing for. */
   readonly explainedFor: string[] = [];
   /** What the screen says of an empty answer; null for a screen that cannot tell why. */
@@ -58,7 +60,7 @@ class Host {
   /** When set, a question asked on words waits for this before answering. */
   held: Promise<void> | null = null;
 
-  readonly search = async (words: string): Promise<readonly PickOption[]> => {
+  readonly search = async (words: string): Promise<readonly PickOption[] | null> => {
     this.asked.push(words);
     if (words === '' && this.firstAnswer !== null) {
       await this.firstAnswer;
@@ -66,6 +68,7 @@ class Host {
     }
     const answer = this.answer;
     if (words !== '') await this.held;
+    if (answer === 'throws') throw new Error('no answer');
 
     return answer;
   };
@@ -135,6 +138,7 @@ describe('PickField', () => {
       providers: [
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         provideRouter([]),
+        provideTranslateService(),
       ],
     });
     fixture = TestBed.createComponent(Host);
@@ -323,6 +327,85 @@ describe('PickField', () => {
    * takes that label instead of drawing its own inside the box, and wears the id the label points at, so what names
    * it is the one label a person reads.
    */
+  describe('when the search does not get through', () => {
+    const line = (): HTMLElement | null =>
+      document.querySelector('[data-testid="pick-unanswered"]');
+    const box = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('[data-testid="pick"]') as HTMLInputElement;
+
+    async function focus(): Promise<void> {
+      box().dispatchEvent(new Event('focus'));
+      box().dispatchEvent(new Event('focusin'));
+      await settle();
+      await Promise.resolve();
+      await settle();
+    }
+
+    it.each([['answered as unread', null] as const, ['left to fail', 'throws'] as const])(
+      'says so, never that nothing exists: %s',
+      async (_, answer) => {
+        await focus();
+        host.answer = answer;
+        await type('vis');
+
+        expect(document.querySelector('[data-testid="pick-none-found"]')).toBeNull();
+        const row = document.querySelector('[data-testid="pick-option-unanswered"]');
+        expect(row?.textContent?.trim()).toBe('form.search_unanswered');
+        expect(line()?.textContent?.trim()).toBe('form.search_unanswered');
+        expect(line()?.getAttribute('role')).toBe('alert');
+        // Nothing says the record does not exist, so nothing explains why it would not be offered either.
+        expect(host.explainedFor).toEqual([]);
+      },
+    );
+
+    it('asks the same words again on « Réessayer », and offers what comes', async () => {
+      await focus();
+      host.answer = null;
+      await type('vis');
+      host.answer = [SCREW];
+      host.asked.length = 0;
+
+      (document.querySelector('[data-testid="pick-search-again"]') as HTMLElement).click();
+      await settle();
+      await Promise.resolve();
+      await settle();
+
+      expect(host.asked).toEqual(['vis']);
+      expect(line()).toBeNull();
+      expect(document.querySelector('[data-testid="pick-option-p1"]')).not.toBeNull();
+    });
+
+    it('says nothing of a question asked before anyone came to the field, and asks it again when they do', async () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(Host);
+      host = fixture.componentInstance;
+      host.answer = null;
+      host.firstAnswer = null;
+      await settle();
+      await Promise.resolve();
+      await settle();
+      expect(line()).toBeNull();
+
+      host.answer = [SCREW];
+      await focus();
+      expect(host.asked).toEqual(['', '']);
+      expect(line()).toBeNull();
+      expect(document.querySelector('[data-testid="pick-option-p1"]')).not.toBeNull();
+    });
+
+    it('says so of a code scanned, and takes nothing', async () => {
+      host.answer = null;
+      scan('3401234567890');
+      await settle();
+      await Promise.resolve();
+      await settle();
+
+      expect(host.taken()).toBeUndefined();
+      expect(line()).not.toBeNull();
+      expect(document.querySelector('[data-testid="pick-none-found"]')).toBeNull();
+    });
+  });
+
   it('leaves its label to the form around it when that form names the control', async () => {
     host.outside.set(true);
     await settle();

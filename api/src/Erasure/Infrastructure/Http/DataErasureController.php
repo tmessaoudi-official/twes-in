@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Erasure\Infrastructure\Http;
 
 use App\Erasure\Application\EraseData;
+use App\Erasure\Application\ErasureActNotUndone;
 use App\Erasure\Application\ErasureCatalogue;
 use App\Erasure\Application\ErasureConflict;
 use App\Erasure\Application\ErasureNamesDeleted;
@@ -56,12 +57,13 @@ final readonly class DataErasureController
     }
 
     #[Route('/api/companies/{companyId}/data-erasure', name: 'api_data_erasure_preview', defaults: ['_api_respond' => true], methods: ['GET'])]
-    public function preview(string $companyId): Response
+    public function preview(Request $request, string $companyId): Response
     {
         $company = $this->company($companyId);
+        $asked = $request->query->all()['parts'] ?? null;
 
-        return $this->answer(function () use ($company): Response {
-            $parts = $this->read->preview($company, $this->guard->account()->getId());
+        return $this->answer(function () use ($company, $asked): Response {
+            $parts = $this->read->preview($company, $this->guard->account()->getId(), $asked);
             $pending = $this->read->pending($company, $this->guard->account()->getId());
 
             return new JsonResponse(['parts' => $parts, 'pending' => null === $pending ? null : $this->described($pending)]);
@@ -129,6 +131,9 @@ final readonly class DataErasureController
             return new JsonResponse(['error' => 'erasure_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
         } catch (ErasureNamesDeleted $deleted) {
             return new JsonResponse(['error' => 'erasure_names_deleted', 'table' => $deleted->table, 'names' => $deleted->names], Response::HTTP_CONFLICT);
+        } catch (ErasureActNotUndone $stands) {
+            // error-codes: ErasureActNotUndone
+            return new JsonResponse(['error' => $stands->reason, ...$stands->params], Response::HTTP_CONFLICT);
         } catch (ErasureNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

@@ -13,10 +13,15 @@ const NAMED_TABLES = [
   'invoice',
   'delivery_note',
   'quote',
+  'product',
+  'product_barcode',
+  'price_list',
+  'customer',
+  'vendor',
 ] as const;
 
 /** The records an erased row names that can be deleted meanwhile, said in words; any other is « a record ». */
-const NAMED_RECORDS = ['customer', 'product'] as const;
+const NAMED_RECORDS = ['customer', 'product', 'vendor'] as const;
 
 /** A refusal as one toast: its translation key and what it names. */
 export function refusalToast(
@@ -38,5 +43,8 @@ export function refusalToast(
     const named = NAMED_RECORDS.find((candidate) => candidate === table);
     return { key: `data_erasure.errors.erasure_names_deleted_${named ?? 'any'}`, params: {} };
   }
-  return refusalKey('data_erasure.errors', code);
+  const said = refusalKey('data_erasure.errors', code);
+  return error instanceof ErasureRefused
+    ? { ...said, params: { ...said.params, ...error.named } }
+    : said;
 }

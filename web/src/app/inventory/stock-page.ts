@@ -29,7 +29,7 @@ import { unsavedChanges } from '../shared/form/dirty-count';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { typedText } from '../shared/form/typed-text';
 import { TYPING_PAUSE } from '../shared/time/typing-pause';
-import type { PickOption } from '../shared/form/pick-field';
+import type { PickSearch } from '../shared/form/pick-field';
 import { type DescriptorFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
@@ -81,7 +81,7 @@ import { Corrections } from '../shared/feedback/corrections';
 import { Feedback } from '../shared/feedback/feedback';
 import { LotDateDialog, type LotDateDialogData } from './corrections/lot-date-dialog';
 import { ProductScans } from '../products/scan/product-scans';
-import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { SCAN_FAILED, type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { addCount } from '../shared/scan/scan-lines';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import type { NotRead, ReadFailure } from '../shared/errors/unknown-refusal';
@@ -378,10 +378,11 @@ export class StockPage implements OnInit {
     void this.scans.receive(code, 'wedge');
   };
 
-  protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchProducts: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickProducts(companyId, { words });
+    if (found === null) return null;
     for (const product of found) this.known.set(product.id, product);
     return found.map((product) => ({
       id: product.id,
@@ -398,10 +399,11 @@ export class StockPage implements OnInit {
   });
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly knownVendors = new Map<string, StockVendorOption>();
-  protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
+  protected readonly searchVendors: PickSearch = async (words) => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickVendors(companyId, { words });
+    if (found === null) return null;
     for (const vendor of found) this.knownVendors.set(vendor.id, vendor);
     return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
   };
@@ -694,7 +696,9 @@ export class StockPage implements OnInit {
     if (!named.isActive) {
       return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
     }
-    const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    const found = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    if (found === null) return SCAN_FAILED;
+    const [product] = found;
     if (product === undefined) return { kind: 'unclaimed' };
     // Saved while the code was looked up: the same holds.
     if (!(await this.saving)) return NOT_RECORDED;
@@ -823,11 +827,13 @@ export class StockPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickProducts(companyId, asked);
-    return found.map((product) => ({
-      id: product.id,
-      code: product.reference,
-      name: product.name,
-    }));
+    return (
+      found?.map((product) => ({
+        id: product.id,
+        code: product.reference,
+        name: product.name,
+      })) ?? null
+    );
   }
   private locationChoices() {
     return [...locationLabels(this.facade.locations())].map(([id, label]) => ({

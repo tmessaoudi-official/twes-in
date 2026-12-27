@@ -83,7 +83,7 @@ while IFS= read -r name; do
   is_secret "$name" || problem "the compose secret $name is not in SECRETS: monitor-config.sh would not hold it"
 done < <(jq -r '(.secrets // {})[] | .environment // "(none)"' <<<"$config")
 # Who reads a mounted secret: twes-secrets as the entrypoint, gatus-config.sh, or a <NAME>_FILE pointing at it.
-while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r '.services | to_entries[] | .key as $s | .value as $v
+found=$(jq -r '.services | to_entries[] | .key as $s | .value as $v
   | select(($v.secrets // []) | length > 0)
   | (select(($v.labels // {}) | has("twes.secrets-digest") | not)
      | "\($s) mounts a secret without the label twes.secrets-digest: a changed one would never reach it"),
@@ -91,8 +91,9 @@ while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r 
     | select($reads | not)
     | ([($v.environment // {}) | to_entries[] | select(.key | endswith("_FILE")) | .value]) as $files
     | $v.secrets[] | .target as $t | select($files | map(split("/") | last) | index($t | split("/") | last) | not)
-    | "\($s) mounts \($t) and nothing reads it"' <<<"$config")
-wait "$!" || problem "the secrets of the services could not be read: jq stopped before its end (exit $?)"
+    | "\($s) mounts \($t) and nothing reads it"' <<<"$config") \
+  || problem "the secrets of the services could not be read: jq stopped before its end (exit $?)"
+while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done <<<"$found"
 
 # Read from the file itself: a value given a default is one compose never asks for, so no list of names would show it.
 declare -A read_from=()

@@ -284,7 +284,12 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a stamp rule on corrections that does not exist' => ['corrections.stamp', 'refunded', 'stamp'];
         yield 'no stamp rule on corrections' => ['corrections', self::REMOVE, 'corrections'];
         yield 'a document language the product does not speak' => ['document_languages', ['de'], 'document_languages'];
-        yield 'prices entered taxes included, which no document reads' => ['rounding.tax_basis', 'inclusive', 'tax_basis'];
+        yield 'a default basis the preset does not allow' => ['rounding.tax_basis', 'inclusive', 'tax_bases'];
+        yield 'a basis that does not exist' => ['rounding.tax_basis', 'mixed', 'tax_basis'];
+        yield 'an allowed basis that does not exist' => ['rounding.tax_bases', ['exclusive', 'mixed'], 'tax_bases'];
+        yield 'no basis allowed' => ['rounding.tax_bases', [], 'tax_bases'];
+        yield 'no list of the bases allowed' => ['rounding.tax_bases', self::REMOVE, 'tax_bases'];
+        yield 'a rounding rule nothing computes' => ['rounding.mode', 'half_even', 'mode'];
         yield 'a holder the product does not know' => ['identifiers.0.required_for', ['company', 'busines_customer'], 'required_for'];
         yield 'a numbering format without its sequence' => ['numbering.invoice.format', 'FAC-{YYYY}', 'format'];
         yield 'a numbering format with a token the product does not know' => ['numbering.invoice.format', 'FAC-{DD}-{SEQ}', 'format'];

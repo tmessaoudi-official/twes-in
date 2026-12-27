@@ -19,8 +19,10 @@ use App\Files\Application\Attachments;
 use App\Files\Application\StoredFileCorrupted;
 use App\Files\Application\StoredFileMissing;
 use App\Files\Domain\Model\Attachment;
+use App\Fiscal\Application\Basis\TaxBases;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\Calculation\DocumentTotals;
+use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
@@ -77,6 +79,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
         private Attachments $attachments,
         private RecordVersions $versions,
         private QuoteInvoices $invoices,
+        private TaxBases $bases,
     ) {
     }
 
@@ -129,8 +132,9 @@ final readonly class ManageQuotes implements DeclaresAuditActions
     public function create(Company $company, QuoteInput $input, ?Uuid $actorUserId): Quote
     {
         return $this->transactions->run(function () use ($company, $input, $actorUserId): Quote {
-            [$establishment, $customer, $lines] = $this->checked($company, $input, null);
-            $quote = Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now());
+            $basis = $this->bases->ofCompany($company);
+            [$establishment, $customer, $lines] = $this->checked($company, $input, null, $basis);
+            $quote = Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now(), $basis);
             $this->totals->checked($quote);
             $this->quotes->save($quote);
             $this->record($company, $quote->getId(), self::CREATED, [], $actorUserId);
@@ -150,9 +154,10 @@ final readonly class ManageQuotes implements DeclaresAuditActions
     public function duplicate(Company $company, Uuid $quoteId, ?Uuid $actorUserId): Quote
     {
         return $this->transactions->run(function () use ($company, $quoteId, $actorUserId): Quote {
-            $input = QuoteInput::copyOf($this->get($company, $quoteId));
-            [$establishment, $customer, $lines] = $this->checked($company, $input, null);
-            $quote = Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now());
+            $original = $this->get($company, $quoteId);
+            $input = QuoteInput::copyOf($original);
+            [$establishment, $customer, $lines] = $this->checked($company, $input, null, $original->getTaxBasis());
+            $quote = Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now(), $original->getTaxBasis());
             $this->totals->checked($quote);
             $this->quotes->save($quote);
             $this->record($company, $quote->getId(), self::CREATED, ['duplicateOfQuoteId' => $quoteId->toRfc4122()], $actorUserId);
@@ -173,10 +178,11 @@ final readonly class ManageQuotes implements DeclaresAuditActions
     {
         $current = null === $id ? null : $this->get($company, $id);
         $current?->assertDraft('changes');
-        [$establishment, $customer, $lines] = $this->checked($company, $input, $current);
+        $basis = $current?->getTaxBasis() ?? $this->bases->ofCompany($company);
+        [$establishment, $customer, $lines] = $this->checked($company, $input, $current, $basis);
 
         // A quote names no other document, so what it would be is a new one of the same parts, saved nowhere.
-        return $this->totals->checked(Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now()));
+        return $this->totals->checked(Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now(), $basis));
     }
 
     /**
@@ -197,7 +203,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
             if (null !== $version) {
                 $this->versions->expect($quote, $version);
             }
-            [$establishment, $customer, $lines] = $this->checked($company, $input, $quote);
+            [$establishment, $customer, $lines] = $this->checked($company, $input, $quote, $quote->getTaxBasis());
             $changed = $quote->revise($establishment, $customer, $input->header, $lines, $this->clock->now());
             if ([] !== $changed) {
                 $this->totals->checked($quote);
@@ -303,7 +309,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
      *
      * @return array{Establishment, Customer, list<QuoteLineDetails>}
      */
-    private function checked(Company $company, QuoteInput $input, ?Quote $current): array
+    private function checked(Company $company, QuoteInput $input, ?Quote $current, TaxBasis $basis): array
     {
         $customer = $this->customers->ofIdInCompany($input->customerId, $company->getId())
             ?? throw new InvalidQuote('customerId', 'No customer of this company has this id.', 'unknown_choice');
@@ -326,7 +332,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
         $lines = [];
         foreach ($input->lines as $index => $line) {
             try {
-                $lines[] = $this->line($company, $customer, $line, $kept);
+                $lines[] = $this->line($company, $customer, $line, $kept, $basis);
             } catch (InvalidQuote $refused) {
                 throw $refused->within("lines[$index]");
             }
@@ -336,7 +342,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
     }
 
     /** @param array{products: list<string>, units: list<string>, taxes: list<string>} $kept */
-    private function line(Company $company, Customer $customer, QuoteLineInput $line, array $kept): QuoteLineDetails
+    private function line(Company $company, Customer $customer, QuoteLineInput $line, array $kept, TaxBasis $basis): QuoteLineDetails
     {
         $product = null;
         if (null !== $line->productId) {
@@ -353,6 +359,9 @@ final readonly class ManageQuotes implements DeclaresAuditActions
             throw new InvalidQuote('unitId', \sprintf('The unit %s is retired.', $unit->getCode()), 'unknown_choice');
         }
 
+        if (null === $line->unitPriceNet && null !== $product && TaxBasis::Inclusive === $basis) {
+            throw new InvalidQuote('unitPriceNet', 'A product\'s price is kept net of tax: on a document typed tax included, its line states its price.', 'price_typed_tax_included');
+        }
         // A product line sent without a price starts where the screen would have started it: the customer's list price.
         $price = $line->unitPriceNet
             ?? (null === $product ? null : $this->linePrices->startingPrice($product, $customer->getId(), $line->quantity))
