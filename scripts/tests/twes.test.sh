@@ -233,7 +233,8 @@ case "$url" in
   # One of the computer's own IPv6 addresses: nothing there, unless ANSWERS6 names the scheme that does.
   http://\[* | https://\[*) [[ "${ANSWERS6:-}" == "${url%%:*}" ]] || exit 7 ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
-  smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
+  smtp*) [[ -z "${MAIL_REFUSES:-}" ]] || ! grep -q "$MAIL_REFUSES" "$upload" || exit 55
+    cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
 esac
 EOF
 printf '#!/usr/bin/env bash\n[[ -z "${NO_IP:-}" ]] || exit 127\nif [[ "$*" == "-6 "* ]]; then [[ "${IPV6:-}" != silent ]] || exit 1; for a in ${IPV6:-}; do echo "2: eth0    inet6 $a/64 scope global dynamic"; done; exit 0; fi\nif [[ "$*" == *address* ]]; then echo "1: lo    inet 127.0.0.1/8 scope host lo"; [[ -n "${NO_ROUTE:-}" ]] || echo "2: eth0    inet ${ADDRESS:-192.168.1.20}/24 brd 192.168.1.255 scope global eth0"; exit 0; fi\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
@@ -1270,6 +1271,15 @@ check "  and says when an operator opened it, and where to close it" 0 0 "$(DEMO
 check "  and says when the application does not answer it" 0 0 "$(DEMO_SILENT=1 twes "$d" status)" "demo:     (the application does not answer)"
 out=$(AT=$((NOON + 1800)) OUTCOMES="copy 2026-10-21T01:00:00Z failed copy exited 1\ndue $NOON ran\n" twes "$d" tick); [[ -z "$(mailed)" ]]
 check "  sent once" $? 0 "$(mailed)" ""
+# A mail server that answers nothing holds each try a minute: one try a tick, or the pile makes the tick outlast the
+# quarter hour, and the computer then reads as asleep, with no late backup told and no update applied.
+d=$(installed); mkdir -p "$d/etc/state/pending-mails"
+for k in $(seq 10 29); do echo "kept $k" > "$d/etc/state/pending-mails/$k-1-1.subject"; echo "body $k" > "$d/etc/state/pending-mails/$k-1-1.eml"; done
+out=$(MAIL_EXIT=28 OUTCOMES="copy 2026-10-21T01:00:00Z failed copy exited 1\ndue $NOON ran\n" twes "$d" tick)
+check "twenty kept mails and a server that does not answer: tried once in the tick" 0 0 "[$(grep -c -e smtp "$TMPDIR/curl.calls")]" "[1]"
+check "  the tick's own mail kept with them, untried" 0 0 "$(MAIL_EXIT=28 twes "$d" status)" "held back: 21 mail(s)"
+for k in 1 2; do out=$(MAIL_REFUSES='body 11' AT=$((NOON + 900 * k)) twes "$d" tick); done
+check "  one the server refuses, and it alone: the others leave from the tick after" 0 0 "$(twes "$d" status)" "held back: 1 mail(s)"
 
 d=$(installed)
 out=$(OUTCOMES="due-age 6000 ran\n" twes "$d" tick); check "a schedule silent for over an hour and a half: told" $? 0 "$(told)" "installation.backup_stopped"

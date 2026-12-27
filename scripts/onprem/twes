@@ -277,7 +277,8 @@ mail_alert() {
     say "not mailed, as the mail could not be written (is the disk full?): $subject"
     return 0
   fi
-  send_held_mail "$held"
+  if [[ -n "$mail_stopped" ]]; then say "not tried again in this run, kept for the next tick: $subject"; return 0; fi
+  send_held_mail "$held" || return 0 # said there, and kept
 }
 mail_written() { # from, to, subject, body
   # A header is ASCII: the subject, accented, is written as RFC 2047 says.
@@ -285,12 +286,15 @@ mail_written() { # from, to, subject, body
     "$1" "$2" "$(printf '%s' "$3" | base64 | tr -d '\n')" \
     && printf '%s\n' "$4" | sed 's/$/\r/'
 }
-# One kept mail sent, and forgotten once it left.
+# One kept mail sent, and forgotten once it left. A server that answers nothing holds a try a minute: after one mail
+# that did not leave, this run tries no other (mail_stopped), or a pile of them makes a tick outlast its quarter hour, and
+# the computer then reads as asleep, with no late backup told and no update applied.
+mail_stopped=''
 send_held_mail() {
   local held=$1 subject dsn to from auth hostport host port user pass url
   subject=$(head -n 1 "$held.subject")
   dsn=$(value MAILER_DSN) to=$(value ALERT_EMAIL) from=$(value MAILER_SENDER)
-  [[ "$dsn" =~ ^smtps?://([^@]+)@([^/?]+) ]] || { say "not mailed: MAILER_DSN is not smtp://user:password@host:port"; return 0; }
+  [[ "$dsn" =~ ^smtps?://([^@]+)@([^/?]+) ]] || { mail_stopped=1; say "not mailed: MAILER_DSN is not smtp://user:password@host:port"; return 1; }
   auth=${BASH_REMATCH[1]} hostport=${BASH_REMATCH[2]}
   user=$(urldecode "${auth%%:*}") pass=$(urldecode "${auth#*:}")
   host=${hostport%:*} port=${hostport##*:}
@@ -301,16 +305,20 @@ send_held_mail() {
     say "mailed to $to: $subject"
     rm -f "$held.eml" "$held.subject"
   else
+    mail_stopped=1
+    # The last in turn from here: one the server refuses for itself never keeps the others.
+    touch "$held.eml"
     say "the mail to $to did not leave, kept for the next tick: $subject"
   fi
   rm -f "$held.netrc"
+  [[ -z "$mail_stopped" ]]
 }
+# The one waiting longest first.
 send_held_mails() {
   local held
-  for held in "$state"/pending-mails/*.eml; do
-    [[ -f "$held" ]] && send_held_mail "${held%.eml}"
-  done
-  return 0
+  while IFS= read -r held; do
+    [[ "$held" != *.eml ]] || send_held_mail "$state/pending-mails/${held%.eml}" || return 0
+  done < <([[ ! -d "$state/pending-mails" ]] || ls -tr "$state/pending-mails")
 }
 held_mails() { local n=0 f; for f in "$state"/pending-mails/*.eml; do [[ -f "$f" ]] && n=$((n + 1)); done; echo "$n"; }
 
