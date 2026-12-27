@@ -871,6 +871,9 @@ $B run --rm --no-deps restore twes-backup restore-files < /dev/null
   # the newest copy, whatever lock a power cut left; one a clock that ran ahead dated after now is passed over, and said
   # each run reads no input: pasted as one block, it would take the lines after it as its own
 $B up -d --build --wait
+$B exec -T backup twes-backup lost-files --record
+  # the files stored after their last hourly copy, which the database names and nothing holds any more: each named, and
+  # written down so the copies go on without them (docs/RUNBOOK.md « A stored file is lost »)
 ```
 
 On the machine that lost its database, the volume still holds what is left of it, and pgBackRest refuses it: emptying or
@@ -1368,7 +1371,7 @@ Ubuntu cannot ask):
 | Where the backups are | A dead system disk loses | A stolen, burnt or encrypted computer loses |
 |---|---|---|
 | blank folder, off site off: a Docker volume on this disk | everything, the backups with it | everything |
-| a second disk or a USB drive (`BACKUP_DIRECTORY`), off site off | up to five minutes of the database, up to an hour and a half of the files | everything, unless the drive is kept elsewhere |
+| a second disk or a USB drive (`BACKUP_DIRECTORY`), off site off | up to five minutes of the database, up to an hour and a half of the files (`twes recover` names each lost) | everything, unless the drive is kept elsewhere |
 | with `twes offsite on` (an S3-compatible bucket: a free Backblaze B2 or Cloudflare R2 account will do) | as above with a second disk; without one, up to an hour | up to an hour of the database, up to two and a half of the files: the folder is copied there every hour the computer is on (`BACKUP_OFFSITE_EVERY`, 3,000 s by default, as the schedule runs every half hour) |
 
 The folder on a second disk is named by `twes-in-backups.id`, written in it and as `BACKUP_FOLDER_ID` in the values the

@@ -345,6 +345,25 @@ stands for `… exec backup flock /tmp/twes-backup.lock twes-secrets`, which wai
    start`): the next copy sends the whole folder anew, and the old prefix is emptied by hand 14 days later. Untried.
 5. `… exec backup twes-backup verify` (or `offsite-check`) reads the same part again, and must end `read back`.
 
+## A stored file is lost
+
+« N file the dump names is still missing from the files after 3 copies » in `… logs backup`, « Sauvegarde en échec : copy »
+or an update, an export or a yearly archive refused for its backup: the database names a stored file (an issued PDF, a
+photo, an attachment) whose bytes are gone from the disk. A restore leaves some, as the database comes back to its last
+minutes and the files to their last hourly copy: `twes recover` names them and writes them down by itself. Tried in the
+step's own tests and on a PostgreSQL in a container of the backup image; untried on a shop.
+
+1. `… exec backup twes-backup lost-files` names each: its company, its name and the day it was stored. It writes nothing.
+2. Look for them before giving them up, unless a restore just explained them: files that vanish by themselves are a disk
+   failing, or a volume that is not the shop's (every file lost at once). An older copy may hold them:
+   `… exec backup twes-secrets restic find '<the file's id>' --no-lock`, the id being what its line under
+   `companies/<company>/` ends with, then a restore of that snapshot's path.
+3. `… exec backup twes-backup lost-files --record` writes down those still lost, in `twes-lost-files` in the backups'
+   folder (beside the steps' outcomes on a server): the copies, the updates and the exports go on without them, and any
+   other file lost later refuses them again. The document stays and says its file cannot be opened: the mail that sent an
+   invoice holds its PDF, a photo is taken again.
+4. The nightly data check goes on naming the count to the operators (`files.stored`, « file rows whose bytes are gone »).
+
 ## A hole in the archive
 
 « Sauvegarde en échec : archive-hole » on a shop, `Base` red on a server with « the archive misses the changes written
@@ -529,6 +548,7 @@ computer. Run it once on a spare one before relying on it.
    are older than the last change of it, so look for a later copy, or type `yes` and let each person enrol again.
 4. It ends with the chains verified, the data checked, the start and the quarter-hour tick scheduled on Linux, and the
    list of what only a person can do, in order: the lost computer never started again, the window lost told to the shop, the
+   stored files made after their last copy, each named (« A stored file is lost » above), the
    authority trusted on its phones and tills, the router and the public name, Tailscale's, the sealed file put away.
 
 Cut short, whatever the reason, the installation is held and the same command takes it again from the start; an off-site
@@ -541,6 +561,7 @@ $C run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-pat
 $C run --rm --no-deps restore twes-backup restore-files < /dev/null
 rm ~/.twes-in/state/recover-in-progress && bash scripts/onprem/twes hold off
 bash scripts/deploy/deploy.sh --release ~/.twes-in/install.env
+$C exec -T backup twes-backup lost-files --record
 $C exec -T api bin/console app:invoices:verify-chain
 $C exec -T api bin/console app:data:check
 ```

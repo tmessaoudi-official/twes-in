@@ -164,7 +164,10 @@ case "$mode" in
       "run --rm --no-deps restore twes-backup restore-files"*) [[ -z "${NO_RESTORE_FILES:-}" ]] || exit 64; echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "run --rm --no-deps restore gosu postgres pgbackrest"* | "run --rm --no-deps restore restic restore"*) echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "exec -T api bin/console app:invoices:verify-chain"*) exit "${CHAIN_EXIT:-0}" ;;
-      "exec -T api bin/console app:data:check"*) exit "${DATA_EXIT:-0}" ;;
+      "exec -T api bin/console app:data:check"*) printf '%b' "${DATA_SAYS:-}"; exit "${DATA_EXIT:-0}" ;;
+      # The stored files no copy held (LOST, twes-backup's lines); those not written down as lost (UNRECORDED) make it 3,
+      # until it is told to write them down.
+      "exec -T backup twes-backup lost-files"*) printf '%b' "${LOST:-}"; [[ "$*" != *--record ]] || touch "$TMPDIR/lost.recorded"; [[ -z "${UNRECORDED:-}" || -f "$TMPDIR/lost.recorded" ]] || exit 3 ;;
       # The data check on the copy the month's restore check serves: what it said (COPY_SAID) and its exit (COPY_EXIT);
       # what tick then tells the backup service.
       "exec -T -e DATABASE_URL_TEMPLATE="*" api bin/console app:data:check"*) echo "$*" >> "$TMPDIR/copy-checked"; printf '%b' "${COPY_SAID:-}"; exit "${COPY_EXIT:-0}" ;;
@@ -2115,7 +2118,7 @@ exporting() { # shop folder, then export's arguments: over a backups' folder of 
   printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TREE=$t BACKUP_LABEL=$LABEL EDGE_CA=$TMPDIR/edge-ca twes "$@" > /dev/null
 }
 importing() { # a clone, then import's arguments: into the backups' folder $into and the edge's data $edge
-  rm -f "$TMPDIR/restored" "$TMPDIR/docker.loaded" "$TMPDIR/docker.pulled"
+  rm -f "$TMPDIR/restored" "$TMPDIR/docker.loaded" "$TMPDIR/docker.pulled" "$TMPDIR/lost.recorded"
   BACKUP_TREE=$into EDGE_DIR=$edge twes "$@"
 }
 imported_nothing() { [[ -f "$1/etc/install.env" || -d "$1/etc/release-keys" || -d "$1/etc/releases" ]] && echo written; }
@@ -2198,6 +2201,11 @@ n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | CHAIN_EXIT=1 importing "$n" import "$a"); check "  chains that do not verify: held, said" $? 1 "$out" "imported, but the issued documents' chains do not verify"
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 importing "$n" import "$a"); check "  a data check that finds something: held, said" $? 1 "$out" "imported, but the data check found something: the installation is held until it is understood (twes hold off then); the other computer still has it all"
+GONE='files.stored  company 01a1-02  2 file rows whose bytes are gone\n\n [ERROR] Found: 1.\n'
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 DATA_SAYS=$GONE importing "$n" import "$a"); check "  stored files the shop knew were lost: imported" $? 0 "$out" "imported: $OLD"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | UNRECORDED=1 DATA_EXIT=1 DATA_SAYS=$GONE importing "$n" import "$a"); check "  ones it did not: held" $? 1 "$out" "imported, but the data check found something"
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc/state/imports"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a line of its log that cannot be written: imported all the same, saying so" $? 0 "$out" "$n/etc/state/imports could not be written"
 # Cut short once it began writing: held, so no tick, update or start acts on half an installation, and taken again
@@ -2305,7 +2313,7 @@ out=$(twes "$n" import); check "  no archive named: its usage" $? 2 "$out" "impo
 # twes recover: a lost computer's shop on one with none, from its sealed keys and its backups, everything restored before
 # anything starts.
 recovering() { # a clone, then recover's arguments: into the backups' folder $into
-  rm -f "$TMPDIR/restored" "$TMPDIR/replays" "$TMPDIR/password.sql"
+  rm -f "$TMPDIR/restored" "$TMPDIR/replays" "$TMPDIR/password.sql" "$TMPDIR/lost.recorded"
   BACKUP_TREE=$into TWES_REPLAY_BEAT=0 twes "$@"
 }
 typed() { printf '%s\n' "$PASS" "$@"; } # the passphrase, then the other answers
@@ -2408,6 +2416,16 @@ fresh; out=$(typed '' yes | MFA_EXIT=1 MFA_SAYS='could not connect' recovering "
 fresh; out=$(typed '' yes | CHAIN_EXIT=1 recovering "$n" recover "$e"); check "recover: chains that do not verify: held until understood" $? 1 "$out" "brought back, but the issued documents' chains do not verify"
 check "  held, no longer a recovery to take again" 0 0 "[$(marks "$n")]" "[hold ]"
 fresh; out=$(typed '' yes | DATA_EXIT=1 recovering "$n" recover "$e"); check "  a data check that finds something: the same" $? 1 "$out" "brought back, but the data check found something"
+# Lost in the middle of its day: the database comes back to its last minutes, the files to their last hourly copy.
+GONE='files.stored  company 01a1-02  2 file rows whose bytes are gone\n\n [ERROR] Found: 1.\n'
+TWO='2026 twes-backup lost: Shop, facture 2.pdf (2026-10-21 10:10 UTC)\n2026 twes-backup lost: Shop, reçu taxi.jpg (2026-10-21 10:40 UTC)\n2026 twes-backup 2 of the 3 files\n'
+fresh; out=$(typed '' yes | LOST=$TWO UNRECORDED=1 DATA_EXIT=1 DATA_SAYS=$GONE recovering "$n" recover "$e"); check "recover: files stored after their last copy: brought back all the same" $? 0 "$out" "brought back: $NEW"
+check "  neither held nor marked" 0 0 "[$(marks "$n")]" "[]"
+check "  each named among what is left" 0 0 "$out" "Shop, facture 2.pdf (2026-10-21 10:10 UTC)"
+check "    how many, and what became of them" 0 0 "$out" "2 stored files were made after the last copy"
+check "  written down for the copies to go on" 0 0 "$(deployed)" "exec -T backup twes-backup lost-files --record"
+fresh; out=$(typed '' yes | LOST=$TWO DATA_EXIT=1 DATA_SAYS="${GONE/Found: 1/Found: 2}invoices.sums  company 01a1-02  1 invoice whose sums differ\n" recovering "$n" recover "$e"); check "  another finding beside them: held" $? 1 "$out" "brought back, but the data check found something"
+fresh; out=$(typed '' yes | DATA_EXIT=1 DATA_SAYS='files.stored  company 01a1-02  4 stored files no row names\n\n [ERROR] Found: 1.\n' recovering "$n" recover "$e"); check "  files no row names: held" $? 1 "$out" "brought back, but the data check found something"
 fresh; out=$(typed '' yes | SYSTEMCTL_EXIT=1 recovering "$n" recover "$e"); check "  systemd refusing its units: brought back, said" $? 0 "$out" "twes start and twes tick are not scheduled"
 fresh; out=$(typed '' yes | ALL_BAD=1 recovering "$n" recover "$e"); check "  its health failing: brought back, said" $? 0 "$out" "its health still fails"
 out=$(twes "$n" recover); check "  no file named: its usage" $? 2 "$out" "recover <sealed keys>"

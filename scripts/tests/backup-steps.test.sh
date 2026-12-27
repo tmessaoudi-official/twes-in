@@ -131,6 +131,8 @@ if [[ "$*" == *pg_is_in_recovery* ]]; then
   (($(grep -c pg_is_in_recovery "$TMPDIR/calls") <= ${RECOVERING_FOR:-0})) && echo t || echo f
 fi
 [[ "$*" == *pg_stat_archiver* ]] && echo "${LAST_WAL:-}"
+# The stored files' rows: FILE_ROWS, `<key> <day> <hour> <company> <name>` a line; FILE_ROWS_DOWN, a database not answering.
+[[ "$*" != *"FROM file "* ]] || { [[ -z "${FILE_ROWS_DOWN:-}" ]] || exit 2; [[ -z "${FILE_ROWS:-}" ]] || printf '%s\n' "$FILE_ROWS" | sed -E 's/^([^ ]+) ([^ ]+ [^ ]+) ([^ ]+) /\1\t\2\t\3\t/'; }
 [[ "$*" == *pg_ls_archive_statusdir* ]] && echo "${WAITING:-0}"
 exit 0
 EOF
@@ -409,8 +411,26 @@ check "a file the dump names gone from the snapshot: the dump and the files take
 check "  and the second found whole" 0 0 "$out" "dump and files copied (nightly)"
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2" SNAP_HOLDS="companies/c1/f1")
 check "never found whole: the copy fails, saying why" $? 1 "$out" "1 file the dump names is still missing from the files after 3 copies"
+check "  and where the way on is written" 0 0 "$out" "« A stored file is lost »"
 [[ "$(count ' backup --json')" == 6 ]]; check "  after three tries" $? 0 "$(calls)" ""
 [[ "$out" != *"dump and files copied"* ]]; check "  and claims nothing" $? 0 "$out" ""
+# A disk lost between two copies of the files: the database comes back to its last minutes, naming files no copy holds.
+# Named once and written down in the backups' folder, they no longer refuse the copies; any other still does.
+rm -rf "$O" "$S"; mkdir -p "$S" "$TMPDIR/files/companies/c1"; echo pdf > "$TMPDIR/files/companies/c1/f1"
+ROWS=$'companies/c1/f1 2026-10-21 08:00 Shop facture 1.pdf\ncompanies/c1/f2 2026-10-21 10:10 Shop facture 2.pdf\ncompanies/c1/f3 2026-10-21 10:40 Shop reçu taxi.jpg'
+out=$(STEP=lost-files run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"); check "stored files lost: each named" $? 3 "$out" "lost: Shop, facture 2.pdf (2026-10-21 10:10 UTC)"
+check "  how many, of how many" 0 0 "$out" "2 of the 3 files the database names are lost, 2 not written down"
+[[ ! -e "$S/twes-lost-files" ]]; check "  nothing written down unasked" $? 0 "$out" ""
+out=$(STEP="lost-files --record" run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"); check "  written down when asked" $? 0 "$(cat "$S/twes-lost-files")" $'companies/c1/f2\ncompanies/c1/f3'
+[[ "$(cat "$S/twes-lost-files")" != *facture* ]]; check "    by their keys alone, no name in the folder" $? 0 "$(cat "$S/twes-lost-files")" ""
+out=$(STEP=lost-files run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"); check "  still named afterwards" $? 0 "$out" "lost: Shop, reçu taxi.jpg (2026-10-21 10:40 UTC)"
+out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2 companies/c1/f3" SNAP_HOLDS="companies/c1/f1"); check "  the copy goes on without them" $? 0 "$out" "dump and files copied"
+out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f3 companies/c1/f4" SNAP_HOLDS="companies/c1/f1"); check "  one more missing: refused all the same" $? 1 "$out" "1 file the dump names is still missing"
+out=$(STEP=lost-files run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"$'\ncompanies/c1/f4 2026-10-22 09:00 Shop devis.pdf'); check "  and told apart from those written down" $? 3 "$out" "3 of the 4 files the database names are lost, 1 not written down"
+out=$(STEP="lost-files --record" run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"$'\ncompanies/c1/f4 2026-10-22 09:00 Shop devis.pdf'); check "  written down beside the others" $? 0 "$(wc -l < "$S/twes-lost-files")" "3"
+out=$(STEP="lost-files --record" run FILES_DIR="$TMPDIR/files" FILE_ROWS_DOWN=1); check "  a database that does not answer: said, the list left as it was" $? 1 "$out$(wc -l < "$S/twes-lost-files")" "the database did not say which files it names"
+rm -rf "$S"; out=$(STEP="lost-files --record" run FILES_DIR="$TMPDIR/files" FILE_ROWS="$ROWS"); check "  a server, with no backups' folder: beside the steps' outcomes" $? 0 "$(cat "$O/lost-files")" "companies/c1/f2"
+mkdir -p "$S"; out=$(STEP=lost-files run FILES_DIR="$TMPDIR/files" FILE_ROWS="companies/c1/f1 2026-10-21 08:00 Shop facture 1.pdf"); check "no file lost: said" $? 0 "$out" "every file the database names is there (1)"
 rm -rf "$O"; out=$(STEP=copy run RESTIC_STATUS=1)
 check "a backup that fails fails the copy" $? 1 "$out" ""
 [[ "$(count ' backup --json')" == 1 ]]; check "  without trying again" $? 0 "$(calls)" ""

@@ -892,6 +892,19 @@ restored_files() { # tags
   ((code == 64)) || return "$code"
   compose run --rm --no-deps restore restic restore latest ${1:+--tag "${*: -1}"} --host twes --path /files --include /files --target / --no-lock < /dev/null
 }
+# What the application's data check says of a shop just restored: why it must stay held, or nothing. Files known to be lost
+# (twes-backup lost-files) hold nothing, as nobody can bring them back; every finding must be one of them, and every one
+# written down, or the shop stays held as for any other. An older image, which cannot say, holds it too.
+data_held() {
+  local said code=0 found gone
+  said=$(compose exec -T api bin/console app:data:check --no-interaction 2>&1) || code=$?
+  [[ -z "$said" ]] || printf '%s\n' "$said" >&2
+  ((code != 0)) || return 0
+  found=$(sed -nE 's/.*Found: ([0-9]+)\..*/\1/p' <<<"$said")
+  gone=$(grep -cE '^files\.stored  company [^ ]+  [0-9]+ file rows whose bytes are gone *$' <<<"$said") || true # it prints 0 and exits 1
+  if [[ "$found" =~ ^[1-9][0-9]*$ && "$found" == "$gone" ]] && compose exec -T backup twes-backup lost-files > /dev/null; then return 0; fi
+  echo "the data check found something"
+}
 # Stopped before the checkout moves: the release gone back to names none of the services it does not define, and their
 # containers would run on, then start with the computer, on the code just left.
 # The release gone back from is written down before the older one starts: its own script may never look, as

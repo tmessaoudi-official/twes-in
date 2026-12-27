@@ -159,7 +159,7 @@ import_installation() { # archive
 
   why=''
   compose exec -T api bin/console app:invoices:verify-chain --no-interaction || why="the issued documents' chains do not verify"
-  [[ -n "$why" ]] || compose exec -T api bin/console app:data:check --no-interaction || why="the data check found something"
+  [[ -n "$why" ]] || why=$(data_held)
   if [[ -z "$why" ]]; then
     code=0
     now_counts=$(compose exec -T api bin/console app:fiscal:inventory --summary --no-interaction) || code=$?

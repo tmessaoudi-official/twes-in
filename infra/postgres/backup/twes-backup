@@ -25,6 +25,9 @@
 #   twes-backup bring-back    a lost computer's folder brought back whole from the off-site copy, which it then continues
 #                             (twes recover, the restore drill): refused where there is no copy, or where the folder
 #                             cannot keep who owns a file, as a Windows drive mounted without its metadata does not
+#   twes-backup lost-files [--record]  the stored files the database names and the disk no longer holds, each named; 3 when
+#                             one is not written down as lost, which every copy refuses. --record writes them down, by
+#                             their keys alone, so the copies go on without them (twes recover, docs/RUNBOOK.md)
 #   twes-backup folder-check  whether the backups' folder keeps what their tools ask of it, before a surviving drive is
 #                             restored from (twes recover)
 #   twes-backup restore-files [TAG…] the files volume from its newest copy, or from the first of those tags that has one,
@@ -57,7 +60,7 @@ set -euo pipefail
 STANZA=twes
 DUMP_DIR=${DUMP_DIR:-/var/lib/twes-backup/dump}
 DUMP_NAMES=${DUMP_NAMES:-/tmp/twes-dump-names}
-FILES_DIR=/files
+FILES_DIR=${FILES_DIR:-/files}
 KEEP=14d
 KEEP_YEARLY=10y
 OUTCOME_DIRECTORY=${OUTCOME_DIRECTORY:-/var/lib/twes-backup/outcome}
@@ -199,6 +202,8 @@ snapshot_of() { # restic's arguments
 # which is said rather than copied over.
 # The files' snapshot is the last one, always: a restore line an earlier release printed, or a person kept, takes the
 # latest whatever it holds, and from the dump's restic restores no file at all and says it succeeded.
+# A file written down as lost (lost_files) is left out: no copy will ever hold it, and one lost file would refuse every
+# later copy, and with it every update, export and yearly archive.
 copy_into() { # a repository, or nothing for the service's own; then the tags
   local attempt files held missing=0 tag
   local -a to=() tags=()
@@ -211,12 +216,46 @@ copy_into() { # a repository, or nothing for the service's own; then the tags
     [[ -f "$DUMP_NAMES" ]] || { say "the files the dump names were not read from it"; return 1; }
     files=$(snapshot_of "${to[@]}" backup --json "${tags[@]}" --host twes "$FILES_DIR")
     held=$(rst "${to[@]}" --no-lock ls --recursive "$files" "$FILES_DIR" | sed -n "s#^$FILES_DIR/##p" | sort -u)
-    missing=$(comm -23 <(sort -u "$DUMP_NAMES") <(printf '%s\n' "$held") | awk 'NF' | wc -l)
+    missing=$(comm -23 <(sort -u "$DUMP_NAMES") <({ printf '%s\n' "$held"; lost_known; } | sort -u) | awk 'NF' | wc -l)
     ((missing > 0)) || break
     ((attempt == 3)) || say "$missing file the dump names was removed before the files were read: copied again"
   done
   rm -f "$DUMP_NAMES"
-  ((missing == 0)) || { say "$missing file the dump names is still missing from the files after 3 copies"; return 1; }
+  ((missing == 0)) || { say "$missing file the dump names is still missing from the files after 3 copies: docs/RUNBOOK.md « A stored file is lost »"; return 1; }
+}
+# The files known to be lost, a storage key a line: in the backups' folder, so the list leaves with the off-site copy and
+# comes back with a restore, or beside the steps' outcomes on a server, which has no such folder.
+lost_list() { if [[ -d "${BACKUP_FOLDER:-/backup}" ]]; then echo "${BACKUP_FOLDER:-/backup}/twes-lost-files"; else echo "$OUTCOME_DIRECTORY/lost-files"; fi; }
+lost_known() { local list; list=$(lost_list); [[ ! -f "$list" ]] || cat "$list"; }
+# A restore brings the database back to its last minutes and the files to their last hourly copy: those stored between
+# the two have a row and no bytes. The names are said and never written, as the folder leaves the computer.
+lost_files() { # --record, or nothing
+  [[ $# -eq 0 || "$*" == --record ]] || { say "lost-files takes --record or nothing, not: $*"; return 1; }
+  local rows known list key day company name total=0 lost=0 new=()
+  wait_for_database
+  rows=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -v ON_ERROR_STOP=1 -tA -F $'\t' -c "
+    SELECT f.storage_key, to_char(f.created_at, 'YYYY-MM-DD HH24:MI'), regexp_replace(c.name, '[[:cntrl:]]', ' ', 'g'), regexp_replace(f.original_name, '[[:cntrl:]]', ' ', 'g')
+    FROM file f JOIN company c ON c.id = f.company_id ORDER BY f.created_at, f.storage_key") \
+    || { say "the database did not say which files it names"; return 1; }
+  known=$(lost_known)
+  while IFS=$'\t' read -r key day company name; do
+    [[ -n "$key" ]] || continue
+    total=$((total + 1))
+    [[ ! -e "$FILES_DIR/$key" ]] || continue
+    lost=$((lost + 1))
+    say "lost: $company, $name ($day UTC)"
+    grep -qxF -e "$key" <<<"$known" || new+=("$key")
+  done <<<"$rows"
+  ((lost > 0)) || { say "every file the database names is there ($total)"; return 0; }
+  if [[ "$*" == --record && ${#new[@]} -gt 0 ]]; then
+    list=$(lost_list)
+    { [[ -z "$known" ]] || printf '%s\n' "$known"; printf '%s\n' "${new[@]}"; } > "$list.new" && mv -f "$list.new" "$list" \
+      || { rm -f "$list.new"; say "$list could not be written (is the disk full?): the copies go on refusing"; return 1; }
+    say "$lost of the $total files the database names are lost, ${#new[@]} written down now: the copies go on without them"
+    return 0
+  fi
+  say "$lost of the $total files the database names are lost, ${#new[@]} not written down"
+  ((${#new[@]} == 0)) || return 3
 }
 copy() { # its tag, one more
   local tag=${1:-nightly}
@@ -949,6 +988,8 @@ main() {
     bring-back) hold; bring_back ;;
     # Run in the restore service, beside no step.
     restore-files) shift; restore_files "$@" ;;
+    # No lock: it reads, and writes its list whole.
+    lost-files) shift; lost_files "$@" ;;
     folder-check) folder_keeps "${BACKUP_FOLDER:-/backup}" ;;
     kept) shift; kept "$@" ;;
     due) due ;;
@@ -971,7 +1012,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|lost-files|folder-check|prune-offsite|prune-yearly|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

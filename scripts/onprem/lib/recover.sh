@@ -25,7 +25,7 @@ recover_mark() { put recover-in-progress "$1"$'\n'"$recover_sealed"$'\n'"$2"$'\n
 recover_marked() { [[ ! -f "$state/recover-in-progress" ]] || sed -n "$1p" "$state/recover-in-progress"; }
 
 recover_installation() { # the sealed keys
-  local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left
+  local sealed=$1 passphrase opened name source folder tag='' commit why keyless='' retake='' project=${COMPOSE_PROJECT_NAME:-twes-in} tags tailnet public until='' failing code=0 left lost
   [[ -f "$sealed" ]] || refuse "no such file: $sealed; nothing set up"
   recover_sealed=$(realpath "$sealed")
   [[ ! -f "$state/recover-in-progress" ]] || retake=1
@@ -117,7 +117,11 @@ recover_installation() { # the sealed keys
   tell_address "$(recall lan-host)"
   why=''
   compose exec -T api bin/console app:invoices:verify-chain --no-interaction || why="the issued documents' chains do not verify"
-  [[ -n "$why" ]] || compose exec -T api bin/console app:data:check --no-interaction || why="the data check found something"
+  # The database is back to its last minutes and the files to their last hourly copy: those stored between the two are
+  # lost, named to the person and written down, so the copies and the updates to come go on without them.
+  lost=$(compose exec -T backup twes-backup lost-files --record) || say "the files lost since their last copy could not be written down: ${lost##*$'\n'}"
+  lost=$(sed -n 's/^.* twes-backup lost: //p' <<<"$lost")
+  [[ -n "$why" ]] || why=$(data_held)
   if [[ -n "$why" ]]; then
     # Set up whole, so no longer a recovery to take again; still held, as it has been since it began writing.
     rm -f "$state/recover-in-progress"
@@ -135,7 +139,7 @@ recover_installation() { # the sealed keys
   failing=$(deep_health 18) || code=$?
   if ((code == 0)); then say "brought back: $tag, healthy, the chains verified and the data checked"
   else say "brought back: $tag, the chains verified and the data checked; its health still fails: $failing"; fi
-  recover_left "$until" "$tailnet" "$public" "$keyless" >&2
+  recover_left "$until" "$tailnet" "$public" "$keyless" "$lost" >&2
 }
 
 recover_place() { if [[ -n "$1" ]]; then echo "$1"; else echo "this computer's own disk"; fi; }
@@ -210,8 +214,8 @@ recover_authenticators() {
   return 1
 }
 
-recover_left() { # the last change replayed, the lost computer's Tailscale name and its public one, whether the authenticators' key was wrong
-  local n=0 since="the last copy of the backups"
+recover_left() { # the last change replayed, the lost computer's Tailscale name and its public one, whether the authenticators' key was wrong, the files lost
+  local n=0 files since="the last copy of the backups"
   [[ -z "$1" ]] || since="$(shop_day "$1") $(shop_time "$1")"
   left() { n=$((n + 1)); printf '  %d. %s\n' "$n" "$1"; }
   echo "What is left by hand, in this order:"
@@ -219,6 +223,13 @@ recover_left() { # the last change replayed, the lost computer's Tailscale name 
      twice."
   left "Tell the shop that what was written after $since is not here: it is entered again, and an invoice issued
      after it leaves a gap in its series to explain to their accountant."
+  if [[ -n "$5" ]]; then
+    files=$(wc -l <<<"$5")
+    left "$files stored files were made after the last copy of the files and are lost: their documents are there, and no longer
+     open their file. The invoice mailed to its client holds its PDF; a photo is taken again. docs/RUNBOOK.md « A stored
+     file is lost » names them again:
+$(head -n 20 <<<"$5" | sed 's/^/       /')$( ((files <= 20)) || printf '\n       and %d more' $((files - 20)))"
+  fi
   left "The shop's phones and tills: open http://$(recall lan-host)/root.crt once on each and trust it, then
      https://$(recall lan-host): this computer has an authority of its own."
   [[ -z "$4" ]] || left "Each person who had an authenticator, the operator first: docs/RUNBOOK.md « Replace a lost authenticator »."
