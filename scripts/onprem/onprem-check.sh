@@ -190,7 +190,7 @@ step "both doors answer: https://localhost and https://$lan; no key of the autho
 # A computer's own IPv6 address is on the internet, no router's forward before it: nothing of the shop listens on one.
 if [[ -s /proc/net/if_inet6 ]]; then
   for port in 80 443; do
-    code=0; curl -gksS --noproxy '*' --max-time 5 -o /dev/null "http://[::1]:$port/" 2>/dev/null || code=$?
+    code=0; curl -gsS --noproxy '*' --max-time 5 -o /dev/null "http://[::1]:$port/" 2>/dev/null || code=$?
     [[ $code -eq 7 ]] || fail "port $port of this computer's IPv6 address was not refused (curl's exit $code): the shop is published there"
   done
   step "nothing answers on this computer's IPv6 addresses"
@@ -320,8 +320,10 @@ upgrade=$(outside /connection/websocket -o /dev/null -w '%{http_code}' --http1.1
 [[ "$upgrade" == 101 ]] || fail "the realtime socket did not upgrade at https://$site: $upgrade"
 [[ "$(outside / -o /dev/null -D -)" == *[Ss]trict-[Tt]ransport-[Ss]ecurity:\ max-age=31536000* ]] || fail "https://$site sends no HSTS"
 [[ "$(ask "https://$lan/" -o /dev/null -D -)" != *[Ss]trict-[Tt]ransport-[Ss]ecurity* ]] || fail "https://$lan sends HSTS: its phones would refuse that address for a year once it changes hands"
-! curl -sk -o /dev/null --max-time 5 --connect-to elsewhere.example:443:127.0.0.1:8447 https://elsewhere.example/ 2>/dev/null || fail "the public door answers another name"
-! curl -sk -o /dev/null --max-time 5 https://127.0.0.1:8447/ 2>/dev/null || fail "the public door shows a certificate to a visitor naming no address"
+# Refused in the TLS handshake itself (curl's 35): a certificate shown and not trusted, 60, would be an answer.
+cut_short() { local code=0; curl -sS --noproxy '*' -o /dev/null --max-time 5 "$@" 2>/dev/null || code=$?; [[ $code -eq 35 ]] || { echo "curl's exit $code" >&2; return 1; }; }
+cut_short --connect-to elsewhere.example:443:127.0.0.1:8447 https://elsewhere.example/ || fail "the public door answers another name"
+cut_short https://127.0.0.1:8447/ || fail "the public door shows a certificate to a visitor naming no address"
 python3 - "$site" <<'PY' || fail "a visitor that never ends its headers is not cut within twenty seconds"
 import socket, ssl, sys
 loose = ssl.create_default_context()
@@ -338,7 +340,7 @@ greedy=$(held outside '/api/health?[1-600]') within=$(held ask "https://$lan/api
 ((greedy > 0)) || fail "a visitor asking 600 times at once is never held back at https://$site"
 ((within == 0)) || fail "the shop's own network is held back as the internet is: $within of 600"
 out=$(echo yes | twes public off 2>&1) || fail "twes public off: $out"
-! curl -sk -o /dev/null --max-time 5 https://127.0.0.1:8447/ 2>/dev/null && ! (exec 3<>/dev/tcp/127.0.0.1/8447) 2>/dev/null || fail "the public door is still open once off"
+! (exec 3<>/dev/tcp/127.0.0.1/8447) 2>/dev/null || fail "the public door is still open once off"
 ask https://localhost/api/health | grep -q '"status":"ok"' || fail "https://localhost no longer answers once the public door is off"
 step "public: one name, HSTS, a slow and a greedy visitor held, the shop's network never, off"
 

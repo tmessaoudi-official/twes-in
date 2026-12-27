@@ -317,7 +317,9 @@ check "before the first off-site copy no yearly one: a new computer may hold a l
 done_ago offsite 0; done_ago offsite-check 2; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); check "  then once a day" $? 0 "$out" "yearly 999"
 check "    with the off-site copy's own time" 0 0 "$(grep '^yearly' <<<"$out")" " 43200"
 done_ago yearly 2; done_ago yearly-tried 2; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); check "    and not again that day" $? 0 "[$out]" "[]"
-done_ago files 2; out=$(STEP=late run); check "the files are late an hour after their last copy" $? 0 "$out" "files 4200 14400"
+done_ago files 2; out=$(STEP=late run); check "the files are late an hour after their last copy" $? 0 "$out" "files "
+# Counted by the clock, which moves on while the step starts.
+[[ "$out" =~ files\ 42[0-5][0-9]\ 14400 ]]; check "  told how late, and how late is too late" $? 0 "$out" ""
 
 label='20261020-130501F_20261020-130512I'
 info='[{"backup":[{"label":"20261019-010001F","type":"full"},{"label":"'$label'","type":"incr"}],"name":"twes"}]'

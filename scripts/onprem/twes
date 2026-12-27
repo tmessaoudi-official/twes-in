@@ -1677,7 +1677,7 @@ answers_ipv6() { # addresses
   for a in $1; do
     for scheme in http https; do
       if [[ $scheme == http ]]; then port=80; else port=443; fi
-      code=0; curl -gksS --noproxy '*' --max-time 5 -o /dev/null "$scheme://[$a]/" 2>/dev/null || code=$?
+      code=0; curl -gsS --noproxy '*' --max-time 5 -o /dev/null "$scheme://[$a]/" 2>/dev/null || code=$?
       # Refused (7) and unanswered (28) are the two ways of nothing there.
       [[ $code -eq 7 || $code -eq 28 ]] || { echo "port $port"; return 0; }
     done

@@ -204,7 +204,8 @@ dc exec -T backup twes-secrets restic -r "$yearly" --no-lock snapshots --json --
 [[ "$(grep -o '"short_id"' "$DRILL_DIR/yearly.json" | wc -l)" == 2 ]] || fail "the year's archive is not one dump and one copy of the files: $(cat "$DRILL_DIR/yearly.json")"
 dc exec -T backup twes-secrets restic -r "$yearly" --no-lock dump --path /twes.dump latest /twes.dump > "$DRILL_DIR/yearly.dump" || fail "restic gave back no yearly dump"
 dc exec -T backup pg_restore --list < "$DRILL_DIR/yearly.dump" > "$DRILL_DIR/yearly.list" || fail "the yearly dump cannot be read back"
-grep -q "TABLE DATA public restore_drill" "$DRILL_DIR/yearly.list" || fail "the yearly dump does not hold the database"
+# Made at the first run, before the drill's own table: the invoices are what ten years are kept for.
+grep -q "TABLE DATA public invoice_line " "$DRILL_DIR/yearly.list" || fail "the yearly dump does not hold the invoices"
 if said=$(dc exec -T -e OFFSITE_REPOSITORY="$yearly" -e AWS_ACCESS_KEY_ID=the-computers-own -e OFFSITE_PRUNE_KEY="$BACKUP_S3_KEY" \
   -e OFFSITE_PRUNE_SECRET="$BACKUP_S3_SECRET" backup twes-backup prune-offsite < /dev/null 2>&1); then
   fail "a fourteen days' prune ran on the yearly archives: $said"
