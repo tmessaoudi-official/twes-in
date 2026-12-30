@@ -280,6 +280,18 @@ rm -f "$O/yearly.place"; out=$(STEP="elsewhere yearly" run OFFSITE_REPOSITORY=s3
 out=$(STEP="elsewhere copy" run OFFSITE_REPOSITORY=s3:c/offsite); check "  a step of this computer's own has no place: refused" $? 64 "$out" "usage"
 echo s3:b/yearly > "$O/yearly.place"; done_ago yearly 2; done_ago yearly-tried 30; done_ago offsite 0
 out=$(STEP=late run OFFSITE_REPOSITORY=s3:c/offsite YEARLY_REPOSITORY=s3:c/yearly); check "  a year's archive made elsewhere is due here" $? 0 "$out" "yearly "
+# An older release wrote no place: the service says it as it starts, before anyone sends the copies to another one.
+rm -rf "$O"; done_ago offsite 1; done_ago yearly 2; out=$(STEP=run run OFFSITE_REPOSITORY=s3:b/offsite YEARLY_REPOSITORY=s3:b/yearly)
+out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=s3:c/offsite); check "a copy an older release made, sent elsewhere after the update: told as elsewhere" $? 0 "$out" ""
+out=$(STEP="elsewhere yearly" run YEARLY_REPOSITORY=s3:b/yearly); check "  not while the copies go where they did" $? 1 "$out" ""
+[[ ! -e "$O/offsite-check.place" ]]; check "  nor a place for a step never done" $? 0 "" ""
+echo s3:a/offsite > "$O/offsite.place"; out=$(STEP=run run OFFSITE_REPOSITORY=s3:b/offsite); check "  a place written stays through another start" $? 0 "$(cat "$O/offsite.place")" "s3:a/offsite"
+rm -rf "$O"; done_ago offsite 1; out=$(STEP=run run OFFSITE_REPOSITORY=); out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=s3:b/offsite); check "  off as it starts, on later: made elsewhere" $? 0 "$out" ""
+# A year's archive begun on the year's last evening, over after midnight, is that year's: the clock moves once restic ran.
+rm -rf "$O"; printf '#!/usr/bin/env bash\n[[ "$*" != *-d* ]] || exec %q "$@"\ngrep -q "restic.* cat config\|restic.*snapshots" "$TMPDIR/calls" 2>/dev/null && at="2027-01-01 00:20Z" || at="2026-12-31 23:40Z"\nexec %q -d "$at" "$@"\n' "$(command -v date)" "$(command -v date)" > "$TMPDIR/bin/date"; chmod +x "$TMPDIR/bin/date"
+out=$(STEP=yearly run TZ=UTC OFFSITE_REPOSITORY=s3:b/offsite YEARLY_REPOSITORY=s3:b/yearly); check "a year's archive over after midnight on its last day: told as that year's" $? 0 "$(cat "$O/yearly")" "2026-12-31T23:40:00Z ok"
+check "  the clock having moved meanwhile" 0 0 "$(TZ=UTC PATH="$TMPDIR/bin:$PATH" date +%Y)$(calls)" "2027"
+rm "$TMPDIR/bin/date"
 # The same folder's name on another Google account is another place, which the access given tells apart.
 G=rclone:drive:twes-in-a/offsite
 rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=first SNAPSHOTS=null); check "a Drive's copy names the access it was made with" $? 0 "$(cat "$O/offsite.place")" "$G "

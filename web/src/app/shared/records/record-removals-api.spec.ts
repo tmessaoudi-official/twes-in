@@ -143,6 +143,23 @@ describe('RecordRemovalsApi', () => {
     }
   });
 
+  it('names the numbers documents already carry when an establishment is not put back', async () => {
+    const refused = api.restore('c1', 'r1').catch((error: unknown) => error);
+    http.expectOne('/api/companies/c1/record-removals/r1/restore').flush(
+      {
+        error: 'restore_numbers_given',
+        table: 'numbering_series',
+        next: '001-DEV-1',
+        last: '001-DEV-9',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(await refused).toMatchObject({
+      code: 'restore_numbers_given',
+      params: { next: '001-DEV-1', last: '001-DEV-9' },
+    });
+  });
+
   it('merges into the record kept and reads a merge refusal by its code', async () => {
     const merge: RecordRemoval = {
       ...REMOVAL,

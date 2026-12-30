@@ -30,6 +30,9 @@ interface StockLotRepository
     /** @return list<StockLot> every lot of the product, by code */
     public function ofProduct(Uuid $productId): array;
 
+    /** @return list<string> the codes of the product's lots, read before their locks: no lot is kept as it then stood */
+    public function codesOf(Uuid $productId, Uuid $companyId): array;
+
     /**
      * Holds a lot of a product until the current transaction ends, by its code, so the lot need not exist yet: two
      * receipts of one new serial number at two sites then run one after the other, and the second finds the first's

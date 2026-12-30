@@ -60,6 +60,22 @@ final readonly class DoctrineStockLotRepository implements StockLotRepository
         return $this->entityManager->getRepository(StockLot::class)->findBy(['product' => $productId], ['code' => 'ASC']);
     }
 
+    public function codesOf(Uuid $productId, Uuid $companyId): array
+    {
+        /** @var list<string> $codes */
+        $codes = $this->entityManager->createQueryBuilder()
+            ->select('l.code')
+            ->from(StockLot::class, 'l')
+            ->where('l.product = :product')
+            ->andWhere('l.company = :company')
+            ->setParameter('product', $productId, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $codes;
+    }
+
     /** A transaction-scoped advisory lock, as for stock: the lot's row may not exist yet, so there is no row to lock. */
     public function lock(Uuid $productId, string $code): void
     {

@@ -68,6 +68,8 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-30 00:10] ASSUMED (review): Round F, left as it is: a payment made from a customer's credit is told by its stored word, which a person could type as a reference of « other » (P4): such a reference would only be hidden. Basis: a column of its own is a migration on issued data for a word nobody types. Alternatives: the column
 - [2026-12-30 01:15] ASSUMED (review): Round F, numbering: an establishment created, recoded or put back, whose series would begin on numbers documents already carry, is refused, naming the first and the last. Basis: the check every change of a series' format makes already. Alternatives: a warning; starting past them by itself.
 - [2026-12-30 01:15] ASSUMED (review): Round F, subscription: a payment typed while one is being sent stays on the screen once that one is declared, counted as unsaved. Basis: nothing typed is lost, the platform's own rule for a company opened. Alternatives: the form closed, as before.
+- [2026-12-30 01:27] ASSUMED (review): Round F, numbering: a format printing the month without its year is read against the numbers of all twelve months, since they come round; an establishment put back over numbers documents carry says them, and one over a series that merely prints the same is refused as before. Basis: a refusal names what is wrong and the way out. Alternatives: refuse every format without its year, which the law does not ask.
+- [2026-12-30 01:27] ASSUMED (review): Round F, merges: a merge, and its undo, hold the lots and the stock before the records' own rows, in the order a receipt holds them. Basis: the one order of locks; PostgreSQL ended one of the two otherwise. Alternatives: none kept.
 
 ## Formal Plan
 

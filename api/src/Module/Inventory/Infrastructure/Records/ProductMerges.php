@@ -48,6 +48,11 @@ final readonly class ProductMerges implements MergeEffects
         }
     }
 
+    public function holding(Uuid $companyId, Uuid $keptId, array $mergedIds): void
+    {
+        $this->stock->hold($companyId, $keptId, $mergedIds);
+    }
+
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void
     {
         try {

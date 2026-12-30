@@ -61,6 +61,11 @@ final readonly class CustomerMerges implements MergeEffects
         $this->refuseWhileBothHaveOne($companyId, $this->mainContacts($companyId, [$keptId, ...$mergedIds]));
     }
 
+    public function holding(Uuid $companyId, Uuid $keptId, array $mergedIds): void
+    {
+        // A contact is written under its customer's row, which the merge holds: nothing comes before it.
+    }
+
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void
     {
         $main = $this->mainContacts($companyId, [$keptId, ...$mergedIds]);

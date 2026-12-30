@@ -95,9 +95,28 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     }
 
     /**
-     * Whether a series of these establishments could print a number another of the company's prints, or would go through
-     * numbers documents already carry, given by a series that has another format since. All of them held, as a revision
-     * holds them.
+     * The numbers documents already carry that a series of these establishments would go through, given by one that has
+     * another format since; null when they meet none. The company's series held, as a revision holds them.
+     *
+     * @param list<Uuid> $establishmentIds
+     *
+     * @return array{next: string, last: string}|null
+     */
+    public function numbersMet(Company $company, array $establishmentIds): ?array
+    {
+        foreach ($this->series->lockedOfCompany($company->getId()) as $one) {
+            $met = array_any($establishmentIds, static fn (Uuid $id): bool => $id->equals($one->getEstablishment()->getId())) ? $this->given->metBySeries($one) : null;
+            if (null !== $met) {
+                return $met;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a series of these establishments could print a number another of the company's prints. All of them held, as
+     * a revision holds them.
      *
      * @param list<Uuid> $establishmentIds
      */
@@ -105,9 +124,9 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     {
         $held = $this->series->lockedOfCompany($company->getId());
 
-        return array_any($held, fn (NumberingSeries $one): bool => array_any($establishmentIds, static fn (Uuid $id): bool => $id->equals($one->getEstablishment()->getId()))
-            && ($this->given->metBySeries($one) || array_any($held, static fn (NumberingSeries $other): bool => $other->getDocumentType() === $one->getDocumentType() && !$other->getId()->equals($one->getId())
-                && new NumberFormat($one->getFormat())->mayPrintAsOf(new NumberFormat($other->getFormat()), $one->getEstablishment()->getCode(), $other->getEstablishment()->getCode()))));
+        return array_any($held, static fn (NumberingSeries $one): bool => array_any($establishmentIds, static fn (Uuid $id): bool => $id->equals($one->getEstablishment()->getId()))
+            && array_any($held, static fn (NumberingSeries $other): bool => $other->getDocumentType() === $one->getDocumentType() && !$other->getId()->equals($one->getId())
+                && new NumberFormat($one->getFormat())->mayPrintAsOf(new NumberFormat($other->getFormat()), $one->getEstablishment()->getCode(), $other->getEstablishment()->getCode())));
     }
 
     /**

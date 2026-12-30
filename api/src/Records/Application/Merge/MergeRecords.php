@@ -95,10 +95,15 @@ final readonly class MergeRecords implements DeclaresAuditActions
                 $this->store->holdTree($company->getId(), $subject->table);
             }
             $all = [$kept, ...$merged];
-            $labels = $this->store->lockedLabels($company->getId(), $subject, $all);
-            if (\count($labels) !== \count($all)) {
-                throw new UnknownRecords(\sprintf('The company has not every %s asked for.', $subject->table));
+            // Known to be the company's before anything is held, so nobody waits on, or holds, what is another's.
+            self::assertAll($subject, $all, $this->store->labels($company->getId(), $subject, $all));
+            foreach ($this->effects as $effects) {
+                if ($effects->subject() === $subject->table) {
+                    $effects->holding($company->getId(), $kept, $merged);
+                }
             }
+            $labels = $this->store->lockedLabels($company->getId(), $subject, $all);
+            self::assertAll($subject, $all, $labels);
             $aliased = MergedAway::Aliased === $subject->mergedAway;
             // Before the cycle: an alias points at the record it was merged into, and is refused for being one.
             if ($aliased && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, $all)) {
@@ -169,6 +174,19 @@ final readonly class MergeRecords implements DeclaresAuditActions
 
             return $merge;
         });
+    }
+
+    /**
+     * @param list<Uuid>            $all
+     * @param array<string, string> $found
+     *
+     * @throws UnknownRecords
+     */
+    private static function assertAll(RecordSubject $subject, array $all, array $found): void
+    {
+        if (\count($found) !== \count($all)) {
+            throw new UnknownRecords(\sprintf('The company has not every %s asked for.', $subject->table));
+        }
     }
 
     /** Each merge, for a subject that merges. */

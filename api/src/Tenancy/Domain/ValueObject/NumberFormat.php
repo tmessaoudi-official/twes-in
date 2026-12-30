@@ -110,6 +110,23 @@ final readonly class NumberFormat
     }
 
     /**
+     * A day of each period this format prints again: a month printed without its year comes round, its numbers with it,
+     * so every month of the year; else the day alone, since what it prints of a later period no document carries yet.
+     *
+     * @return non-empty-list<\DateTimeImmutable>
+     */
+    public function daysPrintedAgain(\DateTimeImmutable $day): array
+    {
+        if (!$this->printsMonth() || $this->printsYear()) {
+            return [$day];
+        }
+        // From the month's first day: a month added to a 31st would skip the next one.
+        $first = $day->modify('first day of this month');
+
+        return [$day, ...array_map(static fn (int $months): \DateTimeImmutable => $first->modify("+$months months"), range(1, 11))];
+    }
+
+    /**
      * How many characters a number of this format can come to for an establishment coded `$code`, its sequence as wide as
      * a series counts: a number is kept on its document in as many characters as a format is written in, so one that
      * could outgrow them is refused while the format is typed, never on the day a document is issued.

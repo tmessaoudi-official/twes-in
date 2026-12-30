@@ -66,6 +66,11 @@ final class InMemoryStockLots implements StockLotRepository
         return $lots;
     }
 
+    public function codesOf(Uuid $productId, Uuid $companyId): array
+    {
+        return array_map(static fn (StockLot $lot): string => $lot->getCode(), array_values(array_filter($this->ofProduct($productId), static fn (StockLot $lot): bool => $lot->getCompany()->getId()->equals($companyId))));
+    }
+
     public function lock(Uuid $productId, string $code): void
     {
         $this->calls[] = \sprintf('lock-lot %s %s%s', $productId->toRfc4122(), $code, true === $this->transactions?->active() ? ' in transaction' : '');

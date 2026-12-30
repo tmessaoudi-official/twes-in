@@ -321,7 +321,8 @@ yearly() {
   [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "no off-site copy, so no yearly archive there"; return 0; }
   local year held parts=${BACKUP_YEARLY_READ_PARTS:-84} part=0
   parts_from BACKUP_YEARLY_READ_PARTS "$parts" || return 1
-  year=$(date +%Y)
+  # The moment it begins dates its outcome too: over after midnight on the year's last day, it is still the year begun.
+  begun=$(date -u +%Y-%m-%dT%H:%M:%SZ) year=${begun%%-*}
   put yearly-tried.ok "$(date +%s)"
   repository "yearly repository" -r "$YEARLY_REPOSITORY"
   held=$(rst -r "$YEARLY_REPOSITORY" --no-lock snapshots --json --host twes --tag "yearly,$year" --path "$FILES_DIR")
@@ -865,7 +866,7 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
   fi
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
-    put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok" && { [[ ! "$2" =~ ^(offsite|offsite-check|yearly)$ ]] || put "$2.place" "$(place_of "$2")"; } && put "$2.ok" "$(date +%s)"
+    put "$2" "${begun:-$(date -u +%Y-%m-%dT%H:%M:%SZ)} ok" && { [[ ! "$2" =~ ^(offsite|offsite-check|yearly)$ ]] || put "$2.place" "$(place_of "$2")"; } && put "$2.ok" "$(date +%s)"
   else
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
   fi; then :; else say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"; fi
@@ -889,7 +890,7 @@ place_of() { # offsite, offsite-check or yearly
     access=$(printf %s "$OFFSITE_DRIVE_TOKEN" | sha256sum)
     at+=" ${access:0:12}"
   fi
-  echo "$at"
+  echo "${at:-none}"
 }
 # Whether a step off site last succeeded where it works now: a copy, a read-back or a year's archive made elsewhere (twes
 # offsite bucket, or drive) says nothing of this place. A success written before its place was, or before the access was
@@ -899,6 +900,15 @@ place_kept() { # offsite, offsite-check or yearly
   [[ -f "$OUTCOME_DIRECTORY/$1.place" ]] && read -r at < "$OUTCOME_DIRECTORY/$1.place"
   here=$(place_of "$1")
   [[ -z "$at" || "$at" == "$here" || "$at" == "${here% *}" ]]
+}
+# The place of each success an older release wrote without one, said as the service starts: an update starts it where the
+# copies went until then, before anyone sends them elsewhere.
+places_said() {
+  local step
+  for step in offsite offsite-check yearly; do
+    [[ -f "$OUTCOME_DIRECTORY/$step.ok" ]] && place_kept "$step" || continue
+    put "$step.place" "$(place_of "$step")" || say "the place of $step could not be written under $OUTCOME_DIRECTORY"
+  done
 }
 since() {
   local t='' now
@@ -1070,6 +1080,7 @@ main() {
       trap 'heard=$((heard + 1))' TERM INT
       # Under the steps' lock, as a step started while the service starts (a drill's, an update's) would otherwise find
       # restic's repository locked by this one; in a subshell, so the schedule does not inherit the lock held.
+      places_said
       (hold; init)
       ((heard == 0)) || { say "stopped while starting: the schedule not started"; exit 0; }
       # Not exec'd, so that a stop reaches the steps (stop_steps). A signal ends a wait at once while the schedule still

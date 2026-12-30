@@ -45,6 +45,15 @@ interface MergeEffects
     public function refusing(Uuid $companyId, Uuid $keptId, array $mergedIds, MergeActor $actor): void;
 
     /**
+     * Before the merge, or its undo, locks the records themselves: holds what the module's other writers hold before
+     * they reach those records, in their order, so neither side holds what the other waits for. Refuses nothing and
+     * reads no record, whose rows are not locked yet.
+     *
+     * @param non-empty-list<Uuid> $mergedIds
+     */
+    public function holding(Uuid $companyId, Uuid $keptId, array $mergedIds): void;
+
+    /**
      * Before the records merged away are aliased, while they still stand as themselves; what the merge writes beyond
      * merging, the actor must hold the right to.
      *

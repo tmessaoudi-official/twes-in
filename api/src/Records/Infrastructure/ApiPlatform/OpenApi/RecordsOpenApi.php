@@ -68,7 +68,7 @@ final readonly class RecordsOpenApi implements OpenApiFactoryInterface
         $subjects = ['type' => 'string', 'enum' => array_keys($this->catalogue->subjects()), 'description' => 'What the records are, by their table.'];
         $identifiers = ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'uuid']];
         $counts = ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['table', 'count'], 'properties' => ['table' => ['type' => 'string'], 'count' => ['type' => 'integer']]]];
-        $table = ['type' => 'string', 'description' => 'Whose rows are in the way: with restore_conflict and merge_conflict.'];
+        $table = ['type' => 'string', 'description' => 'Whose rows are in the way: with restore_conflict, restore_numbers_given and merge_conflict.'];
 
         $schemas['RecordRemoval'] = new \ArrayObject(self::removal());
         $schemas['RecordMergePreview'] = new \ArrayObject([
@@ -190,10 +190,12 @@ final readonly class RecordsOpenApi implements OpenApiFactoryInterface
                 '401' => Described::notSignedIn(),
                 '403' => Described::refused('`step_up_required`: undoing a merge, and every restore where the operator asks it, takes a proof given again in the last few minutes', ['step_up_required']),
                 '404' => new Response('No such delete, what an import\'s undo took (`…/restore-job`), its module switched off, or no permission to write its subject'),
-                '409' => Described::refused('Why it stays as it is', [RemovalNoLongerPending::FINAL, RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::MERGE_UNDONE, 'restore_conflict', 'merge_alias', 'merge_transacted', 'merge_refused'], [
+                '409' => Described::refused('Why it stays as it is', [RemovalNoLongerPending::FINAL, RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::MERGE_UNDONE, 'restore_conflict', 'restore_numbers_given', 'merge_alias', 'merge_transacted', 'merge_refused'], [
                     'table' => $table,
                     'uses' => $counts + ['description' => 'What has named the record kept since the merge: with merge_transacted.'],
                     'reason' => ['type' => 'string', 'description' => 'The module\'s own reason, translated by the screen, what it names beside it: with merge_refused.'],
+                    'next' => ['type' => 'string', 'description' => 'The number the establishment put back would give next: with restore_numbers_given.'],
+                    'last' => ['type' => 'string', 'description' => 'The last of those documents already carry: with restore_numbers_given.'],
                 ]),
             ],
             summary: 'Put a delete back, or undo a merge',

@@ -43,25 +43,34 @@ final readonly class NumbersAlreadyGiven
      */
     public function metFrom(int $next, Company $company, string $documentType, NumberFormat $format, string $establishmentCode): ?array
     {
-        $day = $this->today($company);
-        foreach ($this->given as $numbers) {
-            if (!\in_array($documentType, $numbers->documentTypes(), true)) {
-                continue;
-            }
-            $highest = $numbers->highest($company->getId(), $documentType, $format->printedOn($day, $establishmentCode));
-            if (null !== $highest && $highest >= $next) {
-                return ['next' => $format->render($next, $day, $establishmentCode), 'last' => $format->render($highest, $day, $establishmentCode)];
+        $last = null;
+        $met = null;
+        foreach ($format->daysPrintedAgain($this->today($company)) as $day) {
+            foreach ($this->given as $numbers) {
+                if (!\in_array($documentType, $numbers->documentTypes(), true)) {
+                    continue;
+                }
+                $highest = $numbers->highest($company->getId(), $documentType, $format->printedOn($day, $establishmentCode));
+                // The furthest of them, so a series set past it meets none of the others.
+                if (null !== $highest && $highest >= $next && (null === $last || $highest > $last)) {
+                    $last = $highest;
+                    $met = ['next' => $format->render($next, $day, $establishmentCode), 'last' => $format->render($highest, $day, $establishmentCode)];
+                }
             }
         }
 
-        return null;
+        return $met;
     }
 
-    /** Whether the series, as it stands, would go through some. */
-    public function metBySeries(NumberingSeries $series): bool
+    /**
+     * What the series, as it stands, would go through; null when it meets none.
+     *
+     * @return array{next: string, last: string}|null
+     */
+    public function metBySeries(NumberingSeries $series): ?array
     {
         $company = $series->getCompany();
 
-        return null !== $this->metFrom($series->nextOn($this->today($company)), $company, $series->getDocumentType(), new NumberFormat($series->getFormat()), $series->getEstablishment()->getCode());
+        return $this->metFrom($series->nextOn($this->today($company)), $company, $series->getDocumentType(), new NumberFormat($series->getFormat()), $series->getEstablishment()->getCode());
     }
 }

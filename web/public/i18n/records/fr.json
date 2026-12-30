@@ -93,6 +93,7 @@
       "record_used": "Rien n’est supprimé, car une fiche sert encore.",
       "restore_conflict": "Rien n’est remis, car une fiche créée depuis prend sa place (le même numéro, par exemple), ou une fiche qu’elle nomme a été supprimée ou fusionnée depuis.",
       "restore_stock_stands": "Rien n’est remis : depuis l’annulation, du stock a été compté ou est sorti, ou un produit a été fusionné ou a changé d’unité, de type ou de suivi, ici : {{places}}. Rendez au produit ce qui a changé, ou importez de nouveau le fichier.",
+      "restore_numbers_given": "Rien n’est remis : la numérotation de cet établissement reprendrait à {{next}}, et des documents portent déjà ces numéros jusqu’à {{last}}. Créez plutôt un établissement avec un autre code.",
       "removal_final": "Le délai de {{duration}} est passé. La suppression est définitive.",
       "removal_restored": "Déjà remis : ce qui avait été supprimé est de nouveau là.",
       "merge_undone": "Cette fusion est déjà annulée.",

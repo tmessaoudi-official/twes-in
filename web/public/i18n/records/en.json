@@ -93,6 +93,7 @@
       "record_used": "Nothing is deleted, because a record is still in use.",
       "restore_conflict": "Nothing is put back, because a record made since takes its place (the same number, for instance), or a record it names has been deleted or merged since.",
       "restore_stock_stands": "Nothing is put back: since the undo, stock was counted or has gone out, or a product was merged or changed its unit, kind or tracking, here: {{places}}. Give the product back what changed, or import the file again.",
+      "restore_numbers_given": "Nothing is put back: this establishment’s numbering would resume at {{next}}, and documents already carry these numbers up to {{last}}. Create an establishment with another code instead.",
       "removal_final": "The time to undo it ({{duration}}) is over. The delete is final.",
       "removal_restored": "Put back already: what was deleted is there again.",
       "merge_undone": "This merge is undone already.",

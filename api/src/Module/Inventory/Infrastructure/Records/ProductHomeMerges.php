@@ -41,6 +41,11 @@ final readonly class ProductHomeMerges implements MergeEffects
         // Places always join: a merge is never refused over where the goods are kept.
     }
 
+    public function holding(Uuid $companyId, Uuid $keptId, array $mergedIds): void
+    {
+        // A place is written under its product's row, which the merge holds: nothing comes before it.
+    }
+
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void
     {
         $homes = $this->order->of($companyId, [$keptId, ...$mergedIds]);

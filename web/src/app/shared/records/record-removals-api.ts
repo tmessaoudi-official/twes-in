@@ -85,6 +85,7 @@ export type RemovalError =
   | 'record_used'
   | 'restore_conflict'
   | 'restore_stock_stands'
+  | 'restore_numbers_given'
   | 'removal_final'
   | 'removal_restored'
   | 'merge_undone'
@@ -108,7 +109,8 @@ export type RemovalError =
 /**
  * Thrown when the API refuses. A record in use carries what names each record; a mismatch, the column the records
  * disagree on; an undo refused, what names the record kept since the merge; a merge a module refused, its reason and
- * the words it named (a reference, a serial number); an import not put back, where its stock stands otherwise since.
+ * the words it named (a reference, a serial number); an establishment not put back, the numbers documents already carry;
+ * an import not put back, where its stock stands otherwise since.
  */
 export class RemovalRefused extends Error {
   constructor(
@@ -222,6 +224,7 @@ const CODES: readonly RemovalError[] = [
   'record_used',
   'restore_conflict',
   'restore_stock_stands',
+  'restore_numbers_given',
   'removal_final',
   'removal_restored',
   'merge_undone',
@@ -280,7 +283,7 @@ function refusal(error: unknown): RemovalRefused {
       known === 'merge_mismatch' ? column : null,
       known === 'merge_transacted' ? uses : [],
       known === 'merge_refused' ? reason : null,
-      known === 'merge_refused' ? namedWords(fields) : {},
+      known === 'merge_refused' || known === 'restore_numbers_given' ? namedWords(fields) : {},
     ),
   );
 }

@@ -50,7 +50,8 @@ final class RemovalAnswers
             // error-codes: RemovalNoLongerPending
             return new JsonResponse(['error' => $over->reason], Response::HTTP_CONFLICT);
         } catch (RemovalConflict $conflict) {
-            return new JsonResponse(['error' => 'restore_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
+            // error-codes: RemovalConflict::CONFLICT restore_numbers_given
+            return new JsonResponse(['error' => $conflict->answer, 'table' => $conflict->table, ...$conflict->params], Response::HTTP_CONFLICT);
         } catch (MergeIntoItself) {
             return new JsonResponse(['error' => 'merge_into_itself'], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (MergeCycle) {

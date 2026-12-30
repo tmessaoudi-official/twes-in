@@ -19,12 +19,15 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * An establishment put back from the bin brings its series back, held to what a format is held to when it is written:
- * another series given the same numbers since refuses the whole restore, rather than the issue they would collide on.
+ * another series given the same numbers since, or documents carrying them, refuses the whole restore, rather than the
+ * issue they would collide on.
  */
 final readonly class RestoredEstablishments implements RemovalRestored
 {
     private const string SUBJECT = 'establishment';
     private const string SERIES = 'numbering_series';
+    /** Documents already carry the numbers its series would give, `next` to `last`. */
+    public const string NUMBERS_GIVEN = 'restore_numbers_given';
 
     public function __construct(private ManageNumberingSeries $series)
     {
@@ -32,7 +35,14 @@ final readonly class RestoredEstablishments implements RemovalRestored
 
     public function restored(Company $company, RecordRemoval $removal, ?Uuid $actorUserId): void
     {
-        if (RemovalKind::Delete === $removal->getKind() && self::SUBJECT === $removal->getSubject() && $this->series->shareNumbers($company, $removal->recordIds())) {
+        if (RemovalKind::Delete !== $removal->getKind() || self::SUBJECT !== $removal->getSubject()) {
+            return;
+        }
+        $met = $this->series->numbersMet($company, $removal->recordIds());
+        if (null !== $met) {
+            throw new RemovalConflict(self::SERIES, answer: self::NUMBERS_GIVEN, params: $met);
+        }
+        if ($this->series->shareNumbers($company, $removal->recordIds())) {
             throw new RemovalConflict(self::SERIES);
         }
     }

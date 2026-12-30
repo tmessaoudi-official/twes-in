@@ -46,6 +46,11 @@ final readonly class ProductPhotoMerges implements MergeEffects
         // Galleries always join: a merge is never refused over photos.
     }
 
+    public function holding(Uuid $companyId, Uuid $keptId, array $mergedIds): void
+    {
+        // A photo is written under its product's row, which the merge holds: nothing comes before it.
+    }
+
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void
     {
         $galleries = $this->galleries($companyId, [$keptId, ...$mergedIds]);

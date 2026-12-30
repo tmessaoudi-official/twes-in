@@ -96,6 +96,31 @@ final readonly class CarryMergedStock
     }
 
     /**
+     * What every writer of stock holds before the products' own rows, held as they hold it, so the merge takes it before
+     * those rows too: the lots, then the stocks. A lot opened while this waited is held by `carry`, after the stocks: a
+     * receipt of that very lot in that moment is the one meeting left, which PostgreSQL ends and the person reads as busy.
+     *
+     * @param non-empty-list<Uuid> $mergedIds
+     */
+    public function hold(Uuid $companyId, Uuid $keptId, array $mergedIds): void
+    {
+        // The lots of both sides, in the one order of every writer of lots: by product, then by code.
+        $codes = [];
+        foreach ($mergedIds as $mergedId) {
+            foreach ($this->lots->codesOf($mergedId, $companyId) as $code) {
+                foreach ([$keptId, $mergedId] as $productId) {
+                    $codes[$productId->toRfc4122().' '.$code] = [$productId, $code];
+                }
+            }
+        }
+        ksort($codes);
+        foreach ($codes as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
+        }
+        $this->holdStocks($keptId, $mergedIds);
+    }
+
+    /**
      * @param non-empty-list<Uuid> $mergedIds
      * @param bool                 $readsCosts whether the person merging reads costs: goods carried move what the product kept is worth
      *
@@ -105,20 +130,7 @@ final readonly class CarryMergedStock
     {
         $kept = $this->product($keptId, $companyId);
         $this->refuseAwaitingCost($companyId, $kept);
-        // The lots of both sides, in the one order of every writer of lots: by product, then by code.
-        $codes = [];
-        foreach ($mergedIds as $mergedId) {
-            foreach ($this->lots->ofProduct($mergedId) as $lot) {
-                foreach ([$keptId, $mergedId] as $productId) {
-                    $codes[$productId->toRfc4122().' '.$lot->getCode()] = [$productId, $lot->getCode()];
-                }
-            }
-        }
-        ksort($codes);
-        foreach ($codes as [$productId, $code]) {
-            $this->lots->lock($productId, $code);
-        }
-        $this->holdStocks($keptId, $mergedIds);
+        $this->hold($companyId, $keptId, $mergedIds);
         $arrived = [];
         foreach (self::sorted($mergedIds) as $mergedId) {
             $merged = $this->product($mergedId, $companyId);

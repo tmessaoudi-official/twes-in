@@ -14,17 +14,20 @@ use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Records\Application\Merge\MergeTransacted;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
+use App\Tests\Concurrency\Support\RacerContext;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
 use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\CarryMergedStockWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\MoveSaleStockAndLinger;
 use App\Tests\Concurrency\Support\Steps\ReceiveInOppositeOrders;
 use App\Tests\Support\MakesMovedDocuments;
+use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -152,6 +155,29 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         $held = $this->em()->getConnection()->fetchAllKeyValue('SELECT product_id, sum(quantity) FROM stock_movement WHERE company_id = ? AND product_id <> ? GROUP BY product_id HAVING sum(quantity) <> 0', [$this->company->getId()->toRfc4122(), $this->productId]);
         self::assertSame([$ids[2] => '6.000'], $held, 'the three received of each, all on the product kept');
+    }
+
+    /** And for a merge undone while more of the product kept comes in: the undo waits, then is refused, as the product kept has traded. */
+    public function testAMergeUndoneWhileMoreOfTheProductKeptIsReceivedWaitsForIt(): void
+    {
+        $ids = [$this->product('ART-002'), $this->product('ART-003'), $this->product('ART-004')];
+        sort($ids);
+        [$low, $middle, $high] = array_map(Uuid::fromString(...), $ids);
+        $container = static::getContainer();
+        self::assertInstanceOf(TestContainer::class, $container);
+        $actor = Uuid::fromString($this->sellerId);
+        RacerContext::provedAgain($container, $actor);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $merge = CarryMergedStockWhileReceiving::merge($container, $company, $high, [$low, $middle], $actor);
+
+        $outcomes = Race::run(CarryMergedStockWhileReceiving::class, 2, [
+            'company' => $this->company->getId()->toRfc4122(), 'low' => $ids[0], 'middle' => $ids[1], 'high' => $ids[2], 'place' => $this->place(), 'actor' => $this->sellerId, 'signal' => Signal::draw(), 'undoing' => $merge->toRfc4122(),
+        ]);
+
+        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        self::assertStringContainsString(MergeTransacted::class, $outcomes[1]->message, 'refused for the receipt it waited for');
     }
 
     private function product(string $reference): string

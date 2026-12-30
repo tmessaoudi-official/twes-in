@@ -117,7 +117,7 @@ final class EstablishmentRemovalTest extends ApiTestCase
 
         $this->postJson($this->path("record-removals/$removal/restore"), null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame(['restore_conflict', 'numbering_series'], [$this->json()['error'], $this->json()['table']]);
+        self::assertSame(['error' => 'restore_numbers_given', 'table' => 'numbering_series', 'next' => $given, 'last' => $given], $this->json());
 
         $refused = ['establishment_numbers_given', ['next' => $given, 'last' => $given]];
         $this->postJson($this->path('establishments'), ['code' => '001', 'name' => 'Agence de Sousse']);
