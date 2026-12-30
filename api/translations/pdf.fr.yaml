@@ -113,6 +113,7 @@ watermark:
     draft: 'BROUILLON'
     cancelled: 'ANNULÉ'
     cancelled_invoice: 'ANNULÉE'
+    cancelled_credit_note: 'ANNULÉ'
     cancelled_order: 'ANNULÉ'
     duplicate: 'DUPLICATA'
     copy: 'COPIE'

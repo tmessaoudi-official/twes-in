@@ -65,7 +65,10 @@ class StaticLoader implements TranslateLoader {
       },
       form: { optional: 'facultatif' },
       import: {
-        rejections: { invalid_amount: 'Attendu : un montant d’au plus {{decimals}} décimales.' },
+        rejections: {
+          invalid_amount: 'Attendu : un montant d’au plus {{decimals}} décimales.',
+          payment_already_decided: 'Ce règlement a déjà été décidé.',
+        },
       },
     });
   }
@@ -255,6 +258,28 @@ describe('SubscriptionPage', () => {
     ]);
   });
 
+  it('keeps what is typed while a payment is on its way, unsaved, once it is declared', async () => {
+    let answered: (taken: boolean) => void = () => undefined;
+    facade.declare.mockImplementation(() => new Promise<boolean>((done) => (answered = done)));
+    await open();
+    q('subscription-declare')!.click();
+    fixture.detectChanges();
+    fill('amount', '600.000');
+    q('payment-submit')!.click();
+    await vi.waitFor(() => expect(facade.declare).toHaveBeenCalledOnce());
+    fill('amount', '700.000');
+
+    answered(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      { kind: 'success', key: 'licensing.payment.declared', params: undefined },
+    ]);
+    expect(fixture.nativeElement.querySelector('[id$="amount"], input')).not.toBeNull();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
+
   // A declaration the API refused on a field said only « ne peut pas être enregistré tel quel » above the form.
   it('says a refused field under it and keeps the form open with what was typed', async () => {
     facade.declare.mockImplementation(async () => {
@@ -327,15 +352,34 @@ describe('SubscriptionPage', () => {
       ]);
     });
 
-    it('sends nothing when it is kept, and says nothing done when it is refused', async () => {
+    it('sends nothing when it is kept', async () => {
       dialog.open.mockReturnValueOnce({ afterClosed: () => of(undefined) });
       await withdraw();
       expect(facade.withdraw).not.toHaveBeenCalled();
+    });
 
+    it('says nothing done when it is refused', async () => {
       facade.withdraw.mockResolvedValue(false);
       await withdraw();
       expect(facade.withdraw).toHaveBeenCalledOnce();
       expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+    });
+
+    it('says a payment decided meanwhile was, and reads the subscription again', async () => {
+      await open();
+      facade.load.mockClear();
+      facade.withdraw.mockResolvedValue(false);
+      refusals.set([{ field: '', reason: 'payment_already_decided', params: {} }]);
+      q('subscription-withdraw')?.click();
+      await fixture.whenStable();
+
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+        expect.objectContaining({
+          kind: 'failure',
+          key: 'import.rejections.payment_already_decided',
+        }),
+      ]);
+      expect(facade.load).toHaveBeenCalledExactlyOnceWith('c1');
     });
   });
 

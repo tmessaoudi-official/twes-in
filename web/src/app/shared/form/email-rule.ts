@@ -56,6 +56,9 @@ export const COMMON_MAIL_DOMAINS: readonly string[] = [
   'gnet.tn',
 ];
 
+/** Providers that exist a letter or two away from a common one, where people have their address. */
+const REAL_MAIL_DOMAINS: readonly string[] = ['tunet.tn', 'mail.com', 'email.com', 'ymail.com'];
+
 /**
  * The address a slip of a key most likely meant, « ali@gmial.com » read as « ali@gmail.com », or null when the domain
  * is one of the common ones or near none of them. Offered beside the field, never written into it: no domain is looked
@@ -66,7 +69,7 @@ export function emailTypo(value: string): string | null {
   const at = address.lastIndexOf('@');
   if (at <= 0 || !emailTaken(address)) return null;
   const domain = address.slice(at + 1).toLowerCase();
-  if (COMMON_MAIL_DOMAINS.includes(domain)) return null;
+  if (COMMON_MAIL_DOMAINS.includes(domain) || REAL_MAIL_DOMAINS.includes(domain)) return null;
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const common of COMMON_MAIL_DOMAINS) {
@@ -82,16 +85,16 @@ export function emailTypo(value: string): string | null {
 }
 
 /**
- * The same provider in another country, « hotmail.it » beside « hotmail.fr »: a country's two letters both others are
- * meant, where one wrong or the two swapped are a slip.
+ * The same provider in another country, « hotmail.it » beside « hotmail.fr », « yahoo.ca » beside « yahoo.com »: a
+ * country's two letters two slips away are meant, where one wrong, one missing or the two swapped are a slip.
  */
 function elsewhere(domain: string, common: string): boolean {
-  const [name, ending] = [domain.slice(0, -3), domain.slice(-3)];
+  const [dot, commonDot] = [domain.lastIndexOf('.'), common.lastIndexOf('.')];
+  const ending = domain.slice(dot);
   return (
     /^\.[a-z]{2}$/.test(ending) &&
-    /\.[a-z]{2}$/.test(common) &&
-    name === common.slice(0, -3) &&
-    editDistance(ending, common.slice(-3)) === 2
+    domain.slice(0, dot) === common.slice(0, commonDot) &&
+    editDistance(ending, common.slice(commonDot)) >= 2
   );
 }
 

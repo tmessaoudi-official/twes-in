@@ -409,6 +409,10 @@ class Invoice implements CompanyOwned
         if (InvoiceType::Invoice !== $invoice->documentType) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s corrects another document: it is not duplicated.', $invoice->documentType->value, $invoice->reference()), 'credit_note_not_duplicated');
         }
+        // Its copy would be a plain invoice still reading as the deposit, which the quote's own invoice never gives back.
+        if ($invoice->deposit) {
+            throw new InvoiceTransitionRefused(\sprintf('%s is a deposit on a quote: another is drawn from the quote.', $invoice->reference()), 'deposit_not_duplicated');
+        }
         $copy = new self($invoice->company, $now, $invoice->taxBasis);
         $copy->establishment = $invoice->establishment;
         // A copy is a new document: one of a customer merged into another is made out to the customer kept.

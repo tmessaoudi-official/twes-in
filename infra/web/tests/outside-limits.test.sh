@@ -68,4 +68,13 @@ check "  in the words an API's refusal has, not a page's" "$(grep -q '"status":4
 check "  still under the headers every answer carries" "$(grep -A 20 '^HTTP/1.1 429' <<<"$said" | grep -qi '^X-Content-Type-Options: nosniff' && echo yes)" yes
 check "sixty sockets of one address are not all opened" "$(some "$(ask 60 /connection/websocket "$(outside)" '--header=X-Forwarded-For: 198.51.100.5')" 429)" yes
 
+for path in /bundles/x /.well-known/security.txt; do
+  got=$(ask 900 "$path" "$(outside)" '--header=X-Forwarded-For: 198.51.100.6')
+  check "$path is held back as the API is" "$(some "$got" 429)" yes
+  check "  never for the shop's network" "$(ask 900 "$path" '--header=X-Forwarded-For: 192.168.1.20')" "900 200 "
+done
+# Each place that asks another container for its answer is counted: a new one written without its limit is named here.
+unheld=$(awk '/^ *location /{name=$0; held=0; passed=0} /limit_req |limit_conn /{held=1} /proxy_pass /{passed=1} /^    }/{if (passed && !held) print name; passed=0}' "$here/nginx.conf")
+check "no place passes a request on without a limit" "$unheld" ""
+
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

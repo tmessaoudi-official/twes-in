@@ -878,7 +878,8 @@ export class DeliveryNotePage {
   protected readonly canCancel = computed(() => {
     const current = this.current();
     const status = current?.status;
-    if (status === 'validated' || status === 'delivered') return this.mayValidate();
+    if (status === 'validated' || status === 'delivered')
+      return this.mayValidate() && current?.invoices.length === 0;
     return (
       status === 'draft' &&
       this.mayValidate() &&

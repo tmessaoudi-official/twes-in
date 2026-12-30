@@ -295,7 +295,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @inquirer/search | 4.4.0 | MIT | dev |
 | @inquirer/select | 5.3.0 | MIT | dev |
 | @inquirer/type | 4.3.0 | MIT | dev |
-| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | dev |
+| @isaacs/nonrecursive-glob-match | 1.1.14 | BlueOak-1.0.0 | dev |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | dev |
 | @jridgewell/gen-mapping | 0.4.0-beta.0 | MIT | dev |
 | @jridgewell/remapping | 2.3.5 | MIT | dev |
@@ -660,7 +660,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | material-symbols | 0.51.0 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
-| minimatch | 11.0.28 | BlueOak-1.0.0 | dev |
+| minimatch | 11.0.31 | BlueOak-1.0.0 | dev |
 | mrmime | 2.0.1 | MIT | dev |
 | ms | 2.1.3 | MIT | dev |
 | msgpackr | 1.12.1 | MIT | dev |

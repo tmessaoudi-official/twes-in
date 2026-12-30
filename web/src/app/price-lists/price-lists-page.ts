@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -83,6 +82,7 @@ import { DayPipe } from '../shared/i18n/format-pipes';
 import { type Words, WordsPipe } from '../shared/i18n/words/words';
 import { LatestRequest } from '../shared/feedback/request-state';
 import { SaidOf } from '../shared/form/refused/said-of';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
 
@@ -489,13 +489,10 @@ export class PriceListsPage implements OnInit {
     this.opened.set(this.shownState());
     this.editing.set(target === 'new' ? 'new' : row);
     // Its fields are written here rather than drawn by a descriptor form, so it asks for the cursor as that form does.
-    afterNextRender(
-      () => {
-        const form = this.host.querySelector<HTMLElement>('[data-testid="price-list-form"]');
-        if (form !== null) this.lastPress.focusFirstField(form);
-      },
-      { injector: this.injector },
-    );
+    onceDrawn(this.injector, () => {
+      const form = this.host.querySelector<HTMLElement>('[data-testid="price-list-form"]');
+      if (form !== null) this.lastPress.focusFirstField(form);
+    });
     return true;
   }
 

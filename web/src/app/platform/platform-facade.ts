@@ -114,6 +114,9 @@ export class PlatformFacade {
   private readonly decidedSignal = sessionSignal<PlatformCompanyRow | null>(null, 'person');
   /** The company last decided on or read alone, as the platform answered it: the page of companies may not hold it. */
   readonly decided = this.decidedSignal.asReadonly();
+  private readonly goneSignal = sessionSignal<string | null>(null, 'person');
+  /** The company an open sheet's address names that the platform no longer has, until another sheet is opened. */
+  readonly gone = this.goneSignal.asReadonly();
   private accountSearch: PlatformAccountSearch | null = null;
   private readonly companyPages = new LatestRequest();
   private readonly accountPages = new LatestRequest();
@@ -209,6 +212,7 @@ export class PlatformFacade {
   /** The company whose sheet the address opens, null once it is closed. Before any list is asked for, the list reads it. */
   async showCompany(companyId: string | null): Promise<void> {
     this.sheetId = companyId;
+    this.goneSignal.set(null);
     if (this.companySearch !== null) await this.state.read(() => this.readSheet());
   }
 
@@ -219,7 +223,8 @@ export class PlatformFacade {
     return this.sheetReads.take(
       () => this.api.company(asked),
       (company) => {
-        if (company !== null) this.decidedSignal.set(company);
+        if (company === null) this.goneSignal.set(asked);
+        else this.decidedSignal.set(company);
       },
     );
   }
@@ -240,17 +245,24 @@ export class PlatformFacade {
 
   /**
    * The subscription of the company an operator opened, null when licensing does not manage it. Only the company last
-   * opened is held: the panel shows one at a time.
+   * opened is held: the panel shows one at a time. One that could not be read closes again, or the panel would show the
+   * blank terms of a company licensing does not manage.
    */
   async openSubscription(companyId: string): Promise<void> {
     this.openedSignal.set(companyId);
     this.subscriptionSignal.set(null);
-    await this.state.read(() =>
-      this.subscribed.open(
-        companyId,
-        () => this.api.subscription(companyId),
-        (subscription) => this.subscriptionSignal.set(subscription),
-      ),
+    await this.state.read(
+      () =>
+        this.subscribed.open(
+          companyId,
+          () => this.api.subscription(companyId),
+          (subscription) => this.subscriptionSignal.set(subscription),
+        ),
+      {
+        failed: () => {
+          if (this.openedSignal() === companyId) this.closeSubscription();
+        },
+      },
     );
   }
 

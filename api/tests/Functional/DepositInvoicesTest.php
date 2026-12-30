@@ -196,6 +196,19 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame($this->negated($this->stringAt($this->invoice($handId), 'total')), $credit['total']);
     }
 
+    /** Its copy would be a plain invoice still reading as the deposit, which the quote's own invoice never gives back. */
+    public function testADepositIsNotDuplicated(): void
+    {
+        $this->signedIn(self::WRITER);
+        $depositId = $this->deposit($this->accepted(), ['depositPercentage' => '30', 'depositAmount' => null]);
+        $this->issue($depositId);
+
+        $this->postJson($this->companyPath().'/invoices/'.$depositId.'/duplicate', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['deposit_not_duplicated', []], $this->refusedWholeAs());
+    }
+
     /**
      * A deposit's lines are written again from the deposit on every save, each keeping the title it was sent with; a
      * duplicate, which gives no deposit back, hands the title of a section such a line opened to the next line it copies.
@@ -876,6 +889,37 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->priced($fifth, ['450', '12']);
         $this->issue($fifth);
         self::assertSame($next, $this->invoice($fifth)['number'], 'a deposit filling what the quote leaves issues');
+    }
+
+    /**
+     * A deleted draft counts for nothing, so the quote's answer is taken back beside it: put back afterwards, the deposit
+     * would charge a customer on a quote nobody accepted. It waits as a draft, and issues once the quote is accepted again.
+     */
+    public function testADepositPutBackAfterItsQuotesAnswerWasTakenBackIsNotIssued(): void
+    {
+        $this->signedIn([...self::WRITER, 'invoice.remove']);
+        $quoteId = $this->accepted();
+        $deposit = $this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]);
+        $next = $this->nextNumber($deposit);
+        $this->postJson($this->companyPath().'/record-removals', ['subject' => 'invoice', 'ids' => [$deposit]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->quotePath($quoteId).'/take-answer-back', null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->companyPath().'/record-removals/'.$removal.'/restore', null);
+        self::assertResponseIsSuccessful();
+
+        $this->getJson($this->quotePath($quoteId));
+        $number = $this->stringAt($this->json(), 'number');
+        $this->postJson($this->companyPath().'/invoices/'.$deposit.'/issue', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['quote_not_accepted_deposit', ['number' => $number]], $this->refusalOf('deposit'));
+        self::assertSame(['draft', null], [$this->invoice($deposit)['status'], $this->invoice($deposit)['number']]);
+
+        $this->postJson($this->quotePath($quoteId).'/accept', ['answeredOn' => null]);
+        self::assertResponseIsSuccessful();
+        $this->issue($deposit);
+        self::assertSame($next, $this->invoice($deposit)['number'], 'the refusal took no number');
     }
 
     /**

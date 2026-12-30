@@ -45,15 +45,17 @@ final readonly class DeliveryNoteLineDetails
     public array $taxes;
 
     /**
-     * @param list<TaxComponent> $taxes
-     * @param Uuid|null          $sourceQuoteLineId   the line of the accepted quote it delivers, whose product, unit, price
-     *                                                and taxes it keeps; null for a line of the note's own
-     * @param Uuid|null          $sourceInvoiceLineId the line of the issued invoice whose goods it hands over, already out
-     *                                                of stock and billed; null otherwise
+     * @param list<TaxComponent>        $taxes
+     * @param Uuid|null                 $sourceQuoteLineId   the line of the accepted quote it delivers, whose product, unit, price
+     *                                                       and taxes it keeps; null for a line of the note's own
+     * @param Uuid|null                 $sourceInvoiceLineId the line of the issued invoice whose goods it hands over, already out
+     *                                                       of stock and billed; null otherwise
+     * @param array<string, ChargedTax> $charged             what that invoice charged of each tax, by the tax's id; a tax it does not
+     *                                                       name is written as it stands today
      *
      * @throws InvalidDeliveryNote
      */
-    public function __construct(public ?Product $product, string $description, string $quantity, public Unit $unit, string $unitPriceNet, array $taxes, ?string $lotCode = null, public ?Uuid $sourceQuoteLineId = null, public ?Uuid $sourceInvoiceLineId = null)
+    public function __construct(public ?Product $product, string $description, string $quantity, public Unit $unit, string $unitPriceNet, array $taxes, ?string $lotCode = null, public ?Uuid $sourceQuoteLineId = null, public ?Uuid $sourceInvoiceLineId = null, public array $charged = [])
     {
         $description = TypedText::trimmed($description);
         if ('' === $description || mb_strlen($description) > self::DESCRIPTION_MAX) {

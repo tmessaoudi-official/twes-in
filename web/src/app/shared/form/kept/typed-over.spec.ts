@@ -40,6 +40,18 @@ describe('typedOver', () => {
     expect(said()).toEqual(['x.replaced']);
   });
 
+  it.each([
+    ['put back as it was held', 'twes'],
+    ['the very one the other person saved', 'twes SA'],
+  ])('says nothing when what was typed is %s: nothing typed is lost', (_, typed) => {
+    const { held, over, said } = setUp();
+    over.type('name', typed);
+    held.set({ name: 'twes SA', city: 'Tunis' });
+
+    expect(over.typed()).toEqual({});
+    expect(said()).toEqual([]);
+  });
+
   it('forgets what a save kept, and keeps what was typed while it was on its way', async () => {
     const { held, over, said } = setUp();
     over.type('name', 'twes SARL');

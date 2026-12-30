@@ -11,6 +11,7 @@ namespace App\Module\DeliveryNotes\Domain\Model;
 
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
+use App\Module\DeliveryNotes\Domain\ValueObject\ChargedTax;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
@@ -19,7 +20,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A tax a line carries (docs/SPEC.md § 3 Fiscal presets: a line carries a set of components), with the code, rate and
- * VAT base behaviour the component had when the line was written: a company editing its tax later changes no note.
+ * VAT base behaviour the component had when the line was written, or that its issued invoice charged: a company editing
+ * its tax later changes no note.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'delivery_note_line_tax')]
@@ -56,15 +58,27 @@ class DeliveryNoteLineTax implements CompanyOwned
     #[ORM\Column]
     private bool $entersVatBase;
 
-    /** @internal a line's taxes are written by its line */
-    public function __construct(DeliveryNoteLine $line, int $position, TaxComponent $taxComponent)
+    /** @internal a line's taxes are written by its line, as the invoice whose goods it hands over charged them when given */
+    public function __construct(DeliveryNoteLine $line, int $position, TaxComponent $taxComponent, ?ChargedTax $charged = null)
     {
         $this->id = Uuid::v7();
         $this->line = $line;
         $this->company = $line->getCompany();
         $this->position = $position;
         $this->taxComponent = $taxComponent;
-        $this->retake();
+        if (null === $charged) {
+            $this->retake();
+        } else {
+            $this->charge($charged);
+        }
+    }
+
+    /** @internal what the invoice whose goods the line hands over charged of it */
+    public function charge(ChargedTax $charged): void
+    {
+        $this->code = $charged->code;
+        $this->rate = $charged->rate;
+        $this->entersVatBase = $charged->entersVatBase;
     }
 
     /** @internal the code, rate and VAT base behaviour its component has now */

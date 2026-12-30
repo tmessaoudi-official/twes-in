@@ -1143,6 +1143,24 @@ describe('TwoFactorPage', () => {
     expect(rendered.query('two-factor-app-start')).not.toBeNull();
   });
 
+  it('keeps the passkeys read last when an earlier read answers after it', async () => {
+    const rendered = await render(both, [laptop]);
+    facade.checkSession.mockResolvedValue(undefined);
+    let late: (answer: unknown) => void = () => undefined;
+    facade.listPasskeys.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    TestBed.inject(LiveChanges).reconnected();
+    await vi.waitFor(() => expect(facade.listPasskeys).toHaveBeenCalledTimes(2));
+
+    const phone = { ...laptop, id: 'p2', name: 'Phone' };
+    facade.listPasskeys.mockResolvedValue({ ok: true, passkeys: [laptop, phone] });
+    TestBed.inject(LiveChanges).reconnected();
+    await vi.waitFor(() => expect(listed(rendered)).toEqual(['Work laptop', 'Phone']));
+
+    late({ ok: true, passkeys: [laptop] });
+    await settle(rendered.fixture);
+    expect(listed(rendered)).toEqual(['Work laptop', 'Phone']);
+  });
+
   // The API refuses such an account everything but its enrolment, the connection's token included.
   it('asks for no connection until an account that must set a factor up has one', async () => {
     const rendered = await render({ ...both, required: true, enrolled: false, totp: false });

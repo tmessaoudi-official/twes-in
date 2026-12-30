@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { afterNextRender, ElementRef, inject, Injector } from '@angular/core';
+import { ElementRef, inject, Injector } from '@angular/core';
 import type { AbstractControl } from '@angular/forms';
+import { onceDrawn } from '../a11y/once-drawn';
 
 /**
  * What a person types in, by how it is drawn: the first of them a wrong value is in takes the cursor. A field Angular
@@ -62,7 +63,5 @@ export function firstWrongShown(): () => void {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const injector = inject(Injector);
   return () =>
-    afterNextRender(() => host.querySelector<HTMLElement>(INVALID_FIELDS.join(', '))?.focus(), {
-      injector,
-    });
+    onceDrawn(injector, () => host.querySelector<HTMLElement>(INVALID_FIELDS.join(', '))?.focus());
 }

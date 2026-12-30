@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Model\TaxComponent;
 use App\Module\DeliveryNotes\Application\Invoices\DeliverableInvoices;
 use App\Module\DeliveryNotes\Application\Invoices\InvoiceLineToDeliver;
 use App\Module\DeliveryNotes\Application\Invoices\InvoiceToDeliver;
+use App\Module\DeliveryNotes\Domain\ValueObject\ChargedTax;
 use App\Module\Invoices\Application\Delivery\GoodsToDeliver;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Domain\Model\Invoice;
@@ -75,9 +76,21 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
                 $returned[$line->getId()->toRfc4122()] ?? '0.000',
                 isset($takenOff[$line->getId()->toRfc4122()]) ? null : $line->getDiscountRate(),
                 self::ofWhatLeaves($line, $takenOff[$line->getId()->toRfc4122()] ?? $line->getDiscountAmount(), $this->totals->scaleOf($invoice)),
+                self::charged($line),
             ), GoodsToDeliver::lines($invoice)),
             $invoice->getTaxBasis(),
         );
+    }
+
+    /** @return array<string, ChargedTax> */
+    private static function charged(InvoiceLine $line): array
+    {
+        $charged = [];
+        foreach ($line->getTaxes() as $tax) {
+            $charged[$tax->getTaxComponent()->getId()->toRfc4122()] = new ChargedTax($tax->getCode(), $tax->getRate(), $tax->entersVatBase());
+        }
+
+        return $charged;
     }
 
     /** The share by quantity of a line's discount in amount that the pieces leaving with its invoice take: those out before it take the rest. */

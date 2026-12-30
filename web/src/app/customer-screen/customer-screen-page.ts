@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -38,6 +37,7 @@ import {
 } from './customer-screen-place';
 import type { ScreenPlace, ScreenProduct } from './customer-screen-types';
 import { typedText } from '../shared/form/typed-text';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 
 /**
  * The customer screen (docs/SPEC.md § 7, 2026-10-03 08:20): the one screen a customer may be left in front of. Opening
@@ -193,7 +193,7 @@ export class CustomerScreenPage {
   }
 
   private focusLater(): void {
-    afterNextRender(() => this.field()?.nativeElement.focus(), { injector: this.injector });
+    onceDrawn(this.injector, () => this.field()?.nativeElement.focus());
   }
 
   protected async search(event: Event): Promise<void> {

@@ -76,6 +76,55 @@ TS
 out=$(run "$d"); check "one more case rendering twice through TestBed itself is refused" $? 1 "$out" "over the ceiling of 1"
 check "  and named with its file and line" 1 1 "$out" "web/src/app/others/others-page.spec.ts:14 renders its page 2 times"
 
+# A helper is read past the braces of its own parameters and return type, and through another helper.
+d=$(tree); cat >> "$d/web/src/app/others/others-page.spec.ts" <<'TS'
+function opened(options = {}): { made: unknown } {
+  return { made: TestBed.createComponent(OthersPage), ...options };
+}
+async function signedIn(as: { name: string } = { name: 'a' }): Promise<{ made: unknown }> {
+  return opened({ as });
+}
+function later() {
+  let opened = () => undefined;
+  return { go: () => opened() };
+}
+it('opens none through a name of its own', () => {
+  later();
+  later();
+});
+it('opens it twice through a default', () => {
+  opened();
+  opened({ wide: true });
+});
+it('opens it twice through a helper of a helper', async () => {
+  await signedIn();
+  await signedIn();
+});
+TS
+out=$(run "$d"); check "a helper whose parameters hold braces is read" $? 1 "$out" "others-page.spec.ts:28 renders its page 2 times"
+[[ "$out" != *"others-page.spec.ts:24 "* ]]; check "  not a name a helper declares itself" $? 0 "$out" ""
+check "  and one opening the page through another" 1 1 "$out" "others-page.spec.ts:32 renders its page 2 times"
+
+# Two groups of cases may each name their helper the same: the one that opens a page is read whichever comes last.
+d=$(tree); cat >> "$d/web/src/app/others/others-page.spec.ts" <<'TS'
+describe('drawn', () => {
+  function shown() {
+    TestBed.createComponent(OthersPage);
+  }
+  it('opens it twice through a name another group has too', () => {
+    shown();
+    shown();
+  });
+});
+describe('told', () => {
+  function shown() {
+    return 'nothing drawn';
+  }
+});
+TS
+at=$(grep -n 'a name another group has too' "$d/web/src/app/others/others-page.spec.ts" | cut -d: -f1)
+out=$(run "$d"); check "a helper of a name declared twice in the file is read in each" $? 1 "$out" "others-page.spec.ts:$at renders its page 2 times"
+
 d=$(tree); python3 -I - "$d/web/src/app/things/things-page.spec.ts" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()

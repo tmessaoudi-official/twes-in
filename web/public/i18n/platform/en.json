@@ -41,6 +41,7 @@
       "invite": "Invite an owner",
       "invited": "Invitation sent to {{email}}.",
       "opened_uninvited": "{{name}} is open, but the invitation to {{email}} was not sent: send it from the company’s sheet.",
+      "gone": "This company is no longer on the platform.",
       "none": "No company.",
       "statuses": {
         "pending": "Waiting",

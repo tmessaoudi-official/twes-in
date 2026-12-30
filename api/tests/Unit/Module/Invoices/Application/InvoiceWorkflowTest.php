@@ -601,10 +601,6 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame([], $totals->chargesLeftOut($this->withholdingDraft(['1000'])));
     }
 
-    /**
-     * A country whose rule keeps the stamp with the invoice says so on every credit note, the completing one included:
-     * the reason comes from the preset, never from which note it is.
-     */
     public function testACreditNoteOfAnInvoiceTypedTaxIncludedGivesItBackWholeToTheMillime(): void
     {
         $invoice = $this->typedTaxIncluded(['10', '0.013', '7.777'], '3.001');
@@ -682,6 +678,10 @@ final class InvoiceWorkflowTest extends TestCase
         return new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
     }
 
+    /**
+     * A country whose rule keeps the stamp with the invoice says so on every credit note, the completing one included:
+     * the reason comes from the preset, never from which note it is.
+     */
     public function testACreditNoteSaysAStampTheCountryKeepsIsKept(): void
     {
         $invoice = $this->workflow->issue($this->company, $this->withholdingDraft(['1000'])->getId(), null);

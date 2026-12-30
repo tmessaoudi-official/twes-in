@@ -1398,6 +1398,7 @@ describe('DataList', () => {
     });
 
     it('opens on the page, words, filter options, sort and size the address names', async () => {
+      // two-pages: the address is set by mounting the plain list, and the server's own is then opened on it
       server.destroy();
       await mount(undefined, undefined, all, {
         q: 'sfax',
@@ -1425,6 +1426,7 @@ describe('DataList', () => {
     });
 
     it('opens on the first page when the address names one no list counts to', async () => {
+      // two-pages: the address is set by mounting the plain list, and the server's own is then opened on it
       server.destroy();
       await mount(undefined, undefined, all, { page: '9223372036854775807' });
       fixture.destroy();
@@ -1435,6 +1437,7 @@ describe('DataList', () => {
     });
 
     it('keeps what the address names for a facet whose options the screen has not read yet', async () => {
+      // two-pages: the address is set by mounting the plain list, and the server's own is then opened on it
       server.destroy();
       await mount(undefined, undefined, all, { status: 'archived,gone', city: 'Sfax,Tunis' });
       fixture.destroy();

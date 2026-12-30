@@ -11,6 +11,7 @@ namespace App\Module\DeliveryNotes\Domain\Model;
 
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
+use App\Module\DeliveryNotes\Domain\ValueObject\ChargedTax;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
 use App\Module\Products\Domain\Model\Product;
 use App\Shared\Domain\Service\CompanyOwned;
@@ -115,7 +116,7 @@ class DeliveryNoteLine implements CompanyOwned
         $this->sourceInvoiceLineId = $details->sourceInvoiceLineId;
         $this->taxes = new ArrayCollection();
         foreach ($details->taxes as $index => $tax) {
-            $this->taxes->add(new DeliveryNoteLineTax($this, $index + 1, $tax));
+            $this->taxes->add(new DeliveryNoteLineTax($this, $index + 1, $tax, $details->charged[$tax->getId()->toRfc4122()] ?? null));
         }
     }
 
@@ -159,11 +160,33 @@ class DeliveryNoteLine implements CompanyOwned
         return $this->discountAmount;
     }
 
-    /** @internal validation takes each tax's code, rate and VAT base behaviour again, as they stand on the issue day */
+    /**
+     * @internal validation takes each tax's code, rate and VAT base behaviour again, as they stand on the issue day, but
+     * on a line of an issued invoice, which says what that invoice charged
+     */
     public function retakeTaxes(): void
     {
+        if (null !== $this->sourceInvoiceLineId) {
+            return;
+        }
         foreach ($this->taxes as $tax) {
             $tax->retake();
+        }
+    }
+
+    /**
+     * @internal a line of an issued invoice says at its validation what that invoice charged, whatever the draft kept: one
+     * saved by a release that kept the tax's own rate would print another tax than the one paid
+     *
+     * @param array<string, ChargedTax> $charged by the tax's id
+     */
+    public function chargeAsInvoiced(array $charged): void
+    {
+        foreach ($this->taxes as $tax) {
+            $as = $charged[$tax->getTaxComponent()->getId()->toRfc4122()] ?? null;
+            if (null !== $as) {
+                $tax->charge($as);
+            }
         }
     }
 

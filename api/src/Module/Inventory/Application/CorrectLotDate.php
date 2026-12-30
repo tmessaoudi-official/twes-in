@@ -44,6 +44,9 @@ final readonly class CorrectLotDate implements DeclaresAuditActions
     public function correct(Company $company, Uuid $lotId, ?\DateTimeImmutable $expiresOn, Uuid $actorUserId): StockLot
     {
         return $this->transactions->run(function () use ($company, $lotId, $expiresOn, $actorUserId): StockLot {
+            // Held by its code first, as a receipt, a count and a merge hold it: they give a date to a lot that has none.
+            $named = $this->lots->ofIdInCompany($lotId, $company->getId()) ?? throw new StockLotNotFound();
+            $this->lots->lock($named->getProduct()->getId(), $named->getCode());
             $lot = $this->lots->heldOfIdInCompany($lotId, $company->getId()) ?? throw new StockLotNotFound();
             $releasedBy = $lot->getReleasedBy();
             if (!$lot->correctDate($expiresOn, $this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone())))) {

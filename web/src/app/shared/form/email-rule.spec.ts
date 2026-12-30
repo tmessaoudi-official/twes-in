@@ -32,10 +32,31 @@ describe('emailTypo', () => {
     expect(emailTypo('ali@orange.tn')).toBeNull();
     expect(emailTypo('ali@hotmail.it')).toBeNull();
     expect(emailTypo('ali@outlook.es')).toBeNull();
+    for (const domain of [
+      'yahoo.ca',
+      'yahoo.ro',
+      'hotmail.ch',
+      'hotmail.no',
+      'outlook.cl',
+      'outlook.cz',
+      'icloud.ch',
+    ])
+      expect(emailTypo(`ali@${domain}`), domain).toBeNull();
     // Its letters swapped, or one of them wrong, is the slip it was.
     expect(emailTypo('ali@hotmail.rf')).toBe('ali@hotmail.fr');
     expect(emailTypo('ali@outlook.ft')).toBe('ali@outlook.fr');
     expect(emailTypo('ali@ornage.tn')).toBe('ali@orange.tn');
+  });
+
+  it('still reads a « .com » one letter short as the slip it is', () => {
+    expect(emailTypo('ali@yahoo.co')).toBe('ali@yahoo.com');
+    expect(emailTypo('ali@hotmail.cm')).toBe('ali@hotmail.com');
+    expect(emailTypo('ali@outlook.om')).toBe('ali@outlook.com');
+  });
+
+  it('leaves alone a provider that exists one or two letters away from a common one', () => {
+    for (const domain of ['tunet.tn', 'mail.com', 'email.com', 'ymail.com'])
+      expect(emailTypo(`ali@${domain}`), domain).toBeNull();
   });
 
   it('offers nothing for a common domain, another domain, or what is no address yet', () => {

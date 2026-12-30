@@ -140,17 +140,17 @@ describe('TextDialog', () => {
     expect(q('text-dialog-refusal')?.textContent?.trim()).toBe('Refusé (code : brand_new).');
   });
 
-  it('says beside a text its code counts with how its forms are written, and says nothing of them elsewhere', async () => {
+  it('says beside a text its code counts with how its forms are written', async () => {
     await open({
       original: 'Valable %hours% heure.|Valable %hours% heures.',
       marks: ['%hours%'],
       counted: true,
     });
     expect(q('text-dialog-forms')?.textContent?.trim()).toBe('Deux formes séparées par « | ».');
-    fixture.destroy();
-    TestBed.resetTestingModule();
+  });
 
-    // Arabic's original has one form, yet its count is handed all the same: a « | » typed there splits it.
+  // Arabic's original has one form, yet its count is handed all the same: a « | » typed there splits it.
+  it('says it beside a counted text whose original has one form', async () => {
     await open({
       language: 'ar',
       original: 'الأجل بالأيام: %days%',
@@ -158,10 +158,10 @@ describe('TextDialog', () => {
       counted: true,
     });
     expect(q('text-dialog-forms')).not.toBeNull();
-    fixture.destroy();
-    TestBed.resetTestingModule();
+  });
 
-    // A « | » in a text no count reaches is written as typed.
+  // A « | » in a text no count reaches is written as typed.
+  it('says nothing of forms beside a text no count reaches', async () => {
     await open({ original: 'Facture|avoir %number%', counted: false });
     expect(q('text-dialog-forms')).toBeNull();
   });

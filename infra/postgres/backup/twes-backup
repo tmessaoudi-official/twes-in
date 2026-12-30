@@ -45,6 +45,8 @@
 #                             so its schedule (BACKUP_SCHEDULE=due, compose.backup-local.yaml) asks every half hour
 #   twes-backup late          the steps due now, the seconds since each fell due and its time limit: read by a shop's
 #                             twes tick, which tells a step late for longer than a whole try while the computer was on
+#   twes-backup elsewhere STEP  whether offsite, offsite-check or yearly last succeeded somewhere else than where it works
+#                             now (1 when not): read by twes status, which then says that step was not done here
 # pgBackRest runs as postgres, whose data it reads; restic runs as root, which can read the files the api wrote as
 # its own user. Output goes to the container's log; a failure exits non-zero, which supercronic logs as such.
 #
@@ -335,18 +337,22 @@ yearly() {
 # On a drive a person takes away: it is there now and may not be again for a year, so it is read back whole at once.
 yearly_copy() {
   [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "YEARLY_REPOSITORY: the folder the yearly archive goes to, as twes yearly gives it"; return 1; }
+  # The shop's year, which twes says and asks for: this container's clock keeps UTC, another year around midnight.
+  local year=${YEARLY_YEAR:-$(date +%Y)}
   repository "yearly archive on this drive" -r "$YEARLY_REPOSITORY"
   wait_for_database
-  copy_into "$YEARLY_REPOSITORY" yearly "$(date +%Y)"
+  copy_into "$YEARLY_REPOSITORY" yearly "$year"
   rst -r "$YEARLY_REPOSITORY" --no-lock check --read-data \
     || { say "the yearly archive on this drive is damaged or could not be read back: do not rely on it"; return 1; }
-  say "the archive of $(date +%Y) is written and read back whole"
+  say "the archive of $year is written and read back whole"
 }
 
 # The local folder holds both repositories already encrypted; the off-site copy is one more restic repository, in the
 # bucket, which a lost machine is restored from by copying the folder back first (docs/RUNBOOK.md, « Restore a lost
 # shop machine »). The computer's key only adds: one that could prune could empty the bucket, and a computer taken over
 # would take its off-site copies with it (docs/START.md § 16). The developer prunes, below.
+# The off-site copies the folder continues or did, an id a line, the latest last: a shop that goes back to a place it left
+# finds its own copies there.
 offsite_mark() { echo "${BACKUP_FOLDER:-/backup}/twes-offsite.id"; }
 offsite_id() {
   local config id
@@ -360,7 +366,7 @@ offsite_adopt() {
   local id mark
   id=$(offsite_id)
   mark=$(offsite_mark)
-  printf '%s\n' "$id" > "$mark.new"
+  { ! [[ -f "$mark" ]] || grep -vxF -e "$id" "$mark" || :; printf '%s\n' "$id"; } > "$mark.new"
   mv -f "$mark.new" "$mark"
   say "this folder continues the off-site copy $id"
 }
@@ -436,12 +442,12 @@ offsite() {
   # A computer set up to replace a lost one starts on an empty database, with the lost shop's bucket among its values:
   # its first copy would become the off-site one's latest, and the restore under way would bring the empty shop back. So
   # the folder says which off-site copy it continues, a mark copied and restored with it, and one that never did is
-  # refused where there is already something. A folder copied there before the mark existed continues its own.
+  # refused where there is already something. A folder copied to this very place before the mark existed continues its own.
   local id copies
   id=$(offsite_id)
-  if [[ "$(cat "$(offsite_mark)" 2>/dev/null)" != "$id" ]]; then
+  if ! grep -qxF -e "$id" "$(offsite_mark)" 2>/dev/null; then
     copies=$(rst -r "$OFFSITE_REPOSITORY" --no-lock snapshots --json --host twes --latest 1)
-    if [[ "$copies" == *'"short_id"'* && ! -f "$OUTCOME_DIRECTORY/offsite.ok" ]]; then
+    if [[ "$copies" == *'"short_id"'* && ( -s "$(offsite_mark)" || "$(since offsite)" == "$NEVER" ) ]]; then
       because="the off-site copy already holds a shop's backups, and this folder is not that shop's: bring it back first (docs/RUNBOOK.md « Restore a lost shop machine »), or, once this folder is the one to keep, twes-backup offsite-adopt; nothing copied"
       say "$because"
       return 1
@@ -853,13 +859,13 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
     # before it, an address mistyped reads the same and must be told as a failure.
     case "$2" in
       offsite|offsite-check|yearly)
-        [[ ! -f "$OUTCOME_DIRECTORY/offsite.ok" ]] || bucket_answers || because="the off-site storage could not be reached (no internet?)" ;;
+        [[ ! -f "$OUTCOME_DIRECTORY/offsite.ok" ]] || ! place_kept offsite || bucket_answers || because="the off-site storage could not be reached (no internet?)" ;;
     esac
     success=false reason="${because:-$2 exited $status}"
   fi
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
-    put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok" && put "$2.ok" "$(date +%s)"
+    put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok" && { [[ ! "$2" =~ ^(offsite|offsite-check|yearly)$ ]] || put "$2.place" "$(place_of "$2")"; } && put "$2.ok" "$(date +%s)"
   else
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
   fi; then :; else say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"; fi
@@ -873,8 +879,30 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
 # by a clock that ran ahead and has been set right since: read as never, or every step would wait for the clock to
 # catch up with it, weeks without a backup.
 NEVER=999999999
+# Where a step off site works now. Two Google accounts may each hold a folder of the same name, so a Drive's address is
+# followed by a mark of the access the shop gave, never the access itself: given again, it is another place until the next
+# copy, which finds its own repository there or says there is none.
+place_of() { # offsite, offsite-check or yearly
+  local at=${OFFSITE_REPOSITORY:-} access
+  [[ "$1" != yearly ]] || at=${YEARLY_REPOSITORY:-}
+  if [[ "$at" == rclone:* && -n "${OFFSITE_DRIVE_TOKEN:-}" ]]; then
+    access=$(printf %s "$OFFSITE_DRIVE_TOKEN" | sha256sum)
+    at+=" ${access:0:12}"
+  fi
+  echo "$at"
+}
+# Whether a step off site last succeeded where it works now: a copy, a read-back or a year's archive made elsewhere (twes
+# offsite bucket, or drive) says nothing of this place. A success written before its place was, or before the access was
+# part of it, is taken for this one's.
+place_kept() { # offsite, offsite-check or yearly
+  local at='' here
+  [[ -f "$OUTCOME_DIRECTORY/$1.place" ]] && read -r at < "$OUTCOME_DIRECTORY/$1.place"
+  here=$(place_of "$1")
+  [[ -z "$at" || "$at" == "$here" || "$at" == "${here% *}" ]]
+}
 since() {
   local t='' now
+  [[ ! "$1" =~ ^(offsite|offsite-check|yearly)$ ]] || place_kept "$1" || { echo "$NEVER"; return 0; }
   [[ -f "$OUTCOME_DIRECTORY/$1.ok" ]] && read -r t < "$OUTCOME_DIRECTORY/$1.ok"
   now=$(date +%s)
   [[ "$t" =~ ^[0-9]+$ ]] && ((t <= now)) || { echo "$NEVER"; return 0; }
@@ -1096,6 +1124,10 @@ main() {
     folder-check) folder_keeps "${BACKUP_FOLDER:-/backup}" ;;
     kept) shift; kept "$@" ;;
     due) due ;;
+    # Whether a step off site last succeeded somewhere else than where it works now, for twes status and tick.
+    elsewhere)
+      [[ "${2:-}" =~ ^(offsite|offsite-check|yearly)$ ]] || { echo "usage: twes-backup elsewhere offsite|offsite-check|yearly" >&2; exit 64; }
+      ! place_kept "$2" ;;
     served) shift; served "$@" ;;
     # The steps due now, how long since each fell due and its time limit, for a shop's twes tick. It reads only: no lock,
     # as the tick waits for it and a step may hold the lock for hours.
@@ -1115,7 +1147,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|lost-files|folder-check|prune-offsite|prune-yearly|pull-drive|dump-stream|before-update|kept|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|files|verify|archive-check|restore-check|served|offsite|offsite-check|offsite-adopt|yearly|yearly-copy|bring-back|restore-files|lost-files|folder-check|prune-offsite|prune-yearly|pull-drive|dump-stream|before-update|kept|due|late|elsewhere|secrets" >&2; exit 64 ;;
   esac
 }
 

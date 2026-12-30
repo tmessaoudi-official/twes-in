@@ -60,11 +60,11 @@ const AMOUNT_PATTERN = '(0|[1-9][0-9]{0,11})([.][0-9]{1,3})?';
 
 /**
  * What a list shows for a document on the company's day `today` (YYYY-MM-DD): an issued or partly paid invoice whose
- * due day has passed is overdue (docs/SPEC.md § 7, 2026-09-16); every other document shows its status.
+ * due day has passed while something is left to pay is overdue, as the API's « En retard » filter and counts read it;
+ * every other document shows its status.
  */
 export function shownStatus(invoice: InvoiceRow, today: string): InvoiceShownStatus {
-  const open = invoice.status === 'issued' || invoice.status === 'partially_paid';
-  return invoice.type === 'invoice' && open && invoice.dueDate !== null && invoice.dueDate < today
+  return stillOwed(invoice) && invoice.dueDate !== null && invoice.dueDate < today
     ? 'overdue'
     : invoice.status;
 }

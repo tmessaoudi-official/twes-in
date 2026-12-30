@@ -26,6 +26,7 @@ use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakePdfRenderer;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -329,6 +330,98 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $this->postJson($this->path('delivery-notes'), [...$this->writable($note), 'establishmentId' => $sfax->getId()->toRfc4122(), 'lines' => [[...$this->writableLine($line), 'quantity' => '1']]]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('establishment_of_source', $this->refusalOf('establishmentId')[0], 'the goods of an invoice leave its establishment');
+    }
+
+    /**
+     * A note of an issued invoice bills nothing: its lines keep the taxes that invoice charged, whatever its customer's
+     * regime or the company's became since, as a credit note's do. Refused, goods already paid for could not be handed over.
+     */
+    #[TestWith(['customer'])]
+    #[TestWith(['company'])]
+    public function testGoodsBilledBeforeTheRegimeChangedAreStillDeliveredWithTheTaxesTheirInvoiceCharged(string $whose): void
+    {
+        $this->signedIn([...self::SELLER, 'company.read', 'company.settings']);
+        $invoiceId = $this->issued();
+        $lathe = $this->stringAt($this->invoiceLines($invoiceId)[0], 'id');
+        $this->postJson($this->deliver($invoiceId), ['quantities' => [$lathe => '2']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $before = $this->json();
+        $charged = $this->listOf($before, 'lines')[0]['taxComponentIds'];
+        self::assertIsArray($charged);
+        self::assertContains($this->taxId('TVA19'), $charged);
+        $this->getJson($this->path('vat-regimes').'/forfaitaire/uses');
+        self::assertResponseIsSuccessful();
+        self::assertNotContains('delivery_note.draft', array_column($this->rows($this->json(), 'uses'), 'kind'), 'a change of regime reaches no note of an issued invoice');
+
+        'customer' === $whose
+            ? $this->em()->getConnection()->executeStatement("UPDATE customer SET tax_regime_id = (SELECT id FROM customer_tax_regime WHERE fiscal_preset = 'TN' AND code = 'exempt') WHERE id = :id", ['id' => $this->customer->getId()->toRfc4122()])
+            : $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()->toRfc4122()]);
+
+        $this->getJson($this->path('watch').'/delivery_note.regime_refuses_tax');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->jsonList(), 'nothing to correct on it');
+        $this->postJson($this->path('delivery-notes', $this->stringAt($before, 'id')).'/validate', null);
+        self::assertResponseIsSuccessful('a draft drawn before the change');
+        $this->postJson($this->deliver($invoiceId), ['quantities' => [$lathe => '4']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'and a note drawn after it');
+        $after = $this->json();
+        self::assertSame($charged, $this->listOf($after, 'lines')[0]['taxComponentIds']);
+        $this->sendJson('PUT', $this->path('delivery-notes', $this->stringAt($after, 'id')), [...$this->writable($after), 'lines' => [[...$this->writableLine($this->listOf($after, 'lines')[0]), 'quantity' => '3']]]);
+        self::assertResponseIsSuccessful('revised');
+        $this->postJson($this->path('delivery-notes', $this->stringAt($after, 'id')).'/validate', null);
+        self::assertResponseIsSuccessful();
+    }
+
+    /** The rate its invoice charged stays on the note too: a rate revised since would print another tax than the one paid for the same goods. */
+    public function testANoteOfAnInvoiceKeepsTheRateItsInvoiceCharged(): void
+    {
+        $this->signedIn(self::SELLER);
+        $invoiceId = $this->issued();
+        $lathe = $this->stringAt($this->invoiceLines($invoiceId)[0], 'id');
+        $this->postJson($this->deliver($invoiceId), ['quantities' => [$lathe => '2']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $before = $this->json();
+        $charged = [$before['taxes'], $before['totalTax'], $before['total']];
+        self::assertNotEquals(0.0, (float) $this->stringAt($before, 'totalTax'));
+
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 7 WHERE id = :id', ['id' => $this->taxId('TVA19')]);
+
+        $this->postJson($this->path('delivery-notes', $this->stringAt($before, 'id')).'/validate', null);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path('delivery-notes', $this->stringAt($before, 'id')));
+        $validated = $this->json();
+        self::assertSame($charged, [$validated['taxes'], $validated['totalTax'], $validated['total']], 'a draft drawn before the rate was revised');
+        $this->postJson($this->deliver($invoiceId), ['quantities' => [$lathe => '2']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $after = $this->json();
+        self::assertSame($charged, [$after['taxes'], $after['totalTax'], $after['total']], 'a note drawn after it');
+        $this->sendJson('PUT', $this->path('delivery-notes', $this->stringAt($after, 'id')), [...$this->writable($after), 'lines' => [[...$this->writableLine($this->listOf($after, 'lines')[0]), 'description' => 'Tour CNC, livré']]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($charged[1], $this->json()['totalTax'], 'and one revised');
+    }
+
+    /** A draft a former release saved holds the tax's rate of that day: its validation says the invoice's all the same. */
+    public function testADraftKeptAtAnotherRateIsValidatedAtTheOneItsInvoiceCharged(): void
+    {
+        $this->signedIn([...self::SELLER, 'fiscal.read', 'fiscal.write']);
+        $invoiceId = $this->issued();
+        $this->postJson($this->deliver($invoiceId), ['quantities' => [$this->stringAt($this->invoiceLines($invoiceId)[0], 'id') => '2']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $draft = $this->json();
+        $note = $this->stringAt($draft, 'id');
+        $this->getJson($this->path('tax-components', $this->taxId('TVA19')).'/uses');
+        self::assertResponseIsSuccessful();
+        self::assertNotContains('delivery_note.draft', array_column($this->rows($this->json(), 'uses'), 'kind'), 'a change of the tax reaches no note of an issued invoice');
+        self::assertGreaterThan(0, $this->em()->getConnection()->executeStatement("UPDATE delivery_note_line_tax SET rate = 7, code = 'TVA7' WHERE tax_component_id = :tax", ['tax' => $this->taxId('TVA19')]));
+        $this->em()->clear();
+        $this->getJson($this->path('delivery-notes', $note));
+        self::assertNotSame($draft['totalTax'], $this->json()['totalTax']);
+
+        $this->postJson($this->path('delivery-notes', $note).'/validate', null);
+
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path('delivery-notes', $note));
+        self::assertSame([$draft['taxes'], $draft['totalTax'], $draft['total']], [$this->json()['taxes'], $this->json()['totalTax'], $this->json()['total']]);
     }
 
     public function testThePrintedNoteNamesTheInvoiceItDelivers(): void

@@ -252,6 +252,28 @@ describe('PlatformFacade', () => {
     expect(api.company).not.toHaveBeenCalled();
   });
 
+  it('says the company of an open sheet is gone when the platform no longer has it, until another is opened', async () => {
+    const outside = { ...row, id: 'c9', name: 'Globex' };
+    api.company.mockResolvedValue(outside);
+    await facade.showCompany('c9');
+    await facade.loadCompanies(LIST);
+    expect(facade.gone()).toBeNull();
+
+    api.company.mockResolvedValue(null);
+    await facade.refresh();
+    expect(facade.gone()).toBe('c9');
+
+    await facade.showCompany(row.id);
+    expect(facade.gone()).toBeNull();
+  });
+
+  it('opens no panel over a subscription it could not read', async () => {
+    api.subscription.mockRejectedValue(new PlatformRefused('network'));
+    await facade.openSubscription('c1');
+    expect(facade.error()).toBe('network');
+    expect(facade.openedSubscription()).toBeNull();
+  });
+
   it('holds no demand until it was read', async () => {
     expect(facade.demand()).toBeNull();
     api.moduleDemand.mockRejectedValue(new PlatformRefused('network'));

@@ -61,6 +61,13 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-29 23:30] ASSUMED (review): Round F reads what rounds C to E fixed and what was built beside them (ab9ca0b08..e85503b1c, 1,123 files), in five areas, rather than the parts round E left unread — because the reports naming those parts stay on the developer's computer, and code no fresh person has read is the likeliest to be wrong. Alternatives: wait for the reports; read the whole platform again
 - [2026-12-29 23:34] ASSUMED (review): Round F closes nothing by itself: the parts round E left unread stay owed whatever it finds, every changed file has one reader, and what a reader leaves unread is given back to it — because the round's own reviewer found 79 files with no reader, and the scope chosen was those unread parts. Alternatives: call a clean round F the last one
 - [2026-12-29 23:34] ASSUMED (review): Round F's five readers run on opus - source their agent files. Alternatives: the session's model
+- [2026-12-30 00:10] ASSUMED (review): Round F, deposits: a deposit put back from the bin is issued only while its quote is still accepted, and a deposit invoice is never duplicated: another is drawn from the quote. Basis: the rule its first drafting already holds, and a copy no quote would ever give back. Alternatives: a copy turned into an ordinary invoice
+- [2026-12-30 00:10] ASSUMED (review): Round F, delivery notes: a line drawn from an issued invoice keeps the taxes that invoice charged, at the rates it charged them, whatever regime the customer or the company has since, and « À surveiller » no longer counts it. Basis: the issued invoice is the fiscal document and never changes. Alternatives: refuse until the regime is put back
+- [2026-12-30 00:10] ASSUMED (review): Round F, establishments: one put back from the bin whose series would print a number another series prints since is refused whole, naming the series. Basis: the check every other write of a series makes. Alternatives: put it back with its series renamed silently
+- [2026-12-30 00:10] ASSUMED (review): Round F, off-site copies: the folder remembers every place its copies went to, and a copy made elsewhere says nothing of the place they go to now. Basis: never silent, and a shop going back to a former place finds its own copies. Alternatives: only the last place
+- [2026-12-30 00:10] ASSUMED (review): Round F, left as it is: a payment made from a customer's credit is told by its stored word, which a person could type as a reference of « other » (P4): such a reference would only be hidden. Basis: a column of its own is a migration on issued data for a word nobody types. Alternatives: the column
+- [2026-12-30 01:15] ASSUMED (review): Round F, numbering: an establishment created, recoded or put back, whose series would begin on numbers documents already carry, is refused, naming the first and the last. Basis: the check every change of a series' format makes already. Alternatives: a warning; starting past them by itself.
+- [2026-12-30 01:15] ASSUMED (review): Round F, subscription: a payment typed while one is being sent stays on the screen once that one is declared, counted as unsaved. Basis: nothing typed is lost, the platform's own rule for a company opened. Alternatives: the form closed, as before.
 
 ## Formal Plan
 
@@ -107,6 +114,19 @@ Where each stands:
   of the records, the settings and the platform were then opened in Arabic on a phone, 41 windows, all right. All but the
   choices cut on a tablet are fixed; the lines' new layout, the refused checkbox and the texts now opened by six routes were
   not looked at on a screen since. The third round: not started, on the API nor elsewhere.
+- Round F, 2026-12-30: what rounds C to E fixed and what was built beside them (`ab9ca0b08..e85503b1c`, 1,123 files), read by
+  five fresh readers. Confirmed: one P1 (the account's address form, whose own advice could not be followed once a code had
+  run out), twelve P2, one P3, and about forty smaller points in the readers' margins; no P0. All are fixed but the ones
+  listed under Known issues. Their classes, each swept over the application: a focus moved after a wait on a page left
+  meanwhile (`onceDrawn`, every awaited one), a value typed while its save is on its way, an answer overtaken by a later one,
+  a record coming back from the bin against what changed since (deposits, series), locks of several lots taken in one order,
+  a mark that names one place or computer read as another's, a test helper that opens its page unseen by its gate. A clean
+  round F would not have closed anything: what round E left unread is still owed, its list on the developer's computer.
+  A review of the fixes themselves then found nine smaller points (P3), all fixed the same night.
+  Two more advisories came out while it was built (Centrifugo's six and minimatch's, 2026-12-29), taken by their fixed releases.
+  Certified by execution: 106 race tests, 390 cases of the backup steps, each fix's sabotage; the first run of those sabotages
+  found two behaviours of the backup steps no case held (a copy moved elsewhere is late at once, the yearly archive's year is
+  the shop's), now held.
 
 ### Blocked
 ### Needs input
@@ -122,6 +142,8 @@ Where each stands:
 ### Needs research
 ### Fragile
 ### Known issues
+- 2026-12-30, round F's doubts, none reproduced: another tab asking within the moment a company switch commits could show the company left until its next read; a process stopped between the two steps of one account change would leave the second undone; a shop's clock two weeks ahead makes the off-site copies' own rule drop the real days; the on-site check compares backup labels a half-hourly backup may change meanwhile; erasing drafts with the stock while a note is validated may answer busy; a lot's date corrected after a merge returns to the old one when the merge is undone.
+- 2026-12-30, not read by round F: the recurring documents' files, sixteen API tests beyond their changed parts, and what round E left unread.
 - 2026-12-24, a chosen value is read whole in every descriptor form now; the `app-select` placed by hand outside one (`git grep '<app-select' -- web/src/app`: the document lines, « Mon compte », the members, the platform, the price lists, the barcodes, the import, the texts) still keep one line, not looked at one by one on a tablet.
 - 2026-12-24, seen and left: a contact deleted and put back after a merge's undo gave its role to another does not take it again, and says so.
 - 2026-12-22, the third round of the API confirmed 47 findings, none P0 nor P1; part of them are fixed, the rest are listed in the session's private notes and read against the code before being built.

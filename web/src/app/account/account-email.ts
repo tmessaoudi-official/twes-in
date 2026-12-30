@@ -41,6 +41,9 @@ import {
 
 type Problem = AccountEmailError | UnknownRefusal;
 
+/** What the address itself must change before it is sent again; anything else is answered by sending it again. */
+const OF_THE_ADDRESS: readonly Problem[] = ['invalid_email', 'unchanged', 'email_taken'];
+
 /**
  * « Votre adresse e-mail »: the address the account signs in with, changed by the person themselves once the code
  * mailed to the new address is typed back here, so an address mistyped or not theirs is never put in force. Until then
@@ -93,6 +96,14 @@ export class AccountEmail implements OnInit {
   protected readonly emailSaid = computed<FieldError | null>(
     () => lengthSaid(typedText(this.email()), EMAIL_MAX) ?? this.worded(this.refusedEmail()),
   );
+  /** Whether the address now written would be refused again as it is, which holds the button that sends it. */
+  protected readonly emailWrong = computed(() => {
+    const refused = this.refusedEmail();
+    return (
+      lengthSaid(typedText(this.email()), EMAIL_MAX) !== null ||
+      (refused !== null && OF_THE_ADDRESS.includes(refused))
+    );
+  });
   protected readonly codeSaid = computed<FieldError | null>(() => this.worded(this.refusedCode()));
 
   constructor() {
@@ -158,10 +169,13 @@ export class AccountEmail implements OnInit {
     if (this.busy() || waiting === null || code === '') return;
     await this.attempt(async () => {
       await this.api.confirm(code);
-      this.auth.accountCorrected({ email: waiting.email });
+      // The code puts in force the address asked for last, on another device maybe: the session read again names it.
+      const before = this.current();
+      await this.auth.refresh();
+      if (this.current() === before) this.auth.accountCorrected({ email: waiting.email });
       this.asked.set(null);
       this.forget();
-      this.feedback.success('account.email.changed', { email: waiting.email });
+      this.feedback.success('account.email.changed', { email: this.current() });
     }, this.refusedCode);
     const refused = this.refusedCode();
     if (refused !== 'email_change_over' && refused !== 'email_taken') return;

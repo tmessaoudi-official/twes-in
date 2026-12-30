@@ -80,6 +80,64 @@ final class EstablishmentRemovalTest extends ApiTestCase
         self::assertSame($before, $this->rows());
     }
 
+    /** Another series given its numbers meanwhile: said at the restore, never at the issue they would collide on. */
+    public function testOneWhoseNumbersAnotherSeriesTookMeanwhileIsNotPutBack(): void
+    {
+        $removal = $this->removed();
+        $own = $this->em()->getConnection()->fetchAssociative("SELECT id, version, next_number FROM numbering_series WHERE company_id = ? AND document_type = 'quote'", [$this->companyId()]);
+        self::assertIsArray($own);
+        $this->sendJson('PUT', $this->path('numbering-series/'.$this->stringAt($own, 'id')), ['format' => '001-DEV-{YYYY}-{MM}-{SEQ:5}', 'resetPeriod' => 'yearly', 'nextNumber' => $own['next_number'], 'version' => $own['version']]);
+        self::assertResponseIsSuccessful();
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['restore_conflict', 'numbering_series'], [$this->json()['error'], $this->json()['table']]);
+        self::assertSame([], $this->rows()['establishment'], 'nothing of it came back');
+    }
+
+    /**
+     * Another series gave its numbers under a format it has left since: the formats in force share nothing, and the
+     * documents do. Held on every way a series takes those numbers up: put back, opened under the code, given the code.
+     */
+    public function testNumbersDocumentsAlreadyCarryAreTakenUpByNoOtherEstablishment(): void
+    {
+        $removal = $this->removed();
+        $own = $this->em()->getConnection()->fetchAssociative("SELECT id, format, establishment_id FROM numbering_series WHERE company_id = ? AND document_type = 'quote'", [$this->companyId()]);
+        self::assertIsArray($own);
+        [$series, $format, $head] = [$this->stringAt($own, 'id'), $this->stringAt($own, 'format'), $this->stringAt($own, 'establishment_id')];
+        $this->quotesWrittenAs($series, '001-DEV-{YYYY}-{MM}-{SEQ:5}');
+        $this->postJson($this->path('quotes'), ['establishmentId' => $head, 'lines' => [['productId' => $this->aProduct(), 'quantity' => '1']]] + $this->document());
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('quotes/'.$this->stringAt($this->json(), 'id').'/send'), null);
+        self::assertResponseIsSuccessful();
+        $given = $this->stringAt($this->json(), 'number');
+        self::assertStringStartsWith('001-DEV-', $given);
+        $this->quotesWrittenAs($series, $format);
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['restore_conflict', 'numbering_series'], [$this->json()['error'], $this->json()['table']]);
+
+        $refused = ['establishment_numbers_given', ['next' => $given, 'last' => $given]];
+        $this->postJson($this->path('establishments'), ['code' => '001', 'name' => 'Agence de Sousse']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refused, $this->refusalOf('code'));
+        $this->postJson($this->path('establishments'), ['code' => '002', 'name' => 'Agence de Sousse']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->revise($this->stringAt($this->json(), 'id'), ['code' => '001', 'name' => 'Agence de Sousse', 'isDefault' => false, 'isActive' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refused, $this->refusalOf('code'));
+    }
+
+    private function quotesWrittenAs(string $series, string $format): void
+    {
+        $held = $this->em()->getConnection()->fetchAssociative('SELECT version, next_number, reset_period FROM numbering_series WHERE id = ?', [$series]);
+        self::assertIsArray($held);
+        $this->sendJson('PUT', $this->path("numbering-series/$series"), ['format' => $format, 'resetPeriod' => $held['reset_period'], 'nextNumber' => $held['next_number'], 'version' => $held['version']]);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testOneADocumentOrAFloorNamesIsRefusedNamingEach(): void
     {
         $document = $this->document();

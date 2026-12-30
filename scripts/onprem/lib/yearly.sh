@@ -8,18 +8,20 @@
 # the calendar year has its own.
 
 yearly_write() { # folder
-  local folder=$1 year
+  local folder=$1 at year
   [[ -d "$folder" && -w "$folder" ]] || refuse "$folder is not a folder this account can write: nothing written"
   ! on_hold || refuse "$(held_why "nothing written until twes hold off")"
   folder=$(cd "$folder" && pwd)
-  year=$(shop_day "$(now)") year=${year%%-*}
+  # The moment it begins is the one kept: a copy over after midnight on the last day of the year still holds the year begun.
+  at=$(now)
+  year=$(shop_day "$at") year=${year%%-*}
   say "the archive of $year goes to $folder/twes-yearly, then is read back whole: minutes for each gigabyte, on a USB stick"
-  compose run --rm --no-deps -T -v "$folder:/yearly" -e YEARLY_REPOSITORY=/yearly/twes-yearly backup twes-backup yearly-copy \
+  compose run --rm --no-deps -T -v "$folder:/yearly" -e YEARLY_REPOSITORY=/yearly/twes-yearly -e "YEARLY_YEAR=$year" backup twes-backup yearly-copy \
     || refuse "the archive of $year was not written and read back whole in $folder (why is above): do not rely on what is there"
   # Its own bytes may still wait in this computer's memory, and the next thing done to that drive is to unplug it.
   # The whole drive: asked of the folder alone, sync answers for its list of names, not for the files under it.
   sync -f "$folder" || refuse "the archive of $year could not be written whole to $folder: do not rely on what is there"
-  note yearly-copied "$(now) $folder"
+  note yearly-copied "$at $folder"
   rm -f "$state/yearly-told"
   say "the archive of $year is in $folder/twes-yearly, read back whole"
   say "keep that drive away from the shop for ten years; it opens with the keys twes escrow seals, and with nothing else"
@@ -41,7 +43,7 @@ yearly_said() { # what the backup service wrote down
   local year outside day folder
   year=$(shop_day "$(now)") year=${year%%-*}
   if [[ "$(value BACKUP_OFFSITE)" != on ]]; then outside="none, as no copy leaves this computer"
-  # The service writes the moment and « ok », nothing after it.
+  # The service writes the moment and « ok », nothing after it; one made where the copies went before says so in its place.
   elif grep -qE "^yearly $year-[^ ]* ok( |$)" <<<"$1"; then outside="$year's made, a share of it read back every day"
   else outside="$year's not made yet, or not read back (the yearly line below)"; fi
   if day=$(yearly_copied); then

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -21,6 +20,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 import { Feedback } from '../shared/feedback/feedback';
 import { emailTaken } from '../shared/form/email-rule';
 import type { FieldError } from '../shared/form/form-builder';
@@ -398,7 +398,7 @@ export class PlatformLegalPage implements OnInit {
     if (outcome === 'saved') this.feedback.success('platform.legal.identity.saved');
     else if (outcome === 'saved_since') this.feedback.failure('live.saved_since');
     // Once drawn: the button pressed lost the cursor while it waited for the answer.
-    else afterNextRender(() => this.focusIdentityRefused(), { injector: this.injector });
+    else onceDrawn(this.injector, () => this.focusIdentityRefused());
   }
 
   /** Puts the cursor in the first field of the identity refused, by the screen or by the API; none, it stays. */
@@ -503,7 +503,7 @@ export class PlatformLegalPage implements OnInit {
   /** Why a text was refused is said under it, so a preview gives way to the editor, the cursor in it. */
   private showBodyRefused(): void {
     this.previewing.set(false);
-    afterNextRender(() => this.bodyInput()?.nativeElement.focus(), { injector: this.injector });
+    onceDrawn(this.injector, () => this.bodyInput()?.nativeElement.focus());
   }
 
   /** Validates the version the editor shows, never one another operator published while it was read. */

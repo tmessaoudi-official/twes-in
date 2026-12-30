@@ -229,6 +229,39 @@ describe('AccountDeletion', () => {
     expect(row()?.textContent).toContain('account.deletion.suspended');
   });
 
+  it('says a company closed since holds the account no more', async () => {
+    listed.set([
+      { id: 'c1', status: 'active' },
+      { id: 'c2', status: 'active' },
+    ]);
+    api.delete.mockRejectedValue(
+      new AccountDeletionRefused('sole_owner', [
+        { id: 'c1', name: 'Atelier' },
+        { id: 'c2', name: 'Boutique' },
+      ]),
+    );
+    const fixture = render();
+    await press(fixture, 'account-delete');
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+
+    listed.set([
+      { id: 'c1', status: 'closed' },
+      { id: 'c2', status: 'active' },
+    ]);
+    fixture.detectChanges();
+    expect(text()).not.toContain('Atelier');
+    expect(text()).toContain('Boutique');
+
+    listed.set([
+      { id: 'c1', status: 'closed' },
+      { id: 'c2', status: 'closed' },
+    ]);
+    fixture.detectChanges();
+    expect(text()).not.toContain('account.deletion.sole_owner');
+    expect(text()).not.toContain('account.deletion.held');
+    expect(text()).not.toContain('account.deletion.suspended');
+  });
+
   it('asks for no hand-over it cannot make when only suspended companies hold the account', async () => {
     listed.set([{ id: 'c1', status: 'suspended' }]);
     api.delete.mockRejectedValue(

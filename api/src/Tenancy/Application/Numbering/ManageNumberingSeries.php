@@ -24,7 +24,6 @@ use App\Tenancy\Domain\Repository\NumberingSeriesRepository;
 use App\Tenancy\Domain\ValueObject\NumberFormat;
 use App\Tenancy\Domain\ValueObject\ResetPeriod;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Uid\Uuid;
 
 /** A company's numbering series: listed with the number each would issue next, and revised, each change audited. */
@@ -33,14 +32,13 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'numbering_series';
     public const string REVISED = 'numbering_series.revised';
 
-    /** @param iterable<NumbersGiven> $given */
     public function __construct(
         private NumberingSeriesRepository $series,
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
         private RecordVersions $versions,
-        #[AutowireIterator('app.numbering.given')] private iterable $given,
+        private NumbersAlreadyGiven $given,
     ) {
     }
 
@@ -97,6 +95,22 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     }
 
     /**
+     * Whether a series of these establishments could print a number another of the company's prints, or would go through
+     * numbers documents already carry, given by a series that has another format since. All of them held, as a revision
+     * holds them.
+     *
+     * @param list<Uuid> $establishmentIds
+     */
+    public function shareNumbers(Company $company, array $establishmentIds): bool
+    {
+        $held = $this->series->lockedOfCompany($company->getId());
+
+        return array_any($held, fn (NumberingSeries $one): bool => array_any($establishmentIds, static fn (Uuid $id): bool => $id->equals($one->getEstablishment()->getId()))
+            && ($this->given->metBySeries($one) || array_any($held, static fn (NumberingSeries $other): bool => $other->getDocumentType() === $one->getDocumentType() && !$other->getId()->equals($one->getId())
+                && new NumberFormat($one->getFormat())->mayPrintAsOf(new NumberFormat($other->getFormat()), $one->getEstablishment()->getCode(), $other->getEstablishment()->getCode()))));
+    }
+
+    /**
      * Its own numbers too: a series put back to a format it had before, its sequence started again meanwhile, would
      * resume below the last number given in it, and every document it reaches there would be refused as taken.
      *
@@ -107,18 +121,10 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
         if ($format->pattern === $series->getFormat() && $reset === $series->getResetPeriod() && ($series->isNumbered() || $nextNumber === $series->getNextNumber())) {
             return;
         }
-        $day = $this->today()->setTimezone(new \DateTimeZone($series->getCompany()->getTimezone()));
-        $next = $series->isNumbered() ? $series->nextOn($day, $reset) : $nextNumber;
-        $code = $series->getEstablishment()->getCode();
-        foreach ($this->given as $numbers) {
-            if (!\in_array($series->getDocumentType(), $numbers->documentTypes(), true)) {
-                continue;
-            }
-            $highest = $numbers->highest($series->getCompany()->getId(), $series->getDocumentType(), $format->printedOn($day, $code));
-            if (null !== $highest && $highest >= $next) {
-                [$resumes, $last] = [$format->render($next, $day, $code), $format->render($highest, $day, $code)];
-                throw new InvalidNumbering('format', \sprintf('The series would resume at %s in this format, and documents already carry its numbers up to %s: write it another text.', $resumes, $last), 'format_numbers_given', ['next' => $resumes, 'last' => $last]);
-            }
+        $day = $this->given->today($series->getCompany());
+        $met = $this->given->metFrom($series->isNumbered() ? $series->nextOn($day, $reset) : $nextNumber, $series->getCompany(), $series->getDocumentType(), $format, $series->getEstablishment()->getCode());
+        if (null !== $met) {
+            throw new InvalidNumbering('format', \sprintf('The series would resume at %s in this format, and documents already carry its numbers up to %s: write it another text.', $met['next'], $met['last']), 'format_numbers_given', $met);
         }
     }
 

@@ -2038,6 +2038,9 @@ final class InventoryTest extends ApiTestCase
         $this->validatedNote($this->customer(), '3');
         self::assertSame(['OTHER' => '4.000', 'WRONG' => '1.000'], $this->levelsByLot(), 'the first to expire leaves first, by its corrected date');
 
+        $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['date' => '2027-01-31']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a date left out is not one taken off');
+        self::assertSame(['value_required', []], $this->refusalOf('expiresOn'));
         $this->sendJson('PUT', $this->path('stock-lots', $lotId).'/use-by', ['expiresOn' => null]);
         self::assertResponseIsSuccessful();
         self::assertNull($this->json()['expiresOn'], 'goods that carry no date');

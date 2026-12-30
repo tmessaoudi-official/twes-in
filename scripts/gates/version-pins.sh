@@ -6,7 +6,8 @@
 #   postgres image         compose.yaml (CI runs the compose service, never a pin of its own) = the backup overlay's
 #                          image (infra/postgres/Dockerfile), which archives and restores beside that very server
 #   postgres major         also pgBackRest's data directory (infra/postgres/pgbackrest.conf pg1-path)
-#   Caddy                  compose.yaml's lan = compose.deploy.yaml's edge = a shop's edge (compose.onprem.yaml) = the
+#   Caddy                  compose.yaml's lan = compose.deploy.yaml's edge = a shop's edge (compose.onprem.yaml) and
+#                          its public door (compose.onprem-public.yaml) = the
 #                          monitor's edge (infra/monitor/compose.yaml), tag and digest alike (release-overlay.sh wants both)
 #   monitor postgres       the monitor's error-tracker database (infra/monitor/compose.yaml) = compose.yaml's postgres,
 #                          so one bump moves every server this project runs

@@ -464,6 +464,7 @@ final class InvoiceTest extends TestCase
         $cancelled->cancel($this->now);
         $issued = $this->issued('12.900', '0.000', '12.900');
         $credit = $this->issuedCreditNote($this->issued('12.900', '0.000', '12.900'), '-1.000');
+        $deposit = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(), [$this->pieceLine()], [], $this->now, Uuid::v7(), deposit: true);
         $reference = ['reference' => 'FAC-2026-00001'];
         $pay = fn (Invoice $invoice) => $invoice->recordPayment(new PaymentDetails($today, '1', PaymentMethod::Cash), $today, 3, null, $this->now);
 
@@ -476,6 +477,7 @@ final class InvoiceTest extends TestCase
             'a cancelled draft credited' => [fn () => Invoice::creditNoteFor($cancelled, 'Retour', $this->now), 'credit_note_of_draft', []],
             'a credit note credited' => [fn () => Invoice::creditNoteFor($credit, 'Retour', $this->now), 'credit_note_not_credited', []],
             'a credit note duplicated' => [fn () => Invoice::duplicateOf($credit, $this->now), 'credit_note_not_duplicated', []],
+            'a deposit duplicated' => [fn () => Invoice::duplicateOf($deposit, $this->now), 'deposit_not_duplicated', []],
             'a draft paid' => [static fn () => $pay($draft), 'invoice_not_issued_paid', []],
             'a cancelled draft paid' => [static fn () => $pay($cancelled), 'invoice_not_issued_paid', []],
             'a credit note paid' => [static fn () => $pay($credit), 'credit_note_not_paid', []],

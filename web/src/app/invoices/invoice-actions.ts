@@ -145,8 +145,12 @@ export const invoiceMay = {
     invoice.type === 'invoice' &&
     !invoice.deposit &&
     invoice.status !== 'cancelled',
-  /** A credit note is never duplicated: a copy would correct its invoice a second time. */
-  duplicate: (invoice: InvoiceRow, rights: InvoiceRights) => rights.write && !isCreditNote(invoice),
+  /**
+   * A credit note is never duplicated: a copy would correct its invoice a second time. Nor is a deposit: its copy would
+   * be a plain invoice, which its quote never gives back.
+   */
+  duplicate: (invoice: InvoiceRow, rights: InvoiceRights) =>
+    rights.write && !isCreditNote(invoice) && !invoice.deposit,
   /** Factur-X is written for a company whose preset the API serves, of a document issued and not cancelled. */
   facturX: (invoice: InvoiceRow, rights: InvoiceRights) =>
     rights.facturX && invoice.status !== 'draft' && invoice.status !== 'cancelled',

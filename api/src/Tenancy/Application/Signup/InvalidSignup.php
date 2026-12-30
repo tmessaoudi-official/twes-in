@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Application\Signup;
 
-/** A finish the platform cannot honour: a country with no fiscal preset, a time zone that does not exist. */
+/** A finish the platform cannot honour: a country with no fiscal preset. */
 final class InvalidSignup extends \DomainException
 {
     /** @param string $field what the form names that is refused: `countryCode` */

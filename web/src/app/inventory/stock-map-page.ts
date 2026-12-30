@@ -26,6 +26,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { map } from 'rxjs';
@@ -1611,13 +1612,10 @@ export class StockMapPage implements OnInit {
     // said on the line above the board.
     const shaped = shapeRefusals(refused, entry);
     const others = refused.filter((one) => shapeRefusals([one], entry).length === 0);
-    afterNextRender(
-      () => {
-        const editor = piece !== undefined ? this.structureEditor() : this.drawingEditor();
-        this.refusalLine.placed(refused, [...others, ...(editor?.showRefused(shaped) ?? shaped)]);
-      },
-      { injector: this.injector },
-    );
+    onceDrawn(this.injector, () => {
+      const editor = piece !== undefined ? this.structureEditor() : this.drawingEditor();
+      this.refusalLine.placed(refused, [...others, ...(editor?.showRefused(shaped) ?? shaped)]);
+    });
   }
 
   /** The open shape's form merged with the version just read, as if its save had been announced. */

@@ -60,6 +60,23 @@ final class WorkingCompanyTest extends ApiTestCase
         self::assertSame('Globex', $this->json()['name']);
     }
 
+    /** A closed company pays for nothing any more: its lapsed subscription is said nowhere, the switch included. */
+    public function testSwitchingToAClosedCompanySaysTheAccessTheListSays(): void
+    {
+        $first = $this->createCompany('Acme');
+        $second = $this->createCompany('Globex');
+        $this->memberOfBoth($first, $second);
+        $this->em()->getConnection()->executeStatement("UPDATE company SET status = 'closed' WHERE id = ?", [$second->getId()->toRfc4122()]);
+        $this->em()->getConnection()->executeStatement("INSERT INTO subscription (id, company_id, period_count, period_unit, paid_until, grace_days, unpaid_mode, created_at, updated_at) VALUES (gen_random_uuid(), ?, 1, 'month', '2020-01-31', 0, 'locked', ?, ?)", [$second->getId()->toRfc4122(), self::apiNow(), self::apiNow()]);
+
+        $this->getJson('/api/me/companies');
+        self::assertSame(['full', 'full'], array_column($this->jsonList(), 'access'));
+        $this->postJson('/api/me/company', ['companyId' => $second->getId()->toRfc4122()]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['closed', 'full'], [$this->json()['status'], $this->json()['access']]);
+    }
+
     public function testTheChoiceIsWhatTheNextRequestSees(): void
     {
         $first = $this->createCompany('Acme');

@@ -190,6 +190,10 @@ describe('invoice forms', () => {
       expect(shownStatus(invoice({ status: 'draft', dueDate: null }), '2027-01-01')).toBe('draft');
       expect(shownStatus(invoice({ type: 'credit_note' }), '2027-01-01')).toBe('issued');
     });
+
+    it('never reads an invoice issued with nothing left to pay as overdue', () => {
+      expect(shownStatus(invoice({ amountDue: '0.000' }), '2027-01-01')).toBe('issued');
+    });
   });
 
   // One rule for the record page's « Enregistrer un paiement » and the sheet's « Encaisser » (docs/SPEC.md § 7, 2026-09-26).

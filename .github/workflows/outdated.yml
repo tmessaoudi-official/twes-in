@@ -15,13 +15,20 @@ on:
       - .outdatedhold
       - api/composer.json
       - api/composer.lock
-      - infra/postgres/Dockerfile
+      - 'compose*.yaml'
+      - '**/Dockerfile'
+      - '**/*.Dockerfile'
+      - infra/monitor/compose.yaml
+      - scripts/backup/drill.compose.yaml
       - scripts/lib/host-needs.sh
+      - 'scripts/onprem/*.sh'
       - scripts/outdated.sh
+      - scripts/security/image-scan.sh
+      - scripts/staging/staging-check.sh
       - scripts/versions.sh
       - web/package-lock.json
       - web/package.json
-      - .github/workflows/outdated.yml
+      - '.github/workflows/*.yml'
 
 # Every job reads the checkout and nothing more (security map F9: the default token's rights depend on a repository setting).
 permissions:

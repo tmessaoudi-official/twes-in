@@ -113,6 +113,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The reset it ends on makes the files' volume again itself, on this machine's own disk, which the deep health then reads:
+# no small disk in memory can stand in for it, as scripts/lib/files-volume.sh gives the other checks.
+# shellcheck source=scripts/lib/files-volume.sh
+source "$root/scripts/lib/files-volume.sh"
+free=$(files_free) || fail "how much of this machine's disk is free could not be read"
+[[ -z "$free" ]] || ((free >= FILES_VOLUME_SHARE)) \
+  || fail "$free % of this machine's disk is free, and a shop under 20 % is unhealthy: free some first (docker builder prune), or run this elsewhere"
+
 for port in 80 443 "$REGISTRY_PORT"; do
   (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && { edge_ports_held; fail "127.0.0.1:$port is taken: a shop's edge needs 80 and 443, the check's registry $REGISTRY_PORT"; }
 done

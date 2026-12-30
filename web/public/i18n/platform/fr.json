@@ -41,6 +41,7 @@
       "invite": "Inviter un propriétaire",
       "invited": "Invitation envoyée à {{email}}.",
       "opened_uninvited": "{{name}} est ouverte, mais l’invitation de {{email}} n’est pas partie : envoyez-la depuis la fiche de l’entreprise.",
+      "gone": "Cette entreprise n’est plus sur la plateforme.",
       "none": "Aucune entreprise.",
       "statuses": {
         "pending": "En attente",

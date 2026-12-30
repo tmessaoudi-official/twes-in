@@ -293,10 +293,10 @@
         "attachment_restored": "a remis un fichier au mouvement de stock"
       },
       "subscription": {
-        "payment_confirmed": "a confirmé un paiement de l’abonnement",
-        "payment_declared": "a déclaré un paiement de l’abonnement",
-        "payment_rejected": "a refusé un paiement déclaré de l’abonnement",
-        "payment_withdrawn": "a retiré un paiement déclaré de l’abonnement",
+        "payment_confirmed": "a confirmé un règlement de l’abonnement",
+        "payment_declared": "a déclaré un règlement de l’abonnement",
+        "payment_rejected": "a refusé un règlement déclaré de l’abonnement",
+        "payment_withdrawn": "a retiré un règlement déclaré de l’abonnement",
         "set": "a fixé les conditions de l’abonnement",
         "stopped": "a cessé de gérer l’abonnement"
       },

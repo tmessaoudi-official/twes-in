@@ -59,27 +59,30 @@ describe('hintKey', () => {
 
 describe('a subject its reader may only look at', () => {
   // What each subject asks takes a right its own reading does not give: without it, the hint says who does it.
-  it.each([
-    ['invoices.instruments_due', 'open-invoice', 'payment.write'],
-    ['stock.move_failed', 'open-document', 'stock.write'],
-    ['stock.receipt_cost_to_complete', 'enter-cost', 'stock.write'],
-    ['product.margin_moved', 'review-price', 'product.write'],
-    ['product.to_check', 'open-product', 'product.write'],
-    ['vendor.to_check', 'open-vendor', 'vendor.write'],
-    ['customer.to_check', 'open-customer', 'customer.write'],
-    ['delivery_note.to_validate', 'open-delivery-note', 'delivery_note.write'],
-    ['expenses.amount_to_check', 'open-expense', 'expense.write'],
-  ])('%s says who does it, and offers « %s » to whoever holds %s alone', (kind, action, right) => {
-    const view = WATCH_SUBJECTS[kind]!;
-    const without = (permission: string): boolean => permission !== right;
-    expect(hintKey(kind, without)).toBe(`watch.subjects.${kind}.hint_reader`);
-    expect(hintKey(kind, () => true)).toBe(`watch.subjects.${kind}.hint`);
+  const ASKING = Object.entries(WATCH_SUBJECTS).flatMap(([kind, view]) =>
+    Object.entries(view.actionPermissions ?? {}).map(
+      ([action, right]) => [kind, action, right] as const,
+    ),
+  );
 
-    const offered = (may: (permission: string) => boolean): string[] =>
-      (permittedList(view, may, () => true).actions ?? []).map((one) => one.id);
-    expect(offered(() => true)).toContain(action);
-    expect(offered(without)).not.toContain(action);
+  it('is every subject whose action asks a right', () => {
+    expect(ASKING.length).toBeGreaterThanOrEqual(12);
   });
+
+  it.each(ASKING)(
+    '%s says who does it, and offers « %s » to whoever holds %s alone',
+    (kind, action, right) => {
+      const view = WATCH_SUBJECTS[kind]!;
+      const without = (permission: string): boolean => permission !== right;
+      expect(hintKey(kind, without)).toBe(`watch.subjects.${kind}.hint_reader`);
+      expect(hintKey(kind, () => true)).toBe(`watch.subjects.${kind}.hint`);
+
+      const offered = (may: (permission: string) => boolean): string[] =>
+        (permittedList(view, may, () => true).actions ?? []).map((one) => one.id);
+      expect(offered(() => true)).toContain(action);
+      expect(offered(without)).not.toContain(action);
+    },
+  );
 });
 
 describe('a subject naming records its reader may not open', () => {

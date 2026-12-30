@@ -265,6 +265,28 @@ for ((k = 0; k < 100; k++)); do [[ -s "$TMPDIR/port" ]] && break; sleep 0.1; don
 out=$(STEP=offsite run OFFSITE_REPOSITORY="s3:http://127.0.0.1:$(cat "$TMPDIR/port")/b/offsite" RESTIC_MISSING=1); [[ "$(cat "$O/offsite")" != *"could not be reached"* ]]
 check "  one that answers and refuses: its own failure told" $? 0 "$(cat "$O/offsite")" "failed"
 kill "$listener"; wait "$listener" 2>/dev/null
+# Copies made elsewhere (twes offsite bucket, or drive) say nothing of the place asked now.
+rm -rf "$O"; done_ago offsite 3; echo rclone:drive:old > "$O/offsite.place"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=$AWAY RESTIC_MISSING=1); [[ "$(cat "$O/offsite")" != *"could not be reached"* ]]
+check "  a place never copied to, though another was: told as before a first copy" $? 0 "$(cat "$O/offsite")" "failed"
+echo "$AWAY" > "$O/offsite.place"; out=$(STEP=offsite run OFFSITE_REPOSITORY=$AWAY RESTIC_MISSING=1); check "  the place of the last copy: out of reach" $? 1 "$(cat "$O/offsite")" "could not be reached"
+# Each step off site names the place it was done at, read by twes status and by the schedule: a year's archive or a read-back
+# done where the copies went before says nothing of where they go now.
+rm -rf "$O"; for step in offsite-check yearly; do out=$(STEP=$step run OFFSITE_REPOSITORY=s3:b/offsite YEARLY_REPOSITORY=s3:b/yearly); check "$step names the place it was done at" $? 0 "$(cat "$O/$step.place")" "s3:b/"; done
+out=$(STEP="elsewhere yearly" run OFFSITE_REPOSITORY=s3:b/offsite YEARLY_REPOSITORY=s3:b/yearly); check "  not elsewhere while the copies go there" $? 1 "$out" ""
+out=$(STEP="elsewhere yearly" run OFFSITE_REPOSITORY=s3:c/offsite YEARLY_REPOSITORY=s3:c/yearly); check "  elsewhere once they go to another place" $? 0 "$out" ""
+out=$(STEP="elsewhere offsite-check" run OFFSITE_REPOSITORY=s3:c/offsite YEARLY_REPOSITORY=s3:c/yearly); check "  the read-back too" $? 0 "$out" ""
+rm -f "$O/yearly.place"; out=$(STEP="elsewhere yearly" run OFFSITE_REPOSITORY=s3:c/offsite YEARLY_REPOSITORY=s3:c/yearly); check "  nor one done before its place was written" $? 1 "$out" ""
+out=$(STEP="elsewhere copy" run OFFSITE_REPOSITORY=s3:c/offsite); check "  a step of this computer's own has no place: refused" $? 64 "$out" "usage"
+echo s3:b/yearly > "$O/yearly.place"; done_ago yearly 2; done_ago yearly-tried 30; done_ago offsite 0
+out=$(STEP=late run OFFSITE_REPOSITORY=s3:c/offsite YEARLY_REPOSITORY=s3:c/yearly); check "  a year's archive made elsewhere is due here" $? 0 "$out" "yearly "
+# The same folder's name on another Google account is another place, which the access given tells apart.
+G=rclone:drive:twes-in-a/offsite
+rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=first SNAPSHOTS=null); check "a Drive's copy names the access it was made with" $? 0 "$(cat "$O/offsite.place")" "$G "
+[[ "$(cat "$O/offsite.place")" != *first* ]]; check "  never the access itself" $? 0 "$(cat "$O/offsite.place")" ""
+out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=first); check "  the same access: the same place" $? 1 "$out" ""
+out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=second); check "  another access: another place" $? 0 "$out" ""
+echo "$G" > "$O/offsite.place"; out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=second); check "  a place written before its access was: taken for this one" $? 1 "$out" ""
 
 # A computer replacing a lost one starts on an empty database with the lost shop's bucket among its values: its own first
 # copy would be the latest there, and the restore under way would bring the empty shop back.
@@ -280,6 +302,17 @@ rm -rf "$O"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[
 rm -rf "$O" "$S"; mkdir -p "$S"; done_ago offsite 1
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "a folder copied there before the mark existed: goes on" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
 rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "an empty bucket: the first copy made, the mark in it" $? 0 "$(cat "$S/twes-offsite.id")" "0ff5e7"
+check "  where it went written beside it" 0 0 "$(cat "$O/offsite.place")" "s3:b/offsite"
+# A shop moves its copies to another place, then back: each keeps its own mark.
+echo beef01 > "$S/twes-offsite.id"; echo rclone:drive:new > "$O/offsite.place"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "another place holding copies this folder never continued: refused, though it copied elsewhere" $? 1 "$out" "nothing copied"
+rm -f "$O/offsite.place"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "  so where no place is written, the folder being marked for another" $? 1 "$out" "nothing copied"
+rm -f "$S/twes-offsite.id"; done_ago offsite 1; echo rclone:drive:new > "$O/offsite.place"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "  so in a folder with no mark, its last copy made elsewhere" $? 1 "$out" "nothing copied"
+echo beef01 > "$S/twes-offsite.id"
+out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=s3:b/offsite); check "  continued on demand, the first place's mark kept" $? 0 "$(tr '\n' ' ' < "$S/twes-offsite.id")" "beef01 0ff5e7"
+printf '0ff5e7\nbeef01\n' > "$S/twes-offsite.id"; echo rclone:drive:new > "$O/offsite.place"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "back to the first place: its own copies go on" $? 0 "$(calls)" "backup --tag offsite --host twes /backup"
 out=$(STEP=offsite-adopt run OFFSITE_REPOSITORY=); check "nothing to continue while the off-site copy is off" $? 1 "$out" "off-site copy off"
 
 # A lost computer's folder brought back (twes recover): the folder it goes to is tried first, as the restore and the
@@ -330,7 +363,7 @@ check "  opened with the shop's own access" 0 0 "$(calls)" 'token={"access_token
 out=$(STEP=offsite run OFFSITE_REPOSITORY=$D OFFSITE_DRIVE_TOKEN='a"b'); check "  an access no Drive gives: refused" $? 1 "$out" "OFFSITE_DRIVE_TOKEN"
 [[ "$out" != *'a"b'* ]]; check "  never said" $? 0 "$out" ""; [[ -z "$(calls)" ]]; check "  nothing run with it" $? 0 "$(calls)" ""
 done_ago offsite 3; printf '#!/usr/bin/env bash\n[[ "$*" == *googleapis.com* ]] || exec /usr/bin/timeout "$@"\nexit 1\n' > "$TMPDIR/bin/timeout"; chmod +x "$TMPDIR/bin/timeout"
-out=$(STEP=offsite run OFFSITE_REPOSITORY=$D RCLONE_CONFIG_DRIVE_TYPE=drive RESTIC_MISSING=1); check "  an evening without internet: said as that" $? 1 "$(cat "$O/offsite")" "failed the off-site storage could not be reached"
+out=$(STEP=offsite run OFFSITE_REPOSITORY=$D OFFSITE_DRIVE_TOKEN='1//0a-B_c' RCLONE_CONFIG_DRIVE_TYPE=drive RESTIC_MISSING=1); check "  an evening without internet: said as that" $? 1 "$(cat "$O/offsite")" "failed the off-site storage could not be reached"
 rm "$TMPDIR/bin/timeout"
 # A Drive has no key that only adds: what may write there may empty it, and the developer's prune says it knows.
 out=$(STEP=prune-offsite run OFFSITE_REPOSITORY=$D OFFSITE_PRUNE_KEY=dev OFFSITE_PRUNE_SECRET=s); check "a Drive's prune asked as a bucket's: refused" $? 1 "$out" "OFFSITE_PRUNE_DRIVE=yes"
@@ -436,6 +469,8 @@ check "a yearly archive on a drive: written there" $? 0 "$(calls)" "-r /yearly/t
 check "  and read back whole" 0 0 "$(calls)" "-r /yearly/twes-yearly --no-lock check --read-data|"
 [[ ! -e "$O/yearly.ok" ]]; check "  never taken for the off-site one" $? 0 "$(ls "$O" 2>&1)" ""
 out=$(STEP=yearly-copy run YEARLY_REPOSITORY=/yearly/twes-yearly DUMP_KEYS= SNAP_HOLDS= CHECK_STATUS=1); check "  a drive that gives back other bytes: failed" $? 1 "$out" "damaged"
+out=$(STEP=yearly-copy run YEARLY_REPOSITORY=/yearly/twes-yearly YEARLY_YEAR=2031 DUMP_KEYS= SNAP_HOLDS=)
+check "  the year twes asks for, the shop's, whatever this container's clock says" $? 0 "$(calls)$out" "archive of 2031 is written"
 out=$(STEP=yearly-copy run); check "  nowhere named: refused" $? 1 "$out" "YEARLY_REPOSITORY"
 done_all() { rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago files 0; done_ago archive-check 0; done_ago verify 30; done_ago restore-check 240; }
 done_all; out=$(STEP=late run YEARLY_REPOSITORY=$Y OFFSITE_REPOSITORY=$Y); [[ "$out" != *yearly* ]]
@@ -838,6 +873,8 @@ check "late names a step past its period, the seconds since it fell due and its 
 rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago files 0; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2; done_ago offsite-check 1; done_ago archive-check 0
 out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); [[ "$out" =~ (^|$'\n')offsite\ 420[0-2]\ 43200($'\n'|$) ]]
 check "  the off-site copy switched on, under its own limit" $? 0 "$out" ""
+echo "$OFF" > "$O/offsite.place"; done_ago offsite 0; out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); [[ "$out" != *offsite\ * ]]; check "  a copy just made there: not late" $? 0 "$out" ""
+echo rclone:drive:new > "$O/offsite.place"; out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); check "  one just made elsewhere: late as one never made" $? 0 "$out" "offsite 999"
 out=$(STEP=late run); [[ -z "$out" ]]; check "  nothing while it is off and every other step is within its period" $? 0 "$out" ""
 out=$(STEP=late run OFFSITE_REPOSITORY=$OFF OFFSITE_EVERY=soon); check "  a period that is no number: refused" $? 1 "$out" "OFFSITE_EVERY"
 rm -rf "$O"; out=$(STEP=late run BACKUP_STEP_LIMIT=60); [[ "$out" =~ (^|$'\n')copy\ [0-9]+\ 60($'\n'|$) ]]

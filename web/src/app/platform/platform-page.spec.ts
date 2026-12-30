@@ -398,6 +398,7 @@ describe('PlatformPage', () => {
   const accountsTotal = signal(1);
   const refused = signal<PlatformRefusals>({ at: null, refusals: [] });
   const decided = signal<PlatformCompanyRow | null>(null);
+  const gone = signal<string | null>(null);
   const facade = {
     refused: refused.asReadonly(),
     // Plain functions, which the reset of every mock below leaves as they are.
@@ -413,6 +414,7 @@ describe('PlatformPage', () => {
     companyCount: companiesTotal.asReadonly(),
     accountCount: accountsTotal.asReadonly(),
     loadCompanies: vi.fn(async () => undefined),
+    gone: gone.asReadonly(),
     loadAccounts: vi.fn(async () => undefined),
     demand: demand.asReadonly(),
     failed: failed.asReadonly(),
@@ -496,6 +498,7 @@ describe('PlatformPage', () => {
   async function arrange(): Promise<void> {
     waiting.set([row]);
     decided.set(null);
+    gone.set(null);
     signup.set({
       enabled: false,
       approvalRequired: true,
@@ -657,7 +660,6 @@ describe('PlatformPage', () => {
     expect(facade.closeSubscription).toHaveBeenCalled();
   });
 
-  // Terms the API refused said « corrigez les champs marqués » above a form where nothing was marked.
   it('keeps a term typed while the terms are being saved, unsaved over those just saved', async () => {
     openedSubscription.set('c1');
     const { fixture, query } = await render('/?tab=companies&company=c1');
@@ -696,6 +698,7 @@ describe('PlatformPage', () => {
     expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
   });
 
+  // Terms the API refused said « corrigez les champs marqués » above a form where nothing was marked.
   it('says each term the API refused under its own field', async () => {
     const { fixture, query } = await render('/?tab=companies&company=c1');
     openedSubscription.set('c1');
@@ -1547,7 +1550,9 @@ describe('PlatformPage', () => {
     await choose('platform-phones-select', 'platform-phones-select-keep');
     phones.set({ ...phonesState, value: 'keep' });
     await fixture.whenStable();
-    expect(said()).toHaveLength(4);
+    // The same choice made by both: nothing gave way.
+    expect(said()).toHaveLength(3);
+    expect(query('platform-phones-select')!.textContent).toContain('platform.phones.keep');
   });
 
   it('says each value the platform refused under its own field, until it is typed again', async () => {
@@ -2420,6 +2425,45 @@ describe('PlatformPage', () => {
     });
   });
 
+  // The answer empties the form of what it sent, never of the next company typed while it was on its way.
+  it('keeps what is typed while a company is being opened, or an owner invited', async () => {
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    const typeIn = (testId: string, typed: string): void => {
+      const input = query<HTMLInputElement>(testId)!;
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const settled = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    query<HTMLButtonElement>('platform-company-new')!.click();
+    await settled();
+    facade.openCompany.mockImplementationOnce(async () => {
+      typeIn('platform-company-name', 'Initech');
+      return { companyId: 'c9', invited: true };
+    });
+    typeIn('platform-company-name', 'Globex');
+    typeIn('platform-company-owner', 'nadia@example.test');
+    query<HTMLButtonElement>('platform-company-create')!.click();
+    await settled();
+    expect(query<HTMLInputElement>('platform-company-name')?.value).toBe('Initech');
+
+    const owner = `owner-email-${row.name}`;
+    companies.set([{ ...row, owners: [] }]);
+    await settled();
+    facade.inviteOwner.mockImplementationOnce(async () => {
+      typeIn(owner, 'karim@example.test');
+      return true;
+    });
+    typeIn(owner, 'nadia@gmial.test');
+    query<HTMLButtonElement>(`invite-owner-${row.name}`)!.click();
+    await settled();
+    expect(facade.inviteOwner).toHaveBeenCalledWith('c1', 'nadia@gmial.test');
+    expect(query<HTMLInputElement>(owner)?.value).toBe('karim@example.test');
+  });
+
   it('opens the sheet its address names though the page of the list does not hold that company', async () => {
     facade.showCompany.mockImplementationOnce(async (companyId: string | null) => {
       decided.set({ ...row, id: companyId ?? '', name: 'Globex', owners: [] });
@@ -2430,6 +2474,20 @@ describe('PlatformPage', () => {
       expect(query('owner-email-Globex')).not.toBeNull();
     });
     expect(facade.showCompany).toHaveBeenCalledWith('c9');
+  });
+
+  it('closes the sheet of a company gone from the platform, saying so', async () => {
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    expect(query(`company-sheet-${row.name}`)).not.toBeNull();
+
+    gone.set('c1');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(query(`company-sheet-${row.name}`)).toBeNull();
+    });
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      expect.objectContaining({ kind: 'failure', key: 'platform.companies.gone' }),
+    ]);
   });
 
   it('opens the sheet of a company just opened that the page of the list does not hold', async () => {
@@ -2821,7 +2879,6 @@ describe('PlatformPage', () => {
     );
   });
 
-  // A count the API would refuse was put back to one unseen, and the dialog confirmed one period.
   it('takes no second decision on a payment while the first is on its way', async () => {
     paymentsBusy.set(true);
     const { query } = await render('/?tab=payments');
@@ -2831,6 +2888,7 @@ describe('PlatformPage', () => {
     paymentsBusy.set(false);
   });
 
+  // A count the API would refuse was put back to one unseen, and the dialog confirmed one period.
   it('says under the periods why they cannot be confirmed, and confirms nothing until they can', async () => {
     const { fixture, query } = await render('/?tab=payments');
     const periods = query<HTMLInputElement>('payment-periods-p1')!;

@@ -100,6 +100,7 @@
               dir="ltr"
               autocomplete="email"
               [value]="email()"
+              [readonly]="busy()"
               (input)="typeEmail($any($event.target).value)"
               [appRefused]="emailSaid() !== null"
               data-testid="account-email-field"
@@ -125,7 +126,7 @@
           <button
             mat-flat-button
             type="submit"
-            [disabled]="busy() || email().trim() === '' || emailSaid() !== null"
+            [disabled]="busy() || email().trim() === '' || emailWrong()"
             data-testid="account-email-submit"
           >
             {{ 'account.email.submit' | translate }}

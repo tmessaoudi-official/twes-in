@@ -35,7 +35,7 @@
     <button
       mat-flat-button
       type="submit"
-      [disabled]="!changed() || said() !== null || busy()"
+      [disabled]="!changed() || wrong() || busy()"
       data-testid="account-name-submit"
     >
       {{ 'account.name.submit' | translate }}

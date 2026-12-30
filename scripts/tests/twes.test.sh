@@ -1557,12 +1557,26 @@ out=$(twes "$d" status); [[ "$out" != *"AT RISK"* ]]; check "  another disk and 
 # twes yearly: ten years are kept off site by the backup service itself, and on a drive a person takes away.
 check "yearly: neither made, status says both" 0 0 "$out" "yearly:   off site 2026's not made yet, or not read back (the yearly line below); on a drive, none for 2026: twes yearly <a folder of a USB drive>"
 check "  the off-site one made" 0 0 "$(OUTCOMES="yearly 2026-10-21T03:30:00Z ok\n" twes "$d" status)" "yearly:   off site 2026's made"
+mkdir -p "$TMPDIR/outcome"; echo "2026-10-21T03:30:00Z ok" | tee "$TMPDIR/outcome/yearly" > "$TMPDIR/outcome/offsite"
+printf '#!/usr/bin/env bash\n[[ "$1" == elsewhere && "$2" == "${ELSEWHERE:-}" ]]\n' > "$TMPDIR/bin/twes-backup"; chmod +x "$TMPDIR/bin/twes-backup"
+check "  made where the copies go" 0 0 "$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" status)" "yearly:   off site 2026's made"
+out=$(ELSEWHERE=yearly OUTCOME_DIR=$TMPDIR/outcome twes "$d" status); check "  made where they went before: not made here" $? 0 "$out" "yearly:   off site 2026's not made yet"
+check "    its line saying so" 0 0 "$out" "yearly 2026-10-21T03:30:00Z made where the copies went before"
+check "    and no other's" 0 0 "$out" "offsite 2026-10-21T03:30:00Z ok"
+rm "$TMPDIR/bin/twes-backup"; rm -r "$TMPDIR/outcome"
 check "  last year's is not this year's" 0 0 "$(OUTCOMES="yearly 2025-12-31T03:30:00Z ok\n" twes "$d" status)" "yearly:   off site 2026's not made yet"
 o=$TMPDIR/usb/kept; mkdir -p "$o"
 out=$(YEARLY_EXIT=1 twes "$d" yearly "$o"); check "  a drive it could not be written to or read back from: refused" $? 1 "$out" "do not rely on what is there"
 check "    not written down" 0 0 "$(twes "$d" status)" "on a drive, none for 2026"
+# Hours on a USB stick, begun on the year's last evening and over the next day: what it holds is the year it began in. The
+# clock moves with the copy here, which the shop's own, standing still in these tests, cannot.
+out=$(cd "$TMPDIR" && bash -uc 'source "$1/scripts/onprem/lib/yearly.sh"; state=$2; clock=$(date -ud "2026-12-31 20:00" +%s)
+  say() { echo "$*"; }; refuse() { echo "refused $*"; exit 1; }; on_hold() { false; }; own_disk() { false; }; now() { echo "$clock"; }
+  shop_day() { date -ud "@$1" +%F; }; compose() { echo "$*"; clock=$((clock + 8 * 3600)); }; note() { echo "noted $1 $(shop_day "${2%% *}")"; }
+  yearly_write "$2"' - "$d/twes-in" "$o" 2>&1); check "    one over after midnight on the last day of the year: noted for the year it holds" $? 0 "$out" "noted yearly-copied 2026-12-31"
+check "      which it was asked for" 0 0 "$out" "YEARLY_YEAR=2026"
 out=$(twes "$d" yearly "$TMPDIR/usb/../usb/kept"); check "  written" $? 0 "$out" "the archive of 2026 is in $o/twes-yearly, read back whole"
-check "    by the backup service, in that folder alone" 0 0 "$(cat "$TMPDIR/yearly.ran")" "run --rm --no-deps -T -v $o:/yearly -e YEARLY_REPOSITORY=/yearly/twes-yearly backup twes-backup yearly-copy"
+check "    by the backup service, in that folder alone" 0 0 "$(cat "$TMPDIR/yearly.ran")" "run --rm --no-deps -T -v $o:/yearly -e YEARLY_REPOSITORY=/yearly/twes-yearly -e YEARLY_YEAR=2026 backup twes-backup yearly-copy"
 [[ "$out" != *"own disk"* ]]; check "    a drive apart: no warning" $? 0 "$out" ""
 check "    status says when and where" 0 0 "$(twes "$d" status)" "on a drive, 2026's written on 2026-10-21, in $o"
 check "    no longer once the year is over" 0 0 "$(AT=$((NOON + 90 * 86400)) twes "$d" status)" "on a drive, none for 2027"
@@ -2329,6 +2343,14 @@ check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
 # An archive an earlier release made is restored by that release's own image, which knows no restore-files.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | NO_RESTORE_FILES=1 importing "$n" import "$a"); check "  a release from before restore-files: its files by restic's own latest" $? 0 "$(cat "$TMPDIR/restored")" "restore restic restore latest --tag before-update --host twes"
+# Whatever a tick comes to note, somebody decides whether it is this computer's or the shop's: a mark named by neither
+# list would travel with the archive unnoticed.
+shop_knows=' address-told escrow-verified failed-releases lan-host last-update operator pending-alerts public-door release-waiting yearly-copied '
+ticks_own=$(sed -n '/^ticks_own=(/,/)/p' "$HERE/onprem/lib/import.sh" | tr -d "'()" | sed 's/^ticks_own=//' | tr '\n' ' ')
+noted=$(cd "$HERE/.." && grep -ohE '\bnote "?[a-z]+-[a-z-]+' scripts/onprem/twes scripts/onprem/lib/*.sh | sed -E 's/note "?//' | sort -u)
+unnamed=$(for mark in $noted; do [[ " $ticks_own $shop_knows " == *" $mark "* || ( "$mark" == *- && " $ticks_own " == *" $mark* "* ) ]] || echo "$mark"; done)
+check "every mark a tick notes is said to be its computer's or the shop's" 0 0 "[$unnamed]" "[]"
+(($(wc -w <<<"$noted") >= 25)); check "  read from the code" $? 0 "$noted" ""
 # What the other computer's ticks had noted of itself (an unhealthy episode open, steps late since a time, what it told
 # that day) is its own: read here, it would keep this computer's first alerts silent or raise one it did not earn.
 src_noted=$(installed); on=$(mktemp -d); echo queue > "$src_noted/etc/state/unhealthy"
@@ -2541,14 +2563,22 @@ check "  nothing of the keys left where they were opened" 0 0 "[$(opened_at)]" "
 check "  scheduled here" 0 0 "$(cat "$TMPDIR/systemd.calls")" "enable --now twes-in-tick.timer"
 check "  the copy of its keys counts as proved" 0 0 "$(twes "$n" status)" "escrow:   proved on 2026-10-21"
 out=$(twes "$n" start); check "  it starts again as any other" $? 0 "$out" "running:"
+mkdir "$n/etc/rehearsal"; check "  a rehearsal cut short: the copy it left is said" 0 0 "$(twes "$n" status)" "rehearsal: one cut short left its copy of the shop's data in $n/etc/rehearsal"
+exec 7> "$n/etc/state/rehearsal.lock"; flock 7; [[ "$(twes "$n" status)" != *"rehearsal: "* ]]; check "    not while one runs" $? 0 "" ""; exec 7>&-; rmdir "$n/etc/rehearsal"
 [[ -s "$n/etc/state/operator" ]]; check "  an install run again would make no second operator" $? 0 "$out" ""
 out=$(typed '' | recovering "$n" recover "$e"); check "  a computer already running an installation refused" $? 1 "$out" "an installation runs here"
+# The lost shop kept another time than this computer's own: the moment it is back to is said in the shop's.
+abroad=$(mktemp -d); cp -a "$lost/." "$abroad/"; echo 'SHOP_TIME_ZONE=Europe/Paris' >> "$abroad/etc/install.env"
+oa=$(mktemp -d); printf '%s\n%s\n' "$PASS" "$PASS" | twes "$abroad" escrow "$oa" > /dev/null
+fresh; out=$(typed '' yes | REPLAYS=3 REPLAYED=$((NOON - 3600)) recovering "$n" recover "$(escrow_in "$oa")")
+check "recover: a lost shop of another time zone: the moment said in its own" $? 0 "$out" "what was written after 2026-10-21 13:30 is not here"
 # The lost computer's backup drive survived: its folder is the source, whatever its keys' copy last knew it by.
 fresh; mkdir "$into/pgbackrest" "$into/restic"; echo drive > "$into/twes-in-backups.id"
 out=$(typed "$into" yes | recovering "$n" recover "$e"); check "recover: from the lost computer's own backup drive" $? 0 "$out" "brought back: $NEW"
 check "  looked at, never fetched" 0 0 "$(road)" "--compose stop folder-check pgbackrest"
 check "  the folder named in the values as it names itself" 0 0 "$(value_of "$n" BACKUP_DIRECTORY) $(value_of "$n" BACKUP_FOLDER_ID)" "$into drive"
 check "  the last change unknown: said without a moment" 0 0 "$out" "what was written after the last copy of the backups is not here"
+fresh; out=$(typed 'D:\twes copies' yes | recovering "$n" recover "$e"); check "recover: a folder given as Windows writes it: read as this computer does" 0 0 "$out" "under Windows' Linux that folder is /mnt/d/twes copies"
 fresh; out=$(typed "$into" yes | recovering "$n" recover "$e"); check "recover: an empty folder on a second disk, filled from the off-site copy" $? 0 "$(road)" "--compose stop bring-back pgbackrest"
 check "  its name the one the copy brought" 0 0 "$(value_of "$n" BACKUP_FOLDER_ID)" "id"
 forged=$(SIGN_NEW=other installed); n=$(bare "$forged/twes-in"); into=$(mktemp -d)

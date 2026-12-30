@@ -17,12 +17,13 @@ use App\Module\Quotes\Application\QuoteInvoices;
 use App\Module\Quotes\Application\QuoteTotals;
 use App\Module\Quotes\Domain\Model\QuoteLine;
 use App\Module\Quotes\Domain\Repository\QuoteRepository;
+use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
 /**
  * Answers the invoices' `DepositQuotes` port: the quote held, and what it comes to worked out as its own totals are,
- * which is the net its deposits were drawn as shares of; and whether it was billed otherwise, as drafting a deposit asks.
+ * which is the net its deposits were drawn as shares of; and whether it takes one still, as drafting a deposit asks.
  */
 final readonly class QuoteNetForDeposits implements DepositQuotes
 {
@@ -48,13 +49,16 @@ final readonly class QuoteNetForDeposits implements DepositQuotes
         }
     }
 
-    public function billedOtherwise(Company $company, Uuid $quoteId): ?array
+    public function takesNoMore(Company $company, Uuid $quoteId): ?array
     {
         $quote = $this->quotes->ofIdInCompany($quoteId, $company->getId());
         if (null === $quote) {
             return null;
         }
         $number = $quote->getNumber() ?? $quoteId->toRfc4122();
+        if (QuoteStatus::Accepted !== $quote->getStatus()) {
+            return [\sprintf('The quote %s is not accepted: only an accepted quote takes a deposit.', $number), 'quote_not_accepted_deposit', ['number' => $number]];
+        }
         $invoiceId = $quote->getInvoiceId();
         if (null !== $invoiceId && null !== $this->invoices->standingOf($company, $invoiceId)) {
             return [\sprintf('The quote %s is already on an invoice drafted from it as a whole: its deposits come before it.', $number), 'quote_invoiced_first', ['number' => $number]];

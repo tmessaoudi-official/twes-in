@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   type ElementRef,
@@ -21,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { onceDrawn } from '../a11y/once-drawn';
 import type { ProofAsked, StepUpOutcome } from './step-up-proof';
 import { PasswordToggle } from '../form/password-toggle';
 import { signInAddress } from '../session/return-to';
@@ -206,7 +206,7 @@ export class ProofForm {
       const field = this.codeInput();
       // A field the refusal has just opened is drawn on the next render: the cursor goes there once it is.
       if (field) typeAgain(field);
-      else afterNextRender(() => typeAgain(this.codeInput()), { injector: this.injector });
+      else onceDrawn(this.injector, () => typeAgain(this.codeInput()));
     }
   }
 

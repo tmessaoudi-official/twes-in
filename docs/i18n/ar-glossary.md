@@ -32,7 +32,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | Fermer | إغلاق | same ruling |
 | Soldée (nothing left due) | مُسوّاة | `[Ruled: docs/SPEC.md § 7 2026-09-19]` never « مدفوعة »: a credited invoice was not paid |
 | Classé sans suite (a quote) | دون متابعة | `[Ruled: docs/SPEC.md § 7 2026-10-11 08:26]` a quote is never « ملغى » |
-| Abandonner (an invoice draft) | التخلّي عن المسودة | same ruling: an invoice is never « ملغاة » |
+| Abandonner (an invoice draft) | التخلّي عن المسودة | same ruling: an invoice is never « ملغاة » on a screen; the one exception is the word stamped across an abandoned draft's PDF, « ملغاة » as French prints « ANNULÉE » (docs/SPEC.md § 7, 2026-10-20 19:49) |
 | TVA collectée | الأداء على القيمة المضافة المُحصَّل | `[Ruled: docs/SPEC.md § 7 2026-09-24 11:40]` never VAT « للتصريح » nor « التصريح بالأداء على القيمة المضافة »; the withholding is declared (TEJ), and says so |
 | Bientôt | قريبًا | `[Ruled: docs/SPEC.md § 7 2026-09-25]` an unbuilt screen says so |
 

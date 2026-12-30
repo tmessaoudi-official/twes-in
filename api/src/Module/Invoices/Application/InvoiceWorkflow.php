@@ -358,10 +358,11 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         $quoteId = $deposit->getQuoteId() ?? throw new \LogicException('A deposit is drawn from a quote.');
         $quote = $this->depositQuotes->heldNet($company, $quoteId) ?? throw new \LogicException('A deposit is drawn from a quote of its own company.');
         // Read again under the quote's hold: a draft put back from « Récemment supprimés » was counted by nothing that
-        // billed the quote meanwhile, and issued it would bill what no invoice gives back.
-        $billed = $this->depositQuotes->billedOtherwise($company, $quoteId);
-        if (null !== $billed) {
-            throw new InvalidInvoice('deposit', ...$billed);
+        // billed the quote or took its answer back meanwhile, and issued it would charge what nobody accepted, or what
+        // no invoice gives back.
+        $refusal = $this->depositQuotes->takesNoMore($company, $quoteId);
+        if (null !== $refusal) {
+            throw new InvalidInvoice('deposit', ...$refusal);
         }
         $charged = Decimal::zero();
         foreach ($this->invoices->depositsOfQuotes($company->getId(), [$quoteId]) as $other) {

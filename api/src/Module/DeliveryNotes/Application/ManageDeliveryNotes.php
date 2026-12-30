@@ -30,6 +30,7 @@ use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteNotDraft;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
+use App\Module\DeliveryNotes\Domain\ValueObject\ChargedTax;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteHeader;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteSearch;
@@ -252,6 +253,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
             'products' => [...$named['products'], ...$fromQuotes['products'], ...$fromInvoices['products']],
             'units' => [...$named['units'], ...$fromQuotes['units'], ...$fromInvoices['units']],
             'taxes' => [...$named['taxes'], ...$fromQuotes['taxes'], ...$fromInvoices['taxes']],
+            'charged' => $fromInvoices['charged'],
         ];
         $lines = [];
         foreach ($inputs as $index => $line) {
@@ -293,7 +295,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         return $input->header->withReceiver($receiver);
     }
 
-    /** @param array{products: list<string>, units: list<string>, taxes: list<string>} $kept */
+    /** @param array{products: list<string>, units: list<string>, taxes: list<string>, charged: array<string, array<string, ChargedTax>>} $kept */
     private function line(Company $company, Customer $customer, DeliveryNoteLineInput $line, array $kept, TaxBasis $basis): DeliveryNoteLineDetails
     {
         $product = null;
@@ -320,7 +322,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
             ?? throw new InvalidDeliveryNote('unitPriceNet', 'A line without a product states its price.', 'value_required');
         $description = null === $line->description || '' === TypedText::trimmed($line->description) ? ($product?->getDetails()->name ?? '') : $line->description;
 
-        return new DeliveryNoteLineDetails($product, $description, $line->quantity, $unit, $price, $this->lineTaxes($company, $customer, $line, $product?->getDefaultTaxComponentIds(), $kept['taxes']), $line->lotCode, $line->sourceQuoteLineId, $line->sourceInvoiceLineId);
+        return new DeliveryNoteLineDetails($product, $description, $line->quantity, $unit, $price, $this->lineTaxes($company, $customer, $line, $product?->getDefaultTaxComponentIds(), $kept['taxes']), $line->lotCode, $line->sourceQuoteLineId, $line->sourceInvoiceLineId, $kept['charged'][$line->sourceInvoiceLineId?->toRfc4122() ?? ''] ?? []);
     }
 
     /**
@@ -362,7 +364,8 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
             if (!$tax->isActive() && !\in_array($taxId->toRfc4122(), $kept, true)) {
                 throw new InvalidDeliveryNote('taxComponentIds', \sprintf('The tax %s is retired.', $tax->getCode()), 'unknown_tax');
             }
-            $leftOutBy = $this->excluded->regimeLeavingOut($company, $customer->getTaxRegime(), $tax->getFamily());
+            // Goods an issued invoice billed are handed over with the taxes it charged, under the regimes it was issued in.
+            $leftOutBy = null !== $line->sourceInvoiceLineId ? null : $this->excluded->regimeLeavingOut($company, $customer->getTaxRegime(), $tax->getFamily());
             if (null !== $leftOutBy) {
                 throw new InvalidDeliveryNote('taxComponentIds', \sprintf('The %s regime does not charge %s.', $leftOutBy, $tax->getCode()), 'regime_excludes_tax', ['tax' => $tax->getCode()]);
             }

@@ -81,7 +81,7 @@ state=$(dirname "$values")/state
 records=$(dirname "$values")/releases
 keys=$(dirname "$values")/release-keys
 # The shop's time, which its window is read in; the backups keep UTC.
-zone=${TWES_ZONE:-}
+zone=''
 release_tags='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'
 
 # A log no line can be added to (a full disk) stops nothing: what was said is still on the terminal, and a start or a
@@ -117,10 +117,14 @@ now() { echo "${TWES_NOW:-$(date +%s)}"; }
 # The shop's own time zone, SHOP_TIME_ZONE in the values. A name no clock knows is read as UTC by date without a word, and
 # every window, day and hour told would be off: Tunis's is taken, and tick and policy say so.
 zone_known() { [[ "$1" =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ && -f "/usr/share/zoneinfo/$1" ]]; }
-if [[ -z "$zone" ]]; then
+# Read again by what puts other values in place (import, recover): the shop they hold may keep another time.
+zone_read() {
+  zone=${TWES_ZONE:-}
+  [[ -z "$zone" ]] || return 0
   [[ ! -f "$values" ]] || zone=$(value SHOP_TIME_ZONE)
   zone_known "$zone" || zone=Africa/Tunis
-fi
+}
+zone_read
 zone_said() {
   local asked
   asked=$(value SHOP_TIME_ZONE)
@@ -552,6 +556,16 @@ computer_zone() {
   [[ "$named" != Etc/* && "$named" != UTC && "$named" != Universal && "$named" != Zulu && "$named" != GMT ]] && zone_known "$named" || return 0
   echo "$named"
 }
+# A folder as a person gives it, as this computer reads it. Windows' own way of writing one is what its Explorer shows,
+# and WSL has the drive at /mnt/<its letter>: said on stderr, since the folder is the answer.
+folder_here() {
+  local folder=$1
+  if [[ "$folder" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then
+    folder=/mnt/${BASH_REMATCH[1],,}/${BASH_REMATCH[2]//\\//}
+    say "under Windows' Linux that folder is $folder" >&2
+  fi
+  echo "$folder"
+}
 install() {
   local own sender password alert folder synced email first second
   # Each question is asked while its own answer is missing, and the value that says a group is answered is written last:
@@ -567,11 +581,7 @@ install() {
   if [[ -z "$(value ALERT_EMAIL)" ]]; then
     alert=$(address_asked "Who is mailed when something goes wrong (the developer):")
     folder=$(ask "The backups' folder, on a second disk or a USB drive, such as /mnt/usb/twes, or D:\\twes under Windows (blank: this disk):")
-    # Windows' own way of writing it, which is what its Explorer shows: WSL has the drive at /mnt/<its letter>.
-    if [[ "$folder" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then
-      folder=/mnt/${BASH_REMATCH[1],,}/${BASH_REMATCH[2]//\\//}
-      say "under Windows' Linux that folder is $folder"
-    fi
+    folder=$(folder_here "$folder")
     if [[ -n "$folder" ]]; then
       [[ -d "$folder" && -w "$folder" ]] || refuse "no folder at $folder that this account may write: make it, then twes install again"
       ! synced=$(synced_folder "$folder") || refuse "$(synced_said "$folder" "$synced")"
@@ -1304,9 +1314,11 @@ policy() {
 # What the backup service wrote down, as `<step> <line>`, one step a line; fails when the service does not answer. The
 # backups' folder is said as they see it, `folder-id <the identity in it, or none>`, on a folder that has one. The
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
-# where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep.
+# where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep. What a step
+# off site did where the copies went before is told as that: asked of the service, which knows where they go now, and an
+# image older than this script answers it with its usage, on the error output, and a failure: its line is said as it is.
 backup_outcomes() {
-  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy files verify archive-check archive-hole archive-waiting restore-check restore-check-data offsite offsite-check yearly; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; [ -z "$BACKUP_FOLDER_ID" ] || echo "folder-id $(head -n 1 /backup/twes-in-backups.id 2>/dev/null || echo none)"; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy files verify archive-check archive-hole archive-waiting restore-check restore-check-data offsite offsite-check yearly; do [ -f "$f" ] || continue; said=$(cat "$f"); case "$f $said" in offsite*" ok"|yearly*" ok") ! twes-backup elsewhere "$f" 2>/dev/null || said="${said% ok} made where the copies went before" ;; esac; echo "$f $said"; done; [ -z "$BACKUP_FOLDER_ID" ] || echo "folder-id $(head -n 1 /backup/twes-in-backups.id 2>/dev/null || echo none)"; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
 }
 # The copy the month's restore check serves a while (RESTORE_CHECK_SERVES, compose.backup-local.yaml): the application's
 # data checks that hold on a copy run on it from the api, as the application's own role over the compose network, and
@@ -1981,8 +1993,15 @@ outside_said() {
   echo "public:   $(public_status)"
 }
 
+# A rehearsal cut short (a power cut) leaves its copy of the shop's data until another one begins: its folder stands and
+# nobody holds its lock.
+rehearsal_left() {
+  local folder; folder=$(dirname "$values")/rehearsal
+  [[ -d "$folder" ]] && flock -n "$state/rehearsal.lock" true || return 1
+  echo "$folder"
+}
 status() {
-  local failing t outcomes synced
+  local failing t outcomes synced copy
   outcomes=$(backup_outcomes) || outcomes='(the backup service does not answer)'
   echo "release:  $(tag_of "$(running)")"
   echo "address:  https://localhost, https://$(recall lan-host '(not started)')"
@@ -2017,6 +2036,7 @@ status() {
     [[ "$step" =~ ^[a-z-]+$ && "$seconds" =~ ^[0-9]+$ ]] || continue
     if ((seconds > 31536000)); then echo "late:     $step, never done"; else echo "late:     $step, due for $((seconds / 3600)) h"; fi
   done < <(compose exec -T backup twes-backup late 2>/dev/null)
+  ! copy=$(rehearsal_left) || echo "rehearsal: one cut short left its copy of the shop's data in $copy and in the containers and volumes of twes-rehearsal: twes rehearse again removes them"
   [[ ! -s "$state/pending-alerts" ]] || echo "held back: $(wc -l < "$state/pending-alerts") alert(s)"
   (($(held_mails) == 0)) || echo "held back: $(held_mails) mail(s)"
 }

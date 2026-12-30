@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -20,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 import { HealthFacade } from '../shared/health/health-facade';
 import { SignupFacade } from '../signup/signup-facade';
 import { AuthFacade } from './auth-facade';
@@ -215,7 +215,7 @@ export class LoginPage {
   }
 
   private focus(field: () => ElementRef<HTMLInputElement> | undefined): void {
-    afterNextRender(() => field()?.nativeElement.focus(), { injector: this.injector });
+    onceDrawn(this.injector, () => field()?.nativeElement.focus());
   }
 
   /** A country as every screen names it: its flag and the browser's name in the screen's language. */

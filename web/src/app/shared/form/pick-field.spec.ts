@@ -322,11 +322,6 @@ describe('PickField', () => {
     });
   });
 
-  /**
-   * Inside a descriptor form every field's label sits ABOVE its box, with "· facultatif" beside it. A picker there
-   * takes that label instead of drawing its own inside the box, and wears the id the label points at, so what names
-   * it is the one label a person reads.
-   */
   describe('when the search does not get through', () => {
     const line = (): HTMLElement | null =>
       document.querySelector('[data-testid="pick-unanswered"]');
@@ -406,6 +401,11 @@ describe('PickField', () => {
     });
   });
 
+  /**
+   * Inside a descriptor form every field's label sits ABOVE its box, with "· facultatif" beside it. A picker there
+   * takes that label instead of drawing its own inside the box, and wears the id the label points at, so what names
+   * it is the one label a person reads.
+   */
   it('leaves its label to the form around it when that form names the control', async () => {
     host.outside.set(true);
     await settle();

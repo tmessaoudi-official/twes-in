@@ -68,6 +68,7 @@ recover_installation() { # --set and a backup's label, --damaged-pages, or neith
   done
 
   folder=$(ask "The backups' folder: the lost computer's drive if it survived, or an empty folder on a second disk to bring them back into (blank: this computer's own disk):")
+  folder=$(folder_here "$folder")
   source=$(recover_source "$folder") || exit 1
   if [[ "$source" == bucket ]]; then
     # Its place's values decide, never the switch: keys sealed before the copy was switched on say off, and proving
@@ -109,6 +110,7 @@ recover_installation() { # --set and a backup's label, --damaged-pages, or neith
   # Beside the file, then over it: a full disk must not leave the one holding every key cut.
   command install -m 600 "$opened" "$values.new.$$"
   mv -f "$values.new.$$" "$values"
+  zone_read
   rm -rf "$recover_work"
   # Its folder and its addresses were the lost computer's; what each one opened is asked again below, by hand.
   tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST)
@@ -255,7 +257,7 @@ $(head -n 20 <<<"$5" | sed 's/^/       /')$( ((files <= 20)) || printf '\n      
   left "The shop's phones and tills: open http://$(recall lan-host)/root.crt once on each and trust it, then
      https://$(recall lan-host): this computer has an authority of its own."
   [[ -z "$4" ]] || left "Each person who had an authenticator, the operator first: docs/RUNBOOK.md « Replace a lost authenticator »."
-  [[ -z "$3" ]] || left "The internet: the router's port 443 now goes to this computer, port 8447, then twes public on $3; until then
+  [[ -z "$3" ]] || left "The internet: the router's port 443 now goes to this computer, port $(public_door_port), then twes public on $3; until then
      nothing answers there."
   [[ -z "$2" ]] || left "Tailscale: in its admin console, « Machines », remove the lost computer and give its name to this one
      ($2), or every passkey made at that address stops working; then twes tailscale on."

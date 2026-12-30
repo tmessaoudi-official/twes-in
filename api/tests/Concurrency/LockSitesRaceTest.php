@@ -25,7 +25,9 @@ use App\Module\Customers\Domain\ValueObject\CustomerProfile;
 use App\Module\Expenses\Application\ManageExpenseCategories;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\OrderedGoods;
 use App\Module\Inventory\Domain\ValueObject\NamedLot;
+use App\Module\Inventory\Domain\ValueObject\ReceiptDocument;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
@@ -45,15 +47,18 @@ use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
+use App\Tests\Concurrency\Support\RacerContext;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
 use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\ApplyCustomerCredit;
 use App\Tests\Concurrency\Support\Steps\CancelReceipt;
 use App\Tests\Concurrency\Support\Steps\ChangeCost;
 use App\Tests\Concurrency\Support\Steps\CorrectLotDateWhileReleasing;
+use App\Tests\Concurrency\Support\Steps\DateALotTwice;
 use App\Tests\Concurrency\Support\Steps\DecidePaymentDeclaration;
 use App\Tests\Concurrency\Support\Steps\DeleteRecords;
 use App\Tests\Concurrency\Support\Steps\FollowByLotsWhileReceiving;
+use App\Tests\Concurrency\Support\Steps\HoldTwoSerialsWhileTheyLeave;
 use App\Tests\Concurrency\Support\Steps\IssueOrMergeCustomer;
 use App\Tests\Concurrency\Support\Steps\MoveUnderTheOther;
 use App\Tests\Concurrency\Support\Steps\PayWhileReminding;
@@ -66,6 +71,8 @@ use App\Tests\Concurrency\Support\Steps\WithdrawWhileConfirmingPayment;
 use App\Tests\Concurrency\Support\Steps\WriteWhileMerging;
 use App\Tests\Support\PastFiscalGuard;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -80,6 +87,7 @@ use Symfony\Component\Uid\Uuid;
  * |   held by ManageCustomerCredit::apply through CustomerAccountsHeld         |                                                             |                                                         |
  * | Inventory DoctrineStockLotRepository::lock (advisory, product and code)    | testOneSerialNumberReceivedTwiceAtOnceIsInStockOnce         | a serial number in stock once, its lot opened once      |
  * |   the same, taken by TakeBackStockMovement for a serial number coming back  | testALossTakenBackWhileItsSerialNumberIsReceivedLeaves…     | a serial number in stock once                           |
+ * |   the same, taken by CorrectLotDate for a lot whose date is put right       | testALotDatedWhileMoreOfItComesInUnderAnotherDayKeepsOne…   | one lot, one date                                       |
  * | Inventory DoctrineStockLotRepository::heldOfIdInCompany (FOR UPDATE)       | testALotReleasedWhileItsDateIsCorrectedKeepsNoRelease       | no lot in date carrying a release                       |
  * | Products DoctrineProductRepository::lockedOfIdInCompany (FOR UPDATE)       | testTwoCostChangesOfOneProductAtOnceAreBothKeptInOrder       | each cost change taken in, its history one chain        |
  * | ImportExport DoctrineImportRunRepository::lockedOfId (FOR UPDATE)          | testOneImportUndoneTwiceAtOnceIsUndoneOnce                  | an import taken back once                               |
@@ -242,6 +250,69 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $this->oneWonOneRefused($outcomes, 'is still in date');
         self::assertSame(0, $this->rows('SELECT count(*) FROM stock_lot WHERE id = ? AND released_at IS NOT NULL', $lot), 'in date, with no release');
+    }
+
+    /**
+     * A lot with no date takes the first one it is given. Read before the correction, it still has none: the goods coming
+     * in then would write their own day over the one just put right, and nobody would be told.
+     */
+    #[DataProvider('waysALotIsDated')]
+    public function testALotDatedWhileMoreOfItComesInUnderAnotherDayKeepsOneDate(?string $merged): void
+    {
+        $product = $this->serialProduct(ProductTracking::Lot);
+        $place = Uuid::fromString($this->defaultPlace());
+        $stock = static::getContainer()->get(KeepStock::class);
+        $stock->receive($this->freshCompany(), Uuid::fromString($product), $place, '1', null, new NamedLot('L-0002'));
+        $lot = Rows::text($this->em()->getConnection()->fetchOne("SELECT id FROM stock_lot WHERE product_id = ? AND code = 'L-0002'", [$product]));
+        [$day, $otherDay] = [self::dayOf($this->company, '+30 days'), self::dayOf($this->company, '+60 days')];
+        $arguments = ['company' => $this->companyId(), 'product' => $product, 'location' => $place->toRfc4122(), 'lot' => $lot, 'code' => 'L-0002', 'day' => $day, 'otherDay' => $otherDay, 'actor' => Uuid::v7()->toRfc4122(), 'signal' => Signal::draw()];
+        if (null !== $merged) {
+            $other = $this->serialProduct(ProductTracking::Lot, 'ART-SN-2');
+            $stock->receive($this->freshCompany(), Uuid::fromString($other), $place, '1', null, new NamedLot('L-0002', new \DateTimeImmutable($otherDay)));
+            $arguments = [...$arguments, ...('kept' === $merged ? ['merged' => $other] : ['product' => $other, 'merged' => $product])];
+        }
+
+        $outcomes = Race::run(DateALotTwice::class, 2, $arguments);
+
+        $this->oneWonOneRefused($outcomes, 'one lot has one date');
+        self::assertSame([$day, '1.000'], $this->em()->getConnection()->fetchNumeric('SELECT l.expires_on::text, SUM(m.quantity)::text FROM stock_lot l JOIN stock_movement m ON m.lot_id = l.id WHERE l.id = ? GROUP BY l.id', [$lot]), 'the day put right, and nothing more of it');
+    }
+
+    /** @return iterable<string, array{?string}> whether the product of the lot dated is the one a merge keeps, or the one it takes away */
+    public static function waysALotIsDated(): iterable
+    {
+        yield 'more of it received' => [null];
+        yield 'another holding it merged into its product' => ['kept'];
+        yield 'its product merged into another holding it' => ['taken away'];
+    }
+
+    /**
+     * Two serial numbers leave the shelves while a receipt holds them, by code: whatever takes them back holds them in
+     * the same order, or each side would hold the one the other waits for and PostgreSQL would fail one of the two.
+     */
+    #[TestWith([true], 'their receipt cancelled')]
+    #[TestWith([false], 'the stock reset')]
+    public function testTwoSerialNumbersLeavingWhileAReceiptHoldsThemAreHeldInItsOrder(bool $cancelled): void
+    {
+        $product = $this->serialProduct();
+        $place = Uuid::fromString($this->defaultPlace());
+        $container = static::getContainer();
+        self::assertInstanceOf(TestContainer::class, $container);
+        $unit = RacerContext::unitOf($container, Uuid::fromString($product));
+        $piece = static fn (string $code): OrderedGoods => new OrderedGoods(Uuid::v7(), Uuid::fromString($product), $unit, $place, '1', new NamedLot($code), null, false);
+        // The later code comes in first, so neither the rows' ids nor the receipt's lines follow the codes.
+        $received = [$piece('SN-0009'), $piece('SN-0001')];
+        static::getContainer()->get(KeepStock::class)->receiveOrdered($this->freshCompany(), [$received[0]], new ReceiptDocument(), null, null);
+        static::getContainer()->get(KeepStock::class)->receiveOrdered($this->freshCompany(), [$received[1]], new ReceiptDocument(), null, null);
+        $arguments = ['company' => $this->companyId(), 'product' => $product, 'first' => 'SN-0001', 'second' => 'SN-0009', 'actor' => Uuid::v7()->toRfc4122(), 'signal' => Signal::draw()];
+        if ($cancelled) {
+            $arguments['lines'] = implode(' ', array_map(static fn (OrderedGoods $line): string => $line->sourceId->toRfc4122(), $received));
+        }
+
+        $outcomes = Race::run(HoldTwoSerialsWhileTheyLeave::class, 2, $arguments);
+
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame('0.000', Rows::text($this->em()->getConnection()->fetchOne('SELECT SUM(quantity) FROM stock_movement WHERE product_id = ?', [$product])), 'both off the shelves');
     }
 
     /** Two people cancel one receipt: the order's row holds the second, whose goods are given back once. */
@@ -553,11 +624,11 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
     }
 
-    private function serialProduct(ProductTracking $tracking = ProductTracking::Serial): string
+    private function serialProduct(ProductTracking $tracking = ProductTracking::Serial, string $reference = 'ART-SN'): string
     {
         $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
         self::assertNotNull($piece);
-        $product = Product::create($this->freshCompany(), 'ART-SN', new ProductDetails('Meuleuse', null, ProductKind::Goods, '400'), $piece, null, [], self::heldNow());
+        $product = Product::create($this->freshCompany(), $reference, new ProductDetails('Meuleuse', null, ProductKind::Goods, '400'), $piece, null, [], self::heldNow());
         $product->track($tracking, self::heldNow());
         $this->em()->persist($product);
         $this->em()->flush();

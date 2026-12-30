@@ -38,8 +38,8 @@ final readonly class DeliveryNoteWatch implements DeclaresWatch, ComesDueWithTim
     public const string TO_VALIDATE = 'delivery_note.to_validate';
     public const string REGIME_REFUSES_TAX = 'delivery_note.regime_refuses_tax';
 
-    /** The taxes a draft note carries, all on its lines, which its validation checks against the regimes. */
-    private const string DRAFT_TAX_IDS = 'SELECT t.tax_component_id FROM delivery_note_line l JOIN delivery_note_line_tax t ON t.line_id = l.id WHERE l.delivery_note_id = dn.id';
+    /** The taxes a draft note carries, all on its lines, which its validation checks against the regimes: those of an issued invoice's lines are kept as it charged them. */
+    private const string DRAFT_TAX_IDS = 'SELECT t.tax_component_id FROM delivery_note_line l JOIN delivery_note_line_tax t ON t.line_id = l.id WHERE l.delivery_note_id = dn.id AND l.source_invoice_line_id IS NULL';
 
     private const string REFUSED_DRAFTS = 'FROM delivery_note dn JOIN customer c ON c.id = dn.customer_id WHERE dn.company_id = :company AND dn.status = :draft';
 

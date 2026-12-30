@@ -13,9 +13,12 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Tenancy\Application\Numbering\ManageNumberingSeries;
 use App\Tenancy\Application\Numbering\NumberingChanges;
 use App\Tenancy\Application\Numbering\NumberingSeriesNotFound;
+use App\Tenancy\Application\Numbering\NumbersAlreadyGiven;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Model\NumberingSeries;
+use App\Tenancy\Domain\ValueObject\NumberFormat;
 use App\Tenancy\Domain\ValueObject\ResetPeriod;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
@@ -43,7 +46,7 @@ final class ManageNumberingSeriesTest extends TestCase
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
         $this->provision = new ProvisionCompany(ShippedFiscalPresets::presets(), new InMemoryTaxComponents(), new InMemoryUnits(), new InMemoryEstablishments(), $this->series, ShippedFiscalPresets::scales(), $clock);
-        $this->manage = new ManageNumberingSeries($this->series, $this->audit, $clock, $transactions, new InMemoryRecordVersions(), []);
+        $this->manage = new ManageNumberingSeries($this->series, $this->audit, $clock, $transactions, new InMemoryRecordVersions(), new NumbersAlreadyGiven([], $clock));
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->provision->handle($this->company);
     }
@@ -74,6 +77,20 @@ final class ManageNumberingSeriesTest extends TestCase
             self::assertSame('resetPeriod', $refused->field);
         }
         self::assertSame('FAC-{YYYY}-{MM}-{SEQ:5}', $invoices->getFormat());
+    }
+
+    /** Asked of the establishments coming back: their series against each other's too, never against another kind's. */
+    public function testItSaysWhetherASeriesComingBackPrintsAnothersNumbers(): void
+    {
+        $own = $this->invoices($this->company)->getEstablishment();
+        self::assertFalse($this->manage->shareNumbers($this->company, [$own->getId()]), 'each kind of document its own numbers');
+
+        $sfax = Establishment::create($this->company, '001', 'Agence de Sfax', false, new \DateTimeImmutable());
+        $this->series->save(NumberingSeries::create($this->company, $sfax, 'invoice', new NumberFormat($this->invoices($this->company)->getFormat()), ResetPeriod::Yearly, true, new \DateTimeImmutable()));
+
+        self::assertTrue($this->manage->shareNumbers($this->company, [$sfax->getId()]));
+        self::assertTrue($this->manage->shareNumbers($this->company, [$own->getId()]), 'whichever of the two comes back');
+        self::assertFalse($this->manage->shareNumbers($this->company, []), 'nothing coming back');
     }
 
     public function testAnotherCompanysSeriesIsNotFound(): void

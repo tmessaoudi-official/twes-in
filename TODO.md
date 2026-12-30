@@ -29,7 +29,7 @@ docker logout ghcr.io; docker manifest inspect ghcr.io/tmessaoudi-official/twes-
 After step 2, once CI is green on the release-26 batch (plan row 141), its `publish` job included: the tool tags the
 commit you name, nothing is checked out (docs/RUNBOOK.md « Promote to production »). The date is the day you tag, `.1`
 that day's first release: tagged on the 25th it is `v2026.10.25.1`, in both lines. The release is master's head as CI
-published it; tag it before anything else is pushed. The tool pulls the three images, refuses what was not published
+published it; tag it before anything else is pushed. The tool reads the three images' digests, refuses what was not published
 from that commit, signs and verifies. It asks for three proofs of that very tree: `make update-rehearsal`,
 `make onprem-check`, and the shop's own `twes rehearse <commit>`, whose proof is brought from the shop's computer
 (docs/RUNBOOK.md « Release to the shops » has each command):

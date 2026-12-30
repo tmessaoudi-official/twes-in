@@ -2375,10 +2375,12 @@ describe('DeliveryNotePage', () => {
       note.set({ ...validated, invoices });
       await open('n1');
       expect(q('delivery-note-fixed')?.textContent?.trim()).toBe(said);
+      expect(await inMenu('document-menu-')).not.toContain('document-menu-cancel');
 
       note.set({ ...validated, status: 'delivered', deliveryDate: '2026-09-20', invoices });
       await settle();
       expect(q('delivery-note-fixed')?.textContent?.trim()).toBe(said);
+      expect(await inMenu('document-menu-')).not.toContain('document-menu-cancel');
     },
   );
 

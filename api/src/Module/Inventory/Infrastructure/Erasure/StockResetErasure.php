@@ -188,16 +188,22 @@ final readonly class StockResetErasure implements DeclaresErasureAct
     }
 
     /**
-     * Holds every place read until the transaction ends, the lots and serial numbers first, as a receipt takes them.
+     * Holds every place read until the transaction ends, the lots and serial numbers first and by code, as a receipt
+     * takes them.
      *
      * @param array<string, array{product: string, location: string, code: ?string, ...}> $places
      */
     private function hold(array $places): void
     {
+        $lots = [];
         foreach ($places as $place) {
             if (null !== $place['code']) {
-                $this->lots->lock(Uuid::fromString($place['product']), $place['code']);
+                $lots[$place['product'].' '.$place['code']] = [Uuid::fromString($place['product']), $place['code']];
             }
+        }
+        ksort($lots);
+        foreach ($lots as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
         }
         $locked = [];
         foreach ($places as $place) {

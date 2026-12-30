@@ -440,8 +440,8 @@ A shop's update backs up first and keeps that backup's label; when the update an
 to `ALERT_EMAIL` carries the commands below, filled in. `twes restore-commands` prints them again, for the last update made
 there, as long as that backup is kept (14 days): past it, or once `twes reset` moved the backups aside, it says so. They
 are one block to paste: each line ends in `&&`, so one that fails stops the rest, the installation held; read its answer,
-then paste what is left from that line on. Each restore reads no input (`< /dev/null`), since `docker <!-- run-input: the command named in prose, as the reason; nobody pastes it -->
-compose run` would otherwise take the lines after it as its own and they would never run. On the shop's computer, in the
+then paste what is left from that line on. Each restore reads no input (`< /dev/null`), since compose's `run` would
+otherwise take the lines after it as its own and they would never run. On the shop's computer, in the
 checkout:
 
 1. `bash scripts/onprem/twes hold on`: the scheduled tick, an update and the start at boot act on nothing until the hold
@@ -811,7 +811,7 @@ nothing new is numbered until this is done.
    Keep `clock-ahead` fourteen days: it alone goes back to a moment before today, moved back in the place of the new
    one. Then delete it by hand. A differential, or the backup before an update, dated ahead needs nothing: a full one is
    taken instead.
-7. The worker's tasks (reminders, recurring drafts, the nightly checks) need nothing either: a consumer that sees the
+8. The worker's tasks (reminders, recurring drafts, the nightly checks) need nothing either: a consumer that sees the
    clock put back leaves and is started again, and a schedule whose last run is dated ahead is counted from now, both
    said in the worker's log (« the clock was put back »).
 

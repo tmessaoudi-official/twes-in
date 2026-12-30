@@ -39,7 +39,7 @@ class EmailChange
     #[ORM\Column(type: 'email', length: 254)]
     private Email $newEmail;
 
-    /** The code's hash; null until the worker has made it, and for an address that already has an account. */
+    /** The code's hash; null until the worker has made it, which it does for an address that already has an account too. */
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $codeHash = null;
 

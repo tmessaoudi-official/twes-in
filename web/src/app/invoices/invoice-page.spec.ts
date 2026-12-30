@@ -2040,10 +2040,22 @@ describe('InvoicePage', () => {
     );
   });
 
-  it('asks for no payment its address names where nothing is owed or the member may not record one', async () => {
+  it('asks for no payment its address names where the member may not record one', async () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     granted.delete('payment.write');
     invoice.set(issued);
+    fixture = TestBed.createComponent(InvoicePage);
+    fixture.componentRef.setInput('invoiceId', 'i1');
+    fixture.componentRef.setInput('pay', '1');
+    await settle();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(over('payment-dialog-title')).toBeNull();
+  });
+
+  it('asks for no payment its address names where nothing is owed', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    invoice.set({ ...issued, status: 'paid', amountDue: '0.000' });
     fixture = TestBed.createComponent(InvoicePage);
     fixture.componentRef.setInput('invoiceId', 'i1');
     fixture.componentRef.setInput('pay', '1');
@@ -2637,7 +2649,6 @@ describe('InvoicePage', () => {
     expect(q('invoice-document-taxes')).toBeNull();
     expect(q('document-action-save')).toBeNull();
     expect(q('document-action-issue')).toBeNull();
-    expect(q('invoice-cancel')).toBeNull();
     expect(q('document-action-pdf')?.getAttribute('href')).toBe(
       '/api/companies/c1/invoices/i1/pdf',
     );
@@ -2845,11 +2856,21 @@ describe('InvoicePage', () => {
     expect(successToasts()).not.toContain('invoices.payments.recorded');
   });
 
-  it('offers to apply the customer’s credit only when they have some and the invoice is due', async () => {
+  it('offers no credit to apply where the customer has none', async () => {
     invoice.set(issued);
     await open('i1');
     q('document-more')!.click();
     await settle();
+    expect(over('document-menu-apply-credit')).toBeNull();
+  });
+
+  it('offers no credit to apply where nothing is owed', async () => {
+    facade.customerCredit.mockResolvedValue('300.000');
+    invoice.set({ ...issued, status: 'paid', amountDue: '0.000' });
+    await open('i1');
+    q('document-more')!.click();
+    await settle();
+    expect(over('document-menu-credit-note')).not.toBeNull();
     expect(over('document-menu-apply-credit')).toBeNull();
   });
 
@@ -3051,7 +3072,6 @@ describe('InvoicePage', () => {
     await open('i1');
     expect(q('invoice-payments')).not.toBeNull();
     expect(q('document-action-record-payment')).toBeNull();
-    expect(over('document-menu-credit-note')).toBeNull();
 
     granted.delete('payment.write');
     invoice.set(issued);
@@ -3703,6 +3723,9 @@ describe('InvoicePage', () => {
     await settle();
     expect(q('invoice-payments')).toBeNull();
     expect(q('invoice-due')).toBeNull();
+    q('document-more')!.click();
+    await settle();
+    expect(over('document-menu-print-duplicate')).not.toBeNull();
     expect(over('document-menu-credit-note')).toBeNull();
   });
 
@@ -3813,7 +3836,6 @@ describe('InvoicePage', () => {
     expect(q('invoice-read-only')).not.toBeNull();
     expect(q('document-action-save')).toBeNull();
     expect(q('document-action-issue')).toBeNull();
-    expect(q('invoice-cancel')).toBeNull();
     expect(q('line-add')).toBeNull();
     // A draft's PDF is a preview, rarely wanted: behind « ⋮ ».
     q('document-more')!.click();

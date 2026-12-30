@@ -68,15 +68,17 @@ export class AccountDeletion {
   private readonly refusedFor = signal<readonly OwnedAlone[]>([]);
   /**
    * What each still opens, as the person's own list says it: the account page reads that list and the shell reads it
-   * again on every change. One it does not name keeps both ways in.
+   * again on every change. One it does not name keeps both ways in; one closed since, here or on another device, holds
+   * the account no more.
    */
   protected readonly ownedAlone = computed<readonly HeldCompany[]>(() => {
-    return this.refusedFor().map((company) => {
+    return this.refusedFor().flatMap((company): HeldCompany[] => {
       const listed = this.companies.companies().find((one) => one.id === company.id);
+      if (listed?.status === 'closed') return [];
       if (listed !== undefined && listed.status !== 'active') {
-        return { ...company, state: 'suspended' };
+        return [{ ...company, state: 'suspended' }];
       }
-      return { ...company, state: listed?.access === 'locked' ? 'locked' : 'open' };
+      return [{ ...company, state: listed?.access === 'locked' ? 'locked' : 'open' }];
     });
   });
   /** Whether one of them can be handed over or closed by its owner, which the refusal then asks for. */

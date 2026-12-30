@@ -220,6 +220,9 @@ final class RefusalReasonsTest extends KernelTestCase
         self::assertSame([], array_values(array_unique($unworded)));
     }
 
+    /** The methods that say why something is refused, their reasons read where they are written. */
+    private const array REASON_METHODS = ['switchedOffReason', 'refusal', 'refusalReason', 'takesNoMore', 'unpaidReason', 'unlessAbandoned'];
+
     /**
      * A domain refusal of any field (a customer's, a document's, a stock location's, the company's own, a schedule's)
      * reaches the form the same way, through `DomainRule::refused`: every reason one is written with has its screen text. A reason is the snake_case literal of the refusal's statement (fields, parameters and
@@ -230,6 +233,7 @@ final class RefusalReasonsTest extends KernelTestCase
         $root = \dirname(__DIR__, 2);
         $translated = self::translated('fr', self::FORM_REFUSALS);
         $statements = 0;
+        $methods = [];
         $untranslated = [];
         foreach (['src'] as $directory) {
             $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$directory", \FilesystemIterator::SKIP_DOTS));
@@ -241,8 +245,9 @@ final class RefusalReasonsTest extends KernelTestCase
                 preg_match_all('/self::refuse\((.*?)\),$/m', $source, $helped);
                 // A record no new document may name says why as a reason of its own, which the documents' refusals spread;
                 // so does what keeps a document from being delivered or taking a deposit, which several paths refuse with.
-                preg_match_all('/function (?:switchedOffReason|refusal|refusalReason|billedOtherwise|unpaidReason|unlessAbandoned)\([^)]*\): \??array\s*\{(.*?)\n    \}/s', $source, $switchedOff);
-                foreach ([...$found[1], ...$helped[1], ...$switchedOff[1]] as $arguments) {
+                preg_match_all('/function ('.implode('|', self::REASON_METHODS).')\([^)]*\): \??array\s*\{(.*?)\n    \}/s', $source, $switchedOff);
+                $methods = [...$methods, ...$switchedOff[1]];
+                foreach ([...$found[1], ...$helped[1], ...$switchedOff[2]] as $arguments) {
                     ++$statements;
                     preg_match_all("/'([a-z]+(?:_[a-z]+)+)'/", $arguments, $reasons);
                     foreach ($reasons[1] ?: ['invalid_value'] as $reason) {
@@ -255,6 +260,7 @@ final class RefusalReasonsTest extends KernelTestCase
         }
 
         self::assertGreaterThan(90, $statements, 'the domain refusals are found');
+        self::assertSame([], array_values(array_diff(self::REASON_METHODS, $methods)), 'a method given another name would have its reasons read by nothing');
         self::assertSame([], $untranslated);
     }
 

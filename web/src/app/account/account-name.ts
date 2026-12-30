@@ -54,6 +54,18 @@ export class AccountName {
     return code === null ? null : refusalKey('account.name.problems', code);
   });
 
+  /** Whether the name now written would be refused again as it is; a server that did not answer is asked again. */
+  protected readonly wrong = computed(() => {
+    const name = typedText(this.name());
+    const refused = this.refused();
+    return (
+      name === '' ||
+      refused === 'value_required' ||
+      refused === 'too_long' ||
+      lengthSaid(name, ACCOUNT_NAME_MAX) !== null
+    );
+  });
+
   constructor() {
     inject(UnsavedChanges).declare(computed(() => (this.changed() ? 1 : 0)));
   }
@@ -70,13 +82,15 @@ export class AccountName {
   }
 
   protected async save(): Promise<void> {
-    if (this.busy() || !this.changed() || this.said() !== null) return;
+    if (this.busy() || !this.changed() || this.wrong()) return;
     const name = typedText(this.name());
     this.busy.set(true);
+    this.refused.set(null);
     try {
       await this.api.save(name);
       this.auth.accountCorrected({ displayName: name });
-      this.forget();
+      // Typed again while it was on its way, it is not the one just saved.
+      if (typedText(this.name()) === name) this.forget();
       this.feedback.success('account.name.saved');
     } catch (error) {
       if (saidAlready(error)) return;

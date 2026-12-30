@@ -105,15 +105,18 @@ final readonly class CarryMergedStock
     {
         $kept = $this->product($keptId, $companyId);
         $this->refuseAwaitingCost($companyId, $kept);
+        // The lots of both sides, in the one order of every writer of lots: by product, then by code.
         $codes = [];
         foreach ($mergedIds as $mergedId) {
             foreach ($this->lots->ofProduct($mergedId) as $lot) {
-                $codes[] = $lot->getCode();
+                foreach ([$keptId, $mergedId] as $productId) {
+                    $codes[$productId->toRfc4122().' '.$lot->getCode()] = [$productId, $lot->getCode()];
+                }
             }
         }
-        sort($codes, \SORT_STRING);
-        foreach (array_unique($codes) as $code) {
-            $this->lots->lock($kept->getId(), $code);
+        ksort($codes);
+        foreach ($codes as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
         }
         $this->holdStocks($keptId, $mergedIds);
         $arrived = [];
@@ -230,7 +233,10 @@ final readonly class CarryMergedStock
     private function twin(Product $kept, StockLot $lot): StockLot
     {
         $this->lots->lock($kept->getId(), $lot->getCode());
+        // Both were read before their locks, to know what to lock: a date corrected meanwhile is read now.
+        $lot = $this->lots->heldOfIdInCompany($lot->getId(), $kept->getCompany()->getId()) ?? throw new \LogicException('A lot is never deleted while its product is merged.');
         $twin = $this->lots->ofCode($kept->getId(), $lot->getCode());
+        $twin = null === $twin ? null : $this->lots->heldOfIdInCompany($twin->getId(), $kept->getCompany()->getId());
         if (null === $twin) {
             $twin = StockLot::open($kept, $lot->getCode(), $lot->getExpiresOn(), $this->clock->now());
             $twin->releasedAs($lot);

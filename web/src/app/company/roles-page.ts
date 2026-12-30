@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -50,6 +49,7 @@ import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 
 /** What a role's name keeps, as the API holds it. */
 const ROLE_NAME_MAX = 64;
@@ -296,16 +296,13 @@ export class RolesPage implements OnInit {
    * or to its title for a role nobody may change, whose first box could be greyed.
    */
   private takeCursor(): void {
-    afterNextRender(
-      () => {
-        const editor = this.editor()?.nativeElement;
-        if (editor === undefined) return;
-        // The name's control is enabled a microtask after it is drawn, as every ngModel's.
-        if (this.editable()) queueMicrotask(() => this.lastPress.focusFirstField(editor));
-        else this.editorTitle()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+    onceDrawn(this.injector, () => {
+      const editor = this.editor()?.nativeElement;
+      if (editor === undefined) return;
+      // The name's control is enabled a microtask after it is drawn, as every ngModel's.
+      if (this.editable()) queueMicrotask(() => this.lastPress.focusFirstField(editor));
+      else this.editorTitle()?.nativeElement.focus();
+    });
   }
 
   /** The open role's saved name, as the list shows it; not what is being typed. */

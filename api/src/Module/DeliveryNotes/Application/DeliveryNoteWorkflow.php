@@ -317,7 +317,10 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             $line->getSourceQuoteLineId(),
             $line->getSourceInvoiceLineId(),
         ), $note->getLines());
-        $this->invoiceLines->resolved($company, $lines, $note->getCustomer(), $note->getEstablishment(), $note, true);
+        [, $fromInvoices] = $this->invoiceLines->resolved($company, $lines, $note->getCustomer(), $note->getEstablishment(), $note, true);
+        foreach ($note->getLines() as $line) {
+            $line->chargeAsInvoiced($fromInvoices['charged'][$line->getSourceInvoiceLineId()?->toRfc4122() ?? ''] ?? []);
+        }
         $this->quoteLines->resolved($company, $lines, $note->getCustomer(), $note->getEstablishment(), $note, true);
     }
 
@@ -356,7 +359,8 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
     /**
      * Every tax the draft carries is still one its customer's regime and its company's charge: either may have changed
      * since the draft was saved, and the validation refuses rather than drop a tax, which would choose a fiscal answer for
-     * the person validating.
+     * the person validating. A line of an issued invoice charges nothing: it keeps the taxes that invoice charged, under
+     * the regimes it was issued in.
      *
      * @throws InvalidDeliveryNote
      */
@@ -364,6 +368,9 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
     {
         $regime = $note->getCustomer()->getTaxRegime();
         foreach ($note->getLines() as $index => $line) {
+            if (null !== $line->getSourceInvoiceLineId()) {
+                continue;
+            }
             foreach ($line->getTaxes() as $tax) {
                 $leftOutBy = $this->excluded->regimeLeavingOut($company, $regime, $tax->getTaxComponent()->getFamily());
                 if (null !== $leftOutBy) {

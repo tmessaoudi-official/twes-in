@@ -98,14 +98,27 @@ for directory, _, names in os.walk(app):
             text = handle.read()
         files += 1
         # The spec's own helpers that render a page, found by what their body calls.
-        helpers = set()
+        # A default among its parameters may hold braces of its own, so they are passed whole first; and a helper opens
+        # a page through another one too, so the set grows until it stops growing. Two groups of cases may each declare one
+        # under the same name: every body is kept, so whichever opens a page is read, wherever it stands in the file.
+        bodies = []
         for match in HELPER.finditer(text):
-            brace = text.find('{', match.end() - 1 if match.group(2) else match.end())
-            if brace < 0:
-                continue
-            body = text[brace:closing(text, brace)]
-            if RENDERS in body:
-                helpers.add(match.group(1) or match.group(2))
+            brace = text.find('{', match.end() - 1 if match.group(2) else closing(text, match.end() - 1))
+            # The braces of a return type close before `>`, `[` or the body's own.
+            while brace >= 0 and text[closing(text, brace):].lstrip()[:1] in ('>', '[', '{'):
+                brace = text.find('{', closing(text, brace))
+            if brace >= 0:
+                bodies.append((match.group(1) or match.group(2), code_only(text[brace:closing(text, brace)])))
+        helpers = {name for name, body in bodies if RENDERS in body}
+        while helpers:
+            grown = helpers | {
+                name for name, body in bodies
+                # A name the body declares itself is its own, not the helper's.
+                if any(re.search(r'(?<![\w$.])' + re.escape(h) + r'\s*\(', body) and not re.search(r'\b(?:const|let|function)\s+' + re.escape(h) + r'\b', body) for h in helpers)
+            }
+            if grown == helpers:
+                break
+            helpers = grown
         calls = re.compile(r'(?<![\w$.])(?:' + '|'.join(re.escape(h) for h in sorted(helpers)) + r')\s*\(') if helpers else None
         for match in CASE.finditer(text):
             paren = text.rfind('(', 0, match.start(1))

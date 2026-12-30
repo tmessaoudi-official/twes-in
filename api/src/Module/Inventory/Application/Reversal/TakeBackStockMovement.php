@@ -204,12 +204,17 @@ final readonly class TakeBackStockMovement
      */
     private function held(array $legs): void
     {
+        $serials = [];
         $places = [];
         foreach ($legs as $leg) {
             if (null !== $leg->getLot() && ProductTracking::Serial === $leg->getProduct()->getTracking()) {
-                $this->lots->lock($leg->getProduct()->getId(), $leg->getLot()->getCode());
+                $serials[$leg->getProduct()->getId()->toRfc4122().' '.$leg->getLot()->getCode()] = [$leg->getProduct()->getId(), $leg->getLot()->getCode()];
             }
             $places[$leg->getProduct()->getId()->toRfc4122().' '.$leg->getLocation()->getId()->toRfc4122()] = $leg;
+        }
+        ksort($serials);
+        foreach ($serials as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
         }
         ksort($places);
         foreach ($places as $leg) {

@@ -22,6 +22,7 @@ use App\Shared\Application\StoredContacts;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\ContactRules;
 use App\Shared\Domain\Service\TypedText;
+use App\Tenancy\Application\Numbering\NumbersAlreadyGiven;
 use App\Tenancy\Domain\Exception\InvalidEstablishment;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -56,6 +57,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
         private RecordVersions $versions,
         private TypedPhones $phones,
         private StoredContacts $contacts,
+        private NumbersAlreadyGiven $given,
     ) {
     }
 
@@ -105,7 +107,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             $numbering = [];
             foreach ($this->seriesToCopy($company, $template) as $documentType => [$format, $reset]) {
                 $format = self::fittingFormat($others && !str_contains($format, '{EST}') ? '{EST}-'.$format : $format, $code);
-                self::assertSharesNoNumber($documentType, $format, $code, $held);
+                $this->assertSharesNoNumber($company, $documentType, $format, $code, 1, $held);
                 $numbering[$documentType] = [$format, $reset];
             }
 
@@ -189,25 +191,30 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
         }
         $others = array_filter($held, static fn (NumberingSeries $series): bool => !$series->getEstablishment()->getId()->equals($establishment->getId()));
         foreach ($own as $series) {
-            self::assertSharesNoNumber($series->getDocumentType(), self::fittingFormat($series->getFormat(), $code), $code, $others);
+            $this->assertSharesNoNumber($company, $series->getDocumentType(), self::fittingFormat($series->getFormat(), $code), $code, $series->getNextNumber(), $others);
         }
     }
 
     /**
      * As `ManageNumberingSeries::revise` refuses a format, refused on the code when it is the code that would make one
-     * series print another's numbers: where it is typed, and not at the issue the number would collide on.
+     * series print another's numbers, or go through some documents already carry: where it is typed, and not at the issue
+     * the number would collide on.
      *
      * @param array<NumberingSeries> $others
      *
      * @throws InvalidEstablishment
      */
-    private static function assertSharesNoNumber(string $documentType, NumberFormat $format, string $code, array $others): void
+    private function assertSharesNoNumber(Company $company, string $documentType, NumberFormat $format, string $code, int $next, array $others): void
     {
         foreach ($others as $other) {
             $otherCode = $other->getEstablishment()->getCode();
             if ($other->getDocumentType() === $documentType && $format->mayPrintAsOf(new NumberFormat($other->getFormat()), $code, $otherCode)) {
                 throw new InvalidEstablishment('code', \sprintf('Numbers of an establishment coded %s could be those of the %s series of establishment %s (%s).', $code, $documentType, $otherCode, $other->getFormat()), 'establishment_numbers_shared', ['format' => $other->getFormat(), 'establishment' => $otherCode]);
             }
+        }
+        $met = $this->given->metFrom($next, $company, $documentType, $format, $code);
+        if (null !== $met) {
+            throw new InvalidEstablishment('code', \sprintf('The numbers of an establishment coded %s would begin at %s, and documents already carry them up to %s.', $code, $met['next'], $met['last']), 'establishment_numbers_given', $met);
         }
     }
 

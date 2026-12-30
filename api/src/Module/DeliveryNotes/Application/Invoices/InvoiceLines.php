@@ -17,6 +17,7 @@ use App\Module\DeliveryNotes\Application\DeliveryNoteLineInput;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
+use App\Module\DeliveryNotes\Domain\ValueObject\ChargedTax;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -40,13 +41,13 @@ final readonly class InvoiceLines
      *
      * @param list<DeliveryNoteLineInput> $lines
      *
-     * @return array{list<DeliveryNoteLineInput>, array{products: list<string>, units: list<string>, taxes: list<string>, basis: TaxBasis|null}} the basis of the document they deliver, null for none
+     * @return array{list<DeliveryNoteLineInput>, array{products: list<string>, units: list<string>, taxes: list<string>, basis: TaxBasis|null, charged: array<string, array<string, ChargedTax>>}} the basis of the document they deliver, null for none, and what it charged of each tax, by its line's id then the tax's
      *
      * @throws InvalidDeliveryNote
      */
     public function resolved(Company $company, array $lines, Customer $customer, Establishment $establishment, ?DeliveryNote $current, bool $locked): array
     {
-        $kept = ['products' => [], 'units' => [], 'taxes' => [], 'basis' => null];
+        $kept = ['products' => [], 'units' => [], 'taxes' => [], 'basis' => null, 'charged' => []];
         $named = [];
         foreach ($lines as $index => $line) {
             if (null === $line->sourceInvoiceLineId) {
@@ -104,6 +105,7 @@ final readonly class InvoiceLines
             }
             $kept['products'][] = $source->product->standingFor()->getId()->toRfc4122();
             $kept['units'][] = $source->unit->getId()->toRfc4122();
+            $kept['charged'][$source->id->toRfc4122()] = $source->charged;
             foreach ($source->taxes as $tax) {
                 $kept['taxes'][] = $tax->getId()->toRfc4122();
             }

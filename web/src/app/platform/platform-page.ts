@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { onceDrawn } from '../shared/a11y/once-drawn';
 import type { FieldValue } from '../shared/form/form-types';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -791,6 +792,19 @@ export class PlatformPage implements OnInit {
         void this.leaveTerms(shown);
       });
     });
+    // Gone from the platform since, or named by an old link: its sheet would offer actions on nothing.
+    effect(() => {
+      const gone = this.platform.gone();
+      if (gone === null || gone !== this.openedId()) return;
+      untracked(() => {
+        this.feedback.failure('platform.companies.gone');
+        void this.router.navigate(['.'], {
+          relativeTo: this.route,
+          queryParams: { company: null },
+          queryParamsHandling: 'merge',
+        });
+      });
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -1053,9 +1067,12 @@ export class PlatformPage implements OnInit {
         this.focusOnceDrawn('platform-company-owner');
       return;
     }
-    this.companyName.set('');
-    this.ownerEmail.set('');
-    this.creating.set(false);
+    // Typed again while it was on its way, the form holds the next company, not the one just opened.
+    if (typedText(this.companyName()) === name && typedText(this.ownerEmail()) === email) {
+      this.companyName.set('');
+      this.ownerEmail.set('');
+      this.creating.set(false);
+    }
     if (outcome.invited) {
       this.feedback.success('platform.companies.invited', { email });
       return;
@@ -1090,7 +1107,8 @@ export class PlatformPage implements OnInit {
     }
     if (await this.platform.inviteOwner(company.id, email)) {
       this.feedback.success('platform.companies.invited', { email });
-      this.ownerEmails.update((typed) => ({ ...typed, [company.id]: '' }));
+      if (typedText(this.ownerEmails()[company.id] ?? '') === email)
+        this.ownerEmails.update((typed) => ({ ...typed, [company.id]: '' }));
       return;
     }
     const held = this.platform.refused();
@@ -1143,7 +1161,7 @@ export class PlatformPage implements OnInit {
 
   /** The same once the answer is drawn: the button pressed lost the cursor while it waited for it. */
   private focusOnceDrawn(testId: string): void {
-    afterNextRender(() => this.focus(testId), { injector: this.injector });
+    onceDrawn(this.injector, () => this.focus(testId));
   }
 
   /** Puts the cursor in the field a refusal was said under; a company's name may hold any character, so no selector. */

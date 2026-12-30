@@ -9,13 +9,14 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { StepUp } from '../shared/step-up/step-up';
 import { provideStillAppearance } from '../shared/testing/appearance';
-import { provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import { provideQuietFeedback, RecordedFeedback, successToasts } from '../shared/testing/feedback';
 import { AccountEmail } from './account-email';
-import { AccountEmailApi, AccountEmailRefused } from './account-email-api';
+import { AccountEmailApi, AccountEmailRefused, type WaitingEmail } from './account-email-api';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -33,6 +34,7 @@ describe('AccountEmail', () => {
   const auth = {
     me,
     accountCorrected: (corrected: { email: string }) => me.set({ user: corrected }),
+    refresh: vi.fn(),
   };
   const request = vi.fn();
   let fixture: ComponentFixture<AccountEmail>;
@@ -43,6 +45,7 @@ describe('AccountEmail', () => {
     api.confirm.mockReset().mockResolvedValue(undefined);
     api.takeBack.mockReset().mockResolvedValue(undefined);
     request.mockReset().mockResolvedValue(true);
+    auth.refresh.mockReset().mockResolvedValue(undefined);
     me.set({ user: { email: OLD } });
     await TestBed.configureTestingModule({
       imports: [AccountEmail],
@@ -179,6 +182,77 @@ describe('AccountEmail', () => {
       expect(said('account-email-error')).toBe(`account.email.problems.${code}`);
     },
   );
+
+  // « Demandez-en un autre », said under the address: the button that asks for it answers.
+  it('asks another code for the same address once the last one is worth nothing', async () => {
+    api.waiting.mockResolvedValue(waiting);
+    api.confirm.mockRejectedValue(new AccountEmailRefused('email_change_over'));
+    await open();
+    type('account-email-code', '123456');
+    await press('account-email-confirm-submit');
+    expect(at<HTMLButtonElement>('account-email-submit')!.disabled).toBe(false);
+
+    await press('account-email-submit');
+
+    expect(api.ask).toHaveBeenCalledExactlyOnceWith(NEW);
+    expect(at('account-email-waiting')).not.toBeNull();
+  });
+
+  it.each([
+    'network',
+    'too_many_attempts',
+    'step_up_required',
+    'invalid',
+    { unknown: 'of_tomorrow' },
+  ] as const)(
+    'sends the same address again after %s, and holds only what the address itself must change',
+    async (code) => {
+      api.ask.mockRejectedValue(new AccountEmailRefused(code));
+      if (code === 'step_up_required') request.mockResolvedValue(false);
+      await open();
+      type('account-email-field', NEW);
+      await press('account-email-submit');
+      expect(at('account-email-error')).not.toBeNull();
+      expect(at<HTMLButtonElement>('account-email-submit')!.disabled).toBe(false);
+
+      for (const wrong of ['unchanged', 'email_taken', 'invalid_email'] as const) {
+        api.ask.mockRejectedValue(new AccountEmailRefused(wrong));
+        type('account-email-field', NEW);
+        await press('account-email-submit');
+        expect(at<HTMLButtonElement>('account-email-submit')!.disabled, wrong).toBe(true);
+      }
+    },
+  );
+
+  it('holds the address as sent while its code is on the way', async () => {
+    let answer: (waiting: WaitingEmail) => void = () => undefined;
+    api.ask.mockReturnValue(new Promise<WaitingEmail>((resolve) => (answer = resolve)));
+    await open();
+    type('account-email-field', NEW);
+    at<HTMLButtonElement>('account-email-submit')!.click();
+    fixture.detectChanges();
+    expect(at<HTMLInputElement>('account-email-field')!.readOnly).toBe(true);
+
+    answer(waiting);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(at('account-email-waiting')).not.toBeNull();
+    });
+  });
+
+  // Asked for again on the phone since, the code typed here is the one of that other address.
+  it('names the address put in force, not the one this tab last knew', async () => {
+    const other = 'nadia@autre.tn';
+    api.waiting.mockResolvedValue(waiting);
+    auth.refresh.mockImplementation(async () => me.set({ user: { email: other } }));
+    await open();
+    type('account-email-code', '123456');
+    await press('account-email-confirm-submit');
+    expect(said('account-email-current')).toBe(other);
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      expect.objectContaining({ key: 'account.email.changed', params: { email: other } }),
+    ]);
+  });
 
   it('sends another code to the same address, or keeps the current one', async () => {
     api.waiting.mockResolvedValue(waiting);

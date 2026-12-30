@@ -242,6 +242,11 @@ describe('InvoiceActions', () => {
       creditNote,
       'duplicate',
     ],
+    [
+      'the duplicate of a deposit, which its quote would never give back',
+      { ...due, deposit: true },
+      'duplicate',
+    ],
     ['a schedule made from a cancelled invoice', abandoned, 'make-recurring'],
   ])('offers no action the API always refuses: %s', (_what, invoice, action) => {
     expect(onPage(invoice).map((offered) => offered.split(':')[0])).not.toContain(action);

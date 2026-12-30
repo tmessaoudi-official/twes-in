@@ -2,7 +2,6 @@
 
 import { Location } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -33,6 +32,7 @@ import { PasskeyClient } from './passkey-client';
 import type { ActionConfirm } from '../shared/actions/screen-action';
 import { QrCode } from '../shared/qr/qr-code';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
+import { LatestRequest } from '../shared/feedback/request-state';
 import { StepUp } from '../shared/step-up/step-up';
 import { SignedOutLayout } from './signed-out-layout';
 import { MfaLockout, workingPasskeys } from './mfa-lockout';
@@ -53,6 +53,7 @@ import {
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { keepConnected } from '../notifications/live-connection';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 
 /**
  * Two-step verification for the signed-in account: an authenticator app, passkeys, and the recovery codes behind both.
@@ -122,6 +123,7 @@ export class TwoFactorPage {
   protected readonly passkeys = signal<PasskeySummary[]>([]);
   /** Whether the list was read: until then the page says nothing of having none, and a failed read says itself. */
   protected readonly passkeysKnown = signal(false);
+  private readonly passkeyReads = new LatestRequest();
   protected readonly passkeysUnread = signal<ReadFailure | null>(null);
   protected readonly passkeyError = signal<LoginError | UnknownRefusal | null>(null);
   /** Said under its own button, so a refused removal never reads as the recovery codes' form failing. */
@@ -198,19 +200,16 @@ export class TwoFactorPage {
    * passkey's prompt least of all, which a page should never open unasked.
    */
   private land(): void {
-    afterNextRender(
-      () => {
-        const to = this.to();
-        if (to === 'passkey') {
-          this.toPasskeyName();
-        } else if (to === 'codes') {
-          this.focus(
-            this.totp() ? 'two-factor-regenerate-code-input' : 'two-factor-passkey-recovery',
-          );
-        }
-      },
-      { injector: this.injector },
-    );
+    onceDrawn(this.injector, () => {
+      const to = this.to();
+      if (to === 'passkey') {
+        this.toPasskeyName();
+      } else if (to === 'codes') {
+        this.focus(
+          this.totp() ? 'two-factor-regenerate-code-input' : 'two-factor-passkey-recovery',
+        );
+      }
+    });
   }
 
   /** Several of these forms stand on the page at once: the cursor stays in the one that was sent. */
@@ -533,7 +532,10 @@ export class TwoFactorPage {
   }
 
   private async loadPasskeys(): Promise<void> {
+    const latest = this.passkeyReads.next();
     const outcome = await this.auth.listPasskeys();
+    // A read overtaken by a later one says nothing: it would put back a passkey added or removed since.
+    if (!latest()) return;
     this.passkeysUnread.set(outcome.ok ? null : (readFailureOf(outcome.error) ?? 'network'));
     if (outcome.ok) {
       this.passkeys.set(outcome.passkeys);

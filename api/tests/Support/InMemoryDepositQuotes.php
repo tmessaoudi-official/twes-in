@@ -36,7 +36,7 @@ final class InMemoryDepositQuotes implements DepositQuotes
         $this->billed[$company->getId()->toRfc4122().'|'.$quoteId->toRfc4122()] = [$why, 'quote_invoiced_first', ['number' => $quoteId->toRfc4122()]];
     }
 
-    public function billedOtherwise(Company $company, Uuid $quoteId): ?array
+    public function takesNoMore(Company $company, Uuid $quoteId): ?array
     {
         return $this->billed[$company->getId()->toRfc4122().'|'.$quoteId->toRfc4122()] ?? null;
     }

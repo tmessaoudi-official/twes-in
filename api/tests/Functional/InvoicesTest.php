@@ -2109,6 +2109,23 @@ final class InvoicesTest extends ApiTestCase
         self::assertCount(4, $this->printedFrom($ids.'&drafts=1&cancelled=1'));
     }
 
+    /** « Annulé » agrees with « avoir », as « annulée » does with « facture ». */
+    public function testACancelledCreditNoteIsStampedInItsOwnWords(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->stepUp('password-1234');
+        $invoice = $this->issuedInvoice();
+        $this->postJson($this->path($invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($credit).'/cancel', null);
+        self::assertResponseIsSuccessful();
+
+        $pages = implode('', $this->printedFrom('?id[]='.$credit.'&cancelled=1'));
+
+        self::assertStringContainsString('ANNULÉ', $pages);
+        self::assertStringNotContainsString('ANNULÉE', $pages);
+    }
+
     public function testTheSelectedInvoicesArePrintedAsAZipOfOnePdfEach(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue']);

@@ -425,7 +425,6 @@ final class InvoiceDeliveryNotesTest extends TestCase
         new \ReflectionProperty(Invoice::class, 'status')->setValue($invoice, InvoiceStatus::Issued);
     }
 
-    /** The invoice a use case answered by its id, as the invoices keep it. */
     public function testACompanyInvoicingEachPartyDraftsOneInvoicePerCustomerAndEstablishmentInTheOrderTheNotesWereNumbered(): void
     {
         $other = $this->customer($this->company, 'CLI-0002');
@@ -469,10 +468,11 @@ final class InvoiceDeliveryNotesTest extends TestCase
     /** A second establishment of the company, whose own series numbers what leaves it. */
     private function branch(): Establishment
     {
-        return new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones))
+        return new ManageEstablishments($this->establishments, $this->series, ShippedFiscalPresets::presets(), new InMemoryAuditTrail($branchTransactions = new FakeTransactions()), $this->clock, $branchTransactions, new InMemoryRecordVersions(), $phones = new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Shared\Application\StoredContacts($phones), new \App\Tenancy\Application\Numbering\NumbersAlreadyGiven([], $this->clock))
             ->create($this->company, new EstablishmentDetails('001', 'Sfax', null, null, null, null, null, null, false), null);
     }
 
+    /** The invoice a use case answered by its id, as the invoices keep it. */
     private function drafted(Uuid $id): Invoice
     {
         return $this->invoices->ofIdInCompany($id, $this->company->getId()) ?? throw new \LogicException('The draft is kept.');

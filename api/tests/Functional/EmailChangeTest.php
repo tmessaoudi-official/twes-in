@@ -129,10 +129,12 @@ final class EmailChangeTest extends ApiTestCase
 
         $body = (string) $this->mailTo('taken@twes.local', $mark)->getHtmlBody();
         self::assertStringContainsString('qui en a déjà un', $body);
-        self::assertSame(0, preg_match('/\\b\\d{6}\\b/', strip_tags($body)), 'no code is made for it');
+        self::assertSame(0, preg_match('/\\b\\d{6}\\b/', strip_tags($body)), 'no code is mailed for it');
         $this->postJson(self::CONFIRM, ['code' => '000000']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('invalid_code', $this->stringAt($this->json(), 'error'));
+        // The time it takes tells nothing either: a code is kept to compare a wrong one with, though nobody was sent it.
+        self::assertIsString($this->em()->getConnection()->fetchOne('SELECT code_hash FROM email_change'));
     }
 
     public function testAnAddressTakenWhileTheCodeTravelledIsRefusedAndNothingChanges(): void

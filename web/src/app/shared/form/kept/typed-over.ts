@@ -30,8 +30,12 @@ export function typedOver<T>(held: () => Values<T> | null, replacedSays: string)
       let replaced = false;
       for (const [key, value] of Object.entries(previous.value.typed)) {
         if (Object.is(now[key], previous.source[key])) typed[key] = value;
-        else if (!(key in sent)) replaced = true;
-        else if (!Object.is(value, sent[key])) typed[key] = value;
+        else if (key in sent) {
+          if (!Object.is(value, sent[key])) typed[key] = value;
+        } else if (!Object.is(value, previous.source[key]) && !Object.is(value, now[key])) {
+          // Put back as it was held, or the very value now held, nothing typed is lost: only the rest is said.
+          replaced = true;
+        }
       }
       return { typed, replaced };
     },

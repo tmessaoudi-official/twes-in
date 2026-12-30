@@ -13,13 +13,14 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import type { ActionConfirm } from '../shared/actions/screen-action';
 import { Feedback } from '../shared/feedback/feedback';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { buildFormGroup } from '../shared/form/form-builder';
+import { sayRefusal } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import type { FormValues } from '../shared/form/form-types';
 import { dayKey } from '../shared/i18n/format';
@@ -62,6 +63,7 @@ export class SubscriptionPage implements OnInit {
   private readonly auth = inject(AuthFacade);
   private readonly dialog = inject(MatDialog);
   private readonly format = inject(FormatFacade);
+  private readonly translate = inject(TranslateService);
 
   protected readonly subscription = this.facade.subscription;
   protected readonly managed = this.facade.managed;
@@ -138,19 +140,29 @@ export class SubscriptionPage implements OnInit {
         .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, { data: confirm })
         .afterClosed(),
     );
-    if (sure === true && (await this.facade.withdraw(companyId, waiting.id))) {
+    if (sure !== true) return;
+    if (await this.facade.withdraw(companyId, waiting.id)) {
       this.feedback.effect('licensing.payment.withdrawn', {}, 'corrigeable');
+      return;
     }
+    // Decided or withdrawn meanwhile by someone else: said as it is, and the page shows what became of it.
+    const refusal = this.facade.refusals().find((one) => one.reason !== null);
+    if (refusal === undefined) return;
+    sayRefusal(this.feedback, this.translate, refusal);
+    await this.facade.load(companyId);
   }
 
   protected async submit(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
+    const sent = JSON.stringify(this.group.getRawValue());
     if (await this.facade.declare(companyId, declaredPayment(values, this.currency()))) {
+      this.feedback.success('licensing.payment.declared');
+      // Typed again while it was on its way, the form holds something else than the payment just declared: it stays.
+      if (JSON.stringify(this.group.getRawValue()) !== sent) return;
       this.declaring.set(false);
       this.blank.set(paymentFormValues(this.company()?.timezone));
       this.group.reset(this.blank());
-      this.feedback.success('licensing.payment.declared');
     } else {
       // Each field the API refused says why under it; what no field carries is the error said above the form.
       this.paymentForm()?.showRefused(this.facade.refusals());

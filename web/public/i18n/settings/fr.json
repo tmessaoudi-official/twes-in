@@ -825,7 +825,7 @@
         "subscription_lapsing": "Qui apprend la fin proche de l’abonnement",
         "subscription_lapsing_hint": "Quelques jours avant la fin de la période payée. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
         "subscription_payment_decided": "Qui apprend la réponse à un paiement",
-        "subscription_payment_decided_hint": "Quand la plateforme confirme ou refuse un paiement déclaré. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "subscription_payment_decided_hint": "Quand la plateforme confirme ou refuse un règlement déclaré. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
         "installation_update_available": "Qui apprend une nouvelle version",
         "installation_update_available_hint": "Quand une nouvelle version de l’application est sortie pour cette installation. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
         "installation_address_moved": "Qui apprend un changement d’adresse",

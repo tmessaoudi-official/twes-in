@@ -117,6 +117,35 @@ describe('AccountName', () => {
     expect(problem()).toBe('feedback.unknown_refusal');
   });
 
+  it('sends the same name again once the server answers, without a letter changed', async () => {
+    api.save.mockRejectedValueOnce(new AccountNameRefused('network'));
+    type('Nadia T.');
+    await press();
+    expect(problem()).toBe('account.name.problems.network');
+    expect(button().disabled).toBe(false);
+
+    await press();
+
+    expect(api.save).toHaveBeenCalledTimes(2);
+    expect(successToasts()).toEqual(['account.name.saved']);
+    expect(problem()).toBeNull();
+  });
+
+  it('keeps what is typed while a save is on its way, still to be saved', async () => {
+    let answer: () => void = () => undefined;
+    api.save.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+    type('Nadia T.');
+    button().click();
+    type('Nadia Trabelsi');
+    answer();
+    await vi.waitFor(() => expect(successToasts()).toEqual(['account.name.saved']));
+    fixture.detectChanges();
+
+    expect(field().value).toBe('Nadia Trabelsi');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+    expect(button().disabled).toBe(false);
+  });
+
   it('shows the name another tab corrected, unless one is being typed here', () => {
     me.set({ user: { displayName: 'Nadia B.' } });
     fixture.detectChanges();

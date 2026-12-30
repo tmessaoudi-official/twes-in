@@ -655,14 +655,13 @@ describe('PlaceMovement', () => {
   });
 
   /** A delivery is a lot of its own: the lot already on the shelf is not proposed for it. */
-  it('leaves the lot to type on a receipt of a tracked line, and keeps it on a count', async () => {
+  it.each([
+    ['leaves the lot to type on a receipt', 'receive', ''],
+    ['keeps the lot on a count', 'count', 'L-0925'],
+  ] as const)('%s of a tracked line', async (_what, operation, lot) => {
     facade.pickProducts.mockResolvedValue([{ ...product, tracking: 'lot' }]);
-    const tracked = { ...line, lotId: 'l1', lotCode: 'L-0925' };
-    await open({ operation: 'receive', line: tracked });
-    expect(input('lotCode').value).toBe('');
-
-    await open({ operation: 'count', line: tracked });
-    expect(input('lotCode').value).toBe('L-0925');
+    await open({ operation, line: { ...line, lotId: 'l1', lotCode: 'L-0925' } });
+    expect(input('lotCode').value).toBe(lot);
   });
 
   /** A serial number is one piece and its quantity is not typed: left empty, neither could ever be recorded. */

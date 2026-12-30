@@ -44,15 +44,16 @@ final readonly class MailEmailChangeCode
         }
         $to = $change->getNewEmail();
         $holder = $this->users->ofEmail($to);
+        // Of an address that has an account the code is mailed to nobody, but it is made and kept all the same: a wrong
+        // one typed where the change was asked is then compared, and takes as long, whether the address is known or not.
+        $code = str_pad((string) random_int(0, 10 ** self::DIGITS - 1), self::DIGITS, '0', \STR_PAD_LEFT);
+        $change->sendCode($this->hasher->hash($code));
+        $this->transactions->run(fn () => $this->changes->save($change));
         if (null !== $holder) {
             $this->mailer->sendTaken($to->value, $holder->getLocale());
 
             return;
         }
-
-        $code = str_pad((string) random_int(0, 10 ** self::DIGITS - 1), self::DIGITS, '0', \STR_PAD_LEFT);
-        $change->sendCode($this->hasher->hash($code));
-        $this->transactions->run(fn () => $this->changes->save($change));
         $this->mailer->sendCode(new EmailChangeCodeMail(
             $to->value,
             $code,

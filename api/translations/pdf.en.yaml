@@ -113,6 +113,7 @@ watermark:
     draft: 'DRAFT'
     cancelled: 'CANCELLED'
     cancelled_invoice: 'CANCELLED'
+    cancelled_credit_note: 'CANCELLED'
     cancelled_order: 'CANCELLED'
     duplicate: 'DUPLICATE'
     copy: 'COPY'

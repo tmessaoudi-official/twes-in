@@ -12,9 +12,11 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\State\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Licensing\Application\CompanyAccess;
+use App\Licensing\Domain\ValueObject\Access;
 use App\Tenancy\Application\Member\NotAMember;
 use App\Tenancy\Application\Session\DescribeWorkingContext;
 use App\Tenancy\Application\Session\SwitchWorkingCompany;
+use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\WorkingCompanyResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -49,7 +51,8 @@ final readonly class SwitchCompanyProcessor implements ProcessorInterface
         $resource->name = $working->name;
         $resource->status = $working->status;
         $resource->role = $working->role;
-        $resource->access = $this->access->accessOf(Uuid::fromString($working->companyId))->value;
+        // A closed company pays for nothing any more, as WorkingCompanyProvider lists it.
+        $resource->access = (Company::STATUS_CLOSED === $working->status ? Access::Full : $this->access->accessOf(Uuid::fromString($working->companyId)))->value;
 
         return $resource;
     }

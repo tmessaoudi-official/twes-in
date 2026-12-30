@@ -142,6 +142,16 @@ describe('SubscriptionFacade', () => {
     expect(auth.refresh).toHaveBeenCalled();
   });
 
+  it('keeps why a payment was not withdrawn, decided meanwhile, and leaves the session alone', async () => {
+    const decided = { field: '', reason: 'payment_already_decided', params: {} };
+    api.withdraw.mockRejectedValue(new SubscriptionRefused('invalid', [decided]));
+
+    expect(await facade.withdraw('c1', declared.id)).toBe(false);
+
+    expect(facade.refusals()).toEqual([decided]);
+    expect(auth.refresh).not.toHaveBeenCalled();
+  });
+
   it('keeps the refusal of a declaration and leaves the session alone', async () => {
     api.declare.mockRejectedValue(new SubscriptionRefused('already_declared'));
 

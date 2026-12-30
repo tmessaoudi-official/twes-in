@@ -8,6 +8,7 @@
       "saved": "Your name has been corrected.",
       "problems": {
         "value_required": "Write your name: it cannot stay empty.",
+        "too_long": "This name is too long: write a shorter one.",
         "network": "The server is not answering. Try again.",
         "invalid": "This name could not be saved."
       }

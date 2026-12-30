@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -17,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { onceDrawn } from '../shared/a11y/once-drawn';
 import { locationLabels } from '../inventory/inventory-forms';
 import { LOT_CODE_LENGTH } from '../products/products-types';
 import { type DialogSubject, DialogSubjectLine } from '../shared/documents/dialog-subject';
@@ -349,13 +349,11 @@ export class ReceiveDialog {
             of('-serial-0'),
             `${of('')} input`,
           ];
-    afterNextRender(
-      () =>
-        boxes
-          .map((box) => this.host.querySelector<HTMLElement>(box))
-          .find((box) => box !== null)
-          ?.focus(),
-      { injector: this.injector },
+    onceDrawn(this.injector, () =>
+      boxes
+        .map((box) => this.host.querySelector<HTMLElement>(box))
+        .find((box) => box !== null)
+        ?.focus(),
     );
   }
 }
