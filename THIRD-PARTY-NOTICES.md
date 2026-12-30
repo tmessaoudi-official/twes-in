@@ -12,7 +12,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
-| api-platform/core | 5.1.0 | MIT | runtime |
+| api-platform/core | 5.1.1 | MIT | runtime |
 | async-aws/core | 1.30.0 | MIT | runtime |
 | async-aws/s3 | 3.5.0 | MIT | runtime |
 | brianium/paratest | 7.31.0 | MIT | dev |
@@ -37,7 +37,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | doctrine/orm | 3.7.7 | MIT | runtime |
 | doctrine/persistence | 4.2.1 | MIT | runtime |
 | doctrine/sql-formatter | 1.5.4 | MIT | runtime |
-| egulias/email-validator | 4.0.5 | MIT | runtime |
+| egulias/email-validator | 4.0.7 | MIT | runtime |
 | ergebnis/agent-detector | 3.0.0 | MIT | dev |
 | evenement/evenement | 3.0.2 | MIT | dev |
 | fidry/cpu-core-counter | 1.5.0 | MIT | dev |
@@ -51,7 +51,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | league/mime-type-detection | 1.17.0 | MIT | runtime |
 | monolog/monolog | 3.14.0 | MIT | runtime |
 | nikic/php-parser | 5.10.0 | BSD-3-Clause | dev |
-| openspout/openspout | 5.18.1 | MIT | runtime |
+| openspout/openspout | 5.20.2 | MIT | runtime |
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
 | phar-io/version | 3.2.1 | BSD-3-Clause | dev |

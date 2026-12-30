@@ -443,6 +443,34 @@ final class SpreadsheetTest extends TestCase
         iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
     }
 
+    /**
+     * A copy or a transfer that changed a byte leaves a part whose checksum is wrong, which the zip library says only once
+     * asked for more than the part holds: refused before a row is handed over, never at the last one.
+     */
+    public function testAWorkbookWhosePartIsNotWhatItsChecksumSaysIsRefusedBeforeItsFirstRow(): void
+    {
+        $path = $this->percentWorkbook(static fn (string $row): string => str_repeat($row, 3));
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        $checksum = $zip->statName('xl/worksheets/sheet1.xml')['crc'] ?? null;
+        $zip->close();
+        self::assertIsInt($checksum);
+        // Written in the part's own header and in the archive's directory.
+        file_put_contents($path, str_replace(pack('V', $checksum), pack('V', $checksum ^ 1), (string) file_get_contents($path), $changed));
+        self::assertSame(2, $changed);
+
+        $read = 0;
+        try {
+            foreach ((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx) as $cells) {
+                ++$read;
+            }
+            self::fail('a damaged workbook is refused');
+        } catch (UnreadableSpreadsheet $refused) {
+            self::assertStringContainsString('has a part that cannot be read', $refused->getMessage());
+        }
+        self::assertSame(0, $read);
+    }
+
     /** An encoding that writes « <! » in other bytes hides a document type from the search for one: no part may name it. */
     #[DataProvider('hidingEncodings')]
     public function testAPartInAnEncodingThatCouldHideADocumentTypeIsRefusedBeforeItIsParsed(string $xml): void

@@ -230,9 +230,11 @@ final class OpenSpoutReader implements SpreadsheetReader
     private function refuseADeclarationIn($part, string $path, int $left): int
     {
         $carried = null;
-        while (!feof($part)) {
+        while (true) {
             // A part whose compressed bytes are damaged makes the zip stream warn (« Zlib error: data error ») and
-            // hand over what it could: refused as unreadable, rather than scanned short or turned into an error.
+            // hand over what it could: refused as unreadable, rather than scanned short or turned into an error. A
+            // wrong checksum (« CRC error ») is said only when asked for more than the part holds, hence the read
+            // past its end, which feof() alone would spare.
             $damaged = false;
             set_error_handler(static function () use (&$damaged): bool {
                 $damaged = true;
@@ -246,6 +248,9 @@ final class OpenSpoutReader implements SpreadsheetReader
             }
             if (false === $piece || $damaged) {
                 throw new UnreadableSpreadsheet(\sprintf('"%s" has a part that cannot be read.', basename($path)));
+            }
+            if ('' === $piece && feof($part)) {
+                return $left;
             }
             $left -= \strlen($piece);
             if ($left < 0) {
@@ -261,8 +266,6 @@ final class OpenSpoutReader implements SpreadsheetReader
             // The longer needle less one byte: a declaration cut between two pieces is found whole in the next.
             $carried = substr($text, -(\strlen('<!DOCTYPE') - 1));
         }
-
-        return $left;
     }
 
     /**
