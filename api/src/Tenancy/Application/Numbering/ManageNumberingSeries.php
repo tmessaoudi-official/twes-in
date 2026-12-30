@@ -140,8 +140,8 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
         if ($format->pattern === $series->getFormat() && $reset === $series->getResetPeriod() && ($series->isNumbered() || $nextNumber === $series->getNextNumber())) {
             return;
         }
-        $day = $this->given->today($series->getCompany());
-        $met = $this->given->metFrom($series->isNumbered() ? $series->nextOn($day, $reset) : $nextNumber, $series->getCompany(), $series->getDocumentType(), $format, $series->getEstablishment()->getCode());
+        $met = $series->isNumbered() ? $this->given->metBySeries($series, $format, $reset)
+            : $this->given->metBegunAt($nextNumber, $reset, $series->getCompany(), $series->getDocumentType(), $format, $series->getEstablishment()->getCode());
         if (null !== $met) {
             throw new InvalidNumbering('format', \sprintf('The series would resume at %s in this format, and documents already carry its numbers up to %s: write it another text.', $met['next'], $met['last']), 'format_numbers_given', $met);
         }

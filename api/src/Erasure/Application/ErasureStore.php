@@ -25,6 +25,14 @@ interface ErasureStore
     public function count(Uuid $companyId, array $steps, array $references): array;
 
     /**
+     * Holds until the transaction ends the rows the steps would take, before anything else is done with the company's data.
+     *
+     * @param list<ErasedRows>       $steps
+     * @param list<ErasureReference> $references
+     */
+    public function hold(Uuid $companyId, array $steps, array $references): void;
+
+    /**
      * Takes the rows at once, copying each under the erasure as it goes, empties the links that named them, and switches
      * off the records that something staying names.
      *

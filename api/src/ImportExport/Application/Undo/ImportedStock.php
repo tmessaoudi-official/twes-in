@@ -19,6 +19,12 @@ use Symfony\Component\Uid\Uuid;
 interface ImportedStock
 {
     /**
+     * Holds until the transaction ends the stock of everything the import moved, in one order: before the undo writes
+     * the records themselves, since every writer of stock holds it before a product's own row.
+     */
+    public function hold(Company $company, Uuid $runId): void;
+
+    /**
      * Takes back every movement the import wrote that still stands, where nothing has come to stand on it since: a count
      * taken there since, goods gone out so that taking it back would leave less than nothing, or a product merged away
      * since, keep it. `costsKept` names the products whose cost the goods had moved, which stays as they left it.

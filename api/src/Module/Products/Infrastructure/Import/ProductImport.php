@@ -308,7 +308,9 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     {
         // Found again by the reference written in the row, else by the unit code written in it, never by its name.
         $reference = $record->value('reference');
-        $existing = $this->held($company, null === $reference ? $this->ofUnitCode($company, $record->value('barcode')) : $this->products->ofReferenceInCompany($reference, $company->getId()));
+        $found = null === $reference ? $this->ofUnitCode($company, $record->value('barcode')) : $this->products->ofReferenceInCompany($reference, $company->getId());
+        $movesStock = !$context->ticked(self::IGNORE_QUANTITIES) && (null !== $record->value('stock_add') || null !== $record->value('stock_count'));
+        $existing = $this->held($company, $found, $movesStock);
         if (null !== $existing && ImportMode::Create === $mode) {
             throw null === $reference ? new RowRejected('barcode', 'A product already answers to this code. Import in "create and update" mode to update it.', 'already_exists', ['reference' => $existing->getReference()]) : new RowRejected('reference', 'A product already has this reference. Import in "create and update" mode to update it.', 'already_exists');
         }
@@ -453,10 +455,15 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
 
     /**
      * The product found, held before anything of it is read: a cell the row leaves blank keeps what the product has now,
-     * not what it had before a save made meanwhile, which the row would otherwise write back over it.
+     * not what it had before a save made meanwhile, which the row would otherwise write back over it. Its stock first
+     * when the row moves it, as a sale or a receipt of the same product holds them.
      */
-    private function held(Company $company, ?Product $found): ?Product
+    private function held(Company $company, ?Product $found, bool $movesStock): ?Product
     {
+        if (null !== $found && $movesStock) {
+            $this->stock->hold($found->getId());
+        }
+
         return null === $found ? null : $this->products->lockedOfIdInCompany($found->getId(), $company->getId());
     }
 

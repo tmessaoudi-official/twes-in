@@ -97,6 +97,10 @@ final readonly class MergeRecords implements DeclaresAuditActions
             $all = [$kept, ...$merged];
             // Known to be the company's before anything is held, so nobody waits on, or holds, what is another's.
             self::assertAll($subject, $all, $this->store->labels($company->getId(), $subject, $all));
+            $naming = $this->catalogue->naming($subject->table);
+            // In the order of every writer: the documents and the records of another kind filed under these, then what the modules hold of the records (their stock), then
+            // the records' own rows, then what else names them.
+            $this->store->lockDocumentsToMove($company->getId(), $merged, $naming);
             foreach ($this->effects as $effects) {
                 if ($effects->subject() === $subject->table) {
                     $effects->holding($company->getId(), $kept, $merged);
@@ -113,7 +117,6 @@ final readonly class MergeRecords implements DeclaresAuditActions
             if (null !== $disagreeing) {
                 throw new MergeMismatch($disagreeing);
             }
-            $naming = $this->catalogue->naming($subject->table);
             foreach ($naming as $reference) {
                 // A link a delete may empty moves in a merge as its own declaration says, as a use does.
                 if ($reference->isTreeLink() && $this->store->descendsFrom($company->getId(), $kept, $merged, $reference)) {

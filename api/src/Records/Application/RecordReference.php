@@ -64,6 +64,8 @@ final readonly class RecordReference
         public ?bool $aliases = null,
         /** The column saying where the row stands among those of its record, which belongs to that record's order; null for none. */
         public ?string $rankColumn = null,
+        /** Whether a save of the row holds it before the record its column names, as a merge must then. */
+        public bool $heldFirst = false,
     ) {
         foreach ([$table, $column, $subject ?? 'any', $movesWhereColumn ?? 'none', $whereColumn ?? 'none', $transactingAt ?? 'none', $parentTable ?? 'none', $parentKey ?? 'none', $notTradingColumn ?? 'none', $belowTable ?? 'none', $belowColumn ?? 'none', $importRunColumn ?? 'none', $movesAlsoWhereColumn ?? 'none', ...$twinColumns] as $name) {
             if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
@@ -242,6 +244,20 @@ final readonly class RecordReference
         }
 
         return clone($this, ['rankColumn' => $column]);
+    }
+
+    /**
+     * The row is a record of its own, which every save holds before it names another through this column: a merge holds it
+     * before the records too, or each would wait for what the other holds. A document that moves for some of its states
+     * only is held first without saying so, and what belongs to the record is held after it.
+     */
+    public function heldFirst(): self
+    {
+        if (RecordLink::Id !== $this->link || $this->table === $this->subject || RecordUse::Owned === $this->onDelete || !\in_array($this->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true)) {
+            throw new \InvalidArgumentException(\sprintf('%s.%s: only a record of another kind, whose link a merge moves, is held before the one it names.', $this->table, $this->column));
+        }
+
+        return clone($this, ['heldFirst' => true]);
     }
 
     /** The same reference on the records merged away alone, whose link a delete empties without a word, put back with it. */

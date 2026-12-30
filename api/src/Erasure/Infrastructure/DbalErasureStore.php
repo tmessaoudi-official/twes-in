@@ -49,6 +49,11 @@ final readonly class DbalErasureStore implements ErasureStore
         return $this->counted($plan, $this->pick($companyId, $plan, false));
     }
 
+    public function hold(Uuid $companyId, array $steps, array $references): void
+    {
+        $this->pick($companyId, new ErasurePlan($steps, $references), true);
+    }
+
     public function erase(Uuid $companyId, Uuid $erasureId, array $steps, array $references): array
     {
         $plan = new ErasurePlan($steps, $references);

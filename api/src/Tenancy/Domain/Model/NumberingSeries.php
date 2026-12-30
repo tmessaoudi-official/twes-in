@@ -296,6 +296,17 @@ class NumberingSeries implements CompanyOwned
         return null !== $this->lastNumberedYear;
     }
 
+    /** The furthest month it gave a number in, by its first day: past today's when a clock ran ahead; null before any. */
+    public function furthestMonth(): ?\DateTimeImmutable
+    {
+        if (null === $this->lastNumberedYear) {
+            return null;
+        }
+        $last = new \DateTimeImmutable(\sprintf('%04d-%02d-01', $this->lastNumberedYear, $this->lastNumberedMonth ?? 1));
+
+        return max($last, $this->lastNumberedDay?->modify('first day of this month') ?? $last);
+    }
+
     /**
      * Where the sequence stands on that day: at one again once a later year (yearly) or month (monthly) began, else
      * after its last number. `$reset` asks it for another way of starting again than the series' own. Nothing is
@@ -308,13 +319,8 @@ class NumberingSeries implements CompanyOwned
         }
         $period = [(int) $day->format('Y'), (int) $day->format('n')];
         $last = [$this->lastNumberedYear, $this->lastNumberedMonth ?? 1];
-        $startsAgain = match ($reset ?? $this->resetPeriod) {
-            ResetPeriod::Yearly => $period[0] > $last[0],
-            ResetPeriod::Monthly => $period > $last,
-            ResetPeriod::Never => false,
-        };
 
-        return $startsAgain ? 1 : $this->nextNumber;
+        return ($reset ?? $this->resetPeriod)->startsAgain($last, $period) ? 1 : $this->nextNumber;
     }
 
     /** The number the next document would carry if it were issued on that day. */

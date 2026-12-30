@@ -56,8 +56,8 @@
 # no heartbeat is sent; that is the setting, not a failure. A heartbeat the monitor does not take never fails the
 # step: a monitor that hears nothing raises the alert for a missing heartbeat itself. A hole in the archive has no
 # heartbeat to miss, so it is sent until it is taken (archive-check).
-# Every scheduled step also writes down how it ended under OUTCOME_DIRECTORY, monitor or not: <step> the last outcome,
-# <step>.ok the moment of its last success, which due reads and a shop's twes tick alerts on. One step runs at a time,
+# Every scheduled step also writes down how it ended under OUTCOME_DIRECTORY, monitor or not: <step> the last outcome, a
+# success dated by when the step began, <step>.ok the moment that success ended, which due reads and a shop's twes tick alerts on. One step runs at a time,
 # so the copy taken before an update never meets a scheduled one in pgBackRest's own lock.
 set -euo pipefail
 
@@ -99,6 +99,14 @@ drive_access() {
   export RCLONE_CONFIG_DRIVE_TOKEN="{\"access_token\":\"\",\"token_type\":\"Bearer\",\"refresh_token\":\"$OFFSITE_DRIVE_TOKEN\",\"expiry\":\"2000-01-01T00:00:00Z\"}"
 }
 
+# The id a repository gives itself when it is made: the same whatever address or access it is reached by.
+repository_id() { # -r and the repository
+  local config id
+  config=$(rst "$@" --no-lock cat config) || return 1
+  id=$(sed -n 's/.*"id": *"\([0-9a-f]*\)".*/\1/p' <<<"$config")
+  [[ -n "$id" ]] || return 1
+  echo "$id"
+}
 # A repository made where none is found. restic says 10 for a repository that does not exist; any other failure (a
 # bucket out of reach, a key refused, a wrong passphrase) is no missing repository, and one made then would start a
 # second history beside the first, which the next restore would not find.
@@ -319,16 +327,26 @@ files() {
 # off-site copy and for the same reason: the ten years are of no use if nobody looks before the day they are needed.
 yearly() {
   [[ -n "${YEARLY_REPOSITORY:-}" ]] || { say "no off-site copy, so no yearly archive there"; return 0; }
-  local year held parts=${BACKUP_YEARLY_READ_PARTS:-84} part=0
+  local year held id making marks='' others parts=${BACKUP_YEARLY_READ_PARTS:-84} part=0
   parts_from BACKUP_YEARLY_READ_PARTS "$parts" || return 1
-  # The moment it begins dates its outcome too: over after midnight on the year's last day, it is still the year begun.
-  begun=$(date -u +%Y-%m-%dT%H:%M:%SZ) year=${begun%%-*}
+  # Over after midnight on the year's last day, it is still the archive of the year it began in.
+  year=${begun%%-*}
   put yearly-tried.ok "$(date +%s)"
   repository "yearly repository" -r "$YEARLY_REPOSITORY"
   held=$(rst -r "$YEARLY_REPOSITORY" --no-lock snapshots --json --host twes --tag "yearly,$year" --path "$FILES_DIR")
-  if [[ "$held" != *'"short_id"'* ]]; then
+  # Its snapshots are there under the year before their files are held against the dump's names, and no key here may take
+  # them off or tag them afterwards: what says one failed, or was stopped, is the mark left by its making, a line for each
+  # year and repository, by the repository's own id: its address changes with the access given to the same Drive.
+  id=$(repository_id -r "$YEARLY_REPOSITORY") || { say "the yearly repository names no id"; return 1; }
+  making="$year $id"
+  if [[ -f "$OUTCOME_DIRECTORY/yearly.making" ]]; then marks=$(cat "$OUTCOME_DIRECTORY/yearly.making"); fi
+  if [[ "$held" != *'"short_id"'* ]] || grep -qxF -e "$making" <<<"$marks"; then
     wait_for_database
+    # grep answers 1 when no other line is left, which is the usual case.
+    others=$(grep -vxF -e "$making" <<<"$marks") || :
+    put yearly.making "${others:+$others$'\n'}$making"
     copy_into "$YEARLY_REPOSITORY" yearly "$year"
+    if [[ -n "$others" ]]; then put yearly.making "$others"; else rm -f "$OUTCOME_DIRECTORY/yearly.making"; fi
     say "the archive of $year is made, kept $KEEP_YEARLY"
   fi
   read_share yearly-part "$parts" -r "$YEARLY_REPOSITORY" --no-lock \
@@ -355,13 +373,7 @@ yearly_copy() {
 # The off-site copies the folder continues or did, an id a line, the latest last: a shop that goes back to a place it left
 # finds its own copies there.
 offsite_mark() { echo "${BACKUP_FOLDER:-/backup}/twes-offsite.id"; }
-offsite_id() {
-  local config id
-  config=$(rst -r "$OFFSITE_REPOSITORY" --no-lock cat config)
-  id=$(sed -n 's/.*"id": *"\([0-9a-f]*\)".*/\1/p' <<<"$config")
-  [[ -n "$id" ]] || { say "the off-site repository names no id" >&2; return 1; }
-  echo "$id"
-}
+offsite_id() { repository_id -r "$OFFSITE_REPOSITORY" || { say "the off-site repository names no id" >&2; return 1; }; }
 offsite_adopt() {
   [[ -n "${OFFSITE_REPOSITORY:-}" ]] || { say "off-site copy off: nothing to continue"; return 1; }
   local id mark
@@ -443,13 +455,14 @@ offsite() {
   # A computer set up to replace a lost one starts on an empty database, with the lost shop's bucket among its values:
   # its first copy would become the off-site one's latest, and the restore under way would bring the empty shop back. So
   # the folder says which off-site copy it continues, a mark copied and restored with it, and one that never did is
-  # refused where there is already something. A folder copied to this very place before the mark existed continues its own.
+  # refused where there is already something. A folder copied to this very place before the mark existed continues its
+  # own, unless the copy was off when an update first wrote places down: its last one's is then unknown, and refused too.
   local id copies
   id=$(offsite_id)
   if ! grep -qxF -e "$id" "$(offsite_mark)" 2>/dev/null; then
     copies=$(rst -r "$OFFSITE_REPOSITORY" --no-lock snapshots --json --host twes --latest 1)
     if [[ "$copies" == *'"short_id"'* && ( -s "$(offsite_mark)" || "$(since offsite)" == "$NEVER" ) ]]; then
-      because="the off-site copy already holds a shop's backups, and this folder is not that shop's: bring it back first (docs/RUNBOOK.md « Restore a lost shop machine »), or, once this folder is the one to keep, twes-backup offsite-adopt; nothing copied"
+      because="the off-site copy already holds a shop's backups, and nothing here says they are this folder's: bring them back first (docs/RUNBOOK.md « Restore a lost shop machine »), or, when they are this shop's own or this folder is the one to keep, twes-backup offsite-adopt; nothing copied"
       say "$because"
       return 1
     fi
@@ -866,7 +879,7 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
   fi
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
-    put "$2" "${begun:-$(date -u +%Y-%m-%dT%H:%M:%SZ)} ok" && { [[ ! "$2" =~ ^(offsite|offsite-check|yearly)$ ]] || put "$2.place" "$(place_of "$2")"; } && put "$2.ok" "$(date +%s)"
+    put "$2" "$begun ok" && { [[ ! "$2" =~ ^(offsite|offsite-check|yearly)$ ]] || put "$2.place" "$(place_of "$2")"; } && put "$2.ok" "$(date +%s)"
   else
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
   fi; then :; else say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"; fi
@@ -1035,7 +1048,10 @@ bounded() {
   exit "$status"
 }
 
-hold() { exec 9> "$BACKUP_LOCK"; flock 9; }
+# A step begins once the lock is its own, and its success is dated by that moment: what changed while it ran is not
+# promised to be in it. The restore check takes the lock twice and began at the first.
+begun=''
+hold() { exec 9> "$BACKUP_LOCK"; flock 9; begun=${begun:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}; }
 
 # The service's stop: SIGINT from Docker (the postgres image's STOPSIGNAL), TERM by hand. supercronic, on either, starts
 # nothing more and waits for the step it runs, signalling it nothing, so the step ran on until Docker killed it after its

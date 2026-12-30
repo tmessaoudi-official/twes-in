@@ -107,7 +107,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             $numbering = [];
             foreach ($this->seriesToCopy($company, $template) as $documentType => [$format, $reset]) {
                 $format = self::fittingFormat($others && !str_contains($format, '{EST}') ? '{EST}-'.$format : $format, $code);
-                $this->assertSharesNoNumber($company, $documentType, $format, $code, 1, $held);
+                $this->assertSharesNoNumber($company, $documentType, $format, $code, 1, $reset, $held);
                 $numbering[$documentType] = [$format, $reset];
             }
 
@@ -191,7 +191,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
         }
         $others = array_filter($held, static fn (NumberingSeries $series): bool => !$series->getEstablishment()->getId()->equals($establishment->getId()));
         foreach ($own as $series) {
-            $this->assertSharesNoNumber($company, $series->getDocumentType(), self::fittingFormat($series->getFormat(), $code), $code, $series->getNextNumber(), $others);
+            $this->assertSharesNoNumber($company, $series->getDocumentType(), self::fittingFormat($series->getFormat(), $code), $code, $series->getNextNumber(), $series->getResetPeriod(), $others);
         }
     }
 
@@ -204,7 +204,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
      *
      * @throws InvalidEstablishment
      */
-    private function assertSharesNoNumber(Company $company, string $documentType, NumberFormat $format, string $code, int $next, array $others): void
+    private function assertSharesNoNumber(Company $company, string $documentType, NumberFormat $format, string $code, int $next, ResetPeriod $reset, array $others): void
     {
         foreach ($others as $other) {
             $otherCode = $other->getEstablishment()->getCode();
@@ -212,7 +212,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
                 throw new InvalidEstablishment('code', \sprintf('Numbers of an establishment coded %s could be those of the %s series of establishment %s (%s).', $code, $documentType, $otherCode, $other->getFormat()), 'establishment_numbers_shared', ['format' => $other->getFormat(), 'establishment' => $otherCode]);
             }
         }
-        $met = $this->given->metFrom($next, $company, $documentType, $format, $code);
+        $met = $this->given->metBegunAt($next, $reset, $company, $documentType, $format, $code);
         if (null !== $met) {
             throw new InvalidEstablishment('code', \sprintf('The numbers of an establishment coded %s would begin at %s, and documents already carry them up to %s.', $code, $met['next'], $met['last']), 'establishment_numbers_given', $met);
         }

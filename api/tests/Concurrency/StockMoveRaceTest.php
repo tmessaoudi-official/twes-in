@@ -24,6 +24,7 @@ use App\Tests\Concurrency\Support\RacerContext;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
 use App\Tests\Concurrency\Support\Signal;
 use App\Tests\Concurrency\Support\Steps\CarryMergedStockWhileReceiving;
+use App\Tests\Concurrency\Support\Steps\MergeWhileIssuing;
 use App\Tests\Concurrency\Support\Steps\MoveSaleStockAndLinger;
 use App\Tests\Concurrency\Support\Steps\ReceiveInOppositeOrders;
 use App\Tests\Support\MakesMovedDocuments;
@@ -178,6 +179,50 @@ final class StockMoveRaceTest extends SaleRaceTestCase
         $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertStringContainsString(MergeTransacted::class, $outcomes[1]->message, 'refused for the receipt it waited for');
+    }
+
+    /**
+     * An issue holds its invoice, then the stock of what it sells; so does a merge of that product, which moves its drafts:
+     * taking the stock first, each held what the other waited for and PostgreSQL ended one of them.
+     */
+    public function testAProductMergedWhileADraftOfItIsIssuedWaitsForTheIssue(): void
+    {
+        [$kept, $merged, $invoice] = $this->aDraftSellingOneOfTwo();
+
+        $outcomes = Race::run(MergeWhileIssuing::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'invoice' => $invoice, 'kept' => $kept, 'merged' => $merged, 'actor' => $this->sellerId, 'signal' => Signal::draw()]);
+
+        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        self::assertSame(['issued', $merged], $this->em()->getConnection()->fetchNumeric('SELECT i.status, l.product_id::text FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id WHERE i.id = ?', [$invoice]), 'what was issued names the product it printed');
+    }
+
+    /** The same for a merge undone while the draft it moved is issued: the undo waits, then is refused, as the product kept has traded. */
+    public function testAMergeUndoneWhileTheDraftItMovedIsIssuedWaitsForTheIssue(): void
+    {
+        [$kept, $merged, $invoice] = $this->aDraftSellingOneOfTwo();
+        $container = static::getContainer();
+        self::assertInstanceOf(TestContainer::class, $container);
+        $actor = Uuid::fromString($this->sellerId);
+        RacerContext::provedAgain($container, $actor);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $merge = CarryMergedStockWhileReceiving::merge($container, $company, Uuid::fromString($kept), [Uuid::fromString($merged)], $actor);
+
+        $outcomes = Race::run(MergeWhileIssuing::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'invoice' => $invoice, 'actor' => $this->sellerId, 'signal' => Signal::draw(), 'undoing' => $merge->toRfc4122()]);
+
+        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        self::assertStringContainsString(MergeTransacted::class, $outcomes[1]->message, 'refused for the invoice it waited for');
+        self::assertSame(['issued', $kept], $this->em()->getConnection()->fetchNumeric('SELECT i.status, l.product_id::text FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id WHERE i.id = ?', [$invoice]), 'what was issued names the product it printed');
+    }
+
+    /** @return array{string, string, string} the product to keep, the one to merge into it, and a draft invoice selling the latter */
+    private function aDraftSellingOneOfTwo(): array
+    {
+        [$kept, $merged] = [$this->product('ART-002'), $this->product('ART-003')];
+        $this->productId = $merged;
+
+        return [$kept, $merged, $this->draft('invoices', $this->customer())];
     }
 
     private function product(string $reference): string

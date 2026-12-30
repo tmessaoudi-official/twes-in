@@ -42,6 +42,11 @@ final readonly class UndoImportedStock implements ImportedStock
     ) {
     }
 
+    public function hold(Company $company, Uuid $runId): void
+    {
+        $this->held($this->movements->ofImportRun($runId, $company->getId()));
+    }
+
     public function takeBack(Company $company, Uuid $runId, Uuid $undoId, ?Uuid $actorUserId): array
     {
         $takenBack = $kept = $reversals = $costs = [];

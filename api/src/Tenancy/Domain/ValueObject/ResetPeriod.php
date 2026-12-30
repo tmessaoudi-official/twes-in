@@ -15,4 +15,19 @@ enum ResetPeriod: string
     case Yearly = 'yearly';
     case Monthly = 'monthly';
     case Never = 'never';
+
+    /**
+     * Whether a sequence whose last number was given in one month starts again by another; each a year, then a month.
+     *
+     * @param array{int, int} $last
+     * @param array{int, int} $period
+     */
+    public function startsAgain(array $last, array $period): bool
+    {
+        return match ($this) {
+            self::Yearly => $period[0] > $last[0],
+            self::Monthly => $period > $last,
+            self::Never => false,
+        };
+    }
 }

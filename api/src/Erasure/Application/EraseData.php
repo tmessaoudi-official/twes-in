@@ -78,7 +78,9 @@ final readonly class EraseData implements DeclaresAuditActions
             // The record first: every row copied names it.
             $erasure = new DataErasure(Uuid::v7(), $company, $chosen, [], $actorUserId, $this->clock->now(), new \DateInterval($this->undoableFor));
             $this->erasures->save($erasure);
-            // What a part does comes before the rows: a stock is held before the product it is of, as every sale holds them.
+            // In the order of every sale: the drafts, whose issue holds them first and takes their goods after, then what a
+            // part does, which holds the stock, then the rows, the product a stock is of among them.
+            $this->store->hold($company->getId(), $this->catalogue->stepsOf(array_values(array_intersect([ErasureCatalogue::DRAFTS], $chosen))), $this->catalogue->references());
             $done = [];
             foreach ($this->catalogue->actsOf($chosen) as $act) {
                 $done[$act->part()][$act->counted()] = $act->erase($company, $erasure->getId(), $actorUserId);

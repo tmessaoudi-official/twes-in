@@ -13,6 +13,7 @@ use App\Module\Inventory\Application\ImportStock;
 use App\Module\Inventory\Application\StockChange;
 use App\Module\Inventory\Application\StockImportRefused;
 use App\Module\Inventory\Domain\Model\StockLocation;
+use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Inventory\Infrastructure\Module\InventoryModule;
 use App\Module\Products\Application\Stock\ProductFileStock;
@@ -41,12 +42,18 @@ final readonly class InventoryProductFileStock implements ProductFileStock
         private ModuleStates $modules,
         private CompanyGuard $guard,
         private EntityManagerInterface $entityManager,
+        private StockMovementRepository $movements,
     ) {
     }
 
     public function offered(Company $company): bool
     {
         return $this->modules->isEnabled($company->getId(), InventoryModule::KEY) && $this->guard->may($company, StockPermission::WRITE);
+    }
+
+    public function hold(Uuid $productId): void
+    {
+        $this->movements->lockValueOf($productId);
     }
 
     public function add(Company $company, Uuid $productId, ?string $locationCode, ?Uuid $homeLocationId, string $quantity, ?string $unitCost, ?Uuid $actorUserId, Uuid $runId): ProductStockChange

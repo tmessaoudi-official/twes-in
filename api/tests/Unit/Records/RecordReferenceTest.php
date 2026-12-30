@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Records;
 
 use App\Records\Application\RecordMerge;
 use App\Records\Application\RecordReference;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -58,5 +59,28 @@ final class RecordReferenceTest extends TestCase
         RecordReference::uses('invoice', 'customer_id', 'customer', RecordMerge::Moves, 'why')
             ->movingOnlyWhere('status', ['draft'])
             ->andOnlyWhere('type; DROP TABLE invoice', ['invoice']);
+    }
+
+    public function testARecordFiledUnderAnotherIsHeldFirst(): void
+    {
+        $filed = RecordReference::uses('expense', 'category_id', 'expense_category', RecordMerge::Moves, 'Filed under it.');
+
+        self::assertFalse($filed->heldFirst);
+        self::assertTrue($filed->heldFirst()->heldFirst);
+    }
+
+    /** @return iterable<string, array{RecordReference}> */
+    public static function heldAfter(): iterable
+    {
+        yield 'what belongs to the record, written under its lock' => [RecordReference::owned('contact', 'customer_id', 'customer', RecordMerge::Moves, 'Its contact.')];
+        yield 'a record of the same kind, held with it' => [RecordReference::cleared('product_category', 'parent_id', 'product_category', RecordMerge::Moves, 'Sits under it.')];
+        yield 'a link no merge moves' => [RecordReference::placed('stock_location', 'spot_id', 'venue_area', 'Drawn on it.')];
+    }
+
+    #[DataProvider('heldAfter')]
+    public function testOnlyAnotherRecordWhoseLinkMovesIsHeldFirst(RecordReference $reference): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $reference->heldFirst();
     }
 }

@@ -46,7 +46,7 @@ final class ManageNumberingSeriesTest extends TestCase
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
         $this->provision = new ProvisionCompany(ShippedFiscalPresets::presets(), new InMemoryTaxComponents(), new InMemoryUnits(), new InMemoryEstablishments(), $this->series, ShippedFiscalPresets::scales(), $clock);
-        $this->manage = new ManageNumberingSeries($this->series, $this->audit, $clock, $transactions, new InMemoryRecordVersions(), new NumbersAlreadyGiven([], $clock));
+        $this->manage = new ManageNumberingSeries($this->series, $this->audit, $clock, $transactions, new InMemoryRecordVersions(), new NumbersAlreadyGiven([], $this->series, $clock));
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->provision->handle($this->company);
     }

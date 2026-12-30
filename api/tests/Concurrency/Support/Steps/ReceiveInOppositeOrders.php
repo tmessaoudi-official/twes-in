@@ -50,7 +50,7 @@ final class ReceiveInOppositeOrders implements RaceStep
         });
     }
 
-    private static function received(TestContainer $container, Company $company, Uuid $place, Uuid ...$products): int
+    public static function received(TestContainer $container, Company $company, Uuid $place, Uuid ...$products): int
     {
         $lines = array_map(static fn (Uuid $product): OrderedGoods => new OrderedGoods(Uuid::v7(), $product, RacerContext::unitOf($container, $product), $place, '3', null, null, false), array_values($products));
         \assert([] !== $lines);

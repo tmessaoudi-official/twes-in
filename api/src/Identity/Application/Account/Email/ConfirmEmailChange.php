@@ -57,16 +57,10 @@ final readonly class ConfirmEmailChange implements DeclaresAuditActions
     public function handle(Uuid $userId, string $code, string $currentSessionId): EmailChangeAnswer
     {
         // What a wrong code spends is kept, so the answer comes out of the transaction rather than being thrown in it.
-        $answer = $this->transactions->run(fn (): EmailChangeAnswer => $this->answered($userId, $code));
-        if (EmailChangeAnswer::Changed === $answer) {
-            $user = $this->users->ofId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
-            $this->sessions->endOthers($user, $currentSessionId);
-        }
-
-        return $answer;
+        return $this->transactions->run(fn (): EmailChangeAnswer => $this->answered($userId, $code, $currentSessionId));
     }
 
-    private function answered(Uuid $userId, string $code): EmailChangeAnswer
+    private function answered(Uuid $userId, string $code, string $currentSessionId): EmailChangeAnswer
     {
         $now = $this->clock->now();
         // Under the account's lock, so two codes typed at once are counted one after the other.
@@ -97,6 +91,8 @@ final readonly class ConfirmEmailChange implements DeclaresAuditActions
         $this->notices->tell($userId, SecurityChange::EmailChanged, to: $left);
         $this->accounts->said($userId, self::CHANGED);
         $this->sessionChanges->said($userId, SessionChanges::EMAIL_CHANGED);
+        // With the change or not at all: the code is spent, so sessions left open by a stop in between had no second try.
+        $this->sessions->endOthers($user, $currentSessionId);
 
         return EmailChangeAnswer::Changed;
     }

@@ -115,7 +115,9 @@ final readonly class ManageVendors implements DeclaresAuditActions
         $input = $this->withNumbersAsStored($company, $input);
 
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Vendor {
-            [$vendor, $input] = $this->revisable($company, $id, $input, $version);
+            // Under its row's lock, before the category it names: so does an import, and so do a merge and a delete of categories.
+            $vendor = $this->vendors->lockedOfIdInCompany($id, $company->getId()) ?? throw new VendorNotFound();
+            $input = $this->revisable($company, $vendor, $input, $version);
 
             // After the name, whose rename settles a doubt about it.
             $changed = [...$vendor->revise($input->number, $input->profile, $input->isActive, $this->clock->now()), ...$this->writeCheck($vendor, $input)];
@@ -151,7 +153,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
      */
     public function assertMayRevise(Company $company, Uuid $id, VendorInput $input, ?int $version = null): void
     {
-        $this->revisable($company, $id, $this->withNumbersAsStored($company, $input), $version);
+        $this->revisable($company, $this->get($company, $id), $this->withNumbersAsStored($company, $input), $version);
     }
 
     /**
@@ -173,17 +175,15 @@ final readonly class ManageVendors implements DeclaresAuditActions
     }
 
     /**
-     * @return array{Vendor, VendorInput} the vendor and what is written, its phone and numbers as kept
+     * What is written, its phone and numbers as kept.
      *
-     * @throws VendorNotFound
      * @throws VendorNumberTaken
      * @throws VendorMergedAway
      * @throws InvalidVendor
      * @throws RecordChanged
      */
-    private function revisable(Company $company, Uuid $id, VendorInput $input, ?int $version): array
+    private function revisable(Company $company, Vendor $vendor, VendorInput $input, ?int $version): VendorInput
     {
-        $vendor = $this->get($company, $id);
         if (null !== $version) {
             $this->versions->expect($vendor, $version);
         }
@@ -198,7 +198,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
         $input = $this->withNumbersMarked($company, $input, $vendor);
         $this->check($company, $input, $vendor);
 
-        return [$vendor, $input];
+        return $input;
     }
 
     /**

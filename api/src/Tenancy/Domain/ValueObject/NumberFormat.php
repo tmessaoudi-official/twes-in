@@ -110,20 +110,26 @@ final readonly class NumberFormat
     }
 
     /**
-     * A day of each period this format prints again: a month printed without its year comes round, its numbers with it,
-     * so every month of the year; else the day alone, since what it prints of a later period no document carries yet.
+     * That day, then a day of each later period whose numbers documents may carry already: a month printed without its
+     * year comes round, its numbers with it, so every month of the year; a year printed never does, so its periods up to
+     * the furthest one a document was numbered in, which a clock run ahead puts past the day.
      *
      * @return non-empty-list<\DateTimeImmutable>
      */
-    public function daysPrintedAgain(\DateTimeImmutable $day): array
+    public function daysPrintedAgain(\DateTimeImmutable $day, ?\DateTimeImmutable $furthest = null): array
     {
-        if (!$this->printsMonth() || $this->printsYear()) {
-            return [$day];
-        }
+        $days = [$day];
         // From the month's first day: a month added to a 31st would skip the next one.
         $first = $day->modify('first day of this month');
+        if (!$this->printsYear()) {
+            return $this->printsMonth() ? [$day, ...array_map(static fn (int $months): \DateTimeImmutable => $first->modify("+$months months"), range(1, 11))] : $days;
+        }
+        [$next, $step] = $this->printsMonth() ? [$first->modify('+1 month'), '+1 month'] : [$first->modify('first day of january next year'), '+1 year'];
+        for ($until = $furthest?->format('Y-m') ?? ''; $next->format('Y-m') <= $until; $next = $next->modify($step)) {
+            $days[] = $next;
+        }
 
-        return [$day, ...array_map(static fn (int $months): \DateTimeImmutable => $first->modify("+$months months"), range(1, 11))];
+        return $days;
     }
 
     /**

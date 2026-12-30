@@ -52,6 +52,12 @@ final class Signal
         self::until(static fn (): bool => self::anotherBlocked($connection), 'The other racer never waited for a lock.');
     }
 
+    /** Until another racer waits for a lock, or has done all it does without waiting and said so by the signal after its own. */
+    public static function awaitAnotherBlockedOrDone(Connection $connection, int $signal): void
+    {
+        self::until(static fn (): bool => self::anotherBlocked($connection) || self::raised($connection, $signal + 1), 'The second racer neither waited nor ended.');
+    }
+
     /**
      * Two acts that overlap in one order. Racer 0 acts in a unit of work it commits only once racer 1, which acts as soon
      * as racer 0 has, either waits for what racer 0 holds or is done without waiting.
@@ -63,7 +69,7 @@ final class Signal
             return $container->get(Transactions::class)->run(static function () use ($connection, $signal, $first): mixed {
                 $done = $first();
                 self::raise($connection, $signal);
-                self::until(static fn (): bool => self::anotherBlocked($connection) || self::raised($connection, $signal + 1), 'The second racer neither waited nor ended.');
+                self::awaitAnotherBlockedOrDone($connection, $signal);
 
                 return $done;
             });

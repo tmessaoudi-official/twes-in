@@ -22,7 +22,10 @@ use App\Licensing\Domain\ValueObject\PaymentMethod as SubscriptionPaymentMethod;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\Expenses\Application\ExpenseInput;
 use App\Module\Expenses\Application\ManageExpenseCategories;
+use App\Module\Expenses\Application\ManageExpenses;
+use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\OrderedGoods;
@@ -41,6 +44,9 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Module\Purchases\Application\PurchaseOrderWorkflow;
 use App\Module\Purchases\Domain\ValueObject\ReceivedGoods;
+use App\Module\Vendors\Application\ManageVendors;
+use App\Module\Vendors\Application\VendorInput;
+use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Infrastructure\Doctrine\Rows;
@@ -57,12 +63,17 @@ use App\Tests\Concurrency\Support\Steps\CorrectLotDateWhileReleasing;
 use App\Tests\Concurrency\Support\Steps\DateALotTwice;
 use App\Tests\Concurrency\Support\Steps\DecidePaymentDeclaration;
 use App\Tests\Concurrency\Support\Steps\DeleteRecords;
+use App\Tests\Concurrency\Support\Steps\EraseWhileIssuing;
+use App\Tests\Concurrency\Support\Steps\FileWhileItsCategoryGoes;
 use App\Tests\Concurrency\Support\Steps\FollowByLotsWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\HoldTwoSerialsWhileTheyLeave;
+use App\Tests\Concurrency\Support\Steps\ImportWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\IssueOrMergeCustomer;
 use App\Tests\Concurrency\Support\Steps\MoveUnderTheOther;
 use App\Tests\Concurrency\Support\Steps\PayWhileReminding;
 use App\Tests\Concurrency\Support\Steps\ReceiveLot;
+use App\Tests\Concurrency\Support\Steps\ReceiveWhileTheirCategoryGoes;
+use App\Tests\Concurrency\Support\Steps\ReviseVendorWhileItIsHeld;
 use App\Tests\Concurrency\Support\Steps\RunRecurring;
 use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
 use App\Tests\Concurrency\Support\Steps\UndoImportRun;
@@ -102,7 +113,14 @@ use Symfony\Component\Uid\Uuid;
  * |   held by TellCreditWatchers::whileIssuing, last of an issue's locks       |                                                             |                                                         |
  * | FC#80: the invoice's row (issue) against the merge's moves                 | testACustomerMergedWhileItsDraftIsIssuedLeavesOneTruth      | an issued invoice bills whom it printed, no draft left  |
  * |                                                                            |                                                             | on a customer merged away, never a 500 carrying SQL     |
- * | Records DbalRecordStore::lockMoved (FOR UPDATE OF what a merge moved)      | testAMergeIsNotUndoneAroundASendOfTheDraftItMoved           | a document sent during the undo refuses it              |
+ * | Records DbalRecordStore::lockDocumentsToMove and lockMovedDocuments (FOR   | testAMergeIsNotUndoneAroundASendOfTheDraftItMoved,          | a document sent during the undo refuses it; an issue,   |
+ * |   UPDATE OF the documents), first of a merge's and of its undo's locks     |   StockMoveRaceTest's product merged, and its merge undone  | which holds its document then its stock, never ended    |
+ * |   the same, of what is filed under a category (`heldFirst`), and first of   | testACategoryGoneWhileWhatItHoldsIsSavedWaitsForTheSave,    | a save, which holds its row then the category it names, |
+ * |   a delete's emptying such a link; ManageVendors::revise, its row first    |   testAVendorSavedFromItsPageIsHeldBeforeTheCategoryItNames | never ended by a merge, its undo or a delete            |
+ * |   the same rows, FOR NO KEY UPDATE, and DbalRecordStore::lockMoved         | testGoodsReceivedWhileTheirCategoryGoesAreNotHeldBack       | a receipt naming them is neither held back nor ended    |
+ * | Erasure ErasureStore::hold (FOR UPDATE, the drafts), before the stock       | testTheDraftsAndTheStockErasedWhileADraftIsIssued…          | the same of an erasure, never ended by an issue         |
+ * | Products ProductFileStock::hold and ImportExport ImportedStock::hold       | testAProductImportedOrTakenBackWhileMoreOfItComesIn…        | a file and its undo, never ended by a receipt or a sale |
+ * |   (advisory, a product's value), before the product's own row              |                                                             |                                                         |
  * | Customers ManageContacts::heldCustomer, Settings HoldsSettingRecord (both  | testNothingWrittenDuringAMergeStaysUnderTheCustomerMergedAway | nothing left under a customer merged away             |
  * |   FOR UPDATE), Shared NothingUnderAnAlias and Records NamedRecordsHeld     | testNothingWrittenDuringAMergeStaysInTheCategoryMergedAway  | nor in a category merged away, which is removed         |
  * |   (both FOR KEY SHARE)                                                     |                                                             |                                                         |
@@ -382,6 +400,31 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         self::assertSame(0, $this->rows("SELECT count(*) FROM customer WHERE company_id = ? AND number IN ('CLI-0100', 'CLI-0101')"));
     }
 
+    /**
+     * A receipt holds a product's stock, then its row; so does a file changing both, and the undo of that file: taking the
+     * row first, each held what the other waited for and PostgreSQL ended one of them.
+     */
+    public function testAProductImportedOrTakenBackWhileMoreOfItComesInWaitsForTheReceipt(): void
+    {
+        $owner = $this->owner();
+        $this->getJson($this->path('stock-locations'));
+        $race = ['company' => $this->companyId(), 'product' => $this->productId, 'place' => $this->stringAt($this->jsonList()[0], 'id'), 'actor' => $owner];
+
+        $outcomes = Race::run(ImportWhileReceiving::class, 2, [...$race, 'signal' => Signal::draw(), 'subject' => 'products', 'mode' => 'upsert', 'csv' => "reference,name,stock_add\nART-001,Perceuse sans fil,5\n"]);
+
+        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        self::assertSame(['18.000'], array_column($this->levels(), 'quantity'), 'ten there, three received, five from the file');
+
+        $run = Rows::text($this->em()->getConnection()->fetchOne("SELECT id::text FROM import_run WHERE company_id = ? AND subject = 'products'", [$this->companyId()]));
+        $outcomes = Race::run(ImportWhileReceiving::class, 2, [...$race, 'signal' => Signal::draw(), 'run' => $run]);
+
+        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        self::assertSame(['16.000'], array_column($this->levels(), 'quantity'), 'three more received, the file\'s five taken back');
+        self::assertSame('Perceuse', $this->em()->getConnection()->fetchOne('SELECT name FROM product WHERE id = ?', [$this->productId]), 'its name put back');
+    }
+
     public function testTheSameRecordsDeletedTwiceAtOnceGoOnce(): void
     {
         $ids = [$this->aCustomer('CLI-0200', 'Atlas Bois'), $this->aCustomer('CLI-0201', 'Sonia Ben Ali')];
@@ -415,11 +458,10 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
     /**
      * FC#80. Either may go first: an invoice issued first keeps billing the customer it printed, and the merge then
-     * leaves it there; a merge first moves the draft, which is then issued to the customer kept. A deadlock (40P01) is
-     * the one failure this race tolerates, unlike every other here: the kernel answers it 409 /problems/busy and the
-     * screen sends again (it reached the person as a 500 with its SQL before). What must never be is a state the two
-     * left half each: an issued invoice whose printed customer is not the one it names, or a draft still billing a
-     * customer merged away.
+     * leaves it there; a merge first moves the draft, which is then issued to the customer kept. Both
+     * hold the invoice before the customer, so neither ends the other. What must never be is a state the two left half
+     * each: an issued invoice whose printed customer is not the one it names, or a draft still billing a customer
+     * merged away.
      */
     public function testACustomerMergedWhileItsDraftIsIssuedLeavesOneTruth(): void
     {
@@ -431,24 +473,14 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         $outcomes = Race::run(IssueOrMergeCustomer::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'merged' => $merged, 'kept' => $kept, 'actor' => $owner]);
 
         $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        $won = 0;
-        foreach ($outcomes as $outcome) {
-            self::assertContains($outcome->kind, [Outcome::OK, Outcome::DEADLOCK], $said);
-            $won += Outcome::OK === $outcome->kind ? 1 : 0;
-        }
-        self::assertGreaterThanOrEqual(1, $won, $said);
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         $row = $this->em()->getConnection()->fetchAssociative('SELECT status, number, customer_id::text AS customer, customer_snapshot->>\'name\' AS printed FROM invoice WHERE id = ?', [$invoice]);
         self::assertIsArray($row);
-        $issued = Outcome::OK === $outcomes[0]->kind;
-        self::assertSame($issued ? 'issued' : 'draft', $row['status'], $said);
-        if ($issued) {
-            self::assertNotNull($row['number']);
-            self::assertSame(Rows::text($this->em()->getConnection()->fetchOne('SELECT name FROM customer WHERE id = ?', [$row['customer']])), $row['printed'], 'an issued invoice names the customer it printed');
-        }
-        if (Outcome::OK === $outcomes[1]->kind) {
-            self::assertSame($kept, Rows::text($this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM customer WHERE id = ?', [$merged])), 'the customer merged away points at the one kept');
-            self::assertSame(0, $this->rows("SELECT count(*) FROM invoice WHERE customer_id = ? AND status = 'draft'", $merged), 'no draft left billing the customer merged away');
-        }
+        self::assertSame('issued', $row['status'], $said);
+        self::assertNotNull($row['number']);
+        self::assertSame(Rows::text($this->em()->getConnection()->fetchOne('SELECT name FROM customer WHERE id = ?', [$row['customer']])), $row['printed'], 'an issued invoice names the customer it printed');
+        self::assertSame($kept, Rows::text($this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM customer WHERE id = ?', [$merged])), 'the customer merged away points at the one kept');
+        self::assertSame(0, $this->rows("SELECT count(*) FROM invoice WHERE customer_id = ? AND status = 'draft'", $merged), 'no draft left billing the customer merged away');
     }
 
     /**
@@ -523,6 +555,133 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertStringContainsString($answered, $outcomes[1]->message, $said);
         self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM product_category WHERE id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?)', $merged, $this->companyId().'/'.$merged), $said);
+    }
+
+    /** @return iterable<string, array{string, string}> the table whose row is saved into another category, and how its own goes meanwhile */
+    public static function filedUnderACategoryThatGoes(): iterable
+    {
+        yield 'an expense, its category merged' => ['expense', 'merge'];
+        yield 'an expense, the merge undone' => ['expense', 'undo'];
+        yield 'a product, its category merged' => ['product', 'merge'];
+        yield 'a product, the merge undone' => ['product', 'undo'];
+        yield 'a vendor, its default category merged' => ['vendor', 'merge'];
+        yield 'a vendor, the merge undone' => ['vendor', 'undo'];
+        yield 'a vendor, both its categories deleted' => ['vendor', 'delete'];
+    }
+
+    /**
+     * A save holds the expense, the product or the vendor, then the category it names; so do a merge of that category, its
+     * undo and a delete that empties the link: taking the categories first, each held what the other waited for and
+     * PostgreSQL ended one.
+     */
+    #[DataProvider('filedUnderACategoryThatGoes')]
+    public function testACategoryGoneWhileWhatItHoldsIsSavedWaitsForTheSave(string $holder, string $act): void
+    {
+        $owner = $this->owner();
+        $container = static::getContainer();
+        [$subject, $column] = ['product' === $holder ? 'product_category' : 'expense_category', 'vendor' === $holder ? 'default_expense_category_id' : 'category_id'];
+        [$merged, $kept, $other] = array_map(fn (string $name): string => ('expense_category' === $subject
+            ? $container->get(ManageExpenseCategories::class)->create($this->freshCompany(), $name, null, true, null)
+            : $container->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null))->getId()->toRfc4122(), ['Visserie', 'Quincaillerie', 'Divers']);
+        $filed = match ($holder) {
+            'expense' => $container->get(ManageExpenses::class)->create($this->freshCompany(), new ExpenseInput(new ExpenseDetails(self::heldNow(), 'Loyer'), [['amountNet' => '500', 'taxComponentIds' => []]]), null)->getId()->toRfc4122(),
+            'vendor' => $container->get(ManageVendors::class)->create($this->freshCompany(), new VendorInput('FRN-0001', new VendorProfile('Sotumag'), true), null)->getId()->toRfc4122(),
+            default => $this->productId,
+        };
+        $file = fn (string $category): int|string => $this->em()->getConnection()->executeStatement("UPDATE $holder SET $column = ? WHERE id = ?", [$category, $filed]);
+        $file($merged);
+        $arguments = ['company' => $this->companyId(), 'holder' => $holder, 'act' => $act, 'subject' => $subject, 'filed' => $filed, 'merged' => $merged, 'kept' => $kept, 'actor' => $owner, 'signal' => Signal::draw()];
+        if ('undo' === $act) {
+            $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $kept, 'ids' => [$merged]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+            $arguments['merge'] = $this->stringAt($this->json(), 'id');
+            // Filed elsewhere since, so that the save names the category kept anew.
+            $file($other);
+        }
+        if ('delete' === $act) {
+            $this->em()->getConnection()->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'company', 'level_id' => $this->companyId(), 'key' => 'records.configuration_links', 'value' => '"clear"', 'updated_at' => '2026-10-20 08:00:00']);
+        }
+
+        $outcomes = Race::run(FileWhileItsCategoryGoes::class, 2, $arguments);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        [$under, $standing] = match ($act) {
+            'merge' => [$kept, 1],
+            // What the merge moved and names the record kept is the merged one's again.
+            'undo' => [$merged, 2],
+            default => [null, 0],
+        };
+        self::assertSame($under, $this->em()->getConnection()->fetchOne("SELECT $column::text FROM $holder WHERE id = ?", [$filed]));
+        self::assertSame($standing, $this->rows("SELECT count(*) FROM $subject WHERE id IN (?, ?)", $merged, $kept));
+    }
+
+    /** @return iterable<string, array{string}> how the category of goods being received goes */
+    public static function theirCategoryGoes(): iterable
+    {
+        yield 'merged' => ['merge'];
+        yield 'the merge undone' => ['undo'];
+    }
+
+    /**
+     * A delivery only names its goods, line after line in its own order: a merge of their category, or its undo, holding
+     * them against being named too waited for one and kept the other from it, and PostgreSQL ended one of the two.
+     */
+    #[DataProvider('theirCategoryGoes')]
+    public function testGoodsReceivedWhileTheirCategoryGoesAreNotHeldBack(string $act): void
+    {
+        $owner = $this->owner();
+        $container = static::getContainer();
+        [$merged, $kept] = array_map(fn (string $name): string => $container->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
+        $goods = [$this->productId, $this->serialProduct(ProductTracking::None, 'ART-002')];
+        sort($goods);
+        self::assertSame(2, $this->em()->getConnection()->executeStatement('UPDATE product SET category_id = ? WHERE id IN (?, ?)', [$merged, ...$goods]));
+        $before = $this->rows('SELECT count(*) FROM stock_movement WHERE company_id = ?', $this->companyId());
+        $arguments = ['company' => $this->companyId(), 'act' => $act, 'subject' => 'product_category', 'merged' => $merged, 'kept' => $kept, 'low' => $goods[0], 'high' => $goods[1], 'place' => $this->defaultPlace(), 'actor' => $owner, 'signal' => Signal::draw()];
+        if ('undo' === $act) {
+            $this->postJson($this->path('record-merges'), ['subject' => 'product_category', 'keptId' => $kept, 'ids' => [$merged]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+            $arguments['merge'] = $this->stringAt($this->json(), 'id');
+        }
+
+        $outcomes = Race::run(ReceiveWhileTheirCategoryGoes::class, 2, $arguments);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertSame(2, $outcomes[0]->value, 'both lines received');
+        self::assertSame($before + 2, $this->rows('SELECT count(*) FROM stock_movement WHERE company_id = ?', $this->companyId()));
+        self::assertSame(2, $this->rows('SELECT count(*) FROM product WHERE category_id = ?', 'undo' === $act ? $merged : $kept));
+    }
+
+    /** The vendor's page saves in the order an import does: a merge that took the vendor before the category would else be ended by it. */
+    public function testAVendorSavedFromItsPageIsHeldBeforeTheCategoryItNames(): void
+    {
+        $container = static::getContainer();
+        $category = $container->get(ManageExpenseCategories::class)->create($this->freshCompany(), 'Visserie', null, true, null)->getId()->toRfc4122();
+        $vendor = $container->get(ManageVendors::class)->create($this->freshCompany(), new VendorInput('FRN-0001', new VendorProfile('Sotumag'), true), null)->getId()->toRfc4122();
+
+        $outcomes = Race::run(ReviseVendorWhileItIsHeld::class, 2, ['company' => $this->companyId(), 'vendor' => $vendor, 'category' => $category, 'signal' => Signal::draw()]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertSame($category, $this->em()->getConnection()->fetchOne('SELECT default_expense_category_id::text FROM vendor WHERE id = ?', [$vendor]));
+    }
+
+    /** An issue holds its draft, then the stock of what it sells; so does an erasure of the drafts and the stock together. */
+    public function testTheDraftsAndTheStockErasedWhileADraftIsIssuedWaitForTheIssue(): void
+    {
+        $owner = $this->owner();
+        $invoice = $this->draft('invoices', $this->customer());
+        // Allowed whatever is on hand, a sale's goods leave through the worker once it is issued; refused or asked, in the issue itself.
+        self::assertSame(1, $this->em()->getConnection()->executeStatement("UPDATE setting SET value = '\"refuse\"' WHERE key = 'stock.sale_without_stock' AND company_id = ?", [$this->companyId()]));
+
+        $outcomes = Race::run(EraseWhileIssuing::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'actor' => $owner, 'signal' => Signal::draw()]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertSame(1, $this->rows("SELECT count(*) FROM invoice WHERE id = ? AND status = 'issued'", $invoice), 'what was issued stays');
+        self::assertSame(1, $this->rows("SELECT count(*) FROM stock_movement WHERE source_type = 'invoice' AND source_id = ?", $invoice), 'and its goods left with it');
+        self::assertSame(0, $this->rows('SELECT count(*) FROM (SELECT 1 FROM stock_movement WHERE company_id = ? GROUP BY product_id, location_id HAVING sum(quantity) <> 0) AS held', $this->companyId()), 'nothing left in stock');
     }
 
     /** @return iterable<string, array{string}> every table whose records a person moves under one another */

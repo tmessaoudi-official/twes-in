@@ -70,6 +70,9 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-30 01:15] ASSUMED (review): Round F, subscription: a payment typed while one is being sent stays on the screen once that one is declared, counted as unsaved. Basis: nothing typed is lost, the platform's own rule for a company opened. Alternatives: the form closed, as before.
 - [2026-12-30 01:27] ASSUMED (review): Round F, numbering: a format printing the month without its year is read against the numbers of all twelve months, since they come round; an establishment put back over numbers documents carry says them, and one over a series that merely prints the same is refused as before. Basis: a refusal names what is wrong and the way out. Alternatives: refuse every format without its year, which the law does not ask.
 - [2026-12-30 01:27] ASSUMED (review): Round F, merges: a merge, and its undo, hold the lots and the stock before the records' own rows, in the order a receipt holds them. Basis: the one order of locks; PostgreSQL ended one of the two otherwise. Alternatives: none kept.
+- [2026-12-30 03:11] ASSUMED (review): Round F, locks: a record filed under a category (an expense, a product, a vendor's default) is held before it by a merge, its undo and a delete that empties the link, said by heldFirst() on its reference; a price list is not, as its save names its customer first. Basis: the one order of locks, each proven by a race that ends in a deadlock without it. Alternatives: every moving link held first (refused: new deadlocks for the saves that name first).
+- [2026-12-30 03:11] ASSUMED (review): Round F, numbering: a series saved while the clock is ahead is not held against the days in between; said in the runbook, and an issue refuses a number already taken. Basis: the real date cannot be known while the clock is wrong, and no number is given twice. Alternatives: every period since the last document read at each save (kept for S1.9b's answer).
+- [2026-12-30 08:36] AGREED: Round F's fifth reading: its three points are fixed with race tests and the whole gate, with no sixth review; everything is committed, pushed and green, then a status report, then stop (the developer, 2026-12-30, by question).
 
 ## Formal Plan
 
@@ -124,9 +127,15 @@ Where each stands:
   a record coming back from the bin against what changed since (deposits, series), locks of several lots taken in one order,
   a mark that names one place or computer read as another's, a test helper that opens its page unseen by its gate. A clean
   round F would not have closed anything: what round E left unread is still owed, its list on the developer's computer.
-  A review of the fixes themselves then found nine smaller points (P3), all fixed the same night.
+  A review of the fixes themselves, in five turns, found seventeen smaller points more (four P2, the others P3), fixed as
+  they came or kept as a limit the runbook says: two people at work at once whom the database ended one of (a merge, its undo, an import, a delete, an erasure
+  against a save, a receipt or an issue), numbers a clock run ahead gave in a later month, a yearly archive never finished
+  read as made, two halves of one account change left apart, and a company switch stored early, which let a logout made at the
+  same moment be undone (taken back before it was ever committed). The fifth turn's own fixes were read by no reviewer, as
+  the developer chose; their races were seen red first. A clock two weeks ahead was tried on the real restic: the
+  off-site copies keep every real day.
   Two more advisories came out while it was built (Centrifugo's six and minimatch's, 2026-12-29), taken by their fixed releases.
-  Certified by execution: 106 race tests, 390 cases of the backup steps, each fix's sabotage; the first run of those sabotages
+  Certified by execution: 124 race tests, 430 cases of the backup steps, each fix's sabotage; the first run of those sabotages
   found two behaviours of the backup steps no case held (a copy moved elsewhere is late at once, the yearly archive's year is
   the shop's), now held.
 
@@ -144,7 +153,9 @@ Where each stands:
 ### Needs research
 ### Fragile
 ### Known issues
-- 2026-12-30, round F's doubts, none reproduced: another tab asking within the moment a company switch commits could show the company left until its next read; a process stopped between the two steps of one account change would leave the second undone; a shop's clock two weeks ahead makes the off-site copies' own rule drop the real days; the on-site check compares backup labels a half-hourly backup may change meanwhile; erasing drafts with the stock while a note is validated may answer busy; a lot's date corrected after a merge returns to the old one when the merge is undone.
+- 2026-12-30, round F's doubts, none reproduced: the on-site check compares backup labels a half-hourly backup may change meanwhile; the undo of a large import reads every movement of its run, its time not measured; a draft written with a product while that product's merge waits, then issued before it ends, may answer busy once; a lot's date corrected after a merge returns to the old one when the merge is undone.
+- 2026-12-30: another tab told of a company switch reads the session as soon as it hears, a moment before the switching request stores it: it could then show the company left until it is reloaded. Reasoned from the code, never seen; storing it early undid a logout, so the way out is to tell the tabs after the answer is sent.
+- 2026-12-30: a yearly archive that failed on a computer lost before the next day's retry reads as made on its replacement (docs/RUNBOOK.md, « The yearly archive »).
 - 2026-12-30, not read by round F: the recurring documents' files, sixteen API tests beyond their changed parts, and what round E left unread.
 - 2026-12-24, a chosen value is read whole in every descriptor form now; the `app-select` placed by hand outside one (`git grep '<app-select' -- web/src/app`: the document lines, « Mon compte », the members, the platform, the price lists, the barcodes, the import, the texts) still keep one line, not looked at one by one on a tablet.
 - 2026-12-24, seen and left: a contact deleted and put back after a merge's undo gave its role to another does not take it again, and says so.

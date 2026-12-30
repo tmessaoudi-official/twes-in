@@ -54,7 +54,7 @@ echo "restic $*${RESTIC_SHOW_KEY:+ key=$AWS_ACCESS_KEY_ID secret=${AWS_SECRET_AC
 # check answers CHECK_STATUS alone when it is given.
 [[ " $* " != *" check "* || -z "${CHECK_STATUS:-}" ]] || exit "$CHECK_STATUS"
 # A repository found missing reads back once it has been made.
-[[ " $* " == *" cat config "* ]] && { if grep -qE ' init( |$)' "$TMPDIR/calls" || [[ "${RESTIC_MISSING:-0}" == 0 ]]; then printf '{\n  "version": 2,\n  "id": "0ff5e7"\n}\n'; exit 0; fi; exit "$RESTIC_MISSING"; }
+[[ " $* " == *" cat config "* ]] && { if grep -qE ' init( |$)' "$TMPDIR/calls" || [[ "${RESTIC_MISSING:-0}" == 0 ]]; then printf '{\n  "version": 2,\n  "id": "%s"\n}\n' "${REPOSITORY_ID-0ff5e7}"; exit 0; fi; exit "$RESTIC_MISSING"; }
 # The snapshots kept: SNAPSHOTS, or those of the tag asked when it is the one TAGGED names.
 if [[ " $* " == *" snapshots "* ]]; then
   if [[ -n "${TAGGED:-}" ]]; then [[ " $* " == *" --tag $TAGGED "* || "$*" == *" --tag $TAGGED" ]] && echo "${SNAPSHOTS:-[{\"short_id\":\"5a1\"}]}" || echo '[]'; else echo "${SNAPSHOTS:-null}"; fi
@@ -287,11 +287,20 @@ out=$(STEP="elsewhere yearly" run YEARLY_REPOSITORY=s3:b/yearly); check "  not w
 [[ ! -e "$O/offsite-check.place" ]]; check "  nor a place for a step never done" $? 0 "" ""
 echo s3:a/offsite > "$O/offsite.place"; out=$(STEP=run run OFFSITE_REPOSITORY=s3:b/offsite); check "  a place written stays through another start" $? 0 "$(cat "$O/offsite.place")" "s3:a/offsite"
 rm -rf "$O"; done_ago offsite 1; out=$(STEP=run run OFFSITE_REPOSITORY=); out=$(STEP="elsewhere offsite" run OFFSITE_REPOSITORY=s3:b/offsite); check "  off as it starts, on later: made elsewhere" $? 0 "$out" ""
+# On to that same bucket, nothing written here can tell it from another shop's: refused in words true of both, never copied.
+rm -rf "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "    its own old bucket or another shop's: refused as not known to be its own" $? 1 "$out" "nothing here says they are this folder's"
 # A year's archive begun on the year's last evening, over after midnight, is that year's: the clock moves once restic ran.
 rm -rf "$O"; printf '#!/usr/bin/env bash\n[[ "$*" != *-d* ]] || exec %q "$@"\ngrep -q "restic.* cat config\|restic.*snapshots" "$TMPDIR/calls" 2>/dev/null && at="2027-01-01 00:20Z" || at="2026-12-31 23:40Z"\nexec %q -d "$at" "$@"\n' "$(command -v date)" "$(command -v date)" > "$TMPDIR/bin/date"; chmod +x "$TMPDIR/bin/date"
 out=$(STEP=yearly run TZ=UTC OFFSITE_REPOSITORY=s3:b/offsite YEARLY_REPOSITORY=s3:b/yearly); check "a year's archive over after midnight on its last day: told as that year's" $? 0 "$(cat "$O/yearly")" "2026-12-31T23:40:00Z ok"
 check "  the clock having moved meanwhile" 0 0 "$(TZ=UTC PATH="$TMPDIR/bin:$PATH" date +%Y)$(calls)" "2027"
 rm "$TMPDIR/bin/date"
+# So is every copy dated, by when it began: what changed while it ran is not promised to be in it.
+for step in copy files offsite; do
+  rm -rf "$O"; printf '#!/usr/bin/env bash\n[[ "$*" != *-d* ]] || exec %q "$@"\ngrep -q "restic.* backup " "$TMPDIR/calls" 2>/dev/null && at="2026-06-02 03:20Z" || at="2026-06-02 01:40Z"\nexec %q -d "$at" "$@"\n' "$(command -v date)" "$(command -v date)" > "$TMPDIR/bin/date"; chmod +x "$TMPDIR/bin/date"
+  out=$(STEP=$step run TZ=UTC OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS=null); check "$step: dated by when it began" $? 0 "$(cat "$O/$step")" "2026-06-02T01:40:00Z ok"
+  check "  its next run counted from when it ended" 0 0 "[$(cat "$O/$step.ok")]" "[$(date -d '2026-06-02 03:20Z' +%s)]"
+  rm "$TMPDIR/bin/date"
+done
 # The same folder's name on another Google account is another place, which the access given tells apart.
 G=rclone:drive:twes-in-a/offsite
 rm -rf "$O" "$S"; mkdir -p "$S"; out=$(STEP=offsite run OFFSITE_REPOSITORY=$G OFFSITE_DRIVE_TOKEN=first SNAPSHOTS=null); check "a Drive's copy names the access it was made with" $? 0 "$(cat "$O/offsite.place")" "$G "
@@ -304,7 +313,7 @@ echo "$G" > "$O/offsite.place"; out=$(STEP="elsewhere offsite" run OFFSITE_REPOS
 # copy would be the latest there, and the restore under way would bring the empty shop back.
 rm -rf "$O" "$S"; mkdir -p "$S"
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]')
-check "a new folder where the bucket holds a shop's backups: refused, saying what to do" $? 1 "$out" "bring it back first"
+check "a new folder where the bucket holds a shop's backups: refused, saying what to do" $? 1 "$out" "bring them back first"
 [[ "$(calls)" != *" backup "* ]]; check "  nothing copied over them" $? 0 "$(calls)" ""
 check "  the reason kept for twes tick" 0 0 "$(cat "$O/offsite")" "failed the off-site copy already holds a shop's backups"
 out=$(STEP=offsite run OFFSITE_REPOSITORY=s3:b/offsite SNAPSHOTS='[{"short_id":"5a1"}]'); check "  and refused again the next time" $? 1 "$out" "nothing copied"
@@ -462,6 +471,25 @@ check "  said" 0 0 "$out" "the archive of $YEAR is made"
 out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR"); check "  the next day: read back, the next part" $? 0 "$(calls)" "check --read-data-subset=2/84|"
 [[ "$(calls)" != *" backup "* ]]; check "  never made twice in a year" $? 0 "$(calls)" ""
 rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$((YEAR - 1))" DUMP_KEYS= SNAP_HOLDS=); check "last year's alone: this year's made" $? 0 "$(calls)" " backup --json --tag yearly --tag $YEAR"
+# The archive is in the repository before its files are held against the dump's names, so one that failed there, or was
+# stopped, is found under its year the next day: made again, never taken as made.
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$((YEAR - 1))" DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=); check "a year's archive missing a file its dump names: failed" $? 1 "$(cat "$O/yearly")" "failed yearly exited 1"
+out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR" DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=companies/c1/f1); check "  the next day, though its year is there: made again" $? 0 "$(calls)" " backup --json --tag yearly --tag $YEAR"
+check "    said" 0 0 "$out" "the archive of $YEAR is made"
+out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR"); [[ "$(calls)" != *" backup "* ]]; check "  the day after: whole, so left" $? 0 "$(calls)" "check --read-data-subset"
+echo "$YEAR beef01" > "$O/yearly.making"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR"); [[ "$(calls)" != *" backup "* ]]; check "  one that failed in another repository says nothing of this one's" $? 0 "$(calls)" "check --read-data-subset"
+echo "$((YEAR - 1)) 0ff5e7" > "$O/yearly.making"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR"); [[ "$(calls)" != *" backup "* ]]; check "  nor one of another year" $? 0 "$(calls)" "check --read-data-subset"
+# What failed is a repository's, known by the id it keeps itself: the shop's Drive given again under a new access, or an
+# address written another way, is the same one, and one failed meanwhile elsewhere takes nothing from what this one owes.
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=rclone:drive:twes-in/yearly OFFSITE_DRIVE_TOKEN=1//one SNAPSHOTS='[]' DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=)
+out=$(STEP=yearly run YEARLY_REPOSITORY=rclone:drive:twes-in/yearly OFFSITE_DRIVE_TOKEN=1//two TAGGED="yearly,$YEAR" DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=companies/c1/f1)
+check "  one failed on a Drive whose access was renewed since: made again" $? 0 "$(calls)" " backup --json --tag yearly --tag $YEAR"
+rm -rf "$O"; for id in a11a11 b22b22; do out=$(STEP=yearly run YEARLY_REPOSITORY=$Y REPOSITORY_ID=$id SNAPSHOTS='[]' DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=); done
+check "  failed in one repository, then in another: both owed" 0 0 "$(tr '\n' ' ' < "$O/yearly.making")" "$YEAR a11a11 $YEAR b22b22"
+out=$(STEP=yearly run YEARLY_REPOSITORY=$Y REPOSITORY_ID=a11a11 TAGGED="yearly,$YEAR" DUMP_KEYS=companies/c1/f1 SNAP_HOLDS=companies/c1/f1)
+check "    back in the first: made again" $? 0 "$(calls)" " backup --json --tag yearly --tag $YEAR"
+check "    the other's still owed, and it alone" 0 0 "[$(tr '\n' ' ' < "$O/yearly.making")]" "[$YEAR b22b22 ]"
+rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y REPOSITORY_ID= TAGGED="yearly,$YEAR"); check "  a repository naming no id: failed, not taken as made" $? 1 "$out" "names no id"
 rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y TAGGED="yearly,$YEAR" CHECK_STATUS=1)
 check "a yearly archive found damaged: failed, saying which" $? 1 "$(cat "$O/yearly" 2>&1)" "failed the yearly archives are damaged"
 rm -rf "$O"; out=$(STEP=yearly run YEARLY_REPOSITORY=$Y RESTIC_MISSING=1); check "a bucket that cannot be read: nothing made there" $? 1 "$out" "nothing made"
@@ -842,6 +870,11 @@ check "what the data check found on the copy: a failed outcome, which tick tells
 check "  the restore check itself still done" 0 0 "$(cat "$O/restore-check" 2>&1)" " ok"
 serve 20; out=$(served not-run); wait "$serving"
 check "a data check tick could not run: said, never a failure" 0 0 "$(cat "$O/restore-check-data" 2>&1)" " not run by twes tick"
+# Its lock let go and taken again while it serves: dated by when it first took it.
+rm -rf "$O"; printf '#!/usr/bin/env bash\n[[ "$*" != *-d* ]] || exec %q "$@"\ngrep -q "pg_dump -h" "$TMPDIR/calls" 2>/dev/null && at="2026-06-02 03:20Z" || at="2026-06-02 01:40Z"\nexec %q -d "$at" "$@"\n' "$(command -v date)" "$(command -v date)" > "$TMPDIR/bin/date"; chmod +x "$TMPDIR/bin/date"
+out=$(STEP=restore-check run TZ=UTC RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR=0); check "a served restore check: dated by when it began" $? 0 "$(cat "$O/restore-check")" "2026-06-02T01:40:00Z ok"
+check "  what the data check found, by when it was said" 0 0 "$(cat "$O/restore-check-data")" "2026-06-02T03:20:00Z not run"
+rm "$TMPDIR/bin/date"
 rm -rf "$O"; out=$(STEP=restore-check run RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR=20 AMCHECK_STATUS=2)
 [[ ! -e "$O/restore-check-data" ]]; check "a copy its own checks find damaged is never served" $? 0 "$(cat "$O/restore-check" 2>&1)" "failed"
 rm -rf "$O"; out=$(STEP=restore-check run RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR=1)

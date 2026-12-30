@@ -32,6 +32,25 @@ final class RecordReferenceCoverageTest extends KernelTestCase
         self::assertSame([], RecordReferenceCoverage::unaccounted($this->connection(), $this->catalogue()));
     }
 
+    /**
+     * A record whose save takes its row before what it names is held before those by a merge too. One saved the other way
+     * round, the record named held first, is listed here: a merge takes it after, as its save does.
+     */
+    public function testEveryRecordAMergeMovesSaysWhichIsHeldFirst(): void
+    {
+        $subjects = $this->catalogue()->subjects();
+        $after = [];
+        foreach ($this->catalogue()->references() as $reference) {
+            $filed = null !== $reference->subject && null !== ($subjects[$reference->subject] ?? null)?->mergedAway && $reference->table !== $reference->subject && isset($subjects[$reference->table]);
+            if ($filed && \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true) && null === $reference->movesWhereColumn && !$reference->heldFirst) {
+                $after[] = $reference->table.'.'.$reference->column;
+            }
+        }
+
+        // A contact is written under its customer's lock; a price list's save takes no lock of its own.
+        self::assertSame(['contact.customer_id', 'price_list.customer_id'], $after);
+    }
+
     public function testTheVendorIsASubject(): void
     {
         self::assertArrayHasKey('vendor', $this->catalogue()->subjects());

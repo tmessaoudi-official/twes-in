@@ -77,6 +77,12 @@ final readonly class RemoveRecords implements DeclaresAuditActions
         $chosen = self::chosen($ids, $this->limits);
 
         return $this->transactions->run(function () use ($company, $subject, $chosen, $actorUserId): RecordRemoval {
+            $clearing = $this->links->cleared($company);
+            $naming = $this->catalogue->counted($subject->table);
+            if ($clearing) {
+                // What a save holds before it names a record, a delete emptying that link holds first too, as a merge does.
+                $this->store->lockDocumentsToMove($company->getId(), $chosen, self::of($naming, RecordUse::Cleared));
+            }
             $labels = $this->store->lockedLabels($company->getId(), $subject, $chosen);
             if (\count($labels) !== \count($chosen)) {
                 throw new UnknownRecords(\sprintf('The company has not every %s asked for.', $subject->table));
@@ -85,7 +91,6 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             if (MergedAway::Aliased === $subject->mergedAway && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, $chosen)) {
                 throw new MergeAlias(\sprintf('A %s merged into another is not deleted.', $subject->table));
             }
-            $naming = $this->catalogue->counted($subject->table);
             $used = $this->uses->of($company, $subject->table, $chosen);
             if ([] !== $used) {
                 $records = [];
@@ -112,7 +117,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
                 }
             }
             // The links first: their foreign keys hold the records until they are emptied. Used, they refused the delete above.
-            $emptied = $this->links->cleared($company) ? $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Cleared)) : [];
+            $emptied = $clearing ? $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Cleared)) : [];
             // A row only placed on the record is taken off it whatever the company chose, and put back with it: nothing to say.
             $unplaced = $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Placed));
             // Nor is the link of a record merged away anything to say: it is shown nowhere.

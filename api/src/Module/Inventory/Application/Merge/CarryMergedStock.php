@@ -97,8 +97,10 @@ final readonly class CarryMergedStock
 
     /**
      * What every writer of stock holds before the products' own rows, held as they hold it, so the merge takes it before
-     * those rows too: the lots, then the stocks. A lot opened while this waited is held by `carry`, after the stocks: a
-     * receipt of that very lot in that moment is the one meeting left, which PostgreSQL ends and the person reads as busy.
+     * those rows too: the lots, then the stocks. Three meetings are left, which PostgreSQL ends: a receipt of the very lot
+     * opened while this waited, which `carry` holds after the stocks; a draft written with the product after the documents
+     * were held, then issued while this waited; and a file, which takes its products in the order of its rows. The person
+     * reads the first two as busy; the worker runs the file again.
      *
      * @param non-empty-list<Uuid> $mergedIds
      */

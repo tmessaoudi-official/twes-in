@@ -347,23 +347,39 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         ));
     }
 
-    public function lockMoved(Uuid $companyId, Uuid $mergeId, array $naming): void
+    public function lockDocumentsToMove(Uuid $companyId, array $mergedIds, array $naming): void
+    {
+        foreach (self::byDocument($naming) as [$document, $reference]) {
+            [$condition, $parameters] = $this->naming($reference, $companyId, $mergedIds);
+            if (null !== $reference->movesWhereColumn) {
+                [$moving, $more] = $this->moving($reference);
+                $condition .= ' AND '.$moving;
+                $parameters = [...$parameters, ...$more];
+            }
+            $this->lockDocuments($companyId, $document, $reference, $condition, $parameters);
+        }
+    }
+
+    public function lockMovedDocuments(Uuid $companyId, Uuid $mergeId, array $naming): void
+    {
+        foreach (self::byDocument($naming) as [$document, $reference]) {
+            $this->lockDocuments($companyId, $document, $reference, 'id IN (SELECT m.row_id FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column)', [
+                'merge' => $mergeId->toRfc4122(),
+                'table' => $reference->table,
+                'column' => $reference->column,
+            ]);
+        }
+    }
+
+    public function lockMoved(Uuid $companyId, Uuid $mergeId): void
     {
         $parameters = ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122()];
         foreach ($this->connection->fetchAllAssociative('SELECT DISTINCT table_name, column_name FROM record_merge_move WHERE removal_id = :merge AND company_id = :company ORDER BY 1, 2', $parameters) as $moved) {
             $table = self::text($moved['table_name']);
             $column = self::text($moved['column_name']);
             $rows = 'SELECT m.row_id FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column';
-            foreach ($naming as $reference) {
-                if ($reference->table === $table && $reference->column === $column && null !== $reference->parentTable && null !== $reference->parentKey) {
-                    $this->connection->executeQuery(
-                        \sprintf('SELECT p.id FROM %1$s p WHERE p.company_id = :company AND p.id IN (SELECT t.%2$s FROM %3$s t WHERE t.id IN (%4$s)) ORDER BY p.id FOR UPDATE', $this->name($reference->parentTable), $this->name($reference->parentKey), $this->name($table), $rows),
-                        [...$parameters, 'table' => $table, 'column' => $column],
-                    );
-                }
-            }
             $this->connection->executeQuery(
-                \sprintf('SELECT t.id FROM %1$s t WHERE t.company_id = :company AND t.id IN (%2$s) ORDER BY t.id FOR UPDATE', $this->name($table), $rows),
+                \sprintf('SELECT t.id FROM %1$s t WHERE t.company_id = :company AND t.id IN (%2$s) ORDER BY t.id FOR NO KEY UPDATE', $this->name($table), $rows),
                 [...$parameters, 'table' => $table, 'column' => $column],
             );
         }
@@ -905,6 +921,43 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         $this->connection->executeStatement('DELETE FROM record_merge_move WHERE removal_id = :removal AND company_id = :company', $parameters);
 
         return $this->unnamedFiles->among($companyId, $named);
+    }
+
+    /**
+     * The references a merge moves for some of a document's states only and those that say so (`heldFirst`), each with the
+     * document's table, in one order for every merge and undo: these are the rows a document's own act, or a record's own
+     * save, holds first.
+     *
+     * @param list<RecordReference> $naming
+     *
+     * @return list<array{string, RecordReference}>
+     */
+    private static function byDocument(array $naming): array
+    {
+        $documents = [];
+        foreach ($naming as $reference) {
+            if (null !== $reference->movesWhereColumn || $reference->heldFirst) {
+                $documents[] = [$reference->parentTable ?? $reference->table, $reference];
+            }
+        }
+        usort($documents, static fn (array $a, array $b): int => [$a[0], $a[1]->table, $a[1]->column] <=> [$b[0], $b[1]->table, $b[1]->column]);
+
+        return $documents;
+    }
+
+    /**
+     * A record held only while its link moves may still be named meanwhile (FOR NO KEY UPDATE): a receipt names its products
+     * line after line in its own order, and would be waited for on one while it waits for another. Its own save still waits.
+     *
+     * @param array<string, string> $parameters what the condition on the naming rows is matched on
+     */
+    private function lockDocuments(Uuid $companyId, string $document, RecordReference $reference, string $condition, array $parameters): void
+    {
+        $named = \sprintf('SELECT held.id FROM %1$s AS held WHERE held.company_id = :company AND held.id IN (SELECT %2$s FROM %3$s WHERE %4$s)', $this->name($document), null === $reference->parentTable ? 'id' : $this->name((string) $reference->parentKey), $this->name($reference->table), $condition);
+        $this->connection->executeQuery(
+            $named.($reference->heldFirst ? ' ORDER BY held.id FOR NO KEY UPDATE OF held' : ' ORDER BY held.id FOR UPDATE OF held'),
+            [...$parameters, 'company' => $companyId->toRfc4122()],
+        );
     }
 
     /**

@@ -83,6 +83,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             $run = $this->refuseWhatCannotGo($this->runs->lockedOfId($company->getId(), $runId));
             $now = $this->clock->now();
 
+            $this->stock->hold($company, $runId);
             // Before anything goes: a record the file changed may have been pointed at one it created, which is then in use.
             $import = $this->imports->declaration($run->getSubject());
             $changes = $this->changes->putBack($company, $import, $this->runs->changedBy($company->getId(), $runId), $actorUserId);

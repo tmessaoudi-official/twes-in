@@ -14,8 +14,10 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 /** The parts « Effacer des données » offers, in the page's order, and what every module declared about them. */
 final readonly class ErasureCatalogue
 {
+    /** The part of the documents not issued yet, which an issue holds before anything else. */
+    public const string DRAFTS = 'drafts';
     /** The parts built so far; the page lists them in this order. */
-    public const array PARTS = ['stock_map', 'drafts', 'products', 'customers', 'vendors', 'stock_reset'];
+    public const array PARTS = ['stock_map', self::DRAFTS, 'products', 'customers', 'vendors', 'stock_reset'];
 
     /** @var list<DeclaresErasure> */
     private array $declarations;

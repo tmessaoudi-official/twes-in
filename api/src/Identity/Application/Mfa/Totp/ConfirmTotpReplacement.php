@@ -70,7 +70,7 @@ final readonly class ConfirmTotpReplacement implements DeclaresAuditActions
             throw new SecondFactorRefused();
         }
 
-        $codes = $this->transactions->run(function () use ($userId, $waiting, $timestep, $now): array {
+        return $this->transactions->run(function () use ($userId, $waiting, $timestep, $now, $currentSessionId): array {
             // Read again under the row lock: the same code sent twice finds the replacement already made.
             $user = $this->users->lockedOfId($userId) ?? throw new SecondFactorRefused();
             if ($user->getTotpReplacementSecret() !== $waiting) {
@@ -81,14 +81,12 @@ final readonly class ConfirmTotpReplacement implements DeclaresAuditActions
             $codes = $this->issueRecoveryCodes->handle($user, $now);
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REPLACED, $user->getId(), []));
             $this->notices->tell($user->getId(), SecurityChange::AuthenticatorReplaced);
+            // With the replacement or not at all: the code is spent, so sessions left open by a stop in between had no
+            // second try.
+            $this->sessions->endOthers($user, $currentSessionId);
 
             return $codes;
         });
-
-        $user = $this->users->ofId($userId) ?? throw new SecondFactorRefused();
-        $this->sessions->endOthers($user, $currentSessionId);
-
-        return $codes;
     }
 
     public function auditActions(): array

@@ -410,6 +410,9 @@ fourteen days' prune were tried on the drill's bucket (`make backup-drill`); a r
 
 - « Sauvegarde en échec : yearly »: read `… logs backup`. A bucket out of reach is tried again the next day; « damaged » is
   « A read-back found damage » above, with `restic -r <the yearly repository>` in place of the files' own.
+- What says that a year's archive in the bucket failed stays on the computer that made it. If that computer is lost before
+  the archive is made again, the next day, its replacement takes the year as archived: when the last « yearly » message
+  before the loss was a failure, make that year's copy on a drive too, `twes yearly <folder>`, which is read back whole.
 - To read a year again, on any machine with Docker, the image as `~/.twes-in/releases/<commit>.env` names it
   (`TWES_DATABASE_IMAGE`), a file `yearly.env` of mode 600 holding `RESTIC_PASSWORD=<BACKUP_FILES_PASSPHRASE>`, and the drive's folder:
 
@@ -789,6 +792,9 @@ nothing new is numbered until this is done.
    there: those numbers were given, and giving them again would number two documents alike. Such a series stays
    refused until the clock reaches its last number's period. Do not edit the series: call the developer, who asks the
    company's accountant what the law there wants (an open question, stable-release plan row S1.9b).
+   A series given its format, or an establishment added, while the clock was ahead was held against the numbers of that
+   day and later alone. Should issuing refuse a number as already taken once the clock is right, give that series
+   another format under « Paramètres › Numérotation »: it is then held against every number given.
 6. The copies made meanwhile are dated on days still to come. Nothing removes them, and a restore passes them over
    (`twes recover`, `twes import`, `twes-backup restore-files`): it takes the newest copy dated before now and says which
    day's, and how many it left. `latest`, asked of restic by hand, is still one of them.

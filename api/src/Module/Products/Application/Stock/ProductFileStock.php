@@ -23,6 +23,12 @@ interface ProductFileStock
     public function offered(Company $company): bool;
 
     /**
+     * Holds the product's stock until the transaction ends, before the row holds the product itself: every writer of
+     * stock takes the two in that order.
+     */
+    public function hold(Uuid $productId): void;
+
+    /**
      * Goods added where the row says, or where the product can only mean: `$locationCode`, else `$homeLocationId`,
      * else the product's home, else the only establishment's default place. `$unitCost` is the row's own cost; none
      * leaves it to the company's fallback (import.stock_cost_fallback): the product's cost, or the average.
