@@ -318,23 +318,25 @@ final class NumberingSeriesTest extends TestCase
 
     public function testOnceADocumentCarriesANumberTheSequenceIsFrozenButItsFormatIsNot(): void
     {
+        // The same year as the number: in a later one the yearly sequence rightly starts again at one.
+        $now = new \DateTimeImmutable('2026-09-14 10:00');
         $series = self::series();
-        $series->allocate(new \DateTimeImmutable('2026-09-14'), new \DateTimeImmutable());
+        $series->allocate(new \DateTimeImmutable('2026-09-14'), $now);
 
         try {
-            $series->revise(new NumberFormat('FAC-{YYYY}-{SEQ:5}'), ResetPeriod::Yearly, 1, new \DateTimeImmutable());
+            $series->revise(new NumberFormat('FAC-{YYYY}-{SEQ:5}'), ResetPeriod::Yearly, 1, $now);
             self::fail('The sequence was moved back after a document carried a number.');
         } catch (InvalidNumbering $refused) {
             self::assertSame('nextNumber', $refused->field);
         }
         try {
-            $series->revise(new NumberFormat('FAC-{YYYY}-{SEQ:5}'), ResetPeriod::Yearly, 9, new \DateTimeImmutable());
+            $series->revise(new NumberFormat('FAC-{YYYY}-{SEQ:5}'), ResetPeriod::Yearly, 9, $now);
             self::fail('The sequence skipped numbers after a document carried a number.');
         } catch (InvalidNumbering $refused) {
             self::assertSame('nextNumber', $refused->field);
         }
 
-        self::assertTrue($series->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Yearly, 2, new \DateTimeImmutable()));
+        self::assertTrue($series->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Yearly, 2, $now));
         self::assertSame('F26-0002', $series->preview(new \DateTimeImmutable('2026-09-14')));
     }
 
