@@ -138,6 +138,9 @@ Where each stands:
   Certified by execution: 124 race tests, 430 cases of the backup steps, each fix's sabotage; the first run of those sabotages
   found two behaviours of the backup steps no case held (a copy moved elsewhere is late at once, the yearly archive's year is
   the shop's), now held.
+- Chaos and load, owed on round F's tree, run 2027-01-02 from a cloud session on `cd34f0edd`: `make chaos` green (568 sales
+  through four kills, nothing lost or kept twice); `make load` green (the slowest p95 386 ms of 500), which measures that
+  machine and not the promise, still to be measured on the PC.
 
 ### Blocked
 ### Needs input
