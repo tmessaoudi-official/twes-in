@@ -1,9 +1,9 @@
 {
   "package": "zxing-wasm",
-  "version": "3.1.9",
-  "integrity": "sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==",
+  "version": "3.1.10",
+  "integrity": "sha512-VcIijp+87jFDv4Wc4Iamj9m8GV8kyHdmrAhnlBMzam6O3K9Z+rg3IIYjQ9LsYKSdpxJADwzrEfLtqp7UOBzkJQ==",
   "file": "dist/reader/zxing_reader.wasm",
-  "audit": "zxing-cpp 16f1d281f280700abb73ea14b16f6af197a98a09 (ZXING_CPP_COMMIT), wasm sha256 98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1 (ZXING_WASM_SHA256); read 2026-12-22: the 48 commits since the previous audited commit add no source file and no dependency, the code they touch is zxing-cpp's own readers and writers and its libzueci copy, whose licences and holders are unchanged (years extended), stb_image is now pinned to v2.32, the same header; the wrapper ships the same LICENSE and the wasm carries the same component markers",
+  "audit": "zxing-cpp 16f1d281f280700abb73ea14b16f6af197a98a09 (ZXING_CPP_COMMIT), wasm sha256 98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1 (ZXING_WASM_SHA256); read 2026-12-22: the 48 commits since the previous audited commit add no source file and no dependency, the code they touch is zxing-cpp's own readers and writers and its libzueci copy, whose licences and holders are unchanged (years extended), stb_image is now pinned to v2.32, the same header; the wrapper ships the same LICENSE and the wasm carries the same component markers; 3.1.10 read 2027-01-02: its wasm is the same file, byte for byte, and its wrapper differs by its version and one failed load tried again",
   "components": [
     {
       "name": "zxing-wasm (JavaScript wrapper)",

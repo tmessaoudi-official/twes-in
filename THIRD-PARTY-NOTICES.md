@@ -179,7 +179,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | webmozart/assert | 2.6.0 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
-## web (npm) — 39 runtime, 588 dev
+## web (npm) — 39 runtime, 585 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -188,22 +188,22 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @angular-devkit/architect | 0.2203.2 | MIT | dev |
 | @angular-devkit/core | 22.3.2 | MIT | dev |
 | @angular-devkit/schematics | 22.3.2 | MIT | dev |
-| @angular-eslint/builder | 22.9.0 | MIT | dev |
-| @angular-eslint/bundled-angular-compiler | 22.9.0 | MIT | dev |
-| @angular-eslint/eslint-plugin | 22.9.0 | MIT | dev |
-| @angular-eslint/eslint-plugin-template | 22.9.0 | MIT | dev |
-| @angular-eslint/schematics | 22.9.0 | MIT | dev |
-| @angular-eslint/template-parser | 22.9.0 | MIT | dev |
-| @angular-eslint/utils | 22.9.0 | MIT | dev |
+| @angular-eslint/builder | 22.9.1 | MIT | dev |
+| @angular-eslint/bundled-angular-compiler | 22.9.1 | MIT | dev |
+| @angular-eslint/eslint-plugin | 22.9.1 | MIT | dev |
+| @angular-eslint/eslint-plugin-template | 22.9.1 | MIT | dev |
+| @angular-eslint/schematics | 22.9.1 | MIT | dev |
+| @angular-eslint/template-parser | 22.9.1 | MIT | dev |
+| @angular-eslint/utils | 22.9.1 | MIT | dev |
 | @angular/build | 22.3.2 | MIT | dev |
-| @angular/cdk | 22.3.5 | MIT | runtime |
+| @angular/cdk | 22.3.6 | MIT | runtime |
 | @angular/cli | 22.3.2 | MIT | dev |
 | @angular/common | 22.3.4 | MIT | runtime |
 | @angular/compiler | 22.3.4 | MIT | runtime |
 | @angular/compiler-cli | 22.3.4 | MIT | dev |
 | @angular/core | 22.3.4 | MIT | runtime |
 | @angular/forms | 22.3.4 | MIT | runtime |
-| @angular/material | 22.3.5 | MIT | runtime |
+| @angular/material | 22.3.6 | MIT | runtime |
 | @angular/platform-browser | 22.3.4 | MIT | runtime |
 | @angular/router | 22.3.4 | MIT | runtime |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | dev |
@@ -449,7 +449,6 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @types/chai | 5.2.3 | MIT | dev |
 | @types/deep-eql | 4.0.2 | MIT | dev |
 | @types/emscripten | 1.41.6 | MIT | runtime |
-| @types/esrecurse | 4.3.1 | MIT | dev |
 | @types/estree | 1.0.10 | MIT | dev |
 | @types/gensync | 1.0.5 | MIT | dev |
 | @types/jsesc | 3.0.3 | MIT | dev |
@@ -458,16 +457,16 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @types/stats.js | 0.17.4 | MIT | dev |
 | @types/three | 0.188.0 | MIT | dev |
 | @types/webxr | 0.5.24 | MIT | dev |
-| @typescript-eslint/eslint-plugin | 8.77.0 | MIT | dev |
-| @typescript-eslint/parser | 8.77.0 | MIT | dev |
-| @typescript-eslint/project-service | 8.77.0 | MIT | dev |
-| @typescript-eslint/scope-manager | 8.77.0 | MIT | dev |
-| @typescript-eslint/tsconfig-utils | 8.77.0 | MIT | dev |
-| @typescript-eslint/type-utils | 8.77.0 | MIT | dev |
-| @typescript-eslint/types | 8.77.0 | MIT | dev |
-| @typescript-eslint/typescript-estree | 8.77.0 | MIT | dev |
-| @typescript-eslint/utils | 8.77.0 | MIT | dev |
-| @typescript-eslint/visitor-keys | 8.77.0 | MIT | dev |
+| @typescript-eslint/eslint-plugin | 8.79.0 | MIT | dev |
+| @typescript-eslint/parser | 8.79.0 | MIT | dev |
+| @typescript-eslint/project-service | 8.79.0 | MIT | dev |
+| @typescript-eslint/scope-manager | 8.79.0 | MIT | dev |
+| @typescript-eslint/tsconfig-utils | 8.79.0 | MIT | dev |
+| @typescript-eslint/type-utils | 8.79.0 | MIT | dev |
+| @typescript-eslint/types | 8.79.0 | MIT | dev |
+| @typescript-eslint/typescript-estree | 8.79.0 | MIT | dev |
+| @typescript-eslint/utils | 8.79.0 | MIT | dev |
+| @typescript-eslint/visitor-keys | 8.79.0 | MIT | dev |
 | @vitejs/plugin-basic-ssl | 2.3.0 | MIT | dev |
 | @vitest/mocker | 5.1.2 | MIT | dev |
 | @vitest/spy | 5.1.2 | MIT | dev |
@@ -483,7 +482,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | ajv | 6.15.0 | MIT | dev |
 | ajv | 8.20.0 | MIT | dev |
 | ajv-formats | 3.0.1 | MIT | dev |
-| angular-eslint | 22.9.0 | MIT | dev |
+| angular-eslint | 22.9.1 | MIT | dev |
 | ansi-colors | 4.1.3 | MIT | dev |
 | ansi-escapes | 7.3.0 | MIT | dev |
 | ansi-regex | 6.6.0 | MIT | dev |
@@ -507,7 +506,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | c12 | 3.3.4 | MIT | dev |
 | cacheable | 2.5.0 | MIT | dev |
 | caniuse-lite | 1.0.30001826 | CC-BY-4.0 | dev |
-| centrifuge | 5.9.0 | MIT | runtime |
+| centrifuge | 5.9.2 | MIT | runtime |
 | chai | 6.3.0 | MIT | dev |
 | chalk | 6.0.1 | MIT | dev |
 | character-entities | 2.0.2 | MIT | dev |
@@ -558,13 +557,11 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | escalade | 3.2.0 | MIT | dev |
 | escape-string-regexp | 4.0.0 | MIT | dev |
 | eslint | 10.17.0 | MIT | dev |
-| eslint-scope | 9.1.2 | BSD-2-Clause | dev |
 | eslint-scope | 9.1.3 | BSD-2-Clause | dev |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 | dev |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 | dev |
 | espree | 11.2.0 | BSD-2-Clause | dev |
 | esquery | 1.7.0 | BSD-3-Clause | dev |
-| esrecurse | 4.3.0 | BSD-2-Clause | dev |
 | estraverse | 5.3.0 | BSD-2-Clause | dev |
 | estree-walker | 3.0.3 | MIT | dev |
 | esutils | 2.0.3 | BSD-2-Clause | dev |
@@ -605,7 +602,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | https-proxy-agent | 9.1.0 | MIT | dev |
 | iconv-lite | 0.7.3 | MIT | dev |
 | ignore | 5.3.2 | MIT | dev |
-| ignore | 7.0.17 | MIT | dev |
+| ignore | 7.0.18 | MIT | dev |
 | immutable | 5.1.10 | MIT | dev |
 | import-meta-resolve | 4.2.0 | MIT | dev |
 | imurmurhash | 0.1.4 | MIT | dev |
@@ -657,7 +654,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | long | 5.3.2 | Apache-2.0 | runtime |
 | lru-cache | 11.6.4 | BlueOak-1.0.0 | dev |
 | magic-string | 1.4.5 | MIT | dev |
-| marked | 18.4.4 | MIT | runtime |
+| marked | 18.4.5 | MIT | runtime |
 | material-symbols | 0.51.0 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
@@ -777,7 +774,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | tslib | 2.9.1 | 0BSD | runtime |
 | type-check | 0.4.0 | MIT | dev |
 | typescript | 6.0.3 | Apache-2.0 | dev |
-| typescript-eslint | 8.77.0 | MIT | dev |
+| typescript-eslint | 8.79.0 | MIT | dev |
 | undici | 8.14.1 | MIT | dev |
 | undici-types | 8.9.0 | MIT | runtime |
 | update-browserslist-db | 1.3.4 | MIT | dev |
@@ -809,7 +806,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | yoctocolors | 2.2.0 | MIT | dev |
 | yuku | 0.27.0 | MIT | dev |
 | zod | 4.6.7 | MIT | runtime |
-| zxing-wasm | 3.1.9 | MIT | runtime |
+| zxing-wasm | 3.1.10 | MIT | runtime |
 
 ## Vendored fonts — 3
 
@@ -1011,7 +1008,7 @@ A package whose lock entry names one licence while it ships another text too, as
    END OF TERMS AND CONDITIONS
 ```
 
-## Compiled into zxing-wasm 3.1.9 — dist/reader/zxing_reader.wasm
+## Compiled into zxing-wasm 3.1.10 — dist/reader/zxing_reader.wasm
 
 The package's lock entry names its own licence only. What its WebAssembly compiles in, as audited from that tarball
 (`web/src/third-party/zxing-reader/COMPONENTS.json`); each licence text ships beside the wasm.
